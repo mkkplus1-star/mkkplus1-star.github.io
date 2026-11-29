@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+
+# 검색엔진 사이트맵
+Sitemap: https://mkkplus1-star.github.io/sitemap.xml
+Sitemap: https://mkkplus1-star.github.io/chem-cert-cbt/sitemap.xml
+Sitemap: https://mkkplus1-star.github.io/hazmat-master-cbt/sitemap.xml
+Sitemap: https://mkkplus1-star.github.io/hazmat-calc/sitemap.xml
+Sitemap: https://mkkplus1-star.github.io/chem-editor/sitemap.xml
+Sitemap: https://mkkplus1-star.github.io/chem-unit-calc/sitemap.xml
+Sitemap: https://mkkplus1-star.github.io/tax-pension-calc/sitemap.xml
