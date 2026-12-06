@@ -18,21 +18,41 @@
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f6cf0'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E2%9A%97%3C/text%3E%3C/svg%3E">
 <style>
-:root{--bg:#f6f8fb;--card:#fff;--ink:#14202e;--sub:#5b6b7c;--line:#e3e9f0;--accent:#2f6cf0}
+:root{--bg:#f6f8fb;--card:#fff;--ink:#14202e;--sub:#5b6b7c;--line:#e3e9f0;--accent:#2f6cf0;--soft:#eef3fb}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%}
-.wrap{max-width:920px;margin:0 auto;padding:48px 20px 64px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;line-height:1.7;-webkit-text-size-adjust:100%}
+.wrap{max-width:920px;margin:0 auto;padding:44px 20px 40px}
 header h1{font-size:clamp(26px,5vw,38px);line-height:1.25;margin:0 0 12px;letter-spacing:-.02em}
 header p{margin:0;color:var(--sub);font-size:clamp(15px,2.4vw,17px)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:36px 0 0}
+header .facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+header .facts span{background:var(--soft);color:#2b4a7a;font-size:13px;font-weight:600;padding:5px 11px;border-radius:999px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:32px 0 0}
 a.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 20px 18px;text-decoration:none;color:inherit;transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
 a.card:hover,a.card:focus-visible{transform:translateY(-2px);box-shadow:0 10px 24px rgba(20,32,46,.08);border-color:#c9d6e6;outline:none}
 .card .ico{font-size:22px;line-height:1}
 .card h2{font-size:17px;margin:10px 0 6px;letter-spacing:-.01em}
 .card p{margin:0;color:var(--sub);font-size:14px}
 .card .go{display:inline-block;margin-top:12px;font-size:13px;font-weight:600;color:var(--accent)}
-footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:var(--sub);font-size:13px}
-footer a{color:var(--sub)}
+article{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 24px;margin-top:20px}
+h2.sec{font-size:20px;margin:44px 0 0;letter-spacing:-.01em}
+h2.sec+p.lead{margin:8px 0 0;color:var(--sub);font-size:15px}
+article h3{font-size:17px;margin:0 0 4px;letter-spacing:-.01em}
+article .tag{display:inline-block;font-size:12px;font-weight:600;color:#2b4a7a;background:var(--soft);border-radius:6px;padding:2px 8px;margin-bottom:10px}
+article p{margin:0 0 12px;font-size:15px}
+article p:last-child{margin-bottom:0}
+article ul,article ol{margin:0 0 12px;padding-left:20px;font-size:15px}
+article li{margin:3px 0}
+article .note{font-size:13.5px;color:var(--sub);border-left:3px solid var(--line);padding-left:12px;margin:0}
+dl.faq{margin:0}
+dl.faq dt{font-weight:700;font-size:15px;margin:18px 0 6px}
+dl.faq dt:first-child{margin-top:0}
+dl.faq dd{margin:0;color:#33465c;font-size:14.5px}
+footer{margin-top:48px;padding-top:22px;border-top:1px solid var(--line);color:var(--sub);font-size:13px}
+footer p{margin:0 0 10px}
+footer a{color:#3c5580;text-decoration:none;border-bottom:1px solid #cdd8e6}
+footer nav{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:12px;font-weight:600}
+footer nav a{border-bottom:none}
+@media(max-width:520px){.wrap{padding:28px 16px 32px}article{padding:20px 16px}h2.sec{margin-top:36px}}
 </style>
 <!-- GA4: 비공개 방문·유입 집계 (화면에 표시되는 요소 없음) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NTSP6HP2P4"></script>
@@ -50,7 +70,13 @@ gtag('event','affiliate_click',{link_url:h,page_path:location.pathname,link_text
 <div class="wrap">
 <header>
   <h1>케미테크 웹툴</h1>
-  <p>설치도 회원가입도 없이 브라우저에서 바로 쓰는 무료 실무 웹도구 모음입니다.</p>
+  <p>설치도 회원가입도 없이 브라우저에서 바로 쓰는 무료 실무 웹도구 모음입니다. 자격증 시험 준비, 위험물 지정수량 계산, 화학구조 작성, 단위 환산, 연금 세액공제 계산까지 한 주소에 모아 두었습니다.</p>
+  <div class="facts">
+    <span>자격증 11종목 · 필기 15,654문항</span>
+    <span>실기 1,181문항</span>
+    <span>계산기 3종</span>
+    <span>회원가입 없음</span>
+  </div>
 </header>
 
 <nav class="grid" aria-label="웹도구 목록">
@@ -98,8 +124,135 @@ gtag('event','affiliate_click',{link_url:h,page_path:location.pathname,link_text
   </a>
 </nav>
 
+<h2 class="sec" id="about">이 사이트를 만든 이유</h2>
+<p class="lead">현장에서 쓰는 계산과 시험 준비를, 설치 없이 브라우저에서 끝내려고 만들었습니다.</p>
+<article>
+  <p>위험물 지정수량을 확인하려면 시행령 별표를 펴고, 시험을 준비하려면 기출을 출력하고, 용액 희석 농도를 맞추려면 엑셀을 다시 열어야 합니다. 그 왕복을 줄이려고 계산기와 문제은행을 웹페이지로 옮겼습니다. 회원가입도, 프로그램 설치도, 결제도 없습니다. 주소만 열면 바로 계산되고 바로 채점됩니다.</p>
+  <p>숫자가 걸린 도구라 출처를 함께 적어 둡니다. 자격증 CBT는 한국산업인력공단(Q-Net)이 공개한 기출 원문을 그대로 수록했고, 위험물 계산기의 지정수량·혼재기준·보유공지·소화설비 수치는 국가법령정보센터의 현행 시행령·시행규칙 별표를 대조했습니다. 화학구조 편집기의 물성은 미국 국립보건원(NIH) PubChem 데이터를 조회합니다. 계산 결과는 참고용이고, 법령·세무 판단의 최종 확인은 공고문과 전문가 상담으로 하시는 편이 안전합니다.</p>
+  <p>운영은 화학·공정 분야에서 실무를 해 온 운영자가 직접 합니다. 도구를 만들고, 법령 개정과 출제기준 변경을 반영하고, 오류 제보를 받아 고칩니다. 사이트에 문제가 있거나 숫자가 이상하면 <a href="/about.html#contact">문의</a>로 알려 주시면 확인해서 반영합니다.</p>
+</article>
+
+<h2 class="sec" id="guides">도구별 사용 안내</h2>
+<p class="lead">각 도구가 무엇을 계산하고 어떤 순서로 쓰는지 정리했습니다.</p>
+
+<article>
+  <span class="tag">자격증 CBT</span>
+  <h3>위험물·환경 자격증 11종 통합 CBT</h3>
+  <p>위험물기능사·위험물산업기사·위험물기능장·화학분석기사·화공기사·산업안전기사·가스기사·산업위생관리기사·대기환경기사·수질환경기사·폐기물처리기사 11종목을 한 화면에서 풉니다. 필기 15,654문항은 회차별 기출과 실전 랜덤 모의고사로 나뉘고, 실기 1,181문항은 필답형·작업형 답안을 채점 키워드와 비교해 자가채점합니다.</p>
+  <ol>
+    <li>상단 탭에서 종목을 고릅니다. 종목을 바꾸면 회차·과목 목록도 그 종목 기준으로 바뀝니다.</li>
+    <li>필기는 회차를 골라 OMR 답안지에 답을 표시하거나, 실전 모의고사를 눌러 실제 시험 시간으로 시작합니다.</li>
+    <li>제출하면 과목별 정답률과 틀린 문항이 나오고, 틀린 문제는 오답노트에 쌓입니다.</li>
+    <li>실기는 답안을 적고 스스로 채점합니다. 모범답안과 채점 키워드를 나란히 보여 주므로 감점 지점을 확인할 수 있습니다.</li>
+  </ol>
+  <p class="note">필기 문항은 공개 기출 원문이고 저작권은 한국산업인력공단에 있습니다. 2026·2027년 개편 과목 구성(산업안전 5과목, 가스 4과목, 대기·수질·폐기물 개편)이 별도 모의고사로 들어 있습니다. 학습 기록은 서버가 아니라 지금 쓰는 브라우저에만 저장됩니다.</p>
+</article>
+
+<article>
+  <span class="tag">자격증 CBT</span>
+  <h3>위험물기능장 필기·실기 CBT</h3>
+  <p>위험물기능장만 따로 볼 수 있는 화면입니다. 필기 60문항 60분 실전 모의고사와 165문항 실기(필답형·작업형)를 같은 방식으로 채점합니다.</p>
+  <ol>
+    <li>필기 또는 실기를 고릅니다.</li>
+    <li>필기는 60분 타이머가 돌아가고, 종료 시 자동 제출됩니다.</li>
+    <li>채점 뒤 오답노트에서 틀린 문항만 다시 봅니다.</li>
+  </ol>
+  <p class="note">11종목 전체를 보려면 통합 CBT를 쓰시면 됩니다. 이 화면은 위험물기능장 응시생이 종목 선택 없이 바로 시작하도록 남겨 둔 별도 앱입니다.</p>
+</article>
+
+<article>
+  <span class="tag">계산기</span>
+  <h3>위험물 지정수량·혼재기준 계산기</h3>
+  <p>물질명이나 CAS 번호로 위험물을 찾아 수량을 넣으면 지정수량 배수, 저장·취급 기준, 혼재 가능 여부를 판정합니다. 시행령 별표 1의 지정수량, 시행규칙 별표 19의 혼재기준, 별표 4~6의 보유공지, 별표 17의 소화설비 적응성까지 한 번에 확인합니다.</p>
+  <ol>
+    <li>물질을 검색해 추가하고 수량(kg 또는 L)을 입력합니다.</li>
+    <li>복수 물질이면 전부 추가합니다. 배수는 합산됩니다.</li>
+    <li>결과에서 지정수량 배수, 혼재 가능 여부, 필요한 보유공지와 소화설비를 확인합니다.</li>
+  </ol>
+  <p class="note">법령 개정으로 수치가 바뀔 수 있습니다. 인허가·검사 서류에 쓰실 때는 국가법령정보센터 원문과 지자체 소방서 확인을 거치시기 바랍니다.</p>
+</article>
+
+<article>
+  <span class="tag">편집기</span>
+  <h3>화학구조 편집기 · 물성 검색</h3>
+  <p>ChemDraw에 익숙한 화면 구성으로 결합·고리·작용기를 그리고, 완성한 구조를 PNG·SVG로 내보냅니다. PPT에 붙여 넣을 수 있게 클립보드 복사도 됩니다. 물질 이름이나 CAS 번호로 PubChem을 조회해 분자량·녹는점·끓는점 같은 물성을 바로 확인합니다.</p>
+  <ol>
+    <li>상단·좌측 메뉴에서 결합과 고리를 고르고 캔버스를 클릭해 그립니다.</li>
+    <li>원소를 바꾸려면 우측 원소 패널에서 선택한 뒤 해당 원자를 클릭합니다.</li>
+    <li>다 그린 구조는 PNG 또는 SVG로 저장하거나 클립보드로 복사합니다.</li>
+  </ol>
+  <p class="note">구조는 브라우저 안에서만 처리되고 서버로 보내지 않습니다. 물성 조회를 할 때만 화합물 식별자가 PubChem으로 전송됩니다.</p>
+</article>
+
+<article>
+  <span class="tag">계산기</span>
+  <h3>몰농도·용액 희석·단위 환산 계산기</h3>
+  <p>시판 원액 13종 프리셋으로 몰농도와 희석 배율을 계산하고, C₁V₁=C₂V₂로 필요한 원액량과 용매량을 구합니다. 압력(Torr·Pa·bar·psi), 유량(SCCM·SLPM), 농도(ppm·mg/m³)를 동시에 환산합니다.</p>
+  <ol>
+    <li>원액 프리셋을 고르거나 농도·분자량을 직접 넣습니다.</li>
+    <li>만들 용액의 부피와 목표 농도를 입력합니다.</li>
+    <li>필요한 원액량과 채울 용매량이 나오면 그대로 따릅니다.</li>
+  </ol>
+  <p class="note">온도에 따라 밀도와 부피가 달라지므로, 정밀한 정량이 필요한 실험은 실측 밀도로 다시 계산하시기 바랍니다.</p>
+</article>
+
+<article>
+  <span class="tag">계산기</span>
+  <h3>연금저축·IRP·ISA 세액공제 계산기</h3>
+  <p>2026년 귀속 연말정산 기준으로 연금저축·IRP·ISA 납입액에 대한 세액공제와 실제 환급액을 계산합니다. 총급여와 결정세액을 넣으면 결정세액 한도 안에서 환급이 실제로 돌아오는 최적 납입액을 보여 줍니다. 12월 31일이 납입 마감입니다.</p>
+  <ol>
+    <li>총급여(또는 종합소득금액)와 결정세액, 기납부 세액을 입력합니다.</li>
+    <li>연금저축·IRP 각각의 기납입액을 넣습니다.</li>
+    <li>결과에서 공제율(총급여 5,500만 원 기준 16.5%·13.2%), 공제 한도, 예상 환급액을 확인합니다.</li>
+  </ol>
+  <p class="note">국민연금 기준소득월액 상한, 다른 소득공제 항목에 따라 실제 환급액은 달라집니다. 신고 전 홈택스 모의계산과 함께 확인하시기 바랍니다.</p>
+</article>
+
+<article>
+  <span class="tag">어학</span>
+  <h3>OPIc 실전 모의고사 · 등급별 연습기</h3>
+  <p>OPIc 실제 시험처럼 15문항·40분으로 진행되는 모의고사와, 목표 등급(IM3·IH 등)별로 골라 연습하는 기능을 함께 제공합니다. 문항은 자체 제작했고 음성은 원어민 목소리로 재생됩니다. 마이크로 답변을 녹음하고, 답변 길이·구성·어휘를 기준으로 분석합니다.</p>
+  <ol>
+    <li>목표 등급과 서베이(관심 주제)를 고릅니다.</li>
+    <li>실전 모의고사는 15문항을 40분 안에 답합니다. 연습 모드는 유형별로 골라 답합니다.</li>
+    <li>채점 결과에서 문항별 등급 추정과 개선할 점을 확인합니다.</li>
+  </ol>
+  <p class="note">녹음 파일은 이 사이트 서버로 보내지 않고 브라우저 안에서만 다룹니다. 다만 음성 인식(받아쓰기) 기능을 쓰면 브라우저가 제공하는 음성 인식 서비스(예: Chrome은 Google 음성 인식)로 음성이 전달될 수 있습니다. 실제 OPIc 등급은 응시 기관의 평가 기준에 따릅니다.</p>
+</article>
+
+<h2 class="sec" id="faq">자주 묻는 질문</h2>
+<article>
+  <dl class="faq">
+    <dt>회원가입이나 결제가 필요한가요?</dt>
+    <dd>아니요. 모든 도구를 가입 없이 무료로 씁니다. 유료 결제 창구도 없습니다.</dd>
+    <dt>풀던 문제와 오답노트가 사라졌습니다.</dt>
+    <dd>학습 기록은 서버가 아니라 지금 쓰는 브라우저의 저장소(localStorage)에 남습니다. 시크릿 모드(비공개 창), 브라우저 데이터 삭제, 다른 기기·다른 브라우저에서는 이어지지 않습니다.</dd>
+    <dt>문항은 어디서 가져왔나요?</dt>
+    <dd>필기 문항은 한국산업인력공단이 공개한 기출 원문을 수록했습니다(저작권은 한국산업인력공단). 실기 문항과 OPIc 문항은 공개 출제기준과 공개 복원 자료를 참고해 새로 작성했습니다.</dd>
+    <dt>계산 결과를 그대로 서류에 써도 되나요?</dt>
+    <dd>참고용입니다. 법령·세무·안전 판단의 최종 확인은 국가법령정보센터 원문, 관할 소방서, 홈택스, 세무 전문가 확인을 거치시기 바랍니다.</dd>
+    <dt>휴대폰에서도 쓸 수 있나요?</dt>
+    <dd>됩니다. 화면 폭 390px 기준으로도 버튼과 표가 잘리지 않게 맞춰 두었습니다. 계산기와 CBT 모두 모바일에서 바로 쓸 수 있습니다.</dd>
+    <dt>광고나 제휴 링크가 있나요?</dt>
+    <dd>서버 운영비를 위해 광고를 게재할 수 있고, 일부 페이지에는 쿠팡 파트너스 제휴 링크가 있습니다. 링크를 통해 구매해도 구매 가격은 달라지지 않으며, 판매자로부터 일정 수수료를 받습니다. 어떤 링크로 무엇이 수집되는지는 <a href="/privacy.html">개인정보처리방침</a>에 적어 두었습니다.</dd>
+    <dt>문제나 수치가 이상합니다.</dt>
+    <dd><a href="/about.html#contact">문의</a>로 알려 주세요. 확인해서 고치고, 수정 내역을 해당 도구에 반영합니다.</dd>
+    <dt>개인정보를 저장하나요?</dt>
+    <dd>이름·전화번호·주소 같은 개인정보를 받지 않고 서버에 저장하지 않습니다. 자세한 내용은 <a href="/privacy.html">개인정보처리방침</a>을 보시기 바랍니다.</dd>
+  </dl>
+</article>
+
 <footer>
+  <nav aria-label="사이트 안내">
+    <a href="/about.html">사이트 소개</a>
+    <a href="/about.html#contact">문의</a>
+    <a href="/privacy.html">개인정보처리방침</a>
+    <a href="https://blog.naver.com/chemtechnote" target="_blank" rel="noopener">블로그 ↗</a>
+    <a href="https://www.youtube.com/@chemtechnote" target="_blank" rel="noopener">유튜브 ↗</a>
+    <a href="https://github.com/mkkplus1-star" target="_blank" rel="noopener">GitHub ↗</a>
+  </nav>
   <p>모든 도구는 무료이며 서버에 개인정보를 저장하지 않습니다. 계산 결과는 참고용이므로 법령·세무 판단의 최종 확인은 공고문과 전문가 상담을 이용하세요.</p>
+  <p>© 2026 케미테크 웹툴 · 운영: 테크머니 노트</p>
 </footer>
 </div>
 </body>
