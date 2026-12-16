@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>화학·공정 실무 단위 환산과 용액 농도(wt%, M, ppm) 계산 정리 | 케미테크 웹툴</title>
+<meta name="description" content="wt%·몰농도·노르말·ppm 환산, 희석 C₁V₁=C₂V₂, bar·psi·kPa와 SCCM·SLPM 표준상태 주의점을 예시로 정리.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://mkkplus1-star.github.io/guides/chem-unit-conversion-guide.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="케미테크 웹툴">
+<meta property="og:title" content="화학·공정 실무 단위 환산과 용액 농도(wt%, M, ppm) 계산 정리">
+<meta property="og:description" content="wt%·M·N·ppm 환산, 희석 계산, 압력·유량 단위와 표준상태 함정까지 숫자 예시로 정리.">
+<meta property="og:url" content="https://mkkplus1-star.github.io/guides/chem-unit-conversion-guide.html">
+<meta property="og:locale" content="ko_KR">
+<meta property="article:published_time" content="2026-12-16">
+<meta property="article:modified_time" content="2026-12-16">
+<meta property="og:image" content="https://github.com/mkkplus1-star.png">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#2f6cf0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f6cf0'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E2%9A%97%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/guides/guide.css">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-NTSP6HP2P4"></script>
+<script>
+window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
+gtag('js',new Date());gtag('config','G-NTSP6HP2P4');
+</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1789929172356675" crossorigin="anonymous"></script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"화학·공정 실무 단위 환산과 용액 농도(wt%, M, ppm) 계산 정리","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"ko-KR","author":{"@type":"Organization","name":"케미테크 웹툴"},"publisher":{"@type":"Organization","name":"케미테크 웹툴"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://mkkplus1-star.github.io/guides/chem-unit-conversion-guide.html"},"description":"wt%·몰농도·노르말농도·ppm 환산과 희석 계산, 압력·유량 단위와 표준상태 주의점을 정리한 실무 가이드."}
+</script>
+</head>
+<body>
+<div class="wrap">
+
+<header class="site-head">
+  <a class="brand" href="/">케미테크 웹툴</a>
+  <nav aria-label="주요 메뉴">
+    <a href="/">홈</a>
+    <a href="/#calc">웹툴</a>
+    <a href="/guides/">가이드</a>
+    <a href="/about.html">소개</a>
+    <a href="/privacy.html">개인정보처리방침</a>
+  </nav>
+</header>
+
+<p class="crumb"><a href="/">홈</a> › <a href="/guides/">가이드</a> › 단위 환산과 농도 계산</p>
+<h1>화학·공정 단위 환산과 용액 농도(wt%, M, ppm) 계산</h1>
+<p class="lead">현장에서 농도 계산이 틀리는 이유는 대부분 계산이 아니라 단위입니다. wt%인지 vol%인지, 밀도를 어느 온도 값으로 썼는지, ppm이 질량 기준인지 부피 기준인지에 따라 같은 숫자가 다른 값을 뜻합니다. 공식과 함께 확인 순서를 정리했습니다.</p>
+<div class="meta"><span>2026년 12월 16일 기준</span><span>예시 값은 20℃ 기준 문헌 밀도 사용</span><span>읽는 시간 약 9분</span></div>
+
+<div class="toc">
+  <b>이 글의 순서</b>
+  <ol>
+    <li><a href="#s1">wt%에서 몰농도로</a></li>
+    <li><a href="#s2">몰농도에서 wt%로 (역산)</a></li>
+    <li><a href="#s3">노르말농도</a></li>
+    <li><a href="#s4">희석 계산 C₁V₁=C₂V₂</a></li>
+    <li><a href="#s5">ppm과 mg/m³</a></li>
+    <li><a href="#s6">압력 단위와 게이지·절대압</a></li>
+    <li><a href="#s7">유량과 표준상태</a></li>
+    <li><a href="#s8">온도·밀도 보정</a></li>
+    <li><a href="#s9">실무에서 자주 틀리는 8가지</a></li>
+    <li><a href="#faq">자주 묻는 질문</a></li>
+  </ol>
+</div>
+
+<article>
+<h2 id="s1">1. wt%에서 몰농도로</h2>
+<p>시판 원액의 라벨에는 “98% 황산”, “35% 염산”처럼 질량 퍼센트가 적혀 있고, 반응 계산은 몰농도(M)로 합니다. 둘을 잇는 공식은 밀도와 분자량으로 완성됩니다.</p>
+<div class="formula">M = (10 × d × C) ÷ MW
+  d  : 용액 밀도 (g/mL 또는 g/cm³)
+  C  : 질량 퍼센트 농도 (wt%)
+  MW : 용질의 분자량 (g/mol)</div>
+<p>10이 붙는 이유는 1L가 1,000mL이고, 밀도가 g/mL이기 때문입니다. 1L 용액의 질량은 1,000×d(g), 그중 C%가 용질이므로 용질 질량은 1,000×d×C/100 = 10×d×C(g)가 됩니다. 이 값을 분자량으로 나누면 1L당 몰수가 됩니다.</p>
+<div class="tablewrap">
+<table>
+<thead><tr><th>원액</th><th class="num">농도</th><th class="num">밀도(g/mL)</th><th class="num">분자량</th><th class="num">몰농도</th></tr></thead>
+<tbody>
+<tr><td>황산</td><td class="num">98%</td><td class="num">1.84</td><td class="num">98.08</td><td class="num">18.4 M</td></tr>
+<tr><td>염산</td><td class="num">35%</td><td class="num">1.18</td><td class="num">36.46</td><td class="num">11.3 M</td></tr>
+<tr><td>암모니아수</td><td class="num">25%</td><td class="num">0.91</td><td class="num">17.03</td><td class="num">13.4 M</td></tr>
+<tr><td>수산화나트륨 수용액</td><td class="num">30%</td><td class="num">1.327</td><td class="num">40.00</td><td class="num">9.95 M</td></tr>
+</tbody>
+</table>
+</div>
+<p>계산 과정을 한 번 보면, 35% 염산은 10 × 1.18 × 35 = 413g/L이고 이를 36.46으로 나누면 11.33M입니다. 현장에서 “35% 염산을 1M로 만들어 달라”는 요청이 오면 11.3M 원액을 희석하는 계산으로 넘어갑니다.</p>
+<div class="warn"><b>밀도는 라벨과 온도를 함께 본다</b>같은 30% 수산화나트륨도 20℃에서 1.327, 40℃에서는 1.32 아래로 내려갑니다. 겨울철 배관실 원액과 여름철 탱크 원액의 몰농도가 몇 % 다르게 나오는 이유입니다. 정량이 중요한 배합은 그날 측정한 밀도나 MSDS 9항 값을 쓰고, 출처와 온도를 기록합니다.</div>
+
+<h2 id="s2">2. 몰농도에서 wt%로 (역산)</h2>
+<div class="formula">C(wt%) = (M × MW) ÷ (10 × d)</div>
+<p>예를 들어 1M 수산화나트륨 용액의 밀도를 1.04g/mL로 잡으면 C = (1 × 40) ÷ (10 × 1.04) = 3.85wt%입니다. 배합 관리표에 몰농도만 적어 두고 현장에서는 wt%로 확인하는 공정이라면, 이 역산을 표로 만들어 두면 저울과 메스실린더만으로 확인이 됩니다.</p>
+
+<h2 id="s3">3. 노르말농도</h2>
+<p>노르말농도(N)는 반응 단위로 센 농도입니다. 산·염기의 중화, 산화·환원 적정에서 당량수를 곱해 씁니다.</p>
+<div class="formula">N = M × 당량수 (n)
+  황산 H₂SO₄ : n = 2  → 18.4 M = 36.8 N
+  염산 HCl   : n = 1  → 11.3 M = 11.3 N
+  인산 H₃PO₄ : n = 3 (완전 중화 기준)</div>
+<p>주의할 점은 당량수가 반응에 따라 달라진다는 것입니다. 인산은 1단계 해리만 보면 n=1, 완전 중화면 n=3입니다. 적정 종말점이 어디인지에 따라 노르말농도가 3배 차이 나므로, 시약병에 “1N”만 적혀 있으면 어떤 반응 기준인지 확인해야 합니다. 요즘은 노르말 대신 몰농도와 반응식 계수로 계산하는 편이 오해가 적습니다.</p>
+
+<h2 id="s4">4. 희석 계산 C₁V₁=C₂V₂</h2>
+<p>희석은 용질의 양이 변하지 않는다는 원리 하나로 끝납니다. 원액의 농도 × 원액 부피 = 목표 농도 × 최종 부피입니다.</p>
+<div class="formula">C₁ × V₁ = C₂ × V₂
+필요한 원액량 V₁ = (C₂ × V₂) ÷ C₁</div>
+<h3>예: 98% 황산으로 1M 용액 500mL 만들기</h3>
+<p>원액 18.4M, 목표 1M, 최종 500mL이므로 V₁ = (1 × 500) ÷ 18.4 = 27.2mL입니다. 황산 27.2mL를 물에 넣고 최종 부피를 500mL로 맞춥니다.</p>
+<h3>예: 30% 수산화나트륨으로 1N 용액 250mL 만들기</h3>
+<p>30% 용액은 9.95M이고 수산화나트륨의 당량수는 1이므로 1N = 1M입니다. V₁ = (1 × 250) ÷ 9.95 = 25.1mL. 원액 25.1mL를 취해 250mL로 맞춥니다.</p>
+<h3>예: 30% 원액으로 3% 세척액 200L 만들기</h3>
+<p>필요한 순수 성분은 200L × 3% = 6L입니다. 30% 원액으로 6L를 얻으려면 6 ÷ 0.30 = 20L가 필요하고, 여기에 물 180L를 더합니다.</p>
+<div class="warn"><b>산을 물에 넣는다</b>진한 황산을 물에 희석할 때는 반드시 산을 물에 천천히 넣습니다. 물을 산에 부으면 국부 비등으로 튀어 오릅니다. 희석열이 큰 황산·수산화나트륨은 냉각하면서 소량씩 넣고, 최종 부피는 식은 뒤에 맞춥니다. 부피는 온도에 따라 변하기 때문입니다.</div>
+
+<h2 id="s5">5. ppm과 mg/m³</h2>
+<p>ppm은 “백만분율”이라 기준이 무엇인지에 따라 값이 달라집니다. 수용액에서는 관행적으로 1ppm ≈ 1mg/L(묽은 수용액, 밀도 1)로 씁니다. 기체에서는 부피비(μL/L)로 정의하고, 대기·작업환경 기준은 mg/m³로 제시되는 경우가 많습니다.</p>
+<div class="formula">수용액 : 1 ppm ≈ 1 mg/L = 1 g/m³ (묽은 수용액, 밀도 1 기준)
+기체   : mg/m³ = ppm × MW ÷ 24.45   (25℃, 1기압)
+         mg/m³ = ppm × MW ÷ 22.414  (0℃, 1기압)</div>
+<p>예를 들어 톨루엔(MW 92.14) 50ppm은 25℃ 기준으로 50 × 92.14 ÷ 24.45 = 188mg/m³이고, 0℃ 기준으로는 206mg/m³입니다. 같은 50ppm인데 기준 온도에 따라 10% 가까이 차이가 납니다. 작업환경측정 결과와 환산값을 비교할 때 이 차이가 판정을 바꾸는 경우가 있으므로, 어느 온도 기준인지 명시해야 합니다.</p>
+<div class="tablewrap">
+<table>
+<thead><tr><th>표현</th><th class="num">값</th><th>환산</th></tr></thead>
+<tbody>
+<tr><td>1%</td><td class="num">10,000 ppm</td><td>% × 10,000 = ppm</td></tr>
+<tr><td>1 ppm</td><td class="num">1,000 ppb</td><td>ppm × 1,000 = ppb</td></tr>
+<tr><td>1 mg/L</td><td class="num">1 ppm (수용액)</td><td>1 g/m³와 같음</td></tr>
+<tr><td>1 g/m³</td><td class="num">1,000 mg/m³</td><td>kg/m³와 g/L는 같은 값</td></tr>
+</tbody>
+</table>
+</div>
+<p>가연성 가스 농도를 다룰 때는 %LEL(폭발하한의 몇 %인지)을 씁니다. 이는 ppm과 다른 기준이므로, “가스 detector가 20% LEL”이라는 값을 ppm으로 바꾸려면 그 가스의 폭발하한(예: 메탄 5vol%)을 먼저 알아야 합니다. 20% LEL은 폭발하한의 20%인 1vol% = 10,000ppm입니다.</p>
+
+<h2 id="s6">6. 압력 단위와 게이지·절대압</h2>
+<div class="tablewrap">
+<table>
+<thead><tr><th>단위</th><th class="num">kPa</th><th class="num">bar</th><th class="num">psi</th><th class="num">kgf/cm²</th><th class="num">atm</th></tr></thead>
+<tbody>
+<tr><td>1 bar</td><td class="num">100</td><td class="num">1</td><td class="num">14.504</td><td class="num">1.0197</td><td class="num">0.9869</td></tr>
+<tr><td>1 psi</td><td class="num">6.895</td><td class="num">0.06895</td><td class="num">1</td><td class="num">0.0703</td><td class="num">0.06805</td></tr>
+<tr><td>1 kgf/cm²</td><td class="num">98.067</td><td class="num">0.98067</td><td class="num">14.223</td><td class="num">1</td><td class="num">0.9678</td></tr>
+<tr><td>1 atm</td><td class="num">101.325</td><td class="num">1.01325</td><td class="num">14.696</td><td class="num">1.0332</td><td class="num">1</td></tr>
+<tr><td>1 Torr</td><td class="num">0.13332</td><td class="num">0.0013332</td><td class="num">0.01934</td><td class="num">0.00136</td><td class="num">0.001316</td></tr>
+</tbody>
+</table>
+</div>
+<p>표보다 사고가 많은 것은 접미사입니다. <strong>barg</strong>는 게이지압(대기압을 0으로 본 값), <strong>bara</strong>는 절대압(진공을 0으로 본 값)입니다. 1 barg는 약 2 bara입니다. 진공 펌프 성능, 안전변 설정압, 이상기체 계산은 절대압으로 해야 하고, 현장 압력계 눈금은 대개 게이지압입니다. 배관 설계압을 절대압으로 착각하면 1기압만큼(약 100kPa) 낮게 잡히고, 반대로 진공도를 절대압으로 읽으면 큰 오차가 납니다.</p>
+<p>참고로 1kgf/cm²은 98.067kPa로, 흔히 “1kg 압력”이라고 부르는 값입니다. 1bar(100kPa)와 2% 차이라 소규모 설비에서는 무시되지만, 대용량 배관·밸브 선정에서는 이 2%가 누적됩니다.</p>
+
+<h2 id="s7">7. 유량과 표준상태</h2>
+<p>가스 유량은 “표준상태에서의 부피”인지 “실제 상태의 부피”인지에 따라 값이 달라집니다. SCCM은 standard cc/min, SLPM은 standard L/min이고, Nm³/h도 표준상태 기준입니다. 문제는 표준상태의 정의가 문서마다 0℃·1atm이거나 25℃·1atm이라는 점입니다.</p>
+<div class="formula">100 SCCM = 100 cm³/min = 6,000 cm³/h = 0.006 Nm³/h = 6 NL/h
+1 SLPM = 1,000 SCCM = 0.06 Nm³/h</div>
+<p>실제 상태의 유량으로 바꿀 때는 이상기체 식을 씁니다. 같은 몰유량이면 P₁V₁/T₁ = P₂V₂/T₂입니다. 예를 들어 0℃·1atm 기준 100 NL/h를 25℃·2atm에서 흘리면 V₂ = 100 × (1/2) × (298/273) = 54.6 L/h가 됩니다. MFC(질량유량계)는 보통 표준상태 기준으로 눈금이 맞춰져 있으므로, 공정 조건의 실제 부피유량과 비교할 때는 이 환산이 필요합니다.</p>
+<div class="tip"><b>표준상태를 문서에 박아 두기</b>같은 라인에서 A 장비는 0℃ 기준, B 장비는 25℃ 기준 SCCM을 쓰면 9% 정도 차이가 납니다. 공정 문서에 “표준상태: 0℃, 1atm”처럼 한 줄을 적어 두면 이런 혼선이 반복되지 않습니다.</div>
+
+<h2 id="s8">8. 온도·밀도 보정</h2>
+<p>액체의 부피는 온도에 따라 늘어납니다. 탱크에 20℃ 기준으로 10,000L를 받았다고 해도, 여름철 35℃가 되면 부피는 10,000L보다 커집니다. 반대로 질량은 변하지 않습니다. 그래서 계량·정산은 부피가 아니라 질량이나 온도보정 부피로 합니다.</p>
+<ul>
+  <li>받는 쪽·보내는 쪽 온도가 다르면, 같은 “L”라도 질량이 다릅니다. 정산서에는 온도와 밀도를 함께 적습니다.</li>
+  <li>물은 4℃에서 밀도가 가장 크고, 20℃에서 0.9982g/mL, 40℃에서 0.9922g/mL입니다. 온도가 오르면 같은 질량의 부피가 커집니다.</li>
+  <li>고점도·슬러리, 발포성 액체는 메스실린더 눈금보다 질량으로 확인하는 편이 재현성이 좋습니다.</li>
+</ul>
+
+<h2 id="s9">9. 실무에서 자주 틀리는 8가지</h2>
+<ol>
+  <li><strong>wt%와 vol% 혼동.</strong> 에탄올 “70%”는 제품에 따라 wt%와 vol%가 다릅니다. 70vol% 에탄올은 wt%로 약 62%입니다. 소독·세척 기준은 어느 표기인지 확인합니다.</li>
+  <li><strong>ppm의 기준 누락.</strong> 수용액 1ppm(질량/부피)과 기체 1ppm(부피/부피)은 다른 값입니다.</li>
+  <li><strong>밀도 온도 누락.</strong> 같은 wt%라도 온도가 다르면 몰농도가 달라집니다.</li>
+  <li><strong>노르말의 당량수.</strong> 반응 기준을 확인하지 않으면 2~3배 오차가 납니다.</li>
+  <li><strong>희석 후 부피 맞추기.</strong> 원액 + 물의 합이 최종 부피가 되지 않습니다. 부피 변화가 있으므로 최종 눈금에 맞춰야 합니다.</li>
+  <li><strong>게이지압과 절대압.</strong> 진공·이상기체 계산은 절대압으로.</li>
+  <li><strong>표준상태 정의.</strong> SCCM·SLPM·Nm³의 기준 온도를 확인합니다.</li>
+  <li><strong>kgf와 N.</strong> 1kgf = 9.80665N입니다. 힘과 질량을 같은 “kg”으로 부르면 계산이 어긋납니다.</li>
+</ol>
+
+<h2 id="faq">10. 자주 묻는 질문</h2>
+<details class="faq">
+  <summary>몰농도와 몰랄농도는 어떻게 다른가요?</summary>
+  <p>몰농도(M)는 용액 1L당 몰수, 몰랄농도(m)는 용매 1kg당 몰수입니다. 몰농도는 온도에 따라 부피가 변해 값이 흔들리고, 몰랄농도는 질량 기준이라 온도 영향을 받지 않습니다. 끓는점 오름·어는점 내림 같은 총괄성 계산에는 몰랄농도를 씁니다.</p>
+</details>
+<details class="faq">
+  <summary>ppm을 %로 바꾸려면 어떻게 하나요?</summary>
+  <p>%는 100분율, ppm은 100만분율이므로 1% = 10,000ppm입니다. 반대로 ppm ÷ 10,000 = %입니다. 500ppm은 0.05%입니다.</p>
+</details>
+<details class="faq">
+  <summary>희석 공식을 몰농도 대신 wt%로 써도 되나요?</summary>
+  <p>질량 기준으로 계산하면 됩니다. 30% 원액으로 3% 용액을 만들 때처럼 “원액 질량 × 30% = 최종 질량 × 3%”로 계산하면 됩니다. 다만 부피로 계량한다면 밀도가 필요하므로, 정확도가 필요한 배합은 질량으로 하는 편이 안전합니다.</p>
+</details>
+<details class="faq">
+  <summary>표준상태 0℃와 25℃ 중 무엇을 써야 하나요?</summary>
+  <p>거래·장비 사양서에서 정한 기준을 따릅니다. 가스 업계는 0℃·1atm을 쓰는 경우가 많고, 환경·실내공기 분야는 25℃·1atm 기준으로 ppm과 mg/m³를 환산하는 경우가 많습니다. 문서에 기준을 명시하고, 상대 값과 비교할 때는 같은 기준으로 다시 계산합니다.</p>
+</details>
+</article>
+
+<h2 class="sec">계산은 도구로</h2>
+<p class="sectlead">프리셋과 희석 계산, 압력·유량·농도 동시 환산을 브라우저에서 바로 씁니다.</p>
+<div class="cta" href="/chem-unit-calc/">
+  <span class="k">바로 계산</span>
+  <b>몰농도·용액 희석·단위 환산 계산기</b>
+  <span class="d">시판 원액 13종 프리셋으로 C₁V₁=C₂V₂ 희석량을 계산하고, Torr·Pa·bar·psi, SCCM·SLPM, ppm·mg/m³를 한 화면에서 환산합니다.</span>
+  <span class="go">계산기 열기 →</span>
+</div>
+<div class="cta" href="/chem-editor/">
+  <span class="k">구조 그리기</span>
+  <b>화학구조 편집기 · 물성 검색</b>
+  <span class="d">분자량과 물성을 PubChem에서 조회하고, ChemDraw 스타일로 구조를 그려 PNG·SVG·PPT로 내보냅니다. 계산에 넣을 분자량을 바로 확인할 수 있습니다.</span>
+  <span class="go">편집기 열기 →</span>
+</div>
+
+<h2 class="sec">이어서 읽을 가이드</h2>
+<div class="next">
+  <a href="/guides/hazmat-designated-quantity.html"><b>위험물 지정수량·혼재기준</b><span>kg·L 단위와 배수 합산</span></a>
+  <a href="/guides/chem-cert-cbt-strategy.html"><b>자격증 CBT 회독 전략</b><span>계산 문항에서 실수를 줄이는 법</span></a>
+  <a href="/guides/pension-irp-tax-credit.html"><b>연금저축·IRP 세액공제</b><span>한도 두 겹과 결정세액</span></a>
+</div>
+
+<footer>
+  <nav aria-label="사이트 안내">
+    <a href="/">홈</a>
+    <a href="/guides/">가이드 전체</a>
+    <a href="/about.html">사이트 소개</a>
+    <a href="/about.html#contact">문의</a>
+    <a href="/privacy.html">개인정보처리방침</a>
+  </nav>
+  <p>예시의 밀도·분자량은 20℃ 기준 문헌값이며, 실제 공정에서는 그날 측정한 밀도와 제조사 MSDS 9항 값을 사용하세요. 계산 결과는 참고용입니다.</p>
+  <p>© 2026 케미테크 웹툴 · 운영: 테크머니 노트</p>
+</footer>
+</div>
+</body>
+</html>

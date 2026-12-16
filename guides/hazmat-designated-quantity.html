@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>위험물 지정수량·혼재기준 계산과 저장소 관리 실무 가이드 | 케미테크 웹툴</title>
+<meta name="description" content="지정수량 배수 합산 공식과 계산 예시, 제1~6류 지정수량 표, 혼재기준표와 1/10 예외, 배수별 행정 요건을 정리했습니다.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://mkkplus1-star.github.io/guides/hazmat-designated-quantity.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="케미테크 웹툴">
+<meta property="og:title" content="위험물 지정수량·혼재기준 계산과 저장소 관리 실무 가이드">
+<meta property="og:description" content="지정수량 배수 합산 공식, 제1~6류 지정수량 표, 혼재기준 표와 1/10 예외, 배수별 행정 요건까지 실무 순서로 정리.">
+<meta property="og:url" content="https://mkkplus1-star.github.io/guides/hazmat-designated-quantity.html">
+<meta property="og:locale" content="ko_KR">
+<meta property="article:published_time" content="2026-12-16">
+<meta property="article:modified_time" content="2026-12-16">
+<meta property="og:image" content="https://github.com/mkkplus1-star.png">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#2f6cf0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f6cf0'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E2%9A%97%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/guides/guide.css">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-NTSP6HP2P4"></script>
+<script>
+window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
+gtag('js',new Date());gtag('config','G-NTSP6HP2P4');
+</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1789929172356675" crossorigin="anonymous"></script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"위험물 지정수량·혼재기준 계산과 저장소 관리 실무 가이드","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"ko-KR","author":{"@type":"Organization","name":"케미테크 웹툴"},"publisher":{"@type":"Organization","name":"케미테크 웹툴"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://mkkplus1-star.github.io/guides/hazmat-designated-quantity.html"},"description":"지정수량 배수 합산 공식, 제1~6류 지정수량 표, 혼재기준 표와 1/10 예외, 배수에 따라 달라지는 행정 요건을 정리한 실무 가이드."}
+</script>
+</head>
+<body>
+<div class="wrap">
+
+<header class="site-head">
+  <a class="brand" href="/">케미테크 웹툴</a>
+  <nav aria-label="주요 메뉴">
+    <a href="/">홈</a>
+    <a href="/#calc">웹툴</a>
+    <a href="/guides/">가이드</a>
+    <a href="/about.html">소개</a>
+    <a href="/privacy.html">개인정보처리방침</a>
+  </nav>
+</header>
+
+<p class="crumb"><a href="/">홈</a> › <a href="/guides/">가이드</a> › 위험물 지정수량·혼재기준</p>
+<h1>위험물 지정수량·혼재기준 계산과 저장소 관리</h1>
+<p class="lead">드럼 몇 개, 캔 몇 개 수준인데도 배수가 1을 넘어 허가 대상이 되는 경우가 흔합니다. 지정수량은 “총량”이 아니라 품명별로 나눠 더하는 값이기 때문입니다. 계산 순서와 표, 배수에 따라 달라지는 행정 요건을 현장에서 쓰는 순서대로 정리했습니다.</p>
+<div class="meta"><span>2026년 12월 16일 기준</span><span>법령 근거: 위험물안전관리법 시행령 별표 1 · 시행규칙 별표 19</span><span>읽는 시간 약 9분</span></div>
+
+<div class="toc">
+  <b>이 글의 순서</b>
+  <ol>
+    <li><a href="#s1">지정수량 1배가 가르는 것</a></li>
+    <li><a href="#s2">배수 합산 공식과 계산 예시</a></li>
+    <li><a href="#s3">제1~6류 지정수량 표</a></li>
+    <li><a href="#s4">저장소 계산 예시 세 가지</a></li>
+    <li><a href="#s5">혼재기준 표와 1/10 예외</a></li>
+    <li><a href="#s6">배수에 따라 달라지는 행정 요건</a></li>
+    <li><a href="#s7">저장소 관리 체크리스트</a></li>
+    <li><a href="#s8">자주 틀리는 지점</a></li>
+    <li><a href="#faq">자주 묻는 질문</a></li>
+  </ol>
+</div>
+
+<article>
+<h2 id="s1">1. 지정수량 1배가 가르는 것</h2>
+<p>위험물안전관리법은 “위험물을 지정수량 이상 저장하거나 취급하는 장소”를 제조소·저장소·취급소(이하 제조소등)로 규정하고, 그 설치와 변경에 허가를 받도록 합니다. 반대로 말하면 지정수량 미만이면 이 법의 제조소등 규제 밖으로 나갑니다. 현장에서 “우리는 소량이라 해당 없다”는 판단은 대개 여기서 나오는데, 그 판단이 틀리는 지점이 두 가지입니다.</p>
+<ul>
+  <li><strong>품명 판정이 틀린 경우.</strong> 같은 드럼이라도 내용물이 어떤 품명인지에 따라 지정수량이 50L에서 10,000L까지 벌어집니다. 예를 들어 인화점 4℃인 톨루엔은 제1석유류(비수용성)로 지정수량 200L, 인화점 100℃가 넘는 기계유는 제3석유류로 2,000L입니다.</li>
+  <li><strong>합산을 빼먹은 경우.</strong> 품명이 다르면 각각의 배수를 구해 더합니다. 하나하나는 0.2배여도 다섯 품명이면 1배를 넘습니다.</li>
+</ul>
+<p>지정수량 미만이라도 산업안전보건법의 MSDS 작성·게시·교육, 화학물질관리법의 취급시설 기준, 소방시설 설치 및 관리에 관한 법률은 별개로 적용됩니다. “위험물안전관리법상 소량”이 “안전관리 의무 없음”은 아닙니다.</p>
+
+<h2 id="s2">2. 배수 합산 공식과 계산 예시</h2>
+<p>지정수량 배수는 다음 한 줄로 계산합니다. 품명마다 수량을 그 품명의 지정수량으로 나눈 뒤, 전부 더합니다.</p>
+<div class="formula">지정수량 배수 = Σ ( 품명 i 의 저장·취급 수량 ÷ 품명 i 의 지정수량 )</div>
+<p>주의할 점은 “총 수량 ÷ 대표 지정수량”으로 계산하면 안 된다는 것입니다. 품명별로 나눠야 합니다. 액체는 리터(L), 고체는 킬로그램(kg)이 기준이고, 지정수량 단위가 다른 품명을 섞어 더할 때는 단위를 먼저 맞춥니다.</p>
+
+<h3>계산 예: 도장 공정의 세척·희석 용제</h3>
+<div class="tablewrap">
+<table>
+<thead><tr><th>품명</th><th>류</th><th class="num">지정수량</th><th class="num">보유 수량</th><th class="num">배수</th></tr></thead>
+<tbody>
+<tr><td>톨루엔</td><td>제4류 제1석유류(비수용성)</td><td class="num">200 L</td><td class="num">120 L</td><td class="num">0.60</td></tr>
+<tr><td>초산에틸</td><td>제4류 제1석유류(비수용성)</td><td class="num">200 L</td><td class="num">150 L</td><td class="num">0.75</td></tr>
+<tr><td>아세톤</td><td>제4류 제1석유류(수용성)</td><td class="num">400 L</td><td class="num">80 L</td><td class="num">0.20</td></tr>
+<tr><td>이소프로필알코올</td><td>제4류 알코올류</td><td class="num">400 L</td><td class="num">60 L</td><td class="num">0.15</td></tr>
+<tr><td colspan="4"><strong>합계</strong></td><td class="num"><strong>1.70</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p>합계가 410L인데 배수는 1.70입니다. 어느 한 품명도 지정수량을 넘지 않았지만 합산하면 지정수량 이상이므로, 이 공정은 위험물 제조소 또는 일반취급소 설치 허가 대상입니다. 반대로 같은 410L라도 전부 아세톤이었다면 410 ÷ 400 = 1.03배로 겨우 넘고, 전부 기계유였다면 0.21배로 규제 밖입니다. 수량이 아니라 “품명 × 지정수량”이 기준입니다.</p>
+<div class="tip"><b>소수점은 버리지 않습니다</b>0.05배짜리 캔 20종이 쌓이면 1.0배입니다. 배수 계산표를 만들 때 소수 둘째 자리까지 그대로 남기고, 합계가 0.95~1.05 사이일 때는 품명 판정(MSDS 1항·9항)과 수량 집계를 한 번 더 확인하는 편이 안전합니다.</div>
+
+<h2 id="s3">3. 제1~6류 지정수량 표</h2>
+<p>아래는 위험물안전관리법 시행령 별표 1의 품명별 지정수량을 현장에서 자주 만나는 것 중심으로 줄인 표입니다. 품명 전체 목록과 “그 밖에 행정안전부령으로 정하는 것”은 시행규칙 제3조와 별표 1 원문을 봐야 합니다.</p>
+<div class="tablewrap">
+<table>
+<thead><tr><th>류</th><th>성질</th><th>품명(예)</th><th class="num">지정수량</th></tr></thead>
+<tbody>
+<tr><td>제1류</td><td>산화성 고체</td><td>아염소산염류·염소산염류·과염소산염류·무기과산화물</td><td class="num">50 kg</td></tr>
+<tr><td>제1류</td><td></td><td>브롬산염류·질산염류·요오드산염류</td><td class="num">300 kg</td></tr>
+<tr><td>제1류</td><td></td><td>과망간산염류·중크롬산염류</td><td class="num">1,000 kg</td></tr>
+<tr><td>제2류</td><td>가연성 고체</td><td>황화린·적린·황</td><td class="num">100 kg</td></tr>
+<tr><td>제2류</td><td></td><td>철분·금속분·마그네슘</td><td class="num">500 kg</td></tr>
+<tr><td>제2류</td><td></td><td>인화성 고체</td><td class="num">1,000 kg</td></tr>
+<tr><td>제3류</td><td>자연발화성·금수성</td><td>칼륨·나트륨·알킬알루미늄·알킬리튬</td><td class="num">10 kg</td></tr>
+<tr><td>제3류</td><td></td><td>황린</td><td class="num">20 kg</td></tr>
+<tr><td>제3류</td><td></td><td>알칼리금속(칼륨·나트륨 제외)·알칼리토금속·유기금속화합물</td><td class="num">50 kg</td></tr>
+<tr><td>제3류</td><td></td><td>금속의 수소화물·인화물, 칼슘·알루미늄의 탄화물</td><td class="num">300 kg</td></tr>
+<tr><td>제4류</td><td>인화성 액체</td><td>특수인화물</td><td class="num">50 L</td></tr>
+<tr><td>제4류</td><td></td><td>제1석유류 — 비수용성 / 수용성</td><td class="num">200 L / 400 L</td></tr>
+<tr><td>제4류</td><td></td><td>알코올류</td><td class="num">400 L</td></tr>
+<tr><td>제4류</td><td></td><td>제2석유류 — 비수용성 / 수용성</td><td class="num">1,000 L / 2,000 L</td></tr>
+<tr><td>제4류</td><td></td><td>제3석유류 — 비수용성 / 수용성</td><td class="num">2,000 L / 4,000 L</td></tr>
+<tr><td>제4류</td><td></td><td>제4석유류</td><td class="num">6,000 L</td></tr>
+<tr><td>제4류</td><td></td><td>동식물유류</td><td class="num">10,000 L</td></tr>
+<tr><td>제5류</td><td>자기반응성</td><td>유기과산화물·질산에스테르류·니트로화합물·아조화합물 등</td><td class="num">제1종 10 kg / 제2종 100 kg</td></tr>
+<tr><td>제6류</td><td>산화성 액체</td><td>과염소산, 과산화수소(36중량% 이상), 질산(비중 1.49 이상)</td><td class="num">300 kg</td></tr>
+</tbody>
+</table>
+</div>
+<p>제4류의 석유류 구분은 인화점으로 갈립니다. 인화점 21℃ 미만이 제1석유류, 21℃ 이상 70℃ 미만이 제2석유류, 70℃ 이상 200℃ 미만이 제3석유류, 200℃ 이상 250℃ 미만이 제4석유류, 250℃ 이상이 동식물유류입니다. 같은 제2석유류라도 물에 섞이는 성질이면 수용성으로 보아 지정수량이 두 배가 됩니다.</p>
+<div class="warn"><b>품명에 안 들어가는 제품이 있습니다</b>과산화수소는 농도가 36중량% 이상인 것만 제6류 위험물이고, 질산은 비중 1.49 이상인 것만 해당합니다. 시판 35% 과산화수소나 68% 질산(비중 약 1.41)은 별표 1의 품명에 그대로 들어가지 않습니다. 다만 산업안전보건법상 유해화학물질 관리, 화학물질관리법 적용은 그대로이므로 “위험물 아님”과 “관리 대상 아님”을 같이 쓰면 안 됩니다.</div>
+<p>제5류는 2024년 개정으로 지정수량이 제1종 10kg·제2종 100kg으로 나뉘었고, 어느 품목이 제1종인지는 소방청 고시(위험성 등급)를 따릅니다. 같은 유기과산화물이라도 제1종이면 10kg에서 이미 1배입니다. 계산기에 품목을 넣고 제1종·제2종을 고르는 이유가 여기 있습니다.</p>
+
+<h2 id="s4">4. 저장소 계산 예시 세 가지</h2>
+<h3>예시 A — 유류 저장소 신설 검토</h3>
+<p>등유 3,000L, 경유 8,000L, 기계유(인화점 150℃) 2,000L를 한 구내에 둔다고 가정합니다.</p>
+<div class="formula">등유 3,000 ÷ 1,000 = 3.0
+경유 8,000 ÷ 1,000 = 8.0
+기계유 2,000 ÷ 2,000 = 1.0
+합계 = 12.0배</div>
+<p>12배는 옥내저장소 예방규정 기준(150배)에도, 옥외저장소 기준(100배)에도 못 미칩니다. 그런데 같은 12배를 일반취급소로 보면 예방규정 기준(10배)을 넘습니다. 배수는 같아도 <strong>시설 종류에 따라 요건이 달라진다</strong>는 것이 이 계산의 핵심입니다. 저장소인지 취급소인지는 무엇을 하는 장소인지(저장만 하는지, 소비·주입·판매하는지)로 정해지므로 시행령 별표 2·3을 함께 봅니다.</p>
+
+<h3>예시 B — 중합 개시제 보관</h3>
+<p>과산화벤조일 20kg을 냉장 보관한다면 제1종 10kg 기준으로 2.0배입니다. 20kg 한 상자도 지정수량 이상입니다. 여기에 톨루엔 200L(1.0배)를 같이 넣으면 3.0배가 되고, 혼재표에서는 제5류와 제4류가 혼재 가능(○)이라 표만 보면 걸리지 않습니다. 그러나 유기과산화물은 촉진제·환원제·금속분과 접촉하면 분해가 급격히 진행되므로, 혼재표와 별개로 MSDS 10항의 금기물질을 확인해 같은 랙에 두지 않습니다.</p>
+
+<h3>예시 C — “소량만 있는데요”</h3>
+<p>실험실이나 소규모 도금·세척 라인에서 자주 나오는 형태입니다. 메탄올 100L(0.25배), 초산에틸 80L(0.40배), 질산나트륨 120kg(질산염류 300kg 기준 0.40배), 과황산나트륨 150kg(제1류 300kg 기준 0.50배)을 한 실에 두면 합계 1.55배입니다. 네 품목 모두 지정수량의 절반 이하인데도 합산하면 1배를 넘습니다. 이럴 때는 수량을 줄이는 대신 별도 구획으로 나누는 방법을 검토합니다. 품명별 배수를 나눠 관리하면 구획별로 1배 미만으로 떨어지는 경우가 많습니다.</p>
+
+<h2 id="s5">5. 혼재기준 표와 1/10 예외</h2>
+<p>유별이 다른 위험물을 같은 곳에 둘 수 있는지는 위험물안전관리법 시행규칙 별표 19의 혼재기준으로 판정합니다. 원리는 단순합니다. 산화성 물질(제1류·제6류)과 가연성·환원성 물질(제2~5류)을 떼어 놓는 것입니다.</p>
+<div class="tablewrap">
+<table>
+<thead><tr><th>구분</th><th class="c">제1류</th><th class="c">제2류</th><th class="c">제3류</th><th class="c">제4류</th><th class="c">제5류</th><th class="c">제6류</th></tr></thead>
+<tbody>
+<tr><th>제1류</th><td class="c">–</td><td class="c">×</td><td class="c">×</td><td class="c">×</td><td class="c">×</td><td class="c">○</td></tr>
+<tr><th>제2류</th><td class="c">×</td><td class="c">–</td><td class="c">×</td><td class="c">○</td><td class="c">○</td><td class="c">×</td></tr>
+<tr><th>제3류</th><td class="c">×</td><td class="c">×</td><td class="c">–</td><td class="c">○</td><td class="c">×</td><td class="c">×</td></tr>
+<tr><th>제4류</th><td class="c">×</td><td class="c">○</td><td class="c">○</td><td class="c">–</td><td class="c">○</td><td class="c">×</td></tr>
+<tr><th>제5류</th><td class="c">×</td><td class="c">○</td><td class="c">×</td><td class="c">○</td><td class="c">–</td><td class="c">×</td></tr>
+<tr><th>제6류</th><td class="c">○</td><td class="c">×</td><td class="c">×</td><td class="c">×</td><td class="c">×</td><td class="c">–</td></tr>
+</tbody>
+</table>
+</div>
+<p>○가 혼재 가능, ×가 혼재 금지입니다. 표는 대각선을 기준으로 대칭이므로 외울 때는 다섯 줄만 기억하면 됩니다. 제1류는 제6류와만, 제2류는 제4류·제5류와, 제3류는 제4류와만, 제4류는 제2류·제3류·제5류와, 제5류는 제2류·제4류와 가능합니다.</p>
+<div class="tip"><b>1/10 예외</b>혼재기준은 지정수량의 1/10 이하인 위험물에는 적용하지 않습니다(시행규칙 별표 19 비고). 예를 들어 50kg이 지정수량인 염소산염류는 5kg 이하일 때 혼재 금지 조합에 걸리지 않습니다. 다만 이 예외는 혼재기준에만 해당하고, 보유공지·소화설비 같은 다른 기준이 함께 면제되는 것은 아닙니다.</div>
+<p>이 표는 유별 기준입니다. 같은 류 안에서도 서로 반응하는 조합은 얼마든지 있으므로, 실제 배치는 MSDS 10항(반응성·화학적 안정성)과 현장 위험성평가로 마무리합니다. 운반 단계에도 같은 취지의 기준이 있어, 차량에 실을 때 혼재 금지 조합과 고압가스 적재 제한을 함께 확인해야 합니다.</p>
+
+<h2 id="s6">6. 배수에 따라 달라지는 행정 요건</h2>
+<p>배수를 구하는 이유는 1배를 넘었는지 보려는 것만이 아닙니다. 배수 규모가 각종 의무의 시작선을 가릅니다. 아래는 시행령에 명시된 대표적인 기준입니다.</p>
+<div class="tablewrap">
+<table>
+<thead><tr><th>의무</th><th>기준</th><th>근거</th></tr></thead>
+<tbody>
+<tr><td>예방규정 작성</td><td>제조소 10배 이상 / 옥외저장소 100배 이상 / 옥내저장소 150배 이상 / 옥외탱크저장소 200배 이상 / 이송취급소·암반탱크저장소 / 일반취급소 10배 이상(일부 제외)</td><td>시행령 제15조</td></tr>
+<tr><td>예방규정 이행실태 평가</td><td>저장·취급 최대수량 합계 3,000배 이상</td><td>시행령 제15조 제2항</td></tr>
+<tr><td>자체소방대 설치</td><td>제4류를 취급하는 제조소·일반취급소 3,000배 이상 / 제4류 옥외탱크저장소 50만배 이상</td><td>시행령 제18조</td></tr>
+<tr><td>정기점검</td><td>예방규정 대상 제조소등, 지하탱크저장소, 이동탱크저장소 등</td><td>시행령 제16조</td></tr>
+<tr><td>정기검사</td><td>액체위험물 50만 L 이상 옥외탱크저장소</td><td>시행령 제17조</td></tr>
+<tr><td>안전관리자 자격</td><td>제4류만 취급하는 5배 이하 제조소 등은 위험물기능사도 선임 가능, 그 밖의 규모는 위험물기능장·위험물산업기사 또는 실무 2년 이상 기능사</td><td>시행령 별표 6</td></tr>
+</tbody>
+</table>
+</div>
+<p>안전관리자는 선임한 날부터 14일 이내에 소방서에 신고하고, 해임·퇴직 시에는 30일 이내에 다시 선임합니다. 일시적으로 직무를 수행할 수 없으면 30일을 넘지 않는 범위에서 대리자를 지정합니다. 배수는 이 신고 서류의 “시설 규모”란을 채우는 값이기도 하므로, 증량·품목 변경 때마다 다시 계산해 두는 편이 좋습니다.</p>
+
+<h2 id="s7">7. 저장소 관리 체크리스트</h2>
+<ol>
+  <li><strong>품명 판정.</strong> MSDS 1항(제품명·회사), 9항(물리화학적 특성: 인화점·비중·용해도)을 보고 류와 품명을 정합니다. 인화점과 수용성 여부가 제4류 배수를 좌우합니다.</li>
+  <li><strong>지정수량 확인.</strong> 별표 1에서 그 품명의 지정수량을 찾습니다. 제5류는 제1종·제2종 구분을 고시에서 확인합니다.</li>
+  <li><strong>수량 집계.</strong> 용기 단위(200L 드럼, 20L 캔, 20kg 박스)로 세고, 실제 보유량과 곧 들여올 물량을 구분해 적습니다. 검사에서는 “저장·취급 최대수량”을 봅니다.</li>
+  <li><strong>배수 합산.</strong> 품명별로 나눠 더합니다. 단위가 kg인지 L인지, 밀도 환산이 필요한지 확인합니다.</li>
+  <li><strong>혼재 판정.</strong> 유별 표로 같은 구획에 둘 수 있는지 보고, 1/10 이하 예외를 적용합니다.</li>
+  <li><strong>행정 요건 확인.</strong> 배수로 예방규정·자체소방대·안전관리자 자격·정기점검 대상 여부를 확인합니다.</li>
+  <li><strong>기록 유지.</strong> 계산표를 파일로 남기고, 근거(별표 번호), 확인일, 담당자를 함께 적습니다. 법령이 개정되면 같은 표로 다시 계산해 차이를 비교합니다.</li>
+</ol>
+<div class="cta" href="/hazmat-calc/">
+  <span class="k">바로 계산</span>
+  <b>위험물 지정수량·혼재기준 계산기</b>
+  <span class="d">물질명이나 CAS 번호로 검색해 수량(kg·L)을 넣으면 지정수량 배수, 혼재 가능 여부, 보유공지, 소화설비 적응성까지 한 화면에서 판정합니다. 위험물 91종과 참고 물질 9종이 들어 있습니다.</span>
+  <span class="go">계산기 열기 →</span>
+</div>
+
+<h2 id="s8">8. 자주 틀리는 지점</h2>
+<ul>
+  <li><strong>총량을 한 지정수량으로 나눈 계산.</strong> 품명이 다르면 반드시 나눠 더합니다.</li>
+  <li><strong>수용성 판정 누락.</strong> 아세톤·알코올류처럼 물에 잘 섞이는 물질은 제1·2·3석유류에서 수용성 지정수량을 적용합니다. 제1석유류 수용성은 400L로 비수용성(200L)의 두 배입니다.</li>
+  <li><strong>kg과 L 혼동.</strong> 고체 위험물은 kg, 액체는 L가 기준입니다. 액체를 kg으로 표기한 원료는 밀도로 환산하되, 어느 온도 기준인지 함께 적습니다.</li>
+  <li><strong>제5류 종 구분 생략.</strong> 제1종 10kg과 제2종 100kg은 10배 차이입니다.</li>
+  <li><strong>1/10 예외의 범위 착각.</strong> 혼재기준에만 적용되는 예외입니다.</li>
+  <li><strong>“위험물 아님”을 “규제 없음”으로 읽는 것.</strong> 산업안전보건법·화학물질관리법·소방시설법은 따로 적용됩니다.</li>
+  <li><strong>법령 개정 미반영.</strong> 별표 1의 제5류, 시행령의 위임 조항은 개정이 잦습니다. 계산에 쓴 별표의 개정일을 기록하고, 인허가 서류 전에는 국가법령정보센터 원문과 관할 소방서 확인을 거칩니다.</li>
+</ul>
+
+<h2 id="faq">9. 자주 묻는 질문</h2>
+<details class="faq">
+  <summary>지정수량 미만이면 아무 신고도 필요 없나요?</summary>
+  <p>위험물안전관리법상 제조소등 설치 허가와 안전관리자 선임 의무는 지정수량 이상에서 시작합니다. 다만 산업안전보건법의 MSDS·위험성평가, 화학물질관리법의 취급시설·유해화학물질 관리, 지자체 조례는 수량과 무관하게 적용될 수 있어 별도로 확인해야 합니다.</p>
+</details>
+<details class="faq">
+  <summary>같은 물질을 여러 탱크·용기에 나눠 두면 배수가 줄어드나요?</summary>
+  <p>아니요. 지정수량 배수는 같은 구내에 있는 저장·취급 수량을 합쳐 계산하는 것이 원칙입니다. 용기를 나눠 보관해도 같은 제조소등 안의 수량이면 합산합니다. 구획을 나눠 별도 시설로 보는 것은 시설 기준과 허가 단위를 따로 판단해야 하는 문제이므로 소방서 협의가 필요합니다.</p>
+</details>
+<details class="faq">
+  <summary>인화점은 어디에 적힌 값을 쓰나요?</summary>
+  <p>제조사 MSDS 9항의 인화점을 씁니다. 문헌마다 값이 조금씩 다를 때는 보수적으로 낮은 값을 적용해 류를 판정하는 편이 안전하고, 검사 대응에는 제조사 MSDS와 시험성적서를 근거로 남깁니다.</p>
+</details>
+<details class="faq">
+  <summary>혼재 가능(○)이면 같은 랙에 둬도 되나요?</summary>
+  <p>혼재기준은 유별 기준의 최소선입니다. 같은 류·품명 사이의 반응성, 온도·환기·누출 시 반응 같은 조건은 MSDS와 위험성평가로 따로 판단합니다. 현장에서는 혼재표가 ○인 조합도 금기물질 표시와 격리 거리를 두는 경우가 많습니다.</p>
+</details>
+<details class="faq">
+  <summary>계산 결과를 허가 서류에 그대로 써도 되나요?</summary>
+  <p>계산기는 판정을 돕는 도구입니다. 허가·검사 서류에 쓰는 배수는 품명 판정 근거(MSDS), 수량 집계표, 적용 별표를 함께 정리해 관할 소방서와 확인하는 절차를 거치는 것이 안전합니다. 계산에 쓴 법령 개정일도 함께 적어 두세요.</p>
+</details>
+</article>
+
+<h2 class="sec">이어서 읽을 가이드</h2>
+<p class="sectlead">지정수량 계산이 끝났다면, 시험 대비와 단위 환산은 아래 글로 이어집니다.</p>
+<div class="next">
+  <a href="/guides/chem-cert-cbt-strategy.html"><b>위험물·환경·안전 자격증 회독 전략</b><span>과락 구조, 기출 3회독, 오답노트 운영법</span></a>
+  <a href="/guides/chem-unit-conversion-guide.html"><b>화학·공정 단위 환산과 농도 계산</b><span>wt%·M·ppm, bar·psi, SCCM 환산</span></a>
+  <a href="/chem-cert-cbt/"><b>자격증 CBT 11종</b><span>위험물·환경·안전 기출 15,656문항</span></a>
+</div>
+
+<footer>
+  <nav aria-label="사이트 안내">
+    <a href="/">홈</a>
+    <a href="/guides/">가이드 전체</a>
+    <a href="/about.html">사이트 소개</a>
+    <a href="/about.html#contact">문의</a>
+    <a href="/privacy.html">개인정보처리방침</a>
+  </nav>
+  <p>법령 수치는 2026년 12월 16일 기준 국가법령정보센터의 위험물안전관리법 시행령·시행규칙 별표를 대조해 정리했습니다. 법령은 개정될 수 있으므로 인허가·검사 전에는 원문과 관할 소방서 확인을 거치세요.</p>
+  <p>© 2026 케미테크 웹툴 · 운영: 테크머니 노트</p>
+</footer>
+</div>
+</body>
+</html>
