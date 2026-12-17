@@ -1534,12 +1534,13 @@ const GENERIC_EVENTS = [
 
 // ===== 외교·무역·전쟁 이벤트 (일본·중국 중심, 시대별) =====
 // minYear~maxYear 구간에 1회 발생. major는 마감 해에 확정 발생, 나머지는 확률 발생.
+// minRank가 있는 고위 외교는 직급 조건 미달 시 앞쪽 lockCount개(기본: 마지막 제외 전부) 선택지가 잠긴다.
 const FOREIGN_EVENTS = [
     { id:'waegu-1389', minYear:1389, maxYear:1389, major:true, title:'왜구 침입과 쓰시마 정벌', desc:'왜구가 남해안을 약탈하고 있습니다. 조정은 쓰시마 정벌을 논의하고, 가문의 배와 군량이 필요합니다.', choices:[
         { text:'정벌군에 배와 군량을 댄다', eff:{ wealth:-70, fame:45, war:3, safety:-8, merit:2 } },
         { text:'해안 마을 방비를 돕는다', eff:{ wealth:-40, fame:30, safety:8 } },
         { text:'내륙으로 물러나 가업을 지킨다', eff:{ safety:10, fame:-10 } } ] },
-    { id:'ming-border-1390', minYear:1390, maxYear:1391, title:'명·여진과의 북방 외교', desc:'원이 무너지고 명이 들어선 뒤, 북방 국경과 여진 부족을 두고 외교전이 벌어지고 있습니다. 송·원 시절의 교역 질서도 흔들립니다.', choices:[
+    { id:'ming-border-1390', minYear:1390, maxYear:1391, minRank:5, title:'명·여진과의 북방 외교', desc:'원이 무너지고 명이 들어선 뒤, 북방 국경과 여진 부족을 두고 외교전이 벌어지고 있습니다. 송·원 시절의 교역 질서도 흔들립니다.', choices:[
         { text:'명과의 사신 왕래를 후원한다', eff:{ wealth:-60, fame:35, pol:2, merit:1 } },
         { text:'여진 부족과 교역로를 튼다', eff:{ wealth:-50, delayed:{ years:4, text:'북방 교역로가 열려 모피·인삼 거래로 이익을 봤습니다.', eff:{ wealth:220 } } } },
         { text:'국경 분쟁에 휘말리지 않는다', eff:{ safety:8 } } ] },
@@ -1558,11 +1559,11 @@ const FOREIGN_EVENTS = [
         { text:'진압군에 물자를 댄다', eff:{ wealth:-70, fame:45, safety:-6, merit:2 } },
         { text:'피난민을 구휼한다', eff:{ wealth:-50, fame:40, safety:6 } },
         { text:'교역 재개 후를 노려 물자를 사둔다', eff:{ wealth:-60, delayed:{ years:4, text:'교역이 재개되며 사둔 물자가 비싸게 팔렸습니다.', eff:{ wealth:260 } } } } ] },
-    { id:'tongsinsa-1607', minYear:1607, maxYear:1610, title:'통신사 재개와 국교 회복', desc:'왜란의 상처가 아물지 않았지만, 일본과의 국교를 회복할 통신사 파견이 결정됐습니다.', choices:[
+    { id:'tongsinsa-1607', minYear:1607, maxYear:1610, minRank:5, lockCount:2, title:'통신사 재개와 국교 회복', desc:'왜란의 상처가 아물지 않았지만, 일본과의 국교를 회복할 통신사 파견이 결정됐습니다.', choices:[
         { text:'통신사 행렬을 후원하고 인맥을 넓힌다', eff:{ wealth:-80, fame:45, pol:2, merit:1 } },
         { text:'포로 송환 협상에 힘을 보탠다', eff:{ fame:60, safety:-5, merit:2 } },
         { text:'왜와의 화친에 반대하며 여론을 이끈다', eff:{ fame:35, safety:-8 } } ] },
-    { id:'sarhu-1619', minYear:1619, maxYear:1622, title:'사르후 전투와 명·청 교체', desc:'명이 후금에 패하고 대륙의 주인이 바뀌려 합니다. 어느 편에 설지, 실리를 챙길지 갈림길입니다.', choices:[
+    { id:'sarhu-1619', minYear:1619, maxYear:1622, minRank:6, title:'사르후 전투와 명·청 교체', desc:'명이 후금에 패하고 대륙의 주인이 바뀌려 합니다. 어느 편에 설지, 실리를 챙길지 갈림길입니다.', choices:[
         { text:'명과의 의리를 지키며 원병을 후원한다', eff:{ wealth:-90, fame:50, safety:-10, merit:2 } },
         { text:'후금과 은밀히 교역해 실리를 챙긴다', eff:{ wealth:220, fame:-25 } },
         { text:'양쪽 모두와 거리를 두고 방비를 굳힌다', eff:{ wealth:-60, safety:12 } } ] },
@@ -1570,19 +1571,19 @@ const FOREIGN_EVENTS = [
         { text:'의병과 군량을 보내 항전한다', eff:{ wealth:-80, fame:55, war:3, safety:-12, merit:2 } },
         { text:'피난민 구휼에 나선다', eff:{ wealth:-60, fame:45, safety:6 } },
         { text:'전란을 피해 재산을 숨긴다', eff:{ safety:10, fame:-15 } } ] },
-    { id:'bukbeol-diplo-1652', minYear:1652, maxYear:1655, title:'청 사신 접대와 북벌의 그림자', desc:'청 사신이 오갈 때마다 조공 외교의 굴욕과 북벌의 대의가 충돌합니다. 사신 접대 비용과 정보전이 가문의 몫이 될 수 있습니다.', choices:[
+    { id:'bukbeol-diplo-1652', minYear:1652, maxYear:1655, minRank:5, title:'청 사신 접대와 북벌의 그림자', desc:'청 사신이 오갈 때마다 조공 외교의 굴욕과 북벌의 대의가 충돌합니다. 사신 접대 비용과 정보전이 가문의 몫이 될 수 있습니다.', choices:[
         { text:'사신 접대를 맡아 청의 정보를 수집한다', eff:{ wealth:-70, fame:35, pol:3, merit:1 } },
         { text:'북벌 준비에 군자금을 댄다', eff:{ wealth:-100, fame:50, safety:-8, merit:2 } },
         { text:'청 상인과의 교역으로 이득을 본다', eff:{ wealth:200, fame:-20 } } ] },
-    { id:'baekdu-1712', minYear:1712, maxYear:1715, title:'백두산 정계비와 국경 획정', desc:'청과 국경을 획정하는 정계비가 세워졌습니다. 북방 땅과 교역의 경계가 정해집니다.', choices:[
+    { id:'baekdu-1712', minYear:1712, maxYear:1715, minRank:5, title:'백두산 정계비와 국경 획정', desc:'청과 국경을 획정하는 정계비가 세워졌습니다. 북방 땅과 교역의 경계가 정해집니다.', choices:[
         { text:'국경 조사단을 후원한다', eff:{ wealth:-60, fame:40, int:2, merit:1 } },
         { text:'국경 지대 교역 거점을 세운다', eff:{ wealth:-80, delayed:{ years:6, text:'국경 교역 거점이 북방 무역의 중심이 됐습니다.', eff:{ wealth:340 } } } },
         { text:'국경 분쟁을 피해 내륙에 집중한다', eff:{ safety:8, fame:10 } } ] },
-    { id:'gyemi-tongsinsa-1763', minYear:1763, maxYear:1766, title:'계미통신사와 문화 교류', desc:'일본에 통신사가 파견됩니다. 학문·예술 교류와 함께 일본의 정세를 살필 기회입니다.', choices:[
+    { id:'gyemi-tongsinsa-1763', minYear:1763, maxYear:1766, minRank:4, title:'계미통신사와 문화 교류', desc:'일본에 통신사가 파견됩니다. 학문·예술 교류와 함께 일본의 정세를 살필 기회입니다.', choices:[
         { text:'통신사에 학자와 예물을 보낸다', eff:{ wealth:-70, fame:45, int:3, merit:1 } },
         { text:'일본 서적과 기술을 들여온다', eff:{ wealth:-60, int:3, delayed:{ years:5, text:'일본에서 들인 기술이 가문 공방을 발전시켰습니다.', eff:{ wealth:280 } } } },
         { text:'왜와의 교류 자체를 경계한다', eff:{ fame:20, safety:6 } } ] },
-    { id:'yeonhaeng-1784', minYear:1784, maxYear:1788, title:'연행사와 북학의 바람', desc:'청에 다녀온 연행사들이 청의 문물을 배우자는 북학을 주장합니다. 가문의 자제를 연행에 보낼 수 있습니다.', choices:[
+    { id:'yeonhaeng-1784', minYear:1784, maxYear:1788, minRank:4, title:'연행사와 북학의 바람', desc:'청에 다녀온 연행사들이 청의 문물을 배우자는 북학을 주장합니다. 가문의 자제를 연행에 보낼 수 있습니다.', choices:[
         { text:'자제를 연행에 보내 청 문물을 배운다', eff:{ wealth:-80, int:4, delayed:{ years:6, text:'청에서 배운 문물이 가문 사업에 새 바람을 넣었습니다.', eff:{ wealth:320, fame:30 } } } },
         { text:'북학 서적을 출판해 보급한다', eff:{ wealth:-60, fame:45, int:2 } },
         { text:'청 문물은 오랑캐 것이라며 배척한다', eff:{ fame:25, safety:6 } } ] },
@@ -1590,7 +1591,7 @@ const FOREIGN_EVENTS = [
         { text:'강화도 방비에 물자와 자금을 댄다', eff:{ wealth:-100, fame:55, safety:-8, merit:2 } },
         { text:'개항 협상에 대비해 일본어 통역을 양성한다', eff:{ wealth:-60, int:3, pol:2 } },
         { text:'전쟁 물자 시세로 이득을 챙긴다', eff:{ wealth:220, fame:-30 } } ] },
-    { id:'imo-1882', minYear:1882, maxYear:1883, title:'임오군란과 청의 개입', desc:'군란을 빌미로 청군이 들어와 내정에 간섭하기 시작했습니다. 일본도 공사관을 지키겠다며 병력을 보냅니다.', choices:[
+    { id:'imo-1882', minYear:1882, maxYear:1883, minRank:6, title:'임오군란과 청의 개입', desc:'군란을 빌미로 청군이 들어와 내정에 간섭하기 시작했습니다. 일본도 공사관을 지키겠다며 병력을 보냅니다.', choices:[
         { text:'자주 외교를 주장하는 세력을 후원한다', eff:{ wealth:-80, fame:50, safety:-10, merit:2 } },
         { text:'청·일 양쪽 상인과 거래해 실리를 챙긴다', eff:{ wealth:240, fame:-20 } },
         { text:'혼란을 피해 지방으로 가업을 옮긴다', eff:{ wealth:-50, safety:12 } } ] },
@@ -1602,7 +1603,7 @@ const FOREIGN_EVENTS = [
         { text:'중립 유지와 자주 외교를 후원한다', eff:{ wealth:-100, fame:60, safety:-10, merit:2 } },
         { text:'전쟁 물자 보급으로 이득을 본다', eff:{ wealth:350, fame:-35 } },
         { text:'가족과 재산을 안전한 곳으로 옮긴다', eff:{ wealth:-60, safety:14 } } ] },
-    { id:'hague-1907', minYear:1907, maxYear:1908, title:'헤이그 특사', desc:'을사늑약의 부당함을 알리려 헤이그에 특사가 파견됐습니다. 국제 여론을 움직일 자금이 필요합니다.', choices:[
+    { id:'hague-1907', minYear:1907, maxYear:1908, minRank:7, title:'헤이그 특사', desc:'을사늑약의 부당함을 알리려 헤이그에 특사가 파견됐습니다. 국제 여론을 움직일 자금이 필요합니다.', choices:[
         { text:'특사 활동 자금을 몰래 댄다', eff:{ wealth:-120, fame:75, safety:-14, antiJapan:2, merit:3 } },
         { text:'국내 여론전을 후원한다', eff:{ wealth:-70, fame:50, safety:-8 } },
         { text:'일본의 눈치를 보며 침묵한다', eff:{ safety:12, fame:-25 } } ] },
@@ -1614,101 +1615,102 @@ const FOREIGN_EVENTS = [
         { text:'만주 독립운동 거점을 후원한다', eff:{ wealth:-120, fame:70, safety:-14, antiJapan:2, merit:2 } },
         { text:'만주 개발 사업에 투자한다', eff:{ wealth:-150, delayed:{ years:6, text:'만주 사업 투자가 큰 수익을 냈지만, 시대의 그늘도 깊어졌습니다.', eff:{ wealth:600, fame:-30 } } } },
         { text:'국내 가업을 지키며 사태를 관망한다', eff:{ safety:10, fame:10 } } ] },
-    { id:'hanil-1965', minYear:1965, maxYear:1967, major:true, title:'한일협정 체결', desc:'일본과 국교를 정상화하는 협정이 체결됐습니다. 청구권 자금과 일본 자본이 들어오지만, 굴욕 외교라는 비판도 거셉니다.', choices:[
+    { id:'hanil-1965', minYear:1965, maxYear:1967, major:true, minRank:7, title:'한일협정 체결', desc:'일본과 국교를 정상화하는 협정이 체결됐습니다. 청구권 자금과 일본 자본이 들어오지만, 굴욕 외교라는 비판도 거셉니다.', choices:[
         { text:'일본 자본·기술 도입 사업에 참여한다', eff:{ wealth:-200, delayed:{ years:7, text:'일본 기술 도입 사업이 가문의 제조업을 키웠습니다.', eff:{ wealth:900, fame:30 } } } },
         { text:'협정 반대 여론과 역사 정의를 후원한다', eff:{ wealth:-100, fame:80, safety:-8, merit:2 } },
         { text:'국내 시장 방어에 집중한다', eff:{ wealth:150, safety:8 } } ] },
-    { id:'hanchung-1992', minYear:1992, maxYear:1994, major:true, title:'한중수교', desc:'중국과 국교를 맺었습니다. 거대한 시장이 열리고, 가문의 사업도 대륙을 향할 수 있습니다.', choices:[
+    { id:'hanchung-1992', minYear:1992, maxYear:1994, major:true, minRank:7, title:'한중수교', desc:'중국과 국교를 맺었습니다. 거대한 시장이 열리고, 가문의 사업도 대륙을 향할 수 있습니다.', choices:[
         { text:'중국 진출 사업에 대규모 투자한다', eff:{ wealth:-300, delayed:{ years:8, text:'중국 진출이 성공해 가문 사업이 대륙으로 뻗었습니다.', eff:{ wealth:1400, fame:50 } } } },
         { text:'중국과의 문화·학술 교류를 후원한다', eff:{ wealth:-120, fame:70, int:3 } },
         { text:'중국 저가 공세에 대비해 내실을 다진다', eff:{ wealth:200, safety:10 } } ] },
-    { id:'hanil-decl-1998', minYear:1998, maxYear:2000, title:'한일 공동선언과 문화 개방', desc:'일본 문화 개방과 미래지향적 관계 선언이 나왔습니다. 문화·관광 사업의 기회가 열립니다.', choices:[
+    { id:'hanil-decl-1998', minYear:1998, maxYear:2000, minRank:5, title:'한일 공동선언과 문화 개방', desc:'일본 문화 개방과 미래지향적 관계 선언이 나왔습니다. 문화·관광 사업의 기회가 열립니다.', choices:[
         { text:'한일 문화·관광 사업에 투자한다', eff:{ wealth:-180, delayed:{ years:5, text:'문화 개방 특수로 투자 사업이 번창했습니다.', eff:{ wealth:700, fame:40 } } } },
         { text:'역사 교육과 교류 재단을 후원한다', eff:{ wealth:-100, fame:75, merit:2 } },
         { text:'개방의 부작용을 경계하며 관망한다', eff:{ safety:8, fame:15 } } ] },
-    { id:'dokdo-2005', minYear:2005, maxYear:2007, title:'독도와 역사 교과서 갈등', desc:'일본의 독도 영유권 주장과 역사 교과서 왜곡으로 한일 관계가 얼어붙었습니다.', choices:[
+    { id:'dokdo-2005', minYear:2005, maxYear:2007, minRank:5, title:'독도와 역사 교과서 갈등', desc:'일본의 독도 영유권 주장과 역사 교과서 왜곡으로 한일 관계가 얼어붙었습니다.', choices:[
         { text:'역사 연구와 국제 홍보를 후원한다', eff:{ wealth:-120, fame:80, merit:2 } },
         { text:'일본 사업 비중을 줄이고 시장을 다변화한다', eff:{ wealth:-100, delayed:{ years:4, text:'시장 다변화가 갈등의 충격을 줄였습니다.', eff:{ wealth:450 } } } },
         { text:'사업에 지장 없게 조용히 지낸다', eff:{ wealth:180, fame:-25 } } ] },
-    { id:'thaad-2017', minYear:2017, maxYear:2018, major:true, title:'사드 배치와 한중 갈등', desc:'사드 배치로 중국의 경제 보복이 이어지고 있습니다. 가문의 중국 사업이 직격탄을 맞았습니다.', choices:[
+    { id:'thaad-2017', minYear:2017, maxYear:2018, major:true, minRank:7, lockCount:3, title:'사드 배치와 한중 갈등', desc:'사드 배치로 중국의 경제 보복이 이어지고 있습니다. 가문의 중국 사업이 직격탄을 맞았습니다.', choices:[
         { text:'중국 사업 손실을 감수하고 안보를 지지한다', eff:{ wealth:-250, fame:70, safety:10, merit:2 } },
         { text:'동남아·인도로 시장을 옮긴다', eff:{ wealth:-200, delayed:{ years:5, text:'시장 이전이 성공해 새 성장축이 생겼습니다.', eff:{ wealth:800 } } } },
         { text:'중국과의 관계 회복을 위해 로비한다', eff:{ wealth:-150, fame:-30, delayed:{ years:3, text:'관계가 풀리며 중국 사업이 회복됐습니다.', eff:{ wealth:500 } } } } ] },
-    { id:'semi-2019', minYear:2019, maxYear:2020, major:true, title:'일본 반도체 수출 규제', desc:'일본이 반도체 핵심 소재 수출을 규제했습니다. 소재 국산화와 공급망 재편이 시급합니다.', choices:[
+    { id:'semi-2019', minYear:2019, maxYear:2020, major:true, minRank:7, title:'일본 반도체 수출 규제', desc:'일본이 반도체 핵심 소재 수출을 규제했습니다. 소재 국산화와 공급망 재편이 시급합니다.', choices:[
         { text:'소재 국산화 사업에 투자한다', eff:{ wealth:-300, int:4, delayed:{ years:6, text:'국산화 소재가 채택돼 가문이 공급망의 핵심이 됐습니다.', eff:{ wealth:1300, fame:80 } } } },
         { text:'불매 운동과 여론전을 후원한다', eff:{ wealth:-100, fame:75, merit:2 } },
         { text:'규제 우회 조달로 버틴다', eff:{ wealth:250, fame:-30, safety:-8 } } ] },
-    { id:'supply-2038', minYear:2038, maxYear:2042, title:'동아시아 공급망 동맹', desc:'반도체·배터리·AI 칩을 둘러싼 동아시아 공급망 동맹 논의가 본격화됐습니다. 일본·중국과의 협력과 경쟁이 동시에 벌어집니다.', choices:[
+    { id:'supply-2038', minYear:2038, maxYear:2042, minRank:8, title:'동아시아 공급망 동맹', desc:'반도체·배터리·AI 칩을 둘러싼 동아시아 공급망 동맹 논의가 본격화됐습니다. 일본·중국과의 협력과 경쟁이 동시에 벌어집니다.', choices:[
         { text:'동맹의 핵심 공급자로 참여한다', eff:{ wealth:-400, delayed:{ years:7, text:'공급망 동맹의 핵심 기업으로 자리 잡았습니다.', eff:{ wealth:1800, fame:90 } } } },
         { text:'독자 기술로 어느 진영에도 속하지 않는다', eff:{ wealth:-300, int:5, fame:80 } },
         { text:'갈등을 피해 지구연방 시장으로 옮긴다', eff:{ wealth:400, safety:12 } } ] },
-    { id:'ea-fed-2052', minYear:2052, maxYear:2057, title:'동아시아 연방 논의', desc:'지구연방 아래 동아시아 지역 연방을 만들자는 논의가 일고 있습니다. 역사 갈등을 넘어설 수 있을지가 관건입니다.', choices:[
+    { id:'ea-fed-2052', minYear:2052, maxYear:2057, minRank:8, lockCount:1, title:'동아시아 연방 논의', desc:'지구연방 아래 동아시아 지역 연방을 만들자는 논의가 일고 있습니다. 역사 갈등을 넘어설 수 있을지가 관건입니다.', choices:[
         { text:'동아시아 연방 구상을 후원한다', eff:{ wealth:-300, fame:120, pol:4, merit:3 } },
         { text:'주권과 역사 정의를 앞세워 신중론을 편다', eff:{ fame:80, safety:10 } },
         { text:'연방 특수를 사업 기회로 삼는다', eff:{ wealth:-250, delayed:{ years:6, text:'연방 논의 특수로 가문 사업이 확장됐습니다.', eff:{ wealth:1100 } } } } ] },
-    { id:'orbit-2064', minYear:2064, maxYear:2068, title:'궤도 자원과 동아시아 갈등', desc:'궤도 자원 채굴권을 두고 동아시아 각국이 경쟁합니다. 우주 시대의 외교전이 벌어지고 있습니다.', choices:[
+    { id:'orbit-2064', minYear:2064, maxYear:2068, minRank:8, title:'궤도 자원과 동아시아 갈등', desc:'궤도 자원 채굴권을 두고 동아시아 각국이 경쟁합니다. 우주 시대의 외교전이 벌어지고 있습니다.', choices:[
         { text:'공동 개발 컨소시엄을 주도한다', eff:{ wealth:-500, fame:130, pol:4, merit:3, delayed:{ years:5, text:'공동 개발이 성공해 가문이 우주 자원 시대의 주역이 됐습니다.', eff:{ wealth:2000 } } } },
         { text:'독자 채굴권을 확보해 경쟁한다', eff:{ wealth:-450, safety:-12, delayed:{ years:5, text:'독자 채굴이 성공해 막대한 자원을 확보했습니다.', eff:{ wealth:2200, fame:60 } } } },
         { text:'갈등을 피해 화성 사업에 집중한다', eff:{ wealth:500, safety:12 } } ] }
 ];
 
 // ===== 정책 이슈 찬반 시스템 =====
+// 찬반 선택은 직급 조건(minRank) 이상일 때만 가능. 낮으면 소문으로만 접하고 관망만 가능.
 // 찬성/반대 선택이 policyLean(개혁·개방 + / 전통·수호 -)에 누적되고,
 // 가문 역량·누적 성향에 따라 정책 채택 여부가 갈려 역사가 달라진다.
 // axis: 찬성이 개혁·개방 방향이면 +1, 전통·강경 방향이면 -1. hist: 기록상 채택 여부.
 const POLICY_ISSUES = [
-    { id:'gwajeon', minYear:1390, maxYear:1391, axis:1, hist:true, title:'과전법 시행 찬반', desc:'권문세족의 토지를 몰수해 관리에게 과전을 나눠주는 개혁이 추진됩니다. 가문의 토지와 기득권이 걸린 문제입니다.',
+    { id:'gwajeon', minYear:1390, maxYear:1391, axis:1, hist:true, minRank:3, title:'과전법 시행 찬반', desc:'권문세족의 토지를 몰수해 관리에게 과전을 나눠주는 개혁이 추진됩니다. 가문의 토지와 기득권이 걸린 문제입니다.',
       supText:'과전법 개혁을 지지한다', supEff:{ wealth:-60, fame:45, pol:2 }, oppText:'기득권을 지키며 반대한다', oppEff:{ wealth:120, fame:-25 },
       winText:'과전법이 시행돼 토지 질서가 바로잡혔습니다.', loseText:'과전법은 좌절되고 권문세족의 토지 겸병이 이어집니다.' },
-    { id:'hangul', minYear:1442, maxYear:1442, axis:1, hist:true, title:'훈민정음 반포 찬반', desc:'임금이 백성을 위한 새 문자를 만들려 합니다. 사대부들은 오랑캐 문자라며 반발합니다.',
+    { id:'hangul', minYear:1442, maxYear:1442, axis:1, hist:true, minRank:7, title:'훈민정음 반포 찬반', desc:'임금이 백성을 위한 새 문자를 만들려 합니다. 사대부들은 오랑캐 문자라며 반발합니다.',
       supText:'새 문자 반포를 지지한다', supEff:{ fame:50, int:3, safety:-6 }, oppText:'사대부의 반발에 동조한다', oppEff:{ fame:20, safety:8 },
       winText:'훈민정음이 반포돼 백성이 글을 깨치기 시작했습니다.', loseText:'새 문자는 반포가 미뤄지고 한자 질서가 이어집니다.', flag:'hangulAdopted' },
-    { id:'jogwangjo', minYear:1519, maxYear:1519, axis:1, hist:false, title:'조광조의 개혁 찬반', desc:'현량과·위훈 삭제 등 급진 개혁이 추진됩니다. 훈구의 반발이 거셉니다.',
+    { id:'jogwangjo', minYear:1519, maxYear:1519, axis:1, hist:false, minRank:6, title:'조광조의 개혁 찬반', desc:'현량과·위훈 삭제 등 급진 개혁이 추진됩니다. 훈구의 반발이 거셉니다.',
       supText:'개혁파를 후원한다', supEff:{ wealth:-70, fame:55, safety:-14 }, oppText:'훈구와 손잡고 개혁을 막는다', oppEff:{ wealth:180, fame:-30, safety:8 },
       winText:'개혁이 살아남아 사림의 시대가 앞당겨졌습니다.', loseText:'개혁파는 숙청되고 훈구의 세상이 이어집니다.' },
-    { id:'daedong', minYear:1608, maxYear:1612, axis:1, hist:true, title:'대동법 시행 찬반', desc:'공납을 쌀로 통일하는 대동법이 논의됩니다. 백성의 부담은 줄지만 기득권의 이권이 사라집니다.',
+    { id:'daedong', minYear:1608, maxYear:1612, axis:1, hist:true, minRank:6, title:'대동법 시행 찬반', desc:'공납을 쌀로 통일하는 대동법이 논의됩니다. 백성의 부담은 줄지만 기득권의 이권이 사라집니다.',
       supText:'대동법 시행을 지지한다', supEff:{ wealth:-60, fame:55, pol:2 }, oppText:'이권을 지키며 반대한다', oppEff:{ wealth:160, fame:-30 },
       winText:'대동법이 시행돼 백성의 공납 부담이 크게 줄었습니다.', loseText:'대동법은 무산되고 공납의 폐단이 이어집니다.', flag:'daedongAdopted' },
-    { id:'bukbeol', minYear:1653, maxYear:1656, axis:-1, hist:false, title:'북벌 추진 찬반', desc:'청을 치자는 북벌론이 조정을 달굽니다. 대의명분과 현실의 국력이 충돌합니다.',
+    { id:'bukbeol', minYear:1653, maxYear:1656, axis:-1, hist:false, minRank:7, title:'북벌 추진 찬반', desc:'청을 치자는 북벌론이 조정을 달굽니다. 대의명분과 현실의 국력이 충돌합니다.',
       supText:'북벌 준비를 후원한다', supEff:{ wealth:-110, fame:60, war:3, safety:-10 }, oppText:'현실을 들어 북벌을 말린다', oppEff:{ fame:25, safety:10, wealth:60 },
       winText:'북벌 준비가 본격화돼 군사력이 크게 강화됐습니다.', loseText:'북벌은 구호에 그치고 청과의 실리 외교가 이어집니다.', flag:'bukbeolArmed' },
-    { id:'tangpyeong', minYear:1725, maxYear:1728, axis:1, hist:true, title:'탕평책 찬반', desc:'붕당을 가리지 않고 인재를 쓰는 탕평이 추진됩니다. 가문의 파벌 인맥이 흔들립니다.',
+    { id:'tangpyeong', minYear:1725, maxYear:1728, axis:1, hist:true, minRank:6, title:'탕평책 찬반', desc:'붕당을 가리지 않고 인재를 쓰는 탕평이 추진됩니다. 가문의 파벌 인맥이 흔들립니다.',
       supText:'탕평을 지지하고 인재를 천거한다', supEff:{ fame:50, pol:3 }, oppText:'우리 파벌의 몫을 지키려 반대한다', oppEff:{ wealth:140, fame:-25 },
       winText:'탕평이 자리 잡아 정국이 안정됐습니다.', loseText:'붕당 싸움이 다시 격해졌습니다.' },
-    { id:'gyunyeok', minYear:1750, maxYear:1752, axis:1, hist:true, title:'균역법 찬반', desc:'군포 부담을 줄이는 균역법이 추진됩니다. 부족한 재정을 지주와 상인에게 메우려 합니다.',
+    { id:'gyunyeok', minYear:1750, maxYear:1752, axis:1, hist:true, minRank:5, title:'균역법 찬반', desc:'군포 부담을 줄이는 균역법이 추진됩니다. 부족한 재정을 지주와 상인에게 메우려 합니다.',
       supText:'균역법을 지지한다', supEff:{ wealth:-70, fame:55 }, oppText:'재정 부담을 이유로 반대한다', oppEff:{ wealth:130, fame:-30 },
       winText:'균역법으로 백성의 군역 부담이 줄었습니다.', loseText:'균역법은 좌절되고 군포의 폐단이 이어집니다.' },
-    { id:'sinhae', minYear:1791, maxYear:1793, axis:1, hist:true, title:'신해통공 찬반', desc:'시전 상인의 독점 특권을 폐지하는 신해통공이 추진됩니다. 자유 상업의 문이 열립니다.',
+    { id:'sinhae', minYear:1791, maxYear:1793, axis:1, hist:true, minRank:5, title:'신해통공 찬반', desc:'시전 상인의 독점 특권을 폐지하는 신해통공이 추진됩니다. 자유 상업의 문이 열립니다.',
       supText:'통공을 지지하고 상업에 투자한다', supEff:{ wealth:-80, fame:40, delayed:{ years:5, text:'자유 상업이 번창해 가문 상권이 넓어졌습니다.', eff:{ wealth:380 } } }, oppText:'시전 특권을 지키며 반대한다', oppEff:{ wealth:170, fame:-25 },
       winText:'신해통공으로 상업이 자유로워졌습니다.', loseText:'시전의 독점이 이어져 상업이 위축됐습니다.' },
-    { id:'seowon', minYear:1868, maxYear:1870, axis:1, hist:true, title:'서원 철폐 찬반', desc:'집권자가 전국 서원을 철폐하려 합니다. 유림의 반발이 하늘을 찌릅니다.',
+    { id:'seowon', minYear:1868, maxYear:1870, axis:1, hist:true, minRank:6, title:'서원 철폐 찬반', desc:'집권자가 전국 서원을 철폐하려 합니다. 유림의 반발이 하늘을 찌릅니다.',
       supText:'서원 철폐와 개혁을 지지한다', supEff:{ fame:50, safety:-12, pol:2 }, oppText:'유림과 함께 반대 상소를 올린다', oppEff:{ fame:35, safety:-6 },
       winText:'서원이 철폐되고 국가 재정이 바로잡혔습니다.', loseText:'유림의 반발로 서원 철폐는 무산됐습니다.' },
-    { id:'gaehang', minYear:1873, maxYear:1874, axis:1, hist:true, title:'개항 논의 찬반', desc:'일본과 서양의 개항 압박 속에, 문을 열 것인가 쇄국을 지킬 것인가 나라가 갈립니다.',
+    { id:'gaehang', minYear:1873, maxYear:1874, axis:1, hist:true, minRank:7, title:'개항 논의 찬반', desc:'일본과 서양의 개항 압박 속에, 문을 열 것인가 쇄국을 지킬 것인가 나라가 갈립니다.',
       supText:'개항과 개화를 지지한다', supEff:{ wealth:-90, fame:45, int:3, safety:-8 }, oppText:'척화를 주장하며 쇄국을 지킨다', oppEff:{ fame:50, safety:8 },
       winText:'개항 논의가 힘을 얻어 개화의 길이 열렸습니다.', loseText:'쇄국 여론이 이겨 개항은 더 늦어집니다.', flag:'gaehwaReady' },
-    { id:'danbal', minYear:1895, maxYear:1896, axis:1, hist:false, title:'단발령 찬반', desc:'상투를 자르라는 단발령이 내려졌습니다. 유림은 목숨 걸고 반대합니다.',
+    { id:'danbal', minYear:1895, maxYear:1896, axis:1, hist:false, minRank:5, title:'단발령 찬반', desc:'상투를 자르라는 단발령이 내려졌습니다. 유림은 목숨 걸고 반대합니다.',
       supText:'단발하고 개화에 앞장선다', supEff:{ fame:40, int:2, safety:-10 }, oppText:'상투를 지키며 반대한다', oppEff:{ fame:45, safety:-6 },
       winText:'단발이 퍼지며 근대 풍속이 자리 잡았습니다.', loseText:'단발령은 철회되고 상투의 시대가 이어집니다.' },
-    { id:'independence-club', minYear:1898, maxYear:1898, axis:1, hist:false, title:'의회 설립 찬반', desc:'독립협회가 의회 설립과 민권 신장을 요구합니다. 황실은 이를 위협으로 봅니다.',
+    { id:'independence-club', minYear:1898, maxYear:1898, axis:1, hist:false, minRank:6, title:'의회 설립 찬반', desc:'독립협회가 의회 설립과 민권 신장을 요구합니다. 황실은 이를 위협으로 봅니다.',
       supText:'의회 설립 운동을 후원한다', supEff:{ wealth:-90, fame:65, safety:-14 }, oppText:'황실 질서를 지키며 반대한다', oppEff:{ wealth:180, fame:-30, safety:8 },
       winText:'의회가 열려 입헌의 씨앗이 뿌려졌습니다.', loseText:'독립협회는 해산되고 황제권이 강화됐습니다.', flag:'parliamentEarly' },
-    { id:'land-reform', minYear:1949, maxYear:1950, axis:1, hist:true, title:'토지개혁 찬반', desc:'지주의 땅을 농민에게 나눠주는 토지개혁이 추진됩니다. 가문의 토지가 대상이 될 수 있습니다.',
+    { id:'land-reform', minYear:1949, maxYear:1950, axis:1, hist:true, minRank:7, title:'토지개혁 찬반', desc:'지주의 땅을 농민에게 나눠주는 토지개혁이 추진됩니다. 가문의 토지가 대상이 될 수 있습니다.',
       supText:'토지개혁을 지지하고 땅을 내놓는다', supEff:{ wealth:-250, fame:90, merit:2 }, oppText:'토지를 지키며 반대 로비를 한다', oppEff:{ wealth:200, fame:-40, safety:-8 },
       winText:'토지개혁으로 자작농이 늘고 사회가 안정됐습니다.', loseText:'토지개혁은 좌절되고 지주제가 이어집니다.', flag:'landReformDone' },
-    { id:'industrial', minYear:1962, maxYear:1965, axis:1, hist:true, title:'경제개발·산업화 찬반', desc:'정부가 수출 주도 산업화를 밀어붙입니다. 가문의 자본을 공장에 넣을지, 농업·상업에 남을지 갈립니다.',
+    { id:'industrial', minYear:1962, maxYear:1965, axis:1, hist:true, minRank:6, title:'경제개발·산업화 찬반', desc:'정부가 수출 주도 산업화를 밀어붙입니다. 가문의 자본을 공장에 넣을지, 농업·상업에 남을지 갈립니다.',
       supText:'산업화 정책에 올라타 공장에 투자한다', supEff:{ wealth:-300, delayed:{ years:8, text:'산업화의 물결을 타 가문 공장이 크게 성장했습니다.', eff:{ wealth:1200, fame:60 } } }, oppText:'무리한 개발이라며 반대하고 가업을 지킨다', oppEff:{ wealth:200, safety:10 },
       winText:'산업화가 궤도에 올라 수출이 폭발했습니다.', loseText:'산업화는 늦어지고 경제는 제자리걸음을 합니다.', flag:'industrialized' },
-    { id:'democracy', minYear:1987, maxYear:1987, axis:1, hist:true, title:'민주화 개헌 찬반', desc:'대통령 직선제 개헌 요구가 거리를 가득 메웠습니다. 가문의 자금과 여론이 향방을 가릅니다.',
+    { id:'democracy', minYear:1987, maxYear:1987, axis:1, hist:true, minRank:7, title:'민주화 개헌 찬반', desc:'대통령 직선제 개헌 요구가 거리를 가득 메웠습니다. 가문의 자금과 여론이 향방을 가릅니다.',
       supText:'민주화 개헌을 후원한다', supEff:{ wealth:-150, fame:100, safety:-10, merit:3 }, oppText:'질서 유지를 내세워 반대한다', oppEff:{ wealth:300, fame:-50, safety:8 },
       winText:'직선제 개헌이 이뤄져 민주주의가 열렸습니다.', loseText:'개헌은 무산되고 권위주의가 이어집니다.', flag:'democratized' },
-    { id:'realname', minYear:1993, maxYear:1994, axis:1, hist:true, title:'금융실명제 찬반', desc:'차명 계좌를 금지하는 금융실명제가 전격 시행됩니다. 가문의 숨은 자금이 드러날 수 있습니다.',
+    { id:'realname', minYear:1993, maxYear:1994, axis:1, hist:true, minRank:6, title:'금융실명제 찬반', desc:'차명 계좌를 금지하는 금융실명제가 전격 시행됩니다. 가문의 숨은 자금이 드러날 수 있습니다.',
       supText:'실명제를 지지하고 자금을 투명화한다', supEff:{ wealth:-120, fame:70 }, oppText:'자금을 해외로 빼돌리며 반대한다', oppEff:{ wealth:250, fame:-40, safety:-10 },
       winText:'금융실명제가 정착해 경제가 투명해졌습니다.', loseText:'실명제는 후퇴하고 차명 거래가 이어집니다.' },
-    { id:'semi-policy', minYear:2024, maxYear:2026, axis:1, hist:true, title:'반도체·AI 국가전략 찬반', desc:'반도체와 AI에 국가 역량을 집중하는 전략이 추진됩니다. 가문의 사업 방향이 걸린 선택입니다.',
+    { id:'semi-policy', minYear:2024, maxYear:2026, axis:1, hist:true, minRank:7, title:'반도체·AI 국가전략 찬반', desc:'반도체와 AI에 국가 역량을 집중하는 전략이 추진됩니다. 가문의 사업 방향이 걸린 선택입니다.',
       supText:'반도체·AI 전략에 대규모 투자한다', supEff:{ wealth:-400, int:4, delayed:{ years:7, text:'반도체·AI 투자가 가문을 미래 산업의 중심으로 만들었습니다.', eff:{ wealth:1700, fame:90 } } }, oppText:'과잉 투자라며 반대하고 본업에 집중한다', oppEff:{ wealth:300, safety:10 },
       winText:'반도체·AI 전략이 성공해 나라가 기술 패권을 잡았습니다.', loseText:'전략은 표류하고 기술 경쟁에서 뒤처집니다.', flag:'semiLeader' },
-    { id:'earth-fed', minYear:2040, maxYear:2043, axis:1, hist:true, title:'지구연방·우주 정책 찬반', desc:'지구연방 체제와 우주 개척에 국가 역량을 모으는 정책이 추진됩니다.',
+    { id:'earth-fed', minYear:2040, maxYear:2043, axis:1, hist:true, minRank:8, title:'지구연방·우주 정책 찬반', desc:'지구연방 체제와 우주 개척에 국가 역량을 모으는 정책이 추진됩니다.',
       supText:'지구연방과 우주 개척을 후원한다', supEff:{ wealth:-400, fame:120, pol:4, merit:3 }, oppText:'지구 문제부터 해결하자며 반대한다', oppEff:{ fame:60, safety:12 },
       winText:'지구연방이 출범하고 우주 시대가 열렸습니다.', loseText:'연방 구상은 좌절되고 각국 경쟁이 이어집니다.', flag:'earthFedSupport' }
 ];
@@ -3681,12 +3683,15 @@ function checkForeignPolicyEvents() {
     const seen = state.genericSeen = state.genericSeen || {};
     const spacingOk = state.year - (state.lastForeignPolicyYear || 0) >= 3;
     const candidates = [];
+    // 직급 조건 미달이면 마감(maxYear) 전까지 발생을 미뤄 승급할 기회를 주고,
+    // 마감이 지나면 소문·관망 형태로만 발생한다.
+    const rankDeferred = e => (e.minRank || 0) > state.rankIdx && state.year < e.maxYear;
     FOREIGN_EVENTS.forEach(e => {
-        if (seen['fx-' + e.id] || state.year < e.minYear || state.year > e.maxYear + 3) return;
+        if (seen['fx-' + e.id] || state.year < e.minYear || state.year > e.maxYear + 3 || rankDeferred(e)) return;
         candidates.push({ kind:'foreign', e, deadline: state.year >= e.maxYear });
     });
     POLICY_ISSUES.forEach(e => {
-        if (seen['pol-' + e.id] || state.year < e.minYear || state.year > e.maxYear + 3) return;
+        if (seen['pol-' + e.id] || state.year < e.minYear || state.year > e.maxYear + 3 || rankDeferred(e)) return;
         candidates.push({ kind:'policy', e, deadline: state.year >= e.maxYear });
     });
     if (!candidates.length) return false;
@@ -3699,13 +3704,25 @@ function checkForeignPolicyEvents() {
     state.lastEventYear = state.year;
     if (pick.kind === 'foreign') {
         seen['fx-' + e.id] = state.year;
-        const choices = e.choices.map(c => ({ text: c.text, eff: scaleEff(c.eff || {}, state.year) }));
-        showModal('외교·무역·전쟁', `${state.year}년`, e.title, e.desc, choices, null);
+        const reqRank = e.minRank || 0;
+        const rankLocked = state.rankIdx < reqRank;
+        const lockCount = rankLocked ? Math.min(e.lockCount != null ? e.lockCount : e.choices.length - 1, e.choices.length) : 0;
+        const choices = e.choices.map((c, i) => ({ text: c.text, eff: scaleEff(c.eff || {}, state.year),
+            locked: i < lockCount ? `직급 ${reqRank}단계 이상 필요 · 현재 ${state.rankIdx}단계 (${getRankTitle(state.jobId, state.rankIdx)})` : null }));
+        if (rankLocked && lockCount >= choices.length) choices.push({ text: '소문으로만 듣고 관망한다', eff: { safety: 6 } });
+        const desc = rankLocked
+            ? e.desc + `\n\n⚠ 고위 외교 사안이라 직급 ${reqRank}단계 이상이어야 직접 나설 수 있습니다. 현재 가주는 ${state.rankIdx}단계 (${getRankTitle(state.jobId, state.rankIdx)})라 소문으로만 접하고, 민간에서 할 수 있는 일만 선택할 수 있습니다.`
+            : e.desc;
+        showModal('외교·무역·전쟁', `${state.year}년`, e.title, desc, choices, null);
         return true;
     }
     seen['pol-' + e.id] = state.year;
     const leanBefore = state.policyLean || 0;
-    const stanceChoice = (stance, text, eff) => ({ text, eff: scaleEff(eff || {}, state.year), custom: () => {
+    const reqRank = e.minRank || 0;
+    const rankLocked = state.rankIdx < reqRank;
+    const stanceChoice = (stance, text, eff) => ({ text, eff: scaleEff(eff || {}, state.year),
+        locked: (rankLocked && stance !== 0) ? `직급 ${reqRank}단계 이상 필요 · 현재 ${state.rankIdx}단계 (${getRankTitle(state.jobId, state.rankIdx)})` : null,
+        custom: () => {
         state.policyStances[e.id] = stance;
         if (stance !== 0) state.policyLean = Math.max(-15, Math.min(15, leanBefore + stance * e.axis));
         const power = familyPower();
@@ -3727,10 +3744,12 @@ function checkForeignPolicyEvents() {
         return `${adopted ? e.winText : e.loseText}${bonus}\n(정책 성향 누적 ${state.policyLean > 0 ? '+' : ''}${state.policyLean} · ${policyLeanLabel()})`;
     }});
     showModal('정책 이슈 찬반', `${state.year}년`, e.title,
-        e.desc + `\n\n가문의 정책 성향 누적: ${leanBefore > 0 ? '+' : ''}${leanBefore} (${policyLeanLabel()}) — 찬반이 쌓이면 정책 결과와 대체역사 분기에 영향을 줍니다.`,
+        e.desc + (rankLocked
+            ? `\n\n⚠ 조정에서 논의되는 정책이라 직급 ${reqRank}단계 이상이어야 찬반에 나설 수 있습니다. 현재 가주는 ${state.rankIdx}단계 (${getRankTitle(state.jobId, state.rankIdx)})라 소문으로만 접하고 관망할 수밖에 없습니다.`
+            : `\n\n가문의 정책 성향 누적: ${leanBefore > 0 ? '+' : ''}${leanBefore} (${policyLeanLabel()}) — 찬반이 쌓이면 정책 결과와 대체역사 분기에 영향을 줍니다. (찬반 가능 직급: ${reqRank}단계 이상 · 현재 ${state.rankIdx}단계)`),
         [ stanceChoice(1, '찬성: ' + e.supText, e.supEff),
           stanceChoice(-1, '반대: ' + e.oppText, e.oppEff),
-          stanceChoice(0, '관망하며 실리를 챙긴다', { wealth: 60, safety: 6 }) ], null);
+          stanceChoice(0, rankLocked ? '소문으로만 듣고 관망한다' : '관망하며 실리를 챙긴다', { wealth: 60, safety: 6 }) ], null);
     return true;
 }
 
@@ -4059,7 +4078,7 @@ function showModal(category, yearText, title, desc, choices, person) {
     cDiv.innerHTML = '';
 
     // 소프트록 방지: 모든 선택지가 자본 부족으로 막히면 무료로 버티는 선택지를 보장한다
-    const hasAffordable = (choices || []).some(ch => ch.custom || !(ch.eff && ch.eff.wealth < 0) || state.wealth >= -ch.eff.wealth);
+    const hasAffordable = (choices || []).some(ch => !ch.locked && (ch.custom || !(ch.eff && ch.eff.wealth < 0) || state.wealth >= -ch.eff.wealth));
     if (!hasAffordable) choices = [...(choices || []), { text: '돈이 없어 버틴다 (자본 0 · 명성 -5 · 안전 -5%)', eff: { fame: -5, safety: -5 } }];
 
     const closeModal = () => {
@@ -4074,7 +4093,10 @@ function showModal(category, yearText, title, desc, choices, person) {
         const btn = document.createElement('button');
         btn.className = 'w-full text-left p-3 rounded-xl bg-stone-800 hover:bg-amber-900/60 border border-stone-600 text-xs font-bold text-stone-100 transition';
         btn.innerText = ch.text;
-        if (ch.eff && ch.eff.wealth && ch.eff.wealth < 0 && state.wealth < -ch.eff.wealth && !ch.custom) {
+        if (ch.locked) {
+            btn.disabled = true; btn.className += ' opacity-40 cursor-not-allowed';
+            btn.innerText = '🔒 ' + ch.text + ` (${ch.locked})`;
+        } else if (ch.eff && ch.eff.wealth && ch.eff.wealth < 0 && state.wealth < -ch.eff.wealth && !ch.custom) {
             btn.disabled = true; btn.className += ' opacity-40 cursor-not-allowed';
             btn.innerText = ch.text + ` (자본 부족: ${(-ch.eff.wealth).toLocaleString()} 필요)`;
         }
