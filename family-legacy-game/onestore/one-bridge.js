@@ -1,0 +1,75 @@
+// 원스토어(ONE store) Web 상품 전용 브리지 — 《충신이냐 역적이냐: 680년 가문 키우기》
+// - 원스토어 앱 웹뷰에서만 동작. 일반 브라우저에서는 initializeAsync가
+//   Platform Not Supported를 돌려주고 게임은 광고 없이 돈다.
+// - 지면 ID는 ONEconsole > 앱 수익화 > 인앱 광고에서 이 게임용으로 발급받은 뒤 채운다.
+//   발급 전에는 빈 값 유지 — 빈 값이면 게임이 리워드 버튼을 숨기고 보상을 지급하지 않는다.
+//   (다른 게임 지면 ID를 복사해 쓰지 말 것: 지면은 상품별로 발급·집계된다.)
+import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js";
+
+// TODO(발급 후 입력): 리워드 1개(6종 보상 공용) + 전면 1개(시대 전환·세대 교체 공용)
+const PLACEMENTS = {
+  rewarded: "",
+  interstitial: ""
+};
+
+const sdk = createSDK();
+
+sdk.on("pause", function () {
+  try { window.dispatchEvent(new Event("pagehide")); } catch (e) {}
+});
+sdk.on("resume", function () {});
+sdk.on("exit", function () {
+  try { window.dispatchEvent(new Event("pagehide")); } catch (e) {}
+  try { document.dispatchEvent(new Event("visibilitychange")); } catch (e) {}
+});
+try {
+  sdk.onBackPressed(function () {
+    return !!(window.__ONESTORE_BACK_CONSUME__ && window.__ONESTORE_BACK_CONSUME__());
+  });
+} catch (e) {}
+
+window.__ONESTORE_ADS__ = {
+  placements: PLACEMENTS,
+  isSupported: function (type) {
+    try { return type ? sdk.ads.isSupported(type) : sdk.ads.isSupported(); } catch (e) { return false; }
+  },
+  showRewarded: function (opt) {
+    try {
+      return sdk.ads.showRewardedAsync({ placementId: opt.placementId, requestId: opt.requestId })
+        .catch(function (e) { return { status: "failed", reason: (e && e.reason) || "error" }; });
+    } catch (e) { return Promise.resolve({ status: "failed", reason: "error" }); }
+  },
+  showInterstitial: function (opt) {
+    try {
+      return sdk.ads.showInterstitialAsync({ placementId: opt.placementId })
+        .catch(function (e) { return { status: "failed", reason: (e && e.reason) || "error" }; });
+    } catch (e) { return Promise.resolve({ status: "failed", reason: "error" }); }
+  },
+  getRewardStatus: function (requestId) {
+    try {
+      return sdk.ads.getRewardStatusAsync({ requestId })
+        .catch(function (e) { return { status: "failed", reason: (e && e.reason) || "error" }; });
+    } catch (e) { return Promise.resolve({ status: "failed", reason: "error" }; }
+  }
+};
+
+function applySafeArea(area) {
+  if (!area) return;
+  try {
+    const root = document.documentElement;
+    if (area.top) root.style.setProperty("--ost-safe-top", area.top + "px");
+    if (area.bottom) root.style.setProperty("--ost-safe-bottom", area.bottom + "px");
+    root.style.setProperty("padding-bottom", (area.bottom || 0) + "px");
+  } catch (e) {}
+}
+
+sdk.initializeAsync()
+  .then(function (info) {
+    if (info && info.err) return;
+    applySafeArea(info && info.safeArea);
+    sdk.setLoadingProgress(100);
+    return sdk.startGameAsync().catch(function () {});
+  })
+  .catch(function (e) {
+    console.warn("[onestore] initializeAsync 실패", e && e.reason);
+  });
