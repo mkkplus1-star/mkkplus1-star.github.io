@@ -217,6 +217,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     <button onclick="randomizeJob()" class="text-xs px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-amber-300 border border-stone-700">직업 랜덤</button>
                 </div>
                 <div id="job-list" class="grid grid-cols-2 gap-2"></div>
+                <div id="gender-office-note" class="hidden mt-2 p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-[11px] leading-relaxed text-rose-100"></div>
             </div>
 
             <button onclick="startGame()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-stone-950 font-black text-base shadow-lg transition transform hover:scale-[1.01]">
@@ -498,6 +499,82 @@ const RANK_COSTS = [
     { costFame: 4200, costWealth: 38000, bonusIncome: 700, tenure: 8 }
 ];
 
+
+// ===== 여성 가주 관직 시대별 제한 =====
+// 전근대(고려·조선) 여성은 관직에 오를 수 없고, 개화기부터 단계적으로 열린다.
+// 상업 지위(거상·보부상)는 관직이 아니므로 제한하지 않는다. 대신 제한이 있는 시대에는
+// 가문 운영·사업·혼인동맹·자녀 교육 보너스로 차별화해 불이익만 되지 않게 한다.
+const OFFICE_JOB_IDS = ['official', 'scholar', 'doctor', 'soldier', 'fallen', 'interpreter'];
+function isOfficeJob(jobId) { return OFFICE_JOB_IDS.includes(jobId); }
+function femaleEraCap(year) {
+    const y = (typeof year === 'number') ? year : state.year;
+    let cap = y < 1876 ? 0 : y < 1897 ? 3 : y < 1945 ? 6 : y < 1988 ? 9 : 11;
+    const alt = (state && state.altHistory) || {};
+    // 개화 성공: 개화파 개혁으로 여성 교육·전문직 진출이 한 단계씩 앞당겨진다.
+    if (alt.gaehwa) cap = Math.max(cap, y >= 1945 ? 11 : y >= 1897 ? 9 : y >= 1876 ? 6 : cap);
+    // 강점 회피: 주권을 지킨 근대 국가라 1905년 이후 상위직, 해방 무렵 완전 동일해진다.
+    if (alt.noColon) cap = Math.max(cap, y >= 1945 ? 11 : y >= 1905 ? 9 : cap);
+    // 고려 존속: 황제국 선포(1897)에 중·상위직, 입헌 연방 헌법(1949)에 완전 동일.
+    // 쇠퇴 위기에서 중흥 개혁을 주도했다면 개항기부터 한 단계 더 열린다.
+    if (isGoryeoRoute(y)) {
+        cap = Math.max(cap, y >= 1949 ? 11 : y >= 1897 ? 9 : cap);
+        if (alt.goryeoRevival && y >= 1876) cap = Math.max(cap, 6);
+    }
+    if (alt.unified && y >= 1945) cap = 11;
+    if (alt.warAvoided && y >= 1950) cap = 11;
+    // 근대 이후 세워진 새 왕조는 개혁 체제라 한 단계 더 열린다.
+    const dyn = dynastyInfo(y);
+    if (dyn && (dyn.foundedYear || y) >= 1876) cap = Math.max(cap, y >= 1945 ? 9 : 6);
+    return cap;
+}
+function femaleOfficeStageLabel(cap) {
+    return cap <= 0 ? '전근대 제한' : cap <= 3 ? '개화기 제한적 진입' : cap <= 6 ? '근대 전문·관리직' : cap <= 9 ? '해방 이후 유리천장' : '완전 동일';
+}
+function femaleOfficeAccess(year, gender, jobId) {
+    const y = (typeof year === 'number') ? year : state.year;
+    const g = gender || (state && state.gender);
+    const job = jobId || (state && state.jobId);
+    const eraCap = femaleEraCap(y);
+    const royalThrone = !!(state && ((state.royal && (state.royal.isRoyal || state.royal.formerRoyal)) || (state.royalBranch && state.royalBranch.throne)));
+    const applies = g === 'female' && isOfficeJob(job) && !royalThrone;
+    const maxRank = applies ? eraCap : 11;
+    const restricted = applies && maxRank < 11;
+    let note = '';
+    if (g === 'female' && royalThrone) note = '왕가·왕좌 승계는 시대 제한의 예외입니다.';
+    else if (g === 'female' && !isOfficeJob(job) && eraCap < 11) note = '상업 지위는 관직이 아니어서 시대 제한을 받지 않습니다. 가문 운영 보너스는 적용됩니다.';
+    else if (restricted && maxRank <= 0) note = `${y < 1392 ? '고려' : isGoryeoRoute(y) ? '고려' : '조선'} 시대 여성은 관직에 오를 수 없습니다. 대신 사업·혼인동맹·자녀 교육 보너스가 적용되고, 상업 직업으로는 지위를 올릴 수 있습니다.`;
+    else if (restricted) note = `여성 관직은 ${femaleOfficeStageLabel(maxRank)} 단계라 최대 ${maxRank}단계까지 오를 수 있습니다. 제한이 있는 동안 가문 운영 보너스가 적용됩니다.`;
+    else if (g === 'female') note = '여성도 남성과 동일하게 관직에 오를 수 있습니다.';
+    return { applies, restricted, eraCap, maxRank, stage: femaleOfficeStageLabel(maxRank), note };
+}
+function femaleHouseholdBonus(year, gender) {
+    const y = (typeof year === 'number') ? year : state.year;
+    const g = gender || (state && state.gender);
+    const cap = femaleEraCap(y);
+    const royalThrone = !!(state && ((state.royal && (state.royal.isRoyal || state.royal.formerRoyal)) || (state.royalBranch && state.royalBranch.throne)));
+    if (g !== 'female' || cap >= 11 || royalThrone)
+        return { active:false, cap, businessMult:1, manualMult:1, allianceBondBonus:0, allianceIncome:4, educationStatBonus:0, eduCostMult:1 };
+    if (cap <= 0) return { active:true, cap, businessMult:1.20, manualMult:1.20, allianceBondBonus:5, allianceIncome:8, educationStatBonus:1, eduCostMult:0.80 };
+    if (cap <= 3) return { active:true, cap, businessMult:1.15, manualMult:1.15, allianceBondBonus:4, allianceIncome:7, educationStatBonus:1, eduCostMult:0.85 };
+    if (cap <= 6) return { active:true, cap, businessMult:1.10, manualMult:1.10, allianceBondBonus:3, allianceIncome:6, educationStatBonus:1, eduCostMult:0.90 };
+    return { active:true, cap, businessMult:1.05, manualMult:1.05, allianceBondBonus:2, allianceIncome:5, educationStatBonus:0, eduCostMult:0.95 };
+}
+function femaleBonusText(year, gender) {
+    const b = femaleHouseholdBonus(year, gender);
+    if (!b.active) return '';
+    return `가문 운영 보너스: 사업 수익 +${Math.round((b.businessMult - 1) * 100)}% · 직접 노동 +${Math.round((b.manualMult - 1) * 100)}% · 혼인동맹 결속 +${b.allianceBondBonus} 추가 · 자녀 교육비 -${Math.round((1 - b.eduCostMult) * 100)}%${b.educationStatBonus ? ' · 교육 성장 +1' : ''}`;
+}
+function canPromoteToRank(nextRank, year, gender, jobId) {
+    return nextRank <= femaleOfficeAccess(year, gender, jobId).maxRank;
+}
+function femaleHeirNotice(child) {
+    if (!child || child.gender !== 'female') return '';
+    const acc = femaleOfficeAccess(state.year, child.gender, child.jobId || state.jobId);
+    if (acc.restricted && acc.maxRank <= 0) return `⚠ 시대 제한: 여성 후계자는 이 시대에 관직 진입 불가 · ${femaleBonusText(state.year, child.gender)} · 상업 직업은 지위 상승 가능`;
+    if (acc.restricted) return `⚠ 시대 제한: 여성 후계자는 관직 최대 ${acc.maxRank}단계 (${acc.stage}) · ${femaleBonusText(state.year, child.gender)}`;
+    if (acc.eraCap < 11) return `여성 후계자: 상업 지위는 제한 없음 · ${femaleBonusText(state.year, child.gender)}`;
+    return '';
+}
 
 // ===== 고려 존속 루트 전용 세계관 =====
 function isGoryeoRoute(year) {
@@ -2032,6 +2109,7 @@ function heirInfoHTML(child, badge, sub) {
             <span class="block text-stone-300">무예 ${st.war} · 학식 ${st.int} · 처세 ${st.pol} · 인망 ${st.cha} <span class="text-amber-300">(총합 ${total} · 특기 ${STAT_LABEL[topKey]})</span></span>
             <span class="block text-stone-400">${educationLabel(child.education)} · 교육 방향: ${educationTrackLabel(child)} · 적성 직업: ${jobName}</span>
             ${sub ? `<span class="block text-stone-400">${sub}</span>` : ''}
+            ${femaleHeirNotice(child) ? `<span class="block text-rose-300">${femaleHeirNotice(child)}</span>` : ''}
         </span></span>`;
 }
 function makeHeirFallback(kind) {
@@ -2145,7 +2223,8 @@ function triggerAllianceEvent() {
         { text:`의리를 지켜 돕는다 (자본 -${cost.toLocaleString()})`, custom: () => {
             if (state.wealth < cost) return '자본이 부족해 돕지 못했습니다. 동맹이 흔들립니다.';
             const beforeBond = al.bond || 60;
-            state.wealth -= cost; al.bond = Math.min(100, beforeBond + 15);
+            const bondGain = 15 + femaleHouseholdBonus().allianceBondBonus;
+            state.wealth -= cost; al.bond = Math.min(100, beforeBond + bondGain);
             state.fame += 30; addLog(`[혼인동맹] ${al.house}을(를) 도와 동맹이 굳어졌습니다. (결속 ${beforeBond} → ${al.bond})`, 'emerald');
             renderFamily();
             return `${al.house}과의 동맹이 굳어졌습니다.\n(자본 -${cost.toLocaleString()} · 명성 +30 · 결속 ${beforeBond} → ${al.bond})`;
@@ -2413,6 +2492,14 @@ function initStartScreen() {
         btn.innerHTML = `<div class="text-xs font-bold text-white">${j.name}</div><div class="text-[10px] text-stone-400">${j.desc}</div>`;
         list.appendChild(btn);
     });
+    const note = document.getElementById('gender-office-note');
+    if (note) {
+        if (state.gender === 'female') {
+            const acc = femaleOfficeAccess(1388, 'female', state.jobId);
+            note.classList.remove('hidden');
+            note.innerText = `여성 초대 가주 시대 제한: 1388년 고려에서는 관직에 오를 수 없습니다. 개화기(1876)부터 단계적으로 열리고 1988년 이후 완전 동일해집니다. 대신 ${femaleBonusText(1388, 'female')}가 적용됩니다.${isOfficeJob(state.jobId) ? ' 지금 고른 직업은 관직 계열이라 첫 직위를 얻을 수 없고, 상업 직업으로 전직하면 지위를 올릴 수 있습니다.' : ' 지금 고른 상업 직업은 지위 상승에 제한이 없습니다.'}`;
+        } else note.classList.add('hidden');
+    }
 }
 
 function selectGender(g) {
@@ -2420,6 +2507,7 @@ function selectGender(g) {
     document.getElementById('gender-male').className = g === 'male' ? 'py-2 rounded-xl bg-amber-700 text-white text-sm font-bold border border-amber-400' : 'py-2 rounded-xl bg-stone-800 text-stone-300 text-sm font-bold border border-stone-700';
     document.getElementById('gender-female').className = g === 'female' ? 'py-2 rounded-xl bg-amber-700 text-white text-sm font-bold border border-amber-400' : 'py-2 rounded-xl bg-stone-800 text-stone-300 text-sm font-bold border border-stone-700';
     randomizeName();
+    initStartScreen();
 }
 
 function selectOrigin(o) {
@@ -2512,12 +2600,16 @@ function loadGame(fromStart) {
         if (!state.rulingDynasty || typeof state.rulingDynasty !== 'object' || typeof state.rulingDynasty.surname !== 'string' || typeof state.rulingDynasty.countryName !== 'string') state.rulingDynasty = null;
         else { state.rulingDynasty.foundedYear = state.rulingDynasty.foundedYear || state.year;
             state.rulingDynasty.dynastyName = state.rulingDynasty.dynastyName || state.rulingDynasty.countryName + ' 왕조'; }
+        let femaleRankClamped = false;
+        const loadAcc = femaleOfficeAccess(state.year, state.gender, state.jobId);
+        if (loadAcc.restricted && state.rankIdx > loadAcc.maxRank) { state.rankIdx = loadAcc.maxRank; femaleRankClamped = true; }
         if (Array.isArray(data.upgrades)) data.upgrades.forEach((c,i)=>{ if (UPGRADES[i]) UPGRADES[i].count=c; });
         document.getElementById('start-screen').classList.add('hidden');
         document.getElementById('game-screen').classList.remove('hidden');
         renderUpgrades(); renderActions(); renderPolitics(); renderFamily();
         setSpeed(state.userSpeed || 1); updateUI();
         addLog(`[이어하기] ${state.year}년 ${state.gen}대 가주 ${state.name}의 기록을 이어갑니다.`,'amber');
+        if (femaleRankClamped) addLog(`[시대 제한] 여성 가주의 관직이 이 시대 상한(${femaleOfficeAccess().maxRank}단계)으로 조정됐습니다. 대신 가문 운영 보너스가 적용됩니다.`, 'amber');
         // 오프라인 수익: 실제 1시간 = 게임 12개월분, 최대 8시간
         const elapsedH = Math.min(8, Math.max(0, (Date.now() - (data.savedAt || Date.now())) / 3600000));
         const offline = Math.floor(getMonthlyIncome() * elapsedH * 12);
@@ -2624,6 +2716,7 @@ function startGame() {
     renderPolitics();
     renderFamily();
     addLog(`[시작] 1388년 위화도 회군 직후, ${state.originName} 출신 ${state.name}이(가) ${state.jobTitle}으로 가문을 열었습니다.`, 'amber');
+    if (state.gender === 'female') addLog(`[시대 제한] 여성 가주는 고려·조선 시대에 관직에 오를 수 없습니다. 대신 ${femaleBonusText(1388, 'female')}가 적용됩니다.`, 'amber');
 
     showModal('프롤로그 · 1388년', '고려 말기', '격동의 680년 서막',
         `1388년, 이성계가 위화도에서 군사를 돌려 개경으로 돌아왔습니다(위화도 회군). 고려의 명운이 다하고 새 왕조의 기운이 꿈틀대는 시대.\n\n당신의 가문은 과연 매국과 권력의 길을 걸을 것인가, 구국과 정의의 길을 걸을 것인가, 아니면 2070년 우주의 주인이 될 것인가?`,
@@ -2642,7 +2735,7 @@ function getMonthlyIncome(extraIdx = -1) {
     // 학식이 높을수록 경영·기술 활용도가 올라 사업 부분에만 보너스가 붙는다.
     let businessIncome = 0;
     UPGRADES.forEach((u, i) => { const c = u.count + (i === extraIdx ? 1 : 0); if (c > 0) businessIncome += c * u.income * 0.7 / (1 + Math.max(0, c - 1) * 0.40); });
-    base += businessIncome * intBusinessMult();
+    base += businessIncome * intBusinessMult() * femaleHouseholdBonus().businessMult;
     if (state.faction === 'hungu') base *= 1.20;
     if (state.faction === 'global') base *= 1.10;
     if (['merchant', 'peddler'].includes(jobIdSafe(state.jobId))) base *= 1.25; // 상인형: 자본 변동형
@@ -2665,7 +2758,7 @@ function getMonthlyIncome(extraIdx = -1) {
     let net = base - upkeep;
     net *= regionInfo().income; // 영지/거점 수익 차이
     net += relicBonus('income'); // 가보 효과
-    if (state.alliance && (state.alliance.bond || 0) >= 40) net += 4; // 혼인동맹 후원
+    if (state.alliance && (state.alliance.bond || 0) >= 40) net += femaleHouseholdBonus().allianceIncome; // 혼인동맹 후원 (여성 제한 시대에는 안살림·혼사 인맥 보너스)
     if ((state.branchFamilies || []).length) net += Math.min(6, state.branchFamilies.length * 2); // 분가 협력
     return Math.max(0, Math.floor(net));
 }
@@ -2675,6 +2768,7 @@ function jobIdSafe(id) { return id || 'peddler'; }
 function manualWork() {
     let val = 5 + state.rankIdx * 2 + Math.floor(state.stats.cha * 0.25);
     if (['merchant', 'peddler', 'interpreter'].includes(state.jobId)) val = Math.floor(val * 1.25);
+    val = Math.floor(val * femaleHouseholdBonus().manualMult);
     state.wealth += val;
     updateUI();
 }
@@ -2772,14 +2866,14 @@ function yearlyFamily() {
         normalizeChild(c);
         if (c.bornYear === state.year) return; // 올해 태어난 아이는 0세 유지
         c.age = (c.age || 0) + 1;
-        const eduCost = Math.floor(15 * eraMult(state.year));
+        const eduCost = Math.floor(15 * eraMult(state.year) * femaleHouseholdBonus().eduCostMult);
         if (c.age >= 6 && c.age <= 18 && state.wealth >= eduCost) {
             state.wealth -= eduCost; c.education = (c.education||0) + 1;
             if (c.eduTrack) {
                 c.eduPoints[c.eduTrack] = (c.eduPoints[c.eduTrack] || 0) + 1;
-                if (c.education % 3 === 0) c.stats[c.eduTrack] = Math.min(70, c.stats[c.eduTrack] + 2 + (state.stats.int >= 45 ? 2 : state.stats.int >= 25 ? 1 : 0)); // 가주의 학식이 높을수록 자녀 교육 효과가 커진다
+                if (c.education % 3 === 0) c.stats[c.eduTrack] = Math.min(70, c.stats[c.eduTrack] + 2 + (state.stats.int >= 45 ? 2 : state.stats.int >= 25 ? 1 : 0) + femaleHouseholdBonus().educationStatBonus); // 가주의 학식·여성 가주의 자녀 교육 보너스
             } else if (c.education % 3 === 0) {
-                const k=['war','int','pol','cha'][Math.floor(Math.random()*4)]; c.stats[k]++;
+                const k=['war','int','pol','cha'][Math.floor(Math.random()*4)]; c.stats[k] = Math.min(70, c.stats[k] + 1 + femaleHouseholdBonus().educationStatBonus);
             }
             // 교육 방향을 정하지 않았으면 13세에 타고난 적성으로 방향이 굳어진다
             if (!c.eduTrack && c.age >= 13) {
@@ -2824,8 +2918,11 @@ function tick() {
         }
     }
     if (state.month > 12) {
+        const femaleCapBefore = state.gender === 'female' ? femaleEraCap(state.year) : 11;
         state.month = 1;
         state.year++;
+        if (state.gender === 'female' && femaleEraCap(state.year) > femaleCapBefore)
+            addLog(`[여성 관직 해금] 시대가 바뀌어 여성 가주의 관직 상한이 ${femaleCapBefore}단계에서 ${femaleEraCap(state.year)}단계로 올랐습니다. (${femaleOfficeStageLabel(femaleEraCap(state.year))})`, 'amber');
         state.age++;
         yearlyFamily();
         processDelayed();
@@ -2923,12 +3020,16 @@ function revolutionChance(rev, lead) {
     return Math.max(0.05, Math.min(0.55, p));
 }
 function rewardPromotionOneStep(reason) {
-    if (state.rankIdx >= 1 && state.rankIdx < 11 && !(state.royal && state.royal.isRoyal)) {
+    if (state.rankIdx >= 1 && state.rankIdx < 11 && canPromoteToRank(state.rankIdx + 1) && !(state.royal && state.royal.isRoyal)) {
         state.rankIdx++; state.rankSinceYear = state.year;
         addLog(`[공신 승급] ${reason}으로 '${getRankTitle(state.jobId, state.rankIdx)}'(으)로 한 단계 승급했습니다.`, 'emerald');
         return `공신으로 인정받아 '${getRankTitle(state.jobId, state.rankIdx)}'(으)로 한 단계 승급했습니다.`;
     }
     addMerit(8, true);
+    if (femaleOfficeAccess().restricted && state.rankIdx >= femaleOfficeAccess().maxRank) {
+        state.fame += 80;
+        return `시대 제한으로 관직 승급 대신 공신으로 인정받았습니다. (공적 +8 · 명성 +80 · 여성 관직 상한 ${femaleOfficeAccess().maxRank}단계)`;
+    }
     return '공적이 크게 쌓였습니다. (공적 +8)';
 }
 function treasonPunishment(severity) {
@@ -3514,19 +3615,20 @@ function checkYearlyEvents() {
                     if (state.wealth < cost) return `자본이 부족해 혼사를 치를 수 없습니다. (자본 ${cost.toLocaleString()} 필요 · 보유 ${Math.floor(state.wealth).toLocaleString()})`;
                     state.wealth -= cost; state.fame += 40; state.stats.pol = Math.min(70, state.stats.pol + 2);
                     if (!state.alliance) {
+                        const startBond = 65 + femaleHouseholdBonus().allianceBondBonus;
                         let sn = SURNAMES[Math.floor(Math.random() * SURNAMES.length)];
                         if (sn === state.surname) sn = SURNAMES[(SURNAMES.indexOf(sn) + 1) % SURNAMES.length];
                         const house = allianceHouseName(sn);
                         const fac = getFactionsForEra(state.year)[Math.floor(Math.random() * 4)].id;
-                        state.alliance = { house, faction: fac, year: state.year, bond: 65 };
+                        state.alliance = { house, faction: fac, year: state.year, bond: startBond };
                         if (!state.faction) state.faction = fac;
                         if (!state.relics.includes('명문가 혼서')) state.relics.push('명문가 혼서');
-                        addLog(`[혼인동맹] ${house}과(와) 혼사를 맺어 혼인동맹이 성립했습니다. (결속 65 · 명성 +40)`, 'amber');
+                        addLog(`[혼인동맹] ${house}과(와) 혼사를 맺어 혼인동맹이 성립했습니다. (결속 ${startBond} · 명성 +40)`, 'amber');
                         renderFamily();
-                        return `${house}과(와) 혼사를 맺었습니다!\n혼인동맹 성립 (결속 65 · 명성 +40 · 처세 +2 · 가보 '명문가 혼서' 획득)\n가문 탭에서 동맹 상태를 확인할 수 있습니다.`;
+                        return `${house}과(와) 혼사를 맺었습니다!\n혼인동맹 성립 (결속 ${startBond} · 명성 +40 · 처세 +2 · 가보 '명문가 혼서' 획득)\n가문 탭에서 동맹 상태를 확인할 수 있습니다.`;
                     }
                     const before = state.alliance.bond || 60;
-                    state.alliance.bond = Math.min(100, before + 15);
+                    state.alliance.bond = Math.min(100, before + 15 + femaleHouseholdBonus().allianceBondBonus);
                     addLog(`[혼인동맹] ${state.alliance.house}과(와)의 혼사로 동맹이 굳어졌습니다. (결속 ${before} → ${state.alliance.bond})`, 'amber');
                     renderFamily();
                     return `${state.alliance.house}과(와)의 혼사로 동맹이 굳어졌습니다.\n(결속 ${before} → ${state.alliance.bond} · 명성 +40 · 처세 +2)`;
@@ -3822,6 +3924,11 @@ function applySuccession(child, exclusive, prevChildCount = 1) {
     state.jobId = child.jobId || state.jobId;
     state.jobTitle = getJobNameForEra(state.jobId, state.year);
     state.rankIdx = Math.max(0, state.rankIdx - 2); state.rankSinceYear = state.year; state.concubines = [];
+    const succAcc = femaleOfficeAccess(state.year, child.gender, state.jobId);
+    if (succAcc.restricted && state.rankIdx > succAcc.maxRank) {
+        state.rankIdx = succAcc.maxRank;
+        addLog(`[시대 제한] 여성 후계자 ${child.name}의 관직 승계가 이 시대 상한(${succAcc.maxRank}단계)으로 제한됐습니다. 대신 ${femaleBonusText(state.year, child.gender)}가 적용됩니다.`, 'amber');
+    }
     state.opposition = Math.floor((state.opposition || 0) * 0.7); state.exileUntilYear = 0; state.hiddenUntilYear = 0;
     if (state.royal && state.royal.isRoyal) {
         state.rankIdx = 11; state.royal.generations = (state.royal.generations || 1) + 1;
@@ -3913,8 +4020,8 @@ function triggerSuccessionModal() {
     document.getElementById('event-title').innerText = `${state.gen}대 가주 ${state.name}의 은퇴`;
     document.getElementById('event-desc').innerText = hasChildren
         ? (isMultiple
-            ? `어느덧 65세가 되었습니다. [적용 법제: ${eraLaw}]\n후계자를 선택하세요. (관직은 부모의 2단계 아래로 승계됩니다.)`
-            : `어느덧 65세가 되었습니다. 외동 후계자에게 가문의 자본 100%를 온전히 물려줍니다. (관직은 2단계 아래로 승계됩니다.)`)
+            ? `어느덧 65세가 되었습니다. [적용 법제: ${eraLaw}]\n후계자를 선택하세요. (관직은 부모의 2단계 아래로 승계됩니다.)${list.some(c => femaleHeirNotice(c)) ? '\n여성 후계자는 시대별 관직 제한과 가문 운영 보너스가 적용됩니다. 각 후보 아래 안내를 확인하세요.' : ''}`
+            : `어느덧 65세가 되었습니다. 외동 후계자에게 가문의 자본 100%를 온전히 물려줍니다. (관직은 2단계 아래로 승계됩니다.)${femaleHeirNotice(list[0]) ? '\n' + femaleHeirNotice(list[0]) : ''}`)
         : `어느덧 65세가 되었으나 슬하에 직계 자녀가 없습니다.\n가문의 대가 끊기는 것을 막기 위해 방계 친척(조카)을 양자로 들입니다. 방계 승계 비용으로 자본의 15%가 흩어집니다. (관직은 2단계 아래로 승계됩니다.)`;
 
     const cDiv = document.getElementById('event-choices');
@@ -3965,7 +4072,7 @@ function triggerSuddenDeath(reasonText) {
     document.getElementById('event-category').innerText = '가주 사망 · 긴급 승계';
     document.getElementById('event-year').innerText = `${state.year}년 · 향년 ${state.age}세`;
     document.getElementById('event-title').innerText = `${state.gen}대 가주 ${state.name}의 비극적인 죽음`;
-    document.getElementById('event-desc').innerText = `${reasonText}\n자본의 15%가 흩어졌습니다. ${hasChildren ? '자녀' : '형제·자매'}에게 긴급 승계합니다.${list.some(h => (h.age || 20) < 20) ? '\n후계자가 아직 어려, 성년이 될 때까지 가신들이 섭정합니다.' : ''}`;
+    document.getElementById('event-desc').innerText = `${reasonText}\n자본의 15%가 흩어졌습니다. ${hasChildren ? '자녀' : '형제·자매'}에게 긴급 승계합니다.${list.some(h => (h.age || 20) < 20) ? '\n후계자가 아직 어려, 성년이 될 때까지 가신들이 섭정합니다.' : ''}${list.some(h => femaleHeirNotice(h)) ? '\n여성 후계자는 시대별 관직 제한과 가문 운영 보너스가 적용됩니다. 각 후보 아래 안내를 확인하세요.' : ''}`;
     document.getElementById('event-portrait-wrap').classList.add('hidden');
     const cDiv = document.getElementById('event-choices');
     cDiv.innerHTML = '';
@@ -4102,6 +4209,7 @@ function renderActions() {
         { id:'match', cd:12, title:'중매쟁이 고용', desc:()=>`자본 -${eraCost(120)} · 즉시 ${state.spouse && state.year < 1894 ? '측실' : '혼담'} 주선`, fn:()=>{ const c=eraCost(120); const conc = !!(state.spouse && state.year < 1894 && state.gender === 'male' && (state.concubines||[]).length < 2); if((!state.spouse || conc) && state.wealth>=c){state.wealth-=c;triggerMarriageEvent(conc);} else if(state.spouse) { addLog('[중매] 이미 배우자가 있어 혼담을 주선할 수 없습니다.','rose'); return false; } else { addLog('[중매] 자본이 부족합니다.','rose'); return false; } } },
         { id:'train', cd:6, title:'병법·학문 수련', desc:()=>`자본 -${eraCost(80)} · 랜덤 능력치 +2 (상한 70)`, fn:()=>{ const c=eraCost(80); if(state.wealth<c){addLog('[수련] 자본이 부족합니다.','rose');return false;} if(state.wealth>=c){state.wealth-=c;const k=['war','int','pol','cha'][Math.floor(Math.random()*4)];state.stats[k]=Math.min(70,state.stats[k]+2);addLog(`[수련] 능력치(${k})가 올랐습니다.`,'amber');} } },
         { id:'job', cd:12, title:'직업 전직 (새 길)', desc:()=>`응시료 -${eraCost(100)} · 진입 시험 합격 시 전직 (실패해도 현재 직업 유지)`, fn:()=>{ triggerJobChange(); } },
+        ...(femaleHouseholdBonus().active ? [{ id:'household', cd:12, title:'내당 살림 · 혼사 인맥 관리', desc:()=>`자본 -${eraCost(50)} · 가문 재정·혼인동맹·자녀 교육 점검 (여성 제한 시대 전용)`, fn:()=>{ const c=eraCost(50); if(state.wealth<c){addLog('[가문 운영] 자본이 부족합니다.','rose');return false;} state.wealth-=c; const gain=Math.floor(c*1.6); state.wealth+=gain; state.fame+=12; state.safety=Math.min(100,state.safety+6); let extra=''; if(state.alliance){ const before=state.alliance.bond||60; state.alliance.bond=Math.min(100,before+5+femaleHouseholdBonus().allianceBondBonus); extra=` · 혼인동맹 결속 ${before}→${state.alliance.bond}`; } if(state.childrenList.length){ const kid=state.childrenList[Math.floor(Math.random()*state.childrenList.length)]; if(kid.stats){ const k=['int','pol','cha'][Math.floor(Math.random()*3)]; kid.stats[k]=Math.min(70,kid.stats[k]+1); extra+=` · ${kid.name} ${STAT_LABEL[k]} +1`; } } addLog(`[가문 운영] 안살림과 혼사 인맥을 정비했습니다. (자본 +${(gain-c).toLocaleString()} 순이익 · 명성 +12 · 안전 +6%${extra})`,'emerald'); } }] : []),
         { id:'boost', cd:0, title:'광고 보고 시간 가속', desc:()=>'5분간 진행 속도 2배 부스트', fn:async()=>{ if(await rewardedAd('speed_boost',3)){ state.boostUntil=Date.now()+300000; setSpeed(state.userSpeed); addLog('[가속] 5분간 시간 가속 부스트가 적용됩니다.','sky'); } } }
     ];
     p.innerHTML = '';
@@ -4141,21 +4249,28 @@ function renderPolitics() {
     const entryChance = Math.round(entryExamChance(state.stats[entryStatKey], entryIsMerchant ? 0.35 : 0.28, entryIsMerchant ? undefined : entryStatKey) * 100);
     const entryExamName = entryIsSoldier ? (state.year < 1894 ? '무과 시험' : state.year < 1945 ? '장교 임용 시험' : '장교 선발 시험')
         : (state.year < 1894 ? '과거 시험' : state.year < 1945 ? '관리 임용 시험' : '공직·자격 시험');
-    const entryLine = entryIsMerchant
+    const officeAcc = femaleOfficeAccess();
+    const entryLine = officeAcc.restricted && officeAcc.maxRank <= 0
+        ? `여성 가주 시대 제한: 이 시대에는 관직 진입 불가 · ${femaleBonusText()} · 행동 탭에서 상업 직업으로 전직하면 지위를 올릴 수 있습니다`
+        : entryIsMerchant
         ? `첫 직위: ${nextTitle} — 명성 요건 없음 · 정식 입찰 자본 ${entryReqWealth.toLocaleString()} · ${STAT_LABEL[entryStatKey]} 판정 성공률 ${entryChance}% (또는 뇌물 자본 ${Math.floor(entryReqWealth * 1.4).toLocaleString()} · 안전 -10%)`
         : `첫 직위: ${nextTitle} — 명성 요건 없음 · ${entryExamName} 응시료 ${Math.floor(entryReqWealth * 0.5).toLocaleString()} · ${STAT_LABEL[entryStatKey]} 판정 성공률 ${entryChance}% (합격 시 명성 +15 · 또는 ${state.year < 1894 ? '매관매직' : '인맥·청탁'} 자본 ${Math.floor(entryReqWealth * 1.6).toLocaleString()} · 명성 -15)`;
+    const capLine = officeAcc.restricted && officeAcc.maxRank > 0
+        ? `<div class="text-[11px] text-rose-300 mb-2">여성 관직 상한 ${officeAcc.maxRank}단계 (${officeAcc.stage}) · ${femaleBonusText()}</div>` : '';
     const statusLine = (state.royal && (state.royal.isRoyal || state.royal.formerRoyal)
         ? `👑 ${dynastyCountryName(state.year)} · ${state.royal.foundedYear}년 ${state.royal.dynastyName} 개창 · ${state.royal.formerRoyal ? '전 왕가 (공화국)' : '왕위 계승 중'}`
         : `${state.rulingDynasty ? `👑 ${dynastyCountryName(state.year)} · ${state.rulingDynasty.founderName} 개창 · 가문은 공신 · ` : ''}${state.royalBranch ? `🏯 ${state.royalBranch.country} ${state.royalBranch.throne ? '왕좌 계승 중' : branchTitle() + ' 편입'} (${state.royalBranch.year}년) · ` : ''}정권 반대 누적 ${state.opposition || 0}${(state.opposition || 0) >= 6 ? ' — 탄압 위험이 커지고 있습니다' : (state.opposition || 0) >= 3 ? ' — 당국이 가문을 주시합니다' : ''}${state.year < (state.exileUntilYear || 0) ? ` · 유배 중(~${state.exileUntilYear}년)` : ''}${state.year < (state.hiddenUntilYear || 0) ? ` · 은거 중(~${state.hiddenUntilYear}년)` : ''}`);
     let html = `<div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700">
         <div class="text-xs font-bold text-amber-300 mb-1">현재 직급: ${curTitle} <span class="text-stone-400 font-normal">· 공적 ${state.merit || 0}/${MERIT_FOR_WAIVER}${(state.merit || 0) >= MERIT_FOR_WAIVER ? ' (재직 면제·요건 완화 적용 중)' : ' (이벤트 공훈으로 쌓이면 재직 면제·요건 완화)'}</span></div>
-        ${nextRank ? `<div class="text-[11px] text-stone-400 mb-2">${state.rankIdx === 0 ? entryLine : `다음 승급: ${nextTitle} — 요건을 채우면 천거·추천 팝업이 자동으로 뜹니다 (명성 ${state.fame}/${promoReq.reqFame} / 자본 ${Math.floor(state.wealth).toLocaleString()}/${promoReq.reqWealth.toLocaleString()} / 재직 ${nextRank.tenure}년${rankTenureLeft() > 0 ? ` (앞으로 ${rankTenureLeft()}년)` : ''} / 요구 ${STAT_LABEL[JOB_PROMO_STAT[state.jobId] || 'pol']} ${11 + state.rankIdx * 4} · 현재 ${state.stats[JOB_PROMO_STAT[state.jobId] || 'pol']})`}</div>
-        <div class="text-[11px] text-rose-300 mb-2">${statusLine}</div>
-        ${state.rankIdx === 0 ? (state.year < (state.examCooldownUntilYear || 0)
+        ${nextRank ? `<div class="text-[11px] text-stone-400 mb-2">${state.rankIdx === 0 ? entryLine : (officeAcc.restricted && state.rankIdx >= officeAcc.maxRank ? `여성 관직 상한(${officeAcc.maxRank}단계)에 도달했습니다. 시대가 바뀌어 상한이 오르면 다시 천거·추천을 받을 수 있습니다.` : `다음 승급: ${nextTitle} — 요건을 채우면 천거·추천 팝업이 자동으로 뜹니다 (명성 ${state.fame}/${promoReq.reqFame} / 자본 ${Math.floor(state.wealth).toLocaleString()}/${promoReq.reqWealth.toLocaleString()} / 재직 ${nextRank.tenure}년${rankTenureLeft() > 0 ? ` (앞으로 ${rankTenureLeft()}년)` : ''} / 요구 ${STAT_LABEL[JOB_PROMO_STAT[state.jobId] || 'pol']} ${11 + state.rankIdx * 4} · 현재 ${state.stats[JOB_PROMO_STAT[state.jobId] || 'pol']})`)}</div>
+        ${capLine}<div class="text-[11px] text-rose-300 mb-2">${statusLine}</div>
+        ${state.rankIdx === 0 ? (officeAcc.restricted && officeAcc.maxRank <= 0
+            ? '<button disabled class="px-3 py-1.5 rounded-lg bg-stone-700 text-stone-400 text-xs font-bold cursor-not-allowed">관직 진입 불가 (시대 제한)</button> <button onclick="triggerJobChange()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-stone-950 text-xs font-bold">상업 직업으로 전직 모색</button>'
+            : state.year < (state.examCooldownUntilYear || 0)
             ? `<button disabled class="px-3 py-1.5 rounded-lg bg-stone-700 text-stone-400 text-xs font-bold cursor-not-allowed">낙방 재도전 대기 — ${state.examCooldownUntilYear - state.year}년 뒤 응시 가능 (${state.examCooldownUntilYear}년)</button>`
             : '<button onclick="promoteRank()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">진입 시험 응시</button>')
             : '<div class="text-[11px] text-emerald-300 font-bold">승급은 요건 충족 시 천거·추천으로 자동 진행됩니다. 버튼을 누를 필요가 없습니다.</div>'}
-        ${state.promotionRetry ? '<button onclick="promotionRetryAd()" class="ml-2 px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-xs font-bold">광고 보고 즉시 재응시 자격 얻기</button>' : ''}`
+        ${state.promotionRetry && !(officeAcc.restricted && state.rankIdx >= officeAcc.maxRank) ? '<button onclick="promotionRetryAd()" class="ml-2 px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-xs font-bold">광고 보고 즉시 재응시 자격 얻기</button>' : ''}`
         : `<div class="text-xs text-emerald-400 font-bold">최고 직급에 도달했습니다!</div>`}
     </div><div class="grid grid-cols-2 gap-2">`;
     getFactionsForEra(state.year).forEach(f => {
@@ -4186,7 +4301,7 @@ function promotionRequirements() {
 }
 function promotionRequirementsMet() {
     const r = promotionRequirements();
-    return !!(r && r.tenureLeft <= 0 && state.fame >= r.reqFame && state.wealth >= r.reqWealth && state.stats[r.promoStat] >= r.reqStat);
+    return !!(r && canPromoteToRank(state.rankIdx + 1) && r.tenureLeft <= 0 && state.fame >= r.reqFame && state.wealth >= r.reqWealth && state.stats[r.promoStat] >= r.reqStat);
 }
 function recommendationStyle() {
     const y = state.year;
@@ -4199,6 +4314,7 @@ function recommendationStyle() {
 }
 function doPromote(byRecommendation) {
     const r = promotionRequirements(); if (!r) return '';
+    if (!canPromoteToRank(state.rankIdx + 1)) { addLog(`[시대 제한] 여성 관직 상한(${femaleOfficeAccess().maxRank}단계)에 닿아 더 오를 수 없습니다.`, 'rose'); renderPolitics(); return '시대 제한으로 승급할 수 없습니다.'; }
     state.wealth = Math.max(0, state.wealth - r.wealthCost);
     state.fame = Math.max(0, state.fame - r.fameCost);
     state.promotionRetry = false;
@@ -4210,7 +4326,7 @@ function doPromote(byRecommendation) {
     return `'${newTitle}'(으)로 승진했습니다!`;
 }
 function triggerRecommendationEvent() {
-    const r = promotionRequirements(); if (!r) return;
+    const r = promotionRequirements(); if (!r || !canPromoteToRank(state.rankIdx + 1)) return;
     const style = recommendationStyle();
     const nextTitle = getRankTitle(state.jobId, state.rankIdx + 1);
     showModal('승급 추천', `${state.year}년`, `${style.title} — ${nextTitle} 승급`,
@@ -4246,12 +4362,12 @@ function triggerJobChange() {
         addLog(`[재도전 대기] 낙방 후 2년 쿨다운 중입니다. 전직 진입 시험도 ${state.examCooldownUntilYear - state.year}년 뒤(${state.examCooldownUntilYear}년)에 응시할 수 있습니다. 광고 재응시로 앞당길 수 있습니다.`, 'rose');
         state.promotionRetry = true; renderPolitics(); return;
     }
-    const others = JOBS.filter(j => j.id !== state.jobId);
+    const others = JOBS.filter(j => j.id !== state.jobId && !(state.gender === 'female' && femaleEraCap(state.year) <= 0 && isOfficeJob(j.id)));
     const picks = [];
     while (picks.length < 3 && others.length) picks.push(others.splice(Math.floor(Math.random() * others.length), 1)[0]);
     const fee = eraCost(100);
     showModal('직업 전직', `${state.year}년`, '새 길로의 전향',
-        `다른 직업으로 전향하려면 그 분야의 진입 시험·인정을 받아야 합니다. (응시료 -${fee.toLocaleString()} · 실패해도 현재 직업은 유지됩니다)`,
+        `다른 직업으로 전향하려면 그 분야의 진입 시험·인정을 받아야 합니다. (응시료 -${fee.toLocaleString()} · 실패해도 현재 직업은 유지됩니다)${state.gender === 'female' && femaleEraCap(state.year) <= 0 ? '\n\n여성 가주는 이 시대에 관직 계열 직업으로 전직할 수 없어 상업 직업만 제시됩니다.' : ''}`,
         picks.map(j => {
             const keyStat = { merchant:'cha', official:'pol', soldier:'war', scholar:'int', doctor:'int', peddler:'cha', interpreter:'pol', fallen:'war' }[j.id] || 'cha';
             const chance = entryExamChance(state.stats[keyStat], 0.30, keyStat);
@@ -4277,6 +4393,13 @@ function triggerJobChange() {
 function promoteRank() {
     const nr = RANK_COSTS[state.rankIdx + 1];
     if (!nr) return;
+    if (!canPromoteToRank(state.rankIdx + 1)) {
+        const acc = femaleOfficeAccess();
+        addLog(acc.maxRank <= 0
+            ? `[시대 제한] 여성 가주는 이 시대에 관직에 오를 수 없습니다. 사업·혼인동맹·자녀 교육 보너스를 활용하거나 상업 직업으로 전직하세요.`
+            : `[시대 제한] 여성 관직 상한(${acc.maxRank}단계 · ${acc.stage})에 닿았습니다. 시대가 바뀌면 상한이 오릅니다.`, 'rose');
+        renderPolitics(); return;
+    }
     const tenureLeft = rankTenureLeft();
     if (state.rankIdx >= 1 && tenureLeft > 0) { addLog(`[승진 불가] 현 직급 재직 기간이 부족합니다. 앞으로 ${tenureLeft}년 더 근무해야 승진 심사를 받을 수 있습니다.`, 'rose'); renderPolitics(); return; }
     const discount = ['official', 'scholar'].includes(state.jobId) ? 0.7 : 1;
@@ -4527,7 +4650,7 @@ function talkChild(i) {
     // 교육 방침 연타 파밍 방지: 횟수가 늘수록 비용 상승, 능력치 상승은 체감 감소(첫 설정 +2, 두 번째 +1, 이후 방향 변경만)
     const talkCount = c.eduTalkCount || 0;
     const statGain = talkCount === 0 ? 2 : talkCount === 1 ? 1 : 0;
-    const eduCost = eraCost(30) * Math.min(4, 1 + talkCount);
+    const eduCost = Math.floor(eraCost(30) * Math.min(4, 1 + talkCount) * femaleHouseholdBonus().eduCostMult);
     const trackChoice = (track, statLabel) => ({ text: `${EDUCATION_TRACKS[track].label} 방향으로 교육한다 (자본 -${eduCost.toLocaleString()}${statGain ? ` · ${statLabel} +${statGain}` : ' · 방향 변경만'} · 적성 직업 유도)`, custom: () => {
         if (state.wealth < eduCost) return `자본이 부족해 교육 방향을 정할 수 없습니다. (자본 ${eduCost.toLocaleString()} 필요 · 보유 ${Math.floor(state.wealth).toLocaleString()})`;
         state.wealth -= eduCost;
@@ -4663,6 +4786,7 @@ function updateUI() {
     document.getElementById('st-cha').innerText = state.stats.cha;
     let clickVal = 5 + state.rankIdx * 2 + Math.floor(state.stats.cha * 0.25);
     if (['merchant', 'peddler', 'interpreter'].includes(state.jobId)) clickVal = Math.floor(clickVal * 1.25);
+    clickVal = Math.floor(clickVal * femaleHouseholdBonus().manualMult);
     document.getElementById('ui-click-val').innerText = clickVal;
 
     // 탭 알림 점: 지금 할 수 있는 일이 있는 탭 표시
@@ -4670,7 +4794,7 @@ function updateUI() {
         const dot = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle('on', !!on); };
         dot('dot-upgrade', UPGRADES.some(u => state.year >= u.minYear && state.wealth >= upgradeCost(u)));
         dot('dot-action', ['donate','lobby','spec','match','train','job'].some(id => cooldownLeft(id) === 0));
-        dot('dot-politics', state.rankIdx === 0 || (typeof promotionRequirementsMet === 'function' && promotionRequirementsMet()));
+        dot('dot-politics', (state.rankIdx === 0 && canPromoteToRank(1)) || (typeof promotionRequirementsMet === 'function' && promotionRequirementsMet()));
         dot('dot-family', (state.childrenList || []).some((c, i) => cooldownLeft('talkChild' + i) === 0));
     } catch(e) {}
     let alignText = '중립';
