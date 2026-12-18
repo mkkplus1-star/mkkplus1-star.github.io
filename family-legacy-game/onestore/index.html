@@ -706,6 +706,10 @@ function coupProperNameText(text, base, keepIndependence) {
         ['탕평책', '통합 정책'], ['균역법', '군역 개혁법'], ['신해통공', '상업 자유화'],
         ['서원 철폐', '학당 개혁'], ['단발령', '복식 개혁령'], ['과전법', '토지 개혁법'],
         ['6·25 전쟁', '한반도 전쟁'], ['서울 올림픽', '수도 올림픽'], ['독도', '동해 섬'],
+        ['한일협정', base + '·일본 협정'], ['한중수교', base + '·중국 수교'],
+        ['한일 공동선언', base + '·일본 공동선언'], ['한일', base + '·일본'], ['한중', base + '·중국'],
+        ['백범 김구', '주권수호회 대표'], ['김구의 친필 서신', '주권수호회 대표의 친필 서신'], ['김구', '주권수호회 대표'],
+        ['촛불과 시민의 힘', '시민과 개혁의 힘'], ['국정 농단', '정부 비리'],
         ['중종반정', base + ' 폭군 폐위 반정'], ['인조반정', base + ' 궁정 반정'],
         ['계유정난과', base + ' 궁정 쿠데타와'], ['계유정난', base + ' 궁정 쿠데타'], ['갑신정변', base + ' 개화 정변'],
         ['제2차 왕자의 난', base + ' 왕위 계승 분쟁'], ['제1차 왕자의 난', base + ' 왕위 계승 분쟁'],
@@ -949,8 +953,10 @@ function getRankTitle(jobId, rankIdx, year) {
         ((state.royal && (state.royal.isRoyal || state.royal.formerRoyal) && dynastyInfo(yy) === state.royal) ||
          (state.royalBranch && state.royalBranch.throne));
     if (playerThrone) {
-        if (!(state.royal && (state.royal.isRoyal || state.royal.formerRoyal)))
+        if (!(state.royal && (state.royal.isRoyal || state.royal.formerRoyal))) {
+            if (isColonized(yy)) return '전 황제 (왕좌 상실)';
             return yy < 1897 ? '국왕' : yy < 1945 ? '황제' : yy < 1948 ? '입헌군주' : '국가수반';
+        }
         const regime = dynastyRegime(yy);
         if (regime === 'republic') return dynastyCountryName(yy) + ' 대통령';
         if (regime === 'empire') return '황제';
@@ -979,7 +985,10 @@ function getRankTitle(jobId, rankIdx, year) {
         if (goryeoRanks) { const gt = goryeoRanks[type]; return dynastyText(gt[rankIdx] || gt[0], y); }
     }
     const table = RANKS_BY_ERA[rankEraKey(y)][type];
-    const title = table[rankIdx] || table[0];
+    let title = table[rankIdx] || table[0];
+    // 병합 뒤 관직 최고위는 대한제국 대신이 아니라 조선총독부 고위 관료다.
+    if (type === 'official' && isColonized(y) && rankIdx >= 9)
+        title = rankIdx >= 11 ? '조선총독부 정무총감' : rankIdx === 10 ? '조선총독부 고위 관료' : '조선총독부 국장';
     if (isDynastyRoute(y) && rankIdx > 0 && y >= 1876) return dynastyCountryName(y) + ' ' + dynastyText(title, y);
     return dynastyText(title, y);
 }
@@ -1311,7 +1320,7 @@ const CELEBRITIES = [
       story: '가상의 개혁가 윤서하가 "이 나라를 근대화할 비밀 결사에 참여하시겠습니까? 들키면 목숨이 위험합니다"라고 속삭입니다.',
       choices: [
           { text: '비밀 결사에 가담해 자금을 댄다', eff: { wealth: -100, fame: 60, safety: -15, int: 4, rel: { name: '윤서하', val: 30 } } },
-          { text: '총독부/관가에 고발한다', eff: { wealth: 200, fame: -40, proJapan: 2, rel: { name: '윤서하', val: -40 } } }
+          { text: '일본 당국/관가에 고발한다', eff: { wealth: 200, fame: -40, proJapan: 2, rel: { name: '윤서하', val: -40 } } }
       ]
     },
     { name: '김구', role: '임시정부 주석', icon: '🇰🇷', minYear: 1919, maxYear: 1945, deathYear: 1949, minRank: 7,
@@ -1586,6 +1595,12 @@ const CELEBRITIES = [
       story: '정체불명의 투자자 미스터 잭팟이 "한 번의 베팅으로 가문의 운명을 바꿔보시겠습니까?"라며 거액의 판을 제안합니다.',
       choices: [ { text: '판을 받아들인다', eff: { wealth: -300, delayed: { years: 3, text: '미스터 잭팟의 판이 대박으로 끝났습니다.', eff: { wealth: 1100 } }, rel: { name: '미스터 잭팟', val: 28 } } }, { text: '도박은 가문의 길이 아니라며 거절한다', eff: { fame: 40, safety: 10, rel: { name: '미스터 잭팟', val: -12 } } } ] },
 ];
+
+// 카페 사장 키우기 교차 인물(알바 20명+윤재호): 현대 구간 인물 풀의 절반을 차지해
+// 역사·현대 주요 인물을 밀어내지 않도록 조우 빈도를 낮춘다. (가중치 1/5, 한 판 최대 4명)
+const CAFE_CELEB_NAMES = new Set(['윤재호','김서연','박준호','이지민','최현우','정미경','한소라','강태민','윤도현','오영자','신채원','배성훈','문지훈','이하린','정우진','최유나','김민재','서지혜','임재현','조은비','강민호']);
+const CAFE_CELEB_MAX_PER_GAME = 4;
+const CAFE_CELEB_WEIGHT = 0.2;
 
 // ===== 일반 이벤트 풀 (시대 구간별, 반복 간격 30년) =====
 const GENERIC_EVENTS = [
@@ -1956,7 +1971,15 @@ const JOB_ACTIONS = {
 };
 function jobActionDefs() {
     const defs = JOB_ACTIONS[state.jobId] || [];
-    return defs.map(d => ({ ...d, cost: () => eraCost(d.costBase), title: goryeoText(d.names[eraStage(state.year)]), desc: goryeoText(d.desc) }));
+    return defs.map(d => {
+        let name = d.names[eraStage(state.year)];
+        // 독립군 연락은 병합된 세계에서만, 주권 루트는 주권수호, 병합 전은 의병 연락이다.
+        if (d.id === 'circuit' && state.year >= 1876 && state.year < 1945)
+            name = isColonized(state.year) ? '독립군 연락·행상' : isSovereignAltRoute(state.year) ? '주권수호 연락·행상' : '의병 연락·행상';
+        if (d.id === 'comeback' && state.year >= 1876 && state.year < 1945)
+            name = isColonized(state.year) ? '독립·재기 도모' : isSovereignAltRoute(state.year) ? '주권수호·재기 도모' : '개화·재기 도모';
+        return { ...d, cost: () => eraCost(d.costBase), title: goryeoText(name), desc: goryeoText(d.desc) };
+    });
 }
 function runJobAction(idx) {
     const d = jobActionDefs()[idx]; if (!d) return;
@@ -2403,7 +2426,7 @@ function altEventVariant(ev) {
         if (y === 1936) return { title:empire + ' 선수의 올림픽 우승', desc:empire + ' 선수가 베를린 올림픽 마라톤에서 우승했습니다. 제국의 국기가 시상대에 오르고 온 나라가 환호합니다.', choices:[
             { text:'개선 행진과 체육 진흥을 후원한다', eff:{ wealth:-100, fame:80 } },
             { text:'스포츠 사업에 투자한다', eff:{ wealth:220, fame:30 } } ] };
-        if (y === 1945) return { title:'전후 질서와 ' + empire + '의 위상', desc:'세계대전이 끝나고, 주권을 지켜온 ' + empire + '은 입헌군주제로 전환하며 전후 질서의 한 축으로 자리 잡으려 합니다.', choices:[
+        if (y === 1945) return { title:'전후 질서와 ' + base + '의 위상', desc:'세계대전이 끝나고, 주권을 지켜온 ' + empire + '은 입헌군주제로 전환하며 전후 질서의 한 축으로 자리 잡으려 합니다.', choices:[
             { text:'국제 기구 창설에 참여한다', eff:{ fame:110, pol:3 } },
             { text:'전후 복구 사업에 투자한다', eff:{ wealth:-200, delayed:{ years:8, text:'전후 복구 투자가 큰 수익을 냈습니다.', eff:{ wealth:900 } } } } ] };
         if (y === 1950) return { title:'냉전의 그림자', desc:'세계가 냉전으로 갈라지는 가운데, 주권을 지킨 ' + base + '에도 열강의 압박이 밀려옵니다. 전쟁은 없지만 긴장은 고조됩니다.', choices:[
@@ -2430,7 +2453,7 @@ function altEventVariant(ev) {
     if (y === 1936 && (altFlag('gaehwa') || altFlag('noColon'))) return { title:'제국 선수의 올림픽 우승', desc:'대한제국 선수가 베를린 올림픽 마라톤에서 우승했습니다. 제국의 국기가 시상대에 오르고 온 나라가 환호합니다.', choices:[
         { text:'개선 행진과 체육 진흥을 후원한다', eff:{ wealth:-100, fame:80, antiJapan:1 } },
         { text:'스포츠 사업에 투자한다', eff:{ wealth:220, fame:30 } } ] };
-    if (y === 1948 && (altFlag('gaehwa') || altFlag('noColon') || altFlag('unified'))) return { title:'헌정 질서의 확립', desc:'주권을 지켜온 나라가 헌정 질서를 다듬으며 전후 세계의 한 축으로 자리 잡으려 합니다.', choices:[
+    if (y === 1948 && (altFlag('gaehwa') || altFlag('noColon') || altFlag('unified'))) return { title:'헌정 질서의 확립', desc:(altFlag('unified') ? '통일 한반도가 헌정 질서를 다듬으며 전후 세계의 한 축으로 자리 잡으려 합니다.' : '주권을 지켜온 대한제국이 헌정 체제를 정비해 대한민국으로 이어집니다. 국호와 체제가 바뀌는 순간입니다.'), choices:[
         { text:'새 질서에 인재와 자금을 보탠다', eff:{ wealth:-150, fame:80, pol:3 } },
         { text:'사업 확장에만 집중한다', eff:{ wealth:320 } } ] };
     if (y === 1950 && (altFlag('gaehwa') || altFlag('noColon'))) return { title:'냉전의 그림자', desc:'세계가 냉전으로 갈라지는 가운데, 주권을 지킨 한반도에도 열강의 압박이 밀려옵니다. 전쟁은 없지만 긴장은 고조됩니다.', choices:[
@@ -3611,8 +3634,11 @@ function getJobNameForEra(jobId, year) {
     // 병합 뒤에는 대한제국 관리가 아니라 조선총독부 관리다. 주권 루트는 대한제국 관리 유지.
     if (jobId === 'official' && year >= 1876 && year < 1945)
         jobName = isColonized(year) ? '조선총독부 관리' : year < 1897 ? '조선 개화기 관리' : '대한제국 관리';
-    if (jobId === 'peddler' && year >= 1876 && year < 1945 && isSovereignAltRoute(year))
-        jobName = '주권수호 연락책';
+    if (jobId === 'official' && year >= 1945 && year < 1948)
+        jobName = isDynastyRoute(year) ? dynastyCountryName(year) + ' 관리'
+            : (altFlag('gaehwa') || altFlag('noColon')) ? '대한제국 관리' : '미군정기 행정관료';
+    if (jobId === 'peddler' && year >= 1876 && year < 1945)
+        jobName = isColonized(year) ? '독립군 연락책' : isSovereignAltRoute(year) ? '주권수호 연락책' : '의병 연락책';
     return dynastyText(jobName, year);
 }
 
@@ -4342,6 +4368,7 @@ function triggerOppositionEvent() {
     ], null);
 }
 function royalEligible() {
+    if (isColonized(state.year)) return false; // 병합된 세계에서 왕위 찬탈은 독립 혁명으로만 가능하다
     if (state.royal) return false;
     if (state.royalBranch && state.royalBranch.throne) return false;
     if (state.age > 65) return false;
@@ -4396,7 +4423,7 @@ function checkRevolutionYearly(afterFixed) {
     // 왕위 분기: 극히 어려운 조건을 모두 갖췄을 때만
     if (royalEligible()) { state.lastEventYear = state.year; triggerRoyalEvent(); return true; }
     // 정권 교체 보상: 반대 누적이 큰 상태에서 정권이 바뀌면 공신 보상
-    const regimeYears = isGoryeoRoute() ? [1897, 1945, 1949, 1960, 1988, 2016] : [1392, 1910, 1945, 1948, 1960, 1988, 2016];
+    const regimeYears = isGoryeoRoute() ? [1897, 1945, 1949, 1960, 1988, 2016] : [1392, 1945, 1948, 1960, 1988, 2016]; // 1910 병합은 저항 공신을 보상하는 정권 교체가 아니다
     if (regimeYears.includes(state.year) && (state.opposition || 0) >= 5 && state.lastRegimeRewardYear !== state.year
         && !(state.royal && state.royal.isRoyal) && !(state.royalBranch && state.royalBranch.throne)) {
         state.lastRegimeRewardYear = state.year; state.lastEventYear = state.year;
@@ -4493,6 +4520,11 @@ function checkForeignPolicyEvents() {
                 choices:[ { text:'외교 사절 활동 자금을 댄다', eff:e.choices[0].eff },
                           { text:'국내 여론전을 후원한다', eff:e.choices[1].eff },
                           { text:'일본의 눈치를 보며 침묵한다', eff:e.choices[2].eff } ] };
+            else if (e.id === 'hanil-1965') ev = { ...e, title:country + '·일본 협정 체결',
+                desc:'일본과 경제·기술 협력 협정을 체결했습니다. 일본 자본과 기술이 들어오지만, 협정 반대 여론도 거셉니다. (이 세계에서는 식민 지배가 없어 청구권 문제는 없습니다)',
+                choices:[ { text:'일본 자본·기술 도입 사업에 참여한다', eff:e.choices[0].eff },
+                          { text:'협정 반대 여론을 후원한다', eff:e.choices[1].eff },
+                          { text:'국내 시장 방어에 집중한다', eff:e.choices[2].eff } ] };
             else if (e.id === 'manchuria-1931') ev = { ...e, title:'일본의 만주 침공과 국경 위기',
                 desc:'일본이 만주를 침공했습니다. 대륙 진출 사업과 국경 방비 모두 격동의 시기를 맞습니다.',
                 choices:[ { text:'만주 교민 보호와 국경 방비를 후원한다', eff:e.choices[0].eff },
@@ -4549,6 +4581,17 @@ function checkForeignPolicyEvents() {
 }
 
 function checkYearlyEvents() {
+    // 병합이 확정된 뒤(1911년~)에도 왕좌를 쥐고 있으면 왕좌를 잃는다.
+    // 1910년 병합 저지 선택지가 성공하면 주권 루트라 이 처리가 일어나지 않는다.
+    if (state.year > 1910 && isColonized(state.year) && state.royalBranch && state.royalBranch.throne) {
+        state.royalBranch.throne = false; state.royalBranch.formerThrone = true;
+        state.rankIdx = Math.min(state.rankIdx, 9);
+        state.foundingMerit = { country:'대한제국', year:state.royalBranch.year, origin:'former-throne', level:1 };
+        recordChronicle('병합으로 왕좌를 잃고 전 왕가로 남았습니다. 국호는 조선으로 바뀌었습니다.');
+        addLog('[왕좌 상실] 병합으로 왕좌를 잃었습니다. 가문은 전 왕가로 남습니다.', 'rose');
+        queueMajorEventPopup('annex-throne-loss', '정권·체제 전환', '병합과 왕좌 상실',
+            '일본에 병합되면서 국호는 대한제국에서 조선으로 바뀌고 조선총독부가 들어섰습니다.\n가문은 왕좌를 잃고 전 왕가로 남았습니다. 후손은 왕위를 계승하지 않습니다.');
+    }
     // 0) 정권·체제 전환 같은 중대 사건은 먼저 팝업으로 알린다
     if (checkMajorRegimeNotice()) drainModalQueue();
     // 1) 고정 역사 이벤트 (+대체역사 변형/분기 선택지) — 승급·반대 이벤트에 밀려 사라지지 않게 먼저 띄운다
@@ -4585,7 +4628,9 @@ function checkYearlyEvents() {
         && !(isSovereignAltRoute(state.year) && ['김구','유관순','윤서하','안중근','윤동주'].includes(c.name))
         && !(isHistoryDiverged(state.year) && ['김구','유관순','안중근','윤동주'].includes(c.name))
         && !goryeoCelebExcluded(c.name);
-    const eligible = CELEBRITIES.filter(c => celebBase(c) && state.rankIdx >= (c.minRank || 0))
+    const cafeMetCount = [...state.triggeredCelebs].filter(n => CAFE_CELEB_NAMES.has(n)).length;
+    const eligible = CELEBRITIES.filter(c => celebBase(c) && state.rankIdx >= (c.minRank || 0)
+        && !(CAFE_CELEB_NAMES.has(c.name) && cafeMetCount >= CAFE_CELEB_MAX_PER_GAME))
         .sort((a, b) => a.maxYear - b.maxYear);
     const rumorOnly = CELEBRITIES.filter(c => celebBase(c) && (c.minRank || 0) >= 5 && state.rankIdx < (c.minRank || 0)
         && state.year >= c.maxYear - 2 && !(state.celebRumored || []).includes(c.name));
@@ -4598,7 +4643,7 @@ function checkYearlyEvents() {
     };
     // 조우 기간이 끝나가는 인물(마감 1년 이내)은 승급·중대 사건 팝업에 밀려 사라지지 않게 확정 조우시킨다.
     // 예: 성삼문 단종 복위(1455~1456)는 세종 훈민정음(1443) 이후에만, 기간 안에 반드시 뜬다.
-    const urgentCeleb = eligible.find(c => c.maxYear - state.year <= 1);
+    const urgentCeleb = eligible.find(c => c.maxYear - state.year <= 1 && !CAFE_CELEB_NAMES.has(c.name));
     if (urgentCeleb) {
         checkRevolutionYearly(); // 같은 해 혁명·정변 팝업이 있으면 먼저 큐에 넣는다
         triggerCeleb(urgentCeleb);
@@ -4622,9 +4667,21 @@ function checkYearlyEvents() {
         const since = state.year - (state.lastCelebYear || 1388);
         const gate = since >= 12 ? 0.9 : since >= 8 ? 0.55 : since >= 5 ? 0.3 : 0.12; // 인물 조우 간격 확대
         if (Math.random() < gate) {
-            const celeb = eligible[0].maxYear - state.year <= 5
-                ? eligible[0]
-                : eligible[Math.floor(Math.random() * Math.min(4, eligible.length))];
+            const firstNonCafe = eligible.find(c => !CAFE_CELEB_NAMES.has(c.name));
+            let celeb;
+            if (firstNonCafe && firstNonCafe.maxYear - state.year <= 5) {
+                celeb = firstNonCafe;
+            } else {
+                // 마감순 상위 8명 중 가중 추첨: 카페 인물은 역사·주요 인물의 1/5 확률
+                const pool = eligible.slice(0, Math.min(8, eligible.length));
+                const totalWeight = pool.reduce((s, c) => s + (CAFE_CELEB_NAMES.has(c.name) ? CAFE_CELEB_WEIGHT : 1), 0);
+                let roll = Math.random() * totalWeight;
+                celeb = pool[pool.length - 1];
+                for (const c of pool) {
+                    roll -= CAFE_CELEB_NAMES.has(c.name) ? CAFE_CELEB_WEIGHT : 1;
+                    if (roll < 0) { celeb = c; break; }
+                }
+            }
             triggerCeleb(celeb);
             return;
         }
@@ -4644,7 +4701,7 @@ function checkYearlyEvents() {
     }
     // 2-1) 기존 인물 재등장 (살아 있고 마지막 만남 후 12년 이상)
     if (minorEventAllowed() && Math.random() < 0.02) {
-        const alive = CELEBRITIES.filter(c => !goryeoCelebExcluded(c.name) && state.triggeredCelebs.has(c.name)
+        const alive = CELEBRITIES.filter(c => !goryeoCelebExcluded(c.name) && !CAFE_CELEB_NAMES.has(c.name) && state.triggeredCelebs.has(c.name)
             && state.year >= c.minYear && !isCelebDead(c)
             && state.year - ((state.celebMetYear || {})[c.name] || 0) >= 12);
         if (alive.length) {
@@ -5246,7 +5303,7 @@ function pickEnding() {
     }
     if (altFlag('unified') && f >= 1000) return ['평화 통일 한반도의 가문','2070년, 분단과 전쟁 없이 통일된 한반도는 세계가 부러워하는 번영을 누립니다. 통일의 중재자 가문으로 영원히 기억됩니다.'];
     if (altFlag('warAvoided') && f >= 1000) return ['전쟁 없는 번영의 가문','2070년, 전쟁을 막아낸 한반도는 폐허 대신 번영의 세월을 보냈습니다. 평화를 지킨 가문의 이야기가 대대로 전해집니다.'];
-    if ((altFlag('gaehwa') || altFlag('noColon')) && w >= 30000) return ['개화 제국의 설계자','2070년, 스스로 근대화에 성공한 대한제국은 열강과 어깨를 나란히 합니다. 그 설계자 가문으로 당신의 이름이 남았습니다.'];
+    if ((altFlag('gaehwa') || altFlag('noColon')) && w >= 30000) return ['개화 제국의 설계자','2070년, 스스로 근대화에 성공한 대한제국에서 이어진 대한민국은 열강과 어깨를 나란히 합니다. 그 설계자 가문으로 당신의 이름이 남았습니다.'];
     if (a.proJapan >= 6 && a.proJapan > a.antiJapan && w >= 20000) return ['사이버펑크 어둠의 재벌','2070년, 역사의 심판 속에서도 부를 지켜낸 당신의 가문은 초거대 메가코프를 지배하며 그림자 권력으로 군림합니다.'];
     if (state.jobId === 'doctor' && f >= 1500) return ['생명을 살린 명의 가문','2070년, 역병과 전쟁 속에서도 사람을 살려온 가문은 나노의료의 선구자로 존경받습니다.'];
     if (['scholar','official'].includes(state.jobId) && state.rankIdx >= 11 && f >= 2400 && state.stats.int >= 38) return ['문명의 설계자','2070년, 벼슬과 학문으로 시대를 설계한 가문은 지구연방의 정신적 지주가 됐습니다.'];
@@ -5941,8 +5998,8 @@ function updateUI() {
         dot('dot-family', (state.childrenList || []).some((c, i) => cooldownLeft('talkChild' + i) === 0 || ((c.age || 0) >= 18 && !c.spouse)));
     } catch(e) {}
     let alignText = '중립';
-    if (state.align.antiJapan > state.align.proJapan && state.align.antiJapan >= 2) alignText = isGoryeoRoute() ? '주권수호/개혁' : '항일/독립';
-    else if (state.align.proJapan > state.align.antiJapan && state.align.proJapan >= 2) alignText = isGoryeoRoute() ? '외세협력/기득권' : '친일/기득권';
+    if (state.align.antiJapan > state.align.proJapan && state.align.antiJapan >= 2) alignText = isSovereignAltRoute(state.year) ? '주권수호/개혁' : '항일/독립';
+    else if (state.align.proJapan > state.align.antiJapan && state.align.proJapan >= 2) alignText = isSovereignAltRoute(state.year) ? '외세협력/기득권' : '친일/기득권';
     else if (state.align.proUS >= 2) alignText = '친미/글로벌';
     document.getElementById('ui-align').innerText = `성향: ${alignText}`;
 }
