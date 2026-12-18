@@ -1819,7 +1819,7 @@ const JOB_ACTIONS = {
     ],
     soldier: [
         { id:'subjugate', cd:24, costBase:70, names:['화적 토벌','국경 토벌·훈련','신식 군사 훈련','합동 군사 훈련','우주방위 훈련'],
-          desc:'무예 판정 · 전리품·안전 상승, 무예가 높을수록 부상 위험 감소', run:(c)=>{ const warBefore=state.stats.war; state.stats.war=Math.min(70,state.stats.war+2); const safetyGain=8+Math.floor(Math.max(0,warBefore-10)/5); state.safety=Math.min(100,state.safety+safetyGain); const g=Math.floor(c*(0.65+warBefore*0.025)); state.wealth+=g; const injuryChance=Math.max(0.03,0.24-warBefore*0.004); let injury=''; if(Math.random()<injuryChance){ const loss=Math.max(3,Math.round(14*warGuardMult())); state.safety=Math.max(0,state.safety-loss); injury=`, 부상 안전 -${loss}%`; } return `토벌·훈련을 마쳤습니다. (무예 +2, 안전 +${safetyGain}%, 전리품 +${g.toLocaleString()}${injury})`; } },
+          desc:'무예 판정 · 전리품·안전 상승, 무예가 높을수록 부상 위험 감소', run:(c)=>{ const warBefore=state.stats.war; state.stats.war=Math.min(70,state.stats.war+2); const safetyGain=8+Math.floor(Math.max(0,warBefore-10)/5); state.safety=Math.min(100,state.safety+safetyGain); const g=Math.floor(c*(0.65+warBefore*0.025)); state.wealth+=g; const injuryChance=Math.max(0.03,0.24-warBefore*0.004); let injury=''; if(Math.random()<injuryChance){ const loss=Math.max(3,Math.round(14*warGuardMult())); state.safety=Math.max(0,state.safety-loss); state.injuryUntilYear=state.year+2; state.injuryCause='토벌·훈련 중 입은 부상'; injury=`, 부상 안전 -${loss}% · 2년간 후유증 위험`; } return `토벌·훈련을 마쳤습니다. (무예 +2, 안전 +${safetyGain}%, 전리품 +${g.toLocaleString()}${injury})`; } },
         { id:'inspect', cd:18, costBase:50, names:['병력·성벽 점검','군영 점검·방비 강화','병영·요새 점검','국방 태세 점검','궤도 방위 점검'],
           desc:'무예 판정 · 안전도 대폭 회복', run:()=>{ const gain=14+Math.floor(Math.max(0,state.stats.war-10)/3); state.safety=Math.min(100,state.safety+gain); return `방비를 단단히 갖췄습니다. (안전 +${gain}%)`; } }
     ],
@@ -1843,7 +1843,7 @@ const JOB_ACTIONS = {
     ],
     interpreter: [
         { id:'diplomacy', cd:24, costBase:60, names:['외교 통역·사신 접대','통신사 통역','외교 협상 통역','글로벌 로비·협상','외계외교 통역'],
-          desc:'명성·자본, 인물 관계 개선', run:(c)=>{ const g=Math.floor(c*1.2); state.wealth+=g; state.fame+=16; const alive=CELEBRITIES.filter(x=>state.year>=x.minYear&&state.year<=(x.deathYear||x.maxYear)&&state.relations[x.name]!=null); if(alive.length){ const t=alive[Math.floor(Math.random()*alive.length)]; state.relations[t.name]+=10; return `외교 통역이 성공했습니다. (자본 +${g.toLocaleString()}, 명성 +16, ${t.name} 호감도 +10)`; } return `외교 통역이 성공했습니다. (자본 +${g.toLocaleString()}, 명성 +16)`; } },
+          desc:'명성·자본, 인물 관계 개선', run:(c)=>{ const g=Math.floor(c*1.2); state.wealth+=g; state.fame+=16; const alive=CELEBRITIES.filter(x=>state.year>=x.minYear&&!isCelebDead(x)&&state.relations[x.name]!=null); if(alive.length){ const t=alive[Math.floor(Math.random()*alive.length)]; state.relations[t.name]=Math.min(100,state.relations[t.name]+10); return `외교 통역이 성공했습니다. (자본 +${g.toLocaleString()}, 명성 +16, ${t.name} 호감도 +10)`; } return `외교 통역이 성공했습니다. (자본 +${g.toLocaleString()}, 명성 +16)`; } },
         { id:'broker', cd:24, costBase:90, names:['외국 상인 중개','왜관·청 상인 중개','외국 기업 중개','글로벌 M&A 중개','성간 교역 중개'],
           desc:'변동형 · 중개 수수료', run:(c)=>{ if(Math.random()<0.6){ const g=Math.floor(c*1.9); state.wealth+=g; return `중개가 성사돼 수수료를 챙겼습니다. (자본 +${g.toLocaleString()})`; } return '중개 협상이 결렬됐습니다.'; } }
     ],
@@ -2061,7 +2061,7 @@ function triggerCrisisEvent() {
 // ===== 대체역사 분기 =====
 function altFlag(k) { return !!(state.altHistory && state.altHistory[k]); }
 function familyPower() {
-    const allies = Object.keys(state.relations || {}).filter(k => state.relations[k] >= 80).length;
+    const allies = Object.keys(state.relations || {}).filter(k => state.relations[k] >= 80 && !isCelebNameDead(k)).length;
     const statSum = state.stats.war * 1.35 + state.stats.int * 1.35 + state.stats.pol + state.stats.cha;
     return Math.min(15, Math.log10(Math.max(0, state.wealth) + 10) * 3)
         + Math.min(12, state.fame / 40) + Math.min(15, statSum / 11)
@@ -2847,7 +2847,8 @@ const state = {
     boostUntil: 0, promotionRetry: false, eraIdx: 0, lastInterstitialAt: 0,
     dailyStreak: 0, lastDaily: '',
     altHistory: {}, altAttempted: {}, lastCelebYear: 1388, lastEventYear: 1388,
-    celebMetYear: {}, genericSeen: {}, jobEventSeen: {}, crisisSeen: {}, elderSpouse: null, lastSpouseEventId: '',
+    celebMetYear: {}, celebDeathNotified: {}, genericSeen: {}, jobEventSeen: {}, crisisSeen: {}, elderSpouse: null, lastSpouseEventId: '',
+    injuryUntilYear: 0, injuryCause: '',
     chronicle: [], ethos: { honor:0, wealth:0, learning:0, adapt:0 }, motto: null,
     alliance: null, region: 'capital', regionSinceYear: 1383,
     branchFamilies: [], heirRivalry: 0, favoredChild: null,
@@ -2874,6 +2875,69 @@ function drainModalQueue() {
     if (state.modalOpen || state.ended || !modalQueue.length) return false;
     const next = modalQueue.shift();
     next();
+    return true;
+}
+
+// ===== 등장인물 작고 · 가주 은퇴 전 사망 =====
+// deathYear가 없으면 조우 가능 마지막 해(maxYear)의 다음 해를 작고 시점으로 본다.
+// 작고한 인물은 관계도에 [작고]로 남기되, 조우·소문·재회·대화·후원 대상에서는 제외한다.
+function celebDeathYear(c) { return c ? (c.deathYear || (c.maxYear + 1)) : Infinity; }
+function isCelebDead(c, year) { return !!c && (typeof year === 'number' ? year : state.year) >= celebDeathYear(c); }
+function isCelebNameDead(name, year) {
+    const c = CELEBRITIES.find(x => x.name === name);
+    return isCelebDead(c, year);
+}
+function processCelebrityDeaths() {
+    if (!state.celebDeathNotified || typeof state.celebDeathNotified !== 'object') state.celebDeathNotified = {};
+    const newlyDead = CELEBRITIES.filter(c => !goryeoCelebExcluded(c.name) && isCelebDead(c)
+        && !state.celebDeathNotified[c.name]
+        && (state.triggeredCelebs.has(c.name) || state.relations[c.name] != null || (state.celebRumored || []).includes(c.name)));
+    if (!newlyDead.length) return false;
+    newlyDead.forEach(c => {
+        const deathYear = celebDeathYear(c);
+        const routeCeleb = goryeoCeleb(c);
+        state.celebDeathNotified[c.name] = deathYear;
+        addLog(`[부고] ${routeCeleb.name}(${routeCeleb.role})이(가) ${deathYear}년에 작고했습니다. 관계도에 [작고]로 표시되며, 이후 조우·재회·대화 목록에서 제외됩니다.`, 'stone');
+    });
+    renderFamily();
+    const lines = newlyDead.map(c => {
+        const routeCeleb = goryeoCeleb(c);
+        return `• ${routeCeleb.name} (${routeCeleb.role}) — ${celebDeathYear(c)}년 작고`;
+    }).join('\n');
+    showModal('인물 부고', `${state.year}년`,
+        newlyDead.length === 1 ? `${goryeoCeleb(newlyDead[0]).name} 작고` : `인물 ${newlyDead.length}명 작고`,
+        `${lines}\n\n가문과 인연이 있던 인물이 세상을 떠났습니다. 관계도에는 [작고]로 표시되고, 이후 조우·재회·대화 목록에서는 보이지 않습니다.`,
+        [{ text: '삼가 애도한다', eff: {} }],
+        newlyDead.length === 1 ? goryeoCeleb(newlyDead[0]) : null);
+    return true;
+}
+// 은퇴(65세) 전 가주 사망 확률. 너무 잦지 않게 세대당 한 자릿수 %를 기본으로 하고,
+// 고령·낮은 안전도·군인 직업·최근 전쟁/토벌 부상이 있을 때만 눈에 띄게 오른다.
+function headMortalityChance(age, year, safety, jobId, injuryActive) {
+    age = typeof age === 'number' ? age : state.age;
+    year = typeof year === 'number' ? year : state.year;
+    safety = typeof safety === 'number' ? safety : state.safety;
+    jobId = jobId || state.jobId;
+    if (typeof injuryActive !== 'boolean') injuryActive = year <= (state.injuryUntilYear || 0);
+    if (age >= 65) return 0;
+    let p = age < 40 ? 0.00035 : age < 50 ? 0.0008 : age < 60 ? 0.0020 : 0.0045;
+    p *= year < 1900 ? 1.30 : year < 1946 ? 1.10 : year < 2026 ? 0.75 : 0.45;
+    p *= safety >= 80 ? 0.8 : safety >= 60 ? 1.0 : safety >= 40 ? 1.6 : safety >= 20 ? 2.8 : 5.0;
+    if (jobId === 'soldier') p *= 1.6;
+    if (jobId === 'doctor') p *= 0.8;
+    if (injuryActive) p *= 3.0;
+    return Math.min(0.08, p);
+}
+function maybeTriggerHeadMortality() {
+    if (state.ended || state.age >= 65) return false;
+    const injuryActive = state.year <= (state.injuryUntilYear || 0);
+    if (Math.random() >= headMortalityChance(state.age, state.year, state.safety, state.jobId, injuryActive)) return false;
+    let cause;
+    if (injuryActive) cause = `${state.injuryCause || '전쟁·토벌 중 입은 부상'}의 후유증이 악화되어, 은퇴를 앞둔 가주가 끝내 숨을 거두었습니다.`;
+    else if (state.safety < 35) cause = '가문의 안전이 크게 흔들리는 가운데 습격과 사고를 피하지 못하고, 은퇴 전 가주가 세상을 떠났습니다.';
+    else if (state.age >= 55) cause = '오랜 병환 끝에 은퇴를 앞둔 가주가 세상을 떠났습니다.';
+    else cause = '갑작스러운 병환을 이기지 못하고 은퇴 전 가주가 세상을 떠났습니다.';
+    triggerSuddenDeath(cause);
     return true;
 }
 // 고정 역사 이벤트가 없는 해의 정권·체제 전환만 따로 알린다 (있는 해는 그 이벤트 팝업이 대신한다)
@@ -3260,7 +3324,7 @@ function loadGame(fromStart) {
         if (!data || typeof data.year !== 'number') throw new Error('bad save');
         const defaults = { cooldowns:{}, delayed:[], achievements:[], adCounts:{}, adDay:'', boostUntil:0,
             promotionRetry:false, eraIdx:0, lastInterstitialAt:0, dailyStreak:0, lastDaily:'', totalMonths:0, userSpeed:1,
-            altHistory:{}, altAttempted:{}, lastCelebYear:1388, lastEventYear:1388, celebMetYear:{}, genericSeen:{}, jobEventSeen:{}, crisisSeen:{}, elderSpouse:null, lastSpouseEventId:'', concubines:[], rankSinceYear:null,
+            altHistory:{}, altAttempted:{}, lastCelebYear:1388, lastEventYear:1388, celebMetYear:{}, celebDeathNotified:{}, genericSeen:{}, jobEventSeen:{}, crisisSeen:{}, elderSpouse:null, lastSpouseEventId:'', concubines:[], rankSinceYear:null, injuryUntilYear:0, injuryCause:'',
             chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
             branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
             examCooldownUntilYear:0, examFails:0, promoFails:0, recommendDeclinedUntilYear:0, merit:0, ended:false, pendingYearEvent:0,
@@ -3289,6 +3353,15 @@ function loadGame(fromStart) {
         state.lastChildMarriageEventYear = Math.max(0, Math.floor(num(state.lastChildMarriageEventYear, 0)));
         state.stats = Object.assign({war:10,int:10,pol:10,cha:10}, data.stats || {}); ['war','int','pol','cha'].forEach(k => state.stats[k] = Math.max(1, Math.min(70, num(state.stats[k], 10))));
         Object.keys(state.relations || {}).forEach(k => state.relations[k] = Math.max(0, Math.min(100, num(state.relations[k], 50))));
+        const hadCelebDeathNotified = !!(data.celebDeathNotified && typeof data.celebDeathNotified === 'object' && !Array.isArray(data.celebDeathNotified));
+        if (!hadCelebDeathNotified) state.celebDeathNotified = {};
+        // 구세이브에서 이미 지난 작고까지 한꺼번에 팝업으로 띄우지 않는다. 관계도 [작고] 표시는 즉시 적용된다.
+        if (!hadCelebDeathNotified) CELEBRITIES.forEach(c => {
+            if (celebDeathYear(c) < state.year && (state.triggeredCelebs.has(c.name) || state.relations[c.name] != null))
+                state.celebDeathNotified[c.name] = celebDeathYear(c);
+        });
+        state.injuryUntilYear = Math.max(0, Math.floor(num(state.injuryUntilYear, 0)));
+        if (typeof state.injuryCause !== 'string') state.injuryCause = '';
         if (!Array.isArray(state.chronicle)) state.chronicle = [];
         if (!ETHOS_INFO[state.motto]) state.motto = null;
         state.relics = Array.from(new Set(Array.isArray(state.relics) ? state.relics.filter(r => RELIC_INFO[r]) : []));
@@ -3326,6 +3399,7 @@ function loadGame(fromStart) {
         setSpeed(state.userSpeed || 1); updateUI();
         addLog(`[이어하기] ${state.year}년 ${state.gen}대 가주 ${state.name}의 기록을 이어갑니다.`,'amber');
         if (femaleRankClamped) addLog(`[시대 제한] 여성 가주의 관직이 이 시대 상한(${femaleOfficeAccess().maxRank}단계)으로 조정됐습니다. 대신 가문 운영 보너스가 적용됩니다.`, 'amber');
+        processCelebrityDeaths();
         // 오프라인 수익: 실제 1시간 = 게임 12개월분, 최대 8시간
         const elapsedH = Math.min(8, Math.max(0, (Date.now() - (data.savedAt || Date.now())) / 3600000));
         const offline = Math.floor(getMonthlyIncome() * elapsedH * 12);
@@ -3408,7 +3482,7 @@ function startGame() {
         align:{proJapan:0,antiJapan:0,proUS:0,neutral:0}, flags:{}, spouse:null, concubines:[], childrenList:[],
         relations:{}, relics:[], triggeredEvents:new Set(), triggeredCelebs:new Set(),
         cooldowns:{}, delayed:[], achievements:[], totalMonths:0, promotionRetry:false, eraIdx:0,
-        altHistory:{}, altAttempted:{}, lastCelebYear:1388, lastEventYear:1388, celebMetYear:{}, genericSeen:{}, jobEventSeen:{}, crisisSeen:{}, elderSpouse:null, lastSpouseEventId:'',
+        altHistory:{}, altAttempted:{}, lastCelebYear:1388, lastEventYear:1388, celebMetYear:{}, celebDeathNotified:{}, genericSeen:{}, jobEventSeen:{}, crisisSeen:{}, elderSpouse:null, lastSpouseEventId:'', injuryUntilYear:0, injuryCause:'',
         chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
         branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
         examCooldownUntilYear:0, examFails:0, promoFails:0, ended:false, pendingYearEvent:0,
@@ -3463,7 +3537,7 @@ function getMonthlyIncome(extraIdx = -1) {
     // 호감도 80+ 살아있는 후원자/의형제당 월 후원금 +8 (밸런스 하향)
     const allies = Object.keys(state.relations).filter(k => {
         const c = CELEBRITIES.find(x => x.name === k);
-        return state.relations[k] >= 80 && (!c || state.year <= (c.deathYear || c.maxYear));
+        return state.relations[k] >= 80 && (!c || !isCelebDead(c));
     }).length;
     base += allies * 8;
     // 유지비: 사업 규모·시대가 커질수록 비율이 오르는 누진 유지비 + 시대 스케일 가족 생활비.
@@ -3648,13 +3722,16 @@ function tick() {
         if (['official', 'scholar'].includes(state.jobId)) state.fame += 2 + Math.floor(state.rankIdx / 2); // 명성형 직업
         if (state.jobId === 'soldier') state.safety = Math.min(100, state.safety + 2);
         if (state.jobId === 'fallen') state.fame += 1;
-        CELEBRITIES.forEach(c => {
-            if (state.triggeredCelebs.has(c.name) && state.year === (c.deathYear || c.maxYear + 1)) {
-                addLog(`[부고] 한 시대를 풍미한 ${c.name}(${c.role})이(가) 세상을 떠났습니다.`, 'stone');
-            }
-        });
+        processCelebrityDeaths();
         if (state.safety <= 0) {
             triggerSuddenDeath('가문의 안전이 바닥나 정적의 습격과 옥고를 견디지 못하고 끝내 숨을 거두었습니다.');
+            return;
+        }
+        if (maybeTriggerHeadMortality()) {
+            // 긴급 승계 뒤에도 그 해의 역사·인물 이벤트가 사라지지 않게 이어서 처리한다.
+            state.pendingYearEvent = state.year; saveGame(true);
+            modalQueue.push(() => { state.pendingYearEvent = 0; checkYearlyEvents(); drainModalQueue(); });
+            updateUI();
             return;
         }
         if (state.age >= 65) { triggerSuccessionModal(); return; }
@@ -4326,7 +4403,7 @@ function checkYearlyEvents() {
     }
     // 1-2) 인물 조우 후보: 조우 기간(minYear~maxYear)은 스토리 내용이 실제 활동 시기와 맞는 구간이다.
     // 고위 인물은 직급이 닿아야 직접 만난다. 직급이 낮으면 마감 무렵 소문·간접 조우만.
-    const celebBase = c => state.year >= c.minYear && state.year <= c.maxYear
+    const celebBase = c => state.year >= c.minYear && state.year <= c.maxYear && !isCelebDead(c)
         && !state.triggeredCelebs.has(c.name)
         && !((altFlag('gaehwa') || altFlag('noColon')) && ['김구','유관순','윤서하','안중근','윤동주'].includes(c.name))
         && !goryeoCelebExcluded(c.name);
@@ -4389,7 +4466,7 @@ function checkYearlyEvents() {
     // 2-1) 기존 인물 재등장 (살아 있고 마지막 만남 후 12년 이상)
     if (Math.random() < 0.06) {
         const alive = CELEBRITIES.filter(c => !goryeoCelebExcluded(c.name) && state.triggeredCelebs.has(c.name)
-            && state.year >= c.minYear && state.year <= (c.deathYear || c.maxYear)
+            && state.year >= c.minYear && !isCelebDead(c)
             && state.year - ((state.celebMetYear || {})[c.name] || 0) >= 12);
         if (alive.length) {
             const celeb = alive[Math.floor(Math.random() * alive.length)];
@@ -4756,8 +4833,12 @@ function applyEffect(e) {
         summary.push(`가보 획득: ${e.relic}`);
     }
     if (e.rel) {
-        state.relations[e.rel.name] = Math.max(0, Math.min(100, (state.relations[e.rel.name] || 50) + e.rel.val));
-        summary.push(`${e.rel.name} 호감도 ${e.rel.val > 0 ? '+' : ''}${e.rel.val}`);
+        if (isCelebNameDead(e.rel.name)) {
+            summary.push(`${e.rel.name}은(는) 이미 작고해 호감도 변화 없음`);
+        } else {
+            state.relations[e.rel.name] = Math.max(0, Math.min(100, (state.relations[e.rel.name] || 50) + e.rel.val));
+            summary.push(`${e.rel.name} 호감도 ${e.rel.val > 0 ? '+' : ''}${e.rel.val}`);
+        }
     }
     if (e.spouseAffinity && state.spouse) { state.spouse.affinity = Math.max(0, Math.min(100, state.spouse.affinity + e.spouseAffinity)); summary.push(`배우자 호감도 ${e.spouseAffinity > 0 ? '+' : ''}${e.spouseAffinity}`); }
     if (e.flag) state.flags[e.flag] = true;
@@ -4778,6 +4859,7 @@ function applySuccession(child, exclusive, prevChildCount = 1) {
     state.surname = String(child.name || state.surname || '이').charAt(0);
     state.gender = child.gender;
     state.age = Math.max(20, child.age || 20);
+    state.injuryUntilYear = 0; state.injuryCause = '';
     if (child.stats) state.stats = { ...child.stats };
     state.fame = Math.floor(state.fame * 0.7);
     state.merit = Math.floor((state.merit || 0) / 2); // 가문 공적은 절반만 승계
@@ -5212,7 +5294,7 @@ function examFailModal(kindLabel, fee) {
     ], null));
 }
 function entryExamChance(statVal, base, statKey) {
-    const allyBonus = Object.keys(state.relations).some(k => state.relations[k] >= 80) ? 0.08 : 0;
+    const allyBonus = Object.keys(state.relations).some(k => state.relations[k] >= 80 && !isCelebNameDead(k)) ? 0.08 : 0;
     const originBonus = state.origin === 'yangban' ? 0.10 : 0;
     const pity = Math.min(0.20, (state.examFails || 0) * 0.05);
     const isWarOrInt = statKey === 'war' || statKey === 'int';
@@ -5401,16 +5483,17 @@ function renderFamily() {
         ${state.childrenList.length ? state.childrenList.map((c,i)=>{ normalizeChild(c); return `<div class="flex justify-between items-center text-xs gap-2"><span class="flex items-center gap-2">${personPortraitHTML(c, state.year, 'w-10 h-10')}<span>${c.name} (${c.seoja ? '서자 · ' : ''}${c.gender==='male'?'아들':'딸'} · ${c.age||0}세 · ${educationLabel(c.education)})<br><span class="text-stone-400">무예 ${c.stats?c.stats.war:'-'} · 학식 ${c.stats?c.stats.int:'-'} · 처세 ${c.stats?c.stats.pol:'-'} · 인망 ${c.stats?c.stats.cha:'-'} · 교육 방향 ${educationTrackLabel(c)} · 적성 ${getJobNameForEra(c.jobId || state.jobId, state.year)}</span><br><span class="text-pink-200">${childFamilySummary(c)}</span></span></span><span class="flex flex-col gap-1 shrink-0"><button onclick="talkChild(${i})" class="px-2 py-1 rounded bg-emerald-700 text-white text-[10px]">교육·대화</button>${(c.age||0)>=18 && !c.spouse ? `<button onclick="talkChildMarriage(${i})" class="px-2 py-1 rounded bg-pink-700 text-white text-[10px]">혼담 주선</button>` : ''}</span></div>`; }).join('') : '<div class="text-xs text-stone-400">자녀 없음 — 결혼 후 출산이 이어집니다</div>'}
     </div>`;
 
-    const relKeys = Object.keys(state.relations).filter(k => !goryeoCelebExcluded(k));
+    const relKeys = Object.keys(state.relations).filter(k => !goryeoCelebExcluded(k))
+        .sort((a, b) => Number(isCelebNameDead(a)) - Number(isCelebNameDead(b)));
     html += `<div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700 space-y-1.5">
         <div class="text-xs font-bold text-sky-300">역사·가상 인물 관계도 (80+ 후원자 월 후원금 +8)</div>
         ${relKeys.length ? relKeys.map(k => {
             const c = CELEBRITIES.find(x => x.name === k);
-            const isDead = c && state.year > (c.deathYear || c.maxYear);
+            const isDead = isCelebDead(c);
             const allyBadge = !isDead && state.relations[k] >= 80 ? '<span class="text-emerald-400 text-[10px]">[후원자]</span>' : '';
             return `<div class="flex justify-between items-center text-xs gap-2 ${isDead ? 'opacity-50' : ''}">
-                <span class="flex items-center gap-2">${personPortraitHTML(c || { name:k }, state.year, 'w-8 h-8')}<span>${k} (호감도 ${state.relations[k]}) ${allyBadge} ${isDead ? '<span class="text-rose-400 text-[10px]">[작고]</span>' : ''}</span></span>
-                ${isDead ? '<span class="text-[10px] text-stone-500">고인</span>' : `<button onclick="talkCeleb('${k}')" class="px-2 py-0.5 rounded bg-sky-700 text-white text-[10px]">대화</button>`}
+                <span class="flex items-center gap-2">${personPortraitHTML(c || { name:k }, state.year, 'w-8 h-8')}<span>${k} (호감도 ${state.relations[k]}) ${allyBadge} ${isDead ? `<span class="text-rose-400 text-[10px]">[작고 · ${celebDeathYear(c)}년]</span>` : ''}</span></span>
+                ${isDead ? '<span class="text-[10px] text-stone-500">고인 · 대화 불가</span>' : `<button onclick="talkCeleb('${k}')" class="px-2 py-0.5 rounded bg-sky-700 text-white text-[10px]">대화</button>`}
             </div>`;
         }).join('') : '<div class="text-xs text-stone-400">아직 조우한 인물이 없습니다.</div>'}
     </div>`;
@@ -5534,10 +5617,14 @@ function talkChild(i) {
 }
 
 function talkCeleb(name) {
+    const celeb = CELEBRITIES.find(c => c.name === name);
+    if (isCelebDead(celeb)) {
+        addLog(`[부고] ${name}은(는) ${celebDeathYear(celeb)}년에 작고해 더 이상 대화할 수 없습니다.`, 'stone');
+        renderFamily();
+        return;
+    }
     if (cooldownLeft('talkCeleb')) { addLog('[담소] 인물들과는 최근에 이야기했습니다.','stone'); return; }
     state.cooldowns.talkCeleb = state.totalMonths + 6;
-    const celeb = CELEBRITIES.find(c => c.name === name);
-    if (celeb && state.year > (celeb.deathYear || celeb.maxYear)) return;
     if (goryeoCelebExcluded(name)) return;
     const dialoguePools = {
         '이성계': isGoryeoRoute() ? [
