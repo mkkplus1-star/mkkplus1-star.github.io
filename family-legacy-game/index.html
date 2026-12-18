@@ -2890,7 +2890,7 @@ function drainModalQueue() {
 
 // ===== 등장인물 작고 · 가주 은퇴 전 사망 =====
 // deathYear가 없으면 조우 가능 마지막 해(maxYear)의 다음 해를 작고 시점으로 본다.
-// 작고한 인물은 관계도에 [작고]로 남기되, 조우·소문·재회·대화·후원 대상에서는 제외한다.
+// 작고한 인물은 부고 팝업으로 알린 뒤 관계도에서 완전히 제거하고, 조우·소문·재회·대화·후원 대상에서도 제외한다.
 function celebDeathYear(c) { return c ? (c.deathYear || (c.maxYear + 1)) : Infinity; }
 function isCelebDead(c, year) { return !!c && (typeof year === 'number' ? year : state.year) >= celebDeathYear(c); }
 function isCelebNameDead(name, year) {
@@ -2907,7 +2907,7 @@ function processCelebrityDeaths() {
         const deathYear = celebDeathYear(c);
         const routeCeleb = goryeoCeleb(c);
         state.celebDeathNotified[c.name] = deathYear;
-        addLog(`[부고] ${routeCeleb.name}(${routeCeleb.role})이(가) ${deathYear}년에 작고했습니다. 관계도에 [작고]로 표시되며, 이후 조우·재회·대화 목록에서 제외됩니다.`, 'stone');
+        addLog(`[부고] ${routeCeleb.name}(${routeCeleb.role})이(가) ${deathYear}년에 작고했습니다. 관계도에서 제거되며, 이후 조우·재회·대화 목록에서도 제외됩니다.`, 'stone');
     });
     renderFamily();
     const lines = newlyDead.map(c => {
@@ -2916,7 +2916,7 @@ function processCelebrityDeaths() {
     }).join('\n');
     showModal('인물 부고', `${state.year}년`,
         newlyDead.length === 1 ? `${goryeoCeleb(newlyDead[0]).name} 작고` : `인물 ${newlyDead.length}명 작고`,
-        `${lines}\n\n가문과 인연이 있던 인물이 세상을 떠났습니다. 관계도에는 [작고]로 표시되고, 이후 조우·재회·대화 목록에서는 보이지 않습니다.`,
+        `${lines}\n\n가문과 인연이 있던 인물이 세상을 떠났습니다. 관계도에서 제거되고, 이후 조우·재회·대화 목록에서도 보이지 않습니다.`,
         [{ text: '삼가 애도한다', eff: {} }],
         newlyDead.length === 1 ? goryeoCeleb(newlyDead[0]) : null);
     return true;
@@ -3330,7 +3330,7 @@ function loadGame(fromStart) {
         Object.keys(state.relations || {}).forEach(k => state.relations[k] = Math.max(0, Math.min(100, num(state.relations[k], 50))));
         const hadCelebDeathNotified = !!(data.celebDeathNotified && typeof data.celebDeathNotified === 'object' && !Array.isArray(data.celebDeathNotified));
         if (!hadCelebDeathNotified) state.celebDeathNotified = {};
-        // 구세이브에서 이미 지난 작고까지 한꺼번에 팝업으로 띄우지 않는다. 관계도 [작고] 표시는 즉시 적용된다.
+        // 구세이브에서 이미 지난 작고까지 한꺼번에 팝업으로 띄우지 않는다. 관계도 제거는 즉시 적용된다.
         if (!hadCelebDeathNotified) CELEBRITIES.forEach(c => {
             if (celebDeathYear(c) < state.year && (state.triggeredCelebs.has(c.name) || state.relations[c.name] != null))
                 state.celebDeathNotified[c.name] = celebDeathYear(c);
@@ -5458,17 +5458,15 @@ function renderFamily() {
         ${state.childrenList.length ? state.childrenList.map((c,i)=>{ normalizeChild(c); return `<div class="flex justify-between items-center text-xs gap-2"><span class="flex items-center gap-2">${personPortraitHTML(c, state.year, 'w-10 h-10')}<span>${c.name} (${c.seoja ? '서자 · ' : ''}${c.gender==='male'?'아들':'딸'} · ${c.age||0}세 · ${educationLabel(c.education)})<br><span class="text-stone-400">무예 ${c.stats?c.stats.war:'-'} · 학식 ${c.stats?c.stats.int:'-'} · 처세 ${c.stats?c.stats.pol:'-'} · 인망 ${c.stats?c.stats.cha:'-'} · 교육 방향 ${educationTrackLabel(c)} · 적성 ${getJobNameForEra(c.jobId || state.jobId, state.year)}</span><br><span class="text-pink-200">${childFamilySummary(c)}</span></span></span><span class="flex flex-col gap-1 shrink-0"><button onclick="talkChild(${i})" class="px-2 py-1 rounded bg-emerald-700 text-white text-[10px]">교육·대화</button>${(c.age||0)>=18 && !c.spouse ? `<button onclick="talkChildMarriage(${i})" class="px-2 py-1 rounded bg-pink-700 text-white text-[10px]">혼담 주선</button>` : ''}</span></div>`; }).join('') : '<div class="text-xs text-stone-400">자녀 없음 — 결혼 후 출산이 이어집니다</div>'}
     </div>`;
 
-    const relKeys = Object.keys(state.relations).filter(k => !goryeoCelebExcluded(k))
-        .sort((a, b) => Number(isCelebNameDead(a)) - Number(isCelebNameDead(b)));
+    const relKeys = Object.keys(state.relations).filter(k => !goryeoCelebExcluded(k) && !isCelebNameDead(k));
     html += `<div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700 space-y-1.5">
         <div class="text-xs font-bold text-sky-300">역사·가상 인물 관계도 (80+ 후원자 월 후원금 +8)</div>
         ${relKeys.length ? relKeys.map(k => {
             const c = CELEBRITIES.find(x => x.name === k);
-            const isDead = isCelebDead(c);
-            const allyBadge = !isDead && state.relations[k] >= 80 ? '<span class="text-emerald-400 text-[10px]">[후원자]</span>' : '';
-            return `<div class="flex justify-between items-center text-xs gap-2 ${isDead ? 'opacity-50' : ''}">
-                <span class="flex items-center gap-2">${personPortraitHTML(c || { name:k }, state.year, 'w-8 h-8')}<span>${k} (호감도 ${state.relations[k]}) ${allyBadge} ${isDead ? `<span class="text-rose-400 text-[10px]">[작고 · ${celebDeathYear(c)}년]</span>` : ''}</span></span>
-                ${isDead ? '<span class="text-[10px] text-stone-500">고인 · 대화 불가</span>' : `<button onclick="talkCeleb('${k}')" class="px-2 py-0.5 rounded bg-sky-700 text-white text-[10px]">대화</button>`}
+            const allyBadge = state.relations[k] >= 80 ? '<span class="text-emerald-400 text-[10px]">[후원자]</span>' : '';
+            return `<div class="flex justify-between items-center text-xs gap-2">
+                <span class="flex items-center gap-2">${personPortraitHTML(c || { name:k }, state.year, 'w-8 h-8')}<span>${k} (호감도 ${state.relations[k]}) ${allyBadge}</span></span>
+                <button onclick="talkCeleb('${k}')" class="px-2 py-0.5 rounded bg-sky-700 text-white text-[10px]">대화</button>
             </div>`;
         }).join('') : '<div class="text-xs text-stone-400">아직 조우한 인물이 없습니다.</div>'}
     </div>`;
