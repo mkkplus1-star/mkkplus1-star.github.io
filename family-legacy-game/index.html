@@ -480,7 +480,7 @@ const RANKS_BY_ERA = {
         soldier: ['우주방위군 병사', '우주방위군 하사관', '우주방위군 소위', '우주방위군 대위', '우주방위군 소령', '함대 부지휘관', '함대 지휘관', '우주방위군 준장', '우주방위군 장성', '우주방위군 참모총장', '우주방위군 부사령관', '우주방위군 사령관']
     }
 };
-function rankEraKey(year) { return year < 1876 ? 'classic' : year < 1945 ? 'modern' : year < 2040 ? 'contemporary' : 'future'; }
+function rankEraKey(year) { const cy = (typeof civYear === 'function') ? civYear(year) : year; return cy < 1876 ? 'classic' : year < 1945 ? 'modern' : cy < 2040 ? 'contemporary' : 'future'; }
 
 // 승급은 1단계씩: 직급 사다리를 12단계로 세분화하고, 재직 기간 총합은 종전과 비슷하게 유지
 const RANK_COSTS = [
@@ -507,7 +507,8 @@ const OFFICE_JOB_IDS = ['official', 'scholar', 'doctor', 'soldier', 'fallen', 'i
 function isOfficeJob(jobId) { return OFFICE_JOB_IDS.includes(jobId); }
 function femaleEraCap(year) {
     const y = (typeof year === 'number') ? year : state.year;
-    let cap = y < 1876 ? 0 : y < 1897 ? 3 : y < 1945 ? 6 : y < 1988 ? 9 : 11;
+    const cy = (typeof civYear === 'function') ? civYear(y) : y; // 문명 발전 속도에 따라 개화·민주화 해금 시점이 움직인다
+    let cap = cy < 1876 ? 0 : cy < 1897 ? 3 : y < 1945 ? 6 : cy < 1988 ? 9 : 11;
     const alt = (state && state.altHistory) || {};
     // 개화 성공: 개화파 개혁으로 여성 교육·전문직 진출이 한 단계씩 앞당겨진다.
     if (alt.gaehwa) cap = Math.max(cap, y >= 1945 ? 11 : y >= 1897 ? 9 : y >= 1876 ? 6 : cap);
@@ -1874,8 +1875,8 @@ const POLICY_ISSUES = [
 ];
 
 // ===== 직업 차별화: 고유 행동 / 전용 이벤트 / 승진 요구 능력치 =====
-function eraStage(year) { return year < 1392 ? 0 : year < 1876 ? 1 : year < 1945 ? 2 : year < 2040 ? 3 : 4; }
-function eraMult(year) { return 1 + Math.max(0, year - 1388) / 250; }
+function eraStage(year) { const cy = (typeof civYear === 'function') ? civYear(year) : year; return year < 1392 ? 0 : cy < 1876 ? 1 : year < 1945 ? 2 : cy < 2040 ? 3 : 4; }
+function eraMult(year) { const shift = (typeof civLeadYears === 'function') ? civLeadYears() * 0.5 : 0; return 1 + Math.max(0, year + shift - 1388) / 250; }
 const JOB_PROMO_STAT = { merchant:'cha', official:'pol', soldier:'war', scholar:'int', doctor:'int', peddler:'cha', interpreter:'cha', fallen:'pol' };
 const STAT_LABEL = { war:'무예', int:'학식', pol:'처세', cha:'인망' };
 // 무예·학식은 기준치 10을 넘길수록 체감이 커진다. 처세·인망의 기존 역할은 유지한다.
@@ -1912,9 +1913,10 @@ function childrenBenefitInfo() {
 // 후반에 자본이 놀지 않도록 비용은 시대 기본가와 보유 자본 비율 중 큰 쪽을 쓴다.
 function estateLevel() { return Math.max(0, Math.min(5, Math.floor(state.estateLevel || 0))); }
 function estateName() {
-    return state.year < 1876 ? '가문 저택·서고 확장'
+    const cy = civYear(state.year);
+    return cy < 1876 ? '가문 저택·서고 확장'
         : state.year < 1945 ? '가문 저택·학교 설립'
-        : state.year < 2026 ? '가문 본부·장학재단 확장'
+        : cy < 2026 ? '가문 본부·장학재단 확장'
         : '가문 연구소·궤도 거점 확장';
 }
 function wealthSinkCost(base, rate) { return Math.floor(Math.max(eraCost(base), state.wealth * rate)); }
@@ -1926,7 +1928,7 @@ function reliefFameGain(cost) {
     const diminish = Math.max(0.35, 1 - state.fame / 6000);
     return Math.max(5, Math.min(180, Math.round(raw * diminish)));
 }
-function heirEduName() { return state.year < 1894 ? '후손 명문 교육·혼수 준비' : state.year < 2026 ? '후손 엘리트 교육·유학' : '후손 우주·AI 아카데미 교육'; }
+function heirEduName() { const cy = civYear(state.year); return cy < 1894 ? '후손 명문 교육·혼수 준비' : cy < 2026 ? '후손 엘리트 교육·유학' : '후손 우주·AI 아카데미 교육'; }
 function heirEduCost() { return wealthSinkCost(250, 0.06); }
 function heirEduTargets() { return (state.childrenList || []).filter(c => (c.age || 0) < 30); }
 
@@ -3017,7 +3019,8 @@ const state = {
     opposition: 0, exileUntilYear: 0, hiddenUntilYear: 0, revolutionAttempts: {}, revolutionSuccess: 0, treasonCount: 0,
     royal: null, royalBranch: null, rulingDynasty: null, royalAttemptGen: 0, lastOppositionEventYear: 0, lastRegimeRewardYear: 0, lastRevolutionYear: 0,
     foundingMerit: null, regimeTrust: 50, coupWindows: {}, coupRolls: {}, lastCoupYear: 0, coupCount: 0,
-    majorEventPopups: {}, majorNoticeYear: 0, lastMinorEventYear: 0, estateLevel: 0
+    majorEventPopups: {}, majorNoticeYear: 0, lastMinorEventYear: 0, estateLevel: 0,
+    policyLean: 0, policyStances: {}, civPoints: 0, civEduPoints: 0, civMilestonesDone: {}
 };
 const modalQueue = [];
 // 중대 사건(정권·체제 전환, 시대 전환 등)은 로그로만 지나가지 않고 확인 팝업으로 알린다.
@@ -3462,7 +3465,7 @@ function loadGame(fromStart) {
             chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
             branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
             examCooldownUntilYear:0, examFails:0, promoFails:0, recommendDeclinedUntilYear:0, merit:0, ended:false, pendingYearEvent:0,
-            opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 };
+            opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0, civPoints:0, civEduPoints:0, civMilestonesDone:{} };
         Object.assign(state, defaults, data);
         // 구버전(6단계 직급) 세이브를 12단계 사다리로 환산
         if ((data.version || 1) < 3 && typeof data.rankIdx === 'number') {
@@ -3524,6 +3527,11 @@ function loadGame(fromStart) {
         state.lastCoupYear = Math.max(0, Math.floor(num(state.lastCoupYear, 0)));
         state.coupCount = Math.max(0, Math.floor(num(state.coupCount, 0)));
         state.estateLevel = Math.max(0, Math.min(5, Math.floor(num(state.estateLevel, 0))));
+        state.civPoints = Math.max(-40, Math.min(45, num(state.civPoints, 0)));
+        state.civEduPoints = Math.max(0, Math.min(3, num(state.civEduPoints, 0)));
+        if (!state.civMilestonesDone || typeof state.civMilestonesDone !== 'object') state.civMilestonesDone = {};
+        // 구세이브(문명 발전 기록 없음)는 이미 지난 전환 팝업이 한꺼번에 뜨지 않게 처리한다.
+        if (data.civPoints == null) CIV_MILESTONES.forEach(m => { if (m.year <= state.year) state.civMilestonesDone[m.id] = state.year; });
         let femaleRankClamped = false;
         const loadAcc = femaleOfficeAccess(state.year, state.gender, state.jobId);
         if (loadAcc.restricted && state.rankIdx > loadAcc.maxRank) { state.rankIdx = loadAcc.maxRank; femaleRankClamped = true; }
@@ -3604,10 +3612,10 @@ function getJobNameForEra(jobId, year) {
             interpreter:['고려 통문관 역관','고려 사신단 통역관','고려 외교관','글로벌 로비스트','외계외교 특사'],
             fallen:['몰락 문벌','은둔 처사','고려 의병장','고려 시민운동가','화성 개척민 리더']
         }[jobId] || null;
-        if (g) return dynastyText(year < 1876 ? g[1] : year < 1945 ? g[2] : year < 2040 ? g[3] : g[4], year);
+        if (g) return dynastyText(civYear(year) < 1876 ? g[1] : year < 1945 ? g[2] : civYear(year) < 2040 ? g[3] : g[4], year);
     }
     const arr = JOB_EVOLUTION[jobId] || JOB_EVOLUTION.merchant;
-    let jobName = year < 1392 ? arr[0] : year < 1876 ? arr[1] : year < 1945 ? arr[2] : year < 2040 ? arr[3] : arr[4];
+    let jobName = year < 1392 ? arr[0] : civYear(year) < 1876 ? arr[1] : year < 1945 ? arr[2] : civYear(year) < 2040 ? arr[3] : arr[4];
     // 병합 뒤에는 대한제국 관리가 아니라 조선총독부 관리다. 주권 루트는 대한제국 관리 유지.
     if (jobId === 'official' && year >= 1876 && year < 1945)
         jobName = isColonized(year) ? '조선총독부 관리' : year < 1897 ? '조선 개화기 관리' : '대한제국 관리';
@@ -3630,7 +3638,7 @@ function startGame() {
         chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
         branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
         examCooldownUntilYear:0, examFails:0, promoFails:0, ended:false, pendingYearEvent:0,
-        opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 });
+        opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0, civPoints:0, civEduPoints:0, civMilestonesDone:{} });
     const rawName = document.getElementById('player-name-input').value.trim();
     state.name = rawName || '이도현';
     state.surname = state.name[0];
@@ -3696,6 +3704,7 @@ function getMonthlyIncome(extraIdx = -1) {
     if (state.alliance && (state.alliance.bond || 0) >= 40) net += femaleHouseholdBonus().allianceIncome; // 혼인동맹 후원 (여성 제한 시대에는 안살림·혼사 인맥 보너스)
     if ((state.branchFamilies || []).length) net += Math.min(6, state.branchFamilies.length * 2); // 분가 협력
     net *= 1 + estateLevel() * 0.04; // 본거지 확장: 월 순수익 +4%/레벨 (최대 +20%)
+    net *= 1 + civLeadYears() * 0.008; // 문명 발전 속도: 앞설수록 수익 구조가 커지고 뒤처지면 작아진다 (최대 +12% / 최소 -9.6%)
     return Math.max(0, Math.floor(net));
 }
 
@@ -3861,6 +3870,7 @@ function tick() {
                 queueMajorEventPopup('era-2026', '시대 전환', `${getEra(state.year)} 시대가 열렸다`,
                     `한 세기가 넘는 근현대를 지나, 가문은 ${getEra(state.year)} 시대를 맞았습니다.\nAI와 우주, 기후 위기가 가문의 다음 백 년을 결정할 것입니다.`);
         }
+        checkCivMilestones(); // 개화·산업화·민주화·AI·우주 전환은 문명 발전 속도에 따라 앞당겨지거나 늦춰진다
         checkAchievements();
         if (state.year >= 2070) { triggerEnding(); return; }
         if (state.jobId === 'doctor') state.safety = Math.min(100, state.safety + 5);
@@ -4456,6 +4466,62 @@ function policyLeanLabel() {
     const l = state.policyLean || 0;
     return l >= 6 ? '개혁·개방 명문가' : l >= 3 ? '개혁 성향 가문' : l <= -6 ? '전통 수호 명문가' : l <= -3 ? '전통 성향 가문' : '실리 중립 가문';
 }
+// ===== 문명 발전 속도: 플레이어 선택 누적 연동 =====
+// 정책 찬반(개혁·개방 방향 채택 시 크게, 좌절돼도 방향만큼 조금), 본거지 확장,
+// 후손 특별 교육이 civPoints에 누적된다. 전통·수호 방향이면 음수로 쌓인다.
+// civLeadYears: 실제 연도 대비 문명이 몇 년 앞서/뒤처졌는지. -12~+15년으로 제한해
+// 개화·산업화·민주화·AI·우주 전환이 극단적으로 당겨지거나 밀리지 않게 한다.
+// 정치 사건(병합·광복 등 고정 역사)은 실제 연도 그대로 두고, 문명 단계
+// (직급명·직업명·여성 관직 해금·수익 구조·시대 전환 팝업)만 civYear 기준으로 움직인다.
+function civLeadYears() {
+    if (typeof state === 'undefined' || !state) return 0;
+    return Math.max(-12, Math.min(15, Math.round((state.civPoints || 0) * 0.45)));
+}
+function civYear(year) { return (typeof year === 'number' ? year : state.year) + civLeadYears(); }
+function civPaceLabel() {
+    const lead = civLeadYears();
+    return lead >= 8 ? '문명 선도' : lead >= 3 ? '발전 가속' : lead <= -8 ? '발전 지체' : lead <= -3 ? '발전 둔화' : '표준 발전';
+}
+function civPaceText() {
+    const lead = civLeadYears();
+    return lead > 0 ? `실제 역사보다 약 ${lead}년 앞섬` : lead < 0 ? `실제 역사보다 약 ${-lead}년 뒤처짐` : '실제 역사와 비슷한 속도';
+}
+function addCivPoints(delta, why) {
+    if (!delta) return 0;
+    const before = civLeadYears();
+    state.civPoints = Math.max(-40, Math.min(45, (state.civPoints || 0) + delta));
+    const after = civLeadYears();
+    if (after !== before && typeof addLog === 'function')
+        addLog(`[문명 발전] ${why} — 발전 속도가 바뀌었습니다. (${civPaceLabel()} · ${civPaceText()})`, 'sky');
+    return after - before;
+}
+const CIV_MILESTONES = [
+    { year:1876, id:'gaehwa-era', name:'개화기', desc:'개항과 함께 근대 문물이 밀려들고, 신식 학교·군대·상업이 자리 잡기 시작합니다.' },
+    { year:1962, id:'industrial-era', name:'산업화 시대', desc:'공장과 수출이 경제의 중심이 되고, 도시와 대기업이 가문의 무대가 됩니다.' },
+    { year:1987, id:'democracy-era', name:'민주화·정보화 시대', desc:'민주화와 정보통신이 사회를 바꾸고, 여론과 기술이 권력의 새 축이 됩니다.' },
+    { year:2026, id:'ai-era', name:'AI·근미래 시대', desc:'AI와 우주, 기후 위기가 가문의 다음 백 년을 결정할 것입니다.' },
+    { year:2040, id:'space-era', name:'우주·지구연방 시대', desc:'지구연방과 우주 개척이 본격화되고, 가문의 무대는 궤도와 화성까지 넓어집니다.' }
+];
+function checkCivMilestones() {
+    state.civMilestonesDone = state.civMilestonesDone || {};
+    const cy = civYear(state.year);
+    CIV_MILESTONES.forEach(m => {
+        if (state.civMilestonesDone[m.id]) return;
+        if (cy < m.year) return;
+        state.civMilestonesDone[m.id] = state.year;
+        // 전환 시점을 한참 지나 뒤늦게 확인된 경우(구세이브 등)는 팝업 없이 기록만 남긴다
+        if (state.year > m.year + 13) return; // 최대 지연 12년이라 그보다 늦은 확인은 구세이브 등 비정상 경로
+        const lead = civLeadYears();
+        const timing = lead >= 3 ? `가문의 개혁·투자 덕분에 실제 역사(${m.year}년)보다 ${state.year < m.year ? (m.year - state.year) + '년 일찍' : '빠르게'} 찾아왔습니다.`
+            : lead <= -3 ? `전통 수호의 누적으로 실제 역사(${m.year}년)보다 ${state.year > m.year ? (state.year - m.year) + '년 늦게' : '늦게'} 찾아왔습니다.`
+            : `실제 역사와 비슷한 시기에 찾아왔습니다.`;
+        addLog(`[문명 전환] ${m.name}가 열렸습니다. (${civPaceLabel()} · ${civPaceText()})`, 'amber');
+        if (typeof recordChronicle === 'function') recordChronicle(`${m.name} 전환을 맞았습니다. (${civPaceText()})`);
+        queueMajorEventPopup('civ-' + m.id, '문명 전환', `${m.name} — ${state.year}년`,
+            `${m.desc}\n${timing}\n현재 발전 속도: ${civPaceLabel()} (${civPaceText()}). 직급·직업 명칭과 수익 구조도 이 문명 단계에 맞춰 바뀝니다.`);
+    });
+}
+
 function checkForeignPolicyEvents() {
     state.policyStances = state.policyStances || {};
     const seen = state.genericSeen = state.genericSeen || {};
@@ -4535,6 +4601,9 @@ function checkForeignPolicyEvents() {
         const playerWins = stance === 0 ? null : Math.random() < winProb;
         const adopted = stance === 0 ? e.hist : (stance === 1 ? playerWins : !playerWins);
         if (adopted && e.flag) { state.altHistory = state.altHistory || {}; state.altHistory[e.flag] = true; }
+        // 문명 발전 속도 누적: 개혁·개방 방향이 채택되면 크게, 좌절돼도 방향만큼 조금 움직인다.
+        // 전통·수호 방향(반대·북벌 찬성 등)이 이기면 그만큼 늦춰진다. 관망은 영향 없음.
+        if (stance !== 0) addCivPoints(stance * e.axis * (playerWins ? 2.5 : 1), `정책 '${e.title}' ${stance * e.axis > 0 ? '개혁·개방' : '전통·수호'} 입장`);
         let bonus = '';
         if (playerWins) {
             const sum = applyEffect(scaleEff({ fame: 35, merit: 2 }, state.year));
@@ -4545,12 +4614,12 @@ function checkForeignPolicyEvents() {
             bonus = `\n가문의 입장은 받아들여지지 않았습니다. ${sum.join(' · ')}`;
         }
         addLog(`[정책] ${e.title} — ${adopted ? '채택' : '좌절'} (가문 성향: ${policyLeanLabel()}, 누적 ${state.policyLean > 0 ? '+' : ''}${state.policyLean})`, 'amber');
-        return `${adopted ? e.winText : e.loseText}${bonus}\n(정책 성향 누적 ${state.policyLean > 0 ? '+' : ''}${state.policyLean} · ${policyLeanLabel()})`;
+        return `${adopted ? e.winText : e.loseText}${bonus}\n(정책 성향 누적 ${state.policyLean > 0 ? '+' : ''}${state.policyLean} · ${policyLeanLabel()} · 문명 발전: ${civPaceLabel()}, ${civPaceText()})`;
     }});
     showModal('정책 이슈 찬반', `${state.year}년`, e.title,
         e.desc + (rankLocked
             ? `\n\n⚠ 조정에서 논의되는 정책이라 직급 ${reqRank}단계 이상이어야 찬반에 나설 수 있습니다. 현재 가주는 ${state.rankIdx}단계 (${getRankTitle(state.jobId, state.rankIdx)})라 소문으로만 접하고 관망할 수밖에 없습니다.`
-            : `\n\n가문의 정책 성향 누적: ${leanBefore > 0 ? '+' : ''}${leanBefore} (${policyLeanLabel()}) — 찬반이 쌓이면 정책 결과와 대체역사 분기에 영향을 줍니다. (찬반 가능 직급: ${reqRank}단계 이상 · 현재 ${state.rankIdx}단계)`),
+            : `\n\n가문의 정책 성향 누적: ${leanBefore > 0 ? '+' : ''}${leanBefore} (${policyLeanLabel()}) — 찬반이 쌓이면 정책 결과와 대체역사 분기, 그리고 문명 발전 속도(현재 ${civPaceLabel()} · ${civPaceText()})에 영향을 줍니다. 개혁·개방이 이길수록 개화·산업화·AI 시대가 앞당겨지고, 전통 수호가 이길수록 늦춰집니다. (찬반 가능 직급: ${reqRank}단계 이상 · 현재 ${state.rankIdx}단계)`),
         [ stanceChoice(1, '찬성: ' + e.supText, e.supEff),
           stanceChoice(-1, '반대: ' + e.oppText, e.oppEff),
           stanceChoice(0, rankLocked ? '소문으로만 듣고 관망한다' : '관망하며 실리를 챙긴다', { wealth: 60, safety: 6 }) ], null);
@@ -5371,9 +5440,9 @@ function cooldownLeft(id) { return Math.max(0, (state.cooldowns[id] || 0) - stat
 function renderActions() {
     const p = document.getElementById('panel-action'); const keepScroll = p.scrollTop;
     const acts = [
-        { id:'estate', cd:6, title:'', desc:()=> estateLevel() >= 5 ? `${estateName()} Lv.5 (최대) · 월 순수익 +20% · 가문 역량 +6 · 명성 연 +10` : `자본 -${estateCost().toLocaleString()} (보유 자본의 ${12 + estateLevel() * 3}% 이상) · 월 순수익 +4% · 가문 역량 +1.2 · 명성 연 +2 (최대 Lv.5)`, fn:()=>{ const lv=estateLevel(); if(lv>=5){addLog('[본거지] 이미 최대 규모입니다.','stone');return false;} const c=estateCost(); if(state.wealth<c){addLog(`[본거지] 자본이 부족합니다. (${c.toLocaleString()} 필요)`,'rose');return false;} state.wealth-=c; state.estateLevel=lv+1; addLog(`[본거지 확장] ${estateName()} Lv.${lv+1} 완성 (자본 -${c.toLocaleString()} · 월 순수익 +${(lv+1)*4}% · 가문 역량 +${((lv+1)*1.2).toFixed(1)})`,'amber'); } },
+        { id:'estate', cd:6, title:'', desc:()=> estateLevel() >= 5 ? `${estateName()} Lv.5 (최대) · 월 순수익 +20% · 가문 역량 +6 · 명성 연 +10` : `자본 -${estateCost().toLocaleString()} (보유 자본의 ${12 + estateLevel() * 3}% 이상) · 월 순수익 +4% · 가문 역량 +1.2 · 명성 연 +2 (최대 Lv.5)`, fn:()=>{ const lv=estateLevel(); if(lv>=5){addLog('[본거지] 이미 최대 규모입니다.','stone');return false;} const c=estateCost(); if(state.wealth<c){addLog(`[본거지] 자본이 부족합니다. (${c.toLocaleString()} 필요)`,'rose');return false;} state.wealth-=c; state.estateLevel=lv+1; addCivPoints(0.8, '본거지 확장·교육 기반 투자'); addLog(`[본거지 확장] ${estateName()} Lv.${lv+1} 완성 (자본 -${c.toLocaleString()} · 월 순수익 +${(lv+1)*4}% · 가문 역량 +${((lv+1)*1.2).toFixed(1)})`,'amber'); } },
         { id:'donate', cd:24, title:'', desc:()=>`자본 -${reliefCost().toLocaleString()} (보유 자본의 8% 이상) · 명성 +${reliefFameGain(reliefCost())} · 안전 +5 · 공적 +1`, fn:()=>{ const c=reliefCost(); if(state.wealth<c){addLog('[구휼·기부] 자본이 부족합니다.','rose');return false;} const g=reliefFameGain(c); state.wealth-=c; state.fame+=g; state.safety=Math.min(100,state.safety+5); if(typeof addMerit==='function') addMerit(1,true); addLog(`[${reliefName()}] 자본 -${c.toLocaleString()} · 명성 +${g} · 안전 +5%`,'sky'); } },
-        { id:'heirEdu', cd:36, title:'', desc:()=> heirEduTargets().length ? `자본 -${heirEduCost().toLocaleString()} (보유 자본의 6% 이상) · 30세 미만 자녀 ${heirEduTargets().length}명 교육 +2 · 학식·인망 +1 · 후계자 경쟁도 -10` : '30세 미만 자녀가 있어야 할 수 있습니다', fn:()=>{ const targets=heirEduTargets(); if(!targets.length){addLog('[후손 교육] 30세 미만 자녀가 없습니다.','rose');return false;} const c=heirEduCost(); if(state.wealth<c){addLog(`[후손 교육] 자본이 부족합니다. (${c.toLocaleString()} 필요)`,'rose');return false;} state.wealth-=c; targets.forEach(k=>{ k.education=(k.education||0)+2; if(k.stats){ k.stats.int=Math.min(70,(k.stats.int||10)+1); k.stats.cha=Math.min(70,(k.stats.cha||10)+1); } }); state.heirRivalry=Math.max(0,(state.heirRivalry||0)-10); addLog(`[${heirEduName()}] 자녀 ${targets.length}명에게 자본 -${c.toLocaleString()}을 썼습니다. (교육 +2 · 학식·인망 +1 · 경쟁도 -10)`,'emerald'); } },
+        { id:'heirEdu', cd:36, title:'', desc:()=> heirEduTargets().length ? `자본 -${heirEduCost().toLocaleString()} (보유 자본의 6% 이상) · 30세 미만 자녀 ${heirEduTargets().length}명 교육 +2 · 학식·인망 +1 · 후계자 경쟁도 -10` : '30세 미만 자녀가 있어야 할 수 있습니다', fn:()=>{ const targets=heirEduTargets(); if(!targets.length){addLog('[후손 교육] 30세 미만 자녀가 없습니다.','rose');return false;} const c=heirEduCost(); if(state.wealth<c){addLog(`[후손 교육] 자본이 부족합니다. (${c.toLocaleString()} 필요)`,'rose');return false;} state.wealth-=c; targets.forEach(k=>{ k.education=(k.education||0)+2; if(k.stats){ k.stats.int=Math.min(70,(k.stats.int||10)+1); k.stats.cha=Math.min(70,(k.stats.cha||10)+1); } }); state.heirRivalry=Math.max(0,(state.heirRivalry||0)-10); const eduCiv=Math.min(0.6, Math.max(0, 3-(state.civEduPoints||0))); state.civEduPoints=(state.civEduPoints||0)+eduCiv; addCivPoints(eduCiv, '후손 특별 교육 투자'); addLog(`[${heirEduName()}] 자녀 ${targets.length}명에게 자본 -${c.toLocaleString()}을 썼습니다. (교육 +2 · 학식·인망 +1 · 경쟁도 -10)`,'emerald'); } },
         { id:'lobby', cd:6, title:'정계 로비', desc:()=>`자본 -${eraCost(150)} · 안전도 +20 · 처세 +1`, fn:()=>{ const c=eraCost(150); if(state.wealth<c){addLog('[로비] 자본이 부족합니다.','rose');return false;} if(state.wealth>=c){state.wealth-=c;state.safety=Math.min(100,state.safety+20);state.stats.pol=Math.min(70,state.stats.pol+1);addLog('[로비] 관가에 손을 써 안전도를 확보했습니다.','amber');} } },
         { id:'spec', cd:3, title:'해외 무역/투기', desc:()=>`자본 -${eraCost(200)} · 45% 확률 +${eraCost(360)} (기대값 마이너스)`, fn:()=>{ const c=eraCost(200); if(state.wealth<c){addLog('[투기] 자본이 부족합니다.','rose');return false;} if(state.wealth>=c){state.wealth-=c; if(Math.random()<0.45){const g=eraCost(360);state.wealth+=g;addLog(`[대박] 해외 투기가 성공했습니다! (+${g})`,'emerald');} else addLog('[손실] 투기에 실패해 자금을 잃었습니다.','rose');} } },
         { id:'match', cd:12, title:'중매쟁이 고용', desc:()=>`자본 -${eraCost(120)} · 즉시 ${state.spouse && state.year < 1894 ? '측실' : '혼담'} 주선`, fn:()=>{ const c=eraCost(120); const conc = !!(state.spouse && state.year < 1894 && state.gender === 'male' && (state.concubines||[]).length < 2); if((!state.spouse || conc) && state.wealth>=c){state.wealth-=c;triggerMarriageEvent(conc);} else if(state.spouse) { addLog('[중매] 이미 배우자가 있어 혼담을 주선할 수 없습니다.','rose'); return false; } else { addLog('[중매] 자본이 부족합니다.','rose'); return false; } } },
@@ -5426,6 +5495,7 @@ function renderPolitics() {
         : entryIsMerchant
         ? `첫 직위: ${nextTitle} — 명성 요건 없음 · 정식 입찰 자본 ${entryReqWealth.toLocaleString()} · ${STAT_LABEL[entryStatKey]} 판정 성공률 ${entryChance}% (또는 뇌물 자본 ${Math.floor(entryReqWealth * 1.4).toLocaleString()} · 안전 -10%)`
         : `첫 직위: ${nextTitle} — 명성 요건 없음 · ${entryExamName} 응시료 ${Math.floor(entryReqWealth * 0.5).toLocaleString()} · ${STAT_LABEL[entryStatKey]} 판정 성공률 ${entryChance}% (합격 시 명성 +15 · 또는 ${state.year < 1894 ? '매관매직' : '인맥·청탁'} 자본 ${Math.floor(entryReqWealth * 1.6).toLocaleString()} · 명성 -15)`;
+    const civLine = `<div class="text-[11px] text-sky-300 mb-2">문명 발전 속도: ${civPaceLabel()} (${civPaceText()}) · 정책 찬반·본거지 확장·후손 교육이 쌓이면 개화·산업화·민주화·AI 전환 시점과 직급·수익 구조가 함께 움직입니다</div>`;
     const capLine = officeAcc.restricted && officeAcc.maxRank > 0
         ? `<div class="text-[11px] text-rose-300 mb-2">여성 관직 상한 ${officeAcc.maxRank}단계 (${officeAcc.stage}) · ${femaleBonusText()}</div>` : '';
     const statusLine = (state.royal && (state.royal.isRoyal || state.royal.formerRoyal)
@@ -5434,7 +5504,7 @@ function renderPolitics() {
     let html = `<div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700">
         <div class="text-xs font-bold text-amber-300 mb-1">현재 직급: ${curTitle} <span class="text-stone-400 font-normal">· 공적 ${state.merit || 0}/${MERIT_FOR_WAIVER}${(state.merit || 0) >= MERIT_FOR_WAIVER ? ' (재직 면제·요건 완화 적용 중)' : ' (이벤트 공훈으로 쌓이면 재직 면제·요건 완화)'}</span></div>
         ${nextRank ? `<div class="text-[11px] text-stone-400 mb-2">${state.rankIdx === 0 ? entryLine : (officeAcc.restricted && state.rankIdx >= officeAcc.maxRank ? `여성 관직 상한(${officeAcc.maxRank}단계)에 도달했습니다. 시대가 바뀌어 상한이 오르면 다시 천거·추천을 받을 수 있습니다.` : `다음 승급: ${nextTitle} — 요건을 채우면 천거·추천 팝업이 자동으로 뜹니다 (명성 ${state.fame}/${promoReq.reqFame} / 자본 ${Math.floor(state.wealth).toLocaleString()}/${promoReq.reqWealth.toLocaleString()} / 재직 ${nextRank.tenure}년${rankTenureLeft() > 0 ? ` (앞으로 ${rankTenureLeft()}년)` : ''} / 요구 ${STAT_LABEL[JOB_PROMO_STAT[state.jobId] || 'pol']} ${11 + state.rankIdx * 4} · 현재 ${state.stats[JOB_PROMO_STAT[state.jobId] || 'pol']})`)}</div>
-        ${capLine}<div class="text-[11px] text-rose-300 mb-2">${statusLine}</div>
+        ${capLine}${civLine}<div class="text-[11px] text-rose-300 mb-2">${statusLine}</div>
         ${state.rankIdx === 0 ? (officeAcc.restricted && officeAcc.maxRank <= 0
             ? '<button disabled class="px-3 py-1.5 rounded-lg bg-stone-700 text-stone-400 text-xs font-bold cursor-not-allowed">관직 진입 불가 (시대 제한)</button> <button onclick="triggerJobChange()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-stone-950 text-xs font-bold">상업 직업으로 전직 모색</button>'
             : state.year < (state.examCooldownUntilYear || 0)
