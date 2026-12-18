@@ -2997,7 +2997,7 @@ function resolveCoup(side, title) {
     if (side === 'join' && !success) {
         state.foundingMerit = null; state.regimeTrust = 8;
         recordChronicle(`${title}에 가담했다가 실패해 반역죄로 다스려졌습니다.`);
-        const punishment = treasonPunishment(founding ? 2 : 1);
+        const punishment = treasonPunishment(founding ? 3 : 2);
         renderPolitics(); renderFamily();
         return `반정이 실패했습니다. ${founding ? '개국공신의 배신으로 여겨져 처벌이 더 무겁습니다. ' : ''}${punishment}\n개국공신 지위를 잃고 정권 신뢰도는 8로 떨어졌습니다.`;
     }
@@ -3039,7 +3039,7 @@ function triggerCoupEvent(title, desc, alternative) {
     const trust = Math.round(state.regimeTrust == null ? 50 : state.regimeTrust);
     modalQueue.push(() => showModal(alternative ? '대체 정변 발생' : '혁명·정변 발생', `${state.year}년`, title,
         `${desc}${status}\n현재 정권 신뢰도 ${trust} · 가문 역량 ${familyPower().toFixed(1)} · 직급 ${state.rankIdx}단계`, [
-        { text:`반정에 가담한다 (성공률 ${joinP}% · 성공 시 새 정권 공신, 실패 시 반역 처벌)`, custom: () => resolveCoup('join', title) },
+        { text:`반정에 가담한다 (성공률 ${joinP}% · 성공 시 새 정권 공신, 실패 시 가주 처단${founding ? '·가족 연좌' : ''})`, custom: () => resolveCoup('join', title) },
         { text:`기존 왕조를 수호한다 (성공률 ${defendP}% · 성공 시 충신 보상, 실패 시 몰락·유배)`, custom: () => resolveCoup('defend', title) },
         { text:'관망하며 가문을 지킨다 (양쪽 신뢰 하락)', custom: () => resolveCoup('watch', title) }
     ], null));
@@ -3729,28 +3729,78 @@ function rewardPromotionOneStep(reason) {
     }
     return '공적이 크게 쌓였습니다. (공적 +8)';
 }
+// 역적 처벌 단계: 1=가벼운 역적(가담 실패) 가주 유배·은거로 끝난다.
+// 2=중간(반정 가담 실패) 가주 처단, 남은 가족이 긴급 승계한다.
+// 3=무거운 역적(혁명 주도·왕위 찬탈 실패, 개국공신 배신) 가주와 주변 가족(배우자·성인 자녀 일부)이 죽는다.
+// 완전 멸문은 없다. 최소 한 명의 후계자는 반드시 살아남아 가문이 이어진다.
+function purgeFamilyMembers() {
+    // 무거운 역적의 연좌: 배우자·측실과 성인 자녀 일부가 함께 처단된다.
+    // 후계자 한 명(가장 어린 자녀 우선)은 반드시 남긴다.
+    const dead = [];
+    if (state.spouse) { dead.push(state.spouse.name); state.spouse = null; }
+    (state.concubines || []).forEach(c => dead.push(c.name));
+    state.concubines = [];
+    const kids = [...(state.childrenList || [])];
+    if (kids.length) {
+        const survivor = [...kids].sort((a, b) => (a.age || 0) - (b.age || 0))[0];
+        const survivors = [survivor];
+        kids.forEach(k => {
+            if (k === survivor) return;
+            if ((k.age || 0) >= 18) {
+                dead.push(k.name);
+                // 처단된 자녀의 아이들(손주)은 살아남아 가문에 남는다
+                (k.children || []).forEach(g => survivors.push(g));
+            } else {
+                survivors.push(k); // 어린 자녀는 연좌에서 제외
+            }
+        });
+        state.childrenList = survivors;
+    }
+    return dead;
+}
 function treasonPunishment(severity) {
-    // severity: 1=가담 실패, 2=주도/왕위 실패
+    const tier = Math.max(1, Math.min(3, severity || 1));
     state.treasonCount = (state.treasonCount || 0) + 1;
-    const wealthLoss = Math.floor(state.wealth * (severity >= 2 ? 0.7 : 0.5));
-    state.wealth = Math.max(0, state.wealth - wealthLoss);
-    state.fame = Math.max(0, Math.floor(state.fame * 0.5));
-    state.rankIdx = Math.max(0, state.rankIdx - (severity >= 2 ? 5 : 3));
     state.opposition = 0;
-    recordChronicle(`혁명이 실패해 반역죄로 가문이 큰 화를 입었습니다. (자본 -${wealthLoss.toLocaleString()})`);
-    const deathP = severity >= 2 ? 0.55 : 0.30;
-    if (Math.random() < deathP) {
-        modalQueue.push(() => triggerSuddenDeath('반역죄로 처단되어 가주가 형장의 이슬로 사라졌습니다. 가문은 몰락의 위기에 처했습니다.'));
-        return `반역죄로 처단됐습니다. 자본 -${wealthLoss.toLocaleString()}, 명성 반토막, 직급이 크게 떨어졌고 가주는 목숨을 잃었습니다.`;
+    if (tier === 1) {
+        // 가벼운 역적: 목숨은 건지고 유배·은거로 끝난다
+        const wealthLoss = Math.floor(state.wealth * 0.4);
+        state.wealth = Math.max(0, state.wealth - wealthLoss);
+        state.fame = Math.max(0, Math.floor(state.fame * 0.6));
+        state.rankIdx = Math.max(0, state.rankIdx - 2);
+        recordChronicle(`반역에 가담했다가 실패해 가주가 유배·은거의 처분을 받았습니다. (자본 -${wealthLoss.toLocaleString()})`);
+        if (Math.random() < 0.6) {
+            state.exileUntilYear = state.year + 5;
+            state.safety = Math.max(10, state.safety - 25);
+            return `가담 사실이 드러나 반역죄로 유배형에 처해졌습니다. 가주는 목숨을 건졌지만 5년간 유배 생활을 합니다.\n자본 -${wealthLoss.toLocaleString()} · 명성 하락 · 직급 -2단계`;
+        }
+        state.hiddenUntilYear = state.year + 3;
+        state.safety = Math.max(10, state.safety - 20);
+        return `가담 사실이 드러났으나 간신히 목숨을 건져 3년간 은거에 들어갔습니다.\n자본 -${wealthLoss.toLocaleString()} · 명성 하락 · 직급 -2단계`;
     }
-    if (Math.random() < 0.6) {
-        state.exileUntilYear = state.year + 5;
-        state.safety = Math.max(10, state.safety - 30);
-        return `반역죄로 유배형에 처해졌습니다. 자본 -${wealthLoss.toLocaleString()}, 명성 반토막, 5년간 유배 생활을 합니다.`;
+    if (tier === 2) {
+        // 중간: 가주 처단, 가족은 살아남아 긴급 승계
+        const wealthLoss = Math.floor(state.wealth * 0.55);
+        state.wealth = Math.max(0, state.wealth - wealthLoss);
+        state.fame = Math.max(0, Math.floor(state.fame * 0.45));
+        state.rankIdx = Math.max(0, state.rankIdx - 4);
+        recordChronicle(`반정에 가담했다가 실패해 가주가 반역죄로 처단됐습니다. (자본 -${wealthLoss.toLocaleString()})`);
+        modalQueue.push(() => triggerSuddenDeath('반역죄로 처단되어 가주가 형장의 이슬로 사라졌습니다. 가족은 목숨을 건져 가문을 이어갑니다.'));
+        return `반역죄로 가주가 처단됐습니다. 가족은 살아남았지만 가문은 몰락의 위기에 처했습니다.\n자본 -${wealthLoss.toLocaleString()} · 명성 대폭 하락 · 직급 -4단계 · 긴급 승계`;
     }
-    state.hiddenUntilYear = state.year + 3;
-    state.safety = Math.max(10, state.safety - 25);
-    return `간신히 목숨을 건져 은거에 들어갔습니다. 자본 -${wealthLoss.toLocaleString()}, 명성 반토막, 3년간 몸을 숨깁니다.`;
+    // 무거운 역적: 가주와 주변 가족 연좌 처단. 후계자 한 명은 반드시 남는다.
+    const wealthLoss = Math.floor(state.wealth * 0.75);
+    state.wealth = Math.max(0, state.wealth - wealthLoss);
+    state.fame = Math.max(0, Math.floor(state.fame * 0.25));
+    state.rankIdx = Math.max(0, state.rankIdx - 6);
+    state.safety = Math.max(10, state.safety - 40);
+    const deadFamily = purgeFamilyMembers();
+    state._successionExileUntil = state.year + 3; // 살아남은 가족은 3년 유배 뒤 복귀
+    const deadText = deadFamily.length ? ` 배우자·성인 자녀 등 가족 ${deadFamily.length}명(${deadFamily.join(', ')})도 연좌로 함께 처단됐습니다.` : '';
+    recordChronicle(`무거운 반역죄로 가주${deadFamily.length ? `와 가족 ${deadFamily.length}명` : ''}이 처단됐습니다. 살아남은 후계자가 가문을 이었습니다. (자본 -${wealthLoss.toLocaleString()})`);
+    addLog(`[연좌 처단] 가주${deadFamily.length ? `와 ${deadFamily.join(', ')}` : ''}이(가) 반역죄로 처단됐습니다.`, 'rose');
+    modalQueue.push(() => triggerSuddenDeath(`무거운 반역죄로 가주가 처단됐습니다.${deadText} 살아남은 가족은 3년간 유배 생활을 하며 가문의 명맥을 잇습니다.`));
+    return `무거운 반역죄로 가주가 처단됐습니다.${deadText}\n자본 -${wealthLoss.toLocaleString()} · 명성 대폭 하락 · 직급 -6단계 · 남은 가족 3년 유배 · 긴급 승계`;
 }
 
 // ===== 혁명 개창 성씨 규칙 =====
@@ -4027,15 +4077,15 @@ function resolveRevolution(rev, lead) {
         return `혁명이 성공했습니다! 명성 +${fameGain}. ${promo} ${outcomeText}`;
     }
     addLog(`[혁명 실패] ${rev.title} — 반역죄로 다스려집니다.`, 'rose');
-    return treasonPunishment(lead ? 2 : 1);
+    return treasonPunishment(lead ? 3 : 1);
 }
 function triggerRevolutionEvent(rev) {
     const leadP = Math.round(revolutionChance(rev, true) * 100);
     const joinP = Math.round(revolutionChance(rev, false) * 100);
     showModal('혁명 시나리오', `${state.year}년`, rev.title,
-        `${rev.desc}\n\n가문 역량 ${familyPower().toFixed(1)} · 정권 반대 누적 ${state.opposition || 0}\n성공해도 반드시 가주가 왕이 되는 것은 아닙니다. 역량·직급·주도 여부에 따라 가문이 직접 왕좌에 오르거나, 다른 인물이 왕이 되어 국호를 정하고 가문은 공신이 되거나, 기존 ${rulingCountryName()}${subjectParticle(rulingCountryName())} 유지된 채 공신으로 편입될 수 있습니다.${sameSurnameAsRulingHouse() ? ` 가문 성씨가 기존 왕가(${rulingHouseSurname()}씨)와 같아 새 왕조·새 국호는 생기지 않습니다.` : ''} 가담만 하면 공신 쪽이 기본입니다. 실패하면 반역죄로 처단·유배·몰락할 수 있습니다.`, [
-        { text:`혁명을 주도한다 (성공률 ${leadP}% · 성공 시 큰 보상, 실패 시 중형)`, custom: () => resolveRevolution(rev, true) },
-        { text:`혁명에 가담한다 (성공률 ${joinP}%)`, custom: () => resolveRevolution(rev, false) },
+        `${rev.desc}\n\n가문 역량 ${familyPower().toFixed(1)} · 정권 반대 누적 ${state.opposition || 0}\n성공해도 반드시 가주가 왕이 되는 것은 아닙니다. 역량·직급·주도 여부에 따라 가문이 직접 왕좌에 오르거나, 다른 인물이 왕이 되어 국호를 정하고 가문은 공신이 되거나, 기존 ${rulingCountryName()}${subjectParticle(rulingCountryName())} 유지된 채 공신으로 편입될 수 있습니다.${sameSurnameAsRulingHouse() ? ` 가문 성씨가 기존 왕가(${rulingHouseSurname()}씨)와 같아 새 왕조·새 국호는 생기지 않습니다.` : ''} 가담만 하면 공신 쪽이 기본입니다. 실패하면 주도한 가주는 가족 연좌 처단, 가담만 한 경우 유배·은거에 그칩니다.`, [
+        { text:`혁명을 주도한다 (성공률 ${leadP}% · 성공 시 큰 보상, 실패 시 가주·가족 연좌 처단)`, custom: () => resolveRevolution(rev, true) },
+        { text:`혁명에 가담한다 (성공률 ${joinP}% · 실패 시 유배·은거)`, custom: () => resolveRevolution(rev, false) },
         { text:'정권 편에 서서 혁명을 저지·밀고한다 (안전·자본 보상, 반대 누적 초기화)', eff:{ wealth:Math.floor(150*eraMult(state.year)), safety:10, fame:-30 }, custom: () => { state.opposition = 0; state.revolutionAttempts = state.revolutionAttempts || {}; state.revolutionAttempts[rev.id] = state.year; return '정권의 신임을 얻었지만, 민심은 가문을 차갑게 봅니다.'; } },
         { text:'관망하며 가문을 지킨다', eff:{ safety:5 }, custom: () => { state.revolutionAttempts = state.revolutionAttempts || {}; state.revolutionAttempts[rev.id] = state.year; return '격동의 한복판에서 가문은 몸을 낮췄습니다.'; } }
     ], null);
@@ -4078,12 +4128,12 @@ function triggerRoyalEvent() {
     if (sameSurnameAsRulingHouse()) {
         const country = rulingCountryName();
         showModal('왕위 분기', `${state.year}년`, '같은 성씨 왕가의 왕좌',
-            `가문은 최고 직급과 막대한 자본·명성·공적을 쌓았습니다. 가문 성씨(${familySurname()}씨)가 기존 왕가와 같아 새 왕조도, 새 국호도 없습니다.\n기존 ${country}를 그대로 이은 채 왕좌에 오르려 합니까? 실패하면 반역죄로 처단됩니다. (성공률 ${prob}%)`, [
+            `가문은 최고 직급과 막대한 자본·명성·공적을 쌓았습니다. 가문 성씨(${familySurname()}씨)가 기존 왕가와 같아 새 왕조도, 새 국호도 없습니다.\n기존 ${country}를 그대로 이은 채 왕좌에 오르려 합니까? 실패하면 무거운 반역죄로 가주와 주변 가족이 연좌 처단됩니다. (성공률 ${prob}%)`, [
             { text:`★ 기존 ${country}의 왕좌를 잇는다 (성공률 ${prob}%)`,
               custom: () => {
                   if (Math.random() < royalChance()) return joinRoyalBranch('royal', true);
                   addLog('[왕위 승계 실패] 반역죄로 다스려집니다.', 'rose');
-                  return treasonPunishment(2);
+                  return treasonPunishment(3);
               } },
             { text:'왕좌를 사양하고 공신으로 남는다 (명성 +150)', eff:{ fame:150 } }
         ], null);
@@ -4095,12 +4145,12 @@ function triggerRoyalEvent() {
         custom: () => {
             if (Math.random() < royalChance()) return foundDynasty(country, 'royal');
             addLog('[왕위 찬탈 실패] 반역죄로 다스려집니다.', 'rose');
-            return treasonPunishment(2);
+            return treasonPunishment(3);
         }
     }));
     choices.push({ text:'왕좌를 사양하고 공신으로 남는다 (명성 +150)', eff:{ fame:150 } });
     showModal('왕위 분기', `${state.year}년`, '왕좌를 향한 마지막 선택',
-        `가문은 최고 직급과 막대한 자본·명성·공적을 쌓았습니다. 측근들이 은밀히 청합니다.\n\n"이제 직접 왕좌에 오르십시오. 새 왕조를 여는 것입니다."\n\n성공하면 새 왕조가 개창되고 후손은 왕위를 계승합니다. 실패하면 반역죄로 처단됩니다. (성공률 ${prob}%)\n\n${dynastyEvolutionText(candidates[0])}`,
+        `가문은 최고 직급과 막대한 자본·명성·공적을 쌓았습니다. 측근들이 은밀히 청합니다.\n\n"이제 직접 왕좌에 오르십시오. 새 왕조를 여는 것입니다."\n\n성공하면 새 왕조가 개창되고 후손은 왕위를 계승합니다. 실패하면 무거운 반역죄로 가주와 주변 가족이 연좌 처단됩니다. (성공률 ${prob}%)\n\n${dynastyEvolutionText(candidates[0])}`,
         choices, null);
 }
 function queueMajorFollowups() {
@@ -4739,7 +4789,7 @@ function applySuccession(child, exclusive, prevChildCount = 1) {
         state.rankIdx = succAcc.maxRank;
         addLog(`[시대 제한] 여성 후계자 ${child.name}의 관직 승계가 이 시대 상한(${succAcc.maxRank}단계)으로 제한됐습니다. 대신 ${femaleBonusText(state.year, child.gender)}가 적용됩니다.`, 'amber');
     }
-    state.opposition = Math.floor((state.opposition || 0) * 0.7); state.exileUntilYear = 0; state.hiddenUntilYear = 0;
+    state.opposition = Math.floor((state.opposition || 0) * 0.7); state.exileUntilYear = state._successionExileUntil || 0; state._successionExileUntil = 0; state.hiddenUntilYear = 0;
     if (state.royal && state.royal.isRoyal) {
         state.rankIdx = 11; state.royal.generations = (state.royal.generations || 1) + 1;
         state.jobTitle = getRankTitle(state.jobId, 11);
