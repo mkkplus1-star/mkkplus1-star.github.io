@@ -2267,12 +2267,237 @@ function applyEducationDirection(child, force) {
     else if (t === 'pol') child.jobId = st.cha >= st.pol ? 'interpreter' : 'official';
     else if (t === 'cha') child.jobId = st.int >= st.cha ? 'merchant' : 'peddler';
 }
+function normalizeSpouseObject(sp, fallbackAge) {
+    if (!sp || typeof sp !== 'object' || typeof sp.name !== 'string' || !sp.name) return null;
+    sp.gender = sp.gender === 'male' ? 'male' : 'female';
+    sp.age = Math.max(18, Math.min(110, Math.floor(typeof sp.age === 'number' && isFinite(sp.age) ? sp.age : (fallbackAge || 20))));
+    sp.affinity = Math.max(0, Math.min(100, typeof sp.affinity === 'number' && isFinite(sp.affinity) ? sp.affinity : 60));
+    sp.marriedYear = typeof sp.marriedYear === 'number' && isFinite(sp.marriedYear) ? sp.marriedYear : state.year;
+    sp.lastSpouseEventYear = typeof sp.lastSpouseEventYear === 'number' && isFinite(sp.lastSpouseEventYear) ? sp.lastSpouseEventYear : sp.marriedYear;
+    sp.bondEvents = Math.max(0, Math.floor(sp.bondEvents || 0));
+    if (typeof sp.house !== 'string' || !sp.house) delete sp.house;
+    return sp;
+}
 function normalizeChild(child) {
-    if (!child) return child;
+    if (!child || typeof child !== 'object') return child;
     child.eduTrack = child.eduTrack || null;
     child.eduPoints = Object.assign({ war:0, int:0, pol:0, cha:0 }, child.eduPoints || {});
     child.education = child.education || 0;
+    child.spouse = normalizeSpouseObject(child.spouse, child.age || 20);
+    child.children = (Array.isArray(child.children) ? child.children : [])
+        .filter(c => c && typeof c === 'object' && typeof c.name === 'string')
+        .map(c => normalizeChild(c));
+    child.marriageDeclinedUntilYear = Math.max(0, Math.floor(child.marriageDeclinedUntilYear || 0));
+    child.lastMarriageOfferYear = Math.max(0, Math.floor(child.lastMarriageOfferYear || 0));
     return child;
+}
+function allianceBasisText(al) {
+    if (!al) return '';
+    if (al.basis === 'head') return '가주의 혼인으로 맺은 사돈 가문';
+    if (al.basis === 'family-member') return '자녀·가문 구성원의 혼인으로 맺은 사돈 가문';
+    return '혼인으로 맺은 사돈 가문';
+}
+function childFamilySummary(child) {
+    if (!child) return '';
+    normalizeChild(child);
+    const kids = child.children || [];
+    const spouseText = child.spouse
+        ? `배우자 ${child.spouse.name} (${child.spouse.age || child.age || 20}세 · 함께한 세월 ${Math.max(0, state.year - (child.spouse.marriedYear || state.year))}년${child.spouse.house ? ' · ' + child.spouse.house + ' 출신' : ''})`
+        : ((child.age || 0) >= 18 ? '미혼 성인 · 혼담 가능' : '미혼');
+    const kidsText = kids.length ? `자녀(손주) ${kids.length}명: ${kids.map(k => `${k.name}(${k.age || 0}세)`).join(', ')}` : '자녀(손주) 없음';
+    return `${spouseText} · ${kidsText}`;
+}
+function familyNameExcludes() {
+    const names = [givenOf(state.name), state.spouse ? givenOf(state.spouse.name) : '', state.elderSpouse ? givenOf(state.elderSpouse.name) : ''];
+    (state.concubines || []).forEach(c => names.push(givenOf(c.name)));
+    (state.childrenList || []).forEach(c => {
+        names.push(givenOf(c.name));
+        if (c.spouse) names.push(givenOf(c.spouse.name));
+        (c.children || []).forEach(k => {
+            names.push(givenOf(k.name));
+            if (k.spouse) names.push(givenOf(k.spouse.name));
+        });
+    });
+    return names.filter(Boolean);
+}
+function makeGrandchild(parent) {
+    const gender = Math.random() < 0.5 ? 'male' : 'female';
+    const decay = v => Math.max(5, Math.round((v || 10) * 0.55 + 6 + Math.random() * 8));
+    const jobs = JOBS.map(j => j.id);
+    const stats = parent.stats || state.stats;
+    return normalizeChild({
+        name: state.surname + pickGivenName(state.year, gender, familyNameExcludes()),
+        gender, age: 0, bornYear: state.year,
+        stats: { war:decay(stats.war), int:decay(stats.int), pol:decay(stats.pol), cha:decay(stats.cha) },
+        education: 0, jobId: jobs[Math.floor(Math.random() * jobs.length)],
+        eduTrack: null, eduPoints: { war:0, int:0, pol:0, cha:0 },
+        portraitKey: newPortraitKey(state.year, gender),
+        parentName: parent.name, spouse: null, children: []
+    });
+}
+function ageAndEducateChild(c) {
+    normalizeChild(c);
+    if (c.bornYear === state.year) return; // 올해 태어난 아이는 0세 유지
+    c.age = (c.age || 0) + 1;
+    const eduCost = Math.floor(15 * eraMult(state.year) * femaleHouseholdBonus().eduCostMult);
+    if (c.age >= 6 && c.age <= 18 && state.wealth >= eduCost) {
+        state.wealth -= eduCost; c.education = (c.education || 0) + 1;
+        if (c.eduTrack) {
+            c.eduPoints[c.eduTrack] = (c.eduPoints[c.eduTrack] || 0) + 1;
+            if (c.education % 3 === 0) c.stats[c.eduTrack] = Math.min(70, c.stats[c.eduTrack] + 2 + (state.stats.int >= 45 ? 2 : state.stats.int >= 25 ? 1 : 0) + femaleHouseholdBonus().educationStatBonus);
+        } else if (c.education % 3 === 0) {
+            const k = ['war','int','pol','cha'][Math.floor(Math.random() * 4)];
+            c.stats[k] = Math.min(70, c.stats[k] + 1 + femaleHouseholdBonus().educationStatBonus);
+        }
+        if (!c.eduTrack && c.age >= 13) {
+            c.eduTrack = ['war','int','pol','cha'].sort((a,b) => c.stats[b] - c.stats[a])[0];
+            addLog(`[자녀 교육] ${c.name}의 적성이 드러나 교육 방향이 '${EDUCATION_TRACKS[c.eduTrack].label}'(으)로 정해졌습니다.`,'sky');
+        }
+        applyEducationDirection(c);
+    }
+}
+function yearlyChildFamilies() {
+    (state.childrenList || []).forEach(child => {
+        normalizeChild(child);
+        ageAndEducateChild(child);
+        (child.children || []).forEach(grandchild => ageAndEducateChild(grandchild));
+    });
+    let grandchildBornThisYear = false;
+    const marriedChildren = [...(state.childrenList || [])]
+        .filter(c => c.spouse)
+        .sort((a,b) => (b.age || 0) - (a.age || 0));
+    marriedChildren.forEach(child => {
+        const sp = child.spouse;
+        if (!sp) return;
+        sp.age = (sp.age || child.age || 20) + 1;
+        sp.affinity = Math.max(0, Math.min(100, (sp.affinity || 60) + (Math.random() < 0.35 ? 1 : -1)));
+        const deathChance = sp.age >= 62 ? Math.min(0.35, 0.02 + (sp.age - 62) * 0.014) : 0;
+        if (Math.random() < deathChance) {
+            addLog(`[부고] ${child.name}의 배우자 ${sp.name}이(가) 세상을 떠났습니다.`,'rose');
+            child.spouse = null;
+            child.widowedYear = state.year;
+            child.marriageDeclinedUntilYear = Math.max(child.marriageDeclinedUntilYear || 0, state.year + 2);
+            return;
+        }
+        if (grandchildBornThisYear || state.year <= (sp.marriedYear || state.year)) return;
+        const motherAge = child.gender === 'female' ? (child.age || 0) : (sp.age || 0);
+        const fatherAge = child.gender === 'male' ? (child.age || 0) : (sp.age || 0);
+        const kids = child.children || (child.children = []);
+        if (motherAge < 20 || motherAge > 45 || fatherAge < 20 || fatherAge > 55 || kids.length >= 4) return;
+        // 손주는 확정 출산이 아니라 확률적으로 태어난다. 자녀가 많을수록 확률은 낮아진다.
+        const chance = Math.max(0.04, Math.min(0.22,
+            0.09 + ((sp.affinity || 60) - 50) / 1000 + (kids.length === 0 ? 0.03 : -kids.length * 0.02)));
+        if (Math.random() >= chance) return;
+        const grandchild = makeGrandchild(child);
+        kids.push(grandchild);
+        grandchildBornThisYear = true;
+        addLog(`[손주 탄생] ${child.name}과(와) ${sp.name} 사이에서 손주 ${grandchild.name}이(가) 태어났습니다. (${child.name}의 자녀 ${kids.length}명)`,'emerald');
+    });
+}
+function adultChildMarriageCandidates() {
+    return [...(state.childrenList || [])]
+        .map(c => normalizeChild(c))
+        .filter(c => (c.age || 0) >= 18 && !c.spouse && state.year >= (c.marriageDeclinedUntilYear || 0))
+        .sort((a,b) => ((b.age || 0) + (state.favoredChild === b.name ? 5 : 0)) - ((a.age || 0) + (state.favoredChild === a.name ? 5 : 0)));
+}
+function childMarriageChance(child) {
+    const age = child.age || 18;
+    let chance = age >= 35 ? 0.85 : age >= 30 ? 0.65 : age >= 25 ? 0.45 : age >= 21 ? 0.30 : 0.18;
+    if (state.favoredChild === child.name) chance += 0.15;
+    return Math.min(0.95, chance);
+}
+function triggerChildMarriageEvent(child, force) {
+    if (!child) return false;
+    normalizeChild(child);
+    if ((child.age || 0) < 18 || child.spouse) return false;
+    state.lastChildMarriageEventYear = state.year;
+    state.lastEventYear = state.year;
+    child.lastMarriageOfferYear = state.year;
+    const oppGender = child.gender === 'male' ? 'female' : 'male';
+    const isNotable = Math.random() < 0.35;
+    let surname = isNotable && state.alliance ? String(state.alliance.house || '').charAt(0) : '';
+    if (!surname || surname === state.surname) {
+        surname = SURNAMES[Math.floor(Math.random() * SURNAMES.length)];
+        if (surname === state.surname) surname = SURNAMES[(SURNAMES.indexOf(surname) + 1) % SURNAMES.length];
+    }
+    const candidate = surname + pickGivenName(state.year, oppGender, familyNameExcludes());
+    const candidatePortrait = newPortraitKey(state.year, oppGender);
+    const candidateAge = Math.max(18, Math.min((child.age || 20) + 7, (child.age || 20) + Math.floor(Math.random() * 11) - 5));
+    const allianceHouse = isNotable ? (state.alliance ? state.alliance.house : allianceHouseName(surname)) : null;
+    const allianceFaction = isNotable ? ((state.alliance && state.alliance.faction) || getFactionsForEra(state.year)[Math.floor(Math.random() * 4)].id) : null;
+    const grandCost = eraCost(80), modestCost = eraCost(30);
+    const completeMarriage = affinity => {
+        if (child.spouse) return `${child.name}은(는) 이미 배우자가 있습니다.`;
+        child.spouse = { name: candidate, gender: oppGender, affinity, age: candidateAge, portraitKey: candidatePortrait,
+            marriedYear: state.year, lastSpouseEventYear: state.year, bondEvents: 0, house: allianceHouse || undefined };
+        child.marriageDeclinedUntilYear = 0;
+        let allianceMsg = '';
+        if (isNotable && allianceHouse) {
+            if (!state.alliance) {
+                const startBond = 65 + femaleHouseholdBonus().allianceBondBonus;
+                state.alliance = { house: allianceHouse, faction: allianceFaction, year: state.year, bond: startBond, basis:'family-member' };
+                state.fame += 40;
+                if (!state.faction) state.faction = allianceFaction;
+                if (!state.relics.includes('명문가 혼서')) state.relics.push('명문가 혼서');
+                addLog(`[혼인동맹] 자녀 ${child.name}이(가) ${allianceHouse}의 ${candidate}과(와) 혼인해 사돈 가문이 됐고, 혼인동맹이 성립했습니다. (결속 ${startBond} · 명성 +40)`,'amber');
+                allianceMsg = `\n자녀의 혼인으로 ${allianceHouse}과(와) 사돈 가문이 됐고, 혼인동맹이 성립했습니다! (결속 ${startBond} · 명성 +40 · 가보 '명문가 혼서' 획득)`;
+            } else {
+                const before = state.alliance.bond || 60;
+                state.alliance.bond = Math.min(100, before + 15 + femaleHouseholdBonus().allianceBondBonus);
+                state.fame += 25;
+                addLog(`[혼인동맹] 자녀 ${child.name}이(가) 사돈 가문 ${allianceHouse}의 ${candidate}과(와) 혼인해 동맹이 굳어졌습니다. (결속 ${before} → ${state.alliance.bond})`,'amber');
+                allianceMsg = `\n사돈 가문 ${allianceHouse}과의 혼인동맹이 굳어졌습니다. (결속 ${before} → ${state.alliance.bond} · 명성 +25)`;
+            }
+        }
+        addLog(`[자녀 결혼] ${child.name}(${child.age}세)이(가) 상속 전인 지금 ${candidate}(${candidateAge}세)과(와) 혼인했습니다.`,'amber');
+        renderFamily();
+        return `${child.name}과(와) ${candidate}이(가) 혼인했습니다!\n${child.name}이(가) 후계자로 승계하면 배우자 ${candidate}도 함께 가문에 들어오고, 두 사람 사이에서 태어난 손주는 승계 시 자녀 목록으로 이어집니다.${allianceMsg}`;
+    };
+    const failMarriage = (cost, safetyLoss) => {
+        child.marriageDeclinedUntilYear = state.year + 2;
+        state.safety = Math.max(0, state.safety - safetyLoss);
+        addLog(`[자녀 파혼] ${child.name}과(와) ${candidate}의 혼담이 결렬됐습니다.`,'rose');
+        return `아쉽게도 ${child.name}과(와) ${candidate}의 혼담이 결렬됐습니다.\n(자본 -${cost.toLocaleString()} · 안전 -${safetyLoss}% · 2년 뒤 다시 혼담 가능)`;
+    };
+    showModal('성인 자녀 혼담', `${state.year}년`, `${child.name}의 혼담`,
+        `${child.name}(${child.age}세 · ${child.gender === 'male' ? '아들' : '딸'})은 성인이 됐습니다. 상속을 기다리지 않고 지금 ${candidate}(${oppGender === 'male' ? '남' : '여'} · ${candidateAge}세)과(와) 혼인할 수 있습니다.\n이는 가주 본인의 혼사가 아니라 자녀 본인의 혼인입니다. ${child.name}이(가) 후계자로 승계하면 배우자도 함께 들어오고, 확률적으로 태어나는 손주는 승계 시 자녀 목록에 포함됩니다.${isNotable ? `\n상대는 ${allianceHouse} 출신이라, 혼인하면 ${state.alliance ? '기존 사돈 가문과의 혼인동맹이 굳어집니다.' : '두 집안이 사돈 가문이 되어 혼인동맹이 성립합니다.'}` : ''}`,
+        [
+            { text:`성대한 혼례를 올린다 (성공률 85% · 자본 -${grandCost.toLocaleString()})`, custom: () => {
+                if (state.wealth < grandCost) { child.marriageDeclinedUntilYear = state.year + 1; return `자본이 부족해 ${child.name}의 혼례를 치를 수 없습니다. (자본 ${grandCost.toLocaleString()} 필요 · 보유 ${Math.floor(state.wealth).toLocaleString()})`; }
+                state.wealth -= grandCost;
+                return Math.random() < 0.85 ? completeMarriage(70) : failMarriage(grandCost, 5);
+            }},
+            { text:`소박한 혼례를 올린다 (성공률 65% · 자본 -${modestCost.toLocaleString()})`, custom: () => {
+                if (state.wealth < modestCost) { child.marriageDeclinedUntilYear = state.year + 1; return `자본이 부족해 ${child.name}의 혼례를 치를 수 없습니다. (자본 ${modestCost.toLocaleString()} 필요 · 보유 ${Math.floor(state.wealth).toLocaleString()})`; }
+                state.wealth -= modestCost;
+                return Math.random() < 0.65 ? completeMarriage(65) : failMarriage(modestCost, 3);
+            }},
+            { text:'광고 보고 다른 상대 보기', custom: () => { rewardedAd('marriage_reroll',3).then(ok=>{ if(ok) setTimeout(()=>triggerChildMarriageEvent(child, true), 400); }); return '광고 시청 후 새 상대가 찾아옵니다.'; } },
+            { text:'아직 이르다며 미룬다', custom: () => {
+                const wait = (child.age || 0) >= 35 ? 1 : 3;
+                child.marriageDeclinedUntilYear = state.year + wait;
+                state.fame += 5;
+                addLog(`[자녀 혼담] ${child.name}의 혼담을 ${wait}년 뒤로 미뤘습니다.`,'stone');
+                return `${child.name}의 혼담을 미뤘습니다. ${wait}년 뒤 다시 혼담이 들어올 수 있습니다. (명성 +5)`;
+            }}
+        ], { name: candidate, role: `${child.name}의 혼담 상대`, gender: oppGender, portraitKey: candidatePortrait, icon: oppGender === 'male' ? '🤵' : '👰' });
+    return true;
+}
+function maybeTriggerChildMarriageEvent() {
+    const candidates = adultChildMarriageCandidates();
+    if (!candidates.length) return false;
+    const child = candidates[0];
+    const urgent = (child.age || 0) >= 30 || (state.favoredChild === child.name && (child.age || 0) >= 25);
+    if (!urgent && state.year - (state.lastChildMarriageEventYear || 0) < 2) return false;
+    if (Math.random() >= childMarriageChance(child)) return false;
+    return triggerChildMarriageEvent(child, false);
+}
+function talkChildMarriage(i) {
+    const child = state.childrenList[i];
+    if (!child) return;
+    if ((child.age || 0) < 18) { addLog('[자녀 혼담] 아직 성인이 아니라 혼담을 주선할 수 없습니다.','stone'); return; }
+    if (child.spouse) { addLog(`[자녀 혼담] ${child.name}은(는) 이미 ${child.spouse.name}과(와) 혼인했습니다.`,'stone'); return; }
+    triggerChildMarriageEvent(child, true);
 }
 function educationLabel(years) {
     const e = years || 0;
@@ -2288,11 +2513,13 @@ function heirInfoHTML(child, badge, sub) {
     const jobName = getJobNameForEra(child.jobId || state.jobId, state.year);
     const favoredTag = state.favoredChild && child.name === state.favoredChild ? ' · ★유력 후계자' : '';
     const roleTag = child.seoja ? (child.gender === 'male' ? '서자 (측실 소생)' : '서녀 (측실 소생)') : child.isAdopted ? '양자 · 조카' : child.isSibling ? (child.gender === 'male' ? '남동생' : '여동생') : (child.gender === 'male' ? '아들' : '딸');
+    normalizeChild(child);
     return `<span class="flex items-center gap-3">${personPortraitHTML(child, state.year, 'w-12 h-12')}
         <span class="flex-1">
             <span class="block font-bold text-amber-200">[${badge}] ${child.name} <span class="text-stone-300 font-normal">(${roleTag}${favoredTag} · ${child.gender === 'male' ? '남' : '여'} · ${child.age || 20}세)</span></span>
             <span class="block text-stone-300">무예 ${st.war} · 학식 ${st.int} · 처세 ${st.pol} · 인망 ${st.cha} <span class="text-amber-300">(총합 ${total} · 특기 ${STAT_LABEL[topKey]})</span></span>
             <span class="block text-stone-400">${educationLabel(child.education)} · 교육 방향: ${educationTrackLabel(child)} · 적성 직업: ${jobName}</span>
+            <span class="block text-pink-200">${childFamilySummary(child)}${child.spouse || (child.children || []).length ? ' · 승계 시 배우자·손주가 함께 이어집니다' : ''}</span>
             ${sub ? `<span class="block text-stone-400">${sub}</span>` : ''}
             ${femaleHeirNotice(child) ? `<span class="block text-rose-300">${femaleHeirNotice(child)}</span>` : ''}
         </span></span>`;
@@ -2306,7 +2533,7 @@ function makeHeirFallback(kind) {
         age: 20 + Math.floor(Math.random() * 9),
         stats: { war:decay(state.stats.war), int:decay(state.stats.int), pol:decay(state.stats.pol), cha:decay(state.stats.cha) },
         education: 6 + Math.floor(Math.random() * 7), jobId: jobs[Math.floor(Math.random() * jobs.length)], eduTrack: null, eduPoints: { war:0, int:0, pol:0, cha:0 },
-        bornYear: state.year - 24, portraitKey: newPortraitKey(state.year, gender) };
+        bornYear: state.year - 24, portraitKey: newPortraitKey(state.year, gender), spouse: null, children: [], marriageDeclinedUntilYear: 0 };
     child.eduTrack = { soldier:'war', fallen:'war', scholar:'int', doctor:'int', official:'pol', interpreter:'pol', merchant:'cha', peddler:'cha' }[child.jobId] || null;
     if (kind === 'adopted') child.isAdopted = true; else child.isSibling = true;
     return child;
@@ -2399,9 +2626,9 @@ function triggerAllianceEvent() {
     state.lastAllianceEventYear = state.year;
     const cost = eraCost(140);
     const kinds = [
-        { title:'사돈 가문의 청탁', desc:`자녀·가문 구성원의 혼인으로 맺어진 사돈 가문 ${al.house}에서, 가문의 일원을 관직·사업에 천거해 달라고 청해 왔습니다. 동맹을 지키면 인맥이 넓어지지만 비용이 듭니다.` },
-        { title:'사돈 가문의 위기', desc:`자녀·가문 구성원의 혼인으로 맺어진 사돈 가문 ${al.house}이(가) 재정·정치 위기에 빠졌습니다. 혼인동맹의 의리로 도울지 결정해야 합니다.` },
-        { title:'사돈 가문의 경사', desc:`자녀·가문 구성원의 혼인으로 맺어진 사돈 가문 ${al.house}에 큰 경사가 생겨, 두 집안이 잔치를 열고 사업 협력을 논의하자고 합니다.` }
+        { title:'사돈 가문의 청탁', desc:`${allianceBasisText(al)} ${al.house}에서, 가문의 일원을 관직·사업에 천거해 달라고 청해 왔습니다. 동맹을 지키면 인맥이 넓어지지만 비용이 듭니다.` },
+        { title:'사돈 가문의 위기', desc:`${allianceBasisText(al)} ${al.house}이(가) 재정·정치 위기에 빠졌습니다. 혼인동맹의 의리로 도울지 결정해야 합니다.` },
+        { title:'사돈 가문의 경사', desc:`${allianceBasisText(al)} ${al.house}에 큰 경사가 생겨, 두 집안이 잔치를 열고 사업 협력을 논의하자고 합니다.` }
     ];
     const ev = kinds[Math.floor(Math.random() * kinds.length)];
     showModal('혼인동맹', `${state.year}년`, ev.title, ev.desc, [
@@ -2546,7 +2773,7 @@ const state = {
     chronicle: [], ethos: { honor:0, wealth:0, learning:0, adapt:0 }, motto: null,
     alliance: null, region: 'capital', regionSinceYear: 1383,
     branchFamilies: [], heirRivalry: 0, favoredChild: null,
-    lastAllianceEventYear: 0, lastRegionEventYear: 0, lastRelicEventYear: 0, lastRivalryYear: 0, lastBranchEventYear: 0,
+    lastAllianceEventYear: 0, lastRegionEventYear: 0, lastRelicEventYear: 0, lastRivalryYear: 0, lastBranchEventYear: 0, lastChildMarriageEventYear: 0,
     examCooldownUntilYear: 0, examFails: 0, promoFails: 0,
     opposition: 0, exileUntilYear: 0, hiddenUntilYear: 0, revolutionAttempts: {}, revolutionSuccess: 0, treasonCount: 0,
     royal: null, royalBranch: null, rulingDynasty: null, royalAttemptGen: 0, lastOppositionEventYear: 0, lastRegimeRewardYear: 0, lastRevolutionYear: 0,
@@ -2773,7 +3000,7 @@ function loadGame(fromStart) {
             promotionRetry:false, eraIdx:0, lastInterstitialAt:0, dailyStreak:0, lastDaily:'', totalMonths:0, userSpeed:1,
             altHistory:{}, altAttempted:{}, lastCelebYear:1388, lastEventYear:1388, celebMetYear:{}, genericSeen:{}, jobEventSeen:{}, crisisSeen:{}, elderSpouse:null, lastSpouseEventId:'', concubines:[], rankSinceYear:null,
             chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
-            branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0,
+            branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
             examCooldownUntilYear:0, examFails:0, promoFails:0, recommendDeclinedUntilYear:0, merit:0, ended:false, pendingYearEvent:0,
             opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, majorEventPopups:{}, majorNoticeYear:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 };
         Object.assign(state, defaults, data);
@@ -2796,14 +3023,15 @@ function loadGame(fromStart) {
         state.childrenList = (Array.isArray(data.childrenList) ? data.childrenList : []).map(normalizeChild);
         if (!Array.isArray(state.concubines)) state.concubines = [];
         if (!state.rankSinceYear) state.rankSinceYear = state.year;
-        if (state.spouse) { state.spouse.marriedYear = state.spouse.marriedYear || state.year; state.spouse.lastSpouseEventYear = state.spouse.lastSpouseEventYear || state.year; state.spouse.bondEvents = state.spouse.bondEvents || 0; }
+        state.spouse = normalizeSpouseObject(state.spouse, state.age);
+        state.lastChildMarriageEventYear = Math.max(0, Math.floor(num(state.lastChildMarriageEventYear, 0)));
         state.stats = Object.assign({war:10,int:10,pol:10,cha:10}, data.stats || {}); ['war','int','pol','cha'].forEach(k => state.stats[k] = Math.max(1, Math.min(70, num(state.stats[k], 10))));
         Object.keys(state.relations || {}).forEach(k => state.relations[k] = Math.max(0, Math.min(100, num(state.relations[k], 50))));
         if (!Array.isArray(state.chronicle)) state.chronicle = [];
         if (!ETHOS_INFO[state.motto]) state.motto = null;
         state.relics = Array.from(new Set(Array.isArray(state.relics) ? state.relics.filter(r => RELIC_INFO[r]) : []));
         if (!state.alliance || typeof state.alliance.house !== 'string') state.alliance = null;
-        else state.alliance.bond = Math.max(0, Math.min(100, state.alliance.bond || 60));
+        else { state.alliance.bond = Math.max(0, Math.min(100, state.alliance.bond || 60)); if (!['head','family-member'].includes(state.alliance.basis)) delete state.alliance.basis; }
         state.branchFamilies = (Array.isArray(state.branchFamilies) ? state.branchFamilies : []).filter(b => b && typeof b.name === 'string' && typeof b.year === 'number');
         state.heirRivalry = Math.max(0, Math.min(100, state.heirRivalry || 0));
         state.ethos = Object.assign({honor:0,wealth:0,learning:0,adapt:0}, data.ethos || {});
@@ -2914,7 +3142,7 @@ function startGame() {
         cooldowns:{}, delayed:[], achievements:[], totalMonths:0, promotionRetry:false, eraIdx:0,
         altHistory:{}, altAttempted:{}, lastCelebYear:1388, lastEventYear:1388, celebMetYear:{}, genericSeen:{}, jobEventSeen:{}, crisisSeen:{}, elderSpouse:null, lastSpouseEventId:'',
         chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
-        branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0,
+        branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
         examCooldownUntilYear:0, examFails:0, promoFails:0, ended:false, pendingYearEvent:0,
         opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, majorEventPopups:{}, majorNoticeYear:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 });
     const rawName = document.getElementById('player-name-input').value.trim();
@@ -3016,7 +3244,7 @@ function makeChild() {
     return { name: state.surname + pickGivenName(state.year, gender, exclude), gender, age:0,
         stats:{ war:decay(state.stats.war), int:decay(state.stats.int), pol:decay(state.stats.pol), cha:decay(state.stats.cha) },
         education:0, jobId: jobs[Math.floor(Math.random()*jobs.length)], eduTrack:null, eduPoints:{ war:0, int:0, pol:0, cha:0 }, bornYear: state.year,
-        portraitKey: newPortraitKey(state.year, gender) };
+        portraitKey: newPortraitKey(state.year, gender), spouse: null, children: [], marriageDeclinedUntilYear: 0 };
 }
 function spouseDeathModal(sp, elder) {
     const cost = eraCost(120), fundCost = eraCost(250);
@@ -3082,27 +3310,7 @@ function yearlyFamily() {
             addLog(`[출산] 측실 ${cc.name}과의 사이에서 서자 ${child.name}이(가) 태어났습니다.`, 'amber');
         }
     });
-    state.childrenList.forEach(c => {
-        normalizeChild(c);
-        if (c.bornYear === state.year) return; // 올해 태어난 아이는 0세 유지
-        c.age = (c.age || 0) + 1;
-        const eduCost = Math.floor(15 * eraMult(state.year) * femaleHouseholdBonus().eduCostMult);
-        if (c.age >= 6 && c.age <= 18 && state.wealth >= eduCost) {
-            state.wealth -= eduCost; c.education = (c.education||0) + 1;
-            if (c.eduTrack) {
-                c.eduPoints[c.eduTrack] = (c.eduPoints[c.eduTrack] || 0) + 1;
-                if (c.education % 3 === 0) c.stats[c.eduTrack] = Math.min(70, c.stats[c.eduTrack] + 2 + (state.stats.int >= 45 ? 2 : state.stats.int >= 25 ? 1 : 0) + femaleHouseholdBonus().educationStatBonus); // 가주의 학식·여성 가주의 자녀 교육 보너스
-            } else if (c.education % 3 === 0) {
-                const k=['war','int','pol','cha'][Math.floor(Math.random()*4)]; c.stats[k] = Math.min(70, c.stats[k] + 1 + femaleHouseholdBonus().educationStatBonus);
-            }
-            // 교육 방향을 정하지 않았으면 13세에 타고난 적성으로 방향이 굳어진다
-            if (!c.eduTrack && c.age >= 13) {
-                c.eduTrack = ['war','int','pol','cha'].sort((a,b) => c.stats[b] - c.stats[a])[0];
-                addLog(`[자녀 교육] ${c.name}의 적성이 드러나 교육 방향이 '${EDUCATION_TRACKS[c.eduTrack].label}'(으)로 정해졌습니다.`,'sky');
-            }
-            applyEducationDirection(c);
-        }
-    });
+    yearlyChildFamilies();
 }
 function processDelayed() {
     const due = state.delayed.filter(d => state.year >= d.year);
@@ -3815,6 +4023,8 @@ function checkYearlyEvents() {
     }
     // 중대 사건 팝업이 뜬 해에는 랜덤 이벤트를 겹치지 않는다 (모달 과다 방지)
     if (state.majorNoticeYear === state.year) return;
+    // 1-5) 성인 자녀 혼담: 상속 전에도 혼인하고, 승계 시 배우자·손주가 함께 이어진다
+    if (maybeTriggerChildMarriageEvent()) return;
     // 2) 인물 조우: 마감이 가까운 인물부터 (시간 순서 역전 방지)
     if (eligible.length) {
         const since = state.year - (state.lastCelebYear || 1388);
@@ -3867,7 +4077,7 @@ function checkYearlyEvents() {
             return;
         }
     }
-    // 3) 혼담 (기혼자는 근대 이후 차단, 조선 이전·조선 시대 남성 가주는 측실 제안만)
+    // 3-1) 가주 본인 혼담 (기혼자는 근대 이후 차단, 조선 이전·조선 시대 남성 가주는 측실 제안만)
     if (state.spouse && state.year < 1894 && state.gender === 'male' && state.age >= 25 && state.age <= 55
         && (state.concubines || []).length < 2 && Math.random() < 0.10) {
         state.lastEventYear = state.year;
@@ -3879,7 +4089,7 @@ function checkYearlyEvents() {
         triggerMarriageEvent();
         return;
     }
-    // 3-1) 혼인동맹 의무 / 영지 / 가보 / 후계자 경쟁 / 분가 이벤트 (간격 제한으로 팝업 폭주 방지)
+    // 3-2) 혼인동맹 의무 / 영지 / 가보 / 후계자 경쟁 / 분가 이벤트 (간격 제한으로 팝업 폭주 방지)
     if (state.alliance && state.year - (state.lastAllianceEventYear || 0) >= 9 && Math.random() < 0.35) { state.lastEventYear = state.year; triggerAllianceEvent(); return; }
     if (state.childrenList.filter(c => (c.age || 0) >= 10).length >= 2 && state.year - (state.lastRivalryYear || 0) >= 7 && ((state.heirRivalry || 0) >= 45 || Math.random() < 0.18)) { state.lastEventYear = state.year; triggerRivalryEvent(); return; }
     if (state.relics.length >= 1 && state.year - (state.lastRelicEventYear || 0) >= 16 && Math.random() < 0.22) { state.lastEventYear = state.year; triggerRelicEvent(); return; }
@@ -3995,14 +4205,14 @@ function triggerMarriageEvent(isConcubine) {
     const allianceFaction = isAlliance ? getFactionsForEra(state.year)[Math.floor(Math.random() * 4)].id : null;
     const formAlliance = () => {
         if (!isAlliance) return '';
-        state.alliance = { house: allianceHouse, faction: allianceFaction, year: state.year, bond: 65, basis:'family-member' };
+        state.alliance = { house: allianceHouse, faction: allianceFaction, year: state.year, bond: 65, basis:'head' };
         state.fame += 40;
         if (!state.faction) state.faction = allianceFaction;
         if (!state.relics.includes('명문가 혼서')) state.relics.push('명문가 혼서');
-        addLog(`[혼인동맹] 가문 구성원의 혼인으로 ${allianceHouse}과(와) 사돈 가문이 됐고, 혼인동맹이 성립했습니다. 파벌·명성 이득과 함께 동맹의 의무도 생겼습니다.`, 'amber');
-        return `\n가문 구성원의 혼인으로 ${allianceHouse}과(와) 사돈 가문이 됐고, 혼인동맹이 성립했습니다! (명성 +40, 가보 '명문가 혼서' 획득)`;
+        addLog(`[혼인동맹] 가주가 ${candidate}과(와) 혼인해 ${allianceHouse}과(와) 사돈 가문이 됐고, 혼인동맹이 성립했습니다. 파벌·명성 이득과 함께 동맹의 의무도 생겼습니다.`, 'amber');
+        return `\n가주의 혼인으로 ${allianceHouse}과(와) 사돈 가문이 됐고, 혼인동맹이 성립했습니다! (명성 +40, 가보 '명문가 혼서' 획득)`;
     };
-    showModal(isConcubine ? '측실 제안' : '연애 · 혼담', `${state.year}년`, isConcubine ? `${candidate}을(를) 측실로 들이겠습니까` : `${candidate}과의 혼담`, isConcubine ? `이미 본처 ${state.spouse.name}이(가) 있지만, 이 시대에는 측실을 두는 일이 흔했습니다. ${candidate}(${candidateAge}세) 집안에서 측실로 들여 달라는 청이 들어왔습니다. 측실의 자녀는 서자로 기록되어 승계에서 본처 자녀보다 뒤로 밀립니다.` : `집안에서 ${candidate}(${oppGender === 'male' ? '남' : '여'} · ${candidateAge}세)과의 혼담이 들어왔습니다.${isAlliance ? ` 상대는 ${allianceHouse} 출신으로, 혼인하면 파벌·명성 이득이 크지만 동맹의 의무도 따라옵니다.` : ''}`, [
+    showModal(isConcubine ? '측실 제안' : '연애 · 혼담', `${state.year}년`, isConcubine ? `${candidate}을(를) 측실로 들이겠습니까` : `${candidate}과의 혼담`, isConcubine ? `이미 본처 ${state.spouse.name}이(가) 있지만, 이 시대에는 측실을 두는 일이 흔했습니다. ${candidate}(${candidateAge}세) 집안에서 측실로 들여 달라는 청이 들어왔습니다. 측실의 자녀는 서자로 기록되어 승계에서 본처 자녀보다 뒤로 밀립니다.` : `집안에서 ${candidate}(${oppGender === 'male' ? '남' : '여'} · ${candidateAge}세)과의 혼담이 들어왔습니다.${isAlliance ? ` 상대는 ${allianceHouse} 출신으로, 가주가 혼인하면 사돈 가문이 되어 혼인동맹이 성립하고 동맹의 의무도 따라옵니다.` : ''}`, [
         { text: '성대한 혼례를 올린다 (성공률 85%, 자본 -80)', custom: () => {
             if (state.wealth < 80) return '자본이 부족해 성대한 혼례를 올릴 수 없습니다. (자본 80 필요)';
             state.wealth -= 80;
@@ -4220,8 +4430,15 @@ function applyEffect(e) {
 }
 
 function applySuccession(child, exclusive, prevChildCount = 1) {
+    normalizeChild(child);
+    const successorSpouse = child.spouse ? { ...child.spouse } : null;
+    const successorChildren = (child.children || []).map(c => normalizeChild({ ...c,
+        spouse: c.spouse ? { ...c.spouse } : null,
+        children: (c.children || []).map(g => normalizeChild({ ...g, spouse: g.spouse ? { ...g.spouse } : null, children: [...(g.children || [])] }))
+    }));
     state.gen++;
     state.name = child.name;
+    state.surname = String(child.name || state.surname || '이').charAt(0);
     state.gender = child.gender;
     state.age = Math.max(20, child.age || 20);
     if (child.stats) state.stats = { ...child.stats };
@@ -4278,8 +4495,12 @@ function applySuccession(child, exclusive, prevChildCount = 1) {
     state.heirRivalry = Math.floor((state.heirRivalry || 0) * 0.3);
     state.favoredChild = null;
     if (state.ethos) Object.keys(state.ethos).forEach(k => state.ethos[k] = Math.floor(state.ethos[k] * 0.8)); // 성향은 세대를 거치며 서서히 옅어진다
-    state.spouse = null;
-    state.childrenList = [];
+    state.spouse = successorSpouse ? normalizeSpouseObject({ ...successorSpouse,
+        lastSpouseEventYear: successorSpouse.lastSpouseEventYear || successorSpouse.marriedYear || state.year,
+        bondEvents: successorSpouse.bondEvents || 0 }, state.age) : null;
+    state.childrenList = successorChildren;
+    if (state.spouse) addLog(`[세대 교체] 후계자의 배우자 ${state.spouse.name}이(가) 새 가주와 함께 가문에 들어왔습니다. (함께한 세월 ${Math.max(0, state.year - (state.spouse.marriedYear || state.year))}년)`,'amber');
+    if (state.childrenList.length) addLog(`[세대 교체] 손주 ${state.childrenList.map(c => `${c.name}(${c.age || 0}세)`).join(', ')}이(가) 새 가주의 자녀 목록으로 이어졌습니다.`,'emerald');
     // 자녀는 부모의 인맥(호감도)을 절반만 승계 (50 중립 기준)
     Object.keys(state.relations).forEach(k => {
         state.relations[k] = Math.round(50 + (state.relations[k] - 50) * 0.5);
@@ -4840,7 +5061,7 @@ function renderFamily() {
 
     html += `<div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700 space-y-1.5">
         <div class="text-xs font-bold text-emerald-300">자녀 (${state.childrenList.length}명)</div>
-        ${state.childrenList.length ? state.childrenList.map((c,i)=>`<div class="flex justify-between items-center text-xs gap-2"><span class="flex items-center gap-2">${personPortraitHTML(c, state.year, 'w-10 h-10')}<span>${c.name} (${c.seoja ? '서자 · ' : ''}${c.gender==='male'?'아들':'딸'} · ${c.age||0}세 · ${educationLabel(c.education)})<br><span class="text-stone-400">무예 ${c.stats?c.stats.war:'-'} · 학식 ${c.stats?c.stats.int:'-'} · 처세 ${c.stats?c.stats.pol:'-'} · 인망 ${c.stats?c.stats.cha:'-'} · 교육 방향 ${educationTrackLabel(c)} · 적성 ${getJobNameForEra(c.jobId || state.jobId, state.year)}</span></span></span><button onclick="talkChild(${i})" class="px-2 py-1 rounded bg-emerald-700 text-white text-[10px] shrink-0">교육·대화</button></div>`).join('') : '<div class="text-xs text-stone-400">자녀 없음 — 결혼 후 출산이 이어집니다</div>'}
+        ${state.childrenList.length ? state.childrenList.map((c,i)=>{ normalizeChild(c); return `<div class="flex justify-between items-center text-xs gap-2"><span class="flex items-center gap-2">${personPortraitHTML(c, state.year, 'w-10 h-10')}<span>${c.name} (${c.seoja ? '서자 · ' : ''}${c.gender==='male'?'아들':'딸'} · ${c.age||0}세 · ${educationLabel(c.education)})<br><span class="text-stone-400">무예 ${c.stats?c.stats.war:'-'} · 학식 ${c.stats?c.stats.int:'-'} · 처세 ${c.stats?c.stats.pol:'-'} · 인망 ${c.stats?c.stats.cha:'-'} · 교육 방향 ${educationTrackLabel(c)} · 적성 ${getJobNameForEra(c.jobId || state.jobId, state.year)}</span><br><span class="text-pink-200">${childFamilySummary(c)}</span></span></span><span class="flex flex-col gap-1 shrink-0"><button onclick="talkChild(${i})" class="px-2 py-1 rounded bg-emerald-700 text-white text-[10px]">교육·대화</button>${(c.age||0)>=18 && !c.spouse ? `<button onclick="talkChildMarriage(${i})" class="px-2 py-1 rounded bg-pink-700 text-white text-[10px]">혼담 주선</button>` : ''}</span></div>`; }).join('') : '<div class="text-xs text-stone-400">자녀 없음 — 결혼 후 출산이 이어집니다</div>'}
     </div>`;
 
     const relKeys = Object.keys(state.relations).filter(k => !goryeoCelebExcluded(k));
@@ -4861,7 +5082,7 @@ function renderFamily() {
         <div class="text-xs font-bold text-amber-300">가문 성향 · 가훈</div>
         <div class="text-xs text-stone-300">${state.motto ? `가훈: <b class="text-amber-200">"${ETHOS_INFO[state.motto].motto}"</b> (${ETHOS_INFO[state.motto].label} · ${ETHOS_INFO[state.motto].bonus} · ${ETHOS_INFO[state.motto].penalty})` : '아직 가훈이 정해지지 않았습니다. 선택이 쌓이면 성향이 굳어집니다.'}</div>
         <div class="text-[11px] text-stone-400">${Object.keys(ETHOS_INFO).map(k => `${ETHOS_INFO[k].label} ${(state.ethos||{})[k]||0}`).join(' · ')}</div>
-        <div class="text-xs text-stone-300 pt-1">혼인동맹: ${state.alliance ? `<b class="text-amber-200">${goryeoText(state.alliance.house)}</b> (자녀·가문 구성원의 혼인으로 맺은 사돈 가문 · 결속 ${state.alliance.bond} · ${state.alliance.year}년 성립)` : '없음 — 명문가가 자녀·가문 구성원의 혼사를 청하면 맺을 수 있습니다'}</div>
+        <div class="text-xs text-stone-300 pt-1">혼인동맹: ${state.alliance ? `<b class="text-amber-200">${goryeoText(state.alliance.house)}</b> (${allianceBasisText(state.alliance)} · 결속 ${state.alliance.bond} · ${state.alliance.year}년 성립)` : '없음 — 명문가가 자녀·가문 구성원의 혼사를 청하면 맺을 수 있습니다'}</div>
         <div class="text-xs text-stone-300">후계자 경쟁도: <b class="${(state.heirRivalry||0) >= 45 ? 'text-rose-400' : 'text-emerald-300'}">${state.heirRivalry || 0}</b>${state.favoredChild ? ` · 유력 후계자 ${state.favoredChild}` : ''}${(state.branchFamilies||[]).length ? `<br>분가 세력: ${state.branchFamilies.map(b => `${b.name} 분가(${b.year}년)`).join(', ')}` : ''}</div>
     </div>`;
     html += `<div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700 space-y-1.5">
@@ -4969,7 +5190,7 @@ function talkChild(i) {
         return `${c.name}의 교육 방향이 '${EDUCATION_TRACKS[track].label}'(으)로 정해졌습니다. 적성 직업은 ${getJobNameForEra(c.jobId, state.year)} 쪽으로 기울어집니다.`;
     }});
     showModal('자녀 교육 대화', `${state.year}년`, `${c.name}과의 대화`,
-        `${c.name}(${c.age || 0}세 · 현재 교육 방향: ${educationTrackLabel(c)})이(가) "부모님, 저는 앞으로 어떤 길을 걸어야 할까요?"라고 묻습니다.\n교육 방향을 정하면 매년 그 분야로 성장하고, 후계자 직업도 그 방향으로 정해집니다.`,
+        `${c.name}(${c.age || 0}세 · 현재 교육 방향: ${educationTrackLabel(c)})이(가) "부모님, 저는 앞으로 어떤 길을 걸어야 할까요?"라고 묻습니다.\n${(c.age || 0) >= 18 ? childFamilySummary(c) + '\n' : ''}교육 방향을 정하면 매년 그 분야로 성장하고, 후계자 직업도 그 방향으로 정해집니다.`,
         [ trackChoice('war', '무예'), trackChoice('int', '학식'), trackChoice('pol', '처세'), trackChoice('cha', '인망'),
           { text: `스스로의 뜻을 존중한다 (${statGain ? `자녀 인망 +${statGain}, ` : ''}명성 +${talkCount===0?10:talkCount===1?5:0})`, custom: () => { c.eduTalkCount = talkCount + 1; if(c.stats && statGain) c.stats.cha=Math.min(70,c.stats.cha+statGain); const fameGain = talkCount===0?10:talkCount===1?5:0; state.fame+=fameGain; renderFamily(); return `${c.name}의 자신감이 자랐습니다.${statGain?` (자녀 인망 +${statGain}${fameGain?`, 명성 +${fameGain}`:''})`:''}`; } } ],
         { name: c.name, role: '자녀', gender: c.gender, portraitKey: c.portraitKey, icon: c.gender === 'male' ? '👦' : '👧' });
@@ -5057,7 +5278,7 @@ function switchTab(tab) {
 
 function addLog(text, color = 'stone') {
     text = goryeoText(text);
-    if (/^\[(시작|결혼|혼인동맹|출산|세대 교체|대체역사|가보 획득|가보 도난|가보 기증|승진|입찰 성공|장원 급제|시험 합격|부고|영지 이동|분가 세력|가훈|파벌 가입|시대 전환|업적 달성|상속 분쟁|가보 상속 분쟁|후계자 지목)[^\]]*\]/.test(text)) recordChronicle(text);
+    if (/^\[(시작|결혼|자녀 결혼|혼인동맹|출산|손주 탄생|세대 교체|대체역사|가보 획득|가보 도난|가보 기증|승진|입찰 성공|장원 급제|시험 합격|부고|영지 이동|분가 세력|가훈|파벌 가입|시대 전환|업적 달성|상속 분쟁|가보 상속 분쟁|후계자 지목)[^\]]*\]/.test(text)) recordChronicle(text);
     const box = document.getElementById('log-box');
     const div = document.createElement('div');
     const colorMap = { amber: 'text-amber-300', emerald: 'text-emerald-300', rose: 'text-rose-400', sky: 'text-sky-300', stone: 'text-stone-300' };
@@ -5101,7 +5322,7 @@ function updateUI() {
         dot('dot-upgrade', UPGRADES.some(u => state.year >= u.minYear && state.wealth >= upgradeCost(u)));
         dot('dot-action', ['donate','lobby','spec','match','train','job'].some(id => cooldownLeft(id) === 0));
         dot('dot-politics', (state.rankIdx === 0 && canPromoteToRank(1)) || (typeof promotionRequirementsMet === 'function' && promotionRequirementsMet()));
-        dot('dot-family', (state.childrenList || []).some((c, i) => cooldownLeft('talkChild' + i) === 0));
+        dot('dot-family', (state.childrenList || []).some((c, i) => cooldownLeft('talkChild' + i) === 0 || ((c.age || 0) >= 18 && !c.spouse)));
     } catch(e) {}
     let alignText = '중립';
     if (state.align.antiJapan > state.align.proJapan && state.align.antiJapan >= 2) alignText = isGoryeoRoute() ? '주권수호/개혁' : '항일/독립';
