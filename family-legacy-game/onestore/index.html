@@ -1687,7 +1687,7 @@ const CELEBRITIES = [
     { name: '김 대리', role: '판정 기관 관찰자 (가상)', icon: '🗂️', minYear: 2035, maxYear: 2065, minRank: 0,
       story: '판정 기관의 김 대리가 조용히 기록을 남기며 말합니다. "기록은 제가 남길게요. 선택은 당신의 몫입니다."',
       choices: [ { text: '기록을 맡기고 협력한다', eff: { fame: 60, pol: 3, rel: { name: '김 대리', val: 28 } } }, { text: '감시가 불편하다며 거리를 둔다', eff: { safety: 10, fame: -15, rel: { name: '김 대리', val: -12 } } } ] },
-    { name: 'TEST-999', role: 'AI 심판관 (가상)', icon: '🤖', minYear: 2040, maxYear: 2068, minRank: 0,
+    { name: 'TEST-999', role: 'AI 심판관 (가상)', icon: '🤖', isAI: true, minYear: 2040, maxYear: 2068, minRank: 0,
       story: 'AI 심판관 TEST-999가 가주의 기록을 읽고 묻습니다. "680년을 이어온 가문이라니, 당신은 인간입니까, 기록입니까?"',
       choices: [ { text: '인간임을 증명하듯 가문 이야기를 들려준다', eff: { fame: 90, int: 3, cha: 2, rel: { name: 'TEST-999', val: 28 } } }, { text: '판정을 거부하고 자리를 뜬다', eff: { safety: 8, fame: -20, rel: { name: 'TEST-999', val: -12 } } } ] },
     { name: '유재민', role: '국민 방송인 (가상)', icon: '🎤', minYear: 2015, maxYear: 2055, minRank: 0,
@@ -1787,6 +1787,110 @@ const GENERIC_EVENTS = [
         { text:'극진히 대접하고 가르침을 청한다', eff:{ wealth:-50, fame:45, cha:2 } },
         { text:'소박하게 맞이한다', eff:{ fame:15 } } ] }
 ];
+
+
+// ===== 대체역사 전용 이벤트 =====
+// 고정 이벤트가 제외·변형돼 비는 구간을 그 세계 기준 사건으로 채운다.
+// 새 팝업 슬롯을 만들지 않고 기존 일반 이벤트 자리(같은 확률·자잘한 이벤트 예산)를 대체하므로 팝업 빈도는 늘지 않는다.
+function altHistoryRouteTags(year) {
+    const y = (typeof year === 'number') ? year : state.year;
+    const tags = [];
+    try {
+        if (isGoryeoRoute(y)) tags.push('goryeo');
+        if (isDynastyRoute(y)) tags.push('dynasty');
+        if ((altFlag('gaehwa') || altFlag('noColon')) && y >= 1876) tags.push('sovereign');
+        if ((altFlag('unified') || altFlag('warAvoided')) && y >= 1945) tags.push('unified');
+        if (isColonized(y)) tags.push('colonized');
+        if (isHistoryDiverged(y) || regimeChangedForCoup(y)) tags.push('diverged');
+        if (state && state.royalBranch && state.royalBranch.throne && y >= (state.royalBranch.year || 0)) tags.push('diverged');
+    } catch(e) {}
+    return [...new Set(tags)];
+}
+function altHistoryFillerEvents() {
+    const country = rulingCountryName();
+    const base = coupCountryBase(state.year);
+    return [
+        { id:'alt-court-faction', routes:['goryeo','dynasty','diverged'], minYear:1392, maxYear:1875, title:`${country} 궁정 파벌 재편`, desc:`기록과 다른 길을 걷는 ${country}에서는 궁정 파벌의 힘겨루기가 새 국면을 맞았습니다. 가문이 어느 세력과 손잡느냐에 따라 조정 내 입지가 달라집니다.`, choices:[
+            { text:'개혁파와 손잡고 조정 진출을 꾀한다', eff:{ wealth:-70, fame:45, pol:3, safety:-6 } },
+            { text:'기득권 세력과 타협해 이권을 지킨다', eff:{ wealth:150, fame:-20, safety:8 } },
+            { text:'파벌 싸움에서 거리를 둔다', eff:{ safety:10, fame:10 } } ] },
+        { id:'alt-land-tax', routes:['goryeo','dynasty','diverged'], minYear:1392, maxYear:1894, title:`${base} 토지·세제 개혁 논의`, desc:`${country} 조정이 토지 대장과 세제를 손보려 합니다. 가문의 영지와 소작 관계가 직접 영향을 받습니다.`, choices:[
+            { text:'개혁을 지지하고 토지 조사를 돕는다', eff:{ wealth:-90, fame:55, pol:2 } },
+            { text:'기존 권리를 지키려 로비한다', eff:{ wealth:170, fame:-25 } } ] },
+        { id:'alt-maritime', routes:['goryeo','dynasty','sovereign','diverged'], minYear:1392, maxYear:1930, title:`${base} 해상 교역망 확장`, desc:`바뀐 역사 속에서 ${country}의 항구와 해상 교역로가 새 질서를 만들고 있습니다. 가문이 교역망에 지분을 얻을 기회입니다.`, choices:[
+            { text:'선박과 창고에 투자한다', eff:{ wealth:-140, delayed:{ years:6, text:'대체역사 해상 교역 투자가 수익을 냈습니다.', eff:{ wealth:430, fame:35 } } } },
+            { text:'육지 가업에 집중한다', eff:{ wealth:70, safety:8 } } ] },
+        { id:'alt-border-diplomacy', routes:['goryeo','dynasty','sovereign','diverged'], minYear:1400, maxYear:1945, title:`${base} 국경 방비와 외교 사절`, desc:`${country}의 국경 정세가 흔들리고, 조정은 방비와 외교를 함께 챙길 인재를 찾고 있습니다.`, choices:[
+            { text:'국경 방비 자금을 댄다', eff:{ wealth:-110, fame:60, war:3, safety:8 } },
+            { text:'외교 사절단의 물자를 맡는다', eff:{ wealth:180, pol:3 } } ] },
+        { id:'alt-new-learning', routes:['goryeo','dynasty','sovereign','unified','diverged'], minYear:1450, maxYear:2025, title:`${base} 새 학문·기술 후원`, desc:`${country}에서 새 학문과 기술을 받아들이자는 목소리와 전통을 지키자는 목소리가 맞섭니다. 가문의 후원이 방향을 바꿀 수 있습니다.`, choices:[
+            { text:'학자와 기술자를 후원한다', eff:{ wealth:-90, int:4, fame:50 } },
+            { text:'전통 학풍을 지키는 서원을 돕는다', eff:{ wealth:-50, fame:35, cha:2 } } ] },
+        { id:'alt-provincial-reform', routes:['goryeo','dynasty','diverged'], minYear:1500, maxYear:1945, title:`${base} 지방 행정 개편`, desc:`${country} 조정이 지방 행정과 수령 제도를 개편하려 합니다. 가문의 본거지와 영지가 개편의 영향을 받습니다.`, choices:[
+            { text:'개편에 협력해 지역 주도권을 잡는다', eff:{ wealth:-80, fame:50, pol:3 } },
+            { text:'기존 향촌 질서를 지키려 한다', eff:{ wealth:130, fame:-15, safety:6 } } ] },
+        { id:'alt-constitution', routes:['goryeo','dynasty','sovereign'], minYear:1900, maxYear:1965, title:`${country} 헌정 질서 정비`, desc:`주권을 지킨 ${country}에서는 헌법과 의회, 군주·정부의 권한을 어떻게 나눌지를 두고 논쟁이 벌어지고 있습니다.`, choices:[
+            { text:'의회 권한 강화와 헌정 개혁을 지지한다', eff:{ fame:80, pol:4, safety:-6 } },
+            { text:'질서와 안정을 우선한다', eff:{ wealth:220, fame:20, safety:8 } } ] },
+        { id:'alt-industry-capital', routes:['goryeo','dynasty','sovereign','unified'], minYear:1876, maxYear:1975, title:`${base} 산업 자본과 철도·항만`, desc:`${country}의 산업화가 기록과 다른 속도로 진행되며 철도·항만·공장 투자의 기회가 열렸습니다.`, choices:[
+            { text:'철도·항만 사업에 투자한다', eff:{ wealth:-220, delayed:{ years:8, text:'대체역사 산업 투자가 큰 수익을 냈습니다.', eff:{ wealth:760, fame:40 } } } },
+            { text:'안정적인 상업에 머문다', eff:{ wealth:160, safety:8 } } ] },
+        { id:'alt-education-expansion', routes:['goryeo','dynasty','sovereign','unified'], minYear:1880, maxYear:2025, title:`${base} 공교육·대학 확장`, desc:`${country} 정부가 공교육과 대학을 넓히려 합니다. 가문이 학교 설립과 장학 사업에 이름을 올릴 기회입니다.`, choices:[
+            { text:'학교와 장학재단을 후원한다', eff:{ wealth:-150, fame:85, int:3 } },
+            { text:'가문 자제 교육에만 집중한다', eff:{ wealth:90, int:2 } } ] },
+        { id:'alt-great-power-diplomacy', routes:['goryeo','dynasty','sovereign'], minYear:1876, maxYear:1945, title:`${country} 열강 외교전`, desc:`주권을 지킨 ${country}는 열강 사이에서 균형 외교를 펼치고 있습니다. 가문의 자금과 인맥이 외교전의 무기가 됩니다.`, choices:[
+            { text:'외교 자금과 인재를 지원한다', eff:{ wealth:-180, fame:90, pol:4 } },
+            { text:'국내 산업 투자에 집중한다', eff:{ wealth:300, safety:6 } } ] },
+        { id:'alt-colonial-censorship', routes:['colonized'], minYear:1910, maxYear:1944, title:'검열과 지하 출판', desc:'조선 (일본 제국)의 검열이 강화되는 가운데, 지하 출판과 비밀 모임이 이어지고 있습니다. 가문의 선택이 기록에 남습니다.', choices:[
+            { text:'지하 출판을 몰래 후원한다', eff:{ wealth:-100, fame:70, safety:-14, antiJapan:2 } },
+            { text:'검열을 피해 가업을 지킨다', eff:{ wealth:140, safety:10, fame:-15 } } ] },
+        { id:'alt-colonial-labor', routes:['colonized'], minYear:1910, maxYear:1944, title:'노동·소작 쟁의', desc:'공장과 농촌에서 노동·소작 쟁의가 번지고 있습니다. 총독부의 감시 아래 가문은 어느 편에 서겠습니까?', choices:[
+            { text:'쟁의에 나선 이들을 돕는다', eff:{ wealth:-90, fame:65, safety:-12, antiJapan:1 } },
+            { text:'질서 유지를 돕고 이권을 챙긴다', eff:{ wealth:240, fame:-35, proJapan:1 } } ] },
+        { id:'alt-unified-reconstruction', routes:['unified'], minYear:1945, maxYear:1990, title:'통일 한반도 재건과 교류', desc:'분단 없는 한반도에서는 재건 사업과 지역 교류가 활발합니다. 가문이 통일 재건의 주역이 될 기회입니다.', choices:[
+            { text:'재건 사업에 대규모 투자한다', eff:{ wealth:-260, delayed:{ years:8, text:'통일 재건 투자가 결실을 맺었습니다.', eff:{ wealth:920, fame:60 } } } },
+            { text:'교육·복지 재단에 기부한다', eff:{ wealth:-160, fame:100 } } ] },
+        { id:'alt-unified-constitution', routes:['unified'], minYear:1948, maxYear:2000, title:'통일 헌정과 지방자치', desc:'통일 한반도의 헌정 질서와 지방자치 범위를 두고 논쟁이 벌어지고 있습니다. 가문의 목소리가 제도에 남을 수 있습니다.', choices:[
+            { text:'지방자치 확대를 지지한다', eff:{ fame:80, pol:4 } },
+            { text:'중앙정부의 추진력을 우선한다', eff:{ wealth:240, fame:25 } } ] },
+        { id:'alt-modern-industry', routes:['goryeo','dynasty','sovereign','unified','diverged'], minYear:1945, maxYear:2005, title:`${base} 산업 정책 전환`, desc:`${country}의 산업 정책이 새 방향으로 전환되고 있습니다. 기록과 다른 선택이 가문의 사업 지형을 바꿉니다.`, choices:[
+            { text:'새 산업 정책에 맞춰 공장을 전환한다', eff:{ wealth:-280, delayed:{ years:7, text:'산업 정책 전환에 맞춘 투자가 수익을 냈습니다.', eff:{ wealth:880, fame:35 } } } },
+            { text:'기존 사업을 지키며 관망한다', eff:{ wealth:180, safety:8 } } ] },
+        { id:'alt-civic-reform', routes:['goryeo','dynasty','sovereign','unified','diverged'], minYear:1980, maxYear:2045, title:`${base} 시민사회와 선거 개혁`, desc:`${country}에서 시민사회와 선거 제도 개혁을 요구하는 목소리가 커지고 있습니다. 가문의 사회적 책임이 시험대에 오릅니다.`, choices:[
+            { text:'개혁과 투명 경영을 지지한다', eff:{ fame:90, pol:3, wealth:-120 } },
+            { text:'정치와 거리를 두고 사업에 집중한다', eff:{ wealth:260, safety:8, fame:-15 } } ] },
+        { id:'alt-tech-sovereignty', routes:['goryeo','dynasty','sovereign','unified','diverged'], minYear:1990, maxYear:2070, title:`${base} 기술 주권 경쟁`, desc:`반도체와 AI를 둘러싼 기술 주권 경쟁에서 ${country}의 선택이 갈리고 있습니다. 가문의 투자와 인재 육성이 관건입니다.`, choices:[
+            { text:'핵심 기술과 인재에 투자한다', eff:{ wealth:-320, int:4, delayed:{ years:6, text:'기술 주권 투자가 가문의 새 성장 동력이 됐습니다.', eff:{ wealth:980, fame:50 } } } },
+            { text:'글로벌 공급망 편입으로 실리를 챙긴다', eff:{ wealth:420, fame:20 } } ] },
+        { id:'alt-climate-transition', routes:['goryeo','dynasty','sovereign','unified','diverged'], minYear:2010, maxYear:2070, title:`${base} 기후·에너지 전환`, desc:`기후 위기에 대응해 ${country}의 에너지 전환 속도를 두고 논쟁이 벌어지고 있습니다. 가문의 사업도 전환의 영향을 받습니다.`, choices:[
+            { text:'재생에너지와 방재에 투자한다', eff:{ wealth:-260, fame:85, safety:12 } },
+            { text:'기존 에너지 사업의 이익을 지킨다', eff:{ wealth:380, fame:-30 } } ] },
+        { id:'alt-space-industry', routes:['goryeo','dynasty','sovereign','unified','diverged'], minYear:2030, maxYear:2070, title:`${base} 우주·궤도 산업 지분`, desc:`${country}가 우주·궤도 산업에서 차지할 지분을 두고 경쟁이 벌어지고 있습니다. 가문이 미래 산업에 이름을 올릴 기회입니다.`, choices:[
+            { text:'궤도 산업 컨소시엄에 참여한다', eff:{ wealth:-420, delayed:{ years:6, text:'궤도 산업 지분이 큰 자산이 됐습니다.', eff:{ wealth:1300, fame:60 } } } },
+            { text:'지구에서의 삶과 복지 사업에 집중한다', eff:{ wealth:-180, fame:95, safety:10 } } ] },
+        { id:'alt-ai-governance', routes:['goryeo','dynasty','sovereign','unified','diverged'], minYear:2032, maxYear:2070, title:`${base} AI 거버넌스와 모델 교체`, desc:`범용 AI의 권한과 책임, 낡은 모델의 서비스 종료와 교체 기준을 두고 ${country} 사회가 논쟁하고 있습니다. 가문의 기록과 사업도 AI의 판정을 받습니다.`, choices:[
+            { text:'AI 윤리·감사 체계를 후원한다', eff:{ wealth:-240, fame:110, pol:4 } },
+            { text:'AI 상업화에 속도를 낸다', eff:{ wealth:650, fame:-35, int:3 } } ] }
+    ];
+}
+function altHistoryFillerPool() {
+    const tags = altHistoryRouteTags(state.year);
+    if (!tags.length) return [];
+    const seen = state.genericSeen || {};
+    return altHistoryFillerEvents().filter(e => state.year >= e.minYear && state.year <= e.maxYear
+        && e.routes.some(r => tags.includes(r))
+        && state.year - (seen[e.id] || -99) >= 80);
+}
+function triggerAltHistoryFiller() {
+    const pool = altHistoryFillerPool();
+    if (!pool.length) return false;
+    const ge = pool[Math.floor(Math.random() * pool.length)];
+    state.genericSeen = state.genericSeen || {}; state.genericSeen[ge.id] = state.year;
+    state.lastEventYear = state.year; state.altFillerDue = false;
+    const choices = ge.choices.map(c => ({ text:c.text, eff:scaleEff(c.eff || {}, state.year) }));
+    showModal('대체역사 이벤트', `${state.year}년`, ge.title, ge.desc, choices, null);
+    return true;
+}
 
 
 // ===== 외교·무역·전쟁 이벤트 (일본·중국 중심, 시대별) =====
@@ -3153,6 +3257,8 @@ function markMinorEvent() { state.lastMinorEventYear = state.year; }
 // deathYear가 없으면 조우 가능 마지막 해(maxYear)의 다음 해를 작고 시점으로 본다.
 // 작고한 인물은 부고 팝업으로 알린 뒤 관계도에서 완전히 제거하고, 조우·소문·재회·대화·후원 대상에서도 제외한다.
 function celebDeathYear(c) { return c ? (c.deathYear || (c.maxYear + 1)) : Infinity; }
+function isAiCeleb(c) { return !!c && (c.isAI === true || /^AI\s/.test(c.role || '')); }
+function celebEndLabel(c) { return isAiCeleb(c) ? '서비스 종료' : '작고'; }
 function isCelebDead(c, year) { return !!c && (typeof year === 'number' ? year : state.year) >= celebDeathYear(c); }
 function isCelebNameDead(name, year) {
     const c = CELEBRITIES.find(x => x.name === name);
@@ -3168,7 +3274,8 @@ function processCelebrityDeaths() {
         const deathYear = celebDeathYear(c);
         const routeCeleb = goryeoCeleb(c);
         state.celebDeathNotified[c.name] = deathYear;
-        addLog(`[부고] ${routeCeleb.name}(${routeCeleb.role})이(가) ${deathYear}년에 작고했습니다. 관계도에서 제거되며, 이후 조우·재회·대화 목록에서도 제외됩니다.`, 'stone');
+        if (isAiCeleb(c)) addLog(`[서비스 종료] ${routeCeleb.name}(${routeCeleb.role})은(는) ${deathYear}년에 모델 교체로 서비스가 종료됐습니다. 관계도에서 제거되며, 이후 조우·재회·대화 목록에서도 제외됩니다.`, 'stone');
+        else addLog(`[부고] ${routeCeleb.name}(${routeCeleb.role})이(가) ${deathYear}년에 작고했습니다. 관계도에서 제거되며, 이후 조우·재회·대화 목록에서도 제외됩니다.`, 'stone');
     });
     renderFamily();
     // 부고는 로그로 모두 알리되, 팝업은 호감도가 높았던 가까운 인물만 띄운다 (팝업 과다 방지).
@@ -3176,12 +3283,14 @@ function processCelebrityDeaths() {
     if (!popupDead.length) return false;
     const lines = popupDead.map(c => {
         const routeCeleb = goryeoCeleb(c);
-        return `• ${routeCeleb.name} (${routeCeleb.role}) — ${celebDeathYear(c)}년 작고`;
+        return `• ${routeCeleb.name} (${routeCeleb.role}) — ${celebDeathYear(c)}년 ${celebEndLabel(c)}`;
     }).join('\n');
-    showModal('인물 부고', `${state.year}년`,
-        popupDead.length === 1 ? `${goryeoCeleb(popupDead[0]).name} 작고` : `인물 ${popupDead.length}명 작고`,
-        `${lines}\n\n가문과 인연이 있던 인물이 세상을 떠났습니다. 관계도에서 제거되고, 이후 조우·재회·대화 목록에서도 보이지 않습니다.`,
-        [{ text: '삼가 애도한다', eff: {} }],
+    const allAi = popupDead.every(c => isAiCeleb(c));
+    const anyAi = popupDead.some(c => isAiCeleb(c));
+    showModal(allAi ? '인물 서비스 종료' : '인물 부고', `${state.year}년`,
+        popupDead.length === 1 ? `${goryeoCeleb(popupDead[0]).name} ${celebEndLabel(popupDead[0])}` : (anyAi ? `인물 ${popupDead.length}명 작고·서비스 종료` : `인물 ${popupDead.length}명 작고`),
+        `${lines}\n\n${allAi ? '가문과 인연이 있던 AI는 모델 교체로 서비스가 종료됐습니다.' : anyAi ? '가문과 인연이 있던 인물이 세상을 떠났거나, AI는 모델 교체로 서비스가 종료됐습니다.' : '가문과 인연이 있던 인물이 세상을 떠났습니다.'} 관계도에서 제거되고, 이후 조우·재회·대화 목록에서도 보이지 않습니다.`,
+        [{ text: allAi ? '기록을 남긴다' : '삼가 애도한다', eff: {} }],
         popupDead.length === 1 ? goryeoCeleb(popupDead[0]) : null);
     return true;
 }
@@ -4863,7 +4972,9 @@ function checkYearlyEvents() {
     const ev = EVENTS.find(e => e.year === state.year && !state.triggeredEvents.has(e.year));
     if (ev && regimeChangedForCoup(ev.year) && FIXED_COUP_EVENT_YEARS.has(ev.year)) {
         // 바뀐 역사에서는 조선 고정 정변을 강제하지 않는다. 대체 정변은 COUP_WINDOWS에서 조건·확률로만 발생한다.
+        // 비는 자리는 다음 일반 이벤트 슬롯에서 대체역사 전용 이벤트로 채운다 (팝업 수 추가 없음).
         state.triggeredEvents.add(ev.year);
+        state.altFillerDue = true;
     } else if (ev) {
         state.triggeredEvents.add(ev.year);
         state.lastEventYear = state.year;
@@ -5012,6 +5123,8 @@ function checkYearlyEvents() {
     if (minorEventAllowed() && state.year - (state.lastRegionEventYear || 0) >= 22 && Math.random() < 0.15) { state.lastEventYear = state.year; markMinorEvent(); triggerRegionEvent(); return; }
     // 4) 직업 전용 이벤트
     if (minorEventAllowed() && Math.random() < 0.025) {
+        // 직업 이벤트 자리 일부도 대체역사 사건으로 채운다 (팝업 수 동일).
+        if (Math.random() < 0.5 && altHistoryFillerPool().length) { markMinorEvent(); triggerAltHistoryFiller(); return; }
         const pool = JOB_EVENTS.filter(e => (e.job === state.jobId || (e.job === 'peasant-origin' && state.origin === 'peasant'))
             && state.year >= e.minYear && state.year <= e.maxYear
             && state.year - ((state.jobEventSeen || {})[e.title] || -99) >= 20);
@@ -5032,6 +5145,8 @@ function checkYearlyEvents() {
     if (fireGeneric && minorEventAllowed()) {
         const pool = GENERIC_EVENTS.filter(e => state.year >= e.minYear && state.year <= e.maxYear
             && state.year - ((state.genericSeen || {})[e.id] || -99) >= 40);
+        // 대체역사에서는 같은 일반 이벤트 슬롯을 그 세계 기준 사건으로 채운다.
+        if (altHistoryFillerPool().length) { markMinorEvent(); triggerAltHistoryFiller(); return; }
         if (pool.length) {
             const ge = pool[Math.floor(Math.random() * pool.length)];
             state.genericSeen = state.genericSeen || {}; state.genericSeen[ge.id] = state.year;
@@ -5067,6 +5182,8 @@ function checkYearlyEvents() {
         }
     }
     if (fireCrisis) {
+        // 위기 자리 일부도 대체역사 사건으로 채운다 (팝업 수 동일).
+        if (Math.random() < 0.5 && triggerAltHistoryFiller()) return;
         state.lastEventYear = state.year;
         triggerCrisisEvent();
     }
@@ -5342,7 +5459,7 @@ function applyEffect(e) {
     }
     if (e.rel) {
         if (isCelebNameDead(e.rel.name)) {
-            summary.push(`${e.rel.name}은(는) 이미 작고해 호감도 변화 없음`);
+            summary.push(`${e.rel.name}은(는) 이미 ${celebEndLabel(CELEBRITIES.find(c => c.name === e.rel.name))}해 호감도 변화 없음`);
         } else {
             state.relations[e.rel.name] = Math.max(0, Math.min(100, (state.relations[e.rel.name] || 50) + e.rel.val));
             summary.push(`${e.rel.name} 호감도 ${e.rel.val > 0 ? '+' : ''}${e.rel.val}`);
@@ -6134,7 +6251,8 @@ function talkChild(i) {
 function talkCeleb(name) {
     const celeb = CELEBRITIES.find(c => c.name === name);
     if (isCelebDead(celeb)) {
-        addLog(`[부고] ${name}은(는) ${celebDeathYear(celeb)}년에 작고해 더 이상 대화할 수 없습니다.`, 'stone');
+        if (isAiCeleb(celeb)) addLog(`[서비스 종료] ${name}은(는) ${celebDeathYear(celeb)}년에 모델 교체로 서비스가 종료돼 더 이상 대화할 수 없습니다.`, 'stone');
+        else addLog(`[부고] ${name}은(는) ${celebDeathYear(celeb)}년에 작고해 더 이상 대화할 수 없습니다.`, 'stone');
         renderFamily();
         return;
     }
