@@ -145,6 +145,21 @@ Check your Browserslist config to be sure that your targets are set up correctly
             #start-screen h1 span { font-size: 1.2rem; }
         }
     </style>
+<style id="pc-layout">/* PC wide layout: mobile (<1024px) unchanged */
+@media (min-width:1024px){button{cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid #f59e0b;outline-offset:2px}
+body{padding:24px!important;font-size:16px}
+#start-screen{max-width:1020px!important;padding:40px!important;margin-top:24px!important}
+#job-list{grid-template-columns:repeat(4,1fr)!important;gap:12px!important}
+#game-screen{max-width:1440px!important}
+#game-screen .lg\:grid-cols-3{grid-template-columns:minmax(0,1fr) 420px!important}
+#panel-action{grid-template-columns:repeat(3,1fr)!important}
+#panel-upgrade .grid-cols-2,#panel-politics .grid-cols-2,#panel-family .grid-cols-2{grid-template-columns:repeat(3,1fr)!important}
+#log-box{font-size:13px!important;line-height:1.6;min-height:420px}
+#event-modal>div,#ending-modal>div{max-width:760px!important;padding:34px!important}
+#tab-bar button{padding-top:12px;padding-bottom:12px;font-size:14px}
+.res-card{padding:16px!important}
+}
+</style>
 </head>
 <body class="p-2 md:p-4">
 
