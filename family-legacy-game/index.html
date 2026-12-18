@@ -1838,6 +1838,28 @@ function childrenBenefitInfo() {
         allianceChanceBonus: Math.min(0.25, kids.length * 0.03) // 자녀가 많을수록 명문가 혼담 기회 증가
     };
 }
+// ===== 자본 소비처 (3개만): 본거지 확장 · 대규모 구휼/기부 · 후손 특별 교육 =====
+// 후반에 자본이 놀지 않도록 비용은 시대 기본가와 보유 자본 비율 중 큰 쪽을 쓴다.
+function estateLevel() { return Math.max(0, Math.min(5, Math.floor(state.estateLevel || 0))); }
+function estateName() {
+    return state.year < 1876 ? '가문 저택·서고 확장'
+        : state.year < 1945 ? '가문 저택·학교 설립'
+        : state.year < 2026 ? '가문 본부·장학재단 확장'
+        : '가문 연구소·궤도 거점 확장';
+}
+function wealthSinkCost(base, rate) { return Math.floor(Math.max(eraCost(base), state.wealth * rate)); }
+function estateCost() { const lv = estateLevel(); return wealthSinkCost(400 * Math.pow(lv + 1, 1.6), 0.12 + lv * 0.03); }
+function reliefName() { return state.year < 1945 ? '대규모 구휼' : state.year < 2026 ? '대규모 기부·복지재단' : '지구 복지·해상도시 기부'; }
+function reliefCost() { return wealthSinkCost(200, 0.08); }
+function reliefFameGain(cost) {
+    const raw = 18 * Math.sqrt(cost / Math.max(1, eraCost(100)));
+    const diminish = Math.max(0.35, 1 - state.fame / 6000);
+    return Math.max(5, Math.min(180, Math.round(raw * diminish)));
+}
+function heirEduName() { return state.year < 1894 ? '후손 명문 교육·혼수 준비' : state.year < 2026 ? '후손 엘리트 교육·유학' : '후손 우주·AI 아카데미 교육'; }
+function heirEduCost() { return wealthSinkCost(250, 0.06); }
+function heirEduTargets() { return (state.childrenList || []).filter(c => (c.age || 0) < 30); }
+
 // names: 진화 5단계별 행동 이름. run(cost) -> 로그 문구. 비용은 eraCost(costBase)로 시대 스케일.
 const JOB_ACTIONS = {
     merchant: [
@@ -2102,7 +2124,7 @@ function familyPower() {
         + Math.min(12, state.fame / 40) + Math.min(15, statSum / 11)
         + state.rankIdx * 1.2 + Math.min(6, allies * 1.5)
         + Math.min(6, (state.relics ? state.relics.length : 0) * 1.5) + (state.faction ? 1 : 0)
-        + childrenBenefitInfo().powerBonus; // 성인 자녀가 많을수록 가문 역량이 커진다 (최대 +4)
+        + childrenBenefitInfo().powerBonus + estateLevel() * 1.2; // 성인 자녀(최대 +4) + 본거지 확장(최대 +6)
 }
 const ALT_BRANCHES = {
     1392: { flag:'goryeo', threshold:16, choice:'고려를 지키는 개혁 세력을 결집해 역성혁명을 저지한다',
@@ -2893,7 +2915,7 @@ const state = {
     opposition: 0, exileUntilYear: 0, hiddenUntilYear: 0, revolutionAttempts: {}, revolutionSuccess: 0, treasonCount: 0,
     royal: null, royalBranch: null, rulingDynasty: null, royalAttemptGen: 0, lastOppositionEventYear: 0, lastRegimeRewardYear: 0, lastRevolutionYear: 0,
     foundingMerit: null, regimeTrust: 50, coupWindows: {}, coupRolls: {}, lastCoupYear: 0, coupCount: 0,
-    majorEventPopups: {}, majorNoticeYear: 0, lastMinorEventYear: 0
+    majorEventPopups: {}, majorNoticeYear: 0, lastMinorEventYear: 0, estateLevel: 0
 };
 const modalQueue = [];
 // 중대 사건(정권·체제 전환, 시대 전환 등)은 로그로만 지나가지 않고 확인 팝업으로 알린다.
@@ -3336,7 +3358,7 @@ function loadGame(fromStart) {
             chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
             branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
             examCooldownUntilYear:0, examFails:0, promoFails:0, recommendDeclinedUntilYear:0, merit:0, ended:false, pendingYearEvent:0,
-            opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 };
+            opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 };
         Object.assign(state, defaults, data);
         // 구버전(6단계 직급) 세이브를 12단계 사다리로 환산
         if ((data.version || 1) < 3 && typeof data.rankIdx === 'number') {
@@ -3397,6 +3419,7 @@ function loadGame(fromStart) {
         if (!state.coupRolls || typeof state.coupRolls !== 'object') state.coupRolls = {};
         state.lastCoupYear = Math.max(0, Math.floor(num(state.lastCoupYear, 0)));
         state.coupCount = Math.max(0, Math.floor(num(state.coupCount, 0)));
+        state.estateLevel = Math.max(0, Math.min(5, Math.floor(num(state.estateLevel, 0))));
         let femaleRankClamped = false;
         const loadAcc = femaleOfficeAccess(state.year, state.gender, state.jobId);
         if (loadAcc.restricted && state.rankIdx > loadAcc.maxRank) { state.rankIdx = loadAcc.maxRank; femaleRankClamped = true; }
@@ -3494,7 +3517,7 @@ function startGame() {
         chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
         branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
         examCooldownUntilYear:0, examFails:0, promoFails:0, ended:false, pendingYearEvent:0,
-        opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 });
+        opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 });
     const rawName = document.getElementById('player-name-input').value.trim();
     state.name = rawName || '이도현';
     state.surname = state.name[0];
@@ -3559,6 +3582,7 @@ function getMonthlyIncome(extraIdx = -1) {
     net += relicBonus('income'); // 가보 효과
     if (state.alliance && (state.alliance.bond || 0) >= 40) net += femaleHouseholdBonus().allianceIncome; // 혼인동맹 후원 (여성 제한 시대에는 안살림·혼사 인맥 보너스)
     if ((state.branchFamilies || []).length) net += Math.min(6, state.branchFamilies.length * 2); // 분가 협력
+    net *= 1 + estateLevel() * 0.04; // 본거지 확장: 월 순수익 +4%/레벨 (최대 +20%)
     return Math.max(0, Math.floor(net));
 }
 
@@ -3710,7 +3734,7 @@ function tick() {
         if (state.fame > 1500) state.fame -= Math.floor((state.fame - 1500) * 0.015);
         if (state.faction === 'indep') state.safety = Math.min(100, state.safety + 2);
         state.fame += relicBonus('fame'); // 가보 명성 효과
-        state.fame += childrenBenefitInfo().fameYearly; // 성인 자녀의 사회적 활동으로 매년 명성 (최대 +12)
+        state.fame += childrenBenefitInfo().fameYearly + estateLevel() * 2; // 성인 자녀(최대 +12) + 본거지 명성(최대 +10)
         state.safety = Math.min(100, state.safety + relicBonus('safety')); // 가보 안전 효과
         if (state.childrenList.filter(c => (c.age || 0) >= 10).length >= 2) state.heirRivalry = Math.min(100, (state.heirRivalry || 0) + 3);
         else state.heirRivalry = Math.max(0, (state.heirRivalry || 0) - 2);
@@ -5168,7 +5192,9 @@ function cooldownLeft(id) { return Math.max(0, (state.cooldowns[id] || 0) - stat
 function renderActions() {
     const p = document.getElementById('panel-action'); const keepScroll = p.scrollTop;
     const acts = [
-        { id:'donate', cd:24, title:'기부 · 장학 사업', desc:()=>`자본 -${eraCost(100)} · 명성 +${Math.max(3, 25 - Math.floor(state.fame/200))} (명성이 높을수록 체감 감소)`, fn:()=>{ const c=eraCost(100); if(state.wealth<c){addLog('[기부] 자본이 부족합니다.','rose');return false;} if(state.wealth>=c){state.wealth-=c;const g=Math.max(3, 25 - Math.floor(state.fame/200));state.fame+=g;addLog(`[기부] 장학 사업으로 명성이 올랐습니다. (+${g})`,'sky');} } },
+        { id:'estate', cd:6, title:'', desc:()=> estateLevel() >= 5 ? `${estateName()} Lv.5 (최대) · 월 순수익 +20% · 가문 역량 +6 · 명성 연 +10` : `자본 -${estateCost().toLocaleString()} (보유 자본의 ${12 + estateLevel() * 3}% 이상) · 월 순수익 +4% · 가문 역량 +1.2 · 명성 연 +2 (최대 Lv.5)`, fn:()=>{ const lv=estateLevel(); if(lv>=5){addLog('[본거지] 이미 최대 규모입니다.','stone');return false;} const c=estateCost(); if(state.wealth<c){addLog(`[본거지] 자본이 부족합니다. (${c.toLocaleString()} 필요)`,'rose');return false;} state.wealth-=c; state.estateLevel=lv+1; addLog(`[본거지 확장] ${estateName()} Lv.${lv+1} 완성 (자본 -${c.toLocaleString()} · 월 순수익 +${(lv+1)*4}% · 가문 역량 +${((lv+1)*1.2).toFixed(1)})`,'amber'); } },
+        { id:'donate', cd:24, title:'', desc:()=>`자본 -${reliefCost().toLocaleString()} (보유 자본의 8% 이상) · 명성 +${reliefFameGain(reliefCost())} · 안전 +5 · 공적 +1`, fn:()=>{ const c=reliefCost(); if(state.wealth<c){addLog('[구휼·기부] 자본이 부족합니다.','rose');return false;} const g=reliefFameGain(c); state.wealth-=c; state.fame+=g; state.safety=Math.min(100,state.safety+5); if(typeof addMerit==='function') addMerit(1,true); addLog(`[${reliefName()}] 자본 -${c.toLocaleString()} · 명성 +${g} · 안전 +5%`,'sky'); } },
+        { id:'heirEdu', cd:36, title:'', desc:()=> heirEduTargets().length ? `자본 -${heirEduCost().toLocaleString()} (보유 자본의 6% 이상) · 30세 미만 자녀 ${heirEduTargets().length}명 교육 +2 · 학식·인망 +1 · 후계자 경쟁도 -10` : '30세 미만 자녀가 있어야 할 수 있습니다', fn:()=>{ const targets=heirEduTargets(); if(!targets.length){addLog('[후손 교육] 30세 미만 자녀가 없습니다.','rose');return false;} const c=heirEduCost(); if(state.wealth<c){addLog(`[후손 교육] 자본이 부족합니다. (${c.toLocaleString()} 필요)`,'rose');return false;} state.wealth-=c; targets.forEach(k=>{ k.education=(k.education||0)+2; if(k.stats){ k.stats.int=Math.min(70,(k.stats.int||10)+1); k.stats.cha=Math.min(70,(k.stats.cha||10)+1); } }); state.heirRivalry=Math.max(0,(state.heirRivalry||0)-10); addLog(`[${heirEduName()}] 자녀 ${targets.length}명에게 자본 -${c.toLocaleString()}을 썼습니다. (교육 +2 · 학식·인망 +1 · 경쟁도 -10)`,'emerald'); } },
         { id:'lobby', cd:6, title:'정계 로비', desc:()=>`자본 -${eraCost(150)} · 안전도 +20 · 처세 +1`, fn:()=>{ const c=eraCost(150); if(state.wealth<c){addLog('[로비] 자본이 부족합니다.','rose');return false;} if(state.wealth>=c){state.wealth-=c;state.safety=Math.min(100,state.safety+20);state.stats.pol=Math.min(70,state.stats.pol+1);addLog('[로비] 관가에 손을 써 안전도를 확보했습니다.','amber');} } },
         { id:'spec', cd:3, title:'해외 무역/투기', desc:()=>`자본 -${eraCost(200)} · 45% 확률 +${eraCost(360)} (기대값 마이너스)`, fn:()=>{ const c=eraCost(200); if(state.wealth<c){addLog('[투기] 자본이 부족합니다.','rose');return false;} if(state.wealth>=c){state.wealth-=c; if(Math.random()<0.45){const g=eraCost(360);state.wealth+=g;addLog(`[대박] 해외 투기가 성공했습니다! (+${g})`,'emerald');} else addLog('[손실] 투기에 실패해 자금을 잃었습니다.','rose');} } },
         { id:'match', cd:12, title:'중매쟁이 고용', desc:()=>`자본 -${eraCost(120)} · 즉시 ${state.spouse && state.year < 1894 ? '측실' : '혼담'} 주선`, fn:()=>{ const c=eraCost(120); const conc = !!(state.spouse && state.year < 1894 && state.gender === 'male' && (state.concubines||[]).length < 2); if((!state.spouse || conc) && state.wealth>=c){state.wealth-=c;triggerMarriageEvent(conc);} else if(state.spouse) { addLog('[중매] 이미 배우자가 있어 혼담을 주선할 수 없습니다.','rose'); return false; } else { addLog('[중매] 자본이 부족합니다.','rose'); return false; } } },
@@ -5191,7 +5217,8 @@ function renderActions() {
         const left = cooldownLeft(a.id);
         const b = document.createElement('button');
         b.className = 'p-3 rounded-xl bg-stone-800/80 hover:bg-stone-700 border border-stone-600 text-left transition' + (left?' opacity-50':'');
-        b.innerHTML = `<div class="text-xs font-bold text-amber-300">${a.title}${left?` (쿨다운 ${left}개월)`:''}</div><div class="text-[11px] text-stone-400">${a.desc()}</div>`;
+        const actTitle = a.id==='estate' ? `${estateName()} Lv.${estateLevel()}${estateLevel()<5?` → Lv.${estateLevel()+1}`:''}` : a.id==='donate' ? reliefName() : a.id==='heirEdu' ? heirEduName() : a.title;
+        b.innerHTML = `<div class="text-xs font-bold text-amber-300">${actTitle}${left?` (쿨다운 ${left}개월)`:''}</div><div class="text-[11px] text-stone-400">${a.desc()}</div>`;
         b.disabled = left > 0;
         b.onclick = async () => { const ok = await a.fn(); if (ok !== false && a.cd) state.cooldowns[a.id] = state.totalMonths + a.cd; renderActions(); checkAchievements(); saveGame(true); updateUI(); };
         p.appendChild(b);
@@ -5521,6 +5548,7 @@ function renderFamily() {
         <div class="text-xs font-bold text-amber-300">가문 성향 · 가훈</div>
         <div class="text-xs text-stone-300">${state.motto ? `가훈: <b class="text-amber-200">"${ETHOS_INFO[state.motto].motto}"</b> (${ETHOS_INFO[state.motto].label} · ${ETHOS_INFO[state.motto].bonus} · ${ETHOS_INFO[state.motto].penalty})` : '아직 가훈이 정해지지 않았습니다. 선택이 쌓이면 성향이 굳어집니다.'}</div>
         <div class="text-[11px] text-stone-400">${Object.keys(ETHOS_INFO).map(k => `${ETHOS_INFO[k].label} ${(state.ethos||{})[k]||0}`).join(' · ')}</div>
+        <div class="text-xs text-stone-300">본거지: <b class="text-amber-200">${estateName()} Lv.${estateLevel()}/5</b> (월 순수익 +${estateLevel()*4}% · 가문 역량 +${(estateLevel()*1.2).toFixed(1)} · 명성 연 +${estateLevel()*2}) — 행동 탭에서 확장</div>
         <div class="text-xs text-stone-300 pt-1">혼인동맹: ${state.alliance ? `<b class="text-amber-200">${goryeoText(state.alliance.house)}</b> (${allianceBasisText(state.alliance)} · 결속 ${state.alliance.bond} · ${state.alliance.year}년 성립)` : '없음 — 명문가가 자녀·가문 구성원의 혼사를 청하면 맺을 수 있습니다'}</div>
         <div class="text-xs text-stone-300">후계자 경쟁도: <b class="${(state.heirRivalry||0) >= 45 ? 'text-rose-400' : 'text-emerald-300'}">${state.heirRivalry || 0}</b>${state.favoredChild ? ` · 유력 후계자 ${state.favoredChild}` : ''}${(state.branchFamilies||[]).length ? `<br>분가 세력: ${state.branchFamilies.map(b => `${b.name} 분가(${b.year}년)`).join(', ')}` : ''}</div>
     </div>`;
