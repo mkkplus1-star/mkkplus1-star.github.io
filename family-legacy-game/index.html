@@ -495,8 +495,8 @@ const RANK_COSTS = [
     { costFame: 880, costWealth: 5200, bonusIncome: 110, tenure: 4 },
     { costFame: 1500, costWealth: 10000, bonusIncome: 170, tenure: 5 },
     { costFame: 2200, costWealth: 16000, bonusIncome: 260, tenure: 6 },
-    { costFame: 3200, costWealth: 26000, bonusIncome: 420, tenure: 7 },
-    { costFame: 4200, costWealth: 38000, bonusIncome: 700, tenure: 8 }
+    { costFame: 3600, costWealth: 34000, bonusIncome: 420, tenure: 7 },
+    { costFame: 4800, costWealth: 52000, bonusIncome: 700, tenure: 8 }
 ];
 
 
@@ -3185,7 +3185,7 @@ function processCelebrityDeaths() {
     });
     renderFamily();
     // 부고는 로그로 모두 알리되, 팝업은 호감도가 높았던 가까운 인물만 띄운다 (팝업 과다 방지).
-    const popupDead = newlyDead.filter(c => (state.relations[c.name] || 0) >= 65);
+    const popupDead = newlyDead.filter(c => (state.relations[c.name] || 0) >= 80);
     if (!popupDead.length) return false;
     const lines = popupDead.map(c => {
         const routeCeleb = goryeoCeleb(c);
@@ -4110,6 +4110,7 @@ function purgeFamilyMembers() {
 function treasonPunishment(severity) {
     const tier = Math.max(1, Math.min(3, severity || 1));
     state.treasonCount = (state.treasonCount || 0) + 1;
+    if (tier >= 3) state.heavyTreasonCount = (state.heavyTreasonCount || 0) + 1; // 반역 엔딩은 무거운 역적(주도·찬탈·개국공신 배신)만 센다
     state.opposition = 0;
     if (tier === 1) {
         // 가벼운 역적: 목숨은 건지고 유배·은거로 끝난다
@@ -4528,8 +4529,8 @@ function royalEligible() {
     if (state.royalBranch && state.royalBranch.throne) return false;
     if (state.age > 65) return false;
     if (state.royalAttemptGen === state.gen) return false;
-    return state.rankIdx >= 11 && state.wealth >= 90000 && state.fame >= 3800
-        && (state.merit || 0) >= 24 && familyPower() >= 68
+    return state.rankIdx >= 11 && state.wealth >= 70000 && state.fame >= 3400
+        && (state.merit || 0) >= 16 && familyPower() >= 60
         && ((state.revolutionSuccess || 0) >= 1 || (state.opposition || 0) >= 8);
 }
 function royalChance() {
@@ -5534,7 +5535,7 @@ function pickEnding() {
     const a = state.align, w = state.wealth, f = state.fame;
     if (state.royal && (state.royal.isRoyal || state.royal.formerRoyal)) return ['왕조의 개창자',`2070년, ${state.royal.foundedYear}년 개창한 ${state.royal.dynastyName}의 국호는 ${dynastyCountryName(2070)}까지 이어졌습니다. ${state.royal.formerRoyal ? '왕조는 공화국으로 바뀌었지만, ' : ''}가문은 ${state.royal.generations || 1}대에 걸쳐 이 땅의 역사를 직접 써 내려갔습니다. 가문은 곧 국가였습니다.`];
     if ((state.revolutionSuccess || 0) >= 3 && f >= 2000) return ['혁명의 공신 가문','2070년, 두 차례의 혁명에서 새 시대를 여는 데 앞장선 가문은 공신으로 추앙받으며 교과서에 기록됐습니다.'];
-    if ((state.treasonCount || 0) >= 1 && f >= 2000 && w >= 10000) return ['반역의 낙인을 지운 가문','2070년, 한때 반역의 낙인이 찍혔던 가문은 끝내 명예를 회복해 시대의 존경을 받는 명문으로 남았습니다.'];
+    if ((state.heavyTreasonCount || 0) >= 1 && f >= 2500 && w >= 30000) return ['반역의 낙인을 지운 가문','2070년, 한때 반역의 낙인이 찍혔던 가문은 끝내 명예를 회복해 시대의 존경을 받는 명문으로 남았습니다.'];
     if (altFlag('imjinEarly') && altFlag('qingRepulsed')) return ['왜란과 호란을 막은 구국의 가문','2070년, 두 차례의 국난을 모두 막아낸 당신의 가문은 이 나라 역사상 가장 위대한 구국의 명문으로 기록됐습니다.'];
     if (altFlag('goryeo') && f >= 1000) {
         const marks = [state.altHistory.goryeoReform ? '중흥 개혁' : '', state.altHistory.goryeoScript ? '고려 문자 보급' : '',
@@ -5549,7 +5550,7 @@ function pickEnding() {
     if (a.proJapan >= 6 && a.proJapan > a.antiJapan && w >= 20000) return ['사이버펑크 어둠의 재벌','2070년, 역사의 심판 속에서도 부를 지켜낸 당신의 가문은 초거대 메가코프를 지배하며 그림자 권력으로 군림합니다.'];
     if (state.jobId === 'doctor' && f >= 1500) return ['생명을 살린 명의 가문','2070년, 역병과 전쟁 속에서도 사람을 살려온 가문은 나노의료의 선구자로 존경받습니다.'];
     if (['scholar','official'].includes(state.jobId) && state.rankIdx >= 11 && f >= 2400 && state.stats.int >= 38) return ['문명의 설계자','2070년, 벼슬과 학문으로 시대를 설계한 가문은 지구연방의 정신적 지주가 됐습니다.'];
-    if (a.antiJapan >= 12 && a.antiJapan > a.proJapan + 5 && f >= 2300) return ['구국의 명문가','2070년, 당신의 가문은 680년간 나라와 민족을 지킨 최고의 명문가로 교과서에 영원히 기록되었습니다.'];
+    if (a.antiJapan >= 20 && a.antiJapan > a.proJapan + 5 && f >= 2600) return ['구국의 명문가','2070년, 당신의 가문은 680년간 나라와 민족을 지킨 최고의 명문가로 교과서에 영원히 기록되었습니다.'];
     if (state.faction === 'sarim' && f >= 4000) return ['시대의 양심','2070년, 개혁과 윤리를 지켜온 가문은 AI 시대의 헌법을 설계하는 가문으로 기록됐습니다.'];
     if (state.flags.digital && state.relics.filter(r => !['명문가 혼서','영지 인장','분가 족보'].includes(r)).length >= 3 && f >= 2000) return ['디지털 불멸의 가문','2070년, 가주의 의식은 클라우드에 업로드되어 680년의 기억을 간직한 채 후손들을 지켜봅니다. 죽음조차 가문을 끊지 못했습니다.'];
     if (state.faction === 'global' && state.flags.mars && w >= 30000) return ['화성 독립의 개척자','2070년, 화성 독립 선언의 서명란에 당신 가문의 이름이 새겨졌습니다.'];
