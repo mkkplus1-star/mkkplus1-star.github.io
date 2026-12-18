@@ -4570,7 +4570,7 @@ const state = {
     foundingMerit: null, regimeTrust: 50, coupWindows: {}, coupRolls: {}, lastCoupYear: 0, coupCount: 0,
     majorEventPopups: {}, majorNoticeYear: 0, lastMinorEventYear: 0, estateLevel: 0,
     policyLean: 0, policyStances: {}, civPoints: 0, civEduPoints: 0, civMilestonesDone: {},
-    lastWarDamageYear: 0, warDamageStats: { events:0, headDeaths:0, injuries:0, familyDeaths:0, wealthLost:0, relicsLost:0, exiles:0, regionsLost:0, purges:0 }
+    kingdomInstability: 28, lastInstabilityUpdateYear: 0, instabilityShock: null, lastWarDamageYear: 0, warDamageStats: { events:0, headDeaths:0, injuries:0, familyDeaths:0, wealthLost:0, relicsLost:0, exiles:0, regionsLost:0, purges:0 }
 };
 const modalQueue = [];
 // 중대 사건(정권·체제 전환, 시대 전환 등)은 로그로만 지나가지 않고 확인 팝업으로 알린다.
@@ -4737,9 +4737,11 @@ function coupInstability() {
     if (isFoundingMerit() && state.rankIdx >= 5) reasons.push('개국공신 가문이 정권의 핵심에 있음');
     if (familyPower() >= 55) reasons.push(`가문 역량 ${familyPower().toFixed(1)}`);
     if ((state.royal && state.royal.isRoyal) || (state.royalBranch && state.royalBranch.throne)) reasons.push('가문이 왕좌를 차지하고 있음');
+    kingdomInstabilityReasons().forEach(r => { if (!reasons.includes(r)) reasons.push(r); });
     return reasons;
 }
 function alternativeCoupChance() {
+    if (kingdomInstabilityScore() < 48) return 0; // 왕권·재정·국경이 안정적이면 대체 정변·혁명은 열리지 않는다
     const reasons = coupInstability();
     if (!reasons.length) return 0; // 조건이 맞지 않으면 바뀐 역사에서는 정변이 일어나지 않는다
     const trust = (typeof state.regimeTrust === 'number') ? state.regimeTrust : 50;
@@ -4886,8 +4888,218 @@ function maybeAlternativeCoup() {
     const desc = `이미 역사가 바뀐 ${country}에서는 기록 속 정변이 같은 이름·같은 해에 반복되지 않습니다. 대신 불안정한 정국 속에서 ${base} 기준의 ${coupKindLabel(w.kind)}이(가) 일어났습니다.\n발생 조건: ${coupInstability().join(' · ')}\n가문은 어느 편에 서겠습니까?`;
     return triggerCoupEvent(title, desc, true);
 }
+
+// ===== 대체역사 분열(후삼국 재현) · 전 왕조 조건부 정변 =====
+// 안정 상태에서는 발생하지 않는다. 왕권 약화·전쟁 패배·재정 위기·계승 분쟁이
+// kingdomInstability(0~100)에 쌓여 48을 넘을 때만 확률이 열린다.
+function kingdomInstabilityReasons() {
+    const reasons = [];
+    const trust = (typeof state.regimeTrust === 'number') ? state.regimeTrust : 50;
+    if (trust <= 40) reasons.push(`왕권·정권 신뢰 약화 (${Math.round(trust)})`);
+    if ((state.opposition || 0) >= 3) reasons.push(`정권 반대 누적 ${state.opposition}`);
+    if ((state.safety || 100) <= 55) reasons.push(`치안·가문 안전 악화 (${state.safety}%)`);
+    const warAge = state.year - (state.lastWarDamageYear || -999);
+    if (warAge >= 0 && warAge <= 12) reasons.push('최근 전쟁 피해·패전의 여파');
+    if (Math.abs(state.policyLean || 0) >= 8) reasons.push('정책 노선 대립 격화');
+    const dyn = dynastyInfo(state.year);
+    if (dyn && state.year - (dyn.foundedYear || state.year) >= 240) reasons.push('장기 왕조의 제도 피로·지방 호족 성장');
+    const shock = state.instabilityShock;
+    if (shock && state.year - shock.year <= 15 && shock.label) reasons.push(shock.label);
+    if (state.altHistory && state.altHistory.fragmentation) reasons.push('후삼국 분열 상태');
+    return [...new Set(reasons)];
+}
+function kingdomInstabilityScore() {
+    const v = (typeof state.kingdomInstability === 'number' && isFinite(state.kingdomInstability)) ? state.kingdomInstability : 28;
+    return Math.max(0, Math.min(100, v));
+}
+function updateKingdomInstability() {
+    if (state.lastInstabilityUpdateYear === state.year) return kingdomInstabilityScore();
+    state.lastInstabilityUpdateYear = state.year;
+    const trust = (typeof state.regimeTrust === 'number') ? state.regimeTrust : 50;
+    let target = 27
+        + Math.max(-6, Math.min(16, (50 - trust) * 0.28))
+        + Math.min(16, (state.opposition || 0) * 2.1)
+        + Math.min(12, Math.max(0, 60 - (state.safety || 100)) * 0.24)
+        + (state.year - (state.lastWarDamageYear || -999) <= 8 ? 11 : state.year - (state.lastWarDamageYear || -999) <= 20 ? 5 : 0)
+        + (Math.abs(state.policyLean || 0) >= 8 ? 4 : 0);
+    const dyn = dynastyInfo(state.year);
+    if (dyn) target += Math.min(11, Math.max(0, state.year - (dyn.foundedYear || state.year) - 180) / 45);
+    if (state.altHistory && state.altHistory.fragmentation) target += 16;
+    let score = kingdomInstabilityScore() + (target - kingdomInstabilityScore()) * 0.07;
+    // 드문 충격이 쌓일 때만 임계값을 넘는다. 한 번의 충격만으로 분열이 확정되지는 않는다.
+    const roll = Math.random();
+    let shock = null;
+    if (roll < 0.011) shock = { year: state.year, label: '왕위 계승 분쟁', amount: 15 };
+    else if (roll < 0.021) shock = { year: state.year, label: '재정 위기·세수 부족', amount: 13 };
+    else if (roll < 0.029) shock = { year: state.year, label: '국경 전쟁 패배·지방 반란', amount: 14 };
+    if (shock) { state.instabilityShock = shock; score += shock.amount; }
+    else if (state.instabilityShock && state.year - state.instabilityShock.year > 15) state.instabilityShock = null;
+    if (target < 38 && !shock) score -= 0.35; // 안정기에는 서서히 회복
+    state.kingdomInstability = Math.max(0, Math.min(100, score));
+    return state.kingdomInstability;
+}
+function upheavalEligibleDynasty() {
+    if (state.year < 700 || state.year >= 1948 || isColonized(state.year)) return false;
+    if (isDynastyRoute(state.year) && dynastyRegime(state.year) === 'republic') return false;
+    const alt = state.altHistory || {};
+    return regimeChangedForCoup(state.year) || isDynastyRoute(state.year) || isGoryeoRoute(state.year)
+        || isBalhaeRoute(state.year) || !!alt.empire || !!alt.laterEmpire || !!alt.balhaeSurvives;
+}
+function fragmentationSides() {
+    const alt = state.altHistory || {};
+    if (!alt.empire) return null;
+    if (alt.empire === 'goguryeo') return {
+        original: { key:'original', name:'대고구려', surname:'고' },
+        rebel: { key:'rebel', name:'후신라', surname:'김' },
+        third: { key:'third', name:'후백제', surname:'부여' } };
+    return {
+        original: { key:'original', name:'대백제', surname:'부여' },
+        rebel: { key:'rebel', name:'후고구려', surname:'고' },
+        third: { key:'third', name:'후신라', surname:'김' } };
+}
+function resolveFragmentationChoice(side, frag) {
+    const sides = fragmentationSides();
+    frag.playerSide = side;
+    state.altHistory.fragmentation = frag;
+    state.safety = Math.max(5, state.safety - (side === 'watch' ? -6 : side === 'rebel' ? 15 : 12));
+    if (side === 'watch') {
+        state.fame = Math.max(0, state.fame - 30);
+        state.regimeTrust = Math.max(0, (state.regimeTrust == null ? 50 : state.regimeTrust) - 20);
+        recordChronicle(`${frag.year}년 ${sides.original.name} 분열로 후삼국 시대가 열렸으나 가문은 관망했습니다.`);
+        addLog(`[후삼국 분열·관망] ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name}의 삼국 대치가 시작됐습니다.`, 'rose');
+        return `가문은 어느 편에도 서지 않고 본거지를 지켰습니다. 대신 세 나라 모두 가문을 의심합니다.\n${frag.reunifyYear}년 무렵 재통일 전쟁의 결말이 갈립니다. (안전 +6 · 명성 -30 · 정권 신뢰도 -20)`;
+    }
+    const chosen = side === 'rebel' ? sides.rebel : sides.original;
+    state.fame += side === 'rebel' ? 70 : 60;
+    addMerit(4, true);
+    state.regimeTrust = side === 'rebel' ? 72 : 85;
+    if (side === 'rebel') {
+        state.rulingDynasty = { surname: chosen.surname, countryName: chosen.name, dynastyName: chosen.name + ' 왕조', foundedYear: frag.year };
+        state.foundingMerit = { country: chosen.name, year: frag.year, origin: 'fragmentation-rebel', level: 1 };
+        purgeExcludedCelebRelations();
+    }
+    recordChronicle(`${frag.year}년 ${sides.original.name} 분열로 후삼국 시대가 열렸고, 가문은 ${chosen.name} 편에 섰습니다.`);
+    addLog(`[후삼국 분열] ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name} — 가문은 ${chosen.name} 편입니다.`, 'amber');
+    renderPolitics(); renderFamily();
+    return `가문은 ${chosen.name} 편에 섰습니다. ${frag.reunifyYear}년 무렵 재통일 전쟁에서 이기면 개국공신이 되고, 지면 유배·몰락을 피하기 어렵습니다.\n명성 +${side === 'rebel' ? 70 : 60} · 공적 +4 · 안전 -${side === 'rebel' ? 15 : 12}`;
+}
+function triggerFragmentation() {
+    const sides = fragmentationSides();
+    if (!sides) return false;
+    const frag = { year: state.year, reunifyYear: state.year + 18 + Math.floor(Math.random() * 18),
+        originalName: sides.original.name, rebelName: sides.rebel.name, thirdName: sides.third.name,
+        playerSide: null, instability: Math.round(kingdomInstabilityScore()) };
+    state.altHistory.fragmentation = frag;
+    state.altHistory.fragmentationCount = (state.altHistory.fragmentationCount || 0) + 1;
+    state.altHistory.lastFragmentationYear = state.year;
+    markHistoryDiverged();
+    const reasons = kingdomInstabilityReasons().join(' · ') || '왕권 약화와 지방 호족의 성장';
+    modalQueue.push(() => showModal('대체역사 분열', `${state.year}년`, `${sides.original.name} 분열 — 후삼국 시대가 열렸다`,
+        `${reasons}이(가) 겹치며 ${sides.original.name}의 왕위 계승 분쟁과 지방 호족 반란이 폭발했습니다.\n남쪽에서는 ${sides.rebel.name}이(가) 부흥을 선언하고, 또 다른 지방 세력은 ${sides.third.name}을(를) 세웠습니다. 통일 왕조는 ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name}의 후삼국 대치로 갈라졌습니다.\n\n재통일 주체는 원래 왕조, 반란 세력, 제3 세력 중 하나로 갈립니다. 가문은 어느 편에 서겠습니까?\n현재 국가 불안정도 ${frag.instability}`,
+        [
+            { text:`${sides.original.name} 왕조를 수호한다 (재통일 시 충신·개국공신, 패배 시 유배·몰락)`, custom: () => resolveFragmentationChoice('original', frag) },
+            { text:`${sides.rebel.name} 반란 세력에 가담한다 (재통일 시 개국공신, 패배 시 반역죄·유배)`, custom: () => resolveFragmentationChoice('rebel', frag) },
+            { text:'관망하며 가문을 지킨다 (세 나라 모두의 신뢰 하락)', custom: () => resolveFragmentationChoice('watch', frag) }
+        ], null));
+    state.majorNoticeYear = state.year; state.lastEventYear = state.year;
+    return true;
+}
+function maybeTriggerFragmentation() {
+    const alt = state.altHistory || {};
+    if (!alt.empire || alt.fragmentation || state.year < 758 || state.year > 1750) return false;
+    if (state.royal && (state.royal.isRoyal || state.royal.formerRoyal)) return false;
+    if (state.royalBranch && state.royalBranch.throne) return false;
+    if (alt.lastReunification && alt.lastReunification.winnerKey !== 'original') return false; // 재통일 왕조가 바뀌면 옛 삼국 구도를 다시 강제하지 않는다
+    if ((alt.fragmentationCount || 0) >= 2) return false;
+    if (state.year - (alt.lastFragmentationYear || 0) < 220) return false;
+    if (state.year - (state.lastCoupYear || 0) < 35) return false;
+    const score = kingdomInstabilityScore();
+    if (score < 52) return false; // 분열은 정변보다 높은 불안정에서만
+    const p = Math.pow((score - 47) / 53, 2) * 0.045;
+    if (Math.random() >= p) return false;
+    return triggerFragmentation();
+}
+function resolveFragmentationReunification() {
+    const alt = state.altHistory || {};
+    const frag = alt.fragmentation;
+    if (!frag || state.year < frag.reunifyYear) return false;
+    const sides = fragmentationSides();
+    if (!sides) { delete alt.fragmentation; return false; }
+    const bonus = Math.min(0.14, Math.max(0, familyPower() - 25) * 0.003);
+    const weights = { original: 0.42, rebel: 0.33, third: 0.25 };
+    if (frag.playerSide && weights[frag.playerSide] != null) weights[frag.playerSide] += bonus;
+    const total = weights.original + weights.rebel + weights.third;
+    let roll = Math.random() * total, winnerKey = 'third';
+    for (const k of ['original','rebel','third']) { roll -= weights[k]; if (roll < 0) { winnerKey = k; break; } }
+    const winner = sides[winnerKey];
+    const playerWon = frag.playerSide === winnerKey;
+    alt.fragmentationHistory = alt.fragmentationHistory || [];
+    alt.fragmentationHistory.push({ ...frag, winner: winner.name, winnerKey, reunifiedYear: state.year });
+    alt.lastReunification = { year: state.year, winner: winner.name, winnerKey, playerSide: frag.playerSide, playerWon };
+    delete alt.fragmentation;
+    state.kingdomInstability = 26;
+    state.instabilityShock = null;
+    state.rulingDynasty = { surname: winner.surname, countryName: winner.name, dynastyName: winner.name + ' 왕조',
+        foundedYear: winnerKey === 'original' ? 668 : frag.year };
+    purgeExcludedCelebRelations();
+    let outcome = '';
+    if (playerWon) {
+        const fameGain = winnerKey === 'original' ? 240 : 300;
+        const wealthGain = Math.floor(eraCost(220) * 1.4);
+        state.fame += fameGain; state.wealth += wealthGain; state.opposition = 0; state.regimeTrust = 92;
+        state.foundingMerit = { country: winner.name, year: state.year, origin: 'fragmentation-reunification', level: 2 };
+        addMerit(8, true);
+        outcome = `가문은 ${winner.name} 재통일의 ${winnerKey === 'original' ? '충신이자 개국공신' : '개국공신'}으로 책봉됐습니다. 명성 +${fameGain} · 자본 +${wealthGain.toLocaleString()} · 공적 +8`;
+    } else if (frag.playerSide === 'watch') {
+        state.fame = Math.max(0, state.fame - 70); state.regimeTrust = 35; state.foundingMerit = null;
+        outcome = `관망한 가문은 재통일한 ${winner.name} 조정에서 소외됐습니다. 명성 -70 · 정권 신뢰도 35`;
+    } else if (frag.playerSide === 'rebel' && winnerKey === 'original') {
+        state.foundingMerit = null; state.regimeTrust = 8;
+        outcome = `반란 세력이 패해 가문은 반역죄로 다스려졌습니다. ${treasonPunishment(2)}`;
+    } else {
+        const wealthLoss = Math.floor(state.wealth * 0.6);
+        const fameBefore = state.fame;
+        state.wealth = Math.max(0, state.wealth - wealthLoss);
+        state.fame = Math.max(0, Math.floor(state.fame * 0.45));
+        state.rankIdx = Math.max(0, state.rankIdx - 4);
+        state.safety = Math.max(10, state.safety - 25);
+        const exilePlace = startExile(6);
+        state.foundingMerit = null; state.regimeTrust = 12; state.opposition = 0;
+        outcome = `가문이 선 편이 패해 몰락하고 ${exilePlace}(으)로 6년간 귀양을 갑니다. 자본 -${wealthLoss.toLocaleString()} · 명성 ${fameBefore.toLocaleString()}→${state.fame.toLocaleString()} · 직급 하락`;
+    }
+    recordChronicle(`${state.year}년 ${winner.name}이(가) 후삼국을 재통일했습니다.`);
+    addLog(`[후삼국 재통일] ${winner.name}이(가) ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name} 대치를 끝내고 재통일했습니다.`, 'amber');
+    modalQueue.push(() => showModal('대체역사 분열', `${state.year}년`, `${winner.name} 재통일 — 후삼국 시대가 끝났다`,
+        `${frag.year}년부터 이어진 ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name}의 대치는 ${winner.name}의 승리로 끝났습니다.\n이후 국호·직함·인물 서사는 ${winner.name} 왕조 기준으로 이어집니다.\n\n${outcome}`,
+        [{ text:'재통일한 나라에서 가문을 잇는다', eff:{} }], null));
+    state.majorNoticeYear = state.year; state.lastEventYear = state.year;
+    renderPolitics(); renderFamily();
+    return true;
+}
+function maybeDynamicDynastyCoup() {
+    if (!upheavalEligibleDynasty()) return false;
+    if (state.altHistory && state.altHistory.fragmentation) return false;
+    if (state.year - (state.lastCoupYear || 0) < 60) return false;
+    const score = kingdomInstabilityScore();
+    if (score < 48) return false;
+    const p = Math.pow((score - 47) / 53, 2) * 0.032;
+    if (Math.random() >= p) return false;
+    const country = rulingCountryName();
+    const base = coupCountryBase(state.year);
+    const kinds = ['military','palace','succession','rebellion'];
+    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    const actor = kind === 'military' ? '지방 군벌과 무신 세력' : kind === 'succession' ? '왕위 계승을 노리는 왕족과 호족' : kind === 'rebellion' ? '지방 호족 연합' : '궁정 실권 세력';
+    const title = `${base} ${coupKindLabel(kind)} — 약한 왕을 몰아내려 한다`;
+    const desc = `${country}에서는 ${kingdomInstabilityReasons().join(' · ')}이(가) 겹쳐 왕권이 흔들리고 있습니다.\n${actor}이(가) 약한 왕을 몰아내고 정권을 잡으려 합니다. 기록 속 이성계형 정변이 조선에서만 일어나는 것은 아닙니다. 어느 왕조에서나 불안정이 쌓이면 같은 일이 벌어질 수 있습니다.\n현재 국가 불안정도 ${Math.round(score)} · 가문은 어느 편에 서겠습니까?`;
+    return triggerCoupEvent(title, desc, true);
+}
+
 function checkMajorRegimeNotice() {
+    updateKingdomInstability();
+    if (resolveFragmentationReunification()) return true;
+    if (maybeTriggerFragmentation()) return true;
     if (regimeChangedForCoup(state.year)) {
+        if (maybeDynamicDynastyCoup()) return true;
         if (maybeAlternativeCoup()) return true;
     } else {
         const upheaval = HISTORICAL_UPHEAVALS[state.year];
@@ -5390,7 +5602,7 @@ function loadGame(fromStart) {
             chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
             branchFamilies:[], heirRivalry:0, favoredChild:null, confiscatedRelics:[], confiscatedRegion:null, confiscatedYear:0, extinctionCount:0, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
             examCooldownUntilYear:0, examFails:0, promoFails:0, recommendDeclinedUntilYear:0, merit:0, ended:false, pendingYearEvent:0,
-            opposition:0, exileUntilYear:0, hiddenUntilYear:0, exilePlace:null, exileHomeRegion:null, exileStartYear:0, lastExileEventYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0, civPoints:0, civEduPoints:0, civMilestonesDone:{}, lastWarDamageYear:0, warDamageStats:{events:0,headDeaths:0,injuries:0,familyDeaths:0,wealthLost:0,relicsLost:0,exiles:0,regionsLost:0,purges:0} };
+            opposition:0, exileUntilYear:0, hiddenUntilYear:0, exilePlace:null, exileHomeRegion:null, exileStartYear:0, lastExileEventYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0, civPoints:0, civEduPoints:0, civMilestonesDone:{}, kingdomInstability:28, lastInstabilityUpdateYear:0, instabilityShock:null, lastWarDamageYear:0, warDamageStats:{events:0,headDeaths:0,injuries:0,familyDeaths:0,wealthLost:0,relicsLost:0,exiles:0,regionsLost:0,purges:0} };
         Object.assign(state, defaults, data);
         // 구버전(6단계 직급) 세이브를 12단계 사다리로 환산
         if ((data.version || 1) < 3 && typeof data.rankIdx === 'number') {
@@ -5427,6 +5639,9 @@ function loadGame(fromStart) {
         });
         state.injuryUntilYear = Math.max(0, Math.floor(num(state.injuryUntilYear, 0)));
         state.lastWarDamageYear = Math.max(0, Math.floor(num(state.lastWarDamageYear, 0)));
+        state.kingdomInstability = Math.max(0, Math.min(100, num(state.kingdomInstability, 28)));
+        state.lastInstabilityUpdateYear = Math.max(0, Math.floor(num(state.lastInstabilityUpdateYear, 0)));
+        if (!state.instabilityShock || typeof state.instabilityShock !== 'object' || typeof state.instabilityShock.year !== 'number') state.instabilityShock = null;
         if (!state.warDamageStats || typeof state.warDamageStats !== 'object') state.warDamageStats = {events:0,headDeaths:0,injuries:0,familyDeaths:0,wealthLost:0,relicsLost:0,exiles:0,regionsLost:0,purges:0};
         if (typeof state.injuryCause !== 'string') state.injuryCause = '';
         if (!Array.isArray(state.chronicle)) state.chronicle = [];
@@ -5617,7 +5832,7 @@ function startGame() {
         chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:sy,
         branchFamilies:[], heirRivalry:0, favoredChild:null, confiscatedRelics:[], confiscatedRegion:null, confiscatedYear:0, extinctionCount:0, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
         examCooldownUntilYear:0, examFails:0, promoFails:0, ended:false, pendingYearEvent:0,
-        opposition:0, exileUntilYear:0, hiddenUntilYear:0, exilePlace:null, exileHomeRegion:null, exileStartYear:0, lastExileEventYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0, civPoints:0, civEduPoints:0, civMilestonesDone:{}, lastWarDamageYear:0, warDamageStats:{events:0,headDeaths:0,injuries:0,familyDeaths:0,wealthLost:0,relicsLost:0,exiles:0,regionsLost:0,purges:0} });
+        opposition:0, exileUntilYear:0, hiddenUntilYear:0, exilePlace:null, exileHomeRegion:null, exileStartYear:0, lastExileEventYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0, civPoints:0, civEduPoints:0, civMilestonesDone:{}, kingdomInstability:28, lastInstabilityUpdateYear:0, instabilityShock:null, lastWarDamageYear:0, warDamageStats:{events:0,headDeaths:0,injuries:0,familyDeaths:0,wealthLost:0,relicsLost:0,exiles:0,regionsLost:0,purges:0} });
     const rawName = document.getElementById('player-name-input').value.trim();
     state.name = rawName || '이도현';
     state.surname = ((sy === 300 || sy === 475) && (state.name.startsWith('을지') || state.name.startsWith('부여') || state.name.startsWith('사택') || state.name.startsWith('흑치') || state.name.startsWith('명림'))) ? state.name.slice(0, 2) : state.name[0];
@@ -8080,7 +8295,7 @@ function pickEnding() {
     if (altFlag('balhaeSurvives') && f >= 1000) return ['해동성국 발해의 수호자', `2300년, 926년 요나라의 침공을 막아낸 발해는 멸망하지 않고 해동성국의 명맥을 이어 왕조·제국·입헌군주제·공화국을 거쳐 발해 연방까지 진화했습니다. 발해를 지켜낸 당신의 가문은 ${state.gen}대에 걸쳐 그 역사를 함께 써 내려갔습니다.`];
     if (altFlag('laterEmpire') && f >= 1000) { const base = { hubaekje:'후백제', taebong:'태봉', silla:'신라' }[state.altHistory.laterEmpire] || '후백제'; return [base + ' 통일 제국의 설계자', `2300년, 936년 후삼국을 통일한 ${base}은(는) 왕조·제국·입헌군주제·공화국을 거쳐 ${base} 연방까지 이어졌습니다. 기록과 다른 천 년의 역사를, 통일의 주역이었던 당신의 가문은 ${state.gen}대에 걸쳐 함께 써 내려갔습니다.`]; }
     if ((state.startYear || 1370) === 900 && state.altHistory && state.altHistory.laterUnifiedBy === 'goryeo' && f >= 1200) return ['후삼국통일의 주역 가문', `2300년, 후삼국시대부터 ${state.gen}대를 이어온 가문은 936년 후삼국통일의 주역으로 교과서에 기록됐습니다. 1,400년의 역사를 관통한 가문입니다.`];
-    if (altFlag('empire') && f >= 1000) { const base = state.altHistory.empire === 'goguryeo' ? '대고구려' : '대백제'; return [base + ' 제국의 설계자', `2300년, 668년 삼국을 통일한 ${base}은(는) 왕조·제국·입헌군주제·공화국을 거쳐 ${base} 연방까지 이어졌습니다. 통일의 주역이었던 당신의 가문은 ${state.gen}대에 걸쳐 그 역사를 함께 써 내려갔습니다.`]; }
+    if (altFlag('empire') && f >= 1000) { const base = state.altHistory.empire === 'goguryeo' ? '대고구려' : '대백제'; const reun = state.altHistory.lastReunification; if (reun && reun.winner && reun.winner !== base) { if (reun.playerWon) return ['후삼국통일의 주역 가문', `2300년, 668년 ${base}의 통일 뒤 분열로 열린 후삼국 시대를 ${reun.winner}이(가) 재통일했고, 그 주역이었던 가문은 ${reun.winner} 왕조·제국·입헌군주제·공화국을 거쳐 ${reun.winner} 연방까지 ${state.gen}대에 걸쳐 역사를 함께 써 내려갔습니다.`]; } else return [base + ' 제국의 설계자', `2300년, 668년 삼국을 통일한 ${base}은(는) 왕조·제국·입헌군주제·공화국을 거쳐 ${base} 연방까지 이어졌습니다. 통일의 주역이었던 당신의 가문은 ${state.gen}대에 걸쳐 그 역사를 함께 써 내려갔습니다.`]; }
     if ((state.startYear || 1370) <= 300 && state.altHistory && state.altHistory.unifiedBy === 'silla' && f >= 1500) return ['삼국통일의 주역 가문', `2300년, 삼국시대부터 ${state.gen}대를 이어온 가문은 668년 삼국통일의 주역으로 교과서에 기록됐습니다. 2,000년의 역사를 관통한 가문입니다.`];
     if (state.flags && state.flags.firstContact && f >= 2000) return ['인류 첫 접촉의 설계자', '2300년, 외계 신호에 답한 인류의 첫 인사를 설계한 가문으로, 가문의 이름은 지구와 화성, 성간 항로의 모든 기록에 새겨졌습니다.'];
     if (state.flags && state.flags.federation && f >= 1800) return ['인류 연방의 설계자', '2300년, 지구와 화성과 궤도 도시를 하나로 묶은 인류 연방의 설계자 가문으로 교과서에 기록됐습니다.'];
@@ -8613,8 +8828,6 @@ function renderFamily() {
             <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/cafe-owner-game/">카페 사장 키우기</a>
             <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/chem-career-game/">화학 전공 인생 시뮬레이션</a>
             <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/hazmat-expert-game/">위험물 전문가 키우기</a>
-            <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/pro-reporter-game/">프로신고러 키우기</a>
-            <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/#games">웹게임 모음</a>
         </div>
     </div>`;
     p.innerHTML = html;
