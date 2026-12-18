@@ -49,7 +49,7 @@ window.__ONESTORE_ADS__ = {
     try {
       return sdk.ads.getRewardStatusAsync({ requestId })
         .catch(function (e) { return { status: "failed", reason: (e && e.reason) || "error" }; });
-    } catch (e) { return Promise.resolve({ status: "failed", reason: "error" }; }
+    } catch (e) { return Promise.resolve({ status: "failed", reason: "error" }); }
   }
 };
 
