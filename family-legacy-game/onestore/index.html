@@ -1520,8 +1520,8 @@ const GENERIC_EVENTS = [
         { text:'사람을 동원해 기록부터 구한다', eff:{ wealth:-60, fame:35, int:2 } },
         { text:'재산만 챙기고 물러난다', eff:{ wealth:-30, fame:-20 } },
         { text:'돈이 없어 몸만 피한다', eff:{ fame:-15, safety:-5 } } ] },
-    { id:'marriage-offer', minYear:1388, maxYear:1945, title:'명문가의 혼사 청탁', desc:'이웃 명문가가 가문과의 혼사를 청해 왔습니다. 인연은 곧 힘이 됩니다.', choices:[
-        { text:'혼사를 맺어 인맥을 넓힌다', eff:{ wealth:-80, fame:40, pol:2 } },
+    { id:'marriage-offer', minYear:1388, maxYear:1945, title:'명문가의 자녀 혼사 청탁', desc:'이웃 명문가가 가주의 자녀 또는 가문 구성원과의 혼인을 청해 왔습니다. 가주 본인의 혼사가 아니라, 두 집안의 자녀·구성원이 혼인해 사돈 가문이 되는 혼사입니다. 수락하면 혼인동맹이 성립합니다.', choices:[
+        { text:'자녀·가문 구성원의 혼사를 성사시켜 동맹을 맺는다', eff:{ wealth:-80, fame:40, pol:2 } },
         { text:'정중히 거절한다', eff:{ safety:6 } } ] },
     { id:'new-road', minYear:1500, maxYear:2070, title:'새 길과 역참', desc:'가문 땅 근처로 새 길과 거점이 들어선다는 소식이 들립니다.', choices:[
         { text:'길목에 상점과 창고를 세운다', eff:{ wealth:-110, delayed:{ years:5, text:'새 길목 사업이 가문의 수익원이 됐습니다.', eff:{ wealth:360 } } } },
@@ -2399,9 +2399,9 @@ function triggerAllianceEvent() {
     state.lastAllianceEventYear = state.year;
     const cost = eraCost(140);
     const kinds = [
-        { title:'혼인동맹의 청탁', desc:`${al.house}에서 가문의 일원을 관직·사업에 천거해 달라고 청해 왔습니다. 동맹을 지키면 인맥이 넓어지지만 비용이 듭니다.` },
-        { title:'사돈 가문의 위기', desc:`${al.house}이(가) 재정·정치 위기에 빠졌습니다. 혼인동맹의 의리로 도울지 결정해야 합니다.` },
-        { title:'동맹 가문의 경사', desc:`${al.house}에 큰 경사가 생겨 가문끼리 잔치를 열고 사업 협력을 논의하자고 합니다.` }
+        { title:'사돈 가문의 청탁', desc:`자녀·가문 구성원의 혼인으로 맺어진 사돈 가문 ${al.house}에서, 가문의 일원을 관직·사업에 천거해 달라고 청해 왔습니다. 동맹을 지키면 인맥이 넓어지지만 비용이 듭니다.` },
+        { title:'사돈 가문의 위기', desc:`자녀·가문 구성원의 혼인으로 맺어진 사돈 가문 ${al.house}이(가) 재정·정치 위기에 빠졌습니다. 혼인동맹의 의리로 도울지 결정해야 합니다.` },
+        { title:'사돈 가문의 경사', desc:`자녀·가문 구성원의 혼인으로 맺어진 사돈 가문 ${al.house}에 큰 경사가 생겨, 두 집안이 잔치를 열고 사업 협력을 논의하자고 합니다.` }
     ];
     const ev = kinds[Math.floor(Math.random() * kinds.length)];
     showModal('혼인동맹', `${state.year}년`, ev.title, ev.desc, [
@@ -3914,8 +3914,8 @@ function checkYearlyEvents() {
             const choices = ge.choices.map(c => ({ text:c.text, eff:scaleEff(c.eff || {}, state.year) }));
             if (ge.id === 'marriage-offer') {
                 const cost = Math.abs(choices[0].eff.wealth || 0);
-                choices[0] = { text: `혼사를 맺어 인맥을 넓힌다 (자본 -${cost.toLocaleString()} · 혼인동맹 성립)`, custom: () => {
-                    if (state.wealth < cost) return `자본이 부족해 혼사를 치를 수 없습니다. (자본 ${cost.toLocaleString()} 필요 · 보유 ${Math.floor(state.wealth).toLocaleString()})`;
+                choices[0] = { text: `자녀·가문 구성원의 혼사를 성사시킨다 (자본 -${cost.toLocaleString()} · 혼인동맹 성립)`, custom: () => {
+                    if (state.wealth < cost) return `자본이 부족해 자녀·가문 구성원의 혼사를 치를 수 없습니다. (자본 ${cost.toLocaleString()} 필요 · 보유 ${Math.floor(state.wealth).toLocaleString()})`;
                     state.wealth -= cost; state.fame += 40; state.stats.pol = Math.min(70, state.stats.pol + 2);
                     if (!state.alliance) {
                         const startBond = 65 + femaleHouseholdBonus().allianceBondBonus;
@@ -3923,18 +3923,18 @@ function checkYearlyEvents() {
                         if (sn === state.surname) sn = SURNAMES[(SURNAMES.indexOf(sn) + 1) % SURNAMES.length];
                         const house = allianceHouseName(sn);
                         const fac = getFactionsForEra(state.year)[Math.floor(Math.random() * 4)].id;
-                        state.alliance = { house, faction: fac, year: state.year, bond: startBond };
+                        state.alliance = { house, faction: fac, year: state.year, bond: startBond, basis:'family-member' };
                         if (!state.faction) state.faction = fac;
                         if (!state.relics.includes('명문가 혼서')) state.relics.push('명문가 혼서');
-                        addLog(`[혼인동맹] ${house}과(와) 혼사를 맺어 혼인동맹이 성립했습니다. (결속 ${startBond} · 명성 +40)`, 'amber');
+                        addLog(`[혼인동맹] 자녀·가문 구성원이 ${house}의 구성원과 혼인해 사돈 가문이 됐고, 혼인동맹이 성립했습니다. (결속 ${startBond} · 명성 +40)`, 'amber');
                         renderFamily();
-                        return `${house}과(와) 혼사를 맺었습니다!\n혼인동맹 성립 (결속 ${startBond} · 명성 +40 · 처세 +2 · 가보 '명문가 혼서' 획득)\n가문 탭에서 동맹 상태를 확인할 수 있습니다.`;
+                        return `자녀·가문 구성원이 ${house}의 구성원과 혼인했습니다!\n두 집안은 사돈 가문이 됐고 혼인동맹이 성립했습니다. (결속 ${startBond} · 명성 +40 · 처세 +2 · 가보 '명문가 혼서' 획득)\n가문 탭에서 동맹 상태를 확인할 수 있습니다.`;
                     }
                     const before = state.alliance.bond || 60;
                     state.alliance.bond = Math.min(100, before + 15 + femaleHouseholdBonus().allianceBondBonus);
-                    addLog(`[혼인동맹] ${state.alliance.house}과(와)의 혼사로 동맹이 굳어졌습니다. (결속 ${before} → ${state.alliance.bond})`, 'amber');
+                    addLog(`[혼인동맹] 자녀·가문 구성원의 추가 혼인으로 사돈 가문 ${state.alliance.house}과의 동맹이 굳어졌습니다. (결속 ${before} → ${state.alliance.bond})`, 'amber');
                     renderFamily();
-                    return `${state.alliance.house}과(와)의 혼사로 동맹이 굳어졌습니다.\n(결속 ${before} → ${state.alliance.bond} · 명성 +40 · 처세 +2)`;
+                    return `자녀·가문 구성원의 추가 혼인으로 사돈 가문 ${state.alliance.house}과의 동맹이 굳어졌습니다.\n(결속 ${before} → ${state.alliance.bond} · 명성 +40 · 처세 +2)`;
                 }};
             }
             showModal('일반 이벤트', `${state.year}년`, ge.title, ge.desc, choices, null);
@@ -3995,12 +3995,12 @@ function triggerMarriageEvent(isConcubine) {
     const allianceFaction = isAlliance ? getFactionsForEra(state.year)[Math.floor(Math.random() * 4)].id : null;
     const formAlliance = () => {
         if (!isAlliance) return '';
-        state.alliance = { house: allianceHouse, faction: allianceFaction, year: state.year, bond: 65 };
+        state.alliance = { house: allianceHouse, faction: allianceFaction, year: state.year, bond: 65, basis:'family-member' };
         state.fame += 40;
         if (!state.faction) state.faction = allianceFaction;
         if (!state.relics.includes('명문가 혼서')) state.relics.push('명문가 혼서');
-        addLog(`[혼인동맹] ${allianceHouse}과(와) 혼인동맹을 맺었습니다. 파벌·명성 이득과 함께 동맹의 의무도 생겼습니다.`, 'amber');
-        return `\n${allianceHouse}과의 혼인동맹 성립! (명성 +40, 가보 '명문가 혼서' 획득)`;
+        addLog(`[혼인동맹] 가문 구성원의 혼인으로 ${allianceHouse}과(와) 사돈 가문이 됐고, 혼인동맹이 성립했습니다. 파벌·명성 이득과 함께 동맹의 의무도 생겼습니다.`, 'amber');
+        return `\n가문 구성원의 혼인으로 ${allianceHouse}과(와) 사돈 가문이 됐고, 혼인동맹이 성립했습니다! (명성 +40, 가보 '명문가 혼서' 획득)`;
     };
     showModal(isConcubine ? '측실 제안' : '연애 · 혼담', `${state.year}년`, isConcubine ? `${candidate}을(를) 측실로 들이겠습니까` : `${candidate}과의 혼담`, isConcubine ? `이미 본처 ${state.spouse.name}이(가) 있지만, 이 시대에는 측실을 두는 일이 흔했습니다. ${candidate}(${candidateAge}세) 집안에서 측실로 들여 달라는 청이 들어왔습니다. 측실의 자녀는 서자로 기록되어 승계에서 본처 자녀보다 뒤로 밀립니다.` : `집안에서 ${candidate}(${oppGender === 'male' ? '남' : '여'} · ${candidateAge}세)과의 혼담이 들어왔습니다.${isAlliance ? ` 상대는 ${allianceHouse} 출신으로, 혼인하면 파벌·명성 이득이 크지만 동맹의 의무도 따라옵니다.` : ''}`, [
         { text: '성대한 혼례를 올린다 (성공률 85%, 자본 -80)', custom: () => {
@@ -4861,7 +4861,7 @@ function renderFamily() {
         <div class="text-xs font-bold text-amber-300">가문 성향 · 가훈</div>
         <div class="text-xs text-stone-300">${state.motto ? `가훈: <b class="text-amber-200">"${ETHOS_INFO[state.motto].motto}"</b> (${ETHOS_INFO[state.motto].label} · ${ETHOS_INFO[state.motto].bonus} · ${ETHOS_INFO[state.motto].penalty})` : '아직 가훈이 정해지지 않았습니다. 선택이 쌓이면 성향이 굳어집니다.'}</div>
         <div class="text-[11px] text-stone-400">${Object.keys(ETHOS_INFO).map(k => `${ETHOS_INFO[k].label} ${(state.ethos||{})[k]||0}`).join(' · ')}</div>
-        <div class="text-xs text-stone-300 pt-1">혼인동맹: ${state.alliance ? `<b class="text-amber-200">${goryeoText(state.alliance.house)}</b> (결속 ${state.alliance.bond} · ${state.alliance.year}년 성립)` : '없음 — 명문가 혼담이 오면 맺을 수 있습니다'}</div>
+        <div class="text-xs text-stone-300 pt-1">혼인동맹: ${state.alliance ? `<b class="text-amber-200">${goryeoText(state.alliance.house)}</b> (자녀·가문 구성원의 혼인으로 맺은 사돈 가문 · 결속 ${state.alliance.bond} · ${state.alliance.year}년 성립)` : '없음 — 명문가가 자녀·가문 구성원의 혼사를 청하면 맺을 수 있습니다'}</div>
         <div class="text-xs text-stone-300">후계자 경쟁도: <b class="${(state.heirRivalry||0) >= 45 ? 'text-rose-400' : 'text-emerald-300'}">${state.heirRivalry || 0}</b>${state.favoredChild ? ` · 유력 후계자 ${state.favoredChild}` : ''}${(state.branchFamilies||[]).length ? `<br>분가 세력: ${state.branchFamilies.map(b => `${b.name} 분가(${b.year}년)`).join(', ')}` : ''}</div>
     </div>`;
     html += `<div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700 space-y-1.5">
