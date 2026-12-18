@@ -346,6 +346,7 @@ body{padding:24px!important;font-size:16px}
             </div>
             <!-- 시간 배속 및 저장/불러오기 -->
             <div class="flex flex-wrap items-center gap-1.5">
+                <button onclick="claimDailyReward()" class="px-2.5 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-600 border border-amber-500/50 text-white text-xs font-bold">🎁 일일 보상</button>
                 <button onclick="saveGame()" class="px-2.5 py-1.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-500/50 text-emerald-200 text-xs font-bold">저장</button>
                 <button onclick="loadGame(false)" class="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600 text-amber-300 text-xs font-bold">불러오기</button>
                 <button onclick="setSpeed(0)" id="spd-0" class="px-2.5 py-1.5 rounded-lg bg-stone-800 border border-stone-600 text-xs font-bold">⏸</button>
@@ -449,6 +450,15 @@ body{padding:24px!important;font-size:16px}
             <div class="text-left bg-stone-800/60 p-3 rounded-xl">
                 <div class="text-xs font-bold text-amber-300 mb-1">📜 가문 연대기</div>
                 <div id="ending-chronicle" class="text-[11px] text-stone-300 leading-relaxed max-h-44 overflow-y-auto space-y-1"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700">
+                <div class="text-xs font-bold text-sky-300 mb-1">다른 가문 이야기 (교차 홍보)</div>
+                <div class="flex flex-wrap gap-2 text-xs">
+                    <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/human-or-ai-game/">인간인가 AI인가</a>
+                    <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/cafe-owner-game/">카페 사장 키우기</a>
+                    <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/chem-career-game/">화학 전공 인생 시뮬레이션</a>
+                    <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/hazmat-expert-game/">위험물 전문가 키우기</a>
+                </div>
             </div>
             <button onclick="shareResult()" class="w-full py-3 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-black text-sm">결과 공유하기</button>
             <button onclick="location.reload()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-black text-sm">새로운 가문으로 다시 시작</button>
@@ -735,6 +745,55 @@ function dynastyCountryName(year) {
     if (regime === 'federation-monarchy') return base + ' 자치왕국';
     return y < 1876 ? base : base + ' 왕국';
 }
+
+// ===== 세종대왕 등장 여부와 훈민정음 =====
+// 조선이 서지 않거나 세종이 등장하지 않는 세계에서는 훈민정음이 나오지 않는다.
+// 문자 생활은 한자 중심으로 이어지고, 문명 발전 속도에도 지연이 붙는다(civLeadYears).
+// 세종이 등장하는 세계(기록대로의 조선, 또는 1446년 이전에 개창된 조선)에서는
+// 훈민정음이 정상 반포되고 발전 속도가 소폭 앞당겨진다.
+function sejongAppearsInWorld() {
+    try {
+        if (!state) return true;
+        const alt = state.altHistory || {};
+        if (alt.sejongAppeared) return true;
+        if (alt.sejongAbsent) return false;
+        if ((state.startYear || 1370) > 1450) return true; // 세종 이후 시작은 이미 등장한 역사
+        if (alt.joseon && (alt.joseon.foundedYear || 9999) <= 1446) return true;
+        const r = state.rulingDynasty;
+        if (r && r.countryName === '조선' && (r.foundedYear || 9999) <= 1446) return true;
+        if (alt.empire || alt.laterEmpire || alt.goryeo || alt.balhaeSurvives) return false;
+        if (alt.balhaeJoined && !alt.balhaeFell) return false;
+        if (r && (r.foundedYear || 9999) <= 1450) return false; // 국호 유지 이씨 왕조·태봉·고려 전환 등 다른 왕조
+        if (state.royal && (state.royal.isRoyal || state.royal.formerRoyal)
+            && (state.royal.foundedYear || 9999) <= 1450) return false;
+        if (state.royalBranch && state.royalBranch.throne
+            && (state.royalBranch.year || 9999) <= 1450) return false;
+        return true; // 기록대로 조선이 서는 세계
+    } catch(e) { return true; }
+}
+function sejongCivShift(year) {
+    const y = (typeof year === 'number') ? year : (state && state.year);
+    if (!y || y < 1450) return 0; // 세종 재위(1418~1450)가 지난 뒤부터 갈린다
+    return sejongAppearsInWorld() ? 3 : -8;
+}
+function scrubHunminText(text) {
+    if (typeof text !== 'string' || sejongAppearsInWorld()) return text;
+    return text
+        .split('훈민정음 목판').join('한자 경전 목판')
+        .split('훈민정음 창제와').join('한자 중심 문자 생활과')
+        .split('고려 문자 창제').join('한자 중심 문자 생활')
+        .split('새 문자 창제').join('한자 중심 문자 생활')
+        .split('훈민정음 창제').join('한자 중심 문자 생활')
+        .split('훈민정음 반포').join('한자 중심 문자 질서 유지')
+        .split('훈민정음 보급').join('한자 교육 보급')
+        .split('훈민정음').join('한자 문자 질서')
+        .split('고려 문자 보급').join('한자 교육 보급')
+        .split('고려 문자').join('한자 문자 질서')
+        .split('새 문자 반포').join('한자 중심 문자 질서 유지')
+        .split('새 문자 보급').join('한자 교육 보급')
+        .split('새 글자').join('한자 경전')
+        .split('새 문자').join('한자 문자');
+}
 function dynastyEraName(year) {
     const y = (typeof year === 'number') ? year : state.year;
     const base = dynastyBaseName();
@@ -804,7 +863,7 @@ function coupCountryBase(year) {
     if ((alt.gaehwa || alt.noColon) && y >= 1876) return '대한';
     if ((alt.unified || alt.warAvoided) && y >= 1945) return '통일 한반도';
     if (y >= 1910 && y < 1945) return '조선';
-    return y < 668 ? ((typeof NATION_META !== 'undefined' && state && NATION_META[state.nation]) ? NATION_META[state.nation].name : '삼국') : y < 918 ? '통일신라' : y < 1392 ? '고려' : y < 1897 ? '조선' : y < 1948 ? '대한' : '대한민국';
+    return y < 1392 ? affiliationBaseName(y) : y < 1897 ? '조선' : y < 1948 ? '대한' : '대한민국';
 }
 // 정권·왕조가 바뀐 세계에서는 조선 고유명 정변(중종반정 등)과 조선 왕 이름이 그대로 나오면 안 된다.
 // 같은 시기에 정변이 일어날 수는 있지만, 그 국가 기준의 다른 정변으로 표시한다.
@@ -949,7 +1008,7 @@ function coupProperNameText(text, base, keepIndependence) {
         ['분열 위기됐', '분열 위기에 놓였']
     ];
     postPairs.forEach(([a,b]) => { out = out.split(a).join(b); });
-    return out;
+    return scrubHunminText(out);
 }
 function dynastyText(text, year) {
     if (typeof text !== 'string') return text;
@@ -989,7 +1048,7 @@ function dynastyText(text, year) {
     ]);
     let out = text;
     pairs.forEach(([a,b]) => { out = out.split(a).join(b); });
-    return out;
+    return scrubHunminText(out);
 }
 function goryeoText(text, year) {
     if (typeof text !== 'string') return text;
@@ -1110,7 +1169,7 @@ function goryeoText(text, year) {
     ].forEach(([a,b]) => { out = out.split(a).join(b); });
     }
     if (!isGoryeoRoute(y) && !isDynastyRoute(y) && regimeChangedForCoup(y)) out = coupProperNameText(out, coupCountryBase(y), isColonized(y) || (y >= 1905 && y <= 1945 && !isSovereignAltRoute(y)));
-    return dynastyText(out, y);
+    return scrubHunminText(dynastyText(out, y));
 }
 function goryeoCelebExcluded(name) { return celebRouteExcluded(name); }
 // ===== 삼국·후삼국 인물 소속 국가 분류 =====
@@ -1250,12 +1309,83 @@ function sovereignAltActive(year) {
     return !!(((alt.gaehwa || alt.noColon) && y >= 1876) || ((alt.unified || alt.warAvoided) && y >= 1945)
         || (isHistoryDiverged(y) && y >= 1876));
 }
+// 궁예(869~918)·왕건(877~943)은 실제 출현 시기에만 본인으로 등장한다.
+// 분열 시기가 실제 후삼국(892~936년)과 다르면 가상 궁씨 건국자·왕씨 전환자가 같은 흐름을 이끈다.
+const TAEBONG_VIRTUAL_FOUNDERS = ['궁현','궁철','궁담','궁수','궁린','궁혁'];
+const TAEBONG_VIRTUAL_CONVERTERS = ['왕준','왕현','왕담','왕린','왕혁','왕수'];
+function taebongFounderReal(fragYear) { return fragYear >= 885 && fragYear <= 918; }
+function taebongConverterReal(fragYear, year) {
+    return fragYear >= 885 && fragYear <= 936 && (year == null || year <= 943);
+}
+function taebongFragYear() {
+    const alt = (state && state.altHistory) || {};
+    return (alt.taebongStory && alt.taebongStory.fragYear)
+        || (alt.fragmentation && alt.fragmentation.year)
+        || (alt.taebongGoryeo && alt.taebongGoryeo.fragYear) || 0;
+}
+function makeTaebongStory(fragYear) {
+    const founderReal = taebongFounderReal(fragYear);
+    const converterReal = taebongConverterReal(fragYear);
+    return { fragYear, ruleYear: fragYear + 5, tyrannyYear: null, wanggeonYear: null,
+        beats: {}, bonus: 0, stance: null, ruleChoice: null,
+        founderReal, converterReal,
+        founderName: founderReal ? '궁예' : TAEBONG_VIRTUAL_FOUNDERS[Math.abs(fragYear) % TAEBONG_VIRTUAL_FOUNDERS.length],
+        converterName: converterReal ? '왕건' : TAEBONG_VIRTUAL_CONVERTERS[Math.abs(fragYear) % TAEBONG_VIRTUAL_CONVERTERS.length],
+        altConverterName: TAEBONG_VIRTUAL_CONVERTERS[(Math.abs(fragYear) + 3) % TAEBONG_VIRTUAL_CONVERTERS.length] };
+}
+function taebongActors() {
+    const story = (typeof ensureTaebongStory === 'function') ? ensureTaebongStory() : null;
+    if (!story) return { founder:'궁예', converter:'왕건', tyrant:'궁예', founderTitle:'궁예 왕',
+        converterTitle:'왕건 장군', tyrantTitle:'궁예 왕', founderReal:true, converterReal:true };
+    if (!story.founderName) Object.assign(story, makeTaebongStory(story.fragYear || state.year),
+        { beats: story.beats || {}, bonus: story.bonus || 0, stance: story.stance || null,
+          ruleChoice: story.ruleChoice || null, tyrannyYear: story.tyrannyYear || null,
+          wanggeonYear: story.wanggeonYear || null, closed: story.closed || false });
+    let converter = story.converterName, converterReal = !!story.converterReal;
+    if (converterReal && state.year > 943) { converter = story.altConverterName; converterReal = false; }
+    let tyrant = story.founderName;
+    if ((story.founderReal && state.year > 918) || (!story.founderReal && state.year > (story.fragYear || 0) + 45)) {
+        tyrant = '궁씨 후계 왕';
+    }
+    return { founder: story.founderName, converter, tyrant,
+        founderTitle: story.founderName + ' 왕',
+        converterTitle: converter + ' 장군',
+        tyrantTitle: tyrant === '궁씨 후계 왕' ? tyrant : tyrant + ' 왕',
+        founderReal: !!story.founderReal, converterReal };
+}
+function taebongEstablished() {
+    try {
+        const alt = (state && state.altHistory) || {};
+        if (alt.empire !== 'baekje') return false;
+        if (alt.fragmentation) return true; // 분열로 태봉이 이미 서 있다
+        if (state.rulingDynasty && state.rulingDynasty.countryName === '태봉') return true;
+        return !!(alt.taebongGoryeo && alt.taebongGoryeo.status === 'pending');
+    } catch(e) { return false; }
+}
 function celebRouteExcluded(name, year) {
     const y = (typeof year === 'number') ? year : state.year;
     // 가상 개혁가 윤서하는 주권 루트에서 서윤결로 대체되는 기존 구조를 유지한다.
     if (name === '윤서하' && (isGoryeoRoute(y) || sovereignAltActive(y))) return true;
-    // 고려 존속 세계에서는 조선 왕인 세종대왕이 성립하지 않는다 (가상 성군 문성왕이 대신한다).
-    if (isGoryeoRoute(y) && name === '세종대왕') return true;
+    // 조선이 서지 않거나 세종이 등장하지 않는 세계에서는 세종대왕이 성립하지 않는다.
+    if (name === '세종대왕' && !sejongAppearsInWorld()) return true;
+    if (name === '세종대왕' && sejongAppearsInWorld()) return false;
+    if (name === '세종대왕' && state.rulingDynasty && state.rulingDynasty.countryName === '조선'
+        && (state.rulingDynasty.foundedYear || 9999) <= 1446) return false;
+    // 백제 통일 세계에서 태봉이 서면 궁예는 그 건국자로 등장할 수 있다.
+    // 태봉이 성립하지 않는 세계(고구려 통일 등)에서는 기존 제외를 유지한다.
+    if (name === '궁예' && state.altHistory && state.altHistory.taebongGoryeo
+        && state.altHistory.taebongGoryeo.status === 'done') return true;
+    // 실제 시기(885~918년 건국)가 아닌 분열에서는 궁예·왕건 본인이 등장하지 않는다.
+    if (name === '궁예' && state.altHistory && state.altHistory.empire === 'baekje'
+        && taebongFragYear() && !taebongFounderReal(taebongFragYear())) return true;
+    if (name === '왕건' && state.altHistory && state.altHistory.empire === 'baekje'
+        && taebongFragYear() && !taebongConverterReal(taebongFragYear(), state.year)) return true;
+    if (name === '궁예' && taebongEstablished() && taebongFounderReal(taebongFragYear())) return false;
+    // 태봉에서 고려로 전환이 끝난 세계에서는 왕건이 고려 태조로 등장할 수 있다.
+    if (name === '왕건' && state.altHistory && state.altHistory.taebongGoryeo
+        && state.altHistory.taebongGoryeo.status === 'done'
+        && taebongConverterReal(taebongFragYear(), state.altHistory.taebongGoryeo.convertedYear)
+        && state.rulingDynasty && state.rulingDynasty.countryName === '고려') return false;
     // 발해 존속 세계에서는 고려·조선 왕·건국자가 성립하지 않는다 (가상인물이 대신한다).
     if (state.altHistory && state.altHistory.balhaeSurvives && y >= 926 && ALT_EXCLUDED_KINGS.has(name)) return true;
     // 대고구려·대백제 통일 세계에서는 발해가 건국되지 않으므로 발해 왕이 등장하지 않는다.
@@ -1286,6 +1416,13 @@ function purgeExcludedCelebRelations() {
 
 function goryeoCeleb(c) {
     if (!c) return c;
+    if (c.name === '이성계' && state.altHistory && state.altHistory.joseon && state.altHistory.joseon.real
+        && state.rulingDynasty && state.rulingDynasty.countryName === '조선') {
+        return { ...c, role:'조선 태조',
+            story:'조선을 개창한 이성계가 새 나라의 기틀을 다지며 가문의 충성과 협력을 청합니다.',
+            choices: (c.choices || []).map((ch, i) => ({ ...ch,
+                text: i === 0 ? '조선 개국공신으로 충성을 맹세한다' : '조용히 물러나 가문을 지킨다' })) };
+    }
     if (c.altRoutes) {
         const base = isDynastyRoute() ? dynastyBaseName() : isBalhaeRoute() ? '발해' : isGoryeoRoute() ? '고려' : '대한';
         const sub = t => goryeoText(String(t || '').split('§').join(base));
@@ -1428,8 +1565,11 @@ function getRankTitle(jobId, rankIdx, year) {
     }
     if (y < 1370) {
         const at = [...ANCIENT_RANKS[type]];
-        if (type === 'official' && y < 668) { // 삼국 최고 재상 칭호는 나라마다 다르다
-            at[10] = state.nation === 'goguryeo' ? '대막리지' : state.nation === 'baekje' ? '상좌평' : '상대등';
+        if (type === 'official') { // 최고 재상 칭호는 소속 나라마다 다르다
+            const aff = affiliationBaseName(y);
+            if (y < 668) at[10] = state.nation === 'goguryeo' ? '대막리지' : state.nation === 'baekje' ? '상좌평' : '상대등';
+            else if (aff === '발해' || aff === '고구려 유민') at[10] = '대내상';
+            else if (aff === '통일신라' || aff === '신라') at[10] = '상대등';
         }
         return dynastyText(at[rankIdx] || at[0], y);
     }
@@ -1453,9 +1593,40 @@ function rankTenureLeft() {
     return Math.max(0, (nr.tenure || 0) - (state.year - (state.rankSinceYear || state.year)));
 }
 
+
+// ===== 소속 국가 기준 이름 =====
+// 파벌·직함·시대 표현은 가문이 실제로 속한 나라 기준으로 표시한다.
+// 발해 소속인데 통일신라 파벌(화랑파·진골)이 나오거나, 후백제·태봉 소속인데
+// 통일신라·고려 기준 문구가 나오는 일이 없게 한다.
+function affiliationBaseName(year) {
+    const y = (typeof year === 'number') ? year : state.year;
+    const alt = (state && state.altHistory) || {};
+    if (typeof isBalhaeRoute === 'function' && isBalhaeRoute(y)) return y < 698 ? '고구려 유민' : '발해';
+    if (alt.balhaeSurvives && y >= 926) return '발해';
+    if (alt.fragmentation && typeof fragmentationSides === 'function') {
+        const sides = fragmentationSides();
+        if (sides) {
+            const side = alt.fragmentation.playerSide;
+            return (side && sides[side]) ? sides[side].name : sides.original.name;
+        }
+    }
+    if (isDynastyRoute(y)) return dynastyBaseName();
+    if (alt.laterEmpire) return { hubaekje:'후백제', taebong:'태봉', silla:'신라' }[alt.laterEmpire] || '후백제';
+    if (alt.empire) return alt.empire === 'goguryeo' ? '대고구려' : '대백제';
+    if (y < 668) return { goguryeo:'고구려', baekje:'백제', silla:'신라' }[state.nation] || '삼국';
+    if (y < 900) return '통일신라';
+    if (y < 918) return { taebong:'태봉', hubaekje:'후백제', silla:'신라' }[state.nation] || '신라';
+    if (y < 936) {
+        if (state.nation === 'hubaekje') return '후백제';
+        if (state.nation === 'silla' && y < 935) return '신라';
+        return '고려';
+    }
+    if (isGoryeoRoute(y) || y < 1392) return '고려';
+    return rulingCountryName(y).replace(/ \(일본 제국\)$/, '');
+}
 function getFactionsForEra(year) {
     if (year < 1370) {
-        const base = isDynastyRoute(year) ? dynastyBaseName() : (year < 668 ? ((typeof NATION_META !== 'undefined' && state && NATION_META[state.nation]) ? NATION_META[state.nation].name : '삼국') : year < 918 ? '통일신라' : '고려');
+        const base = affiliationBaseName(year);
         if (year < 668) return [
             { id:'sarim', name:base + ' 왕실 충신파', desc:'명성 획득 +25%' },
             { id:'hungu', name:'귀족 · 문벌파', desc:'월 수익 +20%' },
@@ -1463,24 +1634,24 @@ function getFactionsForEra(year) {
             { id:'global', name:'호족 · 실리파', desc:'상업·외교 보너스' } ];
         if (year < 918) return [
             { id:'sarim', name:base + ' 개혁파', desc:'명성 획득 +25%' },
-            { id:'hungu', name:(isDynastyRoute(year) ? base + ' 귀족' : '진골 귀족') + ' · 기득권파', desc:'월 수익 +20%' },
-            { id:'indep', name:isDynastyRoute(year) ? '충절 · 무신파' : '충절 · 화랑파', desc:'안전도 회복' },
-            { id:'global', name:'해상교역 · 실리파', desc:'상업·외교 보너스' } ];
+            { id:'hungu', name:(base === '통일신라' ? '진골 귀족' : base + ' 귀족·호족') + ' · 기득권파', desc:'월 수익 +20%' },
+            { id:'indep', name:base === '통일신라' ? '충절 · 화랑파' : '충절 · 무신파', desc:'안전도 회복' },
+            { id:'global', name:base + ' 해상교역 · 실리파', desc:'상업·외교 보너스' } ];
         return [
             { id:'sarim', name:base + ' 개혁파 · 신진 관료', desc:'명성 획득 +25%' },
-            { id:'hungu', name:'문벌귀족 · 기득권파', desc:'월 수익 +20%' },
-            { id:'indep', name:'무신 · 충절파', desc:'안전도 회복' },
-            { id:'global', name:'해상교역 · 실리파', desc:'상업·외교 보너스' } ];
+            { id:'hungu', name:(base === '고려' ? '문벌귀족' : base + ' 귀족·호족') + ' · 기득권파', desc:'월 수익 +20%' },
+            { id:'indep', name:base + ' 무신 · 충절파', desc:'안전도 회복' },
+            { id:'global', name:base + ' 해상교역 · 실리파', desc:'상업·외교 보너스' } ];
     }
     if (isDynastyRoute(year)) {
-        const base = dynastyBaseName(); const regime = dynastyRegime(year);
+        const base = affiliationBaseName(year); const regime = dynastyRegime(year);
         if (regime === 'kingdom' && year >= 1876) return [
             { id:'sarim', name:base + ' 왕국 개화 · 계몽파', desc:'명성 획득 +25%' },
             { id:'hungu', name:base + ' 왕실 · 기득권파', desc:'월 수익 +20%' },
             { id:'indep', name:base + ' 주권수호 · 의병파', desc:'안전도 회복 · 주권수호 성향' },
             { id:'global', name:base + ' 왕국 외교 · 무역파', desc:'외교·무역 보너스' } ];
         if (regime === 'kingdom') return [
-            { id:'sarim', name:base + ' 개혁파 · 신진사대부', desc:'명성 획득 +25%' },
+            { id:'sarim', name:base + (base === '조선' ? ' 개혁파 · 신진사대부' : ' 개혁파 · 신진 관료'), desc:'명성 획득 +25%' },
             { id:'hungu', name:base + ' 왕실 · 기득권파', desc:'월 수익 +20%' },
             { id:'indep', name:base + ' 충절 · 의병파', desc:'안전도 회복 · 충절 성향' },
             { id:'global', name:base + ' 해상교역 · 실리파', desc:'상업·외교 보너스' } ];
@@ -1921,7 +2092,7 @@ const CELEBRITIES = [
       story: '장보고가 당과 왜를 잇는 거대 해상 무역망에 동참을 제안합니다.',
       choices: [ { text: '거액을 투자해 무역 파트너가 된다', eff: { wealth: 400, fame: 40, rel: { name: '장보고', val: 30 } } },
                  { text: '사양한다', eff: { safety: 10 } } ] },
-    { name: '궁예', role: '후고구려 왕', icon: '👁️', minYear: 892, maxYear: 918, deathYear: 918, minRank: 4,
+    { name: '궁예', role: '태봉 왕', icon: '👁️', minYear: 892, maxYear: 918, deathYear: 918, minRank: 4,
       story: '궁예가 관심법을 내세우며 가문의 충성을 시험합니다. 잘못 답하면 목숨이 위태롭습니다.',
       choices: [ { text: '충성을 맹세하고 세력을 보탠다', eff: { fame: 40, safety: -12, rel: { name: '궁예', val: 25 } } },
                  { text: '병을 핑계로 물러난다', eff: { safety: 8, fame: -10 } } ] },
@@ -2665,8 +2836,8 @@ const CELEBRITIES = [
       story: "이도겸이 \"백성이 근본인 나라를 설계 중인데, 재상 중심의 정치에 뜻을 함께하겠소?\"라며 제안합니다.",
       choices: [ { text: "재상 중심 개혁에 찬성한다", eff: { wealth: -180, fame: 88, pol: 3, rel: { name: "이도겸", val: 30 } } },
                  { text: "왕권이 흔들릴 수 있다며 반대한다", eff: { wealth: 342, fame: -15, rel: { name: "이도겸", val: -12 } } } ] },
-    { name: "문성왕", role: "§ 성군 · 새 문자 반포 (가상)", icon: "👑", gender: "male", minYear: 1435, maxYear: 1452, deathYear: 1456, minRank: 8, noUrgent: true, altRoutes: "alt+goryeo",
-      story: "문성왕이 국자감 깊은 밤, 눈을 비비며 \"백성들이 쉽게 익힐 새 글자를 시험해 보려 하오\"라며 조언을 구합니다.",
+    { name: "문성왕", role: "§ 성군 · 한자 교육 진흥 (가상)", icon: "👑", gender: "male", minYear: 1435, maxYear: 1452, deathYear: 1456, minRank: 8, noUrgent: true, altRoutes: "alt+goryeo",
+      story: "문성왕이 국자감 깊은 밤, 눈을 비비며 \"한자 경전을 백성에게까지 가르칠 향교와 학당을 늘리려 하오\"라며 조언을 구합니다.",
       choices: [ { text: "적극적으로 찬성하고 자금을 댄다", eff: { wealth: -220, fame: 104, int: 3, rel: { name: "문성왕", val: 30 } } },
                  { text: "사대부들의 반발을 우려해 만류한다", eff: { wealth: 418, fame: -15, rel: { name: "문성왕", val: -12 } } } ] },
     { name: "서기윤", role: "§ 천재 과학자 (가상)", icon: "🔭", gender: "male", minYear: 1438, maxYear: 1470, deathYear: 1474, minRank: 1, noUrgent: true, altRoutes: "alt",
@@ -3670,6 +3841,15 @@ const GORYEO_EXTRA_EVENTS = {
 // 분기 후 후속 이벤트 교체
 function altEventVariant(ev) {
     const y = ev.year;
+    if (y === 1443) {
+        if (sejongAppearsInWorld()) return null; // 세종의 훈민정음 창제 그대로
+        const base = rulingCountryName(y);
+        return { title:'한자 중심 문자 생활', desc:`${base}에서는 백성을 위한 문자 반포는 일어나지 않았습니다. 조정과 학문은 한자 중심으로 이어지고, 백성의 문자 생활은 이두·향찰 보조에 머물러 식자층과 백성 사이의 글자 간격이 좁혀지지 않습니다.\n문자 보급의 속도가 늦어지는 만큼 기술과 지식의 확산도 더디게 흘러갑니다.`,
+            choices:[
+                { text:'한자 교육과 향교·학당 보급에 투자한다', eff:{ fame:35, int:3, wealth:-60 } },
+                { text:'이두·향찰 문서 정리를 후원한다', eff:{ fame:25, int:2 } },
+                { text:'관망하며 상업에 집중한다', eff:{ wealth:90, neutral:1 } } ] };
+    }
     // 발해 합류 가문 (926년 존속 확정 전): 남쪽 신라·후삼국 사건은 발해 기준 서사로 바꾼다.
     if (isBalhaeRoute(y) && !altFlag('balhaeSurvives')) {
         const bv = {
@@ -3991,11 +4171,29 @@ const EDUCATION_TRACKS = {
     pol: { label:'처세·외교', jobs:['official','interpreter'] },
     cha: { label:'상업·교역', jobs:['merchant','peddler'] }
 };
-function educationTrackLabel(child) { return child && child.eduTrack ? EDUCATION_TRACKS[child.eduTrack].label : '미정 (자유 교육)'; }
+// 딸 양육·교육은 여성 관직 시대 제한과 맞춘다. 성인이 되는 해 기준으로 관직 진입이
+// 막힌 시대(cap 0)에는 무예·학문·처세 방향을 관직이 아닌 가문 경영·교역 방향으로
+// 표시하고, 적성 직업도 실제로 지위를 올릴 수 있는 상업 직업으로 정한다.
+// 개화기 이후 단계적으로 열리면(cap 1 이상) 원래 관직 방향 그대로 교육할 수 있다.
+const RESTRICTED_EDU_LABELS = { war:'무예·호위 수련', int:'학문·가문 경영', pol:'처세·교역 외교', cha:'상업·교역' };
+function daughterOfficeCap(child) {
+    if (!child || child.gender !== 'female') return 11;
+    const royalThrone = !!(state && ((state.royal && (state.royal.isRoyal || state.royal.formerRoyal)) || (state.royalBranch && state.royalBranch.throne)));
+    if (royalThrone) return 11;
+    const adultYear = state.year + Math.max(0, 18 - (child.age || 0));
+    return femaleEraCap(adultYear);
+}
+function educationTrackRestricted(child, track) { return track !== 'cha' && daughterOfficeCap(child) <= 0; }
+function educationTrackLabelFor(child, track) {
+    return educationTrackRestricted(child, track) ? RESTRICTED_EDU_LABELS[track] : EDUCATION_TRACKS[track].label;
+}
+function educationTrackLabel(child) { return child && child.eduTrack ? educationTrackLabelFor(child, child.eduTrack) : '미정 (자유 교육)'; }
+function restrictedJobForTrack(track) { return track === 'war' ? 'peddler' : 'merchant'; }
 function applyEducationDirection(child, force) {
     if (!child || !child.eduTrack || !child.stats) return;
     if (!force && (child.age || 0) < 10) return;
     const t = child.eduTrack, st = child.stats;
+    if (educationTrackRestricted(child, t)) { child.jobId = restrictedJobForTrack(t); return; }
     if (t === 'war') child.jobId = st.pol >= st.war + 4 ? 'fallen' : 'soldier';
     else if (t === 'int') child.jobId = st.cha >= st.int - 2 ? 'doctor' : 'scholar';
     else if (t === 'pol') child.jobId = st.cha >= st.pol ? 'interpreter' : 'official';
@@ -4021,6 +4219,9 @@ function normalizeChild(child) {
     child.children = (Array.isArray(child.children) ? child.children : [])
         .filter(c => c && typeof c === 'object' && typeof c.name === 'string')
         .map(c => normalizeChild(c));
+    if (child.gender === 'female' && daughterOfficeCap(child) <= 0 && isOfficeJob(child.jobId))
+        child.jobId = child.eduTrack ? restrictedJobForTrack(child.eduTrack)
+            : (['soldier', 'fallen'].includes(child.jobId) ? 'peddler' : 'merchant');
     child.marriageDeclinedUntilYear = Math.max(0, Math.floor(child.marriageDeclinedUntilYear || 0));
     child.lastMarriageOfferYear = Math.max(0, Math.floor(child.lastMarriageOfferYear || 0));
     return child;
@@ -4085,7 +4286,7 @@ function ageAndEducateChild(c) {
         }
         if (!c.eduTrack && c.age >= 13) {
             c.eduTrack = ['war','int','pol','cha'].sort((a,b) => c.stats[b] - c.stats[a])[0];
-            addLog(`[자녀 교육] ${c.name}의 적성이 드러나 교육 방향이 '${EDUCATION_TRACKS[c.eduTrack].label}'(으)로 정해졌습니다.`,'sky');
+            addLog(`[자녀 교육] ${c.name}의 적성이 드러나 교육 방향이 '${educationTrackLabel(c)}'(으)로 정해졌습니다.`,'sky');
         }
         applyEducationDirection(c);
     }
@@ -4247,6 +4448,11 @@ function eraSchoolName(year) {
     if (y >= 1900) return '학교·대학';
     if (y >= 1876) return '신식 학교';
     if (isGoryeoRoute(y)) return '국자감';
+    const aff = affiliationBaseName(y);
+    if (aff === '발해' || aff === '고구려 유민') return '주자감';
+    if (aff === '태봉' || aff === '후백제' || aff === '후신라') return '학당';
+    if (aff === '신라' || aff === '통일신라') return '국학';
+    if (aff === '고려') return '국자감';
     if (isDynastyRoute(y)) return '국학';
     if (y < 668) return state.nation === 'goguryeo' ? '태학' : state.nation === 'baekje' ? '박사 학당' : '학당';
     if (y < 918) return '국학';
@@ -4276,10 +4482,10 @@ function heirInfoHTML(child, badge, sub) {
     const st = child.stats || { war:0, int:0, pol:0, cha:0 };
     const total = st.war + st.int + st.pol + st.cha;
     const topKey = ['war','int','pol','cha'].sort((a,b) => st[b] - st[a])[0];
+    normalizeChild(child);
     const jobName = getJobNameForEra(child.jobId || state.jobId, state.year);
     const favoredTag = state.favoredChild && child.name === state.favoredChild ? ' · ★유력 후계자' : '';
     const roleTag = child.seoja ? (child.gender === 'male' ? '서자 (측실 소생)' : '서녀 (측실 소생)') : child.isAdopted ? '양자 · 조카' : child.isSibling ? (child.gender === 'male' ? '남동생' : '여동생') : (child.gender === 'male' ? '아들' : '딸');
-    normalizeChild(child);
     return `<span class="flex items-center gap-3">${personPortraitHTML(child, state.year, 'w-12 h-12')}
         <span class="flex-1">
             <span class="block font-bold text-amber-200">[${badge}] ${child.name} <span class="text-stone-300 font-normal">(${roleTag}${favoredTag} · ${child.gender === 'male' ? '남' : '여'} · ${child.age || 20}세)</span></span>
@@ -4302,7 +4508,7 @@ function makeHeirFallback(kind) {
         bornYear: state.year - 24, portraitKey: newPortraitKey(state.year, gender), spouse: null, children: [], marriageDeclinedUntilYear: 0 };
     child.eduTrack = { soldier:'war', fallen:'war', scholar:'int', doctor:'int', official:'pol', interpreter:'pol', merchant:'cha', peddler:'cha' }[child.jobId] || null;
     if (kind === 'adopted') child.isAdopted = true; else child.isSibling = true;
-    return child;
+    return normalizeChild(child);
 }
 
 
@@ -4336,14 +4542,19 @@ function regionName(id, year) {
         if (g[r.id]) return g[r.id];
     }
     if (r.id === 'capital' && isDynastyRoute(y))
-        return y < 1876 ? dynastyBaseName() + ' 왕도' : y < 1945 ? dynastyBaseName() + ' 황도' : y < 2040 ? '수도·수도권' : '지구 수도권';
+        return y < 1876 ? affiliationBaseName(y) + ' 왕도' : y < 1945 ? affiliationBaseName(y) + ' 황도' : y < 2040 ? '수도·수도권' : '지구 수도권';
     if (r.id === 'capital' && isSovereignAltRoute(y))
         return y < 1945 ? '황도·수도권' : y < 2040 ? '서울·수도권' : '지구 수도권';
     if (r.id === 'capital' && altFlag('unified') && y >= 1945)
         return y < 2040 ? '통일 수도·수도권' : '지구 수도권';
     if (r.id === 'capital' && altFlag('warAvoided') && y >= 1945)
         return y < 2040 ? '서울·수도권' : '지구 수도권';
-    if (r.id === 'capital' && y < 1370) return y < 668 ? ((typeof NATION_META !== 'undefined' && state && NATION_META[state.nation]) ? NATION_META[state.nation].capital : '수도') : y < 918 ? '금성(경주)' : '개경';
+    if (r.id === 'capital' && y < 1370) {
+        const aff = affiliationBaseName(y);
+        return { '고구려':'국내성·평양', '백제':'사비성', '신라':'금성(경주)', '통일신라':'금성(경주)',
+            '발해':'동모산·상경', '고구려 유민':'동모산', '태봉':'철원', '후백제':'전주', '후신라':'금성(경주)',
+            '고려':'개경' }[aff] || aff + ' 왕도';
+    }
     return r.names[rankEraKey(y)] || r.names.classic;
 }
 const RELIC_INFO = {
@@ -4946,6 +5157,11 @@ function updateKingdomInstability() {
         + (Math.abs(state.policyLean || 0) >= 8 ? 4 : 0);
     const dyn = dynastyInfo(state.year);
     if (dyn) target += Math.min(11, Math.max(0, state.year - (dyn.foundedYear || state.year) - 180) / 45);
+    // 삼국 통일 제국은 통일 후 약 200년이 지나면 지방 호족 성장으로 분열 압력이 쌓인다.
+    // 실제 후삼국(892~936년)처럼 통일 후 200~250년 무렵에 분열이 열릴 수 있게 한다.
+    if (state.altHistory && state.altHistory.empire && state.year >= 840) {
+        target += state.year <= 980 ? Math.min(20, (state.year - 840) * 0.22) : Math.max(8, 20 - (state.year - 980) * 0.04);
+    }
     if (state.altHistory && state.altHistory.fragmentation) target += 16;
     let score = kingdomInstabilityScore() + (target - kingdomInstabilityScore()) * 0.07;
     // 드문 충격이 쌓일 때만 임계값을 넘는다. 한 번의 충격만으로 분열이 확정되지는 않는다.
@@ -4976,7 +5192,7 @@ function fragmentationSides() {
         third: { key:'third', name:'후백제', surname:'부여' } };
     return {
         original: { key:'original', name:'대백제', surname:'부여' },
-        rebel: { key:'rebel', name:'후고구려', surname:'고' },
+        rebel: { key:'rebel', name:'태봉', surname:'궁' },
         third: { key:'third', name:'후신라', surname:'김' } };
 }
 function resolveFragmentationChoice(side, frag) {
@@ -4989,7 +5205,7 @@ function resolveFragmentationChoice(side, frag) {
         state.regimeTrust = Math.max(0, (state.regimeTrust == null ? 50 : state.regimeTrust) - 20);
         recordChronicle(`${frag.year}년 ${sides.original.name} 분열로 후삼국 시대가 열렸으나 가문은 관망했습니다.`);
         addLog(`[후삼국 분열·관망] ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name}의 삼국 대치가 시작됐습니다.`, 'rose');
-        return `가문은 어느 편에도 서지 않고 본거지를 지켰습니다. 대신 세 나라 모두 가문을 의심합니다.\n${frag.reunifyYear}년 무렵 재통일 전쟁의 결말이 갈립니다. (안전 +6 · 명성 -30 · 정권 신뢰도 -20)`;
+        return `가문은 어느 편에도 서지 않고 본거지를 지켰습니다. 대신 세 나라 모두 가문을 의심합니다.${sides.rebel.name === '태봉' ? `\n북방에서는 ${taebongActors().founder} 왕을 중심으로 호족들이 결집해 태봉을 세웠고, 대백제 조정은 토벌령을 내렸습니다.` : ''}\n${frag.reunifyYear}년 무렵 재통일 전쟁의 결말이 갈립니다. (안전 +6 · 명성 -30 · 정권 신뢰도 -20)`;
     }
     const chosen = side === 'rebel' ? sides.rebel : sides.original;
     state.fame += side === 'rebel' ? 70 : 60;
@@ -5003,7 +5219,7 @@ function resolveFragmentationChoice(side, frag) {
     recordChronicle(`${frag.year}년 ${sides.original.name} 분열로 후삼국 시대가 열렸고, 가문은 ${chosen.name} 편에 섰습니다.`);
     addLog(`[후삼국 분열] ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name} — 가문은 ${chosen.name} 편입니다.`, 'amber');
     renderPolitics(); renderFamily();
-    return `가문은 ${chosen.name} 편에 섰습니다. ${frag.reunifyYear}년 무렵 재통일 전쟁에서 이기면 개국공신이 되고, 지면 유배·몰락을 피하기 어렵습니다.\n명성 +${side === 'rebel' ? 70 : 60} · 공적 +4 · 안전 -${side === 'rebel' ? 15 : 12}`;
+    return `가문은 ${chosen.name} 편에 섰습니다.${chosen.name === '태봉' ? ` ${taebongActors().founder} 왕 휘하 북방 호족 결집에 합류해 태봉 건국의 공신이 될 기회를 잡았습니다.` : sides.rebel.name === '태봉' ? ` 대백제 토벌군에 합류해 ${taebongActors().founder} 왕의 태봉과 맞서게 됐습니다.` : ''} ${frag.reunifyYear}년 무렵 재통일 전쟁에서 이기면 개국공신이 되고, 지면 유배·몰락을 피하기 어렵습니다.\n명성 +${side === 'rebel' ? 70 : 60} · 공적 +4 · 안전 -${side === 'rebel' ? 15 : 12}`;
 }
 function triggerFragmentation() {
     const sides = fragmentationSides();
@@ -5012,23 +5228,35 @@ function triggerFragmentation() {
         originalName: sides.original.name, rebelName: sides.rebel.name, thirdName: sides.third.name,
         playerSide: null, instability: Math.round(kingdomInstabilityScore()) };
     state.altHistory.fragmentation = frag;
+    if (state.altHistory.empire === 'baekje') {
+        state.altHistory.taebongStory = makeTaebongStory(frag.year);
+        const founder = state.altHistory.taebongStory.founderName;
+        recordChronicle(`${frag.year}년 북방 호족들이 ${founder} 왕을 중심으로 결집해 태봉을 세웠습니다.`);
+        addLog(`[태봉 성립] ${founder} 왕이 북방 호족을 결집해 태봉 건국을 선언했습니다. 대백제 조정은 토벌령을 내렸습니다.`, 'amber');
+    }
     state.altHistory.fragmentationCount = (state.altHistory.fragmentationCount || 0) + 1;
     state.altHistory.lastFragmentationYear = state.year;
     markHistoryDiverged();
     const reasons = kingdomInstabilityReasons().join(' · ') || '왕권 약화와 지방 호족의 성장';
     modalQueue.push(() => showModal('대체역사 분열', `${state.year}년`, `${sides.original.name} 분열 — 후삼국 시대가 열렸다`,
-        `${reasons}이(가) 겹치며 ${sides.original.name}의 왕위 계승 분쟁과 지방 호족 반란이 폭발했습니다.\n남쪽에서는 ${sides.rebel.name}이(가) 부흥을 선언하고, 또 다른 지방 세력은 ${sides.third.name}을(를) 세웠습니다. 통일 왕조는 ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name}의 후삼국 대치로 갈라졌습니다.\n\n재통일 주체는 원래 왕조, 반란 세력, 제3 세력 중 하나로 갈립니다. 가문은 어느 편에 서겠습니까?\n현재 국가 불안정도 ${frag.instability}`,
+        sides.rebel.name === '태봉'
+            ? `${reasons}이(가) 겹치며 대백제의 왕위 계승 분쟁과 지방 호족 반란이 폭발했습니다.\n북방에서는 ${taebongActors().founderReal ? '승려 출신 궁예가 미륵의 나라를 내세우며' : `북방 호족 출신 ${taebongActors().founder} 왕이 새 나라를 내세우며`} 호족들을 결집해 태봉 건국을 선언했습니다. 대백제 조정은 ${taebongActors().founder} 왕을 역적으로 규정하고 토벌령을 내렸으나, 북방 호족들은 속속 태봉으로 모여들고 있습니다. 남쪽에서는 후신라가 부흥을 선언해, 대백제 · 태봉 · 후신라의 후삼국 대치가 열렸습니다.\n\n재통일 주체는 대백제, 태봉, 후신라 중 하나로 갈립니다. 가문은 어느 편에 서겠습니까?\n현재 국가 불안정도 ${frag.instability}`
+            : `${reasons}이(가) 겹치며 ${sides.original.name}의 왕위 계승 분쟁과 지방 호족 반란이 폭발했습니다.\n남쪽에서는 ${sides.rebel.name}이(가) 부흥을 선언하고, 또 다른 지방 세력은 ${sides.third.name}을(를) 세웠습니다. 통일 왕조는 ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name}의 후삼국 대치로 갈라졌습니다.\n\n재통일 주체는 원래 왕조, 반란 세력, 제3 세력 중 하나로 갈립니다. 가문은 어느 편에 서겠습니까?\n현재 국가 불안정도 ${frag.instability}`,
         [
             { text:`${sides.original.name} 왕조를 수호한다 (재통일 시 충신·개국공신, 패배 시 유배·몰락)`, custom: () => resolveFragmentationChoice('original', frag) },
             { text:`${sides.rebel.name} 반란 세력에 가담한다 (재통일 시 개국공신, 패배 시 반역죄·유배)`, custom: () => resolveFragmentationChoice('rebel', frag) },
             { text:'관망하며 가문을 지킨다 (세 나라 모두의 신뢰 하락)', custom: () => resolveFragmentationChoice('watch', frag) }
         ], null));
+    if (state.year >= 1360 && state.year <= 1408) {
+        recordChronicle(`${state.year}년 북방 무장 이성계가 후삼국 대치 속에서 두각을 나타내기 시작했습니다.`);
+        addLog('[이성계 등장] 북방 무장 이성계가 전공을 세우며 호족들의 주목을 받고 있습니다.', 'amber');
+    }
     state.majorNoticeYear = state.year; state.lastEventYear = state.year;
     return true;
 }
 function maybeTriggerFragmentation() {
     const alt = state.altHistory || {};
-    if (!alt.empire || alt.fragmentation || state.year < 758 || state.year > 1750) return false;
+    if (!alt.empire || alt.fragmentation || state.year < 848 || state.year > 1750) return false;
     if (state.royal && (state.royal.isRoyal || state.royal.formerRoyal)) return false;
     if (state.royalBranch && state.royalBranch.throne) return false;
     if (alt.lastReunification && alt.lastReunification.winnerKey !== 'original') return false; // 재통일 왕조가 바뀌면 옛 삼국 구도를 다시 강제하지 않는다
@@ -5036,8 +5264,12 @@ function maybeTriggerFragmentation() {
     if (state.year - (alt.lastFragmentationYear || 0) < 220) return false;
     if (state.year - (state.lastCoupYear || 0) < 35) return false;
     const score = kingdomInstabilityScore();
-    if (score < 52) return false; // 분열은 정변보다 높은 불안정에서만
-    const p = Math.pow((score - 47) / 53, 2) * 0.045;
+    // 통일 후 200~250년 무렵(868~918년 전후)에는 분열 문턱이 낮아져 실제 후삼국 시기에 열릴 수 있다.
+    const inWindow = state.year >= 848 && state.year <= 980;
+    if (score < (inWindow ? 48 : 52)) return false; // 분열은 정변보다 높은 불안정에서만
+    const p = inWindow
+        ? Math.pow(Math.max(0, score - 43) / 57, 2) * 0.12
+        : Math.pow((score - 47) / 53, 2) * 0.03;
     if (Math.random() >= p) return false;
     return triggerFragmentation();
 }
@@ -5049,7 +5281,7 @@ function resolveFragmentationReunification() {
     if (!sides) { delete alt.fragmentation; return false; }
     const bonus = Math.min(0.14, Math.max(0, familyPower() - 25) * 0.003);
     const weights = { original: 0.42, rebel: 0.33, third: 0.25 };
-    if (frag.playerSide && weights[frag.playerSide] != null) weights[frag.playerSide] += bonus;
+    if (frag.playerSide && weights[frag.playerSide] != null) weights[frag.playerSide] += bonus + (frag.storyBonus || 0);
     const total = weights.original + weights.rebel + weights.third;
     let roll = Math.random() * total, winnerKey = 'third';
     for (const k of ['original','rebel','third']) { roll -= weights[k]; if (roll < 0) { winnerKey = k; break; } }
@@ -5058,6 +5290,21 @@ function resolveFragmentationReunification() {
     alt.fragmentationHistory = alt.fragmentationHistory || [];
     alt.fragmentationHistory.push({ ...frag, winner: winner.name, winnerKey, reunifiedYear: state.year });
     alt.lastReunification = { year: state.year, winner: winner.name, winnerKey, playerSide: frag.playerSide, playerWon };
+    if (alt.empire === 'baekje' && winnerKey === 'rebel') {
+        // 태봉 재통일 뒤 궁예의 폭정으로 고려 전환 이야기가 열린다.
+        alt.taebongGoryeo = { status:'pending', fragYear: frag.year, reunifiedYear: state.year,
+            dueYear: state.year + 6 + Math.floor(Math.random() * 9), attempts: 0 };
+        const story = ensureTaebongStory();
+        if (story) { story.tyrannyYear = state.year + 2; story.wanggeonYear = alt.taebongGoryeo.dueYear - 3; }
+    } else if (alt.empire === 'baekje') {
+        if (alt.taebongStory) alt.taebongStory.closed = true; // 태봉이 패하면 궁예·왕건 서사는 닫힌다
+        if (alt.taebongGoryeo && alt.taebongGoryeo.status === 'pending')
+        alt.taebongGoryeo = { ...alt.taebongGoryeo, status:'failed', failedYear: state.year };
+    }
+    if (alt.empire && state.year >= 1340 && state.year <= 1400 && !alt.joseon) {
+        // 이성계(1335~1408)가 통일 전쟁에서 두각을 나타낸 세계에서는 조선 개창 정변이 이어질 수 있다.
+        alt.joseonDueYear = Math.min(1405, Math.max(state.year + 5, 1388 + Math.floor(Math.random() * 10)));
+    }
     delete alt.fragmentation;
     state.kingdomInstability = 26;
     state.instabilityShock = null;
@@ -5092,10 +5339,513 @@ function resolveFragmentationReunification() {
     recordChronicle(`${state.year}년 ${winner.name}이(가) 후삼국을 재통일했습니다.`);
     addLog(`[후삼국 재통일] ${winner.name}이(가) ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name} 대치를 끝내고 재통일했습니다.`, 'amber');
     modalQueue.push(() => showModal('대체역사 분열', `${state.year}년`, `${winner.name} 재통일 — 후삼국 시대가 끝났다`,
-        `${frag.year}년부터 이어진 ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name}의 대치는 ${winner.name}의 승리로 끝났습니다.\n이후 국호·직함·인물 서사는 ${winner.name} 왕조 기준으로 이어집니다.\n\n${outcome}`,
+        `${frag.year}년부터 이어진 ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name}의 대치는 ${winner.name}의 승리로 끝났습니다.\n이후 국호·직함·인물 서사는 ${winner.name} 왕조 기준으로 이어집니다.${winner.name === '태봉' ? `\n그러나 ${taebongActors().tyrant}의 숙청 정치로 태봉 조정에는 이미 민심 이반의 그림자가 드리워져 있습니다.` : ''}${state.year >= 1340 && state.year <= 1408 ? '\n북방 무장 이성계가 통일 전쟁의 전공으로 호족들의 추대를 받고 있어, 새 왕조 개창의 기운이 감돌고 있습니다.' : ''}\n\n${outcome}`,
         [{ text:'재통일한 나라에서 가문을 잇는다', eff:{} }], null));
     state.majorNoticeYear = state.year; state.lastEventYear = state.year;
     renderPolitics(); renderFamily();
+    return true;
+}
+// ===== 태봉 -> 고려 전환: 궁예의 폭정과 왕건의 정변 =====
+// 백제 통일 후 분열에서 태봉이 재통일한 경우에만 열린다. 재통일에 실패하면 일어나지 않는다.
+function resolveTaebongGoryeoChoice(choice, tg) {
+    const alt = state.altHistory;
+    const actors = taebongActors();
+    tg.attempts = (tg.attempts || 0) + 1;
+    tg.playerChoice = choice;
+    const bonus = Math.min(0.14, Math.max(0, familyPower() - 25) * 0.003);
+    const storyBonus = Math.max(-0.15, Math.min(0.15,
+        (alt.taebongStory && typeof alt.taebongStory.bonus === 'number') ? alt.taebongStory.bonus : 0));
+    let p = 0.62 + (tg.attempts > 1 ? 0.12 : 0) + storyBonus
+        + (choice === 'wanggeon' ? bonus + 0.06 : choice === 'gungye' ? -bonus - 0.10 : 0);
+    p = Math.max(0.05, Math.min(0.92, p));
+    const converted = Math.random() < p;
+    let outcome = '';
+    if (converted) {
+        tg.status = 'done'; tg.convertedYear = state.year;
+        state.rulingDynasty = { surname:'왕', countryName:'고려', dynastyName:'고려 왕조', foundedYear: state.year };
+        if (alt.lastReunification) { alt.lastReunification.convertedTo = '고려'; alt.lastReunification.convertedYear = state.year; }
+        state.kingdomInstability = 26; state.instabilityShock = null; state.opposition = 0;
+        if (choice === 'wanggeon') {
+            const wealthGain = Math.floor(eraCost(220) * 1.2);
+            state.fame += 300; state.wealth += wealthGain; state.regimeTrust = 92;
+            state.foundingMerit = { country:'고려', year: state.year, origin:'taebong-goryeo', level:2 };
+            addMerit(8, true);
+            outcome = `${actors.converterTitle}이 ${actors.tyrantTitle}을 몰아내고 국호를 고려로 바꿨습니다. 가문은 고려 개국공신으로 책봉됐습니다. 명성 +300 · 자본 +${wealthGain.toLocaleString()} · 공적 +8`;
+        } else if (choice === 'watch') {
+            state.fame = Math.max(0, state.fame - 70); state.regimeTrust = 35;
+            if (state.foundingMerit) state.foundingMerit.country = '고려';
+            outcome = `${actors.converterTitle}이 ${actors.tyrantTitle}을 몰아내고 국호를 고려로 바꿨습니다. 관망한 가문은 새 고려 조정에서 소외됐습니다. 명성 -70 · 정권 신뢰도 35`;
+        } else {
+            state.foundingMerit = null; state.regimeTrust = 10;
+            outcome = `${actors.converterTitle}이 ${actors.tyrantTitle}을 몰아내고 국호를 고려로 바꿨습니다. ${actors.tyrantTitle}을 지킨 가문은 몰락을 피하지 못했습니다. ${treasonPunishment(1)}`;
+        }
+        recordChronicle(`${state.year}년 ${actors.tyrant}의 폭정에 민심이 떠나고, ${actors.converterTitle}이 정변을 일으켜 태봉의 국호를 고려로 바꿨습니다.`);
+        addLog(`[태봉→고려] ${actors.tyrantTitle}이 물러나고 ${actors.converter}의 고려가 열렸습니다. 왕조 성씨는 궁씨에서 왕씨로 바뀌었습니다.`, 'amber');
+    } else if (tg.attempts < 2) {
+        tg.status = 'pending';
+        tg.dueYear = state.year + 15 + Math.floor(Math.random() * 10);
+        if (choice === 'gungye') {
+            const wealthGain = Math.floor(eraCost(220) * 1.0);
+            state.fame += 240; state.wealth += wealthGain; state.regimeTrust = 90; state.opposition = 0;
+            state.foundingMerit = { country:'태봉', year: state.year, origin:'taebong-defense', level:2 };
+            addMerit(6, true);
+            outcome = `${actors.tyrantTitle}이 정변을 막아내고 태봉이 존속했습니다. 가문은 태봉 수호 공신으로 책봉됐습니다. 명성 +240 · 자본 +${wealthGain.toLocaleString()} · 공적 +6\n그러나 폭정이 이어지는 한 민심 이반은 다시 폭발할 수 있습니다.`;
+        } else if (choice === 'watch') {
+            state.fame = Math.max(0, state.fame - 50); state.regimeTrust = 40;
+            outcome = `${actors.tyrantTitle}이 정변을 막아내고 태봉이 존속했습니다. 관망한 가문은 태봉 조정에서 소외됐습니다. 명성 -50 · 정권 신뢰도 40`;
+        } else {
+            state.foundingMerit = null; state.regimeTrust = 10;
+            outcome = `정변이 실패해 ${actors.founder}의 태봉이 존속했습니다. ${actors.converterTitle}에 가담한 가문은 반역죄로 다스려졌습니다. ${treasonPunishment(1)}`;
+        }
+        recordChronicle(`${state.year}년 ${actors.converter}의 정변이 실패해 ${actors.founder}의 태봉이 존속했습니다.`);
+        addLog(`[태봉 존속] 정변이 실패해 ${actors.founder}의 태봉이 이어집니다.`, 'rose');
+    } else {
+        tg.status = 'kept'; tg.keptYear = state.year;
+        if (choice === 'gungye') {
+            const wealthGain = Math.floor(eraCost(220) * 1.0);
+            state.fame += 240; state.wealth += wealthGain; state.regimeTrust = 90; state.opposition = 0;
+            state.foundingMerit = { country:'태봉', year: state.year, origin:'taebong-defense', level:2 };
+            addMerit(6, true);
+            outcome = `${actors.tyrantTitle}이 다시 정변을 막아내고 태봉이 끝내 존속했습니다. 가문은 태봉 수호 공신으로 책봉됐습니다. 명성 +240 · 자본 +${wealthGain.toLocaleString()} · 공적 +6`;
+        } else if (choice === 'watch') {
+            state.fame = Math.max(0, state.fame - 50); state.regimeTrust = 40;
+            outcome = `${actors.tyrantTitle}이 다시 정변을 막아내고 태봉이 끝내 존속했습니다. 관망한 가문은 태봉 조정에서 소외됐습니다. 명성 -50 · 정권 신뢰도 40`;
+        } else {
+            state.foundingMerit = null; state.regimeTrust = 10;
+            outcome = `정변이 다시 실패해 ${actors.founder}의 태봉이 끝내 존속했습니다. ${actors.converterTitle}에 가담한 가문은 반역죄로 다스려졌습니다. ${treasonPunishment(1)}`;
+        }
+        recordChronicle(`${state.year}년 ${actors.converter}의 정변이 다시 실패해 ${actors.founder}의 태봉이 존속했습니다.`);
+        addLog(`[태봉 존속] 정변이 다시 실패해 ${actors.founder}의 태봉이 이어집니다.`, 'rose');
+    }
+    if (tg.status === 'done' || tg.status === 'kept') {
+        if (alt.taebongStory) alt.taebongStory.closed = true;
+    }
+    purgeExcludedCelebRelations();
+    renderPolitics(); renderFamily();
+    return outcome;
+}
+function ensureTaebongStory() {
+    const alt = state.altHistory || {};
+    if (alt.empire !== 'baekje') return null;
+    const frag = alt.fragmentation;
+    const tg = alt.taebongGoryeo;
+    if (frag && (!alt.taebongStory || alt.taebongStory.fragYear !== frag.year)) {
+        alt.taebongStory = makeTaebongStory(frag.year);
+    } else if (!frag && tg && tg.status === 'pending' && !alt.taebongStory) {
+        const due = tg.dueYear || state.year + 4;
+        alt.taebongStory = makeTaebongStory(tg.fragYear || state.year);
+        alt.taebongStory.ruleYear = state.year;
+        alt.taebongStory.tyrannyYear = state.year + 1;
+        alt.taebongStory.wanggeonYear = due - 2;
+        alt.taebongStory.beats = { rule: true, tyranny: due - state.year < 5, wanggeon: due - state.year < 3 };
+    }
+    return alt.taebongStory || null;
+}
+function maybeTaebongStoryBeat() {
+    const alt = state.altHistory || {};
+    if (alt.empire !== 'baekje') return false;
+    const story = ensureTaebongStory();
+    if (!story || story.closed) return false;
+    story.beats = story.beats || {};
+    const frag = alt.fragmentation;
+    const tg = alt.taebongGoryeo;
+    const rulingTaebong = !!(state.rulingDynasty && state.rulingDynasty.countryName === '태봉');
+    const side = frag ? frag.playerSide : (alt.lastReunification && alt.lastReunification.playerSide);
+    const actors = taebongActors();
+    const queueBeat = (title, desc, choices) => {
+        modalQueue.push(() => showModal('태봉 서사', `${state.year}년`, title, desc, choices, null));
+        state.majorNoticeYear = state.year; state.lastEventYear = state.year;
+        return true;
+    };
+    // (1) 궁예 통치: 관심법·숙청 시작, 왕건 장군의 두각
+    if (!story.beats.rule && state.year >= (story.ruleYear || 0) && (frag || rulingTaebong)) {
+        story.beats.rule = true;
+        const common = actors.founderReal
+            ? `태봉을 세운 궁예가 관심법으로 신하들의 마음을 읽겠다며 숙청을 시작했습니다. 북방 호족들은 결집의 열기가 식어 가는 것을 느끼고, 궁예 휘하의 젊은 장군 ${actors.converter}은 백성과 호족 사이에서 덕망으로 두각을 나타내고 있습니다.`
+            : `태봉을 세운 ${actors.founderTitle}이 신하들의 충성을 시험하겠다며 숙청을 시작했습니다. 북방 호족들은 결집의 열기가 식어 가는 것을 느끼고, ${actors.founderTitle} 휘하의 젊은 장군 ${actors.converter}은 백성과 호족 사이에서 덕망으로 두각을 나타내고 있습니다.`;
+        let choices;
+        if (side === 'rebel') {
+            choices = [
+                { text:`${actors.founderTitle}에게 충성을 맹세한다 (명성·신뢰 상승, 태봉 결속 강화)`, custom: () => {
+                    story.ruleChoice = 'loyal'; story.bonus -= 0.03; if (frag) frag.storyBonus = (frag.storyBonus || 0) + 0.03;
+                    state.fame += 50; state.regimeTrust = Math.min(100, (state.regimeTrust || 50) + 12);
+                    addLog(`[태봉 통치] 가문이 ${actors.founderTitle}에게 충성을 맹세해 태봉 조정의 신임을 얻었습니다.`, 'amber');
+                    return `${actors.founderTitle}이 가문의 충성을 받아들였습니다. 태봉 조정의 신임이 두터워졌지만, 숙청은 계속되고 있습니다. 명성 +50 · 정권 신뢰도 +12`;
+                } },
+                { text:'백성을 구휼해 민심을 수습한다 (자본 지출, 명성 상승)', custom: () => {
+                    story.ruleChoice = 'relief'; story.bonus -= 0.02; if (frag) frag.storyBonus = (frag.storyBonus || 0) + 0.03;
+                    const cost = Math.floor(eraCost(120)); state.wealth = Math.max(0, state.wealth - cost); state.fame += 70;
+                    recordChronicle(`${state.year}년 ${actors.founder}의 숙청으로 흔들리는 태봉 백성을 가문이 구휼했습니다.`);
+                    addLog('[태봉 통치] 가문의 구휼로 태봉 백성의 민심이 조금 수습됐습니다.', 'emerald');
+                    return `가문이 곡식을 풀어 백성을 구휼했습니다. 민심 이반이 조금 늦춰졌습니다. 자본 -${cost.toLocaleString()} · 명성 +70`;
+                } },
+                { text:`${actors.converterTitle}과 친분을 쌓는다 (안전 하락, 훗날의 인연)`, custom: () => {
+                    story.ruleChoice = 'wanggeon'; story.bonus += 0.04; if (frag) frag.storyBonus = (frag.storyBonus || 0) + 0.01;
+                    state.safety = Math.max(5, state.safety - 8); state.relations[actors.converter] = Math.min(100, (state.relations[actors.converter] || 50) + 25);
+                    addLog(`[전환자 등장] 가문이 ${actors.founderTitle} 휘하의 ${actors.converterTitle}과 친분을 쌓았습니다.`, 'amber');
+                    return `${actors.converterTitle}이 가문의 뜻을 기억했습니다. ${actors.founder}의 눈을 피해 맺은 인연이 훗날 정국의 갈림길에서 작용할 것입니다. 안전 -8 · ${actors.converter} 호감도 상승`;
+                } }
+            ];
+        } else if (side === 'original') {
+            choices = [
+                { text:'대백제 토벌을 지원한다 (명성 상승, 재통일 가중)', custom: () => {
+                    story.ruleChoice = 'suppress'; if (frag) frag.storyBonus = (frag.storyBonus || 0) + 0.03;
+                    state.fame += 60; state.safety = Math.max(5, state.safety - 10);
+                    addLog(`[태봉 대치] 가문이 대백제 토벌군을 지원해 ${actors.founder}의 태봉과 맞섰습니다.`, 'amber');
+                    return '가문이 대백제 토벌군에 군량을 댔습니다. 태봉과의 대치가 격해졌습니다. 명성 +60 · 안전 -10';
+                } },
+                { text:'태봉의 민심 이반을 부추긴다 (첩보, 안전 하락)', custom: () => {
+                    story.ruleChoice = 'agitate'; story.bonus += 0.04; if (frag) frag.storyBonus = (frag.storyBonus || 0) + 0.03;
+                    state.safety = Math.max(5, state.safety - 12); state.fame += 30;
+                    addLog(`[태봉 대치] 가문의 첩보가 ${actors.founder}의 숙청에 지친 태봉 민심을 흔들었습니다.`, 'rose');
+                    return `태봉 백성 사이에 ${actors.founder}의 폭정을 탓하는 소문이 퍼졌습니다. 민심 이반이 깊어졌습니다. 명성 +30 · 안전 -12`;
+                } },
+                { text:'관망하며 전선을 지킨다 (안전 상승)', custom: () => {
+                    story.ruleChoice = 'watch'; state.safety = Math.min(100, state.safety + 6);
+                    return '가문은 전선을 지키며 태봉의 동태를 살폈습니다. 안전 +6';
+                } }
+            ];
+        } else {
+            choices = [
+                { text:'태봉과 교역한다 (자본 상승, 세 나라의 의심)', custom: () => {
+                    story.ruleChoice = 'trade'; const gain = Math.floor(eraCost(150)); state.wealth += gain; state.fame = Math.max(0, state.fame - 20);
+                    addLog('[태봉 대치] 가문이 태봉과 교역해 이문을 남겼습니다.', 'emerald');
+                    return `태봉과의 교역으로 이문을 남겼습니다. 자본 +${gain.toLocaleString()} · 명성 -20`;
+                } },
+                { text:'태봉 피난민을 구휼한다 (자본 지출, 명성 상승)', custom: () => {
+                    story.ruleChoice = 'relief'; story.bonus -= 0.02;
+                    const cost = Math.floor(eraCost(120)); state.wealth = Math.max(0, state.wealth - cost); state.fame += 70;
+                    recordChronicle(`${state.year}년 ${actors.founder}의 숙청을 피해 온 태봉 피난민을 가문이 구휼했습니다.`);
+                    return `피난민 구휼로 가문의 덕망이 알려졌습니다. 자본 -${cost.toLocaleString()} · 명성 +70`;
+                } },
+                { text:'관망하며 본거지를 지킨다 (안전 상승)', custom: () => {
+                    story.ruleChoice = 'watch'; state.safety = Math.min(100, state.safety + 6);
+                    return '가문은 본거지를 지키며 세 나라의 대치를 지켜봤습니다. 안전 +6';
+                } }
+            ];
+        }
+        return queueBeat(actors.founderReal ? '궁예의 관심법 — 태봉 통치가 흔들린다' : `${actors.founder}의 숙청 정치 — 태봉 통치가 흔들린다`, common + '\n\n가문은 어떻게 대응하겠습니까?', choices);
+    }
+    // (2) 폭정 심화와 민심 이반 (태봉 재통일 후)
+    if (tg && tg.status === 'pending' && rulingTaebong && !story.beats.tyranny
+        && story.tyrannyYear && state.year >= story.tyrannyYear && state.year < (tg.dueYear || 0)) {
+        story.beats.tyranny = true;
+        return queueBeat(`${actors.tyrant}의 폭정 — 민심이 떠난다`,
+            `재통일한 태봉에서 ${actors.tyrant}의 숙청이 공신들에게까지 번졌습니다. 어제의 개국공신이 오늘의 역적으로 몰리며 조정과 백성의 민심이 떠나고 있습니다.\n${actors.converterTitle}은 백성을 어루만지며 호족들의 추대를 받고 있습니다.\n\n가문은 어떻게 대응하겠습니까?`,
+            [
+                { text:'백성을 구휼해 민심을 수습한다 (자본 지출, 명성 상승)', custom: () => {
+                    story.bonus -= 0.03; const cost = Math.floor(eraCost(140));
+                    state.wealth = Math.max(0, state.wealth - cost); state.fame += 80;
+                    recordChronicle(`${state.year}년 ${actors.tyrant}의 폭정으로 떠나는 민심을 가문이 구휼로 수습하려 했습니다.`);
+                    addLog('[태봉 폭정] 가문의 구휼로 민심 이반이 조금 늦춰졌습니다.', 'emerald');
+                    return `가문이 곡식을 풀어 민심을 수습했습니다. 자본 -${cost.toLocaleString()} · 명성 +80`;
+                } },
+                { text:`${actors.tyrant}의 숙청에 협력한다 (자본·신뢰 상승, 명성 하락)`, custom: () => {
+                    story.bonus += 0.04; const gain = Math.floor(eraCost(160));
+                    state.wealth += gain; state.fame = Math.max(0, state.fame - 60);
+                    state.regimeTrust = Math.min(100, (state.regimeTrust || 50) + 15);
+                    addLog('[태봉 폭정] 가문이 숙청에 협력해 이권을 얻었으나 민심은 더 떠났습니다.', 'rose');
+                    return `숙청 협력으로 이권을 얻었습니다. 대신 백성의 원망이 깊어졌습니다. 자본 +${gain.toLocaleString()} · 명성 -60 · 정권 신뢰도 +15`;
+                } },
+                { text:'거리두며 가문을 지킨다 (안전 상승)', custom: () => {
+                    state.safety = Math.min(100, state.safety + 6); state.regimeTrust = Math.max(0, (state.regimeTrust || 50) - 8);
+                    return '가문은 조정과 거리를 두고 본거지를 지켰습니다. 안전 +6 · 정권 신뢰도 -8';
+                } }
+            ]);
+    }
+    // (3) 왕건 등장: 호족 추대와 정변 준비
+    if (tg && tg.status === 'pending' && rulingTaebong && !story.beats.wanggeon
+        && story.wanggeonYear && state.year >= story.wanggeonYear && state.year < (tg.dueYear || 0)) {
+        story.beats.wanggeon = true;
+        return queueBeat(`${actors.converter}의 등장 — 호족들이 추대하다`,
+            `${actors.tyrant}의 폭정에 지친 호족과 백성이 ${actors.converterTitle}을 새 임금으로 추대하려 합니다. ${actors.converter}은 민심을 거스를 수 없다며 은밀히 정변을 준비하고 있습니다.\n정변이 성공하면 국호는 고려로 바뀌겠지만, 실패하면 가담한 가문은 반역죄를 피하기 어렵습니다.\n\n가문은 미리 어느 편에 서겠습니까?`,
+            [
+                { text:`${actors.converterTitle}과 내통한다 (안전 하락, 정변 성공 가중)`, custom: () => {
+                    story.stance = 'wanggeon'; story.bonus += 0.08;
+                    state.safety = Math.max(5, state.safety - 10);
+                    state.relations[actors.converter] = Math.min(100, (state.relations[actors.converter] || 50) + 30);
+                    recordChronicle(`${state.year}년 가문이 ${actors.converterTitle}과 은밀히 내통했습니다.`);
+                    addLog(`[전환자 등장] 가문이 ${actors.converter}과 내통해 정변 준비에 힘을 보탰습니다.`, 'amber');
+                    return `${actors.converter}이 가문의 지지를 기억했습니다. 정변이 일어날 때 이 준비가 성패에 영향을 줍니다. 안전 -10 · ${actors.converter} 호감도 상승`;
+                } },
+                { text:`${actors.tyrantTitle}에게 고변한다 (명성·신뢰 상승, 정변 대비)`, custom: () => {
+                    story.stance = 'gungye'; story.bonus -= 0.08;
+                    state.fame += 50; state.regimeTrust = Math.min(100, (state.regimeTrust || 50) + 15);
+                    addLog('[전환자 등장] 가문의 고변으로 태봉 조정이 정변에 대비하기 시작했습니다.', 'rose');
+                    return `${actors.tyrantTitle}이 가문의 고변을 받아들여 조정의 경계를 강화했습니다. 명성 +50 · 정권 신뢰도 +15`;
+                } },
+                { text:'관망한다 (어느 쪽에도 서지 않는다)', custom: () => {
+                    story.stance = 'watch'; state.safety = Math.min(100, state.safety + 4);
+                    return '가문은 정국의 향방을 지켜보기로 했습니다. 안전 +4';
+                } }
+            ]);
+    }
+    return false;
+}
+function maybeTaebongGoryeoTransition() {
+    const alt = state.altHistory || {};
+    const tg = alt.taebongGoryeo;
+    if (alt.empire !== 'baekje' || !tg || tg.status !== 'pending' || alt.fragmentation) return false;
+    if (!tg.dueYear) tg.dueYear = state.year + 4;
+    if (state.year < tg.dueYear) return false;
+    if (!state.rulingDynasty || state.rulingDynasty.countryName !== '태봉') {
+        tg.status = 'superseded'; // 태봉이 이미 다른 왕조로 바뀌었으면 전환 이야기는 닫힌다
+        return false;
+    }
+    const again = (tg.attempts || 0) > 0;
+    const actors = taebongActors();
+    modalQueue.push(() => showModal('태봉에서 고려로', `${state.year}년`,
+        again ? `${actors.tyrant}의 폭정 — 민심이 다시 폭발한다` : `${actors.tyrant}의 폭정 — 태봉이 흔들린다`,
+        `태봉을 세운 ${actors.founder}의 숙청 정치가 이어지며 조정과 백성의 민심이 떠났습니다.\n${actors.founderTitle} 휘하의 ${actors.converterTitle}이 호족들의 추대를 받아 ${again ? '다시 ' : ''}정변을 준비하고 있습니다. 성공하면 국호는 고려로 바뀌고 왕조 성씨는 궁씨에서 왕씨로 교체됩니다.${alt.taebongStory && alt.taebongStory.stance === 'wanggeon' ? `\n${actors.converterTitle}과 미리 내통해 둔 가문의 준비가 정변의 성패에 영향을 줍니다.` : alt.taebongStory && alt.taebongStory.stance === 'gungye' ? `\n${actors.tyrantTitle}에게 고변해 둔 덕에 태봉 조정은 정변에 대비하고 있습니다.` : ''}\n\n가문은 어느 편에 서겠습니까?`,
+        [
+            { text:`${actors.tyrantTitle}을 수호한다 (태봉 존속 시 수호 공신, 고려 전환 시 유배·몰락)`, custom: () => resolveTaebongGoryeoChoice('gungye', tg) },
+            { text:`${actors.converterTitle}에 가담한다 (고려 전환 시 개국공신, 실패 시 반역죄·유배)`, custom: () => resolveTaebongGoryeoChoice('wanggeon', tg) },
+            { text:'관망하며 가문을 지킨다 (어느 쪽이 이겨도 소외)', custom: () => resolveTaebongGoryeoChoice('watch', tg) }
+        ], null));
+    state.majorNoticeYear = state.year; state.lastEventYear = state.year;
+    return true;
+}
+// ===== 조선 개창 정변 =====
+// 후삼국 재통일 뒤, 재통일 왕조가 고려·태봉·대백제 등 무엇이든 불안정이 쌓이면
+// 새 국호 조선이 열릴 수 있다. 이성계 본인은 실제 시기(1360~1408년)에만 등장하고,
+// 시기가 다르면 가상 이씨 인물이 조선 국호를 세운다.
+const JOSEON_VIRTUAL_FOUNDERS = ['이현','이준','이담','이린','이혁','이수'];
+function joseonFounderInfo() {
+    const real = state.year >= 1360 && state.year <= 1408;
+    return { real, name: real ? '이성계'
+        : JOSEON_VIRTUAL_FOUNDERS[Math.abs(state.year) % JOSEON_VIRTUAL_FOUNDERS.length] };
+}
+function joseonNameChance(choice) {
+    // 통일·정변에 성공해도 국호가 반드시 조선이 되는 것은 아니다.
+    // 가담하면 조선 개창 명분에 힘이 실리고, 수호하다 무너지면 기존 국호 유지 타협이 잦다.
+    return choice === 'join' ? 0.65 : choice === 'defend' ? 0.35 : 0.5;
+}
+function resolveJoseonFounding(choice, founder) {
+    const alt = state.altHistory;
+    alt.joseonAttempts = (alt.joseonAttempts || 0) + 1;
+    const fromCountry = state.rulingDynasty ? state.rulingDynasty.countryName : rulingCountryName();
+    const foundingBefore = foundingMeritInfo();
+    state.lastCoupYear = state.year;
+    state.coupCount = (state.coupCount || 0) + 1;
+    delete alt.joseonDueYear;
+    let founded = false, outcome = '';
+    if (choice === 'join') founded = Math.random() < coupSuccessChance('join');
+    else if (choice === 'defend') founded = !(Math.random() < coupSuccessChance('defend'));
+    else founded = Math.random() < 0.55 + Math.min(0.10, Math.max(0, familyPower() - 35) * 0.002);
+    if (founded) {
+        const joseonName = Math.random() < joseonNameChance(choice);
+        const winnerName = joseonName ? '조선' : fromCountry;
+        if (joseonName) alt.joseon = { foundedYear: state.year, founder: founder.name, real: founder.real, fromCountry };
+        else alt.joseonKeptName = { year: state.year, founder: founder.name, real: founder.real, countryName: fromCountry };
+        state.rulingDynasty = { surname:'이', founderName: founder.name, countryName: winnerName,
+            dynastyName: winnerName + ' 왕조', foundedYear: state.year,
+            origin: joseonName ? 'joseon-founding' : 'joseon-kept-name', previousCountry: fromCountry };
+        state.kingdomInstability = 26; state.instabilityShock = null; state.opposition = 0;
+        if (choice === 'join') {
+            const wealthGain = Math.floor(eraCost(240) * 1.3);
+            state.fame += 300; state.wealth += wealthGain; state.regimeTrust = 92;
+            state.foundingMerit = { country: winnerName, year: state.year, origin: joseonName ? 'joseon-founding' : 'joseon-kept-name', level:2 };
+            addMerit(8, true);
+            outcome = `${founder.name} 장군이 ${fromCountry}를 무너뜨리고 ${joseonName ? '국호를 조선으로 정했습니다' : `국호는 ${fromCountry}로 유지한 채 왕위에 올랐습니다`}. 가문은 ${winnerName} 개국공신으로 책봉됐습니다. 명성 +300 · 자본 +${wealthGain.toLocaleString()} · 공적 +8`;
+        } else if (choice === 'watch') {
+            state.fame = Math.max(0, state.fame - 70); state.regimeTrust = 35;
+            if (state.foundingMerit) state.foundingMerit.country = winnerName;
+            outcome = `${founder.name} 장군이 ${fromCountry}를 무너뜨리고 ${joseonName ? '국호를 조선으로 정했습니다' : `국호는 ${fromCountry}로 유지한 채 왕위에 올랐습니다`}. 관망한 가문은 새 ${winnerName} 조정에서 소외됐습니다. 명성 -70 · 정권 신뢰도 35`;
+        } else {
+            const wealthLoss = Math.floor(state.wealth * 0.6);
+            const fameBefore = state.fame;
+            state.wealth = Math.max(0, state.wealth - wealthLoss);
+            state.fame = Math.max(0, Math.floor(state.fame * 0.45));
+            state.rankIdx = Math.max(0, state.rankIdx - 4);
+            state.safety = Math.max(10, state.safety - 25);
+            const exilePlace = startExile(6);
+            state.foundingMerit = null; state.regimeTrust = 12;
+            outcome = `${fromCountry}를 지키려다 실패해 ${joseonName ? '조선이 개창됐습니다' : `${founder.name}이(가) ${fromCountry} 국호를 유지한 채 왕위에 올랐습니다`}. 가문은 몰락해 ${exilePlace}(으)로 6년간 귀양을 갑니다. 자본 -${wealthLoss.toLocaleString()} · 명성 ${fameBefore.toLocaleString()}→${state.fame.toLocaleString()} · 직급 하락`;
+        }
+        recordChronicle(joseonName
+            ? `${state.year}년 ${founder.name} 장군이 정변을 일으켜 ${fromCountry}의 뒤를 잇는 조선을 개창했습니다.`
+            : `${state.year}년 ${founder.name} 장군이 정변으로 왕위에 올랐으나 국호는 ${fromCountry}로 유지됐습니다.`);
+        addLog(joseonName ? `[조선 개창] ${founder.name}의 조선이 열렸습니다. 왕조 성씨는 이씨입니다.`
+            : `[국호 유지] ${founder.name}이(가) 왕위에 올랐으나 국호는 ${fromCountry} 그대로입니다. 조선은 개창되지 않았습니다.`, 'amber');
+    } else {
+        if (choice === 'defend') {
+            const wealthGain = Math.floor(eraCost(220) * 1.3);
+            state.fame += 240; state.wealth += wealthGain; state.regimeTrust = 92; state.opposition = 0;
+            if (foundingBefore) state.foundingMerit = { ...foundingBefore, country: fromCountry, level: 2, defendedYear: state.year };
+            addMerit(8, true);
+            outcome = `${fromCountry}를 지켜내 조선 개창 정변을 막았습니다. 가문은 충신으로 추앙받습니다. 명성 +240 · 자본 +${wealthGain.toLocaleString()} · 공적 +8`;
+        } else if (choice === 'watch') {
+            state.fame = Math.max(0, state.fame - 50); state.regimeTrust = 40;
+            outcome = `조선 개창 정변이 실패해 ${fromCountry}가 존속했습니다. 관망한 가문은 조정에서 소외됐습니다. 명성 -50 · 정권 신뢰도 40`;
+        } else {
+            state.foundingMerit = null; state.regimeTrust = 10;
+            outcome = `조선 개창 정변이 실패해 ${fromCountry}가 존속했습니다. 가담한 가문은 반역죄로 다스려졌습니다. ${treasonPunishment(2)}`;
+        }
+        recordChronicle(`${state.year}년 ${founder.name} 장군의 조선 개창 정변이 실패해 ${fromCountry}가 존속했습니다.`);
+        addLog(`[조선 개창 실패] 정변이 실패해 ${fromCountry}가 이어집니다.`, 'rose');
+    }
+    purgeExcludedCelebRelations();
+    renderPolitics(); renderFamily();
+    return outcome;
+}
+
+// ===== 분열 중 이성계 통일 =====
+// 후삼국 통일이 됐든 안 됐든, 분열 상태에서도 이성계 시기(1360~1408년)와 겹치면
+// 이성계 세력이 등장해 분열을 끝내고 통일할 수 있다. 시기가 다르면 가상 이씨 인물이
+// 같은 역할을 한다. 통일 후 국호는 조선으로 갈 수도, 기존 왕조 국호를 유지할 수도 있으며,
+// 시도 자체가 실패하거나 아예 열리지 않아 조선이 생기지 않는 경우도 남는다.
+function resolveJoseonUnification(choice, founder) {
+    const alt = state.altHistory;
+    const frag = alt.fragmentation;
+    const sides = fragmentationSides();
+    if (!frag || !sides) return '';
+    alt.joseonAttempts = (alt.joseonAttempts || 0) + 1;
+    state.lastCoupYear = state.year;
+    state.coupCount = (state.coupCount || 0) + 1;
+    let unified = false;
+    if (choice === 'join') unified = Math.random() < coupSuccessChance('join');
+    else if (choice === 'defend') unified = !(Math.random() < coupSuccessChance('defend'));
+    else unified = Math.random() < 0.5 + Math.min(0.10, Math.max(0, familyPower() - 35) * 0.002);
+    let outcome = '';
+    if (!unified) {
+        // 통일 시도는 실패하고 후삼국 대치는 그대로 이어진다.
+        if (choice === 'defend') {
+            const wealthGain = Math.floor(eraCost(200) * 1.2);
+            state.fame += 200; state.wealth += wealthGain; state.regimeTrust = 88; state.opposition = 0;
+            addMerit(6, true);
+            outcome = `${founder.name} 세력의 통일 시도를 막아냈습니다. ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name}의 대치는 이어집니다. 가문은 충신으로 추앙받습니다. 명성 +200 · 자본 +${wealthGain.toLocaleString()} · 공적 +6`;
+        } else if (choice === 'watch') {
+            state.fame = Math.max(0, state.fame - 50); state.regimeTrust = 38;
+            outcome = `${founder.name} 세력의 통일 시도가 실패해 후삼국 대치가 이어집니다. 관망한 가문은 세 나라 모두에게 의심받습니다. 명성 -50 · 정권 신뢰도 38`;
+        } else {
+            state.foundingMerit = null; state.regimeTrust = 10;
+            outcome = `${founder.name} 세력의 통일 시도가 실패해 후삼국 대치가 이어집니다. 가담한 가문은 반역죄로 다스려졌습니다. ${treasonPunishment(2)}`;
+        }
+        recordChronicle(`${state.year}년 ${founder.name} 세력이 후삼국 통일을 시도했으나 실패해 대치가 이어졌습니다.`);
+        addLog(`[이성계 통일 실패] ${founder.name} 세력의 시도가 무산돼 후삼국 대치가 이어집니다.`, 'rose');
+        renderPolitics(); renderFamily();
+        return outcome;
+    }
+    const joseonName = Math.random() < joseonNameChance(choice);
+    const winnerName = joseonName ? '조선' : sides.original.name;
+    alt.fragmentationHistory = alt.fragmentationHistory || [];
+    alt.fragmentationHistory.push({ ...frag, winner: winnerName,
+        winnerKey: joseonName ? 'joseon' : 'original', reunifiedYear: state.year,
+        unifiedBy: founder.name, unifiedByReal: founder.real, keptCountryName: !joseonName });
+    alt.lastReunification = { year: state.year, winner: winnerName,
+        winnerKey: joseonName ? 'joseon' : 'original', playerSide: frag.playerSide,
+        playerWon: choice === 'join', unifiedBy: founder.name, unifiedByReal: founder.real,
+        keptCountryName: !joseonName, duringFragmentation: true };
+    if (joseonName) alt.joseon = { foundedYear: state.year, founder: founder.name, real: founder.real,
+        fromCountry: sides.original.name, duringFragmentation: true };
+    else alt.joseonKeptName = { year: state.year, founder: founder.name, real: founder.real,
+        countryName: sides.original.name, duringFragmentation: true };
+    if (alt.empire === 'baekje') {
+        // 이성계 통일로 태봉 서사는 닫힌다. 고려 전환은 일어나지 않는다.
+        if (alt.taebongStory) alt.taebongStory.closed = true;
+        if (alt.taebongGoryeo && alt.taebongGoryeo.status === 'pending')
+            alt.taebongGoryeo = { ...alt.taebongGoryeo, status:'failed', failedYear: state.year };
+    }
+    delete alt.fragmentation;
+    delete alt.joseonDueYear;
+    state.kingdomInstability = 26; state.instabilityShock = null; state.opposition = 0;
+    state.rulingDynasty = { surname:'이', founderName: founder.name, countryName: winnerName,
+        dynastyName: winnerName + ' 왕조', foundedYear: state.year,
+        origin: joseonName ? 'joseon-unification' : 'joseon-unification-kept-name',
+        previousCountry: sides.original.name };
+    const nameText = joseonName
+        ? `고조선의 뒤를 잇는다는 명분으로 국호를 조선으로 정했습니다`
+        : `국호는 ${sides.original.name}로 유지한 채 왕위에 올랐습니다. 조선은 개창되지 않았습니다`;
+    if (choice === 'join') {
+        const wealthGain = Math.floor(eraCost(240) * 1.4);
+        state.fame += 320; state.wealth += wealthGain; state.regimeTrust = 92;
+        state.foundingMerit = { country: winnerName, year: state.year,
+            origin: joseonName ? 'joseon-unification' : 'joseon-unification-kept-name', level:2 };
+        addMerit(8, true);
+        outcome = `${founder.name} 세력이 ${sides.original.name} · ${sides.rebel.name} · ${sides.third.name}의 대치를 끝내고 통일했습니다. ${nameText}. 가문은 ${winnerName} 개국공신으로 책봉됐습니다. 명성 +320 · 자본 +${wealthGain.toLocaleString()} · 공적 +8`;
+    } else if (choice === 'watch') {
+        state.fame = Math.max(0, state.fame - 70); state.regimeTrust = 35; state.foundingMerit = null;
+        outcome = `${founder.name} 세력이 후삼국 대치를 끝내고 통일했습니다. ${nameText}. 관망한 가문은 새 ${winnerName} 조정에서 소외됐습니다. 명성 -70 · 정권 신뢰도 35`;
+    } else {
+        const wealthLoss = Math.floor(state.wealth * 0.6);
+        const fameBefore = state.fame;
+        state.wealth = Math.max(0, state.wealth - wealthLoss);
+        state.fame = Math.max(0, Math.floor(state.fame * 0.45));
+        state.rankIdx = Math.max(0, state.rankIdx - 4);
+        state.safety = Math.max(10, state.safety - 25);
+        const exilePlace = startExile(6);
+        state.foundingMerit = null; state.regimeTrust = 12;
+        outcome = `${founder.name} 세력의 통일을 막지 못했습니다. ${nameText}. 가문은 몰락해 ${exilePlace}(으)로 6년간 귀양을 갑니다. 자본 -${wealthLoss.toLocaleString()} · 명성 ${fameBefore.toLocaleString()}→${state.fame.toLocaleString()} · 직급 하락`;
+    }
+    recordChronicle(joseonName
+        ? `${state.year}년 ${founder.name} 세력이 후삼국 대치를 끝내고 통일해 조선을 개창했습니다.`
+        : `${state.year}년 ${founder.name} 세력이 후삼국 대치를 끝내고 통일했으나 국호는 ${sides.original.name}로 유지됐습니다.`);
+    addLog(joseonName ? `[이성계 통일·조선 개창] ${founder.name}의 조선이 열렸습니다.`
+        : `[이성계 통일·국호 유지] ${founder.name}이(가) 통일했으나 국호는 ${sides.original.name} 그대로입니다.`, 'amber');
+    purgeExcludedCelebRelations();
+    renderPolitics(); renderFamily();
+    return outcome;
+}
+function maybeJoseonUnificationDuringFragmentation() {
+    const alt = state.altHistory || {};
+    if (!alt.empire || alt.joseon || !alt.fragmentation) return false;
+    if ((alt.joseonAttempts || 0) >= 2) return false;
+    if (state.royal && (state.royal.isRoyal || state.royal.formerRoyal)) return false;
+    if (state.year < 1000 || state.year >= 1897) return false;
+    const score = kingdomInstabilityScore();
+    if (score < 48) return false; // 안정 상태에서는 열리지 않는다
+    const realEra = state.year >= 1360 && state.year <= 1408;
+    const p = (realEra ? 0.04 : 0.012) + Math.pow(Math.max(0, score - 48) / 52, 2) * (realEra ? 0.08 : 0.03);
+    if (Math.random() >= p) return false;
+    const founder = joseonFounderInfo();
+    const sides = fragmentationSides();
+    if (!sides) return false;
+    const joinP = Math.round(coupSuccessChance('join') * 100);
+    const defendP = Math.round(coupSuccessChance('defend') * 100);
+    modalQueue.push(() => showModal('이성계 통일 시도', `${state.year}년`,
+        `${founder.name} 세력의 등장 — 분열을 끝낼 수 있는가`,
+        `${sides.original.name} · ${sides.rebel.name} · ${sides.third.name}의 후삼국 대치 속에서 ${founder.real ? '북방 무장 이성계' : `${founder.name} 장군`}이 호족과 백성의 추대를 받아 세 나라를 아우르는 통일 세력을 일으켰습니다.\n통일에 성공해도 국호가 반드시 조선이 되는 것은 아닙니다. 조선 개창으로 갈 수도, 기존 ${sides.original.name} 국호를 유지할 수도 있습니다. 실패하면 대치는 그대로 이어집니다.\n현재 국가 불안정도 ${Math.round(score)}\n\n가문은 어느 편에 서겠습니까?`,
+        [
+            { text:`${founder.name} 세력에 가담한다 (통일 성공률 ${joinP}% · 성공 시 개국공신, 실패 시 반역죄)`, custom: () => resolveJoseonUnification('join', founder) },
+            { text:`기존 세 나라 체제를 수호한다 (성공률 ${defendP}% · 성공 시 충신 보상, 실패 시 몰락·유배)`, custom: () => resolveJoseonUnification('defend', founder) },
+            { text:'관망하며 가문을 지킨다 (어느 쪽이 이겨도 소외)', custom: () => resolveJoseonUnification('watch', founder) }
+        ], null));
+    state.majorNoticeYear = state.year; state.lastEventYear = state.year;
+    return true;
+}
+function maybeJoseonFounding() {
+    const alt = state.altHistory || {};
+    if (!alt.empire || alt.joseon || alt.fragmentation) return false;
+    if ((alt.joseonAttempts || 0) >= 2) return false; // 시도는 최대 두 번 — 조선이 반드시 생기는 구조가 아니다
+    // 후삼국 재통일 여부와 무관하게 열린다. 재통일이 없었던 통일 제국에서도 가능하다.
+    if (!state.rulingDynasty || state.rulingDynasty.countryName === '조선') return false;
+    if (state.royal && (state.royal.isRoyal || state.royal.formerRoyal)) return false;
+    if (state.year < 1000 || state.year >= 1897) return false;
+    if (alt.lastReunification && state.year - (alt.lastReunification.year || 0) < 40) return false;
+    const scheduled = alt.joseonDueYear && state.year >= alt.joseonDueYear;
+    if (!scheduled) {
+        if (state.year - (state.lastCoupYear || 0) < 35) return false;
+        const score = kingdomInstabilityScore();
+        if (score < 50) return false; // 안정 상태에서는 조선 개창 정변이 열리지 않는다
+        const realEra = state.year >= 1360 && state.year <= 1408;
+        const p = (realEra ? 0.006 : 0.002) + Math.pow((score - 50) / 50, 2) * (realEra ? 0.05 : 0.02);
+        if (Math.random() >= p) return false;
+    } else if (kingdomInstabilityScore() < 40) {
+        return false; // 예약된 이성계 정변도 불안정이 어느 정도 쌓여야 열린다
+    }
+    const founder = joseonFounderInfo();
+    const fromCountry = state.rulingDynasty.countryName;
+    const joinP = Math.round(coupSuccessChance('join') * 100);
+    const defendP = Math.round(coupSuccessChance('defend') * 100);
+    modalQueue.push(() => showModal('조선 개창 정변', `${state.year}년`,
+        `${founder.name}의 정변 — 조선 국호가 거론된다`,
+        `${fromCountry}의 불안정 속에서 ${founder.real ? '북방 무장 이성계' : `${founder.name} 장군`}이 호족과 백성의 추대를 받아 정변을 준비하고 있습니다.\n성공해도 국호가 반드시 조선이 되는 것은 아닙니다. 고조선의 뒤를 잇는다는 명분이 받아들여지면 조선이 열리고, 타협이 이뤄지면 기존 국호를 유지한 채 이씨 왕조가 이어집니다.\n발생 조건: ${kingdomInstabilityReasons().join(' · ') || '왕권 약화와 지방 호족의 성장'}\n현재 국가 불안정도 ${Math.round(kingdomInstabilityScore())}\n\n가문은 어느 편에 서겠습니까?`,
+        [
+            { text:`조선 개창에 가담한다 (성공률 ${joinP}% · 성공 시 조선 개국공신, 실패 시 반역죄)`, custom: () => resolveJoseonFounding('join', founder) },
+            { text:`${fromCountry}를 수호한다 (성공률 ${defendP}% · 성공 시 충신 보상, 실패 시 몰락·유배)`, custom: () => resolveJoseonFounding('defend', founder) },
+            { text:'관망하며 가문을 지킨다 (어느 쪽이 이겨도 소외)', custom: () => resolveJoseonFounding('watch', founder) }
+        ], null));
+    state.majorNoticeYear = state.year; state.lastEventYear = state.year;
     return true;
 }
 function maybeDynamicDynastyCoup() {
@@ -5118,7 +5868,11 @@ function maybeDynamicDynastyCoup() {
 
 function checkMajorRegimeNotice() {
     updateKingdomInstability();
+    if (maybeJoseonUnificationDuringFragmentation()) return true;
     if (resolveFragmentationReunification()) return true;
+    if (maybeTaebongStoryBeat()) return true;
+    if (maybeTaebongGoryeoTransition()) return true;
+    if (maybeJoseonFounding()) return true;
     if (maybeTriggerFragmentation()) return true;
     if (regimeChangedForCoup(state.year)) {
         if (maybeDynamicDynastyCoup()) return true;
@@ -5266,9 +6020,17 @@ let nationRandomized = false;
 function scenarioOf(y) { return SCENARIOS.find(x => x.year === y) || SCENARIOS.find(x => x.year === 1370); }
 function saveKeyFor(y) { return 'gamun_save_v2_' + y; }
 function currentSaveKey() { return saveKeyFor(state.startYear || selectedScenario || 1370); }
-function originLabelsFor(year) {
-    if (year < 668) return { peasant: '평민 (농·어민)', jungin: '지방 호족·상인', yangban: '몰락 귀족 (진골·대족)', label: '초대 가문 출신 신분 (삼국시대 기준 · 고유 패시브 적용)' };
-    if (year < 918) return { peasant: '평민 (농민)', jungin: '지방 호족·상인', yangban: '몰락 진골 귀족', label: '초대 가문 출신 신분 (통일신라 기준 · 고유 패시브 적용)' };
+function originLabelsFor(year, nation) {
+    const n = nation || (year === 668 ? selectedNation668 : year === 900 ? selectedNation2 : selectedNation);
+    if (year < 668) return { peasant: '평민 (농·어민)', jungin: '지방 호족·상인',
+        yangban: n === 'silla' ? '몰락 진골 귀족' : '몰락 귀족 (대족)',
+        label: '초대 가문 출신 신분 (' + ({ goguryeo:'고구려', baekje:'백제', silla:'신라' }[n] || '삼국시대') + ' 기준 · 고유 패시브 적용)' };
+    if (year < 918) {
+        const base = { balhae:'발해', taebong:'태봉', hubaekje:'후백제', silla: year >= 900 ? '신라' : '통일신라' }[n] || '통일신라';
+        return { peasant: '평민 (농민)', jungin: '지방 호족·상인',
+            yangban: base === '통일신라' || base === '신라' ? '몰락 진골 귀족' : '몰락 귀족·호족',
+            label: '초대 가문 출신 신분 (' + base + ' 기준 · 고유 패시브 적용)' };
+    }
     if (year < 1392) return { peasant: '양민 (소작농)', jungin: year >= 1370 ? '향리 · 중인' : '향리·상인', yangban: year >= 1370 ? '몰락 양반' : '몰락 문벌귀족', label: '초대 가문 출신 신분 (고려 기준 · 고유 패시브 적용)' };
     if (year < 1897) return { peasant: '양민 (소작농)', jungin: '향리 · 중인', yangban: '몰락 양반', label: '초대 가문 출신 신분 (조선 기준 · 고유 패시브 적용)' };
     return { peasant: '서민 (노동자·농민)', jungin: '상인·기술자', yangban: '몰락 양반 후예', label: '초대 가문 출신 신분 (광복기 기준 · 고유 패시브 적용)' };
@@ -5634,6 +6396,7 @@ function loadGame(fromStart) {
         if (!Array.isArray(state.chronicle)) state.chronicle = [];
         if (!ETHOS_INFO[state.motto]) state.motto = null;
         state.relics = Array.from(new Set(Array.isArray(state.relics) ? state.relics.filter(r => RELIC_INFO[r]) : []));
+        if (!sejongAppearsInWorld()) state.relics = state.relics.filter(r => r !== '훈민정음 목판'); // 세종 미등장 세계에는 훈민정음 가보가 없다
         if (!state.alliance || typeof state.alliance.house !== 'string') state.alliance = null;
         else { state.alliance.bond = Math.max(0, Math.min(100, state.alliance.bond || 60)); if (!['head','family-member'].includes(state.alliance.basis)) delete state.alliance.basis; }
         state.branchFamilies = (Array.isArray(state.branchFamilies) ? state.branchFamilies : []).filter(b => b && typeof b.name === 'string' && typeof b.year === 'number');
@@ -5652,6 +6415,45 @@ function loadGame(fromStart) {
         if (!state.rulingDynasty || typeof state.rulingDynasty !== 'object' || typeof state.rulingDynasty.surname !== 'string' || typeof state.rulingDynasty.countryName !== 'string') state.rulingDynasty = null;
         else { state.rulingDynasty.foundedYear = state.rulingDynasty.foundedYear || state.year;
             state.rulingDynasty.dynastyName = state.rulingDynasty.dynastyName || state.rulingDynasty.countryName + ' 왕조'; }
+        // 구세이브: 백제 분열 반란 세력 후고구려·고려 → 태봉으로 교체.
+        // 단 이미 고려 전환이 끝난 기록(전환 완료 상태이거나 고려 왕조가 오래 이어진 경우)은 유지한다.
+        if (state.altHistory && state.altHistory.empire === 'baekje') {
+            const alt = state.altHistory;
+            const tg0 = (alt.taebongGoryeo && typeof alt.taebongGoryeo === 'object') ? alt.taebongGoryeo : null;
+            let converted = !!(tg0 && tg0.status === 'done');
+            const rulingWasGoryeo = !!(state.rulingDynasty
+                && (state.rulingDynasty.countryName === '후고구려' || state.rulingDynasty.countryName === '고려'));
+            const rulingFounded = rulingWasGoryeo ? (state.rulingDynasty.foundedYear || state.year) : state.year;
+            if (rulingWasGoryeo && !converted && state.year - rulingFounded >= 60) {
+                converted = true; // 오래전에 고려 전환이 끝난 것으로 보고 기록을 유지한다
+                alt.taebongGoryeo = { status:'done', fragYear: rulingFounded, reunifiedYear: rulingFounded,
+                    convertedYear: rulingFounded, migrated: true };
+            }
+            const fixFragName = v => (v === '후고구려' || v === '고려') ? '태봉' : v;
+            if (alt.fragmentation) alt.fragmentation.rebelName = fixFragName(alt.fragmentation.rebelName);
+            (alt.fragmentationHistory || []).forEach(h => { if (h) { h.rebelName = fixFragName(h.rebelName); if (!converted) h.winner = fixFragName(h.winner); } });
+            if (alt.lastReunification && !converted) alt.lastReunification.winner = fixFragName(alt.lastReunification.winner);
+            if (rulingWasGoryeo && !converted) {
+                state.rulingDynasty.countryName = '태봉'; state.rulingDynasty.dynastyName = '태봉 왕조'; state.rulingDynasty.surname = '궁';
+                if (!alt.fragmentation && (!tg0 || tg0.status !== 'pending')) alt.taebongGoryeo = { status:'pending', fragYear: rulingFounded,
+                    reunifiedYear: rulingFounded, dueYear: state.year + 4, attempts: 0, migrated: true };
+            }
+            if (!converted) {
+                if (state.foundingMerit) state.foundingMerit.country = fixFragName(state.foundingMerit.country);
+                if (state.royal) { state.royal.countryName = fixFragName(state.royal.countryName);
+                    if (state.royal.dynastyName === '후고구려 왕조' || state.royal.dynastyName === '고려 왕조') state.royal.dynastyName = '태봉 왕조'; }
+                const fixChronicle = t => {
+                    let out = String(t).split('후고구려').join('태봉');
+                    if (/후삼국|분열|재통일/.test(out)) out = out.split('고려').join('태봉');
+                    return out;
+                };
+                state.chronicle = state.chronicle.map(c => typeof c === 'string' ? fixChronicle(c)
+                    : (c && typeof c.text === 'string' ? { ...c, text: fixChronicle(c.text) } : c));
+            } else {
+                state.chronicle = state.chronicle.map(c => typeof c === 'string' ? c.split('후고구려').join('태봉')
+                    : (c && typeof c.text === 'string' ? { ...c, text: c.text.split('후고구려').join('태봉') } : c));
+            }
+        }
         if (!state.foundingMerit || typeof state.foundingMerit !== 'object') state.foundingMerit = null;
         state.regimeTrust = Math.max(0, Math.min(100, num(state.regimeTrust, state.rulingDynasty || state.royalBranch ? 80 : 50)));
         if (!state.coupWindows || typeof state.coupWindows !== 'object') state.coupWindows = {};
@@ -5732,13 +6534,14 @@ function randomizeJob() {
 }
 
 function getEra(y) {
+    if (state && state.altHistory && state.altHistory.fragmentation) return affiliationBaseName(y) + ' · 후삼국 대치';
     if (isDynastyRoute(y)) return dynastyEraName(y);
     if (y < 668) return ((typeof NATION_META !== 'undefined' && state && NATION_META[state.nation]) ? NATION_META[state.nation].name + ' · ' : '') + '삼국시대';
     if (isBalhaeRoute(y)) return y < 698 ? '고구려 유민 · 발해 건국 준비' : '발해 · 남북국 시대';
     if (y < 892) return '통일신라 · 발해';
-    if (y < 918) return ((typeof NATION_META !== 'undefined' && state && ['taebong','hubaekje','silla'].includes(state.nation) && (state.startYear || 0) >= 668) ? NATION_META[state.nation].name + ' · ' : '') + '후삼국 시대';
-    if (y < 1170) return '고려 전기·중기';
-    if (y < 1370) return '고려 후기';
+    if (y < 918) return affiliationBaseName(y) + ' · 후삼국 시대';
+    if (y < 1170) return affiliationBaseName(y) === '고려' ? '고려 전기·중기' : affiliationBaseName(y) + ' 시대';
+    if (y < 1370) return affiliationBaseName(y) === '고려' ? '고려 후기' : affiliationBaseName(y) + ' 시대';
     if (isGoryeoRoute(y)) {
         if (y < 1592) return '고려 중흥기';
         if (y < 1876) return '고려 후기';
@@ -5769,9 +6572,14 @@ function getJobNameForEra(jobId, year) {
     if (year < 1370 && typeof ANCIENT_JOB_NAMES !== 'undefined' && ANCIENT_JOB_NAMES[jobId]) {
         const a = ANCIENT_JOB_NAMES[jobId];
         let name = year < 668 ? a[0] : year < 918 ? a[1] : a[2];
-        if (isBalhaeRoute(year)) name = { merchant:'발해 해상 무역상', official:'발해 조정 관료', soldier:'발해 무장', scholar:'발해 국학 유생', doctor:'발해 왕실 태의', peddler:'발해 행상', interpreter:'발해 사신 · 역관', fallen:'고구려 유민 호족' }[jobId] || name;
+        if (isBalhaeRoute(year)) name = { merchant:'발해 해상 무역상', official:'발해 조정 관료', soldier:'발해 무장', scholar:'발해 주자감 유생', doctor:'발해 왕실 태의', peddler:'발해 행상', interpreter:'발해 사신 · 역관', fallen:'고구려 유민 호족' }[jobId] || name;
+        else if (['태봉','후백제','후신라','신라'].includes(affiliationBaseName(year)) && year >= 892) {
+            const base = affiliationBaseName(year);
+            name = { merchant:base + ' 해상 무역상', official:base + ' 조정 관료', soldier:base + ' 무장', scholar:base + ' 학당 유생',
+                doctor:base + ' 왕실 태의', peddler:base + ' 행상', interpreter:base + ' 사신 · 역관', fallen:'지방 호족' }[jobId] || name;
+        }
         if (isDynastyRoute(year)) {
-            const base = dynastyBaseName();
+            const base = affiliationBaseName(year);
             name = { merchant:'해상 무역상', official:base + ' 조정 관료', soldier:base + ' 무장', scholar:'국학 유생',
                 doctor:'왕실 의료 기관 의관', peddler:'해상 행상', interpreter:'사신 · 역관', fallen:'지방 호족' }[jobId] || name;
             if (year >= 918) name = { merchant:'수도 거상', official:base + ' 문관', soldier:base + ' 무장', scholar:'신진 관료',
@@ -5791,6 +6599,12 @@ function getJobNameForEra(jobId, year) {
             fallen:['몰락 문벌','은둔 처사','고려 의병장','고려 시민운동가','화성 개척민 리더']
         }[jobId] || null;
         if (g) return dynastyText(civYear(year) < 1876 ? g[1] : year < 1945 ? g[2] : civYear(year) < 2040 ? g[3] : g[4], year);
+    }
+    if (state && state.altHistory && state.altHistory.fragmentation) {
+        const base = affiliationBaseName(year);
+        const fragName = { merchant:base + ' 거상', official:base + ' 문관', soldier:base + ' 무장', scholar:base + ' 신진 관료',
+            doctor:base + ' 왕실 태의', peddler:'보부상(행상)', interpreter:base + ' 사신 · 역관', fallen:'몰락 문벌' }[jobId];
+        if (fragName) return fragName;
     }
     const arr = JOB_EVOLUTION[jobId] || JOB_EVOLUTION.merchant;
     let jobName = year < 1392 ? arr[0] : civYear(year) < 1876 ? arr[1] : year < 1945 ? arr[2] : civYear(year) < 2040 ? arr[3] : arr[4];
@@ -5823,7 +6637,7 @@ function startGame() {
     const rawName = document.getElementById('player-name-input').value.trim();
     state.name = rawName || '이도현';
     state.surname = ((sy === 300 || sy === 475) && (state.name.startsWith('을지') || state.name.startsWith('부여') || state.name.startsWith('사택') || state.name.startsWith('흑치') || state.name.startsWith('명림'))) ? state.name.slice(0, 2) : state.name[0];
-    state.originName = originLabelsFor(sy)[state.origin];
+    state.originName = originLabelsFor(sy, state.nation)[state.origin];
     if (state.origin === 'peasant') state.jobId = 'peddler';
     const job = JOBS.find(j => j.id === state.jobId);
     state.jobTitle = state.origin === 'peasant' ? (sy < 668 ? '평민 (농민)' : sy < 1897 ? '소작농 (양민)' : '서민 (노동자)') : getJobNameForEra(job.id, sy);
@@ -5949,10 +6763,10 @@ function makeChild() {
         .concat([givenOf(state.name), state.spouse ? givenOf(state.spouse.name) : '']);
     const decay = v => Math.max(5, Math.round(v * 0.55 + 6 + Math.random() * 8));
     const jobs = JOBS.map(j=>j.id);
-    return { name: state.surname + pickGivenName(state.year, gender, exclude), gender, age:0,
+    return normalizeChild({ name: state.surname + pickGivenName(state.year, gender, exclude), gender, age:0,
         stats:{ war:decay(state.stats.war), int:decay(state.stats.int), pol:decay(state.stats.pol), cha:decay(state.stats.cha) },
         education:0, jobId: jobs[Math.floor(Math.random()*jobs.length)], eduTrack:null, eduPoints:{ war:0, int:0, pol:0, cha:0 }, bornYear: state.year,
-        portraitKey: newPortraitKey(state.year, gender), spouse: null, children: [], marriageDeclinedUntilYear: 0 };
+        portraitKey: newPortraitKey(state.year, gender), spouse: null, children: [], marriageDeclinedUntilYear: 0 });
 }
 function spouseDeathModal(sp, elder) {
     const cost = eraCost(120), fundCost = eraCost(250);
@@ -6829,13 +7643,11 @@ function rulingHouseSurname() {
 }
 function rulingCountryName(year) {
     const y = (typeof year === 'number') ? year : state.year;
+    if (state && state.altHistory && state.altHistory.fragmentation) return affiliationBaseName(y);
     if (isDynastyRoute(y)) return dynastyCountryName(y);
     if (isGoryeoRoute(y)) return goryeoCountryName(y);
     if (altFlag('unified') && y >= 1945 && y < 2040) return '통일 한반도';
-    if (y < 668) return (typeof NATION_META !== 'undefined' && state && NATION_META[state.nation]) ? NATION_META[state.nation].name : '삼국';
-    if (isBalhaeRoute(y)) return y < 698 ? '고구려 유민' : '발해';
-    if (y < 918) return '통일신라';
-    if (y < 1392) return '고려';
+    if (y < 1392) return affiliationBaseName(y);
     if (y < 1897) return '조선';
     if (y < 1910) return '대한제국';
     // 1910년 병합: 국호는 대한제국에서 조선으로 바뀌고 조선총독부가 다스린다.
@@ -7323,7 +8135,10 @@ function policyLeanLabel() {
 // (직급명·직업명·여성 관직 해금·수익 구조·시대 전환 팝업)만 civYear 기준으로 움직인다.
 function civLeadYears() {
     if (typeof state === 'undefined' || !state) return 0;
-    return Math.max(-12, Math.min(15, Math.round((state.civPoints || 0) * 0.45)));
+    // 세종 등장 세계는 +3년, 미등장 세계는 훈민정음 없이 한자 중심으로 이어져 -8년.
+    // 기존 제한(-12~+15년) 안에서 체감되는 차이(최대 11년)를 만든다.
+    return Math.max(-12, Math.min(15,
+        Math.round((state.civPoints || 0) * 0.45) + sejongCivShift(state.year)));
 }
 function civYear(year) { return (typeof year === 'number' ? year : state.year) + civLeadYears(); }
 function civPaceLabel() {
@@ -7360,8 +8175,9 @@ function checkCivMilestones() {
         // 전환 시점을 한참 지나 뒤늦게 확인된 경우(구세이브 등)는 팝업 없이 기록만 남긴다
         if (state.year > m.year + 13) return; // 최대 지연 12년이라 그보다 늦은 확인은 구세이브 등 비정상 경로
         const lead = civLeadYears();
-        const timing = lead >= 3 ? `가문의 개혁·투자 덕분에 실제 역사(${m.year}년)보다 ${state.year < m.year ? (m.year - state.year) + '년 일찍' : '빠르게'} 찾아왔습니다.`
-            : lead <= -3 ? `전통 수호의 누적으로 실제 역사(${m.year}년)보다 ${state.year > m.year ? (state.year - m.year) + '년 늦게' : '늦게'} 찾아왔습니다.`
+        const sejongShift = sejongCivShift(state.year);
+        const timing = lead >= 3 ? `${sejongShift > 0 ? '세종대왕의 훈민정음과 학문 진흥, ' : ''}가문의 개혁·투자 덕분에 실제 역사(${m.year}년)보다 ${state.year < m.year ? (m.year - state.year) + '년 일찍' : '빠르게'} 찾아왔습니다.`
+            : lead <= -3 ? `${sejongShift < 0 ? '세종대왕이 등장하지 않아 훈민정음 없이 한자 중심으로 이어진 문자 생활과 ' : ''}전통 수호의 누적으로 실제 역사(${m.year}년)보다 ${state.year > m.year ? (state.year - m.year) + '년 늦게' : '늦게'} 찾아왔습니다.`
             : `실제 역사와 비슷한 시기에 찾아왔습니다.`;
         addLog(`[문명 전환] ${m.name}가 열렸습니다. (${civPaceLabel()} · ${civPaceText()})`, 'amber');
         if (typeof recordChronicle === 'function') recordChronicle(`${m.name} 전환을 맞았습니다. (${civPaceText()})`);
@@ -7383,6 +8199,7 @@ function checkForeignPolicyEvents() {
         candidates.push({ kind:'foreign', e, deadline: state.year >= e.maxYear });
     });
     POLICY_ISSUES.forEach(e => {
+        if (e.id === 'hangul' && !sejongAppearsInWorld()) return; // 세종 미등장 세계에서는 훈민정음 반포 찬반 자체가 없다
         if (seen['pol-' + e.id] || state.year < e.minYear || state.year > e.maxYear + 3 || rankDeferred(e)) return;
         candidates.push({ kind:'policy', e, deadline: state.year >= e.maxYear });
     });
@@ -8282,7 +9099,7 @@ function pickEnding() {
     if (altFlag('balhaeSurvives') && f >= 1000) return ['해동성국 발해의 수호자', `2300년, 926년 요나라의 침공을 막아낸 발해는 멸망하지 않고 해동성국의 명맥을 이어 왕조·제국·입헌군주제·공화국을 거쳐 발해 연방까지 진화했습니다. 발해를 지켜낸 당신의 가문은 ${state.gen}대에 걸쳐 그 역사를 함께 써 내려갔습니다.`];
     if (altFlag('laterEmpire') && f >= 1000) { const base = { hubaekje:'후백제', taebong:'태봉', silla:'신라' }[state.altHistory.laterEmpire] || '후백제'; return [base + ' 통일 제국의 설계자', `2300년, 936년 후삼국을 통일한 ${base}은(는) 왕조·제국·입헌군주제·공화국을 거쳐 ${base} 연방까지 이어졌습니다. 기록과 다른 천 년의 역사를, 통일의 주역이었던 당신의 가문은 ${state.gen}대에 걸쳐 함께 써 내려갔습니다.`]; }
     if ((state.startYear || 1370) === 900 && state.altHistory && state.altHistory.laterUnifiedBy === 'goryeo' && f >= 1200) return ['후삼국통일의 주역 가문', `2300년, 후삼국시대부터 ${state.gen}대를 이어온 가문은 936년 후삼국통일의 주역으로 교과서에 기록됐습니다. 1,400년의 역사를 관통한 가문입니다.`];
-    if (altFlag('empire') && f >= 1000) { const base = state.altHistory.empire === 'goguryeo' ? '대고구려' : '대백제'; const reun = state.altHistory.lastReunification; if (reun && reun.winner && reun.winner !== base) { if (reun.playerWon) return ['후삼국통일의 주역 가문', `2300년, 668년 ${base}의 통일 뒤 분열로 열린 후삼국 시대를 ${reun.winner}이(가) 재통일했고, 그 주역이었던 가문은 ${reun.winner} 왕조·제국·입헌군주제·공화국을 거쳐 ${reun.winner} 연방까지 ${state.gen}대에 걸쳐 역사를 함께 써 내려갔습니다.`]; } else return [base + ' 제국의 설계자', `2300년, 668년 삼국을 통일한 ${base}은(는) 왕조·제국·입헌군주제·공화국을 거쳐 ${base} 연방까지 이어졌습니다. 통일의 주역이었던 당신의 가문은 ${state.gen}대에 걸쳐 그 역사를 함께 써 내려갔습니다.`]; }
+    if (altFlag('empire') && f >= 1000) { const base = state.altHistory.empire === 'goguryeo' ? '대고구려' : '대백제'; const reun = state.altHistory.lastReunification; if (reun && reun.winner && (reun.winner !== base || reun.unifiedBy)) { const tgDone = reun.winner === '태봉' && state.altHistory.taebongGoryeo && state.altHistory.taebongGoryeo.status === 'done'; const joseonDone = !!(state.altHistory.joseon && state.altHistory.joseon.foundedYear); const winnerName = joseonDone ? '조선' : tgDone ? '고려' : reun.winner; if (reun.playerWon) return ['후삼국통일의 주역 가문', `2300년, 668년 ${base}의 통일 뒤 분열로 열린 후삼국 시대를 ${reun.winner}이(가) 재통일했고,${tgDone ? ` 태봉은 ${taebongActors().tyrant}의 폭정 끝에 ${taebongActors().converter}의 정변으로 고려로 국호를 바꿨으며,` : ''}${joseonDone ? (reun.duringFragmentation ? ` ${state.altHistory.joseon.founder} 세력이 대치를 끝내고 조선을 개창했으며,` : ` 이후 ${state.altHistory.joseon.founder}의 정변으로 조선이 개창됐으며,`) : reun.keptCountryName ? ` ${reun.unifiedBy} 세력이 대치를 끝내고 통일했으나 국호는 ${base}로 유지됐으며 조선은 개창되지 않았고,` : ''} 그 주역이었던 가문은 ${winnerName} 왕조·제국·입헌군주제·공화국을 거쳐 ${winnerName} 연방까지 ${state.gen}대에 걸쳐 역사를 함께 써 내려갔습니다.`]; } else return [base + ' 제국의 설계자', `2300년, 668년 삼국을 통일한 ${base}은(는) 왕조·제국·입헌군주제·공화국을 거쳐 ${base} 연방까지 이어졌습니다. 통일의 주역이었던 당신의 가문은 ${state.gen}대에 걸쳐 그 역사를 함께 써 내려갔습니다.`]; }
     if ((state.startYear || 1370) <= 300 && state.altHistory && state.altHistory.unifiedBy === 'silla' && f >= 1500) return ['삼국통일의 주역 가문', `2300년, 삼국시대부터 ${state.gen}대를 이어온 가문은 668년 삼국통일의 주역으로 교과서에 기록됐습니다. 2,000년의 역사를 관통한 가문입니다.`];
     if (state.flags && state.flags.firstContact && f >= 2000) return ['인류 첫 접촉의 설계자', '2300년, 외계 신호에 답한 인류의 첫 인사를 설계한 가문으로, 가문의 이름은 지구와 화성, 성간 항로의 모든 기록에 새겨졌습니다.'];
     if (state.flags && state.flags.federation && f >= 1800) return ['인류 연방의 설계자', '2300년, 지구와 화성과 궤도 도시를 하나로 묶은 인류 연방의 설계자 가문으로 교과서에 기록됐습니다.'];
@@ -8293,7 +9110,7 @@ function pickEnding() {
     if ((state.heavyTreasonCount || 0) >= 1 && f >= 2500 && w >= 30000) return ['반역의 낙인을 지운 가문','2300년, 한때 반역의 낙인이 찍혔던 가문은 끝내 명예를 회복해 시대의 존경을 받는 명문으로 남았습니다.'];
     if (altFlag('imjinEarly') && altFlag('qingRepulsed')) return ['왜란과 호란을 막은 구국의 가문','2300년, 두 차례의 국난을 모두 막아낸 당신의 가문은 이 나라 역사상 가장 위대한 구국의 명문으로 기록됐습니다.'];
     if (altFlag('goryeo') && f >= 1000) {
-        const marks = [state.altHistory.goryeoReform ? '중흥 개혁' : '', state.altHistory.goryeoScript ? '고려 문자 보급' : '',
+        const marks = [state.altHistory.goryeoReform ? '중흥 개혁' : '', state.altHistory.goryeoScript ? '한자 교육 진흥' : '',
             state.altHistory.goryeoMaritime ? '벽란도 해상교역' : '', state.altHistory.goryeoRevival ? '쇠퇴 위기 속 중흥' : '',
             state.altHistory.goryeoEmpire ? '고려 황제국 선포' : '', state.altHistory.goryeoFederation ? '입헌 고려 연방 수립' : '',
             state.altHistory.goryeoMillennium ? '건국 1100주년' : ''].filter(Boolean);
@@ -8397,7 +9214,6 @@ function renderActions() {
         { id:'donate', cd:24, title:'', desc:()=>`자본 -${reliefCost().toLocaleString()} (보유 자본의 8% 이상) · 명성 +${reliefFameGain(reliefCost())} · 안전 +5 · 공적 +1`, fn:()=>{ const c=reliefCost(); if(state.wealth<c){addLog('[구휼·기부] 자본이 부족합니다.','rose');return false;} const g=reliefFameGain(c); state.wealth-=c; state.fame+=g; state.safety=Math.min(100,state.safety+5); if(typeof addMerit==='function') addMerit(1,true); addLog(`[${reliefName()}] 자본 -${c.toLocaleString()} · 명성 +${g} · 안전 +5%`,'sky'); } },
         { id:'heirEdu', cd:36, title:'', desc:()=> heirEduTargets().length ? `자본 -${heirEduCost().toLocaleString()} (보유 자본의 6% 이상) · 30세 미만 자녀 ${heirEduTargets().length}명 교육 +2 · 학식·인망 +1 · 후계자 경쟁도 -10` : '30세 미만 자녀가 있어야 할 수 있습니다', fn:()=>{ const targets=heirEduTargets(); if(!targets.length){addLog('[후손 교육] 30세 미만 자녀가 없습니다.','rose');return false;} const c=heirEduCost(); if(state.wealth<c){addLog(`[후손 교육] 자본이 부족합니다. (${c.toLocaleString()} 필요)`,'rose');return false;} state.wealth-=c; targets.forEach(k=>{ k.education=(k.education||0)+2; if(k.stats){ k.stats.int=Math.min(70,(k.stats.int||10)+1); k.stats.cha=Math.min(70,(k.stats.cha||10)+1); } }); state.heirRivalry=Math.max(0,(state.heirRivalry||0)-10); const eduCiv=Math.min(0.6, Math.max(0, 3-(state.civEduPoints||0))); state.civEduPoints=(state.civEduPoints||0)+eduCiv; addCivPoints(eduCiv, '후손 특별 교육 투자'); addLog(`[${heirEduName()}] 자녀 ${targets.length}명에게 자본 -${c.toLocaleString()}을 썼습니다. (교육 +2 · 학식·인망 +1 · 경쟁도 -10)`,'emerald'); } },
         { id:'lobby', cd:6, title:'정계 로비', desc:()=>`자본 -${eraCost(150)} · 안전도 +20 · 처세 +1`, fn:()=>{ const c=eraCost(150); if(state.wealth<c){addLog('[로비] 자본이 부족합니다.','rose');return false;} if(state.wealth>=c){state.wealth-=c;state.safety=Math.min(100,state.safety+20);state.stats.pol=Math.min(70,state.stats.pol+1);addLog('[로비] 관가에 손을 써 안전도를 확보했습니다.','amber');} } },
-        { id:'spec', cd:3, title:'해외 무역/투기', desc:()=>`자본 -${eraCost(200)} · 45% 확률 +${eraCost(360)} (기대값 마이너스)`, fn:()=>{ const c=eraCost(200); if(state.wealth<c){addLog('[투기] 자본이 부족합니다.','rose');return false;} if(state.wealth>=c){state.wealth-=c; if(Math.random()<0.45){const g=eraCost(360);state.wealth+=g;addLog(`[대박] 해외 투기가 성공했습니다! (+${g})`,'emerald');} else addLog('[손실] 투기에 실패해 자금을 잃었습니다.','rose');} } },
         { id:'match', cd:12, title:'중매쟁이 고용', desc:()=>`자본 -${eraCost(120)} · 즉시 ${state.spouse && state.year < 1894 ? '측실' : '혼담'} 주선`, fn:()=>{ const c=eraCost(120); const conc = !!(state.spouse && state.year < 1894 && state.gender === 'male' && (state.concubines||[]).length < 2); if((!state.spouse || conc) && state.wealth>=c){state.wealth-=c;triggerMarriageEvent(conc);} else if(state.spouse) { addLog('[중매] 이미 배우자가 있어 혼담을 주선할 수 없습니다.','rose'); return false; } else { addLog('[중매] 자본이 부족합니다.','rose'); return false; } } },
         { id:'train', cd:6, title:'병법·학문 수련', desc:()=>`자본 -${eraCost(80)} · 랜덤 능력치 +2 (상한 70)`, fn:()=>{ const c=eraCost(80); if(state.wealth<c){addLog('[수련] 자본이 부족합니다.','rose');return false;} if(state.wealth>=c){state.wealth-=c;const k=['war','int','pol','cha'][Math.floor(Math.random()*4)];state.stats[k]=Math.min(70,state.stats[k]+2);addLog(`[수련] 능력치(${k})가 올랐습니다.`,'amber');} } },
         { id:'job', cd:12, title:'직업 전직 (새 길)', desc:()=>`응시료 -${eraCost(100)} · 진입 시험 합격 시 전직 (실패해도 현재 직업 유지)`, fn:()=>{ triggerJobChange(); } },
@@ -8805,18 +9621,9 @@ function renderFamily() {
         <div class="text-xs text-stone-300">${ENDING_DEX.map(e=>seenEndings.includes(e)?`✅ ${e}`:'⬜ ???').join(' · ')}</div>
         <div class="flex gap-2 pt-2">
             <button onclick="shareResult()" class="px-3 py-1.5 rounded-lg bg-sky-700 text-white text-xs font-bold">결과 공유</button>
-            <button onclick="claimDailyReward()" class="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-xs font-bold">일일 보상 확인</button>
         </div>
     </div>
-    <div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700">
-        <div class="text-xs font-bold text-sky-300 mb-1">다른 가문 이야기 (교차 홍보)</div>
-        <div class="flex flex-wrap gap-2 text-xs">
-            <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/human-or-ai-game/">인간인가 AI인가</a>
-            <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/cafe-owner-game/">카페 사장 키우기</a>
-            <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/chem-career-game/">화학 전공 인생 시뮬레이션</a>
-            <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/hazmat-expert-game/">위험물 전문가 키우기</a>
-        </div>
-    </div>`;
+`;
     p.innerHTML = html;
     // 가문 탭 정보 위계: 배우자·자녀·성향은 펼치고, 아래 기록성 섹션은 접어 둔다
     window.__familyOpen = window.__familyOpen || {};
@@ -8878,7 +9685,12 @@ function talkChild(i) {
     const talkCount = c.eduTalkCount || 0;
     const statGain = talkCount === 0 ? 2 : talkCount === 1 ? 1 : 0;
     const eduCost = Math.floor(eraCost(30) * Math.min(4, 1 + talkCount) * femaleHouseholdBonus().eduCostMult);
-    const trackChoice = (track, statLabel) => ({ text: `${EDUCATION_TRACKS[track].label} 방향으로 교육한다 (자본 -${eduCost.toLocaleString()}${statGain ? ` · ${statLabel} +${statGain}` : ' · 방향 변경만'} · 적성 직업 유도)`, custom: () => {
+    const cap = daughterOfficeCap(c);
+    const trackNote = track => educationTrackRestricted(c, track)
+        ? '이 시대 딸은 관직 진입 불가 · 상업·가문 경영 방향으로 전환'
+        : (c.gender === 'female' && cap <= 0 ? '상업 지위는 제한 없음'
+        : c.gender === 'female' && cap < 11 ? `여성 관직 최대 ${cap}단계까지` : '적성 직업 유도');
+    const trackChoice = (track, statLabel) => ({ text: `${educationTrackLabelFor(c, track)} 방향으로 교육한다 (자본 -${eduCost.toLocaleString()}${statGain ? ` · ${statLabel} +${statGain}` : ' · 방향 변경만'} · ${trackNote(track)})`, custom: () => {
         if (state.wealth < eduCost) return `자본이 부족해 교육 방향을 정할 수 없습니다. (자본 ${eduCost.toLocaleString()} 필요 · 보유 ${Math.floor(state.wealth).toLocaleString()})`;
         state.wealth -= eduCost;
         c.eduTalkCount = talkCount + 1;
@@ -8887,10 +9699,10 @@ function talkChild(i) {
         if (c.stats && statGain) c.stats[track] = Math.min(70, c.stats[track] + statGain);
         applyEducationDirection(c, true);
         renderFamily();
-        return `${c.name}의 교육 방향이 '${EDUCATION_TRACKS[track].label}'(으)로 정해졌습니다. 적성 직업은 ${getJobNameForEra(c.jobId, state.year)} 쪽으로 기울어집니다.`;
+        return `${c.name}의 교육 방향이 '${educationTrackLabelFor(c, track)}'(으)로 정해졌습니다. 적성 직업은 ${getJobNameForEra(c.jobId, state.year)} 쪽으로 기울어집니다.${educationTrackRestricted(c, track) ? ' 이 시대에는 딸이 관직에 오를 수 없어 상업 지위로 가문을 이끄는 방향입니다.' : ''}`;
     }});
     showModal('자녀 교육 대화', `${state.year}년`, `${c.name}과의 대화`,
-        `${c.name}(${c.age || 0}세 · 현재 교육 방향: ${educationTrackLabel(c)})이(가) "부모님, 저는 앞으로 어떤 길을 걸어야 할까요?"라고 묻습니다.\n${(c.age || 0) >= 18 ? childFamilySummary(c) + '\n' : ''}교육 방향을 정하면 매년 그 분야로 성장하고, 후계자 직업도 그 방향으로 정해집니다.`,
+        `${c.name}(${c.age || 0}세 · 현재 교육 방향: ${educationTrackLabel(c)})이(가) "부모님, 저는 앞으로 어떤 길을 걸어야 할까요?"라고 묻습니다.\n${(c.age || 0) >= 18 ? childFamilySummary(c) + '\n' : ''}교육 방향을 정하면 매년 그 분야로 성장하고, 후계자 직업도 그 방향으로 정해집니다.${c.gender === 'female' && cap <= 0 ? '\n이 시대에는 딸이 관직에 오를 수 없습니다. 무예·학문·처세 교육은 가문 호위·경영·교역 방향으로 이어지고, 지위는 상업 직업으로 올릴 수 있습니다. 개화기(1876)부터 관직이 단계적으로 열립니다.' : c.gender === 'female' && cap < 11 ? `\n이 시대 여성 관직은 최대 ${cap}단계까지 열려 있습니다.` : ''}`,
         [ trackChoice('war', '무예'), trackChoice('int', '학식'), trackChoice('pol', '처세'), trackChoice('cha', '인망'),
           { text: `스스로의 뜻을 존중한다 (${statGain ? `자녀 인망 +${statGain}, ` : ''}명성 +${talkCount===0?10:talkCount===1?5:0})`, custom: () => { c.eduTalkCount = talkCount + 1; if(c.stats && statGain) c.stats.cha=Math.min(70,c.stats.cha+statGain); const fameGain = talkCount===0?10:talkCount===1?5:0; state.fame+=fameGain; renderFamily(); return `${c.name}의 자신감이 자랐습니다.${statGain?` (자녀 인망 +${statGain}${fameGain?`, 명성 +${fameGain}`:''})`:''}`; } } ],
         { name: c.name, role: '자녀', gender: c.gender, portraitKey: c.portraitKey, icon: c.gender === 'male' ? '👦' : '👧' });
@@ -9038,7 +9850,7 @@ function updateUI() {
     try {
         const dot = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle('on', !!on); };
         dot('dot-upgrade', UPGRADES.some(u => state.year >= u.minYear && state.wealth >= upgradeCost(u)));
-        dot('dot-action', ['donate','lobby','spec','match','train','job'].some(id => cooldownLeft(id) === 0));
+        dot('dot-action', ['donate','lobby','match','train','job'].some(id => cooldownLeft(id) === 0));
         dot('dot-politics', (state.rankIdx === 0 && canPromoteToRank(1)) || (typeof promotionRequirementsMet === 'function' && promotionRequirementsMet()));
         dot('dot-family', (state.childrenList || []).some((c, i) => cooldownLeft('talkChild' + i) === 0 || ((c.age || 0) >= 18 && !c.spouse)));
     } catch(e) {}
