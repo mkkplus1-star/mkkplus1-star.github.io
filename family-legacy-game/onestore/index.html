@@ -1803,6 +1803,31 @@ function warGuardMult() { return Math.max(0.45, 1 - Math.max(0, state.stats.war 
 function intBusinessMult() { return 1 + Math.max(0, state.stats.int - 10) * 0.008; } // 학식 30: 사업수익 +16%, 50: +32%, 70: +48%
 function intRewardMult() { return 1 + Math.max(0, state.stats.int - 10) * 0.010; } // 학문·기술 보상
 function warRewardMult() { return 1 + Math.max(0, state.stats.war - 10) * 0.010; } // 전쟁·토벌 공훈
+// 자녀 혜택: 어린 자녀는 양육비만 들지만, 13세부터 가문 노동력이 되고 성인이 되면
+// 사업·명성·역량·혼인동맹 기회까지 실질 혜택이 커진다. 자녀가 많을수록 체감되게 설계했다.
+function childrenBenefitInfo() {
+    const kids = state.childrenList || [];
+    let teen = 0, adult = 0, marriedAdult = 0, laborIncome = 0;
+    kids.forEach(c => {
+        const age = c.age || 0;
+        if (age < 13) return;
+        const st = c.stats || { war:10, int:10, pol:10, cha:10 };
+        const best = Math.max(st.war || 0, st.int || 0, st.pol || 0, st.cha || 0);
+        const edu = c.education || 0;
+        const laborEra = 1 + (eraMult(state.year) - 1) * 0.4; // 시대 물가 반영은 부분만 (과도한 인플레이션 방지)
+        if (age < 18) { teen++; laborIncome += (1.5 + best * 0.05 + edu * 0.08) * laborEra; }
+        else { adult++; if (c.spouse) marriedAdult++; laborIncome += (3.5 + best * 0.09 + edu * 0.18 + (c.spouse ? 0.5 : 0)) * laborEra; }
+    });
+    return {
+        total: kids.length, teen, adult, marriedAdult, working: teen + adult, laborIncome,
+        businessMult: Math.min(0.24, teen * 0.02 + adult * 0.04), // 성인 자녀 1명당 사업 수익 +4% (최대 +24%)
+        fameYearly: Math.min(12, adult * 2 + marriedAdult), // 성인 자녀의 사회적 활동으로 매년 명성
+        powerBonus: Math.min(4, teen * 0.4 + adult * 0.8), // 가문 역량 보너스 (대체역사·혁명 판정)
+        manualMult: 1 + Math.min(0.5, teen * 0.05 + adult * 0.10), // 직접 노동을 자녀가 거든다
+        upkeepMonthly: kids.length * eraMult(state.year), // 자녀 생활비 (양육비 부담 유지)
+        allianceChanceBonus: Math.min(0.25, kids.length * 0.03) // 자녀가 많을수록 명문가 혼담 기회 증가
+    };
+}
 // names: 진화 5단계별 행동 이름. run(cost) -> 로그 문구. 비용은 eraCost(costBase)로 시대 스케일.
 const JOB_ACTIONS = {
     merchant: [
@@ -2066,7 +2091,8 @@ function familyPower() {
     return Math.min(15, Math.log10(Math.max(0, state.wealth) + 10) * 3)
         + Math.min(12, state.fame / 40) + Math.min(15, statSum / 11)
         + state.rankIdx * 1.2 + Math.min(6, allies * 1.5)
-        + Math.min(6, (state.relics ? state.relics.length : 0) * 1.5) + (state.faction ? 1 : 0);
+        + Math.min(6, (state.relics ? state.relics.length : 0) * 1.5) + (state.faction ? 1 : 0)
+        + childrenBenefitInfo().powerBonus; // 성인 자녀가 많을수록 가문 역량이 커진다 (최대 +4)
 }
 const ALT_BRANCHES = {
     1392: { flag:'goryeo', threshold:16, choice:'고려를 지키는 개혁 세력을 결집해 역성혁명을 저지한다',
@@ -2492,7 +2518,7 @@ function triggerChildMarriageEvent(child, force) {
     state.lastEventYear = state.year;
     child.lastMarriageOfferYear = state.year;
     const oppGender = child.gender === 'male' ? 'female' : 'male';
-    const isNotable = Math.random() < 0.35;
+    const isNotable = Math.random() < 0.35 + childrenBenefitInfo().allianceChanceBonus; // 자녀가 많을수록 명문가 혼담 기회 증가 (최대 60%)
     let surname = isNotable && state.alliance ? String(state.alliance.house || '').charAt(0) : '';
     if (!surname || surname === state.surname) {
         surname = SURNAMES[Math.floor(Math.random() * SURNAMES.length)];
@@ -2565,9 +2591,9 @@ function maybeTriggerChildMarriageEvent() {
     const candidates = adultChildMarriageCandidates();
     if (!candidates.length) return false;
     const child = candidates[0];
-    const urgent = (child.age || 0) >= 30 || (state.favoredChild === child.name && (child.age || 0) >= 25);
-    if (!urgent && state.year - (state.lastChildMarriageEventYear || 0) < 2) return false;
-    if (Math.random() >= childMarriageChance(child)) return false;
+    const urgent = (child.age || 0) >= 32 || (state.favoredChild === child.name && (child.age || 0) >= 28);
+    if (!urgent && state.year - (state.lastChildMarriageEventYear || 0) < 4) return false;
+    if (Math.random() >= childMarriageChance(child) * 0.7) return false; // 자동 혼담 팝업 빈도 축소 (가문 탭에서 직접 주선 가능)
     return triggerChildMarriageEvent(child, false);
 }
 function talkChildMarriage(i) {
@@ -2857,7 +2883,7 @@ const state = {
     opposition: 0, exileUntilYear: 0, hiddenUntilYear: 0, revolutionAttempts: {}, revolutionSuccess: 0, treasonCount: 0,
     royal: null, royalBranch: null, rulingDynasty: null, royalAttemptGen: 0, lastOppositionEventYear: 0, lastRegimeRewardYear: 0, lastRevolutionYear: 0,
     foundingMerit: null, regimeTrust: 50, coupWindows: {}, coupRolls: {}, lastCoupYear: 0, coupCount: 0,
-    majorEventPopups: {}, majorNoticeYear: 0
+    majorEventPopups: {}, majorNoticeYear: 0, lastMinorEventYear: 0
 };
 const modalQueue = [];
 // 중대 사건(정권·체제 전환, 시대 전환 등)은 로그로만 지나가지 않고 확인 팝업으로 알린다.
@@ -2877,6 +2903,10 @@ function drainModalQueue() {
     next();
     return true;
 }
+// 자잘한 이벤트 팝업 예산: 배우자 서사·영지·분가·가보·일반 이벤트 등은 합쳐서 6년에 한 번만 팝업으로 띄운다.
+// 역사·인물·혁명·승급·혼담·세대교체 같은 중요 이벤트는 이 제한을 받지 않는다.
+function minorEventAllowed() { return state.year - (state.lastMinorEventYear || 0) >= 6; }
+function markMinorEvent() { state.lastMinorEventYear = state.year; }
 
 // ===== 등장인물 작고 · 가주 은퇴 전 사망 =====
 // deathYear가 없으면 조우 가능 마지막 해(maxYear)의 다음 해를 작고 시점으로 본다.
@@ -2900,15 +2930,18 @@ function processCelebrityDeaths() {
         addLog(`[부고] ${routeCeleb.name}(${routeCeleb.role})이(가) ${deathYear}년에 작고했습니다. 관계도에서 제거되며, 이후 조우·재회·대화 목록에서도 제외됩니다.`, 'stone');
     });
     renderFamily();
-    const lines = newlyDead.map(c => {
+    // 부고는 로그로 모두 알리되, 팝업은 호감도가 높았던 가까운 인물만 띄운다 (팝업 과다 방지).
+    const popupDead = newlyDead.filter(c => (state.relations[c.name] || 0) >= 65);
+    if (!popupDead.length) return false;
+    const lines = popupDead.map(c => {
         const routeCeleb = goryeoCeleb(c);
         return `• ${routeCeleb.name} (${routeCeleb.role}) — ${celebDeathYear(c)}년 작고`;
     }).join('\n');
     showModal('인물 부고', `${state.year}년`,
-        newlyDead.length === 1 ? `${goryeoCeleb(newlyDead[0]).name} 작고` : `인물 ${newlyDead.length}명 작고`,
+        popupDead.length === 1 ? `${goryeoCeleb(popupDead[0]).name} 작고` : `인물 ${popupDead.length}명 작고`,
         `${lines}\n\n가문과 인연이 있던 인물이 세상을 떠났습니다. 관계도에서 제거되고, 이후 조우·재회·대화 목록에서도 보이지 않습니다.`,
         [{ text: '삼가 애도한다', eff: {} }],
-        newlyDead.length === 1 ? goryeoCeleb(newlyDead[0]) : null);
+        popupDead.length === 1 ? goryeoCeleb(popupDead[0]) : null);
     return true;
 }
 // 은퇴(65세) 전 가주 사망 확률. 너무 잦지 않게 세대당 한 자릿수 %를 기본으로 하고,
@@ -3328,7 +3361,7 @@ function loadGame(fromStart) {
             chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
             branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
             examCooldownUntilYear:0, examFails:0, promoFails:0, recommendDeclinedUntilYear:0, merit:0, ended:false, pendingYearEvent:0,
-            opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 };
+            opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 };
         Object.assign(state, defaults, data);
         // 구버전(6단계 직급) 세이브를 12단계 사다리로 환산
         if ((data.version || 1) < 3 && typeof data.rankIdx === 'number') {
@@ -3486,7 +3519,7 @@ function startGame() {
         chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
         branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
         examCooldownUntilYear:0, examFails:0, promoFails:0, ended:false, pendingYearEvent:0,
-        opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 });
+        opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 });
     const rawName = document.getElementById('player-name-input').value.trim();
     state.name = rawName || '이도현';
     state.surname = state.name[0];
@@ -3525,7 +3558,8 @@ function getMonthlyIncome(extraIdx = -1) {
     // 학식이 높을수록 경영·기술 활용도가 올라 사업 부분에만 보너스가 붙는다.
     let businessIncome = 0;
     UPGRADES.forEach((u, i) => { const c = u.count + (i === extraIdx ? 1 : 0); if (c > 0) businessIncome += c * u.income * 0.7 / (1 + Math.max(0, c - 1) * 0.40); });
-    base += businessIncome * intBusinessMult() * femaleHouseholdBonus().businessMult;
+    const childBenefit = childrenBenefitInfo();
+    base += businessIncome * intBusinessMult() * femaleHouseholdBonus().businessMult * (1 + childBenefit.businessMult); // 성인 자녀가 사업을 거든다
     if (state.faction === 'hungu') base *= 1.20;
     if (state.faction === 'global') base *= 1.10;
     if (['merchant', 'peddler'].includes(jobIdSafe(state.jobId))) base *= 1.25; // 상인형: 자본 변동형
@@ -3533,7 +3567,7 @@ function getMonthlyIncome(extraIdx = -1) {
     if (state.jobId === 'doctor') base += 2 + state.rankIdx; // 의관: 안정형 진료 수입
     if (['official', 'scholar'].includes(state.jobId)) base *= 0.95; // 문관·사대부: 명성형(자본은 약간 낮음)
     if (state.spouse) base += 3 + Math.floor((state.spouse.affinity || 50) / 25); // 배우자 내조
-    base += state.childrenList.length * 1;
+    base += childBenefit.laborIncome; // 13세 이상 자녀 노동력 (성인 자녀일수록 큼)
     // 호감도 80+ 살아있는 후원자/의형제당 월 후원금 +8 (밸런스 하향)
     const allies = Object.keys(state.relations).filter(k => {
         const c = CELEBRITIES.find(x => x.name === k);
@@ -3544,7 +3578,7 @@ function getMonthlyIncome(extraIdx = -1) {
     // 초반(사업 적음·1388년)은 종전 20% 수준이라 첫 투자 체감은 그대로다.
     const totalBiz = UPGRADES.reduce((sum, u) => sum + u.count, 0);
     const upkeepRate = 0.2 + Math.min(0.30, totalBiz * 0.01 + Math.max(0, state.year - 1900) * 0.0006);
-    const upkeep = base * upkeepRate + (state.childrenList.length * 1 + (state.spouse ? 2 : 0)) * eraMult(state.year);
+    const upkeep = base * upkeepRate + childBenefit.upkeepMonthly + (state.spouse ? 2 : 0) * eraMult(state.year); // 자녀 생활비는 그대로 부담
     let net = base - upkeep;
     net *= regionInfo().income; // 영지/거점 수익 차이
     net += relicBonus('income'); // 가보 효과
@@ -3558,7 +3592,7 @@ function jobIdSafe(id) { return id || 'peddler'; }
 function manualWork() {
     let val = 5 + state.rankIdx * 2 + Math.floor(state.stats.cha * 0.25);
     if (['merchant', 'peddler', 'interpreter'].includes(state.jobId)) val = Math.floor(val * 1.25);
-    val = Math.floor(val * femaleHouseholdBonus().manualMult);
+    val = Math.floor(val * femaleHouseholdBonus().manualMult * childrenBenefitInfo().manualMult); // 자녀가 직접 노동을 거든다 (최대 +50%)
     state.wealth += val;
     updateUI();
 }
@@ -3633,10 +3667,8 @@ function yearlyFamily() {
             if (Math.random() < chance) {
                 const child = makeChild();
                 state.childrenList.push(child);
-                addLog(`[출산] ${child.gender==='male'?'아들':'딸'} ${child.name}이(가) 태어났습니다! (자녀 ${state.childrenList.length}명)`,'emerald');
-                showModal('가문의 경사', `${state.year}년`, `${child.name}의 탄생`,
-                    `${state.spouse.name}과의 사이에서 ${child.gender==='male'?'아들':'딸'} ${child.name}이(가) 태어났습니다.\n자녀는 자라며 교육을 받고, 훗날 후계자 후보가 됩니다. 가문 탭에서 교육 방향을 정해 적성 직업을 유도할 수 있습니다.`,
-                    [{ text:'가문의 경사로다', eff:{ fame:10 } }], null);
+                state.fame += 10;
+                addLog(`[출산] ${child.gender==='male'?'아들':'딸'} ${child.name}이(가) 태어났습니다! (자녀 ${state.childrenList.length}명 · 명성 +10 · 13세부터 가문 노동력이 됩니다)`,'emerald'); // 출산은 로그로만 알린다 (팝업 과다 방지)
             }
         }
     }
@@ -3703,6 +3735,7 @@ function tick() {
         if (state.fame > 1500) state.fame -= Math.floor((state.fame - 1500) * 0.015);
         if (state.faction === 'indep') state.safety = Math.min(100, state.safety + 2);
         state.fame += relicBonus('fame'); // 가보 명성 효과
+        state.fame += childrenBenefitInfo().fameYearly; // 성인 자녀의 사회적 활동으로 매년 명성 (최대 +12)
         state.safety = Math.min(100, state.safety + relicBonus('safety')); // 가보 안전 효과
         if (state.childrenList.filter(c => (c.age || 0) >= 10).length >= 2) state.heirRivalry = Math.min(100, (state.heirRivalry || 0) + 3);
         else state.heirRivalry = Math.max(0, (state.heirRivalry || 0) - 2);
@@ -4280,11 +4313,12 @@ function checkRevolutionYearly(afterFixed) {
     }
     // 반대 누적 이벤트: 쌓일수록 자주, 탄압 단계 포함
     const opp = state.opposition || 0;
-    const cooldown = opp >= 6 ? 7 : 12;
+    const cooldown = opp >= 6 ? 10 : 16;
     if (!afterFixed && state.majorNoticeYear !== state.year && state.year >= 1400 && state.year - (state.lastOppositionEventYear || 0) >= cooldown
         && !(state.royal && state.royal.isRoyal) && !(state.royalBranch && state.royalBranch.throne)
-        && (opp >= 6 ? Math.random() < 0.5 : Math.random() < 0.16)) {
+        && (opp >= 6 ? Math.random() < 0.4 : (minorEventAllowed() && Math.random() < 0.10))) {
         state.lastEventYear = state.year;
+        if (opp < 6) markMinorEvent();
         triggerOppositionEvent();
         return true;
     }
@@ -4442,7 +4476,7 @@ function checkYearlyEvents() {
     // 2) 인물 조우: 마감이 가까운 인물부터 (시간 순서 역전 방지)
     if (eligible.length) {
         const since = state.year - (state.lastCelebYear || 1388);
-        const gate = since >= 10 ? 1 : since >= 6 ? 0.7 : since >= 3 ? 0.45 : 0.25;
+        const gate = since >= 12 ? 0.9 : since >= 8 ? 0.55 : since >= 5 ? 0.3 : 0.12; // 인물 조우 간격 확대
         if (Math.random() < gate) {
             const celeb = eligible[0].maxYear - state.year <= 5
                 ? eligible[0]
@@ -4451,7 +4485,8 @@ function checkYearlyEvents() {
             return;
         }
     }
-    if (rumorOnly.length && (!eligible.length || rumorOnly.some(c => c.maxYear === state.year)) && Math.random() < 0.7) {
+    if (minorEventAllowed() && rumorOnly.length && (!eligible.length || rumorOnly.some(c => c.maxYear === state.year)) && Math.random() < 0.7) {
+        markMinorEvent();
         rumorOnly.sort((a, b) => a.maxYear - b.maxYear);
         const celeb = rumorOnly[0];
         state.celebRumored = state.celebRumored || []; state.celebRumored.push(celeb.name);
@@ -4464,7 +4499,7 @@ function checkYearlyEvents() {
         return;
     }
     // 2-1) 기존 인물 재등장 (살아 있고 마지막 만남 후 12년 이상)
-    if (Math.random() < 0.06) {
+    if (minorEventAllowed() && Math.random() < 0.02) {
         const alive = CELEBRITIES.filter(c => !goryeoCelebExcluded(c.name) && state.triggeredCelebs.has(c.name)
             && state.year >= c.minYear && !isCelebDead(c)
             && state.year - ((state.celebMetYear || {})[c.name] || 0) >= 12);
@@ -4472,7 +4507,7 @@ function checkYearlyEvents() {
             const celeb = alive[Math.floor(Math.random() * alive.length)];
             const metGen = (state.celebMetGen || {})[celeb.name];
             state.celebMetYear[celeb.name] = state.year; state.celebMetGen = state.celebMetGen || {}; state.celebMetGen[celeb.name] = state.gen;
-            state.lastCelebYear = state.year; state.lastEventYear = state.year;
+            state.lastCelebYear = state.year; state.lastEventYear = state.year; markMinorEvent();
             const rel = state.relations[celeb.name] || 50;
             showModal('인물 스토리', `${state.year}년`, `${celeb.name}과의 재회`,
                 `${metGen && metGen !== state.gen ? `선대 가주와 인연이 있던 ${celeb.name}(${goryeoCeleb(celeb).role})과(와) 현 가주가 처음 마주했습니다.` : `오랜만에 ${celeb.name}(${goryeoCeleb(celeb).role})과(와) 다시 만났습니다.`} ${rel >= 70 ? '깊은 인연 덕에 반갑게 맞아줍니다.' : rel <= 35 ? '지난 만남의 앙금이 남아 어색한 기운이 돕니다.' : '세월의 변화를 이야기하며 회포를 풉니다.'}`,
@@ -4485,16 +4520,16 @@ function checkYearlyEvents() {
     // 2-2) 배우자 서사 이벤트 (결혼 후 주기적으로)
     if (state.spouse) {
         const sinceSpouse = state.year - (state.spouse.lastSpouseEventYear || state.year);
-        if (sinceSpouse >= 12 || (sinceSpouse >= 6 && Math.random() < 0.22)) {
-            state.lastEventYear = state.year;
+        if (minorEventAllowed() && (sinceSpouse >= 20 || (sinceSpouse >= 12 && Math.random() < 0.08))) { // 배우자 서사는 가끔만
+            state.lastEventYear = state.year; markMinorEvent();
             triggerSpouseEvent();
             return;
         }
     }
     // 3-1) 가주 본인 혼담 (기혼자는 근대 이후 차단, 조선 이전·조선 시대 남성 가주는 측실 제안만)
     if (state.spouse && state.year < 1894 && state.gender === 'male' && state.age >= 25 && state.age <= 55
-        && (state.concubines || []).length < 2 && Math.random() < 0.10) {
-        state.lastEventYear = state.year;
+        && (state.concubines || []).length < 2 && minorEventAllowed() && Math.random() < 0.05) {
+        state.lastEventYear = state.year; markMinorEvent();
         triggerMarriageEvent(true);
         return;
     }
@@ -4504,20 +4539,20 @@ function checkYearlyEvents() {
         return;
     }
     // 3-2) 혼인동맹 의무 / 영지 / 가보 / 후계자 경쟁 / 분가 이벤트 (간격 제한으로 팝업 폭주 방지)
-    if (state.alliance && state.year - (state.lastAllianceEventYear || 0) >= 9 && Math.random() < 0.35) { state.lastEventYear = state.year; triggerAllianceEvent(); return; }
-    if (state.childrenList.filter(c => (c.age || 0) >= 10).length >= 2 && state.year - (state.lastRivalryYear || 0) >= 7 && ((state.heirRivalry || 0) >= 45 || Math.random() < 0.18)) { state.lastEventYear = state.year; triggerRivalryEvent(); return; }
-    if (state.relics.length >= 1 && state.year - (state.lastRelicEventYear || 0) >= 16 && Math.random() < 0.22) { state.lastEventYear = state.year; triggerRelicEvent(); return; }
-    if ((state.branchFamilies || []).length && state.year - (state.lastBranchEventYear || 0) >= 14 && Math.random() < 0.25) { state.lastEventYear = state.year; triggerBranchEvent(); return; }
-    if (state.year - (state.lastRegionEventYear || 0) >= 13 && Math.random() < 0.25) { state.lastEventYear = state.year; triggerRegionEvent(); return; }
+    if (minorEventAllowed() && state.alliance && state.year - (state.lastAllianceEventYear || 0) >= 20 && Math.random() < 0.2) { state.lastEventYear = state.year; markMinorEvent(); triggerAllianceEvent(); return; }
+    if (minorEventAllowed() && state.childrenList.filter(c => (c.age || 0) >= 10).length >= 2 && state.year - (state.lastRivalryYear || 0) >= 12 && ((state.heirRivalry || 0) >= 45 || Math.random() < 0.10)) { state.lastEventYear = state.year; markMinorEvent(); triggerRivalryEvent(); return; }
+    if (minorEventAllowed() && state.relics.length >= 1 && state.year - (state.lastRelicEventYear || 0) >= 24 && Math.random() < 0.15) { state.lastEventYear = state.year; markMinorEvent(); triggerRelicEvent(); return; }
+    if (minorEventAllowed() && (state.branchFamilies || []).length && state.year - (state.lastBranchEventYear || 0) >= 22 && Math.random() < 0.15) { state.lastEventYear = state.year; markMinorEvent(); triggerBranchEvent(); return; }
+    if (minorEventAllowed() && state.year - (state.lastRegionEventYear || 0) >= 22 && Math.random() < 0.15) { state.lastEventYear = state.year; markMinorEvent(); triggerRegionEvent(); return; }
     // 4) 직업 전용 이벤트
-    if (Math.random() < 0.06) {
+    if (minorEventAllowed() && Math.random() < 0.025) {
         const pool = JOB_EVENTS.filter(e => (e.job === state.jobId || (e.job === 'peasant-origin' && state.origin === 'peasant'))
             && state.year >= e.minYear && state.year <= e.maxYear
             && state.year - ((state.jobEventSeen || {})[e.title] || -99) >= 20);
         if (pool.length) {
             const je = pool[Math.floor(Math.random() * pool.length)];
             state.jobEventSeen = state.jobEventSeen || {}; state.jobEventSeen[je.title] = state.year;
-            state.lastEventYear = state.year;
+            state.lastEventYear = state.year; markMinorEvent();
             const choices = je.choices.map(c => ({ text:c.text, eff:scaleEff(c.eff || {}, state.year) }));
             showModal('직업 이벤트', `${state.year}년`, `${state.jobTitle}의 일상 — ${je.title}`, je.desc, choices, null);
             return;
@@ -4526,15 +4561,15 @@ function checkYearlyEvents() {
     // 5) 일반 이벤트 / 위기: 오래 비면 보장, 위기는 반복을 줄이고 시대별 문구 사용
     const sinceEvent = state.year - (state.lastEventYear || 1388);
     const roll = Math.random();
-    const fireGeneric = sinceEvent >= 5 ? roll < 0.8 : roll < 0.15;
-    const fireCrisis = sinceEvent >= 5 ? !fireGeneric : (roll >= 0.15 && roll < 0.185);
-    if (fireGeneric) {
+    const fireGeneric = sinceEvent >= 8 ? roll < 0.55 : roll < 0.05;
+    const fireCrisis = sinceEvent >= 8 ? (!fireGeneric && roll < 0.65) : (roll >= 0.05 && roll < 0.065); // 자잘한 일반·위기 이벤트 대폭 축소
+    if (fireGeneric && minorEventAllowed()) {
         const pool = GENERIC_EVENTS.filter(e => state.year >= e.minYear && state.year <= e.maxYear
             && state.year - ((state.genericSeen || {})[e.id] || -99) >= 40);
         if (pool.length) {
             const ge = pool[Math.floor(Math.random() * pool.length)];
             state.genericSeen = state.genericSeen || {}; state.genericSeen[ge.id] = state.year;
-            state.lastEventYear = state.year;
+            state.lastEventYear = state.year; markMinorEvent();
             const choices = ge.choices.map(c => ({ text:c.text, eff:scaleEff(c.eff || {}, state.year) }));
             if (ge.id === 'marriage-offer') {
                 const cost = Math.abs(choices[0].eff.wealth || 0);
@@ -4744,6 +4779,13 @@ function showModal(category, yearText, title, desc, choices, person) {
                 closeModal();
                 return;
             }
+            // 자잘한 이벤트는 결과 확인 팝업을 또 띄우지 않고 로그로만 남긴다 (클릭 절반으로)
+            const MINOR_CATEGORIES = ['일반 이벤트','직업 이벤트','영지 이벤트','분가 세력','가보 사건','배우자 서사','인물 소문','혼인동맹','후계자 경쟁','정권 반대'];
+            if (MINOR_CATEGORIES.includes(category)) {
+                addLog(`[${title}] ${resultParts.join(' · ')}`, 'amber');
+                closeModal();
+                return;
+            }
 
             document.getElementById('event-category').innerText = '선택 결과';
             document.getElementById('event-title').innerText = title;
@@ -4927,14 +4969,15 @@ function applySuccession(child, exclusive, prevChildCount = 1) {
     if (prevChildCount <= 1) {
         addLog(`[단독 상속] 후계자 1명에게 자본 100%가 온전히 승계되었습니다.`, 'amber');
     } else if (exclusive) {
-        if (state.year >= 1650 && state.year < 1990) {
-            if (Math.random() < 0.45) {
-                state.safety = Math.max(10, state.safety - 25);
-                state.fame = Math.max(0, state.fame - 20);
-                addLog(`[상속 분쟁] 장자 우대(독점) 상속에 반발한 친족들이 소송을 걸어 명성과 안전이 하락했습니다.`, 'rose');
-            } else {
-                addLog(`[장자 우대 상속] 봉사조(제사 명목)로 후계자에게 자본 100%를 온전히 승계했습니다.`, 'amber');
-            }
+        // 본가 중심 상속은 전 시대 선택 가능: 자본 100% 유지 대신 친족 분쟁 위험을 진다.
+        // 자녀가 많다고 자본이 1/n로 쪼개지기만 하지 않게 하는 선택지다.
+        const disputeChance = state.year < 1650 ? 0.50 : state.year < 1990 ? 0.45 : 0.35;
+        if (Math.random() < disputeChance) {
+            state.safety = Math.max(10, state.safety - 25);
+            state.fame = Math.max(0, state.fame - 20);
+            addLog(`[상속 분쟁] 본가 중심 상속에 반발한 친족들이 다툼을 걸어 명성과 안전이 하락했습니다. (자본은 100% 유지)`, 'rose');
+        } else {
+            addLog(`[본가 중심 상속] 후계자에게 자본 100%를 온전히 승계했습니다. 다른 자녀들은 분가해 본가를 돕습니다.`, 'amber');
         }
     } else {
         const keepRatio = 1 / prevChildCount;
@@ -4988,10 +5031,11 @@ function triggerSuccessionModal() {
             b1.onclick = () => { applySuccession(child, false, list.length); modal.classList.add('hidden'); state.modalOpen = false; if (modalQueue.length) modalQueue.shift()(); else setSpeed(state.userSpeed); updateUI(); };
             cDiv.appendChild(b1);
 
-            if (state.year >= 1650 && state.year < 1990) {
+            {
+                const disputePct = state.year < 1650 ? 50 : state.year < 1990 ? 45 : 35;
                 const b2 = document.createElement('button');
                 b2.className = 'w-full text-left p-3 rounded-xl bg-stone-800 hover:bg-rose-900/60 border border-stone-600 text-xs transition';
-                b2.innerHTML = heirInfoHTML(child, '장자 우대/독점 상속', '자본 100% 유지 · 45% 확률 친족 상속 분쟁');
+                b2.innerHTML = heirInfoHTML(child, state.year >= 1650 && state.year < 1990 ? '장자 우대/독점 상속' : '본가 중심 상속', `자본 100% 유지 · ${disputePct}% 확률 친족 상속 분쟁 (명성·안전 하락)`);
                 b2.onclick = () => { applySuccession(child, true, list.length); modal.classList.add('hidden'); state.modalOpen = false; if (modalQueue.length) modalQueue.shift()(); else setSpeed(state.userSpeed); updateUI(); };
                 cDiv.appendChild(b2);
             }
@@ -5478,8 +5522,10 @@ function renderFamily() {
         ${(state.concubines || []).map(cc => `<div class="flex items-center gap-2 text-xs">${personPortraitHTML(cc, state.year, 'w-10 h-10')}<span>${cc.name} (측실 · ${cc.age || state.age}세)<br><span class="text-stone-400">함께한 세월 ${Math.max(0, state.year - (cc.marriedYear || state.year))}년</span></span></div>`).join('')}
     </div>`;
 
+    const cbInfo = childrenBenefitInfo();
     html += `<div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700 space-y-1.5">
         <div class="text-xs font-bold text-emerald-300">자녀 (${state.childrenList.length}명)</div>
+        ${state.childrenList.length ? `<div class="text-[11px] text-emerald-200">자녀 혜택: 노동력 월 +${Math.round(cbInfo.laborIncome).toLocaleString()} (13세 이상 ${cbInfo.working}명) · 사업 수익 +${Math.round(cbInfo.businessMult * 100)}% · 명성 연 +${cbInfo.fameYearly} · 가문 역량 +${cbInfo.powerBonus.toFixed(1)} · 직접 노동 +${Math.round((cbInfo.manualMult - 1) * 100)}% · 명문가 혼담 기회 +${Math.round(cbInfo.allianceChanceBonus * 100)}%p<br><span class="text-stone-400">자녀 생활비 월 -${cbInfo.upkeepMonthly.toFixed(1)} · 어린 자녀는 양육비가 들지만 13세부터 노동력이 되고, 성인이 되면 혜택이 커집니다. 후계자 후보가 많을수록 좋은 후계자를 고를 수 있습니다.</span></div>` : ''}
         ${state.childrenList.length ? state.childrenList.map((c,i)=>{ normalizeChild(c); return `<div class="flex justify-between items-center text-xs gap-2"><span class="flex items-center gap-2">${personPortraitHTML(c, state.year, 'w-10 h-10')}<span>${c.name} (${c.seoja ? '서자 · ' : ''}${c.gender==='male'?'아들':'딸'} · ${c.age||0}세 · ${educationLabel(c.education)})<br><span class="text-stone-400">무예 ${c.stats?c.stats.war:'-'} · 학식 ${c.stats?c.stats.int:'-'} · 처세 ${c.stats?c.stats.pol:'-'} · 인망 ${c.stats?c.stats.cha:'-'} · 교육 방향 ${educationTrackLabel(c)} · 적성 ${getJobNameForEra(c.jobId || state.jobId, state.year)}</span><br><span class="text-pink-200">${childFamilySummary(c)}</span></span></span><span class="flex flex-col gap-1 shrink-0"><button onclick="talkChild(${i})" class="px-2 py-1 rounded bg-emerald-700 text-white text-[10px]">교육·대화</button>${(c.age||0)>=18 && !c.spouse ? `<button onclick="talkChildMarriage(${i})" class="px-2 py-1 rounded bg-pink-700 text-white text-[10px]">혼담 주선</button>` : ''}</span></div>`; }).join('') : '<div class="text-xs text-stone-400">자녀 없음 — 결혼 후 출산이 이어집니다</div>'}
     </div>`;
 
