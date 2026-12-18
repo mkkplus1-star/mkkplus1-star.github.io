@@ -687,13 +687,56 @@ function coupCountryBase(year) {
     const alt = (state && state.altHistory) || {};
     if ((alt.gaehwa || alt.noColon) && y >= 1876) return '대한';
     if ((alt.unified || alt.warAvoided) && y >= 1945) return '통일 한반도';
+    if (y >= 1910 && y < 1945) return '조선';
     return y < 1392 ? '고려' : y < 1897 ? '조선' : y < 1948 ? '대한' : '대한민국';
 }
 // 정권·왕조가 바뀐 세계에서는 조선 고유명 정변(중종반정 등)과 조선 왕 이름이 그대로 나오면 안 된다.
 // 같은 시기에 정변이 일어날 수는 있지만, 그 국가 기준의 다른 정변으로 표시한다.
 function coupProperNameText(text, base, keepIndependence) {
     if (typeof text !== 'string' || !base) return text;
-    const pairs = [
+    // 국내 고유명(제도·단체·정책·사건명)은 바뀐 역사에서 같은 이름으로 강제 발생하지 않도록
+    // 그 국가 기준의 일반 명칭으로 바꾼다. 지명·외부 세계 사건 자체는 남기되 국내 대응 명칭만 바꾼다.
+    const prePairs = [
+        ['임오군란과 청의 개입', '군란과 청의 개입'],
+        ['병오박해와 서학 탄압', '서학 탄압의 재연'], ['신유박해와 서학 탄압', '서학 탄압'],
+        ['을사사화와 외척 정치', base + ' 외척 숙청과 외척 정치'],
+        ['해방 정국의 주도권 다툼', '전후 질서의 주도권 다툼'],
+        ['베를린 올림픽과 민족의 자존심', '국제 올림픽과 민족의 자존심'],
+        ['베를린 올림픽', '국제 올림픽'], ['마라톤 영웅', '마라톤 선수'],
+        ['IMF 외환위기', '국제금융 외환위기'],
+        ['금 모으기 운동', '국민 성금 운동'], ['금 모으기', '국민 성금'],
+        ['사드 배치', '미사일 방어 배치'], ['사드', '미사일 방어체계'],
+        ['중화학공업 육성과 수출 드라이브', '중화학공업 육성과 수출 확대'], ['수출 드라이브', '수출 확대'],
+        ['현량과', '인재 천거제'], ['위훈 삭제', '공신 자격 재심사'],
+        ['훈구 대신', '기득권 대신'], ['훈구', '기득권'],
+        ['삼포왜란', base + ' 교역항 폭동'], ['삼포', '남해 교역항'], ['부산포', '남해 포구'], ['계해약조', '교역 약조'],
+        ['사르후 전투', '북방 대전투'], ['사르후', '북방 전장'],
+        ['백두산 정계비', '북방 국경 표석'],
+        ['연행사', '청 사신단'], ['연행에', '청 사행에'], ['연행', '청 사행'],
+        ['북학', '청 문물 수용론'],
+        ['독립협회는 해산', '민권 의회 운동 단체는 해산'], ['독립협회', '민권 의회 운동 단체'],
+        ['통감부', '일본 감독 기관'], ['헤이그 특사', '국제회의 특사'], ['헤이그', '국제회의 개최지'],
+        ['탕평책', '통합 정책'], ['탕평이', '통합 정책이'], ['탕평을', '통합 정책을'], ['탕평', '통합 정책'],
+        ['서원을 철폐', '학당을 개혁'], ['서원이 철폐', '학당이 개혁'], ['서원 철폐는', '학당 개혁은'],
+        ['단발하고', '복식을 바꾸고'], ['단발이 퍼지며', '새 복식이 퍼지며'],
+        ['상투를 자르라는', '전통 복식을 바꾸라는'], ['상투를 지키며', '전통 복식을 지키며'],
+        ['상투의 시대', '전통 복식의 시대'], ['상투', '전통 복식'],
+        ['시전 상인', '독점 상인'], ['시전 특권', '독점 특권'],
+        ['시전의 독점', '독점 상인의 특권'], ['시전', '독점 상인'],
+        ['통공을 지지', '상업 자유화를 지지'],
+        ['청주성', '지방 거점'], ['뒤주에 갇혀', '궁중에 유폐돼'],
+        ['실학의 태동', '실용 학문의 태동'], ['실학 교육', '실용 교육'],
+        ['실학자', '실용 학자'], ['실학', '실용 학문'],
+        ['거북선 설계도', '철갑선 설계도'], ['거북선', '철갑선'],
+        ['훈민정음 목판', '새 문자 목판'], ['한양이 함락', '수도가 함락']
+    ];
+    if (['조선', '대한', '대한민국', '통일 한반도'].includes(base)) {
+        prePairs.unshift(['대한민국 해상 도시', '국내 해상 도시'], ['대한민국 정부 수립', '새 공화국 정부 수립']);
+    }
+    if (['조선', '대한'].includes(base)) {
+        prePairs.unshift(['광복과 분단', '일본 패망과 한반도 분단']);
+    }
+    const pairs = prePairs.concat([
         ['청산리 대첩 소식', '만주 독립군 대첩 소식'], ['청산리 대첩', '만주 독립군 대첩'], ['청산리', '만주 북방'],
         ['경술국치 (한일병합)', '병합 조약 체결 (국호 변경)'], ['경술국치', '병합 조약'],
         ['한일병합', '병합 조약'], ['한일합방', '병합 조약'], ['을사늑약', '외교권 박탈 조약'],
@@ -742,13 +785,27 @@ function coupProperNameText(text, base, keepIndependence) {
         ['총독부', '일본 당국'], ['일제강점기', '일본 압박기'], ['일제', '일본'],
         ['독립운동', '주권수호운동'], ['독립군', '주권수호군'], ['임시정부', '주권수호회'],
         ['항일', '주권수호'], ['친일', '외세협력'], ['광복', '주권 회복'], ['분단', '분열 위기']
-    ];
+    ]);
     let out = text;
     pairs.forEach(([a,b]) => {
-        // 병합된 세계에서는 독립군·독립운동이 실제로 존재하므로 주권수호로 바꾸지 않는다.
-        if (keepIndependence && ['독립운동','독립군','임시정부','항일','친일','광복'].includes(a)) return;
+        // 병합된 세계에서는 조선총독부·일제·독립군·독립운동·광복·분단이 실제로 존재하므로 바꾸지 않는다.
+        // (바꾸면 '조선일본 당국'처럼 깨진다.) 청산리·경술국치·3·1 같은 고유 사건명만 변형한다.
+        if (keepIndependence && ['독립운동','독립군','임시정부','항일','친일','광복','분단','총독부','일제강점기','일제','독립 혁명','대한독립만세'].includes(a)) return;
         out = out.split(a).join(b);
     });
+    // 치환으로 어긋난 조사 후처리
+    const postPairs = [
+        ['수도이', '수도가'], ['새 임금를', '새 임금을'], ['쇄국를', '쇄국을'],
+        ['북방 방비을', '북방 방비를'], ['북방 방비은', '북방 방비는'],
+        ['상업 자유화이', '상업 자유화가'], ['상업 자유화으로', '상업 자유화로'],
+        ['학당 개혁와', '학당 개혁과'], ['학당 개혁는', '학당 개혁은'],
+        ['동해 섬와', '동해 섬과'], ['계미사신단', '사신단'],
+        ['사신단와', '사신단과'], ['사신단가', '사신단이'],
+        [base + ' 외척 숙청와', base + ' 외척 숙청과'],
+        ['일본가', '일본이'], ['분열 위기되었습니다', '분열 위기에 놓였습니다'],
+        ['분열 위기됐', '분열 위기에 놓였']
+    ];
+    postPairs.forEach(([a,b]) => { out = out.split(a).join(b); });
     return out;
 }
 function dynastyText(text, year) {
@@ -867,19 +924,55 @@ function goryeoText(text, year) {
         ['서원 논쟁','학당 논쟁'], ['서원','학당'], ['국립박물관','고려 연방 국립박물관'],
         ['한일협정','고려·일본 협정'], ['한중수교','고려·중국 수교'], ['한일 공동선언','고려·일본 공동선언'],
         ['한일','고려·일본'], ['한중','고려·중국'], ['청일전쟁','청·일본 전쟁'], ['러일전쟁','러시아·일본 전쟁'],
-        ['헤이그 특사','고려 헤이그 특사'], ['청산리','고려 북방'], ['독도','고려 동해 섬'],
+        ['헤이그 특사','고려 국제회의 특사'], ['헤이그','국제회의 개최지'],
+        ['청산리','고려 북방'], ['독도','고려 동해 섬'],
+        ['운요호 사건','고려 해안 일본 군함 침범'], ['운요호','일본 군함'],
+        ['임오군란과 청의 개입','고려 군란과 청의 개입'], ['임오군란','고려 군란'],
+        ['삼포왜란','고려 교역항 폭동'], ['삼포','남해 교역항'], ['계해약조','교역 약조'],
+        ['정묘호란','후금의 고려 침공'], ['만주사변','일본의 만주 침공'],
+        ['탕평책','고려 통합 정책'], ['탕평이','통합 정책이'], ['탕평을','통합 정책을'], ['탕평','통합 정책'],
+        ['균역법','고려 군역 개혁법'], ['신해통공','고려 상업 자유화'],
+        ['단발령','고려 복식 개혁령'], ['단발하고','복식을 바꾸고'],
+        ['단발이 퍼지며','새 복식이 퍼지며'], ['단발','복식 개혁'],
+        ['상투를 자르라는','전통 복식을 바꾸라는'], ['상투를 지키며','전통 복식을 지키며'],
+        ['상투의 시대','전통 복식의 시대'], ['상투','전통 복식'],
+        ['시전 상인','독점 상인'], ['시전 특권','독점 특권'],
+        ['시전의 독점','독점 상인의 특권'], ['시전','독점 상인'],
+        ['통공을 지지','상업 자유화를 지지'],
+        ['현량과','인재 천거제'], ['위훈 삭제','공신 자격 재심사'],
+        ['훈구 대신','권문세족 대신'], ['훈구','권문세족'], ['사림의','개혁파의'], ['사림','개혁파'],
+        ['사르후 전투','북방 대전투'], ['사르후','북방 전장'],
+        ['백두산 정계비','북방 국경 표석'],
+        ['연행사','청 사신단'], ['연행에','청 사행에'], ['연행','청 사행'],
+        ['북학','청 문물 수용론'], ['청주성','지방 거점'],
+        ['독립협회는 해산','고려 민권 의회 운동 단체는 해산'], ['독립협회','고려 민권 의회 운동 단체'],
+        ['통감부','일본 감독 기관'],
+        ['베를린 올림픽과 고려의 자존심','국제 올림픽과 고려의 자존심'],
+        ['베를린 올림픽','국제 올림픽'], ['마라톤 영웅','마라톤 선수'],
+        ['금 모으기 운동','국민 성금 운동'], ['금 모으기','국민 성금'],
+        ['사드 배치','미사일 방어 배치'], ['사드','미사일 방어체계'],
+        ['중화학공업 육성과 수출 드라이브','중화학공업 육성과 수출 확대'], ['수출 드라이브','수출 확대'],
+        ['프랑스 함대','서양 함대'], ['부산포','남해 포구'],
         ['훈민정음','고려 문자'], ['수원','개경'], ['강화도','예성강 하구']
     ];
     pairs.forEach(([a,b]) => { out = out.split(a).join(b); });
+    // 고려 루트 조사 후처리 (치환으로 어긋난 조사)
+    [['청 사신단와','청 사신단과'], ['청 사신단가','청 사신단이'], ['고려 동해 섬와','고려 동해 섬과'], ['계미고려 사신단','고려 사신단'],
+     ['고려 사신단와','고려 사신단과'], ['고려 사신단가','고려 사신단이'],
+     ['상업 자유화이','상업 자유화가'], ['상업 자유화으로','상업 자유화로'],
+     ['학당 개혁와','학당 개혁과'], ['학당 개혁는','학당 개혁은'],
+     ['쇄국를','쇄국을'], ['새 고려 임금를','새 고려 임금을'],
+     ['예성강 하구','개경 외항'], ['예성강','개경 외항']
+    ].forEach(([a,b]) => { out = out.split(a).join(b); });
     }
-    if (!isGoryeoRoute(y) && !isDynastyRoute(y) && regimeChangedForCoup(y)) out = coupProperNameText(out, coupCountryBase(y), isColonized(y));
+    if (!isGoryeoRoute(y) && !isDynastyRoute(y) && regimeChangedForCoup(y)) out = coupProperNameText(out, coupCountryBase(y), isColonized(y) || (y >= 1905 && y <= 1945 && !isSovereignAltRoute(y)));
     return dynastyText(out, y);
 }
 function goryeoCelebExcluded(name) {
     return isGoryeoRoute() && ['세종대왕','김구','유관순','안중근','윤동주'].includes(name);
 }
 function goryeoCeleb(c) {
-    if (!c || (!isGoryeoRoute() && !isDynastyRoute())) return c;
+    if (!c || (!isGoryeoRoute() && !isDynastyRoute() && !regimeChangedForCoup(state.year))) return c;
     if (!isGoryeoRoute()) return { ...c, role: goryeoText(c.role || ''), story: goryeoText(c.story || ''),
         choices: (c.choices || []).map(ch => ({ ...ch, text: goryeoText(ch.text || '') })) };
     const roleMap = {
@@ -1058,6 +1151,23 @@ function getFactionsForEra(year) {
             { id: 'global', name: '외교 · 중립파', desc: '외교·무역 보너스' }
         ];
     }
+    if (year < 1876 && regimeChangedForCoup(year)) {
+        const base = coupCountryBase(year);
+        return [
+            { id: 'sarim', name: base + ' 개혁파 · 신진 관료', desc: '명성 획득 +25%' },
+            { id: 'hungu', name: base + ' 왕실 · 기득권파', desc: '월 수익 +20%' },
+            { id: 'indep', name: base + ' 충절 · 의병파', desc: '안전도 회복 · 충절 성향' },
+            { id: 'global', name: base + ' 해상교역 · 실리파', desc: '상업·외교 보너스' }
+        ];
+    }
+    if ((altFlag('unified') || altFlag('warAvoided')) && year >= 1945 && year < 2040) {
+        return [
+            { id: 'sarim', name: '민주 · 개혁파', desc: '명성 획득 +25%' },
+            { id: 'hungu', name: '보수 · 재벌파', desc: '월 수익 +20%' },
+            { id: 'indep', name: '연방 · 지역통합파', desc: '안전도 회복 · 명성 보너스' },
+            { id: 'global', name: '글로벌 · 테크파', desc: '첨단 사업 보너스' }
+        ];
+    }
     if (year < 1876) {
         return [
             { id: 'sarim', name: '신진사대부 · 사림파', desc: '명성 획득 +25%' },
@@ -1211,7 +1321,7 @@ const EVENTS = [
         { text: '소작료를 낮추고 농민을 달랜다', eff: { wealth: -120, fame: 60, safety: 10 } },
         { text: '관군을 도와 봉기를 진압한다', eff: { wealth: 180, fame: -35, safety: -10 } }
     ]},
-    { year: 1910, title: '경술국치 (한일병합)', desc: '대한제국이 일본에 병합됩니다. 국호는 대한제국에서 조선으로 바뀌고, 조선총독부가 이 땅을 다스리기 시작합니다. 가문의 선택이 후손의 운명을 가릅니다.', choices: [
+    { year: 1910, title: '경술국치 (한일병합)', desc: '대한제국이 일본에 병합됩니다. 국호는 대한제국에서 조선 (일본 제국)으로 바뀌고, 조선총독부가 이 땅을 다스리기 시작합니다. 가문의 선택이 후손의 운명을 가릅니다.', choices: [
         { text: '망명해 독립운동에 투신한다', eff: { wealth: -200, fame: 90, safety: -20, antiJapan: 3 } },
         { text: '새 질서에 순응해 재산을 지킨다', eff: { wealth: 350, fame: -50, proJapan: 2 } }
     ]},
@@ -2795,6 +2905,12 @@ function regionName(id, year) {
             gangwon: y < 2040 ? '강원·동해' : '동해 해상도시', jeju: y < 2040 ? '탐라·제주' : '제주 우주항', mars:'화성 거점' };
         if (g[r.id]) return g[r.id];
     }
+    if (r.id === 'capital' && isDynastyRoute(y))
+        return y < 1876 ? dynastyBaseName() + ' 왕도' : y < 1945 ? dynastyBaseName() + ' 황도' : y < 2040 ? '수도·수도권' : '지구 수도권';
+    if (r.id === 'capital' && isSovereignAltRoute(y))
+        return y < 1945 ? '황도·수도권' : y < 2040 ? '서울·수도권' : '지구 수도권';
+    if (r.id === 'capital' && (altFlag('unified') || altFlag('warAvoided')) && y >= 1945)
+        return y < 2040 ? '통일 수도·수도권' : '지구 수도권';
     return r.names[rankEraKey(y)] || r.names.classic;
 }
 const RELIC_INFO = {
@@ -3302,8 +3418,8 @@ function checkMajorRegimeNotice() {
         }
     }
     if (state.year === 1987 && !regimeChangedForCoup(state.year)) {
-        return queueMajorEventPopup('regime-1987', '정권 교체', '민주화 — 정권이 바뀌는 방식이 달라졌다',
-            `시민 항쟁 끝에 ${rulingCountryName()}의 권위주의 정권이 물러나고 민주 선거 체제가 자리 잡았습니다.\n이제 정권은 총구가 아니라 표로 교체됩니다. 가문의 정치적 계산도 달라져야 합니다.`);
+        return queueMajorEventPopup('regime-1987', '정권 교체', '민주화 요구 — 정권이 바뀌는 방식의 갈림길',
+            `시민 항쟁 끝에 ${rulingCountryName()}에서 직선제 개헌 논의가 본격화됐습니다. 개헌 여부는 정책 이슈 찬반에서 결정됩니다.\n개헌이 이뤄지면 정권은 총구가 아니라 표로 교체되고, 가문의 반대 누적도 탄압이 아니라 선거·여론 영향력으로 작용합니다.`);
     }
     if (state.year === 2040 && !isDynastyRoute()) {
         return queueMajorEventPopup('regime-2040', '체제 전환', '지구연방 출범',
@@ -3617,7 +3733,7 @@ function getEra(y) {
     if (y < 1392) return '고려 말기';
     if (y < 1897) return '조선 시대';
     if (y < 1910) return '대한제국';
-    if (y < 1945) return '일제강점기 · 조선총독부';
+    if (y < 1945) return '조선 (일본 제국) · 일제강점기';
     if (y < 1948) return '광복·미군정기';
     if (y < 2026) return '대한민국';
     return '근미래·우주시대';
@@ -3888,7 +4004,7 @@ function tick() {
             // 1392·1910·1945는 고정 역사 이벤트 팝업이, 고려·새 왕조 루트는 전용 전환 팝업이 대신 알린다
             if (state.year === 1897 && !isGoryeoRoute() && !isDynastyRoute())
                 queueMajorEventPopup('era-1897', '정권·체제 전환', '대한제국 선포 — 황제국의 시대',
-                    `조선이 황제국을 선포해 대한제국이 됐습니다. 열강 사이에서 자주를 선언하는 순간이지만, 제국의 운명은 풍전등화입니다.\n가문이 속한 나라의 이름과 체제가 바뀌었습니다.`);
+                    `나라가 황제국을 선포해 대한제국이 됐습니다. 열강 사이에서 자주를 선언하는 순간이지만, 제국의 운명은 풍전등화입니다.\n가문이 속한 나라의 이름과 체제가 바뀌었습니다.`);
             else if (state.year === 2026)
                 queueMajorEventPopup('era-2026', '시대 전환', `${getEra(state.year)} 시대가 열렸다`,
                     `한 세기가 넘는 근현대를 지나, 가문은 ${getEra(state.year)} 시대를 맞았습니다.\nAI와 우주, 기후 위기가 가문의 다음 백 년을 결정할 것입니다.`);
@@ -4081,14 +4197,14 @@ function rulingCountryName(year) {
     if (y < 1910) return '대한제국';
     // 1910년 병합: 국호는 대한제국에서 조선으로 바뀌고 조선총독부가 다스린다.
     // 개화 성공·강점 회피 루트는 주권을 지켜 대한제국 국호를 유지한다.
-    if (y < 1945) return isColonized(y) ? '조선' : '대한제국';
+    if (y < 1945) return isColonized(y) ? '조선 (일본 제국)' : '대한제국';
     if (y < 1948) return (altFlag('gaehwa') || altFlag('noColon')) ? '대한제국' : '한반도';
     return '대한민국';
 }
 function sameSurnameAsRulingHouse() { return familySurname() === rulingHouseSurname(); }
 function jongseong(word) { const c = String(word || '').slice(-1).charCodeAt(0); return (c >= 0xAC00 && c <= 0xD7A3) ? (c - 0xAC00) % 28 : 0; }
-function subjectParticle(word) { return jongseong(word) ? '이' : '가'; }
-function roParticle(word) { const j = jongseong(word); return (!j || j === 8) ? '로' : '으로'; }
+function subjectParticle(word) { return jongseong(String(word || '').replace(/\s*\([^)]*\)\s*$/, '')) ? '이' : '가'; }
+function roParticle(word) { const j = jongseong(String(word || '').replace(/\s*\([^)]*\)\s*$/, '')); return (!j || j === 8) ? '로' : '으로'; }
 function branchTitle() {
     const monarchy = isDynastyRoute() ? dynastyRegime(state.year) !== 'republic' : (isGoryeoRoute() || state.year < 1948);
     return monarchy ? '왕가 방계·공신' : '국가 공신 가문';
@@ -4329,6 +4445,14 @@ function resolveRevolution(rev, lead) {
         recordChronicle(`${rev.title}에서 ${lead ? '혁명을 주도해' : '혁명에 가담해'} 성공했습니다.`);
         addLog(`[혁명 성공] ${rev.title} — 새 시대의 공신이 됐습니다.`, 'amber');
         const promo = rewardPromotionOneStep('혁명 공신');
+        if (isDemocraticEra()) {
+            // 현대: 왕좌·새 왕조가 아니라 선거·시민운동으로 정권이 교체되고 정책 영향력을 얻는다.
+            state.regimeTrust = 65;
+            modalQueue.push(() => showModal('정권 교체', `${state.year}년`, `${rev.title} — 정권이 교체됐다`,
+                `가문의 ${lead ? '주도' : '가담'}로 시민운동과 선거 캠페인이 성공했습니다. 표와 여론으로 정권이 교체됐고, 가문은 새 정부의 정책 결정에 영향력을 행사합니다.\n${promo}`,
+                [{ text:'새 정부의 정책을 이끈다', eff:{} }], null));
+            return `시민운동·선거 캠페인이 성공해 정권이 교체됐습니다! 명성 +${fameGain}. ${promo}`;
+        }
         const outcome = revolutionOutcome(rev, lead, oppBefore);
         const outcomeText = outcome.kind === 'player'
             ? (outcome.same
@@ -4343,12 +4467,23 @@ function resolveRevolution(rev, lead) {
         triggerRevolutionOutcome(rev, lead, outcome);
         return `혁명이 성공했습니다! 명성 +${fameGain}. ${promo} ${outcomeText}`;
     }
+    if (isDemocraticEra()) return modernPoliticalSetback(rev, lead);
     addLog(`[혁명 실패] ${rev.title} — 반역죄로 다스려집니다.`, 'rose');
     return treasonPunishment(lead ? 3 : 1);
 }
 function triggerRevolutionEvent(rev) {
     const leadP = Math.round(revolutionChance(rev, true) * 100);
     const joinP = Math.round(revolutionChance(rev, false) * 100);
+    if (isDemocraticEra()) {
+        showModal('시민운동·선거', `${state.year}년`, rev.title,
+            `${rev.desc}\n\n가문 역량 ${familyPower().toFixed(1)} · 선거·여론 영향력 누적 ${state.opposition || 0}\n현대 민주 체제에서는 정권이 왕좌 찬탈이 아니라 선거와 시민운동으로 교체됩니다. 성공하면 정권 교체와 정책 영향력을 얻고, 실패해도 처단·연좌가 아니라 수사와 여론의 역풍으로 정치적 타격을 입습니다.`, [
+            { text:`시민운동·선거 캠페인을 주도한다 (성공률 ${leadP}% · 성공 시 정권 교체·큰 보상, 실패 시 정치적 타격)`, custom: () => resolveRevolution(rev, true) },
+            { text:`시민운동에 가담한다 (성공률 ${joinP}% · 실패 시 명성·자본 손실)`, custom: () => resolveRevolution(rev, false) },
+            { text:'정부 편 선거 캠페인을 돕는다 (안전·자본 보상, 여론 영향력 초기화)', eff:{ wealth:Math.floor(150*eraMult(state.year)), safety:10, fame:-30 }, custom: () => { state.opposition = 0; state.revolutionAttempts = state.revolutionAttempts || {}; state.revolutionAttempts[rev.id] = state.year; return '정부의 신임을 얻었지만, 시민 여론은 가문을 차갑게 봅니다.'; } },
+            { text:'관망하며 가문을 지킨다', eff:{ safety:5 }, custom: () => { state.revolutionAttempts = state.revolutionAttempts || {}; state.revolutionAttempts[rev.id] = state.year; return '격동의 한복판에서 가문은 몸을 낮췄습니다.'; } }
+        ], null);
+        return;
+    }
     showModal('혁명 시나리오', `${state.year}년`, rev.title,
         `${rev.desc}\n\n가문 역량 ${familyPower().toFixed(1)} · 정권 반대 누적 ${state.opposition || 0}\n성공해도 반드시 가주가 왕이 되는 것은 아닙니다. 역량·직급·주도 여부에 따라 가문이 직접 왕좌에 오르거나, 다른 인물이 왕이 되어 국호를 정하고 가문은 공신이 되거나, 기존 ${rulingCountryName()}${subjectParticle(rulingCountryName())} 유지된 채 공신으로 편입될 수 있습니다.${sameSurnameAsRulingHouse() ? ` 가문 성씨가 기존 왕가(${rulingHouseSurname()}씨)와 같아 새 왕조·새 국호는 생기지 않습니다.` : ''} 가담만 하면 공신 쪽이 기본입니다. 실패하면 주도한 가주는 가족 연좌 처단, 가담만 한 경우 유배·은거에 그칩니다.`, [
         { text:`혁명을 주도한다 (성공률 ${leadP}% · 성공 시 큰 보상, 실패 시 가주·가족 연좌 처단)`, custom: () => resolveRevolution(rev, true) },
@@ -4357,9 +4492,40 @@ function triggerRevolutionEvent(rev) {
         { text:'관망하며 가문을 지킨다', eff:{ safety:5 }, custom: () => { state.revolutionAttempts = state.revolutionAttempts || {}; state.revolutionAttempts[rev.id] = state.year; return '격동의 한복판에서 가문은 몸을 낮췄습니다.'; } }
     ], null);
 }
+// 현대 민주 체제에서는 정권 찬반이 탄압·정변이 아니라 선거·여론·정책 채택으로 갈린다.
+// 민주화 개헌이 좌절된 세계(democracyFailed)에서는 권위주의 구조가 이어진다.
+function isDemocraticEra(year) {
+    const y = (typeof year === 'number') ? year : state.year;
+    if (y < 1988) return false;
+    const alt = (state && state.altHistory) || {};
+    return !alt.democracyFailed;
+}
+function modernPoliticalSetback(rev, lead) {
+    const wealthLoss = Math.floor((state.wealth || 0) * (lead ? 0.12 : 0.08));
+    const fameLoss = lead ? 120 : 60;
+    state.wealth = Math.max(0, (state.wealth || 0) - wealthLoss);
+    state.fame = Math.max(0, (state.fame || 0) - fameLoss);
+    state.safety = Math.max(0, (state.safety || 0) - 5);
+    if (lead && state.rankIdx > 0) state.rankIdx -= 1;
+    state.opposition = Math.max(0, (state.opposition || 0) - 3);
+    state.regimeTrust = Math.max(0, (state.regimeTrust == null ? 50 : state.regimeTrust) - 15);
+    addLog(`[정치적 타격] ${rev.title}이(가) 무산돼 수사와 여론의 역풍을 맞았습니다. (자본 -${wealthLoss.toLocaleString()} · 명성 -${fameLoss})`, 'rose');
+    return `운동은 무산됐습니다. 가주는 처단·유배 대신 수사와 여론의 역풍으로 정치적 타격을 입었습니다.\n(자본 -${wealthLoss.toLocaleString()} · 명성 -${fameLoss}${lead ? ' · 직급 -1단계' : ''} · 여론 영향력 -3)`;
+}
 function triggerOppositionEvent() {
     state.lastOppositionEventYear = state.year;
     const opp = state.opposition || 0;
+    if (isDemocraticEra()) {
+        // 현대: 반대 누적은 탄압 대상이 아니라 야권·여론 영향력이다. 선거와 정책 채택으로 갈린다.
+        showModal('선거·여론', `${state.year}년`, opp >= 6 ? '선거 국면 — 정부 지지율 하락' : '여론과 정책 논쟁',
+            `정부 지지율이 흔들리고 다음 선거를 향한 여론전이 치열합니다. (선거·여론 영향력 누적 ${opp})\n현대 민주 체제에서는 정권 반대가 탄압으로 이어지지 않습니다. 쌓인 영향력은 선거 승리와 정책 채택 확률을 높입니다. 가문은 어떤 태도를 취하겠습니까?`, [
+            { text:`야권·시민단체를 후원해 정권 교체를 노린다 (영향력 +2 · 자본 -${eraCost(100)} · 명성 +30)`, eff:{ opposition:2, wealth:-eraCost(100), fame:30 }, custom: () => { addMerit(2, true); return '후원금은 야권과 시민단체의 선거 캠페인에 쓰입니다. 다음 선거에서 정권이 바뀌면 가문의 영향력이 보상받을 것입니다.'; } },
+            { text:'정책 캠페인으로 여론을 움직인다 (영향력 +1 · 명성 +40)', eff:{ opposition:1, fame:40 } },
+            { text:'정부와 협력해 원하는 정책을 관철한다 (영향력 -2 · 자본 보상 · 정권 신뢰도 상승)', eff:{ wealth:Math.floor(100*eraMult(state.year)), safety:5 }, custom: () => { state.opposition = Math.max(0, (state.opposition || 0) - 2); state.regimeTrust = Math.min(100, (state.regimeTrust == null ? 50 : state.regimeTrust) + 10); return '정부와의 협력으로 실리를 챙겼습니다. 여론 영향력은 그만큼 줄었습니다.'; } },
+            { text:'중립 경영에 집중한다 (안전 +5 · 명성 +10)', eff:{ safety:5, fame:10 } }
+        ], null);
+        return;
+    }
     if (opp >= 6) {
         showModal('정권 반대 누적', `${state.year}년`, '탄압의 그림자',
             `정권에 반대해 온 가문의 행적이 당국의 눈에 띄었습니다. (반대 누적 ${opp})\n숙청과 탄압이 임박했습니다. 어떻게 하겠습니까?`, [
@@ -4378,6 +4544,7 @@ function triggerOppositionEvent() {
     ], null);
 }
 function royalEligible() {
+    if (isDemocraticEra()) return false; // 민주 체제에서는 왕좌 찬탈이 아니라 선거로 정권이 교체된다
     if (isColonized(state.year)) return false; // 병합된 세계에서 왕위 찬탈은 독립 혁명으로만 가능하다
     if (state.royal) return false;
     if (state.royalBranch && state.royalBranch.throne) return false;
@@ -4432,15 +4599,31 @@ function checkRevolutionYearly(afterFixed) {
     checkDynastyRegimeTransition();
     // 왕위 분기: 극히 어려운 조건을 모두 갖췄을 때만
     if (royalEligible()) { state.lastEventYear = state.year; triggerRoyalEvent(); return true; }
+    // 선거 보상: 민주 체제에서는 5년마다 선거에서 영향력이 보상받는다 (1992·1997·2002…)
+    if (isDemocraticEra() && state.year >= 1992 && (state.year - 1992) % 5 === 0 && (state.opposition || 0) >= 5
+        && state.lastRegimeRewardYear !== state.year
+        && !(state.royal && state.royal.isRoyal) && !(state.royalBranch && state.royalBranch.throne)) {
+        state.lastRegimeRewardYear = state.year; state.lastEventYear = state.year;
+        const oppE = state.opposition; state.opposition = 2; state.regimeTrust = 65;
+        showModal('선거 승리', `${state.year}년`, '선거 승리와 정책 영향력',
+            `선거에서 가문이 후원해 온 세력이 승리했습니다. 그동안 쌓인 선거·여론 영향력(누적 ${oppE})이 새 정부의 정책 결정권으로 돌아왔습니다.`, [
+            { text:'정책 영향력을 행사한다', eff:{ fame:120 }, custom: () => rewardPromotionOneStep('선거 공신') },
+            { text:'보상을 사양하고 중립을 지킨다 (명성 +200)', eff:{ fame:200 } }
+        ], null);
+        return true;
+    }
     // 정권 교체 보상: 반대 누적이 큰 상태에서 정권이 바뀌면 공신 보상
     const regimeYears = isGoryeoRoute() ? [1897, 1945, 1949, 1960, 1988, 2016] : [1392, 1945, 1948, 1960, 1988, 2016]; // 1910 병합은 저항 공신을 보상하는 정권 교체가 아니다
     if (regimeYears.includes(state.year) && (state.opposition || 0) >= 5 && state.lastRegimeRewardYear !== state.year
         && !(state.royal && state.royal.isRoyal) && !(state.royalBranch && state.royalBranch.throne)) {
         state.lastRegimeRewardYear = state.year; state.lastEventYear = state.year;
         const opp = state.opposition; state.opposition = 2;
-        showModal('정권 교체 보상', `${state.year}년`, '저항의 공이 인정받다',
-            `정권이 바뀌었습니다. 그동안 정권에 맞서 온 가문의 공(반대 누적 ${opp})이 새 정권에 인정받았습니다.`, [
-            { text:'공신으로 인정받는다', eff:{ fame:120 }, custom: () => rewardPromotionOneStep('저항 공신') },
+        showModal(isDemocraticEra() ? '선거·여론 보상' : '정권 교체 보상', `${state.year}년`,
+            isDemocraticEra() ? '정권 교체와 정책 영향력' : '저항의 공이 인정받다',
+            isDemocraticEra()
+                ? `표와 여론으로 정권이 교체됐습니다. 그동안 쌓인 선거·여론 영향력(누적 ${opp})이 새 정부의 정책 결정에 반영됩니다.`
+                : `정권이 바뀌었습니다. 그동안 정권에 맞서 온 가문의 공(반대 누적 ${opp})이 새 정권에 인정받았습니다.`, [
+            { text: isDemocraticEra() ? '정책 영향력을 행사한다' : '공신으로 인정받는다', eff:{ fame:120 }, custom: () => rewardPromotionOneStep(isDemocraticEra() ? '선거 공신' : '저항 공신') },
             { text:'보상을 사양하고 절의를 지킨다 (명성 +200)', eff:{ fame:200 } }
         ], null);
         return true;
@@ -4566,7 +4749,7 @@ function checkForeignPolicyEvents() {
     const pick = candidates.find(c => c.deadline)
         || (spacingOk ? candidates.find(c => Math.random() < 0.55) : null);
     if (!pick) return false;
-    const e = pick.e;
+    let e = pick.e;
     state.lastForeignPolicyYear = state.year;
     state.lastEventYear = state.year;
     if (pick.kind === 'foreign') {
@@ -4610,6 +4793,12 @@ function checkForeignPolicyEvents() {
         return true;
     }
     seen['pol-' + e.id] = state.year;
+    if (e.id === 'democracy' && (isGoryeoRoute() || (isDynastyRoute() && dynastyRegime(state.year) !== 'republic')
+        || (state.royalBranch && state.royalBranch.throne))) {
+        e = { ...e, desc:'의회 권한 강화와 군주 권한 축소, 선거 확대를 요구하는 목소리가 커지고 있습니다. 입헌 체제의 방향을 정할 개헌 논의입니다.',
+            supText:'의회 권한 강화·선거 확대 개헌을 지지한다', oppText:'군주 권한 유지와 질서 안정을 지지한다',
+            winText:'개헌이 이뤄져 의회 민주주의가 열렸습니다.', loseText:'개헌은 무산되고 기존 체제가 이어집니다.' };
+    }
     const leanBefore = state.policyLean || 0;
     const reqRank = e.minRank || 0;
     const rankLocked = state.rankIdx < reqRank;
@@ -4620,10 +4809,15 @@ function checkForeignPolicyEvents() {
         if (stance !== 0) state.policyLean = Math.max(-15, Math.min(15, leanBefore + stance * e.axis));
         const power = familyPower();
         const align = stance !== 0 && Math.sign(leanBefore) === stance * e.axis ? Math.min(0.15, Math.abs(leanBefore) * 0.015) : 0;
-        const winProb = Math.max(0.15, Math.min(0.85, 0.32 + (power - 20) * 0.008 + align + Math.max(0, state.rankIdx - 4) * 0.02));
+        // 현대 민주 체제: 선거·여론 영향력(반대 누적)이 정책 채택 확률을 높인다.
+        const opinion = isDemocraticEra(state.year) && stance !== 0 ? Math.min(0.12, (state.opposition || 0) * 0.015) : 0;
+        const winProb = Math.max(0.15, Math.min(0.85, 0.32 + (power - 20) * 0.008 + align + opinion + Math.max(0, state.rankIdx - 4) * 0.02));
         const playerWins = stance === 0 ? null : Math.random() < winProb;
         const adopted = stance === 0 ? e.hist : (stance === 1 ? playerWins : !playerWins);
         if (adopted && e.flag) { state.altHistory = state.altHistory || {}; state.altHistory[e.flag] = true; }
+        if (e.id === 'democracy') { state.altHistory = state.altHistory || {};
+            if (adopted) { state.altHistory.democratized = true; delete state.altHistory.democracyFailed; }
+            else state.altHistory.democracyFailed = true; }
         // 문명 발전 속도 누적: 개혁·개방 방향이 채택되면 크게, 좌절돼도 방향만큼 조금 움직인다.
         // 전통·수호 방향(반대·북벌 찬성 등)이 이기면 그만큼 늦춰진다. 관망은 영향 없음.
         if (stance !== 0) addCivPoints(stance * e.axis * (playerWins ? 2.5 : 1), `정책 '${e.title}' ${stance * e.axis > 0 ? '개혁·개방' : '전통·수호'} 입장`);
@@ -4642,7 +4836,8 @@ function checkForeignPolicyEvents() {
     showModal('정책 이슈 찬반', `${state.year}년`, e.title,
         e.desc + (rankLocked
             ? `\n\n⚠ 조정에서 논의되는 정책이라 직급 ${reqRank}단계 이상이어야 찬반에 나설 수 있습니다. 현재 가주는 ${state.rankIdx}단계 (${getRankTitle(state.jobId, state.rankIdx)})라 소문으로만 접하고 관망할 수밖에 없습니다.`
-            : `\n\n가문의 정책 성향 누적: ${leanBefore > 0 ? '+' : ''}${leanBefore} (${policyLeanLabel()}) — 찬반이 쌓이면 정책 결과와 대체역사 분기, 그리고 문명 발전 속도(현재 ${civPaceLabel()} · ${civPaceText()})에 영향을 줍니다. 개혁·개방이 이길수록 개화·산업화·AI 시대가 앞당겨지고, 전통 수호가 이길수록 늦춰집니다. (찬반 가능 직급: ${reqRank}단계 이상 · 현재 ${state.rankIdx}단계)`),
+            : `\n\n가문의 정책 성향 누적: ${leanBefore > 0 ? '+' : ''}${leanBefore} (${policyLeanLabel()}) — 찬반이 쌓이면 정책 결과와 대체역사 분기, 그리고 문명 발전 속도(현재 ${civPaceLabel()} · ${civPaceText()})에 영향을 줍니다. 개혁·개방이 이길수록 개화·산업화·AI 시대가 앞당겨지고, 전통 수호가 이길수록 늦춰집니다. (찬반 가능 직급: ${reqRank}단계 이상 · 현재 ${state.rankIdx}단계)`
+              + (isDemocraticEra() ? `\n현대 민주 체제에서는 정권 반대 누적이 탄압이 아니라 선거·여론 영향력으로 작용해 정책 채택 확률을 높입니다. (여론 영향력 누적 ${state.opposition || 0})` : '')),
         [ stanceChoice(1, '찬성: ' + e.supText, e.supEff),
           stanceChoice(-1, '반대: ' + e.oppText, e.oppEff),
           stanceChoice(0, rankLocked ? '소문으로만 듣고 관망한다' : '관망하며 실리를 챙긴다', { wealth: 60, safety: 6 }) ], null);
@@ -4656,10 +4851,10 @@ function checkYearlyEvents() {
         state.royalBranch.throne = false; state.royalBranch.formerThrone = true;
         state.rankIdx = Math.min(state.rankIdx, 9);
         state.foundingMerit = { country:'대한제국', year:state.royalBranch.year, origin:'former-throne', level:1 };
-        recordChronicle('병합으로 왕좌를 잃고 전 왕가로 남았습니다. 국호는 조선으로 바뀌었습니다.');
+        recordChronicle('병합으로 왕좌를 잃고 전 왕가로 남았습니다. 국호는 조선 (일본 제국)으로 바뀌었습니다.');
         addLog('[왕좌 상실] 병합으로 왕좌를 잃었습니다. 가문은 전 왕가로 남습니다.', 'rose');
         queueMajorEventPopup('annex-throne-loss', '정권·체제 전환', '병합과 왕좌 상실',
-            '일본에 병합되면서 국호는 대한제국에서 조선으로 바뀌고 조선총독부가 들어섰습니다.\n가문은 왕좌를 잃고 전 왕가로 남았습니다. 후손은 왕위를 계승하지 않습니다.');
+            '일본에 병합되면서 국호는 대한제국에서 조선 (일본 제국)으로 바뀌고 조선총독부가 들어섰습니다.\n가문은 왕좌를 잃고 전 왕가로 남았습니다. 후손은 왕위를 계승하지 않습니다.');
     }
     // 0) 정권·체제 전환 같은 중대 사건은 먼저 팝업으로 알린다
     if (checkMajorRegimeNotice()) drainModalQueue();
@@ -5138,7 +5333,7 @@ function applyEffect(e) {
     if (e.proUS) { state.align.proUS += e.proUS; summary.push(`글로벌/친미 성향 +${e.proUS}`); }
     if (e.neutral) { state.align.neutral += e.neutral; summary.push(`실리/중립 성향 +${e.neutral}`); }
     const oppGain = (e.opposition || 0) + (e.antiJapan > 0 && state.year >= 1876 && state.year < 1945 ? e.antiJapan : 0);
-    if (oppGain) { state.opposition = Math.max(0, Math.min(30, (state.opposition || 0) + oppGain)); summary.push(`정권 반대 누적 ${state.opposition}`); }
+    if (oppGain) { state.opposition = Math.max(0, Math.min(30, (state.opposition || 0) + oppGain)); summary.push(isDemocraticEra() ? `선거·여론 영향력 누적 ${state.opposition}` : `정권 반대 누적 ${state.opposition}`); }
     if (e.relic && !state.relics.includes(e.relic)) {
         state.relics.push(e.relic);
         addLog(`[가보 획득] '${e.relic}'을(를) 가문의 보물로 보관합니다!`, 'amber');
@@ -5523,7 +5718,7 @@ function renderPolitics() {
         ? `<div class="text-[11px] text-rose-300 mb-2">여성 관직 상한 ${officeAcc.maxRank}단계 (${officeAcc.stage}) · ${femaleBonusText()}</div>` : '';
     const statusLine = (state.royal && (state.royal.isRoyal || state.royal.formerRoyal)
         ? `👑 ${dynastyCountryName(state.year)} · ${state.royal.foundedYear}년 ${state.royal.dynastyName} 개창 · ${state.royal.formerRoyal ? '전 왕가 (공화국)' : '왕위 계승 중'}`
-        : `🏳 ${rulingCountryName()} · ${foundingMeritInfo() ? `🏅 개국공신 (${foundingMeritInfo().country || rulingCountryName()} · 정권 신뢰도 ${Math.round(state.regimeTrust == null ? 50 : state.regimeTrust)}) · ` : `정권 신뢰도 ${Math.round(state.regimeTrust == null ? 50 : state.regimeTrust)} · `}${state.rulingDynasty ? `👑 ${dynastyCountryName(state.year)} · ${state.rulingDynasty.founderName} 개창 · 가문은 공신 · ` : ''}${state.royalBranch ? `🏯 ${state.royalBranch.country} ${state.royalBranch.throne ? '왕좌 계승 중' : branchTitle() + ' 편입'} (${state.royalBranch.year}년) · ` : ''}정권 반대 누적 ${state.opposition || 0}${(state.opposition || 0) >= 6 ? ' — 탄압 위험이 커지고 있습니다' : (state.opposition || 0) >= 3 ? ' — 당국이 가문을 주시합니다' : ''}${state.year < (state.exileUntilYear || 0) ? ` · 유배 중(~${state.exileUntilYear}년)` : ''}${state.year < (state.hiddenUntilYear || 0) ? ` · 은거 중(~${state.hiddenUntilYear}년)` : ''}`);
+        : `🏳 ${rulingCountryName()} · ${foundingMeritInfo() ? `🏅 개국공신 (${foundingMeritInfo().country || rulingCountryName()} · 정권 신뢰도 ${Math.round(state.regimeTrust == null ? 50 : state.regimeTrust)}) · ` : `정권 신뢰도 ${Math.round(state.regimeTrust == null ? 50 : state.regimeTrust)} · `}${state.rulingDynasty ? `👑 ${dynastyCountryName(state.year)} · ${state.rulingDynasty.founderName} 개창 · 가문은 공신 · ` : ''}${state.royalBranch ? `🏯 ${state.royalBranch.country} ${state.royalBranch.throne ? '왕좌 계승 중' : branchTitle() + ' 편입'} (${state.royalBranch.year}년) · ` : ''}${isDemocraticEra() ? `선거·여론 영향력 누적 ${state.opposition || 0}${(state.opposition || 0) >= 6 ? ' — 다음 선거에서 정권 교체를 노릴 수 있습니다' : (state.opposition || 0) >= 3 ? ' — 여론이 가문의 목소리에 귀 기울입니다' : ''}` : `정권 반대 누적 ${state.opposition || 0}${(state.opposition || 0) >= 6 ? ' — 탄압 위험이 커지고 있습니다' : (state.opposition || 0) >= 3 ? ' — 당국이 가문을 주시합니다' : ''}`}${state.year < (state.exileUntilYear || 0) ? ` · 유배 중(~${state.exileUntilYear}년)` : ''}${state.year < (state.hiddenUntilYear || 0) ? ` · 은거 중(~${state.hiddenUntilYear}년)` : ''}`);
     let html = `<div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700">
         <div class="text-xs font-bold text-amber-300 mb-1">현재 직급: ${curTitle} <span class="text-stone-400 font-normal">· 공적 ${state.merit || 0}/${MERIT_FOR_WAIVER}${(state.merit || 0) >= MERIT_FOR_WAIVER ? ' (재직 면제·요건 완화 적용 중)' : ' (이벤트 공훈으로 쌓이면 재직 면제·요건 완화)'}</span></div>
         ${nextRank ? `<div class="text-[11px] text-stone-400 mb-2">${state.rankIdx === 0 ? entryLine : (officeAcc.restricted && state.rankIdx >= officeAcc.maxRank ? `여성 관직 상한(${officeAcc.maxRank}단계)에 도달했습니다. 시대가 바뀌어 상한이 오르면 다시 천거·추천을 받을 수 있습니다.` : `다음 승급: ${nextTitle} — 요건을 채우면 천거·추천 팝업이 자동으로 뜹니다 (명성 ${state.fame}/${promoReq.reqFame} / 자본 ${Math.floor(state.wealth).toLocaleString()}/${promoReq.reqWealth.toLocaleString()} / 재직 ${nextRank.tenure}년${rankTenureLeft() > 0 ? ` (앞으로 ${rankTenureLeft()}년)` : ''} / 요구 ${STAT_LABEL[JOB_PROMO_STAT[state.jobId] || 'pol']} ${11 + state.rankIdx * 4} · 현재 ${state.stats[JOB_PROMO_STAT[state.jobId] || 'pol']})`)}</div>
