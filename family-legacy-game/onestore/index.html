@@ -630,6 +630,77 @@ function dynastyEraName(year) {
     if (regime === 'federation-monarchy') return base + ' 자치왕국 · 우주시대';
     return base + ' 왕조';
 }
+function foundingMeritInfo() {
+    try {
+        if (state && state.foundingMerit && typeof state.foundingMerit === 'object') return state.foundingMerit;
+        if (state && state.rulingDynasty) return { country: state.rulingDynasty.countryName, year: state.rulingDynasty.foundedYear, origin: 'other-king', derived: true };
+        if (state && state.royalBranch && !state.royalBranch.throne) return { country: state.royalBranch.country, year: state.royalBranch.year, origin: 'royal-branch', derived: true };
+    } catch(e) {}
+    return null;
+}
+function isFoundingMerit() { return !!foundingMeritInfo(); }
+function regimeChangedForCoup(year) {
+    try {
+        const y = (typeof year === 'number') ? year : state.year;
+        const alt = (state && state.altHistory) || {};
+        return isGoryeoRoute(y) || isDynastyRoute(y)
+            || !!(state && state.royalBranch && state.royalBranch.throne && y >= (state.royalBranch.year || 0))
+            || !!((alt.gaehwa || alt.noColon) && y >= 1876)
+            || !!((alt.unified || alt.warAvoided) && y >= 1945);
+    } catch(e) { return false; }
+}
+function coupCountryBase(year) {
+    const y = (typeof year === 'number') ? year : state.year;
+    if (isDynastyRoute(y)) return dynastyBaseName();
+    if (isGoryeoRoute(y)) return '고려';
+    if (state && state.royalBranch && state.royalBranch.throne && state.royalBranch.country)
+        return String(state.royalBranch.country).replace(/제국$/, '').replace(/공화국$/, '').replace(/\s*왕국$/, '');
+    const alt = (state && state.altHistory) || {};
+    if ((alt.gaehwa || alt.noColon) && y >= 1876) return '대한';
+    if ((alt.unified || alt.warAvoided) && y >= 1945) return '통일 한반도';
+    return y < 1392 ? '고려' : y < 1897 ? '조선' : y < 1948 ? '대한' : '대한민국';
+}
+// 정권·왕조가 바뀐 세계에서는 조선 고유명 정변(중종반정 등)과 조선 왕 이름이 그대로 나오면 안 된다.
+// 같은 시기에 정변이 일어날 수는 있지만, 그 국가 기준의 다른 정변으로 표시한다.
+function coupProperNameText(text, base) {
+    if (typeof text !== 'string' || !base) return text;
+    const pairs = [
+        ['중종반정', base + ' 폭군 폐위 반정'], ['인조반정', base + ' 궁정 반정'],
+        ['계유정난과', base + ' 궁정 쿠데타와'], ['계유정난', base + ' 궁정 쿠데타'], ['갑신정변', base + ' 개화 정변'],
+        ['제2차 왕자의 난', base + ' 왕위 계승 분쟁'], ['제1차 왕자의 난', base + ' 왕위 계승 분쟁'],
+        ['왕자의 난', base + ' 왕위 계승 분쟁'],
+        ['무오사화', base + ' 개혁파 숙청'], ['을사사화', base + ' 외척 숙청'],
+        ['사화의 전조', '숙청의 전조'], ['사화의 피바람', '숙청의 피바람'], ['사화', '숙청'],
+        ['이인좌의 난', base + ' 왕위 계승 반란'], ['홍경래의 난', base + ' 서북 차별 봉기'],
+        ['임술민란', base + ' 재정 문란 봉기'],
+        ['동학농민혁명', base + ' 농민 개혁 봉기'], ['동학농민운동', base + ' 농민 개혁 운동'],
+        ['동학농민군', base + ' 농민군'], ['동학 창시자', '민중 개혁 사상가'], ['동학', '민중 개혁 사상'],
+        ['삼포왜란', base + ' 왜관 폭동'], ['정묘호란', '후금의 ' + base + ' 침공'],
+        ['병자호란', '청군의 ' + base + ' 침공'], ['임진왜란', '왜군의 ' + base + ' 침공'],
+        ['5·16 군사정변', base + ' 군사 쿠데타'], ['12·12 군사반란', base + ' 군사 쿠데타'],
+        ['4·19 혁명', base + ' 시민 혁명'], ['촛불 시민혁명', base + ' 시민 개혁 운동'],
+        ['독립 혁명', base + ' 주권수호·입헌 혁명'], ['해방 정국', '전후 질서 주도권 다툼'],
+        ['연산군', '폭정을 일삼던 임금'], ['광해군', '폐위 위기의 임금'],
+        ['수양대군', '왕제'], ['단종의 충신들', '폐위된 세자의 충신들'], ['단종 복위', '폐위된 세자 복위'],
+        ['단종', '폐위된 세자'], ['세조 즉위', '왕제 즉위'], ['세조', '왕제'],
+        ['중종', '새 임금'], ['인조', '새 임금'], ['이방원', '왕자'],
+        ['김종서', '북방 수비 장군'], ['김옥균', '개화파 정치인'], ['조광조', '개혁파 수장'],
+        ['영조', '임금'], ['정조', '임금'], ['사도세자', '세자'],
+        ['훈구파', '기득권 세력'], ['신진 사림', '신진 개혁파'], ['사림파', '개혁파'], ['사림', '개혁파'],
+        ['서인 세력', '궁정 세력'], ['서인', '보수파'], ['붕당', '파벌'],
+        ['척화파', '주전파'], ['척화', '쇄국'], ['북벌', '북방 방비'], ['대동법', '공납 개혁법'],
+        ['통신사', '사신단'], ['왜관', '교역관'], ['영의정', '최고 재상'],
+        ['집현전', '국학 기관'], ['성균관', '국학 기관'], ['훈련도감', '중앙군'],
+        ['사헌부', '감찰 기관'], ['내의원', '왕실 의료 기관'], ['전의감', '의료 기관'], ['사역원', '통역 기관'],
+        ['한양', '수도'], ['서울', '수도'], ['경성', '수도'],
+        ['총독부', '일본 당국'], ['일제강점기', '일본 압박기'], ['일제', '일본'],
+        ['독립운동', '주권수호운동'], ['독립군', '주권수호군'], ['임시정부', '주권수호회'],
+        ['항일', '주권수호'], ['친일', '외세협력'], ['광복', '주권 회복'], ['분단', '분열 위기']
+    ];
+    let out = text;
+    pairs.forEach(([a,b]) => { out = out.split(a).join(b); });
+    return out;
+}
 function dynastyText(text, year) {
     if (typeof text !== 'string') return text;
     const r = dynastyInfo(year); if (!r) return text;
@@ -638,7 +709,10 @@ function dynastyText(text, year) {
     const country = dynastyCountryName(y);
     const empire = base + '제국';
     const regime = dynastyRegime(y);
+    text = coupProperNameText(text, base);
     let pairs = [
+        ['고려 궁정 반정', base + ' 궁정 반정'], ['고려 궁정 쿠데타', base + ' 궁정 쿠데타'],
+        ['고려 개화 정변', base + ' 개화 정변'], ['고려 왕위 계승 분쟁', base + ' 왕위 계승 분쟁'],
         ['입헌 고려 연방', country], ['고려 황제국', empire], ['고려 연방', country],
         ['고려 왕국', base + ' 왕국'], ['고려 중흥기', base + ' 왕조 초기'], ['고려 후기', base + ' 왕조 후기'],
         ['고려 개항기', base + ' 왕국 개항기'], ['천년 고려의 수호자', base + ' 왕조의 수호자'],
@@ -721,7 +795,10 @@ function goryeoText(text, year) {
         ['세종대왕','신왕'], ['유관순','주권수호 소녀'], ['안중근','주권수호 의사'], ['윤동주','고려 시인'],
         ['단종 복위','폐위된 고려 세자 복위'], ['단종의 충신들','폐위된 고려 세자의 충신들'], ['단종','폐위된 고려 세자'],
         ['수양대군','고려 왕제'], ['세조 즉위','고려 왕제 즉위'], ['세조','고려 왕제'],
-        ['중종반정','고려 궁정 반정'], ['인조반정','고려 궁정 반정'], ['갑신정변','고려 개화 정변'],
+        ['중종반정','고려 폭군 폐위 반정'], ['인조반정','고려 궁정 반정'], ['갑신정변','고려 개화 정변'],
+        ['연산군','폭정을 일삼던 고려 임금'], ['광해군','폐위 위기의 고려 임금'], ['중종','새 고려 임금'], ['인조','새 고려 임금'],
+        ['김옥균','고려 개화파 정치인'], ['조광조','고려 개혁파 수장'], ['영조','고려 임금'], ['서인 세력','고려 궁정 세력'], ['서인','고려 보수파'],
+        ['이인좌의 난','고려 왕위 계승 반란'], ['홍경래의 난','고려 서북 차별 봉기'], ['임술민란','고려 재정 문란 봉기'],
         ['5·16 군사정변','고려 연방 군사 쿠데타'], ['12·12 군사반란','고려 연방 군사 쿠데타'], ['사육신','절개를 지킨 고려 충신들'],
         ['제1차 왕자의 난','고려 왕위 계승 분쟁'], ['왕자의 난','고려 왕위 계승 분쟁'], ['이방원','고려 왕자'],
         ['집현전','국자감'], ['붕당 싸움','개혁파와 보수파의 싸움'], ['붕당의 시비','파벌의 시비'], ['붕당','파벌'],
@@ -745,6 +822,7 @@ function goryeoText(text, year) {
     ];
     pairs.forEach(([a,b]) => { out = out.split(a).join(b); });
     }
+    if (!isGoryeoRoute(y) && !isDynastyRoute(y) && regimeChangedForCoup(y)) out = coupProperNameText(out, coupCountryBase(y));
     return dynastyText(out, y);
 }
 function goryeoCelebExcluded(name) {
@@ -2777,6 +2855,7 @@ const state = {
     examCooldownUntilYear: 0, examFails: 0, promoFails: 0,
     opposition: 0, exileUntilYear: 0, hiddenUntilYear: 0, revolutionAttempts: {}, revolutionSuccess: 0, treasonCount: 0,
     royal: null, royalBranch: null, rulingDynasty: null, royalAttemptGen: 0, lastOppositionEventYear: 0, lastRegimeRewardYear: 0, lastRevolutionYear: 0,
+    foundingMerit: null, regimeTrust: 50, coupWindows: {}, coupRolls: {}, lastCoupYear: 0, coupCount: 0,
     majorEventPopups: {}, majorNoticeYear: 0
 };
 const modalQueue = [];
@@ -2798,24 +2877,207 @@ function drainModalQueue() {
     return true;
 }
 // 고정 역사 이벤트가 없는 해의 정권·체제 전환만 따로 알린다 (있는 해는 그 이벤트 팝업이 대신한다)
-// 역사적 혁명·정변은 가담 여부와 무관하게 발생 자체를 팝업으로 알린다.
-// (조선 건국 1392·왕자의 난 1398·계유정난 1453·사화 1498/1545·이인좌의 난 1728·동학 1894 등은
-//  고정 역사 이벤트 팝업이 이미 발생을 알리므로 여기서는 고정 이벤트가 없는 정변만 다룬다)
+// 일반 역사에서는 정해진 해에 정변이 일어나고, 가문은 가담/수호/관망을 고른다.
+// 정권·왕조가 이미 바뀐 세계에서는 중종반정 같은 조선 고유명 정변을 고정 연도에 강제하지 않는다.
+// 대신 비슷한 시기 구간에서, 불안정 조건이 맞을 때만 그 국가 기준의 다른 정변이 확률적으로 일어난다.
 const HISTORICAL_UPHEAVALS = {
-    1400: ['제2차 왕자의 난 — 정권이 또 뒤집혔다', '왕위 계승을 둘러싼 형제들의 다툼 끝에 이방원이 실권을 장악하고 왕위에 올랐습니다.\n정권이 무력으로 교체되는 시대, 가문의 줄 서기가 생사를 가릅니다.'],
-    1455: ['세조 즉위 — 단종이 폐위됐다', '계유정난으로 실권을 잡은 수양대군이 조카 단종을 밀어내고 왕위에 올랐습니다(세조 즉위).\n충절과 실리 사이에서 가문의 태도가 시험받고 있습니다.'],
-    1506: ['중종반정 — 연산군이 쫓겨났다', '폭정을 일삼던 연산군이 신하들의 반정으로 폐위되고 중종이 왕위에 올랐습니다.\n정권이 하룻밤에 뒤집혔습니다. 가문은 새 정권의 눈치를 살펴야 합니다.'],
-    1623: ['인조반정 — 광해군이 폐위됐다', '서인 세력이 궁정을 장악해 광해군을 폐위하고 인조를 왕위에 올렸습니다.\n정변의 소용돌이 속에서 가문의 입지가 흔들리고 있습니다.'],
-    1884: ['갑신정변 — 개화파의 쿠데타', '김옥균 등 개화파가 정변을 일으켜 정권을 장악하려 했으나 청군의 개입으로 사흘 만에 무너졌습니다.\n개혁의 불씨는 꺼졌지만 시대의 방향은 바뀌기 시작했습니다.'],
-    1961: ['5·16 군사정변 — 군부가 정권을 잡았다', '군부 세력이 정변을 일으켜 정권을 장악했습니다.\n나라의 방향이 군부의 손에 넘어갔습니다. 가문의 사업과 정치적 계산이 달라져야 합니다.'],
-    1979: ['12·12 군사반란 — 신군부의 등장', '군 내부의 반란으로 신군부가 군권을 장악했습니다.\n정국의 향방이 다시 총구 쪽으로 기울고 있습니다.']
+    1400: ['제2차 왕자의 난 — 정권이 또 뒤집혔다', '왕위 계승을 둘러싼 형제들의 다툼 끝에 이방원이 실권을 장악하려 합니다.\n정권이 무력으로 교체되는 시대, 가문의 줄 서기가 생사를 가릅니다.', 'succession'],
+    1455: ['세조 즉위 — 단종이 폐위됐다', '계유정난으로 실권을 잡은 수양대군이 조카 단종을 밀어내고 왕위에 오르려 합니다(세조 즉위).\n충절과 실리 사이에서 가문의 태도가 시험받고 있습니다.', 'palace'],
+    1506: ['중종반정 — 연산군이 쫓겨났다', '폭정을 일삼던 연산군을 폐위하려는 신하들의 반정이 일어났습니다. 중종을 새 임금으로 세우려는 세력과 기존 왕조를 지키려는 세력이 맞섭니다.\n정권이 하룻밤에 뒤집힐 수 있습니다. 가문은 어느 편에 서겠습니까?', 'tyrant'],
+    1623: ['인조반정 — 광해군이 폐위됐다', '서인 세력이 궁정을 장악해 광해군을 폐위하고 인조를 왕위에 올리려 합니다.\n정변의 소용돌이 속에서 가문의 입지가 흔들리고 있습니다.', 'palace'],
+    1884: ['갑신정변 — 개화파의 쿠데타', '김옥균 등 개화파가 정변을 일으켜 정권을 장악하려 합니다. 청군의 개입 여부까지 걸린 사흘의 승부입니다.\n개혁의 불씨를 살릴지, 기존 질서를 지킬지 갈림길입니다.', 'reform'],
+    1961: ['5·16 군사정변 — 군부가 정권을 잡았다', '군부 세력이 정변을 일으켜 정권을 장악하려 합니다.\n나라의 방향이 군부의 손에 넘어갈 수 있습니다. 가문의 사업과 정치적 계산이 달라져야 합니다.', 'military'],
+    1979: ['12·12 군사반란 — 신군부의 등장', '군 내부의 반란으로 신군부가 군권을 장악하려 합니다.\n정국의 향방이 다시 총구 쪽으로 기울고 있습니다.', 'military']
 };
-function checkMajorRegimeNotice() {
-    const upheaval = HISTORICAL_UPHEAVALS[state.year];
-    if (upheaval) {
-        return queueMajorEventPopup('upheaval-' + state.year, '혁명·정변 발생', upheaval[0], upheaval[1], '격동의 소식을 지켜본다');
+// 바뀐 역사에서만 쓰는 대체 정변 구간. 고정 연도 강제 발생이 아니라 구간 내 확률 발생이다.
+const COUP_WINDOWS = [
+    { id:'succession-1400', from:1398, to:1405, kind:'succession' },
+    { id:'palace-1455', from:1453, to:1460, kind:'palace' },
+    { id:'purge-1498', from:1496, to:1503, kind:'purge' },
+    { id:'tyrant-1506', from:1504, to:1511, kind:'tyrant' },
+    { id:'purge-1545', from:1543, to:1550, kind:'purge' },
+    { id:'palace-1623', from:1621, to:1628, kind:'palace' },
+    { id:'rebellion-1728', from:1726, to:1733, kind:'rebellion' },
+    { id:'peasant-1894', from:1892, to:1899, kind:'peasant' },
+    { id:'reform-1884', from:1882, to:1889, kind:'reform' },
+    { id:'citizen-1960', from:1958, to:1965, kind:'citizen' },
+    { id:'military-1961', from:1959, to:1966, kind:'military' },
+    { id:'military-1979', from:1977, to:1984, kind:'military' }
+];
+const FIXED_COUP_EVENT_YEARS = new Set([1392, 1398, 1453, 1498, 1545, 1728, 1894, 1960]);
+function coupKindLabel(kind) {
+    return { succession:'왕위 계승 분쟁', palace:'궁정 반정', tyrant:'폭군 폐위 반정', purge:'개혁파 숙청 정변',
+        rebellion:'왕위 계승 반란', peasant:'농민 개혁 봉기', reform:'개화 정변', citizen:'시민 혁명', military:'군사 쿠데타' }[kind] || '궁정 반정';
+}
+function coupInstability() {
+    const trust = (typeof state.regimeTrust === 'number') ? state.regimeTrust : 50;
+    const reasons = [];
+    if ((state.opposition || 0) >= 3) reasons.push(`정권 반대 누적 ${state.opposition}`);
+    if (trust <= 40) reasons.push(`정권 신뢰도 ${Math.round(trust)}`);
+    if ((state.safety || 100) <= 55) reasons.push(`가문 안전도 ${state.safety}%`);
+    if (isFoundingMerit() && state.rankIdx >= 5) reasons.push('개국공신 가문이 정권의 핵심에 있음');
+    if (familyPower() >= 55) reasons.push(`가문 역량 ${familyPower().toFixed(1)}`);
+    if ((state.royal && state.royal.isRoyal) || (state.royalBranch && state.royalBranch.throne)) reasons.push('가문이 왕좌를 차지하고 있음');
+    return reasons;
+}
+function alternativeCoupChance() {
+    const reasons = coupInstability();
+    if (!reasons.length) return 0; // 조건이 맞지 않으면 바뀐 역사에서는 정변이 일어나지 않는다
+    const trust = (typeof state.regimeTrust === 'number') ? state.regimeTrust : 50;
+    let p = 0.015
+        + Math.min(0.05, (state.opposition || 0) * 0.006)
+        + (trust <= 25 ? 0.035 : trust <= 40 ? 0.022 : trust >= 80 ? -0.01 : 0)
+        + ((state.safety || 100) <= 40 ? 0.02 : (state.safety || 100) <= 55 ? 0.01 : 0)
+        + (isFoundingMerit() ? 0.02 : 0)
+        + (state.rankIdx >= 7 ? 0.015 : state.rankIdx >= 4 ? 0.008 : 0)
+        + (familyPower() >= 55 ? 0.02 : familyPower() >= 40 ? 0.01 : 0);
+    if (state.year - (state.lastCoupYear || 0) < 25) p *= 0.35;
+    return Math.max(0.005, Math.min(0.16, p));
+}
+function coupSuccessChance(side) {
+    const trust = (typeof state.regimeTrust === 'number') ? state.regimeTrust : 50;
+    const founding = isFoundingMerit();
+    const throne = !!((state.royal && state.royal.isRoyal) || (state.royalBranch && state.royalBranch.throne));
+    let p = 0.46
+        + Math.max(-0.10, Math.min(0.14, (familyPower() - 35) * 0.004))
+        + state.rankIdx * 0.011
+        + Math.max(-0.05, Math.min(0.08, (((state.stats.war || 10) + (state.stats.pol || 10)) / 2 - 10) * 0.004));
+    if (side === 'join') {
+        p += Math.min(0.10, (state.opposition || 0) * 0.012) + (trust <= 40 ? 0.05 : trust >= 80 ? -0.05 : 0);
+        if (founding) p += 0.08; // 개국공신은 궁정 내부 사정을 알아 가담 성공률이 높다
+        if (throne) p -= 0.06;
+    } else {
+        p += (trust >= 75 ? 0.07 : trust <= 35 ? -0.06 : 0) - Math.min(0.07, (state.opposition || 0) * 0.008);
+        if (founding) p += 0.10; // 개국공신의 충성·인맥이 기존 왕조 수호에 힘을 보탠다
+        if (throne) p += 0.10;
     }
-    if (state.year === 1987) {
+    return Math.max(0.15, Math.min(0.85, p));
+}
+function loseThroneToCoup() {
+    const wasRoyal = !!(state.royal && state.royal.isRoyal);
+    const wasBranchThrone = !!(state.royalBranch && state.royalBranch.throne);
+    if (wasRoyal) { state.royal.isRoyal = false; state.royal.formerRoyal = true; }
+    if (wasBranchThrone) state.royalBranch.throne = false;
+    if (wasRoyal || wasBranchThrone) state.rankIdx = Math.min(state.rankIdx, 9);
+    return wasRoyal || wasBranchThrone;
+}
+function resolveCoup(side, title) {
+    const country = rulingCountryName();
+    const foundingBefore = foundingMeritInfo();
+    const founding = !!foundingBefore;
+    state.lastCoupYear = state.year;
+    state.coupCount = (state.coupCount || 0) + 1;
+    if (side === 'watch') {
+        const trustLoss = founding ? 28 : 16;
+        const fameLoss = founding ? 90 : 45;
+        state.regimeTrust = Math.max(0, (state.regimeTrust == null ? 50 : state.regimeTrust) - trustLoss);
+        state.fame = Math.max(0, state.fame - fameLoss);
+        state.merit = Math.max(0, (state.merit || 0) - (founding ? 6 : 3));
+        state.opposition = Math.min(12, (state.opposition || 0) + 1);
+        recordChronicle(`${title}에서 관망해 새 정권과 기존 세력 양쪽의 신뢰를 잃었습니다.`);
+        addLog(`[정변 관망] ${title} — 양쪽 신뢰 하락 (정권 신뢰도 -${trustLoss}, 명성 -${fameLoss})`, 'rose');
+        renderPolitics(); renderFamily();
+        return `가문은 몸을 낮췄지만, ${founding ? '개국공신이면서도' : ''} 어느 편에도 서지 않은 대가로 새 정권과 기존 세력 양쪽의 신뢰를 잃었습니다.\n정권 신뢰도 -${trustLoss} (현재 ${Math.round(state.regimeTrust)}) · 명성 -${fameLoss} · 공적 -${founding ? 6 : 3}`;
+    }
+    const success = Math.random() < coupSuccessChance(side);
+    if (side === 'join' && success) {
+        const fameGain = founding ? 260 : 170;
+        const wealthGain = Math.floor(eraCost(founding ? 260 : 170) * 1.4);
+        const lostThrone = loseThroneToCoup();
+        state.wealth += wealthGain; state.fame += fameGain;
+        state.opposition = 0; state.regimeTrust = 88;
+        state.foundingMerit = { country, year: state.year, origin: 'coup-join', level: founding ? 2 : 1 };
+        addMerit(8, true);
+        const promo = lostThrone ? '왕좌를 내려놓고 새 정권의 공신으로 남았습니다.' : rewardPromotionOneStep('반정 공신');
+        recordChronicle(`${title}에 가담해 성공했고, 새 정권의 공신이 됐습니다.`);
+        addLog(`[반정 가담 성공] ${title} — 새 정권 공신 (명성 +${fameGain}, 자본 +${wealthGain.toLocaleString()})`, 'amber');
+        renderPolitics(); renderFamily();
+        return `반정이 성공했습니다. 가문은 새 정권의 ${founding ? '개국공신 지위를 이어받아 핵심 공신' : '공신'}으로 인정받았습니다.\n${promo}\n명성 +${fameGain} · 자본 +${wealthGain.toLocaleString()} · 공적 +8 · 정권 신뢰도 88`;
+    }
+    if (side === 'join' && !success) {
+        state.foundingMerit = null; state.regimeTrust = 8;
+        recordChronicle(`${title}에 가담했다가 실패해 반역죄로 다스려졌습니다.`);
+        const punishment = treasonPunishment(founding ? 2 : 1);
+        renderPolitics(); renderFamily();
+        return `반정이 실패했습니다. ${founding ? '개국공신의 배신으로 여겨져 처벌이 더 무겁습니다. ' : ''}${punishment}\n개국공신 지위를 잃고 정권 신뢰도는 8로 떨어졌습니다.`;
+    }
+    if (side === 'defend' && success) {
+        const fameGain = founding ? 300 : 190;
+        const wealthGain = Math.floor(eraCost(founding ? 220 : 140) * 1.3);
+        state.wealth += wealthGain; state.fame += fameGain;
+        state.opposition = 0; state.regimeTrust = 96;
+        if (founding) state.foundingMerit = { ...(foundingBefore || {}), country, year: (foundingBefore && foundingBefore.year) || state.year, origin: (foundingBefore && foundingBefore.origin) || 'loyal-defense', level: 2, defendedYear: state.year };
+        addMerit(8, true);
+        const promo = rewardPromotionOneStep('왕조 수호 공신');
+        recordChronicle(`${title}에서 기존 왕조를 지켜 충신으로 인정받았습니다.`);
+        addLog(`[왕조 수호 성공] ${title} — 충신 보상 (명성 +${fameGain}, 자본 +${wealthGain.toLocaleString()})`, 'emerald');
+        renderPolitics(); renderFamily();
+        return `기존 왕조를 지켜냈습니다. 가문은 ${founding ? '개국공신이자 충신 가문' : '충신 가문'}으로 추앙받습니다.\n${promo}\n명성 +${fameGain} · 자본 +${wealthGain.toLocaleString()} · 공적 +8 · 정권 신뢰도 96`;
+    }
+    // defend && fail: 몰락·유배
+    const wealthLoss = Math.floor(state.wealth * (founding ? 0.75 : 0.60));
+    const fameBefore = state.fame;
+    const lostThrone = loseThroneToCoup();
+    state.wealth = Math.max(0, state.wealth - wealthLoss);
+    state.fame = Math.max(0, Math.floor(state.fame * (founding ? 0.35 : 0.5)));
+    state.rankIdx = Math.max(0, state.rankIdx - (founding ? 6 : 4));
+    state.safety = Math.max(10, state.safety - (founding ? 35 : 25));
+    state.exileUntilYear = state.year + (founding ? 7 : 5);
+    state.foundingMerit = null; state.regimeTrust = 12; state.opposition = 0;
+    recordChronicle(`${title}에서 기존 왕조를 지키려다 실패해 가문이 몰락하고 유배됐습니다.`);
+    addLog(`[왕조 수호 실패] ${title} — 몰락·유배 (자본 -${wealthLoss.toLocaleString()}, 명성 ${fameBefore.toLocaleString()}→${state.fame.toLocaleString()})`, 'rose');
+    renderPolitics(); renderFamily();
+    return `반정을 막지 못했습니다. ${lostThrone ? '왕좌를 잃고 ' : ''}가문은 ${founding ? '개국공신 가문으로서 더 큰 숙청을 당해' : ''} 몰락해 ${founding ? 7 : 5}년간 유배 생활을 합니다.\n자본 -${wealthLoss.toLocaleString()} · 명성 ${fameBefore.toLocaleString()}→${state.fame.toLocaleString()} · 직급 하락 · 개국공신 지위 상실`;
+}
+function triggerCoupEvent(title, desc, alternative) {
+    const founding = foundingMeritInfo();
+    const joinP = Math.round(coupSuccessChance('join') * 100);
+    const defendP = Math.round(coupSuccessChance('defend') * 100);
+    const status = founding
+        ? `\n\n가문은 ${founding.country || rulingCountryName()}의 개국공신입니다. 궁정 내부 사정을 알아 가담·수호 성공률이 높지만, 실패하면 배신·숙청의 대가가 더 큽니다. 관망해도 양쪽 신뢰를 크게 잃습니다.`
+        : '\n\n가문은 개국공신이 아닙니다. 성공 보상은 공신 책봉 수준이고, 실패 페널티도 개국공신보다 가볍습니다.';
+    const trust = Math.round(state.regimeTrust == null ? 50 : state.regimeTrust);
+    modalQueue.push(() => showModal(alternative ? '대체 정변 발생' : '혁명·정변 발생', `${state.year}년`, title,
+        `${desc}${status}\n현재 정권 신뢰도 ${trust} · 가문 역량 ${familyPower().toFixed(1)} · 직급 ${state.rankIdx}단계`, [
+        { text:`반정에 가담한다 (성공률 ${joinP}% · 성공 시 새 정권 공신, 실패 시 반역 처벌)`, custom: () => resolveCoup('join', title) },
+        { text:`기존 왕조를 수호한다 (성공률 ${defendP}% · 성공 시 충신 보상, 실패 시 몰락·유배)`, custom: () => resolveCoup('defend', title) },
+        { text:'관망하며 가문을 지킨다 (양쪽 신뢰 하락)', custom: () => resolveCoup('watch', title) }
+    ], null));
+    state.majorNoticeYear = state.year;
+    state.lastEventYear = state.year;
+    return true;
+}
+function maybeAlternativeCoup() {
+    if (!regimeChangedForCoup(state.year)) return false;
+    state.coupWindows = state.coupWindows || {};
+    state.coupRolls = state.coupRolls || {};
+    const w = COUP_WINDOWS.find(x => state.year >= x.from && state.year <= x.to && !state.coupWindows[x.id]);
+    if (!w) return false;
+    const rollKey = w.id + '-' + state.year;
+    if (state.coupRolls[rollKey]) return false;
+    state.coupRolls[rollKey] = true;
+    const chance = alternativeCoupChance();
+    if (!chance || Math.random() >= chance) return false;
+    state.coupWindows[w.id] = state.year;
+    const country = rulingCountryName();
+    const base = coupCountryBase(state.year);
+    const title = `${base} ${coupKindLabel(w.kind)} — 정권이 흔들린다`;
+    const desc = `이미 역사가 바뀐 ${country}에서는 기록 속 정변이 같은 이름·같은 해에 반복되지 않습니다. 대신 불안정한 정국 속에서 ${base} 기준의 ${coupKindLabel(w.kind)}이(가) 일어났습니다.\n발생 조건: ${coupInstability().join(' · ')}\n가문은 어느 편에 서겠습니까?`;
+    return triggerCoupEvent(title, desc, true);
+}
+function checkMajorRegimeNotice() {
+    if (regimeChangedForCoup(state.year)) {
+        if (maybeAlternativeCoup()) return true;
+    } else {
+        const upheaval = HISTORICAL_UPHEAVALS[state.year];
+        if (upheaval) {
+            state.majorEventPopups = state.majorEventPopups || {};
+            if (state.majorEventPopups['upheaval-' + state.year]) return false;
+            state.majorEventPopups['upheaval-' + state.year] = state.year;
+            return triggerCoupEvent(upheaval[0], upheaval[1], false);
+        }
+    }
+    if (state.year === 1987 && !regimeChangedForCoup(state.year)) {
         return queueMajorEventPopup('regime-1987', '정권 교체', '민주화 — 정권이 바뀌는 방식이 달라졌다',
             `시민 항쟁 끝에 ${rulingCountryName()}의 권위주의 정권이 물러나고 민주 선거 체제가 자리 잡았습니다.\n이제 정권은 총구가 아니라 표로 교체됩니다. 가문의 정치적 계산도 달라져야 합니다.`);
     }
@@ -3002,7 +3264,7 @@ function loadGame(fromStart) {
             chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
             branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
             examCooldownUntilYear:0, examFails:0, promoFails:0, recommendDeclinedUntilYear:0, merit:0, ended:false, pendingYearEvent:0,
-            opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, majorEventPopups:{}, majorNoticeYear:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 };
+            opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 };
         Object.assign(state, defaults, data);
         // 구버전(6단계 직급) 세이브를 12단계 사다리로 환산
         if ((data.version || 1) < 3 && typeof data.rankIdx === 'number') {
@@ -3048,6 +3310,12 @@ function loadGame(fromStart) {
         if (!state.rulingDynasty || typeof state.rulingDynasty !== 'object' || typeof state.rulingDynasty.surname !== 'string' || typeof state.rulingDynasty.countryName !== 'string') state.rulingDynasty = null;
         else { state.rulingDynasty.foundedYear = state.rulingDynasty.foundedYear || state.year;
             state.rulingDynasty.dynastyName = state.rulingDynasty.dynastyName || state.rulingDynasty.countryName + ' 왕조'; }
+        if (!state.foundingMerit || typeof state.foundingMerit !== 'object') state.foundingMerit = null;
+        state.regimeTrust = Math.max(0, Math.min(100, num(state.regimeTrust, state.rulingDynasty || state.royalBranch ? 80 : 50)));
+        if (!state.coupWindows || typeof state.coupWindows !== 'object') state.coupWindows = {};
+        if (!state.coupRolls || typeof state.coupRolls !== 'object') state.coupRolls = {};
+        state.lastCoupYear = Math.max(0, Math.floor(num(state.lastCoupYear, 0)));
+        state.coupCount = Math.max(0, Math.floor(num(state.coupCount, 0)));
         let femaleRankClamped = false;
         const loadAcc = femaleOfficeAccess(state.year, state.gender, state.jobId);
         if (loadAcc.restricted && state.rankIdx > loadAcc.maxRank) { state.rankIdx = loadAcc.maxRank; femaleRankClamped = true; }
@@ -3144,7 +3412,7 @@ function startGame() {
         chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
         branchFamilies:[], heirRivalry:0, favoredChild:null, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
         examCooldownUntilYear:0, examFails:0, promoFails:0, ended:false, pendingYearEvent:0,
-        opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, majorEventPopups:{}, majorNoticeYear:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 });
+        opposition:0, exileUntilYear:0, hiddenUntilYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0 });
     const rawName = document.getElementById('player-name-input').value.trim();
     state.name = rawName || '이도현';
     state.surname = state.name[0];
@@ -3445,7 +3713,8 @@ function revolutionChance(rev, lead) {
         + Math.min(0.20, Math.max(0, state.stats.war - 10) * 0.004)
         + Math.min(0.05, Math.max(0, state.stats.pol - 10) * 0.0015);
     if (lead) p -= 0.12;
-    return Math.max(0.05, Math.min(0.55, p));
+    if (isFoundingMerit()) p += lead ? 0.03 : 0.05; // 개국공신은 궁정 내부 인맥으로 혁명 가담에 유리하다
+    return Math.max(0.05, Math.min(0.60, p));
 }
 function rewardPromotionOneStep(reason) {
     if (state.rankIdx >= 1 && state.rankIdx < 11 && canPromoteToRank(state.rankIdx + 1) && !(state.royal && state.royal.isRoyal)) {
@@ -3529,7 +3798,7 @@ function foundDynasty(country, origin) {
     state.royal = { isRoyal:true, formerRoyal:false, dynastyName:country + ' 왕조', countryName:country,
         foundedYear:state.year, generations:1, origin:origin || 'revolution', previousCountry,
         founderSurname:familySurname() };
-    state.rulingDynasty = null; state.royalBranch = null;
+    state.rulingDynasty = null; state.royalBranch = null; state.foundingMerit = null; state.regimeTrust = 90;
     state.royal.regime = dynastyRegime(state.year);
     state.rankIdx = 11; state.rankSinceYear = state.year;
     state.jobTitle = getRankTitle(state.jobId, 11);
@@ -3553,6 +3822,8 @@ function joinRoyalBranch(origin, throne) {
     state.royalBranch = { surname, rulingSurname:rulingHouseSurname(), country, year:state.year,
         origin:origin || 'revolution', throne:!!throne, generations:prevGen };
     state.opposition = 0; state.fame += throne ? 500 : 250; addMerit(8, true);
+    state.foundingMerit = throne ? null : { country, year: state.year, origin: origin || 'royal-branch', level: 1 };
+    state.regimeTrust = throne ? 90 : 82;
     if (throne) { state.rankIdx = 11; state.rankSinceYear = state.year; state.jobTitle = getRankTitle(state.jobId, 11); }
     recordChronicle(throne
         ? `${surname}씨 가주가 기존 ${country}의 왕좌에 올라, 왕조는 그대로 이어졌습니다.`
@@ -3581,6 +3852,8 @@ function applyOtherKing(other) {
         dynastyName:other.country + ' 왕조', foundedYear:state.year, generations:1,
         origin:'revolution-other', previousCountry, formerRoyal:false, isRoyal:false };
     state.royalBranch = null; state.opposition = 0; state.fame += 150; addMerit(8, true);
+    state.foundingMerit = { country: other.country, year: state.year, origin: 'other-king', level: 1 };
+    state.regimeTrust = 85;
     recordChronicle(`${other.name}이(가) 왕위에 올라 국호를 「${other.country}」${roParticle(other.country)} 정했습니다. 가문은 개창 공신으로 기록됐습니다.`);
     addLog(`[새 왕조] ${other.name}의 ${dynastyCountryName(state.year)}가 열렸습니다. 가문은 공신입니다.`, 'amber');
     renderPolitics(); renderFamily();
@@ -3590,6 +3863,8 @@ function applyMaintainedDynasty(origin) {
     if (sameSurnameAsRulingHouse()) return joinRoyalBranch(origin, false);
     const country = rulingCountryName();
     state.opposition = 0; state.fame += 100; addMerit(8, true);
+    state.foundingMerit = { country, year: state.year, origin: origin || 'maintained-dynasty', level: 1 };
+    state.regimeTrust = 80;
     recordChronicle(`혁명 뒤에도 기존 ${country} 체제가 유지됐고 가문은 공신으로 기록됐습니다.`);
     addLog(`[기존 체제 유지] ${country}${subjectParticle(country)} 이어지고 가문은 공신으로 인정받았습니다.`, 'amber');
     renderPolitics(); renderFamily();
@@ -3856,6 +4131,15 @@ function checkRevolutionYearly(afterFixed) {
     // 참여 조건이 안 돼도 혁명·정변 발생 자체는 팝업으로 알린다 (조용히 지나가지 않는다).
     const revRaw = REVOLUTIONS.find(r => r.year === state.year && !(state.revolutionAttempts || {})[r.id]);
     const rev = revRaw ? goryeoRevolution(revRaw) : null;
+    if (rev && regimeChangedForCoup(state.year)) {
+        // 바뀐 역사에서는 기록 속 혁명도 고정 연도에 강제하지 않는다. 불안정 조건이 있을 때만 확률적으로 일어난다.
+        const chance = alternativeCoupChance();
+        if (!chance || Math.random() >= Math.min(0.65, chance + 0.18)) {
+            state.revolutionAttempts = state.revolutionAttempts || {};
+            state.revolutionAttempts[revRaw.id] = state.year;
+            return false;
+        }
+    }
     if (rev) {
         const canJoin = !(state.royal && state.royal.isRoyal) && !(state.royalBranch && state.royalBranch.throne)
             && state.year - (state.lastRevolutionYear || 0) >= 40
@@ -3966,7 +4250,10 @@ function checkYearlyEvents() {
     if (checkMajorRegimeNotice()) drainModalQueue();
     // 1) 고정 역사 이벤트 (+대체역사 변형/분기 선택지) — 승급·반대 이벤트에 밀려 사라지지 않게 먼저 띄운다
     const ev = EVENTS.find(e => e.year === state.year && !state.triggeredEvents.has(e.year));
-    if (ev) {
+    if (ev && regimeChangedForCoup(ev.year) && FIXED_COUP_EVENT_YEARS.has(ev.year)) {
+        // 바뀐 역사에서는 조선 고정 정변을 강제하지 않는다. 대체 정변은 COUP_WINDOWS에서 조건·확률로만 발생한다.
+        state.triggeredEvents.add(ev.year);
+    } else if (ev) {
         state.triggeredEvents.add(ev.year);
         state.lastEventYear = state.year;
         const variant = altEventVariant(ev);
@@ -4786,7 +5073,7 @@ function renderPolitics() {
         ? `<div class="text-[11px] text-rose-300 mb-2">여성 관직 상한 ${officeAcc.maxRank}단계 (${officeAcc.stage}) · ${femaleBonusText()}</div>` : '';
     const statusLine = (state.royal && (state.royal.isRoyal || state.royal.formerRoyal)
         ? `👑 ${dynastyCountryName(state.year)} · ${state.royal.foundedYear}년 ${state.royal.dynastyName} 개창 · ${state.royal.formerRoyal ? '전 왕가 (공화국)' : '왕위 계승 중'}`
-        : `${state.rulingDynasty ? `👑 ${dynastyCountryName(state.year)} · ${state.rulingDynasty.founderName} 개창 · 가문은 공신 · ` : ''}${state.royalBranch ? `🏯 ${state.royalBranch.country} ${state.royalBranch.throne ? '왕좌 계승 중' : branchTitle() + ' 편입'} (${state.royalBranch.year}년) · ` : ''}정권 반대 누적 ${state.opposition || 0}${(state.opposition || 0) >= 6 ? ' — 탄압 위험이 커지고 있습니다' : (state.opposition || 0) >= 3 ? ' — 당국이 가문을 주시합니다' : ''}${state.year < (state.exileUntilYear || 0) ? ` · 유배 중(~${state.exileUntilYear}년)` : ''}${state.year < (state.hiddenUntilYear || 0) ? ` · 은거 중(~${state.hiddenUntilYear}년)` : ''}`);
+        : `${foundingMeritInfo() ? `🏅 개국공신 (${foundingMeritInfo().country || rulingCountryName()} · 정권 신뢰도 ${Math.round(state.regimeTrust == null ? 50 : state.regimeTrust)}) · ` : `정권 신뢰도 ${Math.round(state.regimeTrust == null ? 50 : state.regimeTrust)} · `}${state.rulingDynasty ? `👑 ${dynastyCountryName(state.year)} · ${state.rulingDynasty.founderName} 개창 · 가문은 공신 · ` : ''}${state.royalBranch ? `🏯 ${state.royalBranch.country} ${state.royalBranch.throne ? '왕좌 계승 중' : branchTitle() + ' 편입'} (${state.royalBranch.year}년) · ` : ''}정권 반대 누적 ${state.opposition || 0}${(state.opposition || 0) >= 6 ? ' — 탄압 위험이 커지고 있습니다' : (state.opposition || 0) >= 3 ? ' — 당국이 가문을 주시합니다' : ''}${state.year < (state.exileUntilYear || 0) ? ` · 유배 중(~${state.exileUntilYear}년)` : ''}${state.year < (state.hiddenUntilYear || 0) ? ` · 은거 중(~${state.hiddenUntilYear}년)` : ''}`);
     let html = `<div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700">
         <div class="text-xs font-bold text-amber-300 mb-1">현재 직급: ${curTitle} <span class="text-stone-400 font-normal">· 공적 ${state.merit || 0}/${MERIT_FOR_WAIVER}${(state.merit || 0) >= MERIT_FOR_WAIVER ? ' (재직 면제·요건 완화 적용 중)' : ' (이벤트 공훈으로 쌓이면 재직 면제·요건 완화)'}</span></div>
         ${nextRank ? `<div class="text-[11px] text-stone-400 mb-2">${state.rankIdx === 0 ? entryLine : (officeAcc.restricted && state.rankIdx >= officeAcc.maxRank ? `여성 관직 상한(${officeAcc.maxRank}단계)에 도달했습니다. 시대가 바뀌어 상한이 오르면 다시 천거·추천을 받을 수 있습니다.` : `다음 승급: ${nextTitle} — 요건을 채우면 천거·추천 팝업이 자동으로 뜹니다 (명성 ${state.fame}/${promoReq.reqFame} / 자본 ${Math.floor(state.wealth).toLocaleString()}/${promoReq.reqWealth.toLocaleString()} / 재직 ${nextRank.tenure}년${rankTenureLeft() > 0 ? ` (앞으로 ${rankTenureLeft()}년)` : ''} / 요구 ${STAT_LABEL[JOB_PROMO_STAT[state.jobId] || 'pol']} ${11 + state.rankIdx * 4} · 현재 ${state.stats[JOB_PROMO_STAT[state.jobId] || 'pol']})`)}</div>
