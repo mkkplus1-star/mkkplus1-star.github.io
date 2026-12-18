@@ -13,6 +13,7 @@
     <meta name="twitter:card" content="summary">
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-NTSP6HP2P4"></script>
     <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-NTSP6HP2P4');</script>
+    
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>충신이냐 역적이냐: 680년 가문 키우기</title>
     <script>
@@ -649,11 +650,39 @@ function foundingMeritInfo() {
     return null;
 }
 function isFoundingMerit() { return !!foundingMeritInfo(); }
+// 플레이어가 정변·혁명에 직접 개입해 결과가 갈린 해부터는 역사가 바뀐 것으로 본다.
+// 그 뒤의 고정 고유명 이벤트(청산리 대첩 등)는 같은 이름·같은 해로 강제하지 않는다.
+function historyDivergedYear() {
+    try { return (state && state.altHistory && state.altHistory.divergedYear) || 0; } catch(e) { return 0; }
+}
+function isHistoryDiverged(year) {
+    const d = historyDivergedYear();
+    const y = (typeof year === 'number') ? year : state.year;
+    return !!d && y > d;
+}
+function markHistoryDiverged() {
+    state.altHistory = state.altHistory || {};
+    if (!state.altHistory.divergedYear) state.altHistory.divergedYear = state.year;
+}
+// 주권을 지킨 대체역사 루트: 새 왕조·고려 존속·개화 성공·강점 회피.
+// 이 루트에서는 병합·식민·독립운동 전제의 이벤트가 그대로 일어나지 않는다.
+function isSovereignAltRoute(year) {
+    try {
+        const y = (typeof year === 'number') ? year : state.year;
+        const alt = (state && state.altHistory) || {};
+        return isDynastyRoute(y) || isGoryeoRoute(y) || !!((alt.gaehwa || alt.noColon) && y >= 1876);
+    } catch(e) { return false; }
+}
+// 실제 역사대로 병합된 상태인가: 1910년 국호가 대한제국에서 조선으로 바뀌고 조선총독부가 설치된다.
+function isColonized(year) {
+    const y = (typeof year === 'number') ? year : state.year;
+    return y >= 1910 && y < 1945 && !isSovereignAltRoute(y);
+}
 function regimeChangedForCoup(year) {
     try {
         const y = (typeof year === 'number') ? year : state.year;
         const alt = (state && state.altHistory) || {};
-        return isGoryeoRoute(y) || isDynastyRoute(y)
+        return isHistoryDiverged(y) || isGoryeoRoute(y) || isDynastyRoute(y)
             || !!(state && state.royalBranch && state.royalBranch.throne && y >= (state.royalBranch.year || 0))
             || !!((alt.gaehwa || alt.noColon) && y >= 1876)
             || !!((alt.unified || alt.warAvoided) && y >= 1945);
@@ -672,9 +701,22 @@ function coupCountryBase(year) {
 }
 // 정권·왕조가 바뀐 세계에서는 조선 고유명 정변(중종반정 등)과 조선 왕 이름이 그대로 나오면 안 된다.
 // 같은 시기에 정변이 일어날 수는 있지만, 그 국가 기준의 다른 정변으로 표시한다.
-function coupProperNameText(text, base) {
+function coupProperNameText(text, base, keepIndependence) {
     if (typeof text !== 'string' || !base) return text;
     const pairs = [
+        ['청산리 대첩 소식', '만주 독립군 대첩 소식'], ['청산리 대첩', '만주 독립군 대첩'], ['청산리', '만주 북방'],
+        ['경술국치 (한일병합)', '병합 조약 체결 (국호 변경)'], ['경술국치', '병합 조약'],
+        ['한일병합', '병합 조약'], ['한일합방', '병합 조약'], ['을사늑약', '외교권 박탈 조약'],
+        ['3·1 만세 운동', '전국 만세 운동'], ['대한독립만세', '독립 만세'],
+        ['만주사변', '일본의 만주 침공'], ['헤이그 특사', '국제회의 특사'],
+        ['운요호 사건', '일본 군함 침범 사건'], ['운요호', '일본 군함'],
+        ['임오군란', '군란과 외세 개입'], ['청일전쟁', '청·일본 전쟁'], ['러일전쟁', '러시아·일본 전쟁'],
+        ['임진왜란 발발', '왜군의 ' + base + ' 침공'], ['훈민정음', '새 문자'], ['세종대왕', '임금'],
+        ['수원 화성', '새 성곽'], ['병인양요', '서양 함대 침공'], ['강화도 조약', '개항 조약'],
+        ['신유박해', '서학 박해'], ['병오박해', '서학 박해'], ['예송논쟁', '예제 논쟁'], ['사도세자', '세자'],
+        ['탕평책', '통합 정책'], ['균역법', '군역 개혁법'], ['신해통공', '상업 자유화'],
+        ['서원 철폐', '학당 개혁'], ['단발령', '복식 개혁령'], ['과전법', '토지 개혁법'],
+        ['6·25 전쟁', '한반도 전쟁'], ['서울 올림픽', '수도 올림픽'], ['독도', '동해 섬'],
         ['중종반정', base + ' 폭군 폐위 반정'], ['인조반정', base + ' 궁정 반정'],
         ['계유정난과', base + ' 궁정 쿠데타와'], ['계유정난', base + ' 궁정 쿠데타'], ['갑신정변', base + ' 개화 정변'],
         ['제2차 왕자의 난', base + ' 왕위 계승 분쟁'], ['제1차 왕자의 난', base + ' 왕위 계승 분쟁'],
@@ -708,7 +750,11 @@ function coupProperNameText(text, base) {
         ['항일', '주권수호'], ['친일', '외세협력'], ['광복', '주권 회복'], ['분단', '분열 위기']
     ];
     let out = text;
-    pairs.forEach(([a,b]) => { out = out.split(a).join(b); });
+    pairs.forEach(([a,b]) => {
+        // 병합된 세계에서는 독립군·독립운동이 실제로 존재하므로 주권수호로 바꾸지 않는다.
+        if (keepIndependence && ['독립운동','독립군','임시정부','항일','친일','광복'].includes(a)) return;
+        out = out.split(a).join(b);
+    });
     return out;
 }
 function dynastyText(text, year) {
@@ -832,7 +878,7 @@ function goryeoText(text, year) {
     ];
     pairs.forEach(([a,b]) => { out = out.split(a).join(b); });
     }
-    if (!isGoryeoRoute(y) && !isDynastyRoute(y) && regimeChangedForCoup(y)) out = coupProperNameText(out, coupCountryBase(y));
+    if (!isGoryeoRoute(y) && !isDynastyRoute(y) && regimeChangedForCoup(y)) out = coupProperNameText(out, coupCountryBase(y), isColonized(y));
     return dynastyText(out, y);
 }
 function goryeoCelebExcluded(name) {
@@ -1005,6 +1051,14 @@ function getFactionsForEra(year) {
             { id:'indep', name:'고려 연방 수호파', desc:'안전도 회복 · 지구 보존' },
             { id:'global', name:'화성 독립 · 개척파', desc:'우주·미래 투자 보너스' } ];
     }
+    if ((altFlag('gaehwa') || altFlag('noColon')) && year >= 1876 && year < 1945) {
+        return [
+            { id: 'sarim', name: '개화 · 계몽파', desc: '명성 획득 +25%' },
+            { id: 'hungu', name: '황실 · 기득권파', desc: '월 수익 +20%' },
+            { id: 'indep', name: '주권수호 · 의병파', desc: '안전도 회복 · 주권수호 성향' },
+            { id: 'global', name: '외교 · 중립파', desc: '외교·무역 보너스' }
+        ];
+    }
     if (year < 1876) {
         return [
             { id: 'sarim', name: '신진사대부 · 사림파', desc: '명성 획득 +25%' },
@@ -1070,13 +1124,13 @@ const EVENTS = [
     ]},
     { year: 1905, title: '을사늑약 체결', desc: '대한제국의 외교권이 박탈되었습니다. 가문의 운명을 결정지을 순간입니다.', choices: [
         { text: '독립운동 자금을 몰래 댄다', eff: { wealth: -150, fame: 80, safety: -15, antiJapan: 3, relic: '김구의 친필 서신' } },
-        { text: '총독부에 협력해 작위를 얻는다', eff: { wealth: 500, fame: -60, safety: 15, proJapan: 3 } }
+        { text: '통감부에 협력해 작위를 얻는다', eff: { wealth: 500, fame: -60, safety: 15, proJapan: 3 } }
     ]},
     { year: 1919, title: '3·1 만세 운동', desc: '전국에서 대한독립만세가 울려 퍼집니다.', choices: [
         { text: '만세 시위를 주도한다', eff: { fame: 100, safety: -25, antiJapan: 3 } },
         { text: '가족의 안전을 위해 숨는다', eff: { safety: 15, fame: -10 } }
     ]},
-    { year: 1945, title: '광복과 분단', desc: '일제가 패망했으나 한반도는 미소 양국에 의해 분단되었습니다.', choices: [
+    { year: 1945, title: '광복과 분단', desc: '일제가 패망하고 조선총독부가 해체됐으나, 한반도는 미소 양국에 의해 분단되었습니다.', choices: [
         { text: '미군정과 협력해 사업을 키운다', eff: { wealth: 400, proUS: 3 } },
         { text: '민족 통일 운동에 참여한다', eff: { fame: 80, safety: -10, antiJapan: 1 } }
     ]},
@@ -1158,7 +1212,7 @@ const EVENTS = [
         { text: '소작료를 낮추고 농민을 달랜다', eff: { wealth: -120, fame: 60, safety: 10 } },
         { text: '관군을 도와 봉기를 진압한다', eff: { wealth: 180, fame: -35, safety: -10 } }
     ]},
-    { year: 1910, title: '경술국치 (한일병합)', desc: '대한제국이 일본에 병합되는 국치의 날이 다가옵니다. 가문의 선택이 후손의 운명을 가릅니다.', choices: [
+    { year: 1910, title: '경술국치 (한일병합)', desc: '대한제국이 일본에 병합됩니다. 국호는 대한제국에서 조선으로 바뀌고, 조선총독부가 이 땅을 다스리기 시작합니다. 가문의 선택이 후손의 운명을 가릅니다.', choices: [
         { text: '망명해 독립운동에 투신한다', eff: { wealth: -200, fame: 90, safety: -20, antiJapan: 3 } },
         { text: '새 질서에 순응해 재산을 지킨다', eff: { wealth: 350, fame: -50, proJapan: 2 } }
     ]},
@@ -2096,6 +2150,8 @@ function triggerCrisisEvent() {
         && (!e.job || e.job === state.jobId)
         && (!e.faction || e.faction === state.faction)
         && !(e.notAlt && e.notAlt.some(k => altFlag(k)))
+        && !(e.id === 'colonial-extract' && !isColonized(state.year))
+        && !(e.id === 'war-mobilize' && isSovereignAltRoute(state.year))
         && state.year - ((state.crisisSeen || {})[e.id] || -999) >= 50);
     pool.sort((a, b) => ((state.crisisSeen || {})[a.id] || -999) - ((state.crisisSeen || {})[b.id] || -999));
     const freshPool = pool.slice(0, Math.max(4, Math.ceil(pool.length / 2)));
@@ -2171,7 +2227,7 @@ function altBranchChoice(year) {
         custom: () => {
             state.altAttempted = state.altAttempted || {}; state.altAttempted[year] = true;
             if (Math.random() < prob) {
-                state.altHistory = state.altHistory || {}; state.altHistory[b.flag] = true;
+                state.altHistory = state.altHistory || {}; state.altHistory[b.flag] = true; markHistoryDiverged();
                 const sum = applyEffect(b.successEff);
                 addLog(`[대체역사] ${b.popupTitle}`, 'amber');
                 modalQueue.push(() => showModal('대체역사 분기', `${state.year}년`, b.popupTitle, b.popupDesc, [{ text:'바뀐 역사를 지켜본다', eff:{} }], null));
@@ -2344,6 +2400,28 @@ function altEventVariant(ev) {
     if (y === 1636 && altFlag('imjinEarly')) return { title:'청과의 국경 긴장', desc:'왜란을 조기에 끝낸 조선은 국력이 온전합니다. 청이 국경에서 압박하지만, 방비는 기록보다 훨씬 단단합니다.', choices:[
         { text:'국경 방비를 더 강화한다', eff:{ wealth:-100, fame:50, safety:10 } },
         { text:'외교로 긴장을 푼다', eff:{ pol:3, fame:35 } } ] };
+    if (isDynastyRoute(y)) {
+        const base = dynastyBaseName(), empire = base + '제국';
+        if (y === 1905) return { title:empire + '의 자주 외교 위기', desc:'일본이 ' + empire + '의 외교권을 박탈하려 압박합니다. 가문의 운명을 결정지을 순간입니다.', choices:[
+            { text:'주권수호 자금을 몰래 댄다', eff:{ wealth:-150, fame:80, safety:-15, antiJapan:3 } },
+            { text:'일본 당국에 협력해 작위를 얻는다', eff:{ wealth:500, fame:-60, safety:15, proJapan:3 } } ] };
+        if (y === 1910) return { title:empire + ' 헌법 공포', desc:'주권을 지킨 ' + empire + '이 헌법을 공포하고 입헌군주제의 길을 엽니다. 병합은 일어나지 않았고 국호도 그대로입니다. 가문은 새 시대의 주역이 될 수 있습니다.', choices:[
+            { text:'의회 진출과 개혁을 주도한다', eff:{ fame:100, pol:4 } },
+            { text:'산업 재벌로 성장한다', eff:{ wealth:500 } } ] };
+        if (y === 1919) return { title:empire + ' 의회 개원', desc:empire + '의 의회가 개원하고 정당 정치가 시작됐습니다. 가문은 어느 노선을 택하겠습니까?', choices:[
+            { text:'개혁 정당을 후원한다', eff:{ wealth:-150, fame:90 } },
+            { text:'보수·산업 노선을 택한다', eff:{ wealth:300, fame:30 } } ] };
+        if (y === 1936) return { title:empire + ' 선수의 올림픽 우승', desc:empire + ' 선수가 베를린 올림픽 마라톤에서 우승했습니다. 제국의 국기가 시상대에 오르고 온 나라가 환호합니다.', choices:[
+            { text:'개선 행진과 체육 진흥을 후원한다', eff:{ wealth:-100, fame:80 } },
+            { text:'스포츠 사업에 투자한다', eff:{ wealth:220, fame:30 } } ] };
+        if (y === 1945) return { title:'전후 질서와 ' + empire + '의 위상', desc:'세계대전이 끝나고, 주권을 지켜온 ' + empire + '은 입헌군주제로 전환하며 전후 질서의 한 축으로 자리 잡으려 합니다.', choices:[
+            { text:'국제 기구 창설에 참여한다', eff:{ fame:110, pol:3 } },
+            { text:'전후 복구 사업에 투자한다', eff:{ wealth:-200, delayed:{ years:8, text:'전후 복구 투자가 큰 수익을 냈습니다.', eff:{ wealth:900 } } } } ] };
+        if (y === 1950) return { title:'냉전의 그림자', desc:'세계가 냉전으로 갈라지는 가운데, 주권을 지킨 ' + base + '에도 열강의 압박이 밀려옵니다. 전쟁은 없지만 긴장은 고조됩니다.', choices:[
+            { text:'자주 국방과 외교에 자금을 댄다', eff:{ wealth:-250, fame:90, safety:10 } },
+            { text:'군수·재건 사업으로 이득을 챙긴다', eff:{ wealth:550, fame:-25 } },
+            { text:'돈이 없어 긴장 속에 가업만 지킨다', eff:{ safety:-8, fame:-5 } } ] };
+    }
     if (y === 1905 && altFlag('gaehwa')) return { title:'대한제국의 자주 외교', desc:'개화에 성공한 대한제국은 열강 사이에서 자주 외교를 펼치고 있습니다. 가문의 역할이 중요합니다.', choices:[
         { text:'외교 자금과 인재를 지원한다', eff:{ wealth:-200, fame:90, pol:3 } },
         { text:'산업 투자에 집중한다', eff:{ wealth:350 } } ] };
@@ -3090,7 +3168,9 @@ function loseThroneToCoup() {
     if (wasRoyal || wasBranchThrone) state.rankIdx = Math.min(state.rankIdx, 9);
     return wasRoyal || wasBranchThrone;
 }
-function resolveCoup(side, title) {
+function resolveCoup(side, title, alternative) {
+    // 정변에 직접 개입해 결과가 갈리면 그 뒤 역사는 기록과 달라진다.
+    if (side !== 'watch' || alternative) markHistoryDiverged();
     const country = rulingCountryName();
     const foundingBefore = foundingMeritInfo();
     const founding = !!foundingBefore;
@@ -3168,9 +3248,9 @@ function triggerCoupEvent(title, desc, alternative) {
     const trust = Math.round(state.regimeTrust == null ? 50 : state.regimeTrust);
     modalQueue.push(() => showModal(alternative ? '대체 정변 발생' : '혁명·정변 발생', `${state.year}년`, title,
         `${desc}${status}\n현재 정권 신뢰도 ${trust} · 가문 역량 ${familyPower().toFixed(1)} · 직급 ${state.rankIdx}단계`, [
-        { text:`반정에 가담한다 (성공률 ${joinP}% · 성공 시 새 정권 공신, 실패 시 가주 처단${founding ? '·가족 연좌' : ''})`, custom: () => resolveCoup('join', title) },
-        { text:`기존 왕조를 수호한다 (성공률 ${defendP}% · 성공 시 충신 보상, 실패 시 몰락·유배)`, custom: () => resolveCoup('defend', title) },
-        { text:'관망하며 가문을 지킨다 (양쪽 신뢰 하락)', custom: () => resolveCoup('watch', title) }
+        { text:`반정에 가담한다 (성공률 ${joinP}% · 성공 시 새 정권 공신, 실패 시 가주 처단${founding ? '·가족 연좌' : ''})`, custom: () => resolveCoup('join', title, alternative) },
+        { text:`기존 왕조를 수호한다 (성공률 ${defendP}% · 성공 시 충신 보상, 실패 시 몰락·유배)`, custom: () => resolveCoup('defend', title, alternative) },
+        { text:'관망하며 가문을 지킨다 (양쪽 신뢰 하락)', custom: () => resolveCoup('watch', title, alternative) }
     ], null));
     state.majorNoticeYear = state.year;
     state.lastEventYear = state.year;
@@ -3478,11 +3558,12 @@ function getEra(y) {
         return '고려 연방 · 우주시대';
     }
     if (altFlag('unified') && y >= 1945 && y < 2026) return '통일 한반도';
-    if ((altFlag('gaehwa') || altFlag('noColon')) && y >= 1897 && y < 1945) return '대한제국 (자주)';
+    if ((altFlag('gaehwa') || altFlag('noColon')) && y >= 1897 && y < 1948) return '대한제국 (자주)';
     if (y < 1392) return '고려 말기';
     if (y < 1897) return '조선 시대';
     if (y < 1910) return '대한제국';
-    if (y < 1945) return '일제강점기';
+    if (y < 1945) return '일제강점기 · 조선총독부';
+    if (y < 1948) return '광복·미군정기';
     if (y < 2026) return '대한민국';
     return '근미래·우주시대';
 }
@@ -3502,7 +3583,12 @@ function getJobNameForEra(jobId, year) {
         if (g) return dynastyText(year < 1876 ? g[1] : year < 1945 ? g[2] : year < 2040 ? g[3] : g[4], year);
     }
     const arr = JOB_EVOLUTION[jobId] || JOB_EVOLUTION.merchant;
-    const jobName = year < 1392 ? arr[0] : year < 1876 ? arr[1] : year < 1945 ? arr[2] : year < 2040 ? arr[3] : arr[4];
+    let jobName = year < 1392 ? arr[0] : year < 1876 ? arr[1] : year < 1945 ? arr[2] : year < 2040 ? arr[3] : arr[4];
+    // 병합 뒤에는 대한제국 관리가 아니라 조선총독부 관리다. 주권 루트는 대한제국 관리 유지.
+    if (jobId === 'official' && year >= 1876 && year < 1945)
+        jobName = isColonized(year) ? '조선총독부 관리' : year < 1897 ? '조선 개화기 관리' : '대한제국 관리';
+    if (jobId === 'peddler' && year >= 1876 && year < 1945 && isSovereignAltRoute(year))
+        jobName = '주권수호 연락책';
     return dynastyText(jobName, year);
 }
 
@@ -3925,12 +4011,18 @@ function rulingHouseSurname() {
     if (isGoryeoRoute() || state.year < 1392) return '왕';
     return '이';
 }
-function rulingCountryName() {
-    if (isDynastyRoute()) return dynastyCountryName(state.year);
-    if (isGoryeoRoute()) return goryeoCountryName(state.year);
-    if (state.year < 1392) return '고려';
-    if (state.year < 1897) return '조선';
-    if (state.year < 1948) return '대한제국';
+function rulingCountryName(year) {
+    const y = (typeof year === 'number') ? year : state.year;
+    if (isDynastyRoute(y)) return dynastyCountryName(y);
+    if (isGoryeoRoute(y)) return goryeoCountryName(y);
+    if (altFlag('unified') && y >= 1945 && y < 2040) return '통일 한반도';
+    if (y < 1392) return '고려';
+    if (y < 1897) return '조선';
+    if (y < 1910) return '대한제국';
+    // 1910년 병합: 국호는 대한제국에서 조선으로 바뀌고 조선총독부가 다스린다.
+    // 개화 성공·강점 회피 루트는 주권을 지켜 대한제국 국호를 유지한다.
+    if (y < 1945) return isColonized(y) ? '조선' : '대한제국';
+    if (y < 1948) return (altFlag('gaehwa') || altFlag('noColon')) ? '대한제국' : '한반도';
     return '대한민국';
 }
 function sameSurnameAsRulingHouse() { return familySurname() === rulingHouseSurname(); }
@@ -3953,6 +4045,7 @@ function dynastyEvolutionText(country) {
     return `지구연방의 ${country} 자치왕국으로 시작합니다.`;
 }
 function foundDynasty(country, origin) {
+    markHistoryDiverged();
     const previousCountry = rulingCountryName();
     state.royal = { isRoyal:true, formerRoyal:false, dynastyName:country + ' 왕조', countryName:country,
         foundedYear:state.year, generations:1, origin:origin || 'revolution', previousCountry,
@@ -3976,6 +4069,7 @@ ${dynastyEvolutionText(country)}
 }
 // 같은 성씨: 새 국호 없이 기존 왕조 유지. throne이면 방계로서 왕좌까지 잇는다.
 function joinRoyalBranch(origin, throne) {
+    markHistoryDiverged();
     const country = rulingCountryName(), surname = familySurname();
     const prevGen = (state.royalBranch && state.royalBranch.generations) || 1;
     state.royalBranch = { surname, rulingSurname:rulingHouseSurname(), country, year:state.year,
@@ -4006,6 +4100,7 @@ function makeOtherKing() {
     return { surname, name, country };
 }
 function applyOtherKing(other) {
+    markHistoryDiverged();
     const previousCountry = rulingCountryName();
     state.rulingDynasty = { surname:other.surname, founderName:other.name, countryName:other.country,
         dynastyName:other.country + ' 왕조', foundedYear:state.year, generations:1,
@@ -4019,6 +4114,7 @@ function applyOtherKing(other) {
     return `${other.name}이(가) 왕이 되어 국호를 「${other.country}」${roParticle(other.country)} 정했습니다. 국가는 바뀌었지만 가문은 왕가가 아닌 개창 공신입니다. 명성 +150 · 공적 +8.`;
 }
 function applyMaintainedDynasty(origin) {
+    markHistoryDiverged();
     if (sameSurnameAsRulingHouse()) return joinRoyalBranch(origin, false);
     const country = rulingCountryName();
     state.opposition = 0; state.fame += 100; addMerit(8, true);
@@ -4163,6 +4259,8 @@ function resolveRevolution(rev, lead) {
     state.revolutionAttempts[rev.id] = state.year; state.lastRevolutionYear = state.year;
     const prob = revolutionChance(rev, lead);
     if (Math.random() < prob) {
+        markHistoryDiverged(); // 혁명 성공으로 정권이 바뀌면 그 뒤 고정 이벤트는 기록대로 반복되지 않는다
+        if (rev.id === 'independence') { state.altHistory = state.altHistory || {}; state.altHistory.noColon = true; }
         state.revolutionSuccess = (state.revolutionSuccess || 0) + 1;
         state.opposition = 2;
         const fameGain = lead ? 220 : 130;
@@ -4356,16 +4454,37 @@ function checkForeignPolicyEvents() {
     state.lastEventYear = state.year;
     if (pick.kind === 'foreign') {
         seen['fx-' + e.id] = state.year;
-        const reqRank = e.minRank || 0;
+        // 주권을 지킨 루트에서는 식민 전제 외교 이벤트를 그 국가 기준 변형으로 바꾼다.
+        // (청산리 대첩·헤이그 특사·만주 독립운동은 병합된 역사에서만 그대로 일어난다)
+        let ev = e;
+        if (isSovereignAltRoute(state.year)) {
+            const country = rulingCountryName();
+            if (e.id === 'cheongsanri-1920') ev = { ...e, title:'북방 국경 분쟁과 만주 정세',
+                desc:'만주 국경에서 ' + country + '군과 일본군이 충돌했다는 소식이 전해졌습니다. 국경 수비와 외교 대응이 절실합니다.',
+                choices:[ { text:'국경 수비군에 군자금을 보낸다', eff:e.choices[0].eff },
+                          { text:'국내에서 외교 항의와 모금을 돕는다', eff:e.choices[1].eff },
+                          { text:'확전을 두려워해 관망한다', eff:e.choices[2].eff } ] };
+            else if (e.id === 'hague-1907') ev = { ...e, title:'국제 평화회의와 외교전',
+                desc:country + '의 주권과 입장을 알리려 국제회의에 특사가 파견됐습니다. 국제 여론을 움직일 자금이 필요합니다.',
+                choices:[ { text:'외교 사절 활동 자금을 댄다', eff:e.choices[0].eff },
+                          { text:'국내 여론전을 후원한다', eff:e.choices[1].eff },
+                          { text:'일본의 눈치를 보며 침묵한다', eff:e.choices[2].eff } ] };
+            else if (e.id === 'manchuria-1931') ev = { ...e, title:'일본의 만주 침공과 국경 위기',
+                desc:'일본이 만주를 침공했습니다. 대륙 진출 사업과 국경 방비 모두 격동의 시기를 맞습니다.',
+                choices:[ { text:'만주 교민 보호와 국경 방비를 후원한다', eff:e.choices[0].eff },
+                          { text:'만주 개발 사업에 투자한다', eff:e.choices[1].eff },
+                          { text:'국내 가업을 지키며 사태를 관망한다', eff:e.choices[2].eff } ] };
+        }
+        const reqRank = ev.minRank || 0;
         const rankLocked = state.rankIdx < reqRank;
-        const lockCount = rankLocked ? Math.min(e.lockCount != null ? e.lockCount : e.choices.length - 1, e.choices.length) : 0;
-        const choices = e.choices.map((c, i) => ({ text: c.text, eff: scaleEff(c.eff || {}, state.year),
+        const lockCount = rankLocked ? Math.min(ev.lockCount != null ? ev.lockCount : ev.choices.length - 1, ev.choices.length) : 0;
+        const choices = ev.choices.map((c, i) => ({ text: c.text, eff: scaleEff(c.eff || {}, state.year),
             locked: i < lockCount ? `직급 ${reqRank}단계 이상 필요 · 현재 ${state.rankIdx}단계 (${getRankTitle(state.jobId, state.rankIdx)})` : null }));
         if (rankLocked && lockCount >= choices.length) choices.push({ text: '소문으로만 듣고 관망한다', eff: { safety: 6 } });
         const desc = rankLocked
-            ? e.desc + `\n\n⚠ 고위 외교 사안이라 직급 ${reqRank}단계 이상이어야 직접 나설 수 있습니다. 현재 가주는 ${state.rankIdx}단계 (${getRankTitle(state.jobId, state.rankIdx)})라 소문으로만 접하고, 민간에서 할 수 있는 일만 선택할 수 있습니다.`
-            : e.desc;
-        showModal('외교·무역·전쟁', `${state.year}년`, e.title, desc, choices, null);
+            ? ev.desc + `\n\n⚠ 고위 외교 사안이라 직급 ${reqRank}단계 이상이어야 직접 나설 수 있습니다. 현재 가주는 ${state.rankIdx}단계 (${getRankTitle(state.jobId, state.rankIdx)})라 소문으로만 접하고, 민간에서 할 수 있는 일만 선택할 수 있습니다.`
+            : ev.desc;
+        showModal('외교·무역·전쟁', `${state.year}년`, ev.title, desc, choices, null);
         return true;
     }
     seen['pol-' + e.id] = state.year;
@@ -4439,6 +4558,8 @@ function checkYearlyEvents() {
     const celebBase = c => state.year >= c.minYear && state.year <= c.maxYear && !isCelebDead(c)
         && !state.triggeredCelebs.has(c.name)
         && !((altFlag('gaehwa') || altFlag('noColon')) && ['김구','유관순','윤서하','안중근','윤동주'].includes(c.name))
+        && !(isSovereignAltRoute(state.year) && ['김구','유관순','윤서하','안중근','윤동주'].includes(c.name))
+        && !(isHistoryDiverged(state.year) && ['김구','유관순','안중근','윤동주'].includes(c.name))
         && !goryeoCelebExcluded(c.name);
     const eligible = CELEBRITIES.filter(c => celebBase(c) && state.rankIdx >= (c.minRank || 0))
         .sort((a, b) => a.maxYear - b.maxYear);
@@ -5251,7 +5372,7 @@ function renderPolitics() {
         ? `<div class="text-[11px] text-rose-300 mb-2">여성 관직 상한 ${officeAcc.maxRank}단계 (${officeAcc.stage}) · ${femaleBonusText()}</div>` : '';
     const statusLine = (state.royal && (state.royal.isRoyal || state.royal.formerRoyal)
         ? `👑 ${dynastyCountryName(state.year)} · ${state.royal.foundedYear}년 ${state.royal.dynastyName} 개창 · ${state.royal.formerRoyal ? '전 왕가 (공화국)' : '왕위 계승 중'}`
-        : `${foundingMeritInfo() ? `🏅 개국공신 (${foundingMeritInfo().country || rulingCountryName()} · 정권 신뢰도 ${Math.round(state.regimeTrust == null ? 50 : state.regimeTrust)}) · ` : `정권 신뢰도 ${Math.round(state.regimeTrust == null ? 50 : state.regimeTrust)} · `}${state.rulingDynasty ? `👑 ${dynastyCountryName(state.year)} · ${state.rulingDynasty.founderName} 개창 · 가문은 공신 · ` : ''}${state.royalBranch ? `🏯 ${state.royalBranch.country} ${state.royalBranch.throne ? '왕좌 계승 중' : branchTitle() + ' 편입'} (${state.royalBranch.year}년) · ` : ''}정권 반대 누적 ${state.opposition || 0}${(state.opposition || 0) >= 6 ? ' — 탄압 위험이 커지고 있습니다' : (state.opposition || 0) >= 3 ? ' — 당국이 가문을 주시합니다' : ''}${state.year < (state.exileUntilYear || 0) ? ` · 유배 중(~${state.exileUntilYear}년)` : ''}${state.year < (state.hiddenUntilYear || 0) ? ` · 은거 중(~${state.hiddenUntilYear}년)` : ''}`);
+        : `🏳 ${rulingCountryName()} · ${foundingMeritInfo() ? `🏅 개국공신 (${foundingMeritInfo().country || rulingCountryName()} · 정권 신뢰도 ${Math.round(state.regimeTrust == null ? 50 : state.regimeTrust)}) · ` : `정권 신뢰도 ${Math.round(state.regimeTrust == null ? 50 : state.regimeTrust)} · `}${state.rulingDynasty ? `👑 ${dynastyCountryName(state.year)} · ${state.rulingDynasty.founderName} 개창 · 가문은 공신 · ` : ''}${state.royalBranch ? `🏯 ${state.royalBranch.country} ${state.royalBranch.throne ? '왕좌 계승 중' : branchTitle() + ' 편입'} (${state.royalBranch.year}년) · ` : ''}정권 반대 누적 ${state.opposition || 0}${(state.opposition || 0) >= 6 ? ' — 탄압 위험이 커지고 있습니다' : (state.opposition || 0) >= 3 ? ' — 당국이 가문을 주시합니다' : ''}${state.year < (state.exileUntilYear || 0) ? ` · 유배 중(~${state.exileUntilYear}년)` : ''}${state.year < (state.hiddenUntilYear || 0) ? ` · 은거 중(~${state.hiddenUntilYear}년)` : ''}`);
     let html = `<div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700">
         <div class="text-xs font-bold text-amber-300 mb-1">현재 직급: ${curTitle} <span class="text-stone-400 font-normal">· 공적 ${state.merit || 0}/${MERIT_FOR_WAIVER}${(state.merit || 0) >= MERIT_FOR_WAIVER ? ' (재직 면제·요건 완화 적용 중)' : ' (이벤트 공훈으로 쌓이면 재직 면제·요건 완화)'}</span></div>
         ${nextRank ? `<div class="text-[11px] text-stone-400 mb-2">${state.rankIdx === 0 ? entryLine : (officeAcc.restricted && state.rankIdx >= officeAcc.maxRank ? `여성 관직 상한(${officeAcc.maxRank}단계)에 도달했습니다. 시대가 바뀌어 상한이 오르면 다시 천거·추천을 받을 수 있습니다.` : `다음 승급: ${nextTitle} — 요건을 채우면 천거·추천 팝업이 자동으로 뜹니다 (명성 ${state.fame}/${promoReq.reqFame} / 자본 ${Math.floor(state.wealth).toLocaleString()}/${promoReq.reqWealth.toLocaleString()} / 재직 ${nextRank.tenure}년${rankTenureLeft() > 0 ? ` (앞으로 ${rankTenureLeft()}년)` : ''} / 요구 ${STAT_LABEL[JOB_PROMO_STAT[state.jobId] || 'pol']} ${11 + state.rankIdx * 4} · 현재 ${state.stats[JOB_PROMO_STAT[state.jobId] || 'pol']})`)}</div>
