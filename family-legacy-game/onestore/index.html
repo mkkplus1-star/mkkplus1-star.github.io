@@ -1448,28 +1448,28 @@ const CELEBRITIES = [
           { text: '비리를 거부하고 경쟁자가 된다', eff: { fame: 60, pol: 3, rel: { name: '강태산', val: -30 } } }
       ]
     },
-    { name: '엘런 머스커', role: '화성 개척 기업가 (가상)', icon: '🚀', minYear: 2020, maxYear: 2060, minRank: 6,
+    { name: '엘런 머스커', role: '화성 개척 기업가 (가상)', icon: '🚀', minYear: 2020, maxYear: 2049, deathYear: 2061, minRank: 6,
       story: '엘런 머스커가 화성 이주 로켓 프로젝트의 공동 파트너로 당신의 가문을 지목했습니다.',
       choices: [
           { text: '거액을 투자해 화성 지분을 확보한다', eff: { wealth: -600, int: 5, flag: 'mars', rel: { name: '엘런 머스커', val: 30 } } },
           { text: '지구 환경 보호가 우선이라며 거절한다', eff: { fame: 100, rel: { name: '엘런 머스커', val: -20 } } }
       ]
     },
-    { name: '세인 알트먼', role: '글로벌 AI 설계자 (가상)', icon: '🧠', minYear: 2023, maxYear: 2050, minRank: 6,
+    { name: '세인 알트먼', role: '글로벌 AI 설계자 (가상)', icon: '🧠', minYear: 2023, maxYear: 2042, deathYear: 2051, minRank: 6,
       story: '세인 알트먼이 "범용 인공지능(AGI)의 안전장치를 함께 설계하지 않겠습니까?"라며 연락해 왔습니다.',
       choices: [
           { text: '기술 독점 대신 인류 공존을 택한다', eff: { fame: 120, int: 4, rel: { name: '세인 알트먼', val: 25 } } },
           { text: 'AI 상업화를 가속해 돈을 쓸어담는다', eff: { wealth: 1200, fame: -30, rel: { name: '세인 알트먼', val: -10 } } }
       ]
     },
-    { name: '닥터 리아', role: '미래 AI 설계자 (가상)', icon: '🤖', minYear: 2035, maxYear: 2068, minRank: 6,
+    { name: '닥터 리아', role: '미래 AI 설계자 (가상)', icon: '🤖', minYear: 2035, maxYear: 2060, deathYear: 2069, minRank: 6,
       story: '가상의 천재 과학자 닥터 리아가 "인간의 의식을 클라우드에 업로드하는 디지털 불멸 기술을 완성했습니다"라고 밝힙니다.',
       choices: [
           { text: '기술을 후원하고 가문의 영생을 준비한다', eff: { wealth: -1000, int: 6, flag: 'digital', rel: { name: '닥터 리아', val: 30 } } },
           { text: '윤리적 재앙이라며 연구를 막는다', eff: { fame: 150, safety: 10, rel: { name: '닥터 리아', val: -30 } } }
       ]
     },
-    { name: '사령관 마르코', role: '우주연합군 사령관 (외국인)', icon: '👨‍🚀', minYear: 2048, maxYear: 2070, minRank: 7,
+    { name: '사령관 마르코', role: '우주연합군 사령관 (외국인)', icon: '👨‍🚀', minYear: 2052, maxYear: 2070, deathYear: 2071, minRank: 7,
       story: '지구-화성 갈등 속에서 마르코 사령관이 당신에게 평화 중재자 역할을 맡아달라고 요청합니다.',
       choices: [
           { text: '우주 평화 협정을 중재한다', eff: { fame: 200, pol: 5, rel: { name: '사령관 마르코', val: 35 } } },
@@ -1491,7 +1491,7 @@ const CELEBRITIES = [
     { name: '한빛정밀화학 창업 가문', role: '화학 기업 창업자 일가', icon: '🏭', minYear: 1968, maxYear: 2005, minRank: 4,
       story: '한빛정밀화학을 세우려는 창업 가문이 서해 공장 부지와 설비 투자를 함께하자고 제안합니다. 훗날 큰 사고와 분쟁의 씨앗이 될 수도 있는 사업입니다.',
       choices: [ { text: '안전 설비에 돈을 아끼지 않는 조건으로 투자한다', eff: { wealth: -400, safety: 12, delayed: { years: 15, text: '한빛정밀화학 지분이 가문의 핵심 자산이 됐습니다.', eff: { wealth: 1100, fame: 40 } } } }, { text: '수익만 보고 무리하게 확장한다', eff: { wealth: 500, safety: -20, fame: -30 } } ] },
-    { name: '빈센트 황', role: '글로벌 테크 투자자', icon: '🕶️', minYear: 2024, maxYear: 2065, minRank: 5,
+    { name: '빈센트 황', role: '글로벌 테크 투자자', icon: '🕶️', minYear: 2024, maxYear: 2045, deathYear: 2066, minRank: 5,
       story: '은발에 검은 가죽 재킷을 입은 빈센트 황이 "당신 가문의 680년 데이터가 AI 모델의 완벽한 학습 자료입니다. 투자하시겠습니까?"라고 제안합니다.',
       choices: [ { text: '가문 기록을 지키는 조건으로 투자받는다', eff: { wealth: 700, int: 4, fame: 60, rel: { name: '빈센트 황', val: 30 } } }, { text: '가문의 역사는 팔지 않는다', eff: { fame: 90, rel: { name: '빈센트 황', val: -10 } } } ] },
     { name: '장만복', role: '개경 객주의 후손 (가상)', icon: '🧮', minYear: 1465, maxYear: 1525, minRank: 0,
@@ -1527,16 +1527,16 @@ const CELEBRITIES = [
     { name: '오태경', role: '해운 재벌 · 오문경의 후손 (가상)', icon: '🚢', minYear: 1970, maxYear: 2012, minRank: 0,
       story: '오문경의 후손 오태경이 "조상님들이 함께 열었던 항로를, 이제 컨테이너 선단으로 다시 엽시다"라며 동업을 제안합니다.',
       choices: [ { text: '해운 동업에 투자한다', eff: { wealth: -350, delayed: { years: 8, text: '해운 동업이 수출 호황을 타고 대성공했습니다.', eff: { wealth: 1200 } }, rel: { name: '오태경', val: 30 } } }, { text: '바다 사업은 접었다며 거절한다', eff: { safety: 8, rel: { name: '오태경', val: -12 } } } ] },
-    { name: '서민재', role: '기록학자 · 서윤재의 후손 (가상)', icon: '🗄️', minYear: 1988, maxYear: 2035, minRank: 0,
+    { name: '서민재', role: '기록학자 · 서윤재의 후손 (가상)', icon: '🗄️', minYear: 1988, maxYear: 2030, deathYear: 2036, minRank: 0,
       story: '서윤재 훈장의 후손 서민재가 "당신 가문의 600년 연대기를 디지털 아카이브로 만들면 세계가 주목할 겁니다"라고 제안합니다.',
       choices: [ { text: '가문 기록 디지털화를 후원한다', eff: { wealth: -150, fame: 90, int: 3, rel: { name: '서민재', val: 30 } } }, { text: '가문의 기록은 비공개라며 거절한다', eff: { safety: 8, rel: { name: '서민재', val: -10 } } } ] },
-    { name: '강도현', role: '재벌 2세 · 강태산의 아들 (가상)', icon: '💎', minYear: 2000, maxYear: 2052, minRank: 4,
+    { name: '강도현', role: '재벌 2세 · 강태산의 아들 (가상)', icon: '💎', minYear: 2000, maxYear: 2040, deathYear: 2053, minRank: 4,
       story: '강태산의 아들 강도현이 "아버지 세대의 방식은 끝났습니다. 우리 세대는 투명하게, 그러나 더 크게 갑시다"라며 제휴를 제안합니다.',
       choices: [ { text: '투명 경영을 조건으로 제휴한다', eff: { wealth: 600, fame: 50, rel: { name: '강도현', val: 28 } } }, { text: '아버지의 빚은 아들이 갚으라며 거절한다', eff: { fame: 60, rel: { name: '강도현', val: -25 } } } ] },
-    { name: '윤하린', role: '인권 변호사 · 윤서하의 후손 (가상)', icon: '⚖️', minYear: 2015, maxYear: 2062, minRank: 0,
+    { name: '윤하린', role: '인권 변호사 · 윤서하의 후손 (가상)', icon: '⚖️', minYear: 2015, maxYear: 2050, deathYear: 2063, minRank: 0,
       story: '윤서하의 후손 윤하린이 "조상님이 목숨 걸고 지킨 가치가 지금도 필요합니다. 공익 소송을 후원해 주시겠습니까?"라고 청합니다.',
       choices: [ { text: '공익 활동을 후원한다', eff: { wealth: -200, fame: 110, pol: 3, rel: { name: '윤하린', val: 32 } } }, { text: '정치적 부담을 이유로 거절한다', eff: { safety: 10, fame: -20, rel: { name: '윤하린', val: -20 } } } ] },
-    { name: '한지우', role: '화학공학자 · 한서우의 후손 (가상)', icon: '🧪', minYear: 2022, maxYear: 2070, minRank: 0,
+    { name: '한지우', role: '화학공학자 · 한서우의 후손 (가상)', icon: '🧪', minYear: 2022, maxYear: 2055, deathYear: 2071, minRank: 0,
       story: '한서우의 후손 한지우가 "조상님의 공방에서 시작된 연구가 이제 탄소 포집 기술이 됐습니다. 함께 상용화하시겠습니까?"라고 제안합니다.',
       choices: [ { text: '친환경 기술 상용화에 투자한다', eff: { wealth: -400, int: 4, delayed: { years: 7, text: '탄소 포집 기술이 세계 시장의 주목을 받았습니다.', eff: { wealth: 1500, fame: 80 } }, rel: { name: '한지우', val: 32 } } }, { text: '검증되지 않은 기술이라며 거절한다', eff: { safety: 8, rel: { name: '한지우', val: -12 } } } ] },
     { name: '신숙주', role: '조선 문신·학자', icon: '📜', minYear: 1444, maxYear: 1470, deathYear: 1475, minRank: 6,
@@ -1593,31 +1593,31 @@ const CELEBRITIES = [
     { name: '정주영', role: '건설·자동차 재벌', icon: '🏗️', minYear: 1965, maxYear: 2001, minRank: 6,
       story: '정주영이 "해보기나 했어?"라며 해외 건설 수주와 자동차 공장에 함께 뛰어들자고 제안합니다.',
       choices: [ { text: '과감히 동업에 뛰어든다', eff: { wealth: -450, delayed: { years: 8, text: '해외 건설과 자동차 사업이 대성공했습니다.', eff: { wealth: 1500 } }, rel: { name: '정주영', val: 30 } } }, { text: '무리한 확장이라며 거절한다', eff: { safety: 10, wealth: 100, rel: { name: '정주영', val: -15 } } } ] },
-    { name: '김남현', role: '글로벌 아이돌 리더 (가상)', icon: '🎤', minYear: 2018, maxYear: 2055, minRank: 0,
+    { name: '김남현', role: '글로벌 아이돌 리더 (가상)', icon: '🎤', minYear: 2018, maxYear: 2035, deathYear: 2056, minRank: 0,
       story: '김남현이 유엔 연설과 월드투어로 세계를 사로잡으며, 가문의 문화재단과 청년 캠페인 협력을 제안합니다.',
       choices: [ { text: '문화·청년 캠페인에 후원한다', eff: { wealth: -250, fame: 130, cha: 4, rel: { name: '김남현', val: 30 } } }, { text: '연예 사업은 가문과 안 맞는다며 거절한다', eff: { safety: 5, rel: { name: '김남현', val: -10 } } } ] },
-    { name: '방시현', role: '엔터테인먼트 프로듀서 (가상)', icon: '🎧', minYear: 2005, maxYear: 2050, minRank: 4,
+    { name: '방시현', role: '엔터테인먼트 프로듀서 (가상)', icon: '🎧', minYear: 2005, maxYear: 2035, deathYear: 2051, minRank: 4,
       story: '방시현이 "음악으로 세상을 잇는 플랫폼을 만들겠습니다"라며 가문의 투자를 청합니다.',
       choices: [ { text: '엔터 플랫폼에 투자한다', eff: { wealth: -350, delayed: { years: 6, text: '엔터 플랫폼 투자가 글로벌 흥행으로 큰 수익을 냈습니다.', eff: { wealth: 1100, fame: 60 } }, rel: { name: '방시현', val: 28 } } }, { text: '거품이라며 거절한다', eff: { wealth: 80, rel: { name: '방시현', val: -12 } } } ] },
-    { name: '황동현', role: '글로벌 드라마 감독 (가상)', icon: '🎬', minYear: 2021, maxYear: 2055, minRank: 0,
+    { name: '황동현', role: '글로벌 드라마 감독 (가상)', icon: '🎬', minYear: 2021, maxYear: 2040, deathYear: 2056, minRank: 0,
       story: '황동현이 빚과 게임이라는 파격적인 소재의 대본을 들고 와 "이 이야기가 세계를 흔들 겁니다"라며 제작 투자를 청합니다.',
       choices: [ { text: '제작에 투자한다', eff: { wealth: -300, delayed: { years: 4, text: '투자한 드라마가 세계적 흥행을 기록했습니다.', eff: { wealth: 1200, fame: 90 } }, rel: { name: '황동현', val: 30 } } }, { text: '소재가 자극적이라며 거절한다', eff: { fame: 20, rel: { name: '황동현', val: -12 } } } ] },
-    { name: '손흥빈', role: '축구 스타 (가상)', icon: '⚽', minYear: 2015, maxYear: 2045, minRank: 0,
+    { name: '손흥빈', role: '축구 스타 (가상)', icon: '⚽', minYear: 2015, maxYear: 2032, deathYear: 2046, minRank: 0,
       story: '손흥빈이 유럽 무대를 누비며 국민적 사랑을 받고 있습니다. 가문의 유소년 축구 재단 후원을 제안합니다.',
       choices: [ { text: '유소년 재단을 후원한다', eff: { wealth: -200, fame: 120, war: 3, cha: 3, rel: { name: '손흥빈', val: 30 } } }, { text: '스포츠 후원은 실익이 없다며 거절한다', eff: { wealth: 60, rel: { name: '손흥빈', val: -10 } } } ] },
-    { name: '김연후', role: '피겨 여왕 (가상)', icon: '⛸️', minYear: 2014, maxYear: 2040, minRank: 0,
+    { name: '김연후', role: '피겨 여왕 (가상)', icon: '⛸️', minYear: 2014, maxYear: 2030, deathYear: 2041, minRank: 0,
       story: '김연후가 얼음 위에서 완벽한 연기를 펼친 뒤, 후배 선수들을 위한 훈련 시설 후원을 청합니다.',
       choices: [ { text: '훈련 시설을 후원한다', eff: { wealth: -180, fame: 110, cha: 4, rel: { name: '김연후', val: 30 } } }, { text: '일회성 인기에 불과하다며 거절한다', eff: { wealth: 50, fame: -10, rel: { name: '김연후', val: -12 } } } ] },
-    { name: '백종현', role: '요리 사업가 (가상)', icon: '🍳', minYear: 2015, maxYear: 2055, minRank: 0,
+    { name: '백종현', role: '요리 사업가 (가상)', icon: '🍳', minYear: 2015, maxYear: 2040, deathYear: 2056, minRank: 0,
       story: '백종현이 골목 식당들을 살리는 방송과 프랜차이즈로 승승장구하고 있습니다. 가문과 식품 사업을 제안합니다.',
       choices: [ { text: '식품·외식 사업에 동업한다', eff: { wealth: -300, delayed: { years: 5, text: '외식 동업이 전국적 브랜드로 성장했습니다.', eff: { wealth: 950, fame: 60 } }, rel: { name: '백종현', val: 30 } } }, { text: '음식 사업은 변동이 크다며 거절한다', eff: { safety: 8, rel: { name: '백종현', val: -10 } } } ] },
-    { name: '봉준후', role: '영화감독 (가상)', icon: '🎥', minYear: 2019, maxYear: 2050, minRank: 0,
+    { name: '봉준후', role: '영화감독 (가상)', icon: '🎥', minYear: 2019, maxYear: 2040, deathYear: 2051, minRank: 0,
       story: '봉준후가 계급 풍자를 담은 영화 기획안을 들고 와 "이 영화로 세계 영화제를 흔들겠습니다"라며 투자를 청합니다.',
       choices: [ { text: '영화 제작을 후원한다', eff: { wealth: -280, delayed: { years: 5, text: '후원한 영화가 세계 영화제에서 큰 상을 받았습니다.', eff: { wealth: 900, fame: 120 } }, rel: { name: '봉준후', val: 30 } } }, { text: '상업성이 없다며 거절한다', eff: { wealth: 60, rel: { name: '봉준후', val: -12 } } } ] },
-    { name: '클로이 스위프턴', role: '글로벌 팝스타 (가상)', icon: '🎸', minYear: 2021, maxYear: 2065, minRank: 0,
+    { name: '클로이 스위프턴', role: '글로벌 팝스타 (가상)', icon: '🎸', minYear: 2021, maxYear: 2045, deathYear: 2066, minRank: 0,
       story: '클로이 스위프턴이 월드투어와 음반 재녹음으로 음악 산업의 판도를 바꾸고 있습니다. 가문의 공연장 사업 협력을 제안합니다.',
       choices: [ { text: '공연·음원 사업에 협력한다', eff: { wealth: -400, delayed: { years: 5, text: '글로벌 공연 사업이 막대한 수익을 냈습니다.', eff: { wealth: 1300, fame: 80 } }, rel: { name: '클로이 스위프턴', val: 28 } } }, { text: '해외 연예 사업은 어렵다며 거절한다', eff: { safety: 8, rel: { name: '클로이 스위프턴', val: -10 } } } ] },
-    { name: '그레타 린드', role: '기후 활동가 (가상)', icon: '🌍', minYear: 2020, maxYear: 2070, minRank: 0,
+    { name: '그레타 린드', role: '기후 활동가 (가상)', icon: '🌍', minYear: 2020, maxYear: 2055, deathYear: 2071, minRank: 0,
       story: '그레타 린드가 "당신들의 가문이 680년을 이어왔다면, 다음 680년도 지켜야 하지 않겠습니까"라며 기후 행동 동참을 촉구합니다.',
       choices: [ { text: '탄소 감축 사업에 투자한다', eff: { wealth: -350, fame: 130, safety: 10, rel: { name: '그레타 린드', val: 32 } } }, { text: '경제 성장이 먼저라며 거절한다', eff: { wealth: 250, fame: -40, rel: { name: '그레타 린드', val: -25 } } } ] },
     // ===== 다른 게임 가상인물 조우 (카페 사장 키우기 · 인간인가 AI인가) =====
@@ -1684,25 +1684,25 @@ const CELEBRITIES = [
     { name: '강민호', role: '은퇴 후 카페 알바 (가상)', icon: '👴', minYear: 2018, maxYear: 2040, minRank: 0,
       story: '은퇴 후 소일거리로 카페에 선 강민호가 "젊은 사람들 틈에 있으니 나도 젊어지는 기분이야"라며 푸근하게 웃습니다.',
       choices: [ { text: '가문 모임의 어른으로 모신다', eff: { fame: 55, cha: 3, safety: 8, rel: { name: '강민호', val: 28 } } }, { text: '용돈만 쥐여드리고 헤어진다', eff: { wealth: -30, fame: 15, rel: { name: '강민호', val: -12 } } } ] },
-    { name: '김 대리', role: '판정 기관 관찰자 (가상)', icon: '🗂️', minYear: 2035, maxYear: 2065, minRank: 0,
+    { name: '김 대리', role: '판정 기관 관찰자 (가상)', icon: '🗂️', minYear: 2035, maxYear: 2055, deathYear: 2066, minRank: 0,
       story: '판정 기관의 김 대리가 조용히 기록을 남기며 말합니다. "기록은 제가 남길게요. 선택은 당신의 몫입니다."',
       choices: [ { text: '기록을 맡기고 협력한다', eff: { fame: 60, pol: 3, rel: { name: '김 대리', val: 28 } } }, { text: '감시가 불편하다며 거리를 둔다', eff: { safety: 10, fame: -15, rel: { name: '김 대리', val: -12 } } } ] },
     { name: 'TEST-999', role: 'AI 심판관 (가상)', icon: '🤖', isAI: true, minYear: 2040, maxYear: 2068, minRank: 0,
       story: 'AI 심판관 TEST-999가 가주의 기록을 읽고 묻습니다. "680년을 이어온 가문이라니, 당신은 인간입니까, 기록입니까?"',
       choices: [ { text: '인간임을 증명하듯 가문 이야기를 들려준다', eff: { fame: 90, int: 3, cha: 2, rel: { name: 'TEST-999', val: 28 } } }, { text: '판정을 거부하고 자리를 뜬다', eff: { safety: 8, fame: -20, rel: { name: 'TEST-999', val: -12 } } } ] },
-    { name: '유재민', role: '국민 방송인 (가상)', icon: '🎤', minYear: 2015, maxYear: 2055, minRank: 0,
+    { name: '유재민', role: '국민 방송인 (가상)', icon: '🎤', minYear: 2015, maxYear: 2040, deathYear: 2056, minRank: 0,
       story: '방송인 유재민이 가문 다큐멘터리 촬영을 제안합니다. "680년 가문 이야기, 시청자들이 좋아할 겁니다."',
       choices: [ { text: '촬영에 응한다', eff: { fame: 110, cha: 3, rel: { name: '유재민', val: 28 } } }, { text: '조용히 살겠다며 거절한다', eff: { safety: 10, rel: { name: '유재민', val: -12 } } } ] },
-    { name: '제프 베런', role: '테크 창업자 (가상)', icon: '📦', minYear: 2020, maxYear: 2060, minRank: 0,
+    { name: '제프 베런', role: '테크 창업자 (가상)', icon: '📦', minYear: 2020, maxYear: 2045, deathYear: 2061, minRank: 0,
       story: '테크 창업자 제프 베런이 "물류와 우주, 다음은 가문의 유통망입니다"라며 대규모 제휴를 제안합니다.',
       choices: [ { text: '제휴에 투자한다', eff: { wealth: -450, delayed: { years: 6, text: '제프 베런과의 제휴가 세계 유통망으로 커졌습니다.', eff: { wealth: 1500, fame: 70 } }, rel: { name: '제프 베런', val: 28 } } }, { text: '거대 자본에 휘둘리기 싫다며 거절한다', eff: { safety: 10, fame: 30, rel: { name: '제프 베런', val: -12 } } } ] },
-    { name: '오필리아 윈', role: '방송·사업가 (가상)', icon: '🌟', minYear: 2025, maxYear: 2065, minRank: 0,
+    { name: '오필리아 윈', role: '방송·사업가 (가상)', icon: '🌟', minYear: 2025, maxYear: 2050, deathYear: 2066, minRank: 0,
       story: '오필리아 윈이 가문 여성들의 이야기를 세계에 알리자며 출판·방송 협력을 제안합니다.',
       choices: [ { text: '협력해 가문 이야기를 알린다', eff: { wealth: -200, fame: 120, cha: 3, rel: { name: '오필리아 윈', val: 28 } } }, { text: '집안 이야기는 집안에서라며 거절한다', eff: { safety: 8, rel: { name: '오필리아 윈', val: -12 } } } ] },
-    { name: '마크 린드버그', role: 'SNS 창업자 (가상)', icon: '🌐', minYear: 2020, maxYear: 2060, minRank: 0,
+    { name: '마크 린드버그', role: 'SNS 창업자 (가상)', icon: '🌐', minYear: 2020, maxYear: 2045, deathYear: 2061, minRank: 0,
       story: 'SNS 창업자 마크 린드버그가 "가문의 680년 기록을 메타버스 박물관으로 만들죠"라고 제안합니다.',
       choices: [ { text: '디지털 박물관에 투자한다', eff: { wealth: -350, delayed: { years: 5, text: '디지털 가문 박물관이 세계인의 발길을 끌었습니다.', eff: { wealth: 1000, fame: 90 } }, rel: { name: '마크 린드버그', val: 28 } } }, { text: '기록은 종이에 남긴다며 거절한다', eff: { fame: 25, safety: 6, rel: { name: '마크 린드버그', val: -12 } } } ] },
-    { name: '미스터 잭팟', role: '수수께끼의 투자자 (가상)', icon: '🎰', minYear: 2025, maxYear: 2065, minRank: 0,
+    { name: '미스터 잭팟', role: '수수께끼의 투자자 (가상)', icon: '🎰', minYear: 2025, maxYear: 2050, deathYear: 2066, minRank: 0,
       story: '정체불명의 투자자 미스터 잭팟이 "한 번의 베팅으로 가문의 운명을 바꿔보시겠습니까?"라며 거액의 판을 제안합니다.',
       choices: [ { text: '판을 받아들인다', eff: { wealth: -300, delayed: { years: 3, text: '미스터 잭팟의 판이 대박으로 끝났습니다.', eff: { wealth: 1100 } }, rel: { name: '미스터 잭팟', val: 28 } } }, { text: '도박은 가문의 길이 아니라며 거절한다', eff: { fame: 40, safety: 10, rel: { name: '미스터 잭팟', val: -12 } } } ] },
 ];
@@ -1712,6 +1712,51 @@ const CELEBRITIES = [
 const CAFE_CELEB_NAMES = new Set(['윤재호','김서연','박준호','이지민','최현우','정미경','한소라','강태민','윤도현','오영자','신채원','배성훈','문지훈','이하린','정우진','최유나','김민재','서지혜','임재현','조은비','강민호']);
 const CAFE_CELEB_MAX_PER_GAME = 4;
 const CAFE_CELEB_WEIGHT = 0.2;
+// 인간인가 AI인가 교차 인물 7명: 카페 인물과 같은 이유로 조우 빈도를 낮춘다. (가중치 1/5, 한 판 최대 2명)
+// 이 중 실제 AI 인물은 TEST-999 한 명뿐이고, 나머지는 인간이다.
+const HUMAN_AI_CELEB_NAMES = new Set(['김 대리','TEST-999','유재민','제프 베런','오필리아 윈','마크 린드버그','미스터 잭팟']);
+const HUMAN_AI_CELEB_MAX_PER_GAME = 2;
+const HUMAN_AI_CELEB_WEIGHT = 0.2;
+function isCrossCeleb(name) { return CAFE_CELEB_NAMES.has(name) || HUMAN_AI_CELEB_NAMES.has(name); }
+function crossCelebWeight(name) { return CAFE_CELEB_NAMES.has(name) ? CAFE_CELEB_WEIGHT : (HUMAN_AI_CELEB_NAMES.has(name) ? HUMAN_AI_CELEB_WEIGHT : 1); }
+// 현대·근미래 인물 스토리 단계 정합성: 실제 연도와 문명 발전 속도(civYear) 중 앞선 쪽을
+// 기술 단계로 본다. 이미 화성 이주·AGI 도달이 지난 뒤에는 처음 제안하는 대사가 나오지 않게 한다.
+function modernPhaseYear() {
+    const y = (typeof state !== 'undefined' && state && state.year) || 0;
+    const cy = (typeof civYear === 'function' && y) ? civYear(y) : y;
+    return Math.max(y, cy);
+}
+function modernCelebVariant(c) {
+    if (!c) return c;
+    const py = modernPhaseYear();
+    const flags = (typeof state !== 'undefined' && state && state.flags) || {};
+    if (c.name === '엘런 머스커' && (py >= 2050 || (flags.mars && py >= 2042))) return { ...c,
+        story: '화성 이주와 자치 논의가 이미 진행 중인 가운데, 엘런 머스커가 화성 거점 확장과 지구-화성 물류망의 공동 운영을 제안했습니다.',
+        choices: [
+            { text: '화성 거점 확장에 투자해 지분을 넓힌다', eff: { wealth: -600, int: 5, flag: 'mars', rel: { name: '엘런 머스커', val: 30 } } },
+            { text: '지구 환경과 거주민 자치부터 챙기라며 조건을 건다', eff: { fame: 100, rel: { name: '엘런 머스커', val: -20 } } } ] };
+    if (c.name === '세인 알트먼' && py >= 2032) return { ...c,
+        story: '범용 인공지능이 이미 등장한 뒤, 세인 알트먼이 AGI의 권한과 책임을 정하는 거버넌스 설계에 가문이 참여해 달라고 요청했습니다.',
+        choices: [
+            { text: '기술 독점 대신 인류 공존 규칙을 세운다', eff: { fame: 120, int: 4, rel: { name: '세인 알트먼', val: 25 } } },
+            { text: 'AI 상업화를 가속해 돈을 쓸어담는다', eff: { wealth: 1200, fame: -30, rel: { name: '세인 알트먼', val: -10 } } } ] };
+    if (c.name === '닥터 리아' && (py >= 2055 || flags.digital)) return { ...c,
+        story: '디지털 불멸 기술이 이미 알려진 뒤, 닥터 리아가 의식 업로드의 윤리 기준과 후계 연구자 양성을 가문과 함께 정하자고 제안했습니다.',
+        choices: [
+            { text: '윤리 기준을 세우고 연구를 후원한다', eff: { wealth: -1000, int: 6, flag: 'digital', rel: { name: '닥터 리아', val: 30 } } },
+            { text: '인간의 죽음을 지우는 일이라며 연구를 막는다', eff: { fame: 150, safety: 10, rel: { name: '닥터 리아', val: -30 } } } ] };
+    if (c.name === '빈센트 황' && py >= 2032) return { ...c,
+        story: 'AGI 시대가 열린 뒤, 빈센트 황이 "당신 가문의 680년 기록은 AI 시대의 데이터 주권을 시험하는 자료입니다. 함께 관리하시겠습니까?"라고 제안합니다.',
+        choices: [
+            { text: '가문 기록을 지키는 조건으로 협력한다', eff: { wealth: 700, int: 4, fame: 60, rel: { name: '빈센트 황', val: 30 } } },
+            { text: '가문의 역사는 팔지 않는다', eff: { fame: 90, rel: { name: '빈센트 황', val: -10 } } } ] };
+    if (c.name === '마크 린드버그' && py >= 2032) return { ...c,
+        story: 'AI와 가상공간이 일상이 된 뒤, 마크 린드버그가 "가문의 680년 기록을 디지털 박물관으로 보존하고, AI 판정 기록까지 함께 남기죠"라고 제안합니다.',
+        choices: [
+            { text: '디지털 박물관에 투자한다', eff: { wealth: -350, delayed: { years: 5, text: '디지털 가문 박물관이 세계인의 발길을 끌었습니다.', eff: { wealth: 1000, fame: 90 } }, rel: { name: '마크 린드버그', val: 28 } } },
+            { text: '기록은 종이에 남긴다며 거절한다', eff: { fame: 25, safety: 6, rel: { name: '마크 린드버그', val: -12 } } } ] };
+    return c;
+}
 
 // ===== 일반 이벤트 풀 (시대 구간별, 반복 간격 30년) =====
 const GENERIC_EVENTS = [
@@ -1761,10 +1806,10 @@ const GENERIC_EVENTS = [
     { id:'startup', minYear:1990, maxYear:2070, title:'스타트업 투자 제안', desc:'젊은 창업자가 혁신적인 사업 계획서를 들고 찾아왔습니다.', choices:[
         { text:'엔젤 투자자로 참여한다', eff:{ wealth:-200, delayed:{ years:5, text:'투자한 스타트업이 성장해 큰 수익을 안겼습니다.', eff:{ wealth:700, fame:40 } } } },
         { text:'검증된 사업에만 투자한다', eff:{ wealth:60 } } ] },
-    { id:'ai-assistant', minYear:2026, maxYear:2070, title:'AI 비서 도입', desc:'가문의 업무 전반에 AI 비서를 도입할지 논의가 벌어졌습니다.', choices:[
+    { id:'ai-assistant', minYear:2026, maxYear:2031, title:'AI 비서 도입', desc:'가문의 업무 전반에 AI 비서를 도입할지 논의가 벌어졌습니다.', choices:[
         { text:'전면 도입해 효율을 높인다', eff:{ wealth:-180, int:3, delayed:{ years:3, text:'AI 도입으로 가문 사업 효율이 크게 올랐습니다.', eff:{ wealth:450 } } } },
         { text:'사람의 판단이 우선이라며 보류한다', eff:{ fame:30 } } ] },
-    { id:'mars-news', minYear:2035, maxYear:2070, title:'화성에서 온 소식', desc:'화성 거주민들의 생활상이 전해지며 이주 열풍이 불고 있습니다.', choices:[
+    { id:'mars-news', minYear:2035, maxYear:2049, title:'화성에서 온 소식', desc:'화성 거주민들의 생활상이 전해지며 이주 열풍이 불고 있습니다.', choices:[
         { text:'화성 관련 사업에 투자한다', eff:{ wealth:-250, delayed:{ years:4, text:'화성 사업 투자가 결실을 맺었습니다.', eff:{ wealth:650 } } } },
         { text:'지구에서의 삶에 집중한다', eff:{ fame:35, safety:8 } } ] },
     { id:'epidemic-rumor', minYear:1388, maxYear:2070, title:'역병·전염병 소문', desc:'인근 지역에 전염병이 돌고 있다는 소문이 퍼져 사람들이 불안해합니다.', choices:[
@@ -5005,8 +5050,10 @@ function checkYearlyEvents() {
         && !(isHistoryDiverged(state.year) && ['김구','유관순','안중근','윤동주'].includes(c.name))
         && !goryeoCelebExcluded(c.name);
     const cafeMetCount = [...state.triggeredCelebs].filter(n => CAFE_CELEB_NAMES.has(n)).length;
+    const humanAiMetCount = [...state.triggeredCelebs].filter(n => HUMAN_AI_CELEB_NAMES.has(n)).length;
     const eligible = CELEBRITIES.filter(c => celebBase(c) && state.rankIdx >= (c.minRank || 0)
-        && !(CAFE_CELEB_NAMES.has(c.name) && cafeMetCount >= CAFE_CELEB_MAX_PER_GAME))
+        && !(CAFE_CELEB_NAMES.has(c.name) && cafeMetCount >= CAFE_CELEB_MAX_PER_GAME)
+        && !(HUMAN_AI_CELEB_NAMES.has(c.name) && humanAiMetCount >= HUMAN_AI_CELEB_MAX_PER_GAME))
         .sort((a, b) => a.maxYear - b.maxYear);
     const rumorOnly = CELEBRITIES.filter(c => celebBase(c) && (c.minRank || 0) >= 5 && state.rankIdx < (c.minRank || 0)
         && state.year >= c.maxYear - 2 && !(state.celebRumored || []).includes(c.name));
@@ -5015,11 +5062,11 @@ function checkYearlyEvents() {
         state.celebMetYear = state.celebMetYear || {}; state.celebMetYear[celeb.name] = state.year; state.celebMetGen = state.celebMetGen || {}; state.celebMetGen[celeb.name] = state.gen;
         state.lastCelebYear = state.year; state.lastEventYear = state.year;
         state.relations[celeb.name] = (state.relations[celeb.name] || 50);
-        const routeCeleb = goryeoCeleb(celeb); showModal('인물 스토리', `${state.year}년`, `${routeCeleb.name}과(와)의 조우`, routeCeleb.story, routeCeleb.choices, routeCeleb);
+        const routeCeleb = goryeoCeleb(modernCelebVariant(celeb)); showModal('인물 스토리', `${state.year}년`, `${routeCeleb.name}과(와)의 조우`, routeCeleb.story, routeCeleb.choices, routeCeleb);
     };
     // 조우 기간이 끝나가는 인물(마감 1년 이내)은 승급·중대 사건 팝업에 밀려 사라지지 않게 확정 조우시킨다.
     // 예: 성삼문 단종 복위(1455~1456)는 세종 훈민정음(1443) 이후에만, 기간 안에 반드시 뜬다.
-    const urgentCeleb = eligible.find(c => c.maxYear - state.year <= 1 && !CAFE_CELEB_NAMES.has(c.name));
+    const urgentCeleb = eligible.find(c => c.maxYear - state.year <= 1 && !isCrossCeleb(c.name));
     if (urgentCeleb) {
         checkRevolutionYearly(); // 같은 해 혁명·정변 팝업이 있으면 먼저 큐에 넣는다
         triggerCeleb(urgentCeleb);
@@ -5043,18 +5090,18 @@ function checkYearlyEvents() {
         const since = state.year - (state.lastCelebYear || 1388);
         const gate = since >= 12 ? 0.9 : since >= 8 ? 0.55 : since >= 5 ? 0.3 : 0.12; // 인물 조우 간격 확대
         if (Math.random() < gate) {
-            const firstNonCafe = eligible.find(c => !CAFE_CELEB_NAMES.has(c.name));
+            const firstNonCafe = eligible.find(c => !isCrossCeleb(c.name));
             let celeb;
             if (firstNonCafe && firstNonCafe.maxYear - state.year <= 5) {
                 celeb = firstNonCafe;
             } else {
                 // 마감순 상위 8명 중 가중 추첨: 카페 인물은 역사·주요 인물의 1/5 확률
                 const pool = eligible.slice(0, Math.min(8, eligible.length));
-                const totalWeight = pool.reduce((s, c) => s + (CAFE_CELEB_NAMES.has(c.name) ? CAFE_CELEB_WEIGHT : 1), 0);
+                const totalWeight = pool.reduce((s, c) => s + crossCelebWeight(c.name), 0);
                 let roll = Math.random() * totalWeight;
                 celeb = pool[pool.length - 1];
                 for (const c of pool) {
-                    roll -= CAFE_CELEB_NAMES.has(c.name) ? CAFE_CELEB_WEIGHT : 1;
+                    roll -= crossCelebWeight(c.name);
                     if (roll < 0) { celeb = c; break; }
                 }
             }
@@ -5077,7 +5124,7 @@ function checkYearlyEvents() {
     }
     // 2-1) 기존 인물 재등장 (살아 있고 마지막 만남 후 12년 이상)
     if (minorEventAllowed() && Math.random() < 0.02) {
-        const alive = CELEBRITIES.filter(c => !goryeoCelebExcluded(c.name) && !CAFE_CELEB_NAMES.has(c.name) && state.triggeredCelebs.has(c.name)
+        const alive = CELEBRITIES.filter(c => !goryeoCelebExcluded(c.name) && !isCrossCeleb(c.name) && state.triggeredCelebs.has(c.name)
             && state.year >= c.minYear && !isCelebDead(c)
             && state.year - ((state.celebMetYear || {})[c.name] || 0) >= 12);
         if (alive.length) {
@@ -6295,7 +6342,10 @@ function talkCeleb(name) {
             `${name}이(가) 주변을 살피며 “조만간 큰 판이 바뀔 것 같소. 미리 준비해 두는 게 어떻겠소?”라고 속삭입니다.`
         ]
     };
-    const pool = dialoguePools[name] || dialoguePools.default;
+    let pool = dialoguePools[name] || dialoguePools.default;
+    if (name === '엘런 머스커' && modernPhaseYear() >= 2050) pool = [
+        '“화성 거주민이 늘어난 지금은, 가는 것보다 그곳에서 어떻게 살지가 더 중요합니다.”',
+        '“지구와 화성의 물류망이 끊기면 양쪽 다 흔들립니다. 다음 투자는 거점 안정화에 하시겠습니까?”'];
     const desc = pool[Math.floor(Math.random() * pool.length)];
     showModal('인물 대화', `${state.year}년`, `${name}과의 담소`, desc, [
         { text: '상대의 철학에 깊이 공감하며 지지한다', custom: () => {
