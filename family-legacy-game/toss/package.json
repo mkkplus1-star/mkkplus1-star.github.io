@@ -1,0 +1,13 @@
+{
+  "name": "family-legacy-700",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build:dist": "python3 build_dist.py",
+    "build": "ait build"
+  },
+  "devDependencies": {
+    "@apps-in-toss/web-framework": "3.12.1",
+    "esbuild": "^0.28.2"
+  }
+}
