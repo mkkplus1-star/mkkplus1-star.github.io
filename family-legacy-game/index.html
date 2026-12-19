@@ -233,6 +233,16 @@ input,select,textarea{min-height:40px;font-size:16px!important}
 
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
+<style id="cross-promo-fold-2026-12-20">/* 하단 '다른 게임' 링크 접기(2026-12-20): 기본 1줄 칩(약 38px)로 두고 누르면 펼침 */
+details.cross-promo-fold{display:block;text-align:center;font-size:12px!important;line-height:1.35!important;padding:6px 0 0!important;margin:0 auto!important;color:#94a3b8}
+details.cross-promo-fold>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:32px;padding:4px 14px;border:1px solid rgba(148,163,184,.45);border-radius:999px;background:rgba(15,23,42,.55);color:#94a3b8;font-size:12px;font-weight:700;line-height:1.2;user-select:none}
+details.cross-promo-fold>summary::-webkit-details-marker{display:none}
+details.cross-promo-fold>summary::marker{content:""}
+details.cross-promo-fold[open]>summary{color:#cbd5e1;border-color:rgba(148,163,184,.65)}
+details.cross-promo-fold .cross-promo-row{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:7px;padding:0 2px}
+details.cross-promo-fold .cross-promo-row a{display:inline-block;padding:2px 9px!important;margin:0!important;font-size:11px!important;line-height:1.5!important;border:1px solid rgba(148,163,184,.45)!important;border-radius:999px;text-decoration:none!important;white-space:nowrap;color:#cbd5e1}
+details.cross-promo-fold+.site-foot{margin-top:6px!important;font-size:10.5px!important;line-height:1.5!important}
+</style>
 </head>
 <body class="p-2 md:p-4">
 
@@ -493,15 +503,10 @@ input,select,textarea{min-height:40px;font-size:16px!important}
                 <summary class="text-xs font-bold text-amber-300 cursor-pointer">📜 가문 연대기 펼치기</summary>
                 <div id="ending-chronicle" class="text-[11px] text-stone-300 leading-relaxed max-h-44 overflow-y-auto space-y-1"></div>
             </details>
-            <div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700">
-                <div class="text-xs font-bold text-sky-300 mb-1">다른 가문 이야기 (교차 홍보)</div>
-                <div class="flex flex-wrap gap-2 text-xs">
-                    <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/human-or-ai-game/">인간인가 AI인가</a>
-                    <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/cafe-owner-game/">카페 사장 키우기</a>
-                    <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/chem-career-game/">화학 전공 인생 시뮬레이션</a>
-                    <a class="px-2 py-1 rounded bg-stone-700 text-amber-200" target="_blank" rel="noopener" href="https://mkkplus1-star.github.io/hazmat-expert-game/">위험물 전문가 키우기</a>
-                </div>
-            </div>
+            <details class="cross-promo cross-promo-fold">
+                <summary>🎮 다른 게임 보기 (4종)</summary>
+                <div class="cross-promo-row"><a href="https://mkkplus1-star.github.io/human-or-ai-game/" target="_blank" rel="noopener">인간인가 AI인가</a><a href="https://mkkplus1-star.github.io/cafe-owner-game/" target="_blank" rel="noopener">카페 사장 키우기</a><a href="https://mkkplus1-star.github.io/chem-career-game/" target="_blank" rel="noopener">화학 전공 인생 시뮬레이션</a><a href="https://mkkplus1-star.github.io/hazmat-expert-game/" target="_blank" rel="noopener">위험물 전문가 키우기</a></div>
+            </details>
             <button onclick="shareResult()" class="w-full py-3 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-black text-sm">결과 공유하기</button>
             <button onclick="location.reload()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-black text-sm">새로운 가문으로 다시 시작</button>
         </div>
