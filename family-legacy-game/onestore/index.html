@@ -370,11 +370,6 @@ body{padding:24px!important;font-size:16px}
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
             <!-- 좌측 컨트롤 패널 -->
             <div class="lg:col-span-2 glass rounded-2xl p-4 flex flex-col gap-3">
-                <!-- 클릭 활동 버튼 -->
-                <button onclick="manualWork()" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-700 to-amber-600 hover:from-amber-600 hover:to-amber-500 text-white font-bold text-sm shadow transition active:scale-[0.98]">
-                    가업 힘쓰기 (클릭 자본 획득 +<span id="ui-click-val">15</span>)
-                </button>
-
                 <!-- 탭 메뉴 -->
                 <div id="tab-bar" class="grid grid-cols-4 gap-1.5 text-xs font-bold" role="tablist">
                     <button onclick="switchTab('upgrade')" id="tab-upgrade" class="py-2 rounded-lg tab-active" role="tab">사업<span class="tab-sub">투자·수익</span><span class="tab-dot" id="dot-upgrade"></span></button>
@@ -514,13 +509,13 @@ function pickGivenName(year, gender, excludeGiven) {
 function givenOf(fullName) { return fullName ? String(fullName).slice(1) : ''; }
 
 const JOBS = [
-    { id: 'merchant', name: '개경 거상', desc: '클릭·월 수익 +25%', bonus: 'wealth', stats: { war: 8, int: 14, pol: 12, cha: 14 } },
+    { id: 'merchant', name: '개경 거상', desc: '월 수익 +25%', bonus: 'wealth', stats: { war: 8, int: 14, pol: 12, cha: 14 } },
     { id: 'official', name: '고려 문관', desc: '승진·시험 비용 -30%', bonus: 'pol', stats: { war: 7, int: 15, pol: 16, cha: 11 } },
     { id: 'soldier', name: '여말 무장', desc: '습격 피해 대폭 감소', bonus: 'war', stats: { war: 18, int: 9, pol: 10, cha: 11 } },
     { id: 'scholar', name: '신진 사대부', desc: '명성·승진 비용 할인', bonus: 'fame', stats: { war: 8, int: 17, pol: 13, cha: 12 } },
     { id: 'doctor', name: '전의감 의관', desc: '매년 안전도 +5% 회복', bonus: 'safety', stats: { war: 6, int: 16, pol: 9, cha: 13 } },
-    { id: 'peddler', name: '보부상(행상)', desc: '클릭 수익 +25% · 인망', bonus: 'cha', stats: { war: 12, int: 11, pol: 8, cha: 16 } },
-    { id: 'interpreter', name: '사역원 역관', desc: '외교·상업 클릭 +20%', bonus: 'wealth', stats: { war: 7, int: 15, pol: 14, cha: 14 } },
+    { id: 'peddler', name: '보부상(행상)', desc: '월 수익 +25% · 인망', bonus: 'cha', stats: { war: 12, int: 11, pol: 8, cha: 16 } },
+    { id: 'interpreter', name: '사역원 역관', desc: '외교·무역 수수료 월 수익 +10%', bonus: 'wealth', stats: { war: 7, int: 15, pol: 14, cha: 14 } },
     { id: 'fallen', name: '몰락 문벌', desc: '명성 획득 +20%', bonus: 'fame', stats: { war: 11, int: 12, pol: 12, cha: 10 } }
 ];
 
@@ -644,16 +639,16 @@ function femaleHouseholdBonus(year, gender) {
     const cap = femaleEraCap(y);
     const royalThrone = !!(state && ((state.royal && (state.royal.isRoyal || state.royal.formerRoyal)) || (state.royalBranch && state.royalBranch.throne)));
     if (g !== 'female' || cap >= 11 || royalThrone)
-        return { active:false, cap, businessMult:1, manualMult:1, allianceBondBonus:0, allianceIncome:4, educationStatBonus:0, eduCostMult:1 };
-    if (cap <= 0) return { active:true, cap, businessMult:1.20, manualMult:1.20, allianceBondBonus:5, allianceIncome:8, educationStatBonus:1, eduCostMult:0.80 };
-    if (cap <= 3) return { active:true, cap, businessMult:1.15, manualMult:1.15, allianceBondBonus:4, allianceIncome:7, educationStatBonus:1, eduCostMult:0.85 };
-    if (cap <= 6) return { active:true, cap, businessMult:1.10, manualMult:1.10, allianceBondBonus:3, allianceIncome:6, educationStatBonus:1, eduCostMult:0.90 };
-    return { active:true, cap, businessMult:1.05, manualMult:1.05, allianceBondBonus:2, allianceIncome:5, educationStatBonus:0, eduCostMult:0.95 };
+        return { active:false, cap, businessMult:1, allianceBondBonus:0, allianceIncome:4, educationStatBonus:0, eduCostMult:1 };
+    if (cap <= 0) return { active:true, cap, businessMult:1.20, allianceBondBonus:5, allianceIncome:8, educationStatBonus:1, eduCostMult:0.80 };
+    if (cap <= 3) return { active:true, cap, businessMult:1.15, allianceBondBonus:4, allianceIncome:7, educationStatBonus:1, eduCostMult:0.85 };
+    if (cap <= 6) return { active:true, cap, businessMult:1.10, allianceBondBonus:3, allianceIncome:6, educationStatBonus:1, eduCostMult:0.90 };
+    return { active:true, cap, businessMult:1.05, allianceBondBonus:2, allianceIncome:5, educationStatBonus:0, eduCostMult:0.95 };
 }
 function femaleBonusText(year, gender) {
     const b = femaleHouseholdBonus(year, gender);
     if (!b.active) return '';
-    return `가문 운영 보너스: 사업 수익 +${Math.round((b.businessMult - 1) * 100)}% · 직접 노동 +${Math.round((b.manualMult - 1) * 100)}% · 혼인동맹 결속 +${b.allianceBondBonus} 추가 · 자녀 교육비 -${Math.round((1 - b.eduCostMult) * 100)}%${b.educationStatBonus ? ' · 교육 성장 +1' : ''}`;
+    return `가문 운영 보너스: 사업 수익 +${Math.round((b.businessMult - 1) * 100)}% · 혼인동맹 결속 +${b.allianceBondBonus} 추가 · 자녀 교육비 -${Math.round((1 - b.eduCostMult) * 100)}%${b.educationStatBonus ? ' · 교육 성장 +1' : ''}`;
 }
 function canPromoteToRank(nextRank, year, gender, jobId) {
     return nextRank <= femaleOfficeAccess(year, gender, jobId).maxRank;
@@ -3424,7 +3419,6 @@ function childrenBenefitInfo() {
         businessMult: Math.min(0.24, teen * 0.02 + adult * 0.04), // 성인 자녀 1명당 사업 수익 +4% (최대 +24%)
         fameYearly: Math.min(12, adult * 2 + marriedAdult), // 성인 자녀의 사회적 활동으로 매년 명성
         powerBonus: Math.min(4, teen * 0.4 + adult * 0.8), // 가문 역량 보너스 (대체역사·혁명 판정)
-        manualMult: 1 + Math.min(0.5, teen * 0.05 + adult * 0.10), // 직접 노동을 자녀가 거든다
         upkeepMonthly: kids.length * eraMult(state.year), // 자녀 생활비 (양육비 부담 유지)
         allianceChanceBonus: Math.min(0.25, kids.length * 0.03) // 자녀가 많을수록 명문가 혼담 기회 증가
     };
@@ -6746,14 +6740,6 @@ function getMonthlyIncome(extraIdx = -1) {
 
 function jobIdSafe(id) { return id || 'peddler'; }
 
-function manualWork() {
-    let val = 5 + state.rankIdx * 2 + Math.floor(state.stats.cha * 0.25);
-    if (['merchant', 'peddler', 'interpreter'].includes(state.jobId)) val = Math.floor(val * 1.25);
-    val = Math.floor(val * femaleHouseholdBonus().manualMult * childrenBenefitInfo().manualMult); // 자녀가 직접 노동을 거든다 (최대 +50%)
-    state.wealth += val;
-    updateUI();
-}
-
 function setSpeed(spd) {
     state.speed = spd;
     if (!state.modalOpen) state.userSpeed = spd;
@@ -9589,7 +9575,7 @@ function renderFamily() {
     const cbInfo = childrenBenefitInfo();
     html += `<div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700 space-y-1.5">
         <div class="text-xs font-bold text-emerald-300">자녀 (${state.childrenList.length}명)</div>
-        ${state.childrenList.length ? `<div class="text-[11px] text-emerald-200">자녀 혜택: 노동력 월 +${Math.round(cbInfo.laborIncome).toLocaleString()} (13세 이상 ${cbInfo.working}명) · 사업 수익 +${Math.round(cbInfo.businessMult * 100)}% · 명성 연 +${cbInfo.fameYearly} · 가문 역량 +${cbInfo.powerBonus.toFixed(1)} · 직접 노동 +${Math.round((cbInfo.manualMult - 1) * 100)}% · 명문가 혼담 기회 +${Math.round(cbInfo.allianceChanceBonus * 100)}%p<br><span class="text-stone-400">자녀 생활비 월 -${cbInfo.upkeepMonthly.toFixed(1)} · 어린 자녀는 양육비가 들지만 13세부터 노동력이 되고, 성인이 되면 혜택이 커집니다. 후계자 후보가 많을수록 좋은 후계자를 고를 수 있습니다.</span></div>` : ''}
+        ${state.childrenList.length ? `<div class="text-[11px] text-emerald-200">자녀 혜택: 노동력 월 +${Math.round(cbInfo.laborIncome).toLocaleString()} (13세 이상 ${cbInfo.working}명) · 사업 수익 +${Math.round(cbInfo.businessMult * 100)}% · 명성 연 +${cbInfo.fameYearly} · 가문 역량 +${cbInfo.powerBonus.toFixed(1)} · 명문가 혼담 기회 +${Math.round(cbInfo.allianceChanceBonus * 100)}%p<br><span class="text-stone-400">자녀 생활비 월 -${cbInfo.upkeepMonthly.toFixed(1)} · 어린 자녀는 양육비가 들지만 13세부터 노동력이 되고, 성인이 되면 혜택이 커집니다. 후계자 후보가 많을수록 좋은 후계자를 고를 수 있습니다.</span></div>` : ''}
         ${state.childrenList.length ? state.childrenList.map((c,i)=>{ normalizeChild(c); return `<div class="flex justify-between items-center text-xs gap-2"><span class="flex items-center gap-2">${personPortraitHTML(c, state.year, 'w-10 h-10')}<span>${c.name} (${c.seoja ? '서자 · ' : ''}${c.gender==='male'?'아들':'딸'} · ${c.age||0}세 · ${educationLabel(c.education)})<br><span class="text-stone-400">무예 ${c.stats?c.stats.war:'-'} · 학식 ${c.stats?c.stats.int:'-'} · 처세 ${c.stats?c.stats.pol:'-'} · 인망 ${c.stats?c.stats.cha:'-'} · 교육 방향 ${educationTrackLabel(c)} · 적성 ${getJobNameForEra(c.jobId || state.jobId, state.year)}</span><br><span class="text-pink-200">${childFamilySummary(c)}</span></span></span><span class="flex flex-col gap-1 shrink-0"><button onclick="talkChild(${i})" class="px-2 py-1 rounded bg-emerald-700 text-white text-[10px]">교육·대화</button>${(c.age||0)>=18 && !c.spouse ? `<button onclick="talkChildMarriage(${i})" class="px-2 py-1 rounded bg-pink-700 text-white text-[10px]">혼담 주선</button>` : ''}</span></div>`; }).join('') : '<div class="text-xs text-stone-400">자녀 없음 — 결혼 후 출산이 이어집니다</div>'}
     </div>`;
 
@@ -9854,10 +9840,6 @@ function updateUI() {
     document.getElementById('st-int').innerText = state.stats.int;
     document.getElementById('st-pol').innerText = state.stats.pol;
     document.getElementById('st-cha').innerText = state.stats.cha;
-    let clickVal = 5 + state.rankIdx * 2 + Math.floor(state.stats.cha * 0.25);
-    if (['merchant', 'peddler', 'interpreter'].includes(state.jobId)) clickVal = Math.floor(clickVal * 1.25);
-    clickVal = Math.floor(clickVal * femaleHouseholdBonus().manualMult);
-    document.getElementById('ui-click-val').innerText = clickVal;
 
     // 탭 알림 점: 지금 할 수 있는 일이 있는 탭 표시
     try {
