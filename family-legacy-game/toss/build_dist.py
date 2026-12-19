@@ -23,7 +23,12 @@ HERE = pathlib.Path(__file__).resolve().parent
 # 레포의 family-legacy-game/toss/ 에서는 부모가 게임 폴더(../index.html),
 # 작업 폴더(work/family-legacy-toss-ait/)에서는 root-pages-1218 쪽을 본다.
 SRC_DIR = HERE.parent if (HERE.parent / "index.html").exists() else HERE.parent / "root-pages-1218" / "family-legacy-game"
-SRC_HTML = SRC_DIR / "index.html"
+# 선택: FAMILY_SRC_HTML 로 원본 HTML 경로를 지정 (예: 새 수정본 (7)로 빌드할 때, 원본 폴더는 그대로 두고)
+if os.environ.get("FAMILY_SRC_HTML"):
+    SRC_HTML = pathlib.Path(os.environ["FAMILY_SRC_HTML"]).resolve()
+    SRC_DIR = SRC_HTML.parent
+else:
+    SRC_HTML = SRC_DIR / "index.html"
 DIST = HERE / "dist"
 BRIDGE_SRC = HERE / "src" / "ait-bridge.js"
 BRIDGE_OUT = DIST / "ait-bridge.js"
