@@ -152,19 +152,41 @@ Check your Browserslist config to be sure that your targets are set up correctly
             #start-screen h1 span { font-size: 1.2rem; }
         }
     </style>
-<style id="pc-layout">/* PC wide layout: mobile (<1024px) unchanged */
+<style id="pc-layout">/* PC wide layout: mobile (<1024px) unchanged — 2026-12-20 PC 메뉴 최적화(왼쪽 세로 탭·우측 연대기·2단 시작 화면) */
+.start-era-col>*+*{margin-top:1rem}
 @media (min-width:1024px){button{cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid #f59e0b;outline-offset:2px}
 body{padding:24px!important;font-size:16px}
-#start-screen{max-width:1020px!important;padding:40px!important;margin-top:24px!important}
-#job-list{grid-template-columns:repeat(4,1fr)!important;gap:12px!important}
+#start-screen{max-width:1080px!important;padding:24px 40px 26px!important;margin-top:8px!important}
+#start-screen .mb-6{margin-bottom:14px!important}
+#start-screen .space-y-4{display:grid!important;grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr);gap:10px 26px!important;align-items:start}
+#start-screen .space-y-4>*{margin-top:0!important}
+#start-screen .space-y-4>.start-era-col{grid-column:1;grid-row:1/span 5}
+#start-screen .space-y-4>*:nth-child(2){grid-column:2;grid-row:1}
+#start-screen .space-y-4>*:nth-child(3){grid-column:2;grid-row:2}
+#start-screen .space-y-4>*:nth-child(4){grid-column:2;grid-row:3}
+#start-screen .space-y-4>*:nth-child(5){grid-column:2;grid-row:4}
+#start-screen .space-y-4>*:nth-child(6){grid-column:2;grid-row:5}
+#scenario-list{grid-template-columns:repeat(2,1fr)!important}
+#job-list{grid-template-columns:repeat(2,1fr)!important;gap:8px!important}
 #game-screen{max-width:1440px!important}
-#game-screen .lg\:grid-cols-3{grid-template-columns:minmax(0,1fr) 420px!important}
+#game-screen .lg\:grid-cols-3{grid-template-columns:minmax(0,1fr) 380px!important;align-items:start}
+#game-screen .lg\:col-span-2{grid-column:auto!important;flex-direction:row!important;align-items:flex-start;gap:12px!important}
+#tab-bar{flex:0 0 176px;width:176px;display:flex!important;flex-direction:column;gap:6px!important}
+#tab-bar button{padding:11px 12px!important;font-size:14px;text-align:left;line-height:1.3}
+#tab-bar .tab-dot{top:10px;right:10px}
+#game-screen .lg\:col-span-2>.tab-panel{flex:1 1 auto;min-width:0;max-height:none!important;overflow:visible!important;padding-right:0}
 #panel-action{grid-template-columns:repeat(3,1fr)!important}
 #panel-upgrade .grid-cols-2,#panel-politics .grid-cols-2,#panel-family .grid-cols-2{grid-template-columns:repeat(3,1fr)!important}
-#log-box{font-size:13px!important;line-height:1.6;min-height:420px}
+#game-screen .lg\:grid-cols-3>div:last-child{position:sticky;top:16px}
+#log-box{font-size:13px!important;line-height:1.6;min-height:360px;max-height:calc(100vh - 330px)}
 #event-modal>div,#ending-modal>div{max-width:760px!important;padding:34px!important}
-#tab-bar button{padding-top:12px;padding-bottom:12px;font-size:14px}
 .res-card{padding:16px!important}
+}
+@media (min-width:1024px) and (max-width:1199px){
+#game-screen .lg\:grid-cols-3{grid-template-columns:minmax(0,1fr) 320px!important}
+#tab-bar{flex-basis:150px;width:150px}
+#panel-action{grid-template-columns:repeat(2,1fr)!important}
+#panel-upgrade .grid-cols-2,#panel-politics .grid-cols-2,#panel-family .grid-cols-2{grid-template-columns:repeat(2,1fr)!important}
 }
 </style>
 <style id="mobile-simplify">/* 모바일 글씨·스크롤 최적화: 로직 무변경, 표시만 조정 */
@@ -234,6 +256,7 @@ details.cross-promo-fold+.site-foot{margin-top:6px!important;font-size:10.5px!im
         </div>
 
         <div class="space-y-4">
+            <div class="start-era-col">
             <!-- 시작 시대 선택 -->
             <div>
                 <label class="block text-xs text-stone-400 mb-1.5" title="어느 시대에서 시작해도 2300년까지 이어지며, 세이브는 시대별로 분리됩니다">시작 시대 <span class="opacity-60 font-normal">· 세이브는 시대별 분리</span></label>
@@ -306,6 +329,7 @@ details.cross-promo-fold+.site-foot{margin-top:6px!important;font-size:10.5px!im
                         <div class="text-[10px] text-amber-300 mt-1">패시브: 무예 +3 · 명성 +10</div>
                     </button>
                 </div>
+            </div>
             </div>
             <!-- 성별 & 이름 -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
