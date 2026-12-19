@@ -335,7 +335,7 @@ input,select,textarea{min-height:40px;font-size:16px!important}
                 <div id="gender-office-note" class="hidden mt-2 p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-[11px] leading-relaxed text-rose-100"></div>
             </div>
 
-            <button onclick="startGame()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-stone-950 font-black text-base shadow-lg transition transform hover:scale-[1.01]">
+            <button id="start-btn" type="button" onclick="startGame()" style="touch-action:manipulation;position:relative;z-index:2" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-stone-950 font-black text-base shadow-lg transition transform hover:scale-[1.01]">
                 가문 시작하기
             </button>
             <button onclick="loadGame(true)" class="w-full py-2.5 rounded-2xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-amber-300 font-bold text-xs transition">
@@ -6681,7 +6681,19 @@ function getJobNameForEra(jobId, year) {
 function startGame() {
     const sc = scenarioOf(selectedScenario);
     const sy = sc.year;
-    if ((localStorage.getItem(saveKeyFor(sy)) || (sy === 1370 && localStorage.getItem('gamun_save_v1'))) && !confirm(sc.name + ' 세이브가 있습니다. 처음부터 시작하면 해당 시대 기록을 덮어씁니다. (다른 시대 세이브는 유지됩니다) 계속할까요?')) return;
+    // 세이브 덮어쓰기 확인: 브라우저 confirm()은 인앱 웹뷰에서 막혀 버튼이 안 눌리는 것처럼 보일 수 있어, 버튼을 한 번 더 눌러 확정하는 방식으로 확인한다
+    if ((localStorage.getItem(saveKeyFor(sy)) || (sy === 1370 && localStorage.getItem('gamun_save_v1')))
+        && !(window.__startOverwriteYear === sy && Date.now() < (window.__startOverwriteUntil || 0))) {
+        window.__startOverwriteYear = sy;
+        window.__startOverwriteUntil = Date.now() + 6000;
+        const sb = document.getElementById('start-btn');
+        if (sb) {
+            sb.textContent = '⚠ ' + sc.name + ' 세이브를 덮어쓰고 새로 시작 — 한 번 더 누르세요';
+            setTimeout(() => { if (sb.textContent.startsWith('⚠')) sb.textContent = '가문 시작하기'; }, 6000);
+        }
+        return;
+    }
+    window.__startOverwriteYear = null;
     UPGRADES.forEach(u=>u.count=0);
     Object.assign(state, { year:sy, month:1, age:20, gen:1, startYear:sy, nation: (sy === 300 || sy === 475) ? selectedNation : sy === 900 ? selectedNation2 : sy === 668 ? selectedNation668 : 'silla', originNation: (sy === 300 || sy === 475) ? selectedNation : sy === 900 ? selectedNation2 : sy === 668 ? selectedNation668 : 'silla', power:{goguryeo:2,baekje:2,silla:2,taebong:2,hubaekje:2}, safety:100, rankIdx:0, rankSinceYear:sy, faction:null, merit:0, recommendDeclinedUntilYear:0,
         align:{proJapan:0,antiJapan:0,proUS:0,neutral:0}, flags:{}, spouse:null, concubines:[], childrenList:[],
@@ -10069,7 +10081,8 @@ document.getElementById('save-transfer-import').addEventListener('click',functio
   if(hash(body)!==rest.slice(dot+1))throw 0;
   var o=JSON.parse(decodeURIComponent(escape(atob(body))));
   if(o.g!==GAME||!o.d||typeof o.d!=='object')throw 0;
-  if(!confirm(KO?'현재 기기 세이브를 이 코드로 덮어쓸까요?':'Overwrite this device save with this code?'))return;
+  if(!(window.__importOverwriteUntil&&Date.now()<window.__importOverwriteUntil)){window.__importOverwriteUntil=Date.now()+6000;msg(KO?'현재 기기 세이브를 덮어씁니다. 한 번 더 누르면 불러옵니다.':'This overwrites the current save. Press once more to import.');return;}
+  window.__importOverwriteUntil=0;
   Object.keys(o.d).forEach(function(k){
    if(!PREFIXES.some(function(p){return k.indexOf(p)===0;}))return;
    var key=k;
