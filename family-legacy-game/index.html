@@ -135,10 +135,17 @@ Check your Browserslist config to be sure that your targets are set up correctly
         @keyframes modal-pop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
         #event-modal > div, #ending-modal > div { animation: modal-pop .22s ease-out; }
         @media (max-width: 640px) { body { padding: .5rem; } #event-modal, #ending-modal { padding: .5rem; } }
-        /* 메뉴 최적화: 상단 고정, 터치 영역, 패널 높이 통일, 가로 넘침 방지 */
+        /* 메뉴 최적화: 상단 헤더는 일반 흐름(아래 스탯·탭을 덮지 않음), 터치 영역, 패널 높이 통일, 가로 넘침 방지 */
         #game-screen { max-width: 64rem; }
-        #status-bar { position: sticky; top: .5rem; z-index: 30; }
+        #status-bar { position: relative; z-index: 1; }
         #status-bar button, #tab-bar button { min-height: 44px; }
+        #status-bar > div:first-child { min-width: 0; }
+        @media (max-width: 640px) {
+            #status-bar { padding: .55rem .6rem; gap: .4rem; flex-direction: column; align-items: stretch; }
+            #status-bar > div:last-child { width: 100%; flex-wrap: nowrap; gap: .25rem; }
+            #status-bar > div:last-child button { flex: 1 1 auto; min-width: 0; padding: .35rem .3rem; font-size: .74rem; line-height: 1.15; white-space: nowrap; }
+            #status-bar > div:last-child button:first-child { flex: 1.35 1 auto; }
+        }
         #tab-bar button { position: relative; font-size: .86rem; line-height: 1.25; }
         #tab-bar .tab-sub { display: block; font-size: .68rem; font-weight: 600; opacity: .75; }
         #tab-bar .tab-dot { position: absolute; top: 6px; right: 8px; width: 8px; height: 8px; border-radius: 9999px; background: #34d399; display: none; }
@@ -4795,7 +4802,7 @@ const state = {
     opposition: 0, exileUntilYear: 0, hiddenUntilYear: 0, exilePlace: null, exileHomeRegion: null, exileStartYear: 0, lastExileEventYear: 0, revolutionAttempts: {}, revolutionSuccess: 0, treasonCount: 0,
     royal: null, royalBranch: null, rulingDynasty: null, royalAttemptGen: 0, lastOppositionEventYear: 0, lastRegimeRewardYear: 0, lastRevolutionYear: 0,
     foundingMerit: null, regimeTrust: 50, coupWindows: {}, coupRolls: {}, lastCoupYear: 0, coupCount: 0,
-    majorEventPopups: {}, majorNoticeYear: 0, lastMinorEventYear: 0, estateLevel: 0,
+    majorEventPopups: {}, majorNoticeYear: 0, warEndPopups: {}, lastMinorEventYear: 0, estateLevel: 0,
     policyLean: 0, policyStances: {}, civPoints: 0, civEduPoints: 0, civMilestonesDone: {},
     kingdomInstability: 28, lastInstabilityUpdateYear: 0, instabilityShock: null, lastWarDamageYear: 0, warDamageStats: { events:0, headDeaths:0, injuries:0, familyDeaths:0, wealthLost:0, relicsLost:0, exiles:0, regionsLost:0, purges:0 }
 };
@@ -6345,7 +6352,7 @@ function loadGame(fromStart) {
             chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:1383,
             branchFamilies:[], heirRivalry:0, favoredChild:null, confiscatedRelics:[], confiscatedRegion:null, confiscatedYear:0, extinctionCount:0, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
             examCooldownUntilYear:0, examFails:0, promoFails:0, recommendDeclinedUntilYear:0, merit:0, ended:false, pendingYearEvent:0,
-            opposition:0, exileUntilYear:0, hiddenUntilYear:0, exilePlace:null, exileHomeRegion:null, exileStartYear:0, lastExileEventYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0, civPoints:0, civEduPoints:0, civMilestonesDone:{}, kingdomInstability:28, lastInstabilityUpdateYear:0, instabilityShock:null, lastWarDamageYear:0, warDamageStats:{events:0,headDeaths:0,injuries:0,familyDeaths:0,wealthLost:0,relicsLost:0,exiles:0,regionsLost:0,purges:0} };
+            opposition:0, exileUntilYear:0, hiddenUntilYear:0, exilePlace:null, exileHomeRegion:null, exileStartYear:0, lastExileEventYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, warEndPopups:{}, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0, civPoints:0, civEduPoints:0, civMilestonesDone:{}, kingdomInstability:28, lastInstabilityUpdateYear:0, instabilityShock:null, lastWarDamageYear:0, warDamageStats:{events:0,headDeaths:0,injuries:0,familyDeaths:0,wealthLost:0,relicsLost:0,exiles:0,regionsLost:0,purges:0} };
         Object.assign(state, defaults, data);
         // 구버전(6단계 직급) 세이브를 12단계 사다리로 환산
         if ((data.version || 1) < 3 && typeof data.rankIdx === 'number') {
@@ -6466,6 +6473,7 @@ function loadGame(fromStart) {
         if (Array.isArray(data.upgrades)) data.upgrades.forEach((c,i)=>{ if (UPGRADES[i]) UPGRADES[i].count=c; });
         document.getElementById('start-screen').classList.add('hidden');
         document.getElementById('game-screen').classList.remove('hidden');
+        window.scrollTo(0, 0);
         renderUpgrades(); renderActions(); renderPolitics(); renderFamily();
         setSpeed(state.userSpeed || 1); updateUI();
         addLog(`[이어하기] ${state.year}년 ${state.gen}대 가주 ${state.name}의 기록을 이어갑니다.`,'amber');
@@ -6627,7 +6635,7 @@ function startGame() {
         chronicle:[], ethos:{honor:0,wealth:0,learning:0,adapt:0}, motto:null, alliance:null, region:'capital', regionSinceYear:sy,
         branchFamilies:[], heirRivalry:0, favoredChild:null, confiscatedRelics:[], confiscatedRegion:null, confiscatedYear:0, extinctionCount:0, lastAllianceEventYear:0, lastRegionEventYear:0, lastRelicEventYear:0, lastRivalryYear:0, lastBranchEventYear:0, lastChildMarriageEventYear:0,
         examCooldownUntilYear:0, examFails:0, promoFails:0, ended:false, pendingYearEvent:0,
-        opposition:0, exileUntilYear:0, hiddenUntilYear:0, exilePlace:null, exileHomeRegion:null, exileStartYear:0, lastExileEventYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0, civPoints:0, civEduPoints:0, civMilestonesDone:{}, kingdomInstability:28, lastInstabilityUpdateYear:0, instabilityShock:null, lastWarDamageYear:0, warDamageStats:{events:0,headDeaths:0,injuries:0,familyDeaths:0,wealthLost:0,relicsLost:0,exiles:0,regionsLost:0,purges:0} });
+        opposition:0, exileUntilYear:0, hiddenUntilYear:0, exilePlace:null, exileHomeRegion:null, exileStartYear:0, lastExileEventYear:0, revolutionAttempts:{}, revolutionSuccess:0, treasonCount:0, royal:null, royalBranch:null, rulingDynasty:null, royalAttemptGen:0, lastOppositionEventYear:0, lastRegimeRewardYear:0, lastRevolutionYear:0, foundingMerit:null, regimeTrust:50, coupWindows:{}, coupRolls:{}, lastCoupYear:0, coupCount:0, majorEventPopups:{}, majorNoticeYear:0, warEndPopups:{}, lastMinorEventYear:0, estateLevel:0, policyLean:0, policyStances:{}, lastForeignPolicyYear:0, civPoints:0, civEduPoints:0, civMilestonesDone:{}, kingdomInstability:28, lastInstabilityUpdateYear:0, instabilityShock:null, lastWarDamageYear:0, warDamageStats:{events:0,headDeaths:0,injuries:0,familyDeaths:0,wealthLost:0,relicsLost:0,exiles:0,regionsLost:0,purges:0} });
     const rawName = document.getElementById('player-name-input').value.trim();
     state.name = rawName || '이도현';
     state.surname = ((sy === 300 || sy === 475) && (state.name.startsWith('을지') || state.name.startsWith('부여') || state.name.startsWith('사택') || state.name.startsWith('흑치') || state.name.startsWith('명림'))) ? state.name.slice(0, 2) : state.name[0];
@@ -6659,6 +6667,7 @@ function startGame() {
 
     document.getElementById('start-screen').classList.add('hidden');
     document.getElementById('game-screen').classList.remove('hidden');
+    window.scrollTo(0, 0);
 
     renderUpgrades();
     renderActions();
@@ -8290,6 +8299,61 @@ function checkForeignPolicyEvents() {
     return true;
 }
 
+// ===== 주요 전쟁 종결 팝업 =====
+// 임진왜란(1592→1598)·병자호란(1636→1637)·6·25 전쟁(1950→1953)은 발발 이벤트만 있고
+// 전쟁이 끝나는 해에 아무 안내도 없었다. 정사대로 종결되는 해에 확인 팝업으로
+// 전쟁이 어떻게 끝났는지와 가문에 미친 영향을 알린다.
+// (조기 종결·격퇴·회피·통일 분기는 발발 해의 대체역사 분기 팝업이 이미 알린다.)
+function warEndEventFor(year) {
+    const trig = state.triggeredEvents || new Set();
+    const goryeo = isGoryeoRoute(year);
+    if (year === 1598) {
+        if (!trig.has(1592) || altFlag('imjinEarly')) return null; // 조기 종결이면 이미 끝난 전쟁
+        if (goryeo) return { key:'imjin-end', title:'왜군의 고려 침공 종결 — 고려가 왜군을 물리쳤다',
+            desc:'1598년, 고려 수군과 의병의 반격 끝에 왜군이 남해 포구에서 철수하며 7년에 걸친 침공이 막을 내렸습니다.\n전쟁으로 개경과 전국이 폐허가 됐지만, 고려는 나라를 지켜냈습니다.\n고려는 전후 복구와 재건의 시대로 들어섭니다.',
+            eff:{ fame:45, safety:10, wealth:-80 } };
+        return { key:'imjin-end', title:'임진왜란 종결 — 7년 전쟁이 끝났다',
+            desc:'1598년, 조선 수군과 의병의 반격 끝에 왜군이 남해에서 철수하며 7년에 걸친 임진왜란이 막을 내렸습니다.\n전쟁으로 한양과 전국이 폐허가 됐지만, 조선은 나라를 지켜냈습니다.\n가문은 전후 복구의 책임을 안은 채 재건의 시대로 들어섭니다.',
+            eff:{ fame:45, safety:10, wealth:-80 } };
+    }
+    if (year === 1637) {
+        if (!trig.has(1636) || altFlag('qingRepulsed') || altFlag('imjinEarly')) return null; // 격퇴·조기 종결이면 이미 끝난 전쟁
+        if (goryeo) return { key:'byeongja-end', title:'청군의 고려 침공 종결 — 굴욕적인 강화',
+            desc:'1637년, 고려 조정은 청군의 압박을 이기지 못하고 굴욕적인 강화를 맺으며 침공을 멈췄습니다.\n청의 압박 아래 고려는 위축됐고, 가문도 큰 상처를 입었습니다.\n전란의 불길은 꺼졌지만, 청과의 긴장은 오래 이어집니다.',
+            eff:{ fame:-25, safety:-10, wealth:-120 } };
+        return { key:'byeongja-end', title:'병자호란 종결 — 삼전도의 굴욕',
+            desc:'1637년, 남한산성의 인조가 청 태종에게 항복하며 병자호란이 막을 내렸습니다.\n삼전도에서 맺은 군신관계로 조선은 청의 압박을 받게 됐고, 가문도 큰 상처를 입었습니다.\n전란의 불길은 꺼졌지만, 청과의 긴장은 오래 이어집니다.',
+            eff:{ fame:-25, safety:-10, wealth:-120 } };
+    }
+    if (year === 1953) {
+        if (!trig.has(1950)) return null;
+        // 전쟁 없이 지나간 분기(통일·회피·개화·주권·새 왕조)는 종전 팝업을 띄우지 않는다.
+        if (altFlag('unified') || altFlag('warAvoided') || altFlag('gaehwa') || altFlag('noColon') || isDynastyRoute(year)) return null;
+        if (goryeo) return { key:'koreanwar-end', title:'한반도 내전 휴전 — 고려 연방의 종전',
+            desc:'1953년, 고려 연방을 둘로 갈랐던 내전이 휴전 협정으로 멈췄습니다.\n휴전선이 남아 긴장은 이어지지만, 포화가 멈추며 고려 연방은 재건과 교류의 시대로 들어섭니다.\n가문도 전쟁의 상처를 안은 채 새 시대를 맞습니다.',
+            eff:{ fame:30, safety:15, wealth:-100 } };
+        return { key:'koreanwar-end', title:'6·25 전쟁 종전 — 휴전협정이 맺어지다',
+            desc:'1953년, 3년에 걸친 6·25 전쟁이 정전협정으로 멈췄습니다.\n휴전선이 그어지고 분단이 굳어졌지만, 포화가 멈추며 재건과 산업화의 시대가 열립니다.\n가문도 전쟁의 상처를 안은 채 새 시대를 맞습니다.',
+            eff:{ fame:30, safety:15, wealth:-100 } };
+    }
+    return null;
+}
+function checkWarEndEvent() {
+    const info = warEndEventFor(state.year);
+    if (!info) return false;
+    state.warEndPopups = state.warEndPopups || {};
+    if (state.warEndPopups[info.key]) return false; // 같은 종전 팝업을 두 번 띄우지 않는다
+    state.warEndPopups[info.key] = state.year;
+    const sum = applyEffect(info.eff || {});
+    recordChronicle(info.title);
+    addLog(`[전쟁 종결] ${info.title}`, 'amber');
+    state.lastEventYear = state.year;
+    state.majorNoticeYear = state.year; // 종전 팝업이 뜬 해에는 자잘한 랜덤 이벤트를 겹치지 않는다
+    showModal('전쟁 종결', `${state.year}년`, info.title,
+        info.desc + (sum.length ? `\n\n[가문 영향] ${sum.join(' · ')}` : ''),
+        [{ text:'전쟁의 결말을 지켜본다', eff:{} }], null);
+    return true;
+}
 function checkYearlyEvents() {
     if (checkExileEvents()) return;
     if (checkRestoration()) return;
@@ -8306,6 +8370,8 @@ function checkYearlyEvents() {
     }
     // 0) 정권·체제 전환 같은 중대 사건은 먼저 팝업으로 알린다
     if (checkMajorRegimeNotice()) drainModalQueue();
+    // 0-1) 주요 전쟁 종결(임진왜란·병자호란·6·25 전쟁)은 확인 팝업으로 알린다
+    if (checkWarEndEvent()) return;
     // 1) 고정 역사 이벤트 (+대체역사 변형/분기 선택지) — 승급·반대 이벤트에 밀려 사라지지 않게 먼저 띄운다
     const ev = EVENTS.find(e => e.year === state.year && !state.triggeredEvents.has(e.year) && !(e.year === 668 && (state.startYear || 1370) >= 668));
     if (ev && regimeChangedForCoup(ev.year) && FIXED_COUP_EVENT_YEARS.has(ev.year)) {
