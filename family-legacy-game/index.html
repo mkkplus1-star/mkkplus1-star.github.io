@@ -187,6 +187,39 @@ body{padding:24px!important;font-size:16px}
 .res-card{padding:16px!important}
 }
 </style>
+<style id="mobile-simplify">/* 모바일 글씨·스크롤 최적화: 로직 무변경, 표시만 조정 */
+html,body{overflow-x:hidden}
+img,svg,canvas,video{max-width:100%;height:auto}
+table{max-width:100%}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.clamp2.open{-webkit-line-clamp:unset;overflow:visible}
+.clamp2:not(.open)::after{content:' …더보기';color:#fbbf24;font-weight:700}
+@media (max-width:640px){
+body{padding:.4rem!important}
+button,summary{min-height:40px}
+input,select,textarea{min-height:40px;font-size:16px!important}
+#start-screen{margin-top:.6rem;margin-bottom:.6rem;padding:1rem .8rem;border-radius:1.1rem}
+#start-screen .space-y-4>*+*{margin-top:.7rem!important}
+#start-screen .mb-6{margin-bottom:.8rem!important}
+#scenario-list button,#job-list button{padding:.55rem .6rem!important}
+#game-screen{padding-bottom:1.2rem}
+#game-screen.space-y-3>*+*{margin-top:.5rem!important}
+.res-card{padding:.45rem .6rem!important}
+.res-card .text-lg{font-size:1rem!important;line-height:1.25}
+.tab-panel{max-height:52dvh;padding-right:.1rem}
+.tab-panel>div{padding:.55rem .65rem}
+#panel-action{gap:.45rem}
+#log-box{max-height:150px;font-size:.74rem}
+#event-modal,#ending-modal{padding:.45rem}
+#event-modal>div,#ending-modal>div{max-height:94dvh;padding:1rem!important;border-radius:1.1rem}
+#event-desc{max-height:36dvh;overflow-y:auto;overscroll-behavior:contain}
+#ending-desc{max-height:30dvh;overflow-y:auto;overscroll-behavior:contain}
+#ending-chronicle{max-height:26dvh!important}
+#save-transfer summary{display:flex;align-items:center;justify-content:center}
+#tab-bar button{min-height:48px}
+}
+</style>
+
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
 </head>
@@ -445,10 +478,10 @@ body{padding:24px!important;font-size:16px}
             <h2 id="ending-title" class="font-serif-kr text-2xl font-black text-amber-400">엔딩 제목</h2>
             <p id="ending-desc" class="text-sm text-stone-200 leading-relaxed whitespace-pre-line"></p>
             <div id="ending-stats" class="grid grid-cols-3 gap-2 bg-stone-800/80 p-3 rounded-xl text-xs"></div>
-            <div class="text-left bg-stone-800/60 p-3 rounded-xl">
-                <div class="text-xs font-bold text-amber-300 mb-1">📜 가문 연대기</div>
+            <details class="text-left bg-stone-800/60 p-3 rounded-xl">
+                <summary class="text-xs font-bold text-amber-300 cursor-pointer">📜 가문 연대기 펼치기</summary>
                 <div id="ending-chronicle" class="text-[11px] text-stone-300 leading-relaxed max-h-44 overflow-y-auto space-y-1"></div>
-            </div>
+            </details>
             <div class="p-3 rounded-xl bg-stone-800/70 border border-stone-700">
                 <div class="text-xs font-bold text-sky-300 mb-1">다른 가문 이야기 (교차 홍보)</div>
                 <div class="flex flex-wrap gap-2 text-xs">
@@ -10036,5 +10069,29 @@ document.getElementById('save-transfer-import').addEventListener('click',functio
 })();
 </script>
 <!-- save-transfer:end -->
+<script>/* 긴 설명 접기: 110자 넘는 설명 문단만 2줄로 접고 탭하면 펼침 (로직 무변경) */
+(function(){
+  function clampEl(el){
+    if(!el||el.dataset.clamped||el.closest('button'))return;
+    if((el.textContent||'').trim().length<110)return;
+    if(el.querySelector('button,input,select,textarea,a'))return;
+    el.dataset.clamped='1';el.classList.add('clamp2');
+    el.addEventListener('click',function(e){e.stopPropagation();el.classList.toggle('open');});
+  }
+  function scan(){
+    clampEl(document.getElementById('scenario-desc'));
+    clampEl(document.getElementById('gender-office-note'));
+    document.querySelectorAll('.tab-panel p,.tab-panel div').forEach(function(el){
+      if(el.children.length===0)clampEl(el);
+    });
+  }
+  var t=null;
+  function queue(){clearTimeout(t);t=setTimeout(scan,250);}
+  document.addEventListener('DOMContentLoaded',function(){
+    scan();
+    new MutationObserver(queue).observe(document.body,{childList:true,subtree:true});
+  });
+})();
+</script>
 </body>
 </html>
