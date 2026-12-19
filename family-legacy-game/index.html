@@ -219,6 +219,17 @@ input,select,textarea{min-height:40px;font-size:16px!important}
 #tab-bar button{min-height:48px}
 }
 </style>
+<style id="action-tab-overflow-fix">/* 행동 탭: 그리드 행이 버튼 내용보다 작아져 글씨가 박스 밖으로 넘치는 문제 방지 */
+#panel-action{grid-auto-rows:max-content;align-content:start}
+#panel-action>button{box-sizing:border-box;width:100%;min-width:0;height:auto;min-height:3.5rem;padding:.65rem .75rem!important;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+#panel-action>button>div{min-width:0;max-width:100%;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+@media (max-width:430px){
+#panel-action{gap:.5rem}
+#panel-action>button{min-height:3.625rem;padding:.6rem .7rem!important}
+#panel-action>button>div:first-child{font-size:.82rem!important;line-height:1.35!important}
+#panel-action>button>div:last-child{font-size:.74rem!important;line-height:1.4!important;margin-top:.1rem}
+}
+</style>
 
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
