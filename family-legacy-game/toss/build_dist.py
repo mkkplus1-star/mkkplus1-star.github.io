@@ -161,11 +161,20 @@ window.AdBridge = (function () {
     };
 })();"""
 
-BRIDGE_TAG = """<script>window.__AIT_BUILD__ = true;</script>
-</head>"""
-BRIDGE_TAG_OLD = "</head>"
 SCRIPT_TAG = """<script type="module" src="./ait-bridge.js"></script>
 </body>"""
+
+# 2026-12-20 SEO 작업으로 웹 원본 head에 description·keywords·robots(index)·canonical·OG·JSON-LD·GA4(gtag)가 들어갔다.
+# 토스 실행 빌드(그리고 GitHub Pages에 함께 배포되는 toss/dist)는 본체 웹판과 내용이 중복되므로
+# 원스토어 빌드처럼 최소 head로 정리한다: charset · __AIT_BUILD__ · robots noindex,follow · viewport · title.
+SEO_HEAD_START = '    <meta name="description"'
+VIEWPORT_OPEN = '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />'
+TOSS_HEAD_BLOCK = ('    <script>window.__AIT_BUILD__ = true;</script>\n'
+                   '    <meta name="robots" content="noindex,follow">\n'
+                   '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />')
+ROBOTS_NOINDEX = '<meta name="robots" content="noindex,follow">'
+TITLE_WEB = '<title>충신이냐 역적이냐: 2000년 가문 키우기 | 무료 웹게임</title>'
+TITLE_TOSS = '<title>충신이냐 역적이냐: 2000년 가문 키우기</title>'
 
 
 def run(cmd, **kw):
@@ -185,9 +194,21 @@ def main():
         raise SystemExit(f"데모 AdBridge 블록을 정확히 1개 찾지 못했습니다 (count={html.count(DEMO_BRIDGE)})")
     html = html.replace(DEMO_BRIDGE, TOSS_BRIDGE)
 
-    if html.count(BRIDGE_TAG_OLD) != 1:
-        raise SystemExit("/head 태그가 1개가 아닙니다")
-    html = html.replace(BRIDGE_TAG_OLD, BRIDGE_TAG, 1)
+    # 웹 SEO/GA4 head 블록 제거 → 토스 최소 head (원스토어 빌드와 동일한 규칙)
+    if html.count(SEO_HEAD_START) != 1 or html.count(VIEWPORT_OPEN) != 1:
+        raise SystemExit(f"웹 head 앵커를 찾지 못했습니다 (description={html.count(SEO_HEAD_START)}, viewport={html.count(VIEWPORT_OPEN)})")
+    i = html.index(SEO_HEAD_START)
+    j = html.index(VIEWPORT_OPEN)
+    if not (0 < i < j):
+        raise SystemExit("웹 head 블록 순서가 예상과 다릅니다")
+    head_block = html[i:j + len(VIEWPORT_OPEN)]
+    for must in ("googletagmanager", "application/ld+json", 'rel="canonical"', 'name="robots"'):
+        if must not in head_block:
+            raise SystemExit(f"제거 대상 웹 head 블록에 {must} 가 없습니다")
+    html = html[:i] + TOSS_HEAD_BLOCK + html[j + len(VIEWPORT_OPEN):]
+    if html.count(TITLE_WEB) != 1:
+        raise SystemExit(f"웹 title을 정확히 1개 찾지 못했습니다 (count={html.count(TITLE_WEB)})")
+    html = html.replace(TITLE_WEB, TITLE_TOSS, 1)
 
     if html.count("</body>") != 1:
         raise SystemExit("/body 태그가 1개가 아닙니다")
@@ -218,6 +239,12 @@ def main():
         "ait-bridge.js 스크립트 태그": 'src="./ait-bridge.js"' in dist_html,
         "window.__AIT_BUILD__ 마커": "window.__AIT_BUILD__ = true" in dist_html,
         "원스토어 브리지 미잔존": "__ONESTORE_ADS__" not in dist_html,
+        "robots noindex,follow": ROBOTS_NOINDEX in dist_html and "index,follow,max-image-preview" not in dist_html,
+        "canonical 제거": 'rel="canonical"' not in dist_html,
+        "GA4(gtag) 제거": "googletagmanager" not in dist_html and "gtag(" not in dist_html,
+        "OG·JSON-LD 제거": "application/ld+json" not in dist_html and "og:title" not in dist_html and "twitter:card" not in dist_html,
+        "외부 스토어 링크 0건": all(x not in dist_html for x in ("apps.microsoft.com", "play.google.com", "onestore.co.kr", "apps.apple.com")),
+        "애드센스 0건": "adsbygoogle" not in dist_html and "pagead2.googlesyndication" not in dist_html,
     }
     failed = [k for k, v in checks.items() if not v]
     for k, v in checks.items():

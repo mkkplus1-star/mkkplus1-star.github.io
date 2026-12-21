@@ -54,6 +54,9 @@ npx ait build                               # family-legacy-700.ait 생성 (depl
 | 2026-12-18 | 최초 `.ait` (`20261218-1`) — 1370 기준 웹 빌드 | `01a287d6-e8bc-7440-ad1f-95051396b2c0` |
 | 2026-12-19 | 2000년판 v6 (5.01MB) 기준 재빌드 — 시작 시대 10종·300~2300년·엔딩 36종 | `01a28b70-fb4f-75d5-8e2e-ff93fb9331f7` |
 | 2026-12-19 | v7 수정본 `(7)` (5.00MB) 기준 재빌드 — 클릭 활동(가업 힘쓰기) 제거·직업 설명 정리 | `01a28b9b-60e1-7b8f-9d90-2b49cd3ae7b3` |
+| 2026-12-22 | 2000년판 v8 — 웹 최신본(`a8aacc9`) 반영(공화정 어휘 자연화·메뉴 정리·PC 2단·결과 공유 카드) + head 최소화(noindex,follow·GA4/OG/JSON-LD 제거). 콘솔 버전 `20261222-4`, 2026-12-22 08:02 출시 | `01a29ac5-765d-7362-9e37-bdac2cac618d` |
+
+- 2026-12-22 빌드부터: 웹 원본 head의 SEO 메타(description·keywords·robots index·canonical·OG·JSON-LD)·GA4(gtag)는 토스 실행 빌드에서 제거하고, 원스토어 빌드처럼 `robots: noindex,follow` 최소 head로 만든다. (그 전 `a8aacc9`에서 손으로 넣은 noindex 메타 태그가 깨져 있던 것을 재빌드로 정리)
 
 - 세이브 키: v6 부터 시대별 `gamun_save_v2_{시작연도}` (예: `gamun_save_v2_1370`). 1370 시작은 기존 `gamun_save_v1` 도 읽어 이어하기가 된다(마이그레이션 호환).
 - 광고 그룹 ID·브리지(`src/ait-bridge.js`)는 2026-12-18 발급본 그대로이며 이번 빌드에서 바뀌지 않았다.
