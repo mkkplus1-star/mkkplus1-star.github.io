@@ -859,14 +859,16 @@
     /*************************************************************************
      * 수익화·분석 스위치 (배포 전 준비 상태)
      * - 승인 후 adsenseEnabled만 true로 바꾸고 adSlot에 광고 단위 ID를 넣으면 하단 슬롯이 활성화됩니다.
-     * - 쿠팡 파트너스는 현재 enabled=true (재고·발주 탭 하단 문맥형 바).
+     * - 쿠팡 파트너스는 2026-12-22 직접 검색 URL(np/search?lptag=)이 "사용권한이 없습니다(Access Denied 403)"로
+     *   차단되는 것이 확인되어 임시 비활성화(false)했습니다. 정식 단축 링크(link.coupang.com/a/…)를 발급받아
+     *   AFF_ITEMS URL을 교체한 뒤 다시 true로 켜세요.
      * - GA4는 배포 시 ga4Enabled=true로 바꾸면 비공개 속성 G-NTSP6HP2P4로 집계됩니다.
      *************************************************************************/
     const AD_CONFIG = {
       adsenseEnabled: false,
       pubId: 'ca-pub-1789929172356675',
       adSlot: '',
-      coupangEnabled: true,
+      coupangEnabled: false,
       coupangPartnersId: 'AF5031829',
       ga4Enabled: true,
       ga4Id: 'G-NTSP6HP2P4'
