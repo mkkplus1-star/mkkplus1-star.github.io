@@ -174,6 +174,16 @@
       </div>
     </div>
 
+    <!-- 매장 선택 바 (다중 매장 관리) -->
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 pb-1.5 no-print" id="storeBar">
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <label for="storeSelect" class="sr-only">매장 선택</label>
+        <select id="storeSelect" aria-label="매장 선택" class="flex-1 min-w-0 sm:flex-none sm:w-64 min-h-[36px] rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-gray-800"></select>
+        <button id="btnStoreManage" type="button" class="shrink-0 min-h-[36px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 transition">매장 관리</button>
+        <span id="storeCountInfo" class="hidden sm:inline text-[11px] text-gray-500 ml-0.5"></span>
+      </div>
+    </div>
+
     <!-- 5개 메인 탭 -->
     <nav class="max-w-7xl mx-auto px-3 sm:px-6 pb-2 overflow-x-auto">
       <div class="flex gap-1.5 min-w-max">
@@ -553,6 +563,11 @@
         </div>
       </div>
 
+      <!-- 상시 5인 이상 판정 주의 문구 (다중 매장) -->
+      <p class="text-[11px] text-gray-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 leading-relaxed">
+        ※ 상시 5인 이상 기준은 사업장(사업자번호·장소) 단위로 판단합니다. 여러 매장을 운영 중이라면 동일 사업자번호·사업장 여부에 따라 기준이 달라질 수 있으므로 화면의 판정은 참고값으로만 사용하세요.
+      </p>
+
       <!-- 직원별 급여 산출 테이블 -->
       <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
         <div class="overflow-x-auto">
@@ -770,6 +785,55 @@
     </div>
   </footer>
 
+  <!-- 매장 관리 모달 -->
+  <div id="storeModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3 no-print">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-gray-900">매장 관리</h3>
+        <button id="btnCloseStoreModal" type="button" class="text-gray-500 hover:text-gray-900 px-2 py-1 text-lg" aria-label="닫기">&times;</button>
+      </div>
+      <p class="text-xs text-gray-600 leading-relaxed">
+        매장마다 매출·영업시간·직원·시간표·급여·세금 체크리스트·재고가 완전히 분리 저장됩니다. 매장은 최소 1개가 유지됩니다.
+      </p>
+      <div id="storeList" class="space-y-2"></div>
+      <div class="border-t border-gray-200 pt-3 space-y-2">
+        <label class="block text-xs font-semibold text-gray-700" for="newStoreNameInput">새 매장 추가</label>
+        <div class="flex gap-2">
+          <input id="newStoreNameInput" type="text" maxlength="40" placeholder="예: 강남점" class="flex-1 min-w-0 rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm" />
+          <button id="btnAddStore" type="button" class="shrink-0 min-h-[38px] px-3 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">추가</button>
+        </div>
+      </div>
+      <p class="text-[11px] text-gray-500 leading-relaxed">
+        ※ 상시 5인 이상 기준은 사업장(사업자번호·장소) 단위로 판단합니다. 여러 매장을 한 사업자로 운영하는지에 따라 달라질 수 있으므로 급여 탭의 '상시 5인 이상' 설정은 참고값으로만 사용하세요.
+      </p>
+    </div>
+  </div>
+
+  <!-- 매장 이름 변경 모달 -->
+  <div id="storeNameModal" class="hidden fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-3 no-print">
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <h4 id="storeNameTitle" class="text-base font-bold text-gray-900">매장 이름 변경</h4>
+      <input id="storeNameInput" type="text" maxlength="40" placeholder="매장 이름 (예: 강남점)" class="w-full rounded-lg border border-gray-300 px-2.5 py-2 text-sm" />
+      <div class="flex justify-end gap-2">
+        <button id="btnStoreNameCancel" type="button" class="min-h-[40px] px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium hover:bg-gray-50">취소</button>
+        <button id="btnStoreNameOk" type="button" class="min-h-[40px] px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 구버전(단일 매장) JSON 백업 복원 방식 선택 모달 -->
+  <div id="legacyImportModal" class="hidden fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-3 no-print">
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-5 space-y-3">
+      <h4 class="text-base font-bold text-gray-900">구버전 백업 복원</h4>
+      <p class="text-xs text-gray-600 leading-relaxed">예전 단일 매장 백업 파일입니다. 어떻게 복원할까요?</p>
+      <div class="space-y-2">
+        <button id="btnLegacyAsNew" type="button" class="w-full min-h-[42px] rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">새 매장으로 추가</button>
+        <button id="btnLegacyOverwrite" type="button" class="w-full min-h-[42px] rounded-lg border border-gray-300 bg-white text-gray-800 text-sm font-medium hover:bg-gray-50">현재 매장에 덮어쓰기</button>
+        <button id="btnLegacyCancel" type="button" class="w-full min-h-[38px] rounded-lg text-gray-500 text-sm font-medium hover:bg-gray-50">취소</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 데이터 백업/설정 모달 -->
   <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3">
     <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
@@ -874,7 +938,9 @@
       ga4Id: 'G-NTSP6HP2P4'
     };
 
-    const STORAGE_KEY = 'store_ops_manager_v1';
+    const STORAGE_KEY = 'store_ops_manager_v1'; // 기존 단일 매장 키 그대로 사용 → 불러올 때 자동으로 1호점 마이그레이션
+    const STORE_SCHEMA_VERSION = 2;
+    const DEFAULT_STORE_NAME = '기본 매장';
     const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
     const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
@@ -965,28 +1031,146 @@
       });
       return out;
     }
-    let state = loadState();
+    // ==================== 다중 매장 저장 구조 (2026-12-22) ====================
+    // 저장 형태: { version: 2, activeStoreId, stores: [{ id, name, data: <단일 매장 state>, createdAt, updatedAt }] }
+    // 기존 단일 매장 데이터(store_ops_manager_v1)는 '기본 매장' 1호점으로 자동 마이그레이션된다.
+    let storeDoc = null;
+    let state = null;
     let pendingCsvParsed = null;
     let confirmCallback = null;
+    let storeNameAction = null; // { type: 'rename', id }
+    let pendingLegacyImport = null;
 
-    function loadState() {
+    function newStoreId() {
+      return 'store_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    }
+    function makeStore(name, data) {
+      const now = Date.now();
+      return {
+        id: newStoreId(),
+        name: String(name || '').trim().slice(0, 40) || DEFAULT_STORE_NAME,
+        data: sanitizeState(data || getDefaultState()),
+        createdAt: now,
+        updatedAt: now
+      };
+    }
+    function isMultiStoreDoc(obj) {
+      return !!(obj && typeof obj === 'object' && Number(obj.version) >= STORE_SCHEMA_VERSION && Array.isArray(obj.stores));
+    }
+    function isLegacySingleStoreState(obj) {
+      return !!(obj && typeof obj === 'object' && !Array.isArray(obj) && !isMultiStoreDoc(obj) &&
+        ['salesRows', 'salesChannels', 'hours', 'staff', 'payrollOptions', 'compliance', 'inventory', 'staffing'].some(k => k in obj));
+    }
+    function makeDefaultStoreDoc() {
+      const st = makeStore(DEFAULT_STORE_NAME, getDefaultState());
+      return { version: STORE_SCHEMA_VERSION, activeStoreId: st.id, stores: [st] };
+    }
+    function sanitizeMultiStoreDoc(doc) {
+      const stores = [];
+      const seen = new Set();
+      (Array.isArray(doc.stores) ? doc.stores : []).forEach((s, i) => {
+        if (!s || typeof s !== 'object') return;
+        let id = String(s.id || ('store_' + i)).trim() || ('store_' + i);
+        while (seen.has(id)) id = newStoreId();
+        seen.add(id);
+        const nm = String(s.name || ('매장 ' + (i + 1))).trim().slice(0, 40) || ('매장 ' + (i + 1));
+        stores.push({
+          id, name: nm,
+          data: sanitizeState(s.data),
+          createdAt: Number(s.createdAt) || Date.now(),
+          updatedAt: Number(s.updatedAt) || Date.now()
+        });
+      });
+      if (!stores.length) stores.push(makeStore(DEFAULT_STORE_NAME, getDefaultState()));
+      const active = stores.some(s => s.id === doc.activeStoreId) ? doc.activeStoreId : stores[0].id;
+      return { version: STORE_SCHEMA_VERSION, activeStoreId: active, stores };
+    }
+    function loadStoreDoc() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return getDefaultState();
+        if (!raw) { storeDoc = makeDefaultStoreDoc(); state = storeDoc.stores[0].data; return; }
         const parsed = JSON.parse(raw);
-        return sanitizeState(parsed);
+        if (isMultiStoreDoc(parsed)) {
+          storeDoc = sanitizeMultiStoreDoc(parsed);
+        } else if (isLegacySingleStoreState(parsed)) {
+          // 기존 단일 매장 데이터 → 1호점('기본 매장')으로 안전하게 마이그레이션 후 즉시 저장
+          const st = makeStore(DEFAULT_STORE_NAME, parsed);
+          storeDoc = { version: STORE_SCHEMA_VERSION, activeStoreId: st.id, stores: [st] };
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(storeDoc)); } catch (e) {}
+        } else {
+          storeDoc = makeDefaultStoreDoc();
+        }
       } catch (e) {
-        return getDefaultState();
+        storeDoc = makeDefaultStoreDoc();
       }
+      const active = storeDoc.stores.find(s => s.id === storeDoc.activeStoreId) || storeDoc.stores[0];
+      storeDoc.activeStoreId = active.id;
+      state = active.data;
     }
-
-    function saveState() {
+    function getActiveStore() {
+      return storeDoc.stores.find(s => s.id === storeDoc.activeStoreId) || storeDoc.stores[0];
+    }
+    function getActiveStoreName() {
+      return getActiveStore() ? getActiveStore().name : DEFAULT_STORE_NAME;
+    }
+    function persistStoreDoc() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(storeDoc));
       } catch (e) {
         showToast('저장 공간이 부족합니다. 백업 후 일부 데이터를 정리하세요.');
       }
     }
+    function saveState() {
+      const cur = getActiveStore();
+      cur.data = state;
+      cur.updatedAt = Date.now();
+      persistStoreDoc();
+    }
+    function uniqueStoreName(base) {
+      const used = new Set(storeDoc.stores.map(s => s.name));
+      if (!used.has(base)) return base;
+      for (let n = 2; n < 100; n++) { const nm = `${base} ${n}`; if (!used.has(nm)) return nm; }
+      return `${base} ${Date.now().toString(36)}`;
+    }
+    function safeFileName(s) {
+      return String(s || '매장').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_').slice(0, 24) || '매장';
+    }
+    function storeDocToExport() {
+      const cur = getActiveStore();
+      cur.data = state;
+      return {
+        app: 'store-manager',
+        exportedAt: new Date().toISOString(),
+        version: STORE_SCHEMA_VERSION,
+        activeStoreId: storeDoc.activeStoreId,
+        stores: storeDoc.stores.map(s => ({ id: s.id, name: s.name, data: s.data, createdAt: s.createdAt, updatedAt: s.updatedAt }))
+      };
+    }
+    function renderStoreBar() {
+      const sel = document.getElementById('storeSelect');
+      if (!sel) return;
+      sel.innerHTML = storeDoc.stores.map(s => {
+        const nm = s.id === storeDoc.activeStoreId ? `${s.name} (현재)` : s.name;
+        return `<option value="${esc(s.id)}">${esc(nm)}</option>`;
+      }).join('');
+      sel.value = storeDoc.activeStoreId;
+      const info = document.getElementById('storeCountInfo');
+      if (info) info.textContent = `매장 ${storeDoc.stores.length}개`;
+    }
+    function switchStore(id) {
+      if (!id || id === storeDoc.activeStoreId) return;
+      const target = storeDoc.stores.find(s => s.id === id);
+      if (!target) return;
+      const cur = getActiveStore();
+      cur.data = state;
+      cur.updatedAt = Date.now();
+      storeDoc.activeStoreId = id;
+      state = target.data;
+      persistStoreDoc();
+      renderAll();
+      showToast(`「${target.name}」 매장으로 전환했습니다.`);
+    }
+    loadStoreDoc();
 
     // 유틸
     function esc(v) {
@@ -2205,6 +2389,7 @@
       document.getElementById('payslipPrintArea').innerHTML = `
         <div class="border-b border-gray-300 pb-3">
           <h3 class="text-lg font-bold text-gray-900">간이 급여명세서 (예상)</h3>
+          <p class="text-xs text-gray-700 font-semibold mt-1.5">매장: <span class="text-gray-900">${esc(getActiveStoreName())}</span></p>
           <p class="text-xs text-gray-500 mt-0.5">발급일: ${todayStr()} · 참고용 시뮬레이션</p>
         </div>
         <div class="grid grid-cols-2 gap-2 text-sm bg-gray-50 p-3 rounded-lg">
@@ -2392,11 +2577,152 @@
     }
 
     function renderAll() {
+      renderStoreBar();
       renderSalesTab();
       renderScheduleTab();
       renderPayrollTab();
       renderComplianceTab();
       renderInventoryTab();
+    }
+
+    // ==================== 다중 매장 관리 UI ====================
+    function openStoreModal() {
+      document.getElementById('newStoreNameInput').value = '';
+      renderStoreList();
+      document.getElementById('storeModal').classList.remove('hidden');
+    }
+    function renderStoreList() {
+      const box = document.getElementById('storeList');
+      if (!box) return;
+      box.innerHTML = storeDoc.stores.map(s => {
+        const active = s.id === storeDoc.activeStoreId;
+        return `<div class="border ${active ? 'border-blue-300 bg-blue-50/60' : 'border-gray-200'} rounded-lg p-2.5 space-y-2" data-store-row="${esc(s.id)}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-semibold text-gray-900 truncate">${esc(s.name)}</div>
+            ${active ? '<span class="shrink-0 text-[10px] font-semibold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">현재</span>' : ''}
+          </div>
+          <div class="text-[11px] text-gray-500">매출 ${s.data.salesRows.length}건 · 직원 ${s.data.staff.length}명 · 재고 ${s.data.inventory.length}개</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${active ? '' : `<button type="button" data-store-action="switch" data-store-id="${esc(s.id)}" class="min-h-[32px] px-2.5 rounded-md border border-blue-300 bg-white text-blue-700 text-xs font-medium hover:bg-blue-50">전환</button>`}
+            <button type="button" data-store-action="rename" data-store-id="${esc(s.id)}" class="min-h-[32px] px-2.5 rounded-md border border-gray-300 bg-white text-gray-700 text-xs font-medium hover:bg-gray-50">이름 변경</button>
+            <button type="button" data-store-action="duplicate" data-store-id="${esc(s.id)}" class="min-h-[32px] px-2.5 rounded-md border border-gray-300 bg-white text-gray-700 text-xs font-medium hover:bg-gray-50">복제</button>
+            <button type="button" data-store-action="delete" data-store-id="${esc(s.id)}" class="min-h-[32px] px-2.5 rounded-md border border-red-300 bg-red-50 text-red-700 text-xs font-medium hover:bg-red-100">삭제</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    function onStoreListClick(e) {
+      const btn = e.target.closest('[data-store-action]');
+      if (!btn) return;
+      const id = btn.dataset.storeId;
+      const action = btn.dataset.storeAction;
+      const s = storeDoc.stores.find(x => x.id === id);
+      if (!s) return;
+      if (action === 'switch') {
+        switchStore(id);
+        document.getElementById('storeModal').classList.add('hidden');
+      } else if (action === 'rename') {
+        openStoreNameModal(id);
+      } else if (action === 'duplicate') {
+        getActiveStore().data = state;
+        const copy = makeStore(uniqueStoreName(`${s.name} 복사본`), JSON.parse(JSON.stringify(s.data)));
+        storeDoc.stores.push(copy);
+        persistStoreDoc();
+        renderStoreBar();
+        renderStoreList();
+        showToast(`「${copy.name}」 매장을 만들었습니다.`);
+      } else if (action === 'delete') {
+        if (storeDoc.stores.length <= 1) {
+          showToast('매장은 최소 1개는 유지해야 삭제할 수 없습니다.');
+          return;
+        }
+        openConfirm('매장 삭제', `「${s.name}」 매장의 모든 데이터(매출·시간표·급여·세금 체크리스트·재고)가 삭제됩니다.\n되돌릴 수 없습니다. 계속하시겠습니까?`, () => deleteStore(id));
+      }
+    }
+    function deleteStore(id) {
+      if (storeDoc.stores.length <= 1) return;
+      const idx = storeDoc.stores.findIndex(x => x.id === id);
+      if (idx < 0) return;
+      const wasActive = id === storeDoc.activeStoreId;
+      const removedName = storeDoc.stores[idx].name;
+      if (wasActive) { const cur = getActiveStore(); cur.data = state; }
+      storeDoc.stores.splice(idx, 1);
+      if (wasActive) {
+        const next = storeDoc.stores[Math.min(idx, storeDoc.stores.length - 1)];
+        storeDoc.activeStoreId = next.id;
+        state = next.data;
+      }
+      persistStoreDoc();
+      renderAll();
+      renderStoreList();
+      showToast(`「${removedName}」 매장을 삭제했습니다.`);
+    }
+    function addStoreFromInput() {
+      const input = document.getElementById('newStoreNameInput');
+      const name = (input.value || '').trim().slice(0, 40);
+      if (!name) { showToast('매장 이름을 입력하세요.'); input.focus(); return; }
+      if (storeDoc.stores.some(s => s.name === name)) { showToast('같은 이름의 매장이 이미 있습니다.'); input.focus(); return; }
+      getActiveStore().data = state;
+      const st = makeStore(name, getDefaultState());
+      storeDoc.stores.push(st);
+      storeDoc.activeStoreId = st.id;
+      state = st.data;
+      persistStoreDoc();
+      input.value = '';
+      document.getElementById('storeModal').classList.add('hidden');
+      renderAll();
+      showToast(`「${st.name}」 매장을 추가하고 전환했습니다.`);
+    }
+    function openStoreNameModal(id) {
+      const s = storeDoc.stores.find(x => x.id === id);
+      if (!s) return;
+      storeNameAction = { type: 'rename', id };
+      document.getElementById('storeNameInput').value = s.name;
+      document.getElementById('storeNameModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('storeNameInput').focus(), 0);
+    }
+    function applyStoreNameModal() {
+      if (!storeNameAction) return;
+      const input = document.getElementById('storeNameInput');
+      const name = (input.value || '').trim().slice(0, 40);
+      if (!name) { showToast('매장 이름을 입력하세요.'); return; }
+      const target = storeDoc.stores.find(x => x.id === storeNameAction.id);
+      if (!target) { document.getElementById('storeNameModal').classList.add('hidden'); return; }
+      if (storeDoc.stores.some(x => x.id !== target.id && x.name === name)) {
+        showToast('같은 이름의 매장이 이미 있습니다.'); return;
+      }
+      target.name = name;
+      target.updatedAt = Date.now();
+      persistStoreDoc();
+      document.getElementById('storeNameModal').classList.add('hidden');
+      storeNameAction = null;
+      renderStoreBar();
+      if (!document.getElementById('storeModal').classList.contains('hidden')) renderStoreList();
+      showToast(`매장 이름을 「${name}」으로 변경했습니다.`);
+    }
+    function importLegacyAsNewStore() {
+      if (!pendingLegacyImport) return;
+      const st = makeStore(uniqueStoreName('가져온 매장'), pendingLegacyImport);
+      storeDoc.stores.push(st);
+      storeDoc.activeStoreId = st.id;
+      state = st.data;
+      pendingLegacyImport = null;
+      document.getElementById('legacyImportModal').classList.add('hidden');
+      persistStoreDoc();
+      renderAll();
+      showToast(`구버전 백업을 「${st.name}」 매장으로 추가했습니다.`);
+    }
+    function importLegacyOverwriteCurrent() {
+      if (!pendingLegacyImport) return;
+      const cur = getActiveStore();
+      cur.data = sanitizeState(pendingLegacyImport);
+      cur.updatedAt = Date.now();
+      state = cur.data;
+      pendingLegacyImport = null;
+      document.getElementById('legacyImportModal').classList.add('hidden');
+      persistStoreDoc();
+      renderAll();
+      showToast(`구버전 백업을 「${cur.name}」 매장에 덮어썼습니다.`);
     }
 
     // ==================== 이벤트 바인딩 ====================
@@ -2417,7 +2743,7 @@
       // 샘플 데이터 불러오기
       document.getElementById('btnLoadSample').addEventListener('click', () => {
         if (state.salesRows.length || state.staff.length || state.inventory.length) {
-          openConfirm('샘플 데이터 불러오기', '기존 매출·직원·재고 데이터가 샘플로 교체됩니다.\n계속하시겠습니까?', loadSampleData);
+          openConfirm('샘플 데이터 불러오기', `현재 매장(「${getActiveStoreName()}」)의 기존 매출·직원·재고 데이터가 샘플로 교체됩니다.\n다른 매장 데이터는 그대로 유지됩니다.\n계속하시겠습니까?`, loadSampleData);
         } else loadSampleData();
       });
 
@@ -2430,16 +2756,16 @@
         if (confirmCallback) confirmCallback();
       });
 
-      // JSON 백업 내보내기/불러오기/초기화
+      // JSON 백업 내보내기/불러오기/초기화 (모든 매장 데이터 포함)
       document.getElementById('btnExportJson').addEventListener('click', () => {
-        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const blob = new Blob([JSON.stringify(storeDocToExport(), null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
         a.download = `store_ops_backup_${todayStr()}.json`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast('JSON 백업 파일을 저장했습니다.');
+        showToast(`JSON 백업 파일을 저장했습니다. (매장 ${storeDoc.stores.length}개 포함)`);
       });
       document.getElementById('jsonImportInput').addEventListener('change', (e) => {
         const file = e.target.files[0];
@@ -2448,11 +2774,21 @@
         reader.onload = () => {
           try {
             const imported = JSON.parse(reader.result);
-            state = sanitizeState(imported);
-            saveState();
-            renderAll();
-            document.getElementById('settingsModal').classList.add('hidden');
-            showToast('백업 데이터를 복원했습니다.');
+            if (isMultiStoreDoc(imported)) {
+              storeDoc = sanitizeMultiStoreDoc(imported);
+              state = getActiveStore().data;
+              persistStoreDoc();
+              renderAll();
+              document.getElementById('settingsModal').classList.add('hidden');
+              showToast(`백업 데이터를 복원했습니다. (매장 ${storeDoc.stores.length}개)`);
+            } else if (isLegacySingleStoreState(imported)) {
+              // 구버전 단일 매장 백업: 새 매장으로 추가 또는 현재 매장에 덮어쓰기 선택
+              pendingLegacyImport = imported;
+              document.getElementById('settingsModal').classList.add('hidden');
+              document.getElementById('legacyImportModal').classList.remove('hidden');
+            } else {
+              showToast('올바른 JSON 백업 파일이 아닙니다.');
+            }
           } catch (err) {
             showToast('올바른 JSON 백업 파일이 아닙니다.');
           }
@@ -2461,14 +2797,30 @@
         e.target.value = '';
       });
       document.getElementById('btnOpenResetConfirm').addEventListener('click', () => {
-        openConfirm('전체 데이터 초기화', '저장된 모든 매출·시간표·급여·체크리스트·재고 데이터가 삭제됩니다.\n계속하시겠습니까?', () => {
-          state = getDefaultState();
-          saveState();
+        openConfirm('전체 데이터 초기화', `저장된 모든 매장(${storeDoc.stores.length}개)의 매출·시간표·급여·체크리스트·재고 데이터가 삭제되고\n'${DEFAULT_STORE_NAME}' 1개 매장으로 초기화됩니다.\n계속하시겠습니까?`, () => {
+          storeDoc = makeDefaultStoreDoc();
+          state = getActiveStore().data;
+          persistStoreDoc();
           renderAll();
           document.getElementById('settingsModal').classList.add('hidden');
           showToast('전체 데이터를 초기화했습니다.');
         });
       });
+
+      // ---- 다중 매장 관리 ----
+      document.getElementById('storeSelect').addEventListener('change', (e) => switchStore(e.target.value));
+      document.getElementById('btnStoreManage').addEventListener('click', openStoreModal);
+      document.getElementById('btnCloseStoreModal').addEventListener('click', () => document.getElementById('storeModal').classList.add('hidden'));
+      document.getElementById('storeModal').addEventListener('click', (e) => { if (e.target.id === 'storeModal') e.target.classList.add('hidden'); });
+      document.getElementById('btnAddStore').addEventListener('click', addStoreFromInput);
+      document.getElementById('newStoreNameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addStoreFromInput(); } });
+      document.getElementById('storeList').addEventListener('click', onStoreListClick);
+      document.getElementById('btnStoreNameCancel').addEventListener('click', () => document.getElementById('storeNameModal').classList.add('hidden'));
+      document.getElementById('btnStoreNameOk').addEventListener('click', applyStoreNameModal);
+      document.getElementById('storeNameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyStoreNameModal(); } });
+      document.getElementById('btnLegacyAsNew').addEventListener('click', importLegacyAsNewStore);
+      document.getElementById('btnLegacyOverwrite').addEventListener('click', importLegacyOverwriteCurrent);
+      document.getElementById('btnLegacyCancel').addEventListener('click', () => { pendingLegacyImport = null; document.getElementById('legacyImportModal').classList.add('hidden'); });
 
       // ---- TAB 1 이벤트 ----
       document.getElementById('salesCsvInput').addEventListener('change', (e) => {
@@ -2782,12 +3134,13 @@
       });
       document.getElementById('btnClosePayslip').addEventListener('click', () => document.getElementById('payslipModal').classList.add('hidden'));
       document.getElementById('btnExportPayrollCsv').addEventListener('click', () => {
-        const rows = [['직원', '계약형태', '시급', '주근무(h)', '월환산(h)', '기본급(월)', '주휴수당(월)', '연장/야간', '공제액', '실수령액(월)']];
+        const storeName = getActiveStoreName();
+        const rows = [['매장', '직원', '계약형태', '시급', '주근무(h)', '월환산(h)', '기본급(월)', '주휴수당(월)', '연장/야간', '공제액', '실수령액(월)']];
         state.staff.forEach(st => {
           const p = calcStaffPayroll(st);
-          rows.push([st.name, st.type, p.wage, p.weeklyHours.toFixed(1), p.monthlyHours.toFixed(1), Math.round(p.baseMonthly), Math.round(p.weeklyHolidayPay), Math.round(p.overtimeNightPay), Math.round(p.deduction), Math.round(p.netMonthly)]);
+          rows.push([storeName, st.name, st.type, p.wage, p.weeklyHours.toFixed(1), p.monthlyHours.toFixed(1), Math.round(p.baseMonthly), Math.round(p.weeklyHolidayPay), Math.round(p.overtimeNightPay), Math.round(p.deduction), Math.round(p.netMonthly)]);
         });
-        downloadCsv(`급여정산_${todayStr()}.csv`, rows);
+        downloadCsv(`급여정산_${safeFileName(storeName)}_${todayStr()}.csv`, rows);
       });
 
       // ---- TAB 4 이벤트 ----
@@ -2865,9 +3218,10 @@
         }
       });
       document.getElementById('btnExportInvCsv').addEventListener('click', () => {
-        const rows = [['품목명', '현재고', '안전재고', '단위', '단가', '일소진량', '거래처', '메모']];
-        state.inventory.forEach(i => rows.push([i.name, i.stock, i.safety, i.unit, i.price, i.daily, i.vendor, i.memo]));
-        downloadCsv(`재고발주시트_${todayStr()}.csv`, rows);
+        const storeName = getActiveStoreName();
+        const rows = [['매장', '품목명', '현재고', '안전재고', '단위', '단가', '일소진량', '거래처', '메모']];
+        state.inventory.forEach(i => rows.push([storeName, i.name, i.stock, i.safety, i.unit, i.price, i.daily, i.vendor, i.memo]));
+        downloadCsv(`재고발주시트_${safeFileName(storeName)}_${todayStr()}.csv`, rows);
       });
       document.getElementById('btnParseInvText').addEventListener('click', () => {
         const parsed = parseTableText(document.getElementById('invPasteInput').value);
@@ -2944,13 +3298,13 @@
       });
 
       // 모달 바깥 클릭·ESC 닫기
-      ['settingsModal', 'payslipModal'].forEach(id => {
+      ['settingsModal', 'payslipModal', 'storeModal', 'storeNameModal', 'legacyImportModal'].forEach(id => {
         const m = document.getElementById(id);
         if (m) m.addEventListener('click', (e) => { if (e.target === m) m.classList.add('hidden'); });
       });
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
-        ['confirmModal', 'payslipModal', 'settingsModal'].some(id => {
+        ['storeNameModal', 'legacyImportModal', 'confirmModal', 'payslipModal', 'settingsModal', 'storeModal'].some(id => {
           const m = document.getElementById(id);
           if (m && !m.classList.contains('hidden')) { m.classList.add('hidden'); return true; }
           return false;
