@@ -241,19 +241,53 @@
     /* 하단 애드센스 슬롯: AD_CONFIG.adsenseEnabled가 false인 동안은 hidden이라 빈 박스가 보이지 않음 */
     .ad-slot{max-width:728px;margin:20px auto 0;text-align:center}
     .ad-slot ins{display:block}
-    /* 쿠팡 파트너스 문맥형 추천 바 (재고·발주 탭 하단) */
-    .aff-bar{background:#fffaf0;border:1px solid #e7dfd2;border-radius:14px;padding:11px 13px;display:flex;flex-direction:column;gap:6px}
+    /* 쿠팡 파트너스 발주 추천 카드 섹션 (2026-12-23 개선: 재고·발주 탭 부족 품목 요약 바로 아래) */
+    .aff-bar{background:linear-gradient(180deg,#fffdf7 0,#fff8ea 100%);border:1.5px solid #f0d9ae;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:9px;box-shadow:0 4px 16px rgba(180,83,9,.08)}
     .aff-bar-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
-    .aff-badge{font-size:10px;font-weight:700;letter-spacing:.02em;color:#92400e;background:#fde9c8;border-radius:999px;padding:2px 7px;line-height:1.4}
-    .aff-title{font-size:12px;font-weight:700;color:#292524}
-    .aff-links{display:flex;flex-wrap:wrap;gap:5px;margin-left:auto}
-    .aff-links a{font-size:11px;font-weight:600;color:#92400e;background:#fff;border:1px solid #e3cfae;border-radius:999px;padding:4px 10px;text-decoration:none;white-space:nowrap}
-    .aff-links a:hover{background:#fdf0d9}
-    .aff-disc{margin:0;font-size:10.5px;line-height:1.5;color:#78716c}
+    .aff-badge{font-size:11px;font-weight:800;letter-spacing:.02em;color:#92400e;background:#fde9c8;border-radius:999px;padding:3px 9px;line-height:1.4;white-space:nowrap}
+    .aff-title{font-size:13px;font-weight:800;color:#1c1917;letter-spacing:-.01em}
+    @media (min-width:640px){ .aff-title{font-size:15px} }
+    .aff-low-summary{font-size:11.5px;font-weight:800;color:#b45309;background:#fff3e0;border:1px solid #f7d9b0;border-radius:999px;padding:2px 9px;line-height:1.5;margin-left:auto}
+    .aff-sub{margin:0;font-size:11.5px;line-height:1.5;color:#78716c}
+    .aff-links.aff-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+    @media (min-width:640px){ .aff-links.aff-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px} }
+    @media (min-width:1024px){ .aff-links.aff-cards{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px} }
+    .aff-card{display:flex;flex-direction:column;gap:3px;min-height:88px;padding:10px 11px 9px;border-radius:14px;border:1.5px solid #e7dfd2;background:#fff;text-decoration:none;color:inherit;cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s}
+    .aff-card:hover{border-color:#d97706;box-shadow:0 4px 12px rgba(180,83,9,.16);transform:translateY(-1px)}
+    .aff-card:focus-visible{outline:3px solid #d97706;outline-offset:2px}
+    .aff-card-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 4px}
+    .aff-cat{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:700;border-radius:999px;padding:1px 7px;line-height:1.5;white-space:nowrap}
+    .aff-c-bean .aff-cat{background:#f5e6d3;color:#7c3a0b}
+    .aff-c-sweet .aff-cat{background:#fde7ef;color:#9d174d}
+    .aff-c-pack .aff-cat{background:#e0f2fe;color:#075985}
+    .aff-c-hyg .aff-cat{background:#dcfce7;color:#166534}
+    .aff-c-dessert .aff-cat{background:#ede9fe;color:#5b21b6}
+    .aff-name{font-size:15px;font-weight:800;color:#1c1917;line-height:1.25;letter-spacing:-.01em;word-break:keep-all}
+    .aff-spec{font-size:11px;color:#78716c;line-height:1.35;word-break:keep-all}
+    .aff-low-stock{display:none;font-size:10.5px;font-weight:700;color:#b45309;line-height:1.35;word-break:keep-all}
+    .aff-cta{display:inline-flex;align-items:center;justify-content:center;margin-top:auto;min-height:32px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:800;padding:2px 8px;white-space:nowrap}
+    .aff-card:hover .aff-cta{background:#d97706;color:#fff}
+    .aff-low-badge{display:none;font-size:10px;font-weight:800;color:#fff;background:#dc2626;border-radius:999px;padding:2px 7px;line-height:1.35;white-space:nowrap;flex-shrink:0}
+    .aff-card.is-low{border-color:#f59e0b;background:#fffaf0;box-shadow:inset 0 0 0 1px #fde68a}
+    .aff-card.is-low .aff-low-badge{display:inline-block}
+    .aff-card.is-low .aff-low-stock{display:block}
+    .aff-disc{margin:0;font-size:11px;line-height:1.55;color:#7a6a56;background:#fff;border-top:1px dashed #ead9bd;padding:8px 2px 0}
+    /* 전 탭 공통 컴팩트 제휴 추천 띠 배너 (재고·발주 탭에서는 숨김) */
+    .aff-banner{background:linear-gradient(90deg,#fff8ea,#fffdf7);border:1.5px solid #f0d9ae;border-radius:16px;padding:8px 8px 6px;margin-top:4px}
+    .aff-banner-btn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;padding:6px 8px;cursor:pointer;border-radius:12px;min-height:56px;font:inherit;color:inherit}
+    .aff-banner-btn:hover{background:#fff1d6}
+    .aff-banner-btn:focus-visible{outline:3px solid #d97706;outline-offset:2px}
+    .aff-banner-ico{font-size:24px;line-height:1;flex-shrink:0}
+    .aff-banner-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+    .aff-banner-title{font-size:13px;font-weight:800;color:#1c1917;line-height:1.4}
+    .aff-banner-title .aff-badge{margin-right:4px;vertical-align:1px;display:inline-block}
+    .aff-banner-sub{font-size:11px;color:#78716c;line-height:1.4}
+    .aff-banner-go{font-size:11.5px;font-weight:800;color:#92400e;white-space:nowrap;flex-shrink:0}
+    @media (max-width:520px){ .aff-banner-go{display:none} .aff-banner-title{font-size:12.5px} }
+    .aff-banner-disc{margin:0;padding:0 8px 2px;font-size:10.5px;line-height:1.5;color:#8a7863}
     /* 푸터 연계 링크 */
     .game-link{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:#92400e;text-decoration:none;border-bottom:1px dashed #d9b683;padding-bottom:1px}
     .game-link:hover{color:#78350f}
-    @media (max-width:400px){ .aff-links{margin-left:0} }
     /* 재고 카테고리 필터 칩 · 카테고리 뱃지 (2026-12-22) */
     .inv-chips{display:flex;flex-wrap:wrap;gap:6px}
     .inv-chip{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:5px 11px;font-size:11.5px;font-weight:600;border-radius:999px;border:1px solid #e7e5e4;background:#fff;color:#57534e;white-space:nowrap;cursor:pointer}
@@ -263,7 +297,7 @@
     .inv-cat-badge{display:inline-block;font-size:10.5px;font-weight:600;color:#57534e;background:#f5f5f4;border:1px solid #e7e5e4;border-radius:999px;padding:1px 7px;white-space:nowrap}
     .inv-spec{font-size:11px;color:#78716c;white-space:nowrap}
     @media print{
-      .ad-slot,.aff-bar,.game-link{display:none!important}
+      .ad-slot,.aff-bar,.aff-banner,.game-link{display:none!important}
     }
 
     /* ===== 하단 정적 기능 안내·FAQ (2026-12-22 SEO) ===== */
@@ -974,6 +1008,17 @@
         </div>
       </div>
 
+      <!-- 쿠팡 파트너스 발주 추천 카드 섹션 (부족 품목 요약 바로 아래) · AD_CONFIG.coupangEnabled로 켜고 끔 -->
+      <section id="affiliateBar" class="aff-bar no-print" role="complementary" aria-label="쿠팡 파트너스 제휴 추천: 카페 반복 주문 품목 최저가">
+        <div class="aff-bar-head">
+          <span class="aff-badge">제휴</span>
+          <span class="aff-title">☕ 부족한 재고, 쿠팡에서 바로 발주 — 카페 반복 주문 10종</span>
+          <span id="affLowSummary" class="aff-low-summary hidden"></span>
+        </div>
+        <p class="aff-sub">카드를 누르면 새 창에서 쿠팡 상품 페이지가 열립니다. 지금 안전재고 이하인 품목과 이어지는 카드는 <b class="text-amber-800">발주 필요</b>로 표시됩니다.</p>
+        <div id="affiliateCards" class="aff-links aff-cards"></div>
+        <p class="aff-disc">이 링크는 쿠팡 파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다. 구매자에게 추가 비용은 발생하지 않습니다.</p>
+      </section>
 
       <!-- 재고 엑셀 붙여넣기 -->
       <div class="paste-zone space-y-2">
@@ -1042,16 +1087,20 @@
         </div>
       </div>
 
-      <!-- 쿠팡 파트너스 문맥형 제휴 추천 바 (재고·발주 탭 하단) · AD_CONFIG.coupangEnabled로 켜고 끔 -->
-      <div id="affiliateBar" class="aff-bar no-print" role="complementary" aria-label="제휴 추천">
-        <div class="aff-bar-head">
-          <span class="aff-badge">제휴</span>
-          <span class="aff-title">카페 반복 주문 품목 최저가 확인</span>
-          <span class="aff-links" id="affiliateLinks"></span>
-        </div>
-        <p class="aff-disc">이 링크는 쿠팡 파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다. 구매자에게 추가 비용은 발생하지 않습니다.</p>
-      </div>
     </section>
+
+    <!-- 전 탭 공통 컴팩트 제휴 추천 띠 배너 (재고·발주 탭에서는 숨김 · AD_CONFIG.coupangEnabled로 켜고 끔) -->
+    <div id="affBanner" class="aff-banner no-print hidden" role="complementary" aria-label="쿠팡 파트너스 제휴 추천">
+      <button type="button" id="affBannerBtn" class="aff-banner-btn">
+        <span class="aff-banner-ico" aria-hidden="true">☕</span>
+        <span class="aff-banner-text">
+          <span class="aff-banner-title"><span class="aff-badge">제휴</span>이번 달 재료·소모품 비싸다면? 카페 업소용 10종 최저가 확인</span>
+          <span class="aff-banner-sub">원두·컵·소모품 등 반복 주문 품목을 쿠팡에서 바로 발주 → 재고·발주 탭 추천 카드 보기</span>
+        </span>
+        <span class="aff-banner-go" aria-hidden="true">보기 →</span>
+      </button>
+      <p class="aff-banner-disc">이 페이지의 쿠팡 링크는 쿠팡 파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다. 구매자에게 추가 비용은 발생하지 않습니다.</p>
+    </div>
 
     <!-- 하단 애드센스 슬롯: AD_CONFIG.adsenseEnabled=true일 때만 렌더 (승인 전에는 빈 박스도 보이지 않음) -->
     <div id="adSlotBottom" class="ad-slot no-print hidden" role="complementary" aria-label="광고"></div>
@@ -1783,29 +1832,67 @@
     }
     // 쿠팡 파트너스 정식 단축 링크 (2026-12-22 파트너스 콘솔 > 상품 링크에서 상품별 발급 · 모두 302 → 상품 페이지 확인)
     // 실제 카페 반복 구매 품목 기준 10종 (원두·휘핑크림·시럽·소스·파우더·와플믹스·컵·6구 캐리어·주방세제·매직랩·스팀행주)
+    // 카드 표시용 메타: color=카테고리 색상 키, cat=카테고리 배지, spec=규격 힌트, keys=재고 품목명 매칭 키워드
     const AFF_ITEMS = [
-      { label: '원두', url: 'https://link.coupang.com/a/jGg71jrixM' },
-      { label: '휘핑크림', url: 'https://link.coupang.com/a/jGihY7ZSSq' },
-      { label: '시럽', url: 'https://link.coupang.com/a/jGhbYzoPKe' },
-      { label: '소스·파우더', url: 'https://link.coupang.com/a/jGioZ9Pmnc' },
-      { label: '와플믹스', url: 'https://link.coupang.com/a/jGinImQdsO' },
-      { label: '테이크아웃 컵·리드', url: 'https://link.coupang.com/a/jGg9RtawV2' },
-      { label: '6구 캐리어', url: 'https://link.coupang.com/a/jGifnyo8jY' },
-      { label: '주방세제', url: 'https://link.coupang.com/a/jGiiVWd2DA' },
-      { label: '매직랩', url: 'https://link.coupang.com/a/jGijOUYQSG' },
-      { label: '스팀행주', url: 'https://link.coupang.com/a/jGimslLDnE' }
+      { label: '원두', url: 'https://link.coupang.com/a/jGg71jrixM', color: 'bean', emoji: '☕', cat: '원두·유제품', spec: '홀빈·분쇄 1kg', keys: ['원두'] },
+      { label: '휘핑크림', url: 'https://link.coupang.com/a/jGihY7ZSSq', color: 'bean', emoji: '🥛', cat: '원두·유제품', spec: '1L×12입 업소용', keys: ['휘핑', '크림'] },
+      { label: '시럽', url: 'https://link.coupang.com/a/jGhbYzoPKe', color: 'sweet', emoji: '🍯', cat: '시럽·소스·파우더', spec: '1L×6입 · 바닐라·헤이즐넛', keys: ['시럽'] },
+      { label: '소스·파우더', url: 'https://link.coupang.com/a/jGioZ9Pmnc', color: 'sweet', emoji: '🥄', cat: '시럽·소스·파우더', spec: '2kg·1kg 업소용', keys: ['소스', '파우더'] },
+      { label: '와플믹스', url: 'https://link.coupang.com/a/jGinImQdsO', color: 'dessert', emoji: '🧇', cat: '디저트·베이커리', spec: '10kg 벌크', keys: ['와플'] },
+      { label: '테이크아웃 컵·리드', url: 'https://link.coupang.com/a/jGg9RtawV2', color: 'pack', emoji: '🥤', cat: '컵·용기·포장', spec: '20oz · 1,000매/박스', keys: ['컵', '리드', '뚜껑'] },
+      { label: '6구 캐리어', url: 'https://link.coupang.com/a/jGifnyo8jY', color: 'pack', emoji: '🧺', cat: '컵·용기·포장', spec: '50개/세트', keys: ['6구'] },
+      { label: '주방세제', url: 'https://link.coupang.com/a/jGiiVWd2DA', color: 'hyg', emoji: '🧴', cat: '소모품·위생', spec: '13L 업소용 대용량', keys: ['주방세제', '세제'] },
+      { label: '매직랩', url: 'https://link.coupang.com/a/jGijOUYQSG', color: 'hyg', emoji: '📦', cat: '소모품·위생', spec: '점보형 43.4m×4롤', keys: ['매직랩'] },
+      { label: '스팀행주', url: 'https://link.coupang.com/a/jGimslLDnE', color: 'hyg', emoji: '🧽', cat: '소모품·위생', spec: '30×30cm 10장', keys: ['행주'] }
     ];
-    function initAffiliateBar() {
+    function affStockNum(v) {
+      return (Number(v) || 0).toLocaleString('ko-KR', { maximumFractionDigits: 1 });
+    }
+    // 현재 재고에서 이 카드와 매칭되는 품목 / 그중 안전재고 이하(부족) 품목
+    function affItemMatches(it) {
+      const keys = it.keys || [it.label];
+      const matched = (state.inventory || []).filter(inv => {
+        const nm = String(inv.name || '');
+        return keys.some(k => nm.includes(k));
+      });
+      return matched.filter(inv => Number(inv.stock) <= Number(inv.safety));
+    }
+    function renderAffiliateBar() {
       const bar = document.getElementById('affiliateBar');
-      const box = document.getElementById('affiliateLinks');
+      const box = document.getElementById('affiliateCards');
       if (!bar || !box) return;
       if (!AD_CONFIG.coupangEnabled) { bar.classList.add('hidden'); return; }
       bar.classList.remove('hidden');
-      // 쿠팡 파트너스 정식 단축 링크(link.coupang.com/a/…) — 파트너스 콘솔 발급 링크를 그대로 사용
+      const inv = state.inventory || [];
+      const lowAll = inv.filter(i => Number(i.stock) <= Number(i.safety)).length;
+      let lowMatched = 0;
       box.innerHTML = AFF_ITEMS.map(it => {
-        return `<a href="${esc(it.url)}" target="_blank" rel="noopener sponsored" data-aff="${esc(it.label)}">${esc(it.label)}</a>`;
+        const low = affItemMatches(it);
+        const isLow = low.length > 0;
+        if (isLow) lowMatched++;
+        const first = low[0];
+        const lowText = isLow
+          ? `부족: ${esc(first.name)} ${affStockNum(first.stock)}/${affStockNum(first.safety)}${first.unit ? ' ' + esc(first.unit) : ''}${low.length > 1 ? ` 외 ${low.length - 1}품목` : ''}`
+          : '';
+        return `<a href="${esc(it.url)}" target="_blank" rel="noopener sponsored" data-aff="${esc(it.label)}" class="aff-card aff-c-${esc(it.color)}${isLow ? ' is-low' : ''}" aria-label="${esc(it.label)} — 쿠팡 최저가 보기 (새 창)">
+          <span class="aff-card-top"><span class="aff-cat"><span aria-hidden="true">${it.emoji}</span>${esc(it.cat)}</span><span class="aff-low-badge">발주 필요</span></span>
+          <span class="aff-name">${esc(it.label)}</span>
+          <span class="aff-spec">${esc(it.spec)}</span>
+          <span class="aff-low-stock">${lowText}</span>
+          <span class="aff-cta">쿠팡 최저가 보기 →</span>
+        </a>`;
       }).join('');
+      const sum = document.getElementById('affLowSummary');
+      if (sum) {
+        if (lowMatched > 0) {
+          sum.textContent = `지금 부족 품목 ${lowAll}개 중 ${lowMatched}종 바로 발주`;
+          sum.classList.remove('hidden');
+        } else {
+          sum.classList.add('hidden');
+        }
+      }
     }
+    function initAffiliateBar() { renderAffiliateBar(); }
 
     // ==================== 샘플 데이터 생성 ====================
     // 실제 카페 운영 패턴(채널 4종·월별·요일별·시간대별)을 참고해 수치에 ±3~7% 변동과 반올림을 섞은 익명 예시 데이터입니다.
@@ -3770,6 +3857,7 @@
       document.getElementById('invLowCount').textContent = `${lowCount}개`;
       document.getElementById('invOrderTotal').textContent = fmtWon(totalOrderAmt);
       document.getElementById('invMonthTotal').textContent = fmtWon(Math.round(totalOrderAmt * 4.33));
+      renderAffiliateBar();
 
       const tbody = document.getElementById('invTableBody');
       if (filtered.length === 0) {
@@ -3823,6 +3911,39 @@
       renderPnlTab();
       renderComplianceTab();
       renderInventoryTab();
+      syncAffBanner();
+    }
+
+    // ---- 탭 전환 + 전 탭 공통 제휴 띠 배너 ----
+    function switchTab(target, opts) {
+      if (!document.getElementById(`tab-${target}`)) return;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === target));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== `tab-${target}`));
+      if (target === 'sales') renderSalesTab();
+      if (target === 'schedule') renderScheduleTab();
+      if (target === 'payroll') renderPayrollTab();
+      if (target === 'pnl') renderPnlTab();
+      if (target === 'inventory') renderInventoryTab();
+      syncAffBanner();
+      if (opts && opts.scrollToAff) {
+        setTimeout(() => {
+          const el = document.getElementById('affiliateBar');
+          if (!el || el.classList.contains('hidden')) return;
+          const hd = document.querySelector('header');
+          const off = (hd ? hd.getBoundingClientRect().height : 0) + 12;
+          const y = el.getBoundingClientRect().top + window.scrollY - off;
+          window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+        }, 60);
+      }
+    }
+    // 컴팩트 제휴 배너: 재고·발주 탭에서는 카드 섹션이 바로 보이므로 숨기고, 다른 탭에서만 노출
+    function syncAffBanner() {
+      const banner = document.getElementById('affBanner');
+      if (!banner) return;
+      const active = document.querySelector('.tab-panel:not(.hidden)');
+      const activeId = active ? active.id : '';
+      const show = !!AD_CONFIG.coupangEnabled && activeId !== 'tab-inventory';
+      banner.classList.toggle('hidden', !show);
     }
 
     // ==================== 다중 매장 관리 UI ====================
@@ -3969,18 +4090,13 @@
     document.addEventListener('DOMContentLoaded', () => {
       // 탭 전환
       document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          const target = btn.dataset.tab;
-          document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-          document.getElementById(`tab-${target}`).classList.remove('hidden');
-          if (target === 'sales') renderSalesTab();
-          if (target === 'schedule') renderScheduleTab();
-          if (target === 'payroll') renderPayrollTab();
-          if (target === 'pnl') renderPnlTab();
-          if (target === 'inventory') renderInventoryTab();
-        });
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      // 컴팩트 제휴 배너 → 재고·발주 탭의 추천 카드 섹션으로 이동
+      const affBannerBtn = document.getElementById('affBannerBtn');
+      if (affBannerBtn) affBannerBtn.addEventListener('click', () => {
+        trackEvent('affiliate_banner_click', { placement: 'compact_banner' });
+        switchTab('inventory', { scrollToAff: true });
       });
 
       // 샘플 데이터 불러오기
