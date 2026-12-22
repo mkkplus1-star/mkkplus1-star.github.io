@@ -580,14 +580,15 @@
         ※ 상시 5인 이상 기준은 사업장(사업자번호·장소) 단위로 판단합니다. 여러 매장을 운영 중이라면 동일 사업자번호·사업장 여부에 따라 기준이 달라질 수 있으므로 화면의 판정은 참고값으로만 사용하세요.
       </p>
 
-      <!-- 직원별 급여 산출 테이블 -->
-      <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <!-- 직원별 급여 산출 테이블 (데스크톱 md 이상) -->
+      <div class="bg-white rounded-xl border border-gray-200 overflow-hidden hidden md:block">
         <div class="overflow-x-auto">
-          <table class="w-full text-xs sm:text-sm text-left min-w-[820px]">
+          <table class="w-full text-xs sm:text-sm text-left min-w-[940px]">
             <thead class="bg-gray-50 border-b border-gray-200 text-gray-600">
               <tr>
                 <th class="px-3 py-2.5 font-semibold">직원</th>
                 <th class="px-3 py-2.5 font-semibold">계약형태</th>
+                <th class="px-3 py-2.5 font-semibold text-right">시급</th>
                 <th class="px-3 py-2.5 font-semibold text-right">주 근무(h)</th>
                 <th class="px-3 py-2.5 font-semibold text-right">월 환산(h)</th>
                 <th class="px-3 py-2.5 font-semibold text-right">기본급(월)</th>
@@ -604,6 +605,9 @@
           </table>
         </div>
       </div>
+
+      <!-- 직원별 급여 카드 (모바일 md 미만) -->
+      <div id="payrollMobileList" class="md:hidden space-y-2.5"></div>
 
       <!-- 사업주 부담분 안내 -->
       <div id="employerCostSummary" class="bg-white rounded-xl border border-gray-200 p-4 text-xs sm:text-sm text-gray-700 space-y-1"></div>
@@ -2633,7 +2637,7 @@
           const typeLabel = st.type === 'owner' ? '사장' : st.type === 'freelance' ? '3.3%' : '근로소득';
           return `<div class="inline-flex items-center gap-1.5 bg-gray-100 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs">
             <span class="font-semibold text-gray-900">${esc(st.name)}</span>
-            <span class="text-gray-500">${typeLabel}${st.wage ? ' · ' + st.wage.toLocaleString() + '원' : ''}</span>
+            <span class="text-gray-500" data-staff-meta="${esc(st.id)}">${typeLabel}${st.wage ? ' · ' + st.wage.toLocaleString() + '원' : ''}</span>
             <button data-del-staff="${st.id}" class="text-red-500 hover:text-red-700 ml-1 font-bold" title="삭제">&times;</button>
           </div>`;
         }).join('');
@@ -2659,12 +2663,21 @@
             }
           }
           if (badges.length === 0) badges.push('<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px]">경고 없음</span>');
+          const isOwner = st.type === 'owner';
+          const wageVal = isOwner ? 0 : (Number(st.wage) || state.payrollOptions.minWage);
+          const wageLow = !isOwner && wageVal < state.payrollOptions.minWage;
           return `<div class="border border-gray-200 rounded-lg p-3 flex flex-col gap-1.5">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <span class="text-sm font-bold text-gray-900">${esc(st.name)}</span>
-              <span class="text-xs font-semibold text-gray-700 num">주 ${fmtNum(weeklyHours)}h / 월 ${fmtNum(monthlyHours)}h</span>
+              <span class="text-xs font-semibold text-gray-700 num whitespace-nowrap">주 ${fmtNum(weeklyHours)}h / 월 ${fmtNum(monthlyHours)}h</span>
             </div>
             <div class="flex flex-wrap gap-1">${badges.join('')}</div>
+            ${isOwner ? '' : `<div class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-gray-100">
+              <label for="schedWageCard_${esc(st.id)}" class="text-[11px] font-semibold text-gray-500">시급</label>
+              <input id="schedWageCard_${esc(st.id)}" type="number" min="0" step="10" inputmode="numeric" value="${wageVal}" data-wage-id="${esc(st.id)}" data-wage-scope="schedule" data-wage-key="sched-card" class="w-24 rounded-lg border border-gray-300 bg-white px-2 py-1 text-xs sm:text-sm text-right font-semibold num focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="${esc(st.name)} 시급" />
+              <span class="text-[11px] text-gray-500">원</span>
+              <span data-wage-badge="${esc(st.id)}" class="${wageLow ? '' : 'hidden '}px-2 py-0.5 rounded bg-red-100 text-red-700 text-[11px] font-semibold whitespace-nowrap">최저임금 미만</span>
+            </div>`}
           </div>`;
         }).join('');
       }
@@ -2711,10 +2724,18 @@
             </div>
           `; }).join('');
 
+          const dayWageVal = st.type === 'owner' ? 0 : (Number(st.wage) || state.payrollOptions.minWage);
+          const dayWageLow = st.type !== 'owner' && dayWageVal < state.payrollOptions.minWage;
           return `<div class="border border-gray-200 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div class="min-w-[120px]">
               <div class="text-sm font-bold text-gray-900">${esc(st.name)}</div>
               <div class="text-[11px] text-gray-500">${isOff ? '휴무' : `${shifts.length}개 구간 근무`}</div>
+              ${st.type === 'owner' ? '' : `<div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <label for="schedWageDay_${esc(st.id)}" class="text-[11px] font-semibold text-gray-500">시급</label>
+                <input id="schedWageDay_${esc(st.id)}" type="number" min="0" step="10" inputmode="numeric" value="${dayWageVal}" data-wage-id="${esc(st.id)}" data-wage-scope="schedule" data-wage-key="sched-day" class="w-20 rounded-lg border border-gray-300 bg-white px-2 py-1 text-xs text-right font-semibold num focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="${esc(st.name)} 시급" />
+                <span class="text-[11px] text-gray-500">원</span>
+                <span data-wage-badge="${esc(st.id)}" class="${dayWageLow ? '' : 'hidden '}px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-semibold whitespace-nowrap">최저임금 미만</span>
+              </div>`}
             </div>
             <div class="flex-1 space-y-2">${isOff ? '<span class="text-xs text-gray-400">휴무일입니다.</span>' : shiftRows}</div>
             <div class="flex flex-wrap gap-1.5">
@@ -2934,11 +2955,13 @@
       const tbody = document.getElementById('payrollTableBody');
       const tfoot = document.getElementById('payrollTableFoot');
       const empCostEl = document.getElementById('employerCostSummary');
+      const mobList = document.getElementById('payrollMobileList');
 
       if (state.staff.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="11" class="px-4 py-8 text-center text-gray-400">등록된 직원이 없습니다. [2. 알바 시간표] 탭에서 직원을 등록하세요.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="12" class="px-4 py-8 text-center text-gray-400">등록된 직원이 없습니다. [2. 알바 시간표] 탭에서 직원을 등록하세요.</td></tr>';
         tfoot.innerHTML = '';
         empCostEl.innerHTML = '';
+        if (mobList) mobList.innerHTML = '<div class="bg-white rounded-xl border border-gray-200 px-4 py-8 text-center text-xs text-gray-400">등록된 직원이 없습니다. [2. 알바 시간표] 탭에서 직원을 등록하세요.</div>';
         if (typeof renderPnlTab === 'function') renderPnlTab();
         return;
       }
@@ -2952,18 +2975,26 @@
         sumNet += p.netMonthly;
         sumEmployer += p.employerBurden;
         const typeLabel = st.type === 'owner' ? '사장' : st.type === 'freelance' ? '3.3%' : '근로소득';
-        return `<tr class="hover:bg-gray-50">
-          <td class="px-3 py-2.5 font-semibold text-gray-900 whitespace-nowrap">${esc(st.name)}${st.type !== 'owner' && p.wage < state.payrollOptions.minWage ? ' <span class="text-[11px] font-bold text-red-600">최저임금 미만</span>' : ''}</td>
+        const isOwner = st.type === 'owner';
+        const wageLow = !isOwner && p.wage < state.payrollOptions.minWage;
+        return `<tr class="hover:bg-gray-50" data-payrow="${esc(st.id)}">
+          <td class="px-3 py-2.5 font-semibold text-gray-900 whitespace-nowrap">${esc(st.name)} <span data-wage-badge="${esc(st.id)}" class="${wageLow ? '' : 'hidden '}text-[11px] font-bold text-red-600 whitespace-nowrap">최저임금 미만</span></td>
           <td class="px-3 py-2.5 text-gray-600 whitespace-nowrap">${typeLabel}</td>
+          <td class="px-3 py-2 text-right">
+            ${isOwner ? '<span class="text-xs text-gray-400">-</span>' : `<span class="inline-flex items-center gap-1">
+              <input type="number" min="0" step="10" inputmode="numeric" value="${p.wage}" data-wage-id="${esc(st.id)}" data-wage-scope="payroll" data-wage-key="pay-table" class="w-[88px] rounded-lg border ${wageLow ? 'border-red-400 bg-red-50' : 'border-gray-300 bg-white'} px-2 py-1 text-xs sm:text-sm text-right font-semibold num focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="${esc(st.name)} 시급" />
+              <span class="text-[11px] text-gray-500">원</span>
+            </span>`}
+          </td>
           <td class="px-3 py-2.5 text-right num">${fmtNum(p.weeklyHours)}</td>
           <td class="px-3 py-2.5 text-right num">${fmtNum(p.monthlyHours)}</td>
-          <td class="px-3 py-2.5 text-right num">${fmtWon(p.baseMonthly)}</td>
-          <td class="px-3 py-2.5 text-right num text-amber-700">${fmtWon(p.weeklyHolidayPay)}</td>
-          <td class="px-3 py-2.5 text-right num">${fmtWon(p.overtimeNightPay)}</td>
-          <td class="px-3 py-2.5 text-right num text-red-600">-${fmtWon(p.deduction)}</td>
-          <td class="px-3 py-2.5 text-right num font-bold text-gray-900">${fmtWon(p.netMonthly)}</td>
+          <td class="px-3 py-2.5 text-right num"><span data-pay-cell="base">${fmtWon(p.baseMonthly)}</span></td>
+          <td class="px-3 py-2.5 text-right num text-amber-700"><span data-pay-cell="hol">${fmtWon(p.weeklyHolidayPay)}</span></td>
+          <td class="px-3 py-2.5 text-right num"><span data-pay-cell="ot">${fmtWon(p.overtimeNightPay)}</span></td>
+          <td class="px-3 py-2.5 text-right num text-red-600"><span data-pay-cell="ded">-${fmtWon(p.deduction)}</span></td>
+          <td class="px-3 py-2.5 text-right num font-bold text-gray-900"><span data-pay-cell="net">${fmtWon(p.netMonthly)}</span></td>
           <td class="px-3 py-2.5 text-center">
-            ${st.type === 'owner' ? '-' : `<input type="checkbox" data-perfect-id="${st.id}" ${st.perfectAttendance ? 'checked' : ''} class="w-4 h-4 accent-blue-600" title="주 개근 여부" />`}
+            ${isOwner ? '-' : `<input type="checkbox" data-perfect-id="${st.id}" ${st.perfectAttendance ? 'checked' : ''} class="w-4 h-4 accent-blue-600" title="주 개근 여부" />`}
           </td>
           <td class="px-3 py-2.5 text-center">
             <button data-payslip-id="${st.id}" class="px-2.5 py-1 text-xs rounded border border-gray-300 bg-white hover:bg-gray-100 whitespace-nowrap">보기/인쇄</button>
@@ -2972,19 +3003,124 @@
       }).join('');
 
       tfoot.innerHTML = `<tr>
-        <td colspan="4" class="px-3 py-2.5">월 예상 합계</td>
-        <td colspan="3" class="px-3 py-2.5 text-right num">세전 ${fmtWon(sumGross)}</td>
-        <td class="px-3 py-2.5 text-right num text-red-600">-${fmtWon(sumDed)}</td>
-        <td class="px-3 py-2.5 text-right num">${fmtWon(sumNet)}</td>
+        <td colspan="5" class="px-3 py-2.5">월 예상 합계</td>
+        <td colspan="3" class="px-3 py-2.5 text-right num">세전 <span data-paysum="gross">${fmtWon(sumGross)}</span></td>
+        <td class="px-3 py-2.5 text-right num text-red-600"><span data-paysum="ded">-${fmtWon(sumDed)}</span></td>
+        <td class="px-3 py-2.5 text-right num"><span data-paysum="net">${fmtWon(sumNet)}</span></td>
         <td colspan="2"></td>
       </tr>`;
 
+      // 모바일 급여 카드 (md 미만): 데스크톱 테이블과 같은 값을 인라인 시급 수정과 함께 표시
+      if (mobList) {
+        mobList.innerHTML = state.staff.map(st => {
+          const p = calcStaffPayroll(st);
+          const isOwner = st.type === 'owner';
+          const wageLow = !isOwner && p.wage < state.payrollOptions.minWage;
+          const typeLabel = isOwner ? '사장' : st.type === 'freelance' ? '3.3% 사업소득' : '근로소득(4대보험)';
+          const wageEditor = isOwner
+            ? '<span class="text-[11px] text-gray-400 shrink-0">사장 · 시급 없음</span>'
+            : `<span class="inline-flex items-center gap-1 shrink-0">
+                <label for="payCardWage_${esc(st.id)}" class="text-[11px] font-semibold text-gray-500">시급</label>
+                <input id="payCardWage_${esc(st.id)}" type="number" min="0" step="10" inputmode="numeric" value="${p.wage}" data-wage-id="${esc(st.id)}" data-wage-scope="payroll" data-wage-key="pay-card" class="w-[88px] rounded-lg border ${wageLow ? 'border-red-400 bg-red-50' : 'border-gray-300 bg-white'} px-2 py-1 text-xs text-right font-semibold num focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="${esc(st.name)} 시급" />
+                <span class="text-[11px] text-gray-500">원</span>
+              </span>`;
+          return `<div class="bg-white rounded-xl border border-gray-200 p-3 space-y-2.5" data-payroll-card="${esc(st.id)}" data-payrow="${esc(st.id)}">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-gray-900 break-words">${esc(st.name)}${isOwner ? '' : ` <span data-wage-badge="${esc(st.id)}" class="${wageLow ? '' : 'hidden '}inline-block px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-semibold align-middle whitespace-nowrap">최저임금 미만</span>`}</div>
+                <div class="text-[11px] text-gray-500 mt-0.5">${typeLabel} · 주 ${fmtNum(p.weeklyHours)}h / 월 ${fmtNum(p.monthlyHours)}h</div>
+              </div>
+              ${wageEditor}
+            </div>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+              <div class="flex justify-between gap-1"><span class="text-gray-500">기본급</span><span class="num font-medium text-gray-900" data-pay-cell="base">${fmtWon(p.baseMonthly)}</span></div>
+              <div class="flex justify-between gap-1"><span class="text-gray-500">주휴수당</span><span class="num text-amber-700" data-pay-cell="hol">${fmtWon(p.weeklyHolidayPay)}</span></div>
+              <div class="flex justify-between gap-1"><span class="text-gray-500">연장/야간</span><span class="num" data-pay-cell="ot">${fmtWon(p.overtimeNightPay)}</span></div>
+              <div class="flex justify-between gap-1"><span class="text-gray-500">공제액</span><span class="num text-red-600" data-pay-cell="ded">-${fmtWon(p.deduction)}</span></div>
+              <div class="flex justify-between gap-1 col-span-2 pt-1.5 border-t border-gray-100"><span class="text-gray-600 font-semibold">실수령액(월)</span><span class="num font-bold text-gray-900" data-pay-cell="net">${fmtWon(p.netMonthly)}</span></div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              ${isOwner ? '<span class="text-[11px] text-gray-400">사장(본인)은 급여 계산에서 제외됩니다.</span>' : `<label class="inline-flex items-center gap-1.5 text-[11px] text-gray-600"><input type="checkbox" data-perfect-id="${esc(st.id)}" ${st.perfectAttendance ? 'checked' : ''} class="w-4 h-4 accent-blue-600" title="주 개근 여부" /> 개근</label>`}
+              <button data-payslip-id="${esc(st.id)}" class="min-h-[34px] px-2.5 py-1 text-xs rounded border border-gray-300 bg-white hover:bg-gray-100 whitespace-nowrap">명세서 보기/인쇄</button>
+            </div>
+          </div>`;
+        }).join('') + `<div class="bg-gray-50 rounded-xl border border-gray-200 p-3 text-xs space-y-1">
+          <div class="flex justify-between gap-2"><span class="text-gray-600">월 예상 합계 (세전)</span><span class="num font-semibold text-gray-900" data-paysum="gross">${fmtWon(sumGross)}</span></div>
+          <div class="flex justify-between gap-2"><span class="text-gray-600">공제 합계</span><span class="num text-red-600" data-paysum="ded">-${fmtWon(sumDed)}</span></div>
+          <div class="flex justify-between gap-2"><span class="text-gray-600">실수령 합계</span><span class="num font-bold text-gray-900" data-paysum="net">${fmtWon(sumNet)}</span></div>
+        </div>`;
+      }
+
       empCostEl.innerHTML = `
         <div class="font-semibold text-gray-900">사업주 부담분 참고 (4대보험 등 대략)</div>
-        <div>예상 사업주 추가 부담액: <strong class="num text-blue-700">${fmtWon(sumEmployer)}</strong> · 총 인건비(세전급여+사업주부담): <strong class="num">${fmtWon(sumGross + sumEmployer)}</strong></div>
+        <div>예상 사업주 추가 부담액: <strong class="num text-blue-700" data-paysum="emp">${fmtWon(sumEmployer)}</strong> · 총 인건비(세전급여+사업주부담): <strong class="num" data-paysum="total">${fmtWon(sumGross + sumEmployer)}</strong></div>
         <div class="text-[11px] text-gray-500">산재보험·출퇴근재해·임금채권보장 부담금 포함 참고값입니다. 업종·두루누리 지원·개인별 보수월액 등에 따라 실제 금액과 차이가 날 수 있습니다.</div>
       `;
       if (typeof renderPnlTab === 'function') renderPnlTab();
+    }
+
+    // 시급 변경 시 화면 전체를 다시 그리지 않고 시급·급여·합계·손익만 제자리 갱신
+    // (다른 시급 입력란에서 blur→change가 일어나도 포커스·커서가 끊기지 않음)
+    function refreshWageUI(staffId, forceResetInput) {
+      const st = state.staff.find(s => s.id === staffId);
+      if (!st) return;
+      const isOwner = st.type === 'owner';
+      const p = calcStaffPayroll(st);
+      const low = !isOwner && p.wage < state.payrollOptions.minWage;
+      document.querySelectorAll(`input[data-wage-id="${staffId}"]`).forEach(inp => {
+        if (forceResetInput || inp !== document.activeElement) inp.value = isOwner ? '' : p.wage;
+        inp.classList.toggle('border-red-400', low);
+        inp.classList.toggle('bg-red-50', low);
+        inp.classList.toggle('border-gray-300', !low);
+        inp.classList.toggle('bg-white', !low);
+      });
+      document.querySelectorAll(`[data-wage-badge="${staffId}"]`).forEach(b => b.classList.toggle('hidden', !low));
+      const meta = document.querySelector(`[data-staff-meta="${staffId}"]`);
+      if (meta) {
+        const typeLabel = st.type === 'freelance' ? '3.3%' : '근로소득';
+        meta.textContent = `${typeLabel}${st.wage ? ' · ' + Number(st.wage).toLocaleString() + '원' : ''}`;
+      }
+      document.querySelectorAll(`[data-payrow="${staffId}"]`).forEach(row => {
+        const setCell = (k, v) => { const el = row.querySelector(`[data-pay-cell="${k}"]`); if (el) el.textContent = v; };
+        setCell('base', fmtWon(p.baseMonthly));
+        setCell('hol', fmtWon(p.weeklyHolidayPay));
+        setCell('ot', fmtWon(p.overtimeNightPay));
+        setCell('ded', `-${fmtWon(p.deduction)}`);
+        setCell('net', fmtWon(p.netMonthly));
+      });
+      let sumGross = 0, sumDed = 0, sumNet = 0, sumEmployer = 0;
+      state.staff.forEach(s => { const q = calcStaffPayroll(s); sumGross += q.grossMonthly; sumDed += q.deduction; sumNet += q.netMonthly; sumEmployer += q.employerBurden; });
+      const setSum = (k, v) => document.querySelectorAll(`[data-paysum="${k}"]`).forEach(el => { el.textContent = v; });
+      setSum('gross', fmtWon(sumGross));
+      setSum('ded', `-${fmtWon(sumDed)}`);
+      setSum('net', fmtWon(sumNet));
+      setSum('emp', fmtWon(sumEmployer));
+      setSum('total', fmtWon(sumGross + sumEmployer));
+      if (typeof renderPnlTab === 'function') renderPnlTab();
+    }
+
+    // 시급 인라인 수정 저장: st.wage 갱신 → 저장 → 시간표·급여·손익 즉시 반영
+    function commitStaffWage(input) {
+      const id = input.dataset.wageId;
+      const st = state.staff.find(s => s.id === id);
+      if (!st || st.type === 'owner') return;
+      const raw = String(input.value).trim();
+      const num = Number(raw);
+      if (raw === '' || !isFinite(num) || num < 0) {
+        showToast('시급은 0원 이상 숫자로 입력하세요.');
+        refreshWageUI(id, true);
+        return;
+      }
+      const wage = Math.round(num);
+      const prev = Number(st.wage) || 0;
+      if (wage === prev) {
+        if (String(wage) !== raw) refreshWageUI(id, true);
+        return;
+      }
+      st.wage = wage;
+      saveState();
+      refreshWageUI(id);
+      showToast(`${st.name} 시급을 ${wage.toLocaleString()}원으로 변경했습니다.`);
     }
 
     function openPayslip(staffId) {
@@ -4025,6 +4161,32 @@
             renderPayrollTab();
           }
         }
+      });
+
+      // ---- 시급 인라인 수정 (시간표 직원 카드 · 급여 테이블/모바일 카드 공통) ----
+      const handleWageEvents = (e) => {
+        const inp = e.target && e.target.closest ? e.target.closest('input[data-wage-id]') : null;
+        if (!inp) return;
+        if (e.type === 'input') {
+          // 입력 중에는 재렌더 없이 최저임금 미만 배지·테두리만 즉시 반영
+          const val = inp.value.trim() === '' ? NaN : Number(inp.value);
+          const low = isFinite(val) && val < state.payrollOptions.minWage;
+          document.querySelectorAll(`[data-wage-badge="${inp.dataset.wageId}"]`).forEach(b => b.classList.toggle('hidden', !low));
+          inp.classList.toggle('border-red-400', low);
+          inp.classList.toggle('bg-red-50', low);
+          inp.classList.toggle('border-gray-300', !low);
+          inp.classList.toggle('bg-white', !low);
+          return;
+        }
+        if (e.type === 'keydown') {
+          if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } // blur → change/focusout → 저장
+          return;
+        }
+        commitStaffWage(inp);
+      };
+      ['input', 'change', 'focusout', 'keydown'].forEach(t => {
+        document.getElementById('tab-schedule').addEventListener(t, handleWageEvents);
+        document.getElementById('tab-payroll').addEventListener(t, handleWageEvents);
       });
 
       // ---- TAB 3 이벤트 ----
