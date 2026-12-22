@@ -140,6 +140,14 @@
     .game-link{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:#92400e;text-decoration:none;border-bottom:1px dashed #d9b683;padding-bottom:1px}
     .game-link:hover{color:#78350f}
     @media (max-width:400px){ .aff-links{margin-left:0} }
+    /* 재고 카테고리 필터 칩 · 카테고리 뱃지 (2026-12-22) */
+    .inv-chips{display:flex;flex-wrap:wrap;gap:6px}
+    .inv-chip{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:5px 11px;font-size:11.5px;font-weight:600;border-radius:999px;border:1px solid #e7e5e4;background:#fff;color:#57534e;white-space:nowrap;cursor:pointer}
+    .inv-chip:hover{background:#fafaf9}
+    .inv-chip.active{background:#1c1917;border-color:#1c1917;color:#fff}
+    .inv-chip .cnt{font-size:10px;font-weight:700;opacity:.65}
+    .inv-cat-badge{display:inline-block;font-size:10.5px;font-weight:600;color:#57534e;background:#f5f5f4;border:1px solid #e7e5e4;border-radius:999px;padding:1px 7px;white-space:nowrap}
+    .inv-spec{font-size:11px;color:#78716c;white-space:nowrap}
     @media print{
       .ad-slot,.aff-bar,.game-link{display:none!important}
     }
@@ -831,8 +839,14 @@
             <button id="btnInvToPnl" type="button" class="min-h-[30px] px-2.5 py-1 text-[11px] font-semibold rounded-full border border-amber-300 bg-white text-amber-800 hover:bg-amber-100 whitespace-nowrap">손익 재료비로 복사</button>
           </div>
           <div class="flex items-end">
-            <input id="invSearch" type="text" placeholder="품목명·거래처 검색" class="w-full min-h-[44px] rounded-lg border border-gray-300 px-3 text-sm" />
+            <input id="invSearch" type="text" placeholder="품목명·규격·거래처 검색" class="w-full min-h-[44px] rounded-lg border border-gray-300 px-3 text-sm" />
           </div>
+        </div>
+
+        <!-- 카테고리 필터 칩 -->
+        <div class="space-y-1.5 pt-1">
+          <div class="text-[11px] font-semibold text-gray-500">카테고리 필터</div>
+          <div id="invCatChips" class="inv-chips" role="tablist" aria-label="재고 카테고리 필터"></div>
         </div>
       </div>
 
@@ -841,7 +855,7 @@
       <div class="paste-zone space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-1">
           <label for="invPasteInput" class="text-sm font-bold text-amber-900">엑셀·구글시트에서 복사해 붙여넣기</label>
-          <span class="text-[11px] text-amber-800/70">품목명 / 현재고 / 안전재고 / 단위 / 단가 / 일소진 / 거래처 / 메모 순서면 헤더 없이도 인식</span>
+          <span class="text-[11px] text-amber-800/70">헤더가 있으면 카테고리·규격/입수 열도 인식 · 헤더가 없으면 품목명 / 현재고 / 안전재고 / 단위 / 단가 / 일소진 / 거래처 / 메모 순서</span>
         </div>
         <textarea id="invPasteInput" rows="3" class="w-full p-1 text-sm" placeholder="여기를 눌러 Ctrl+V (모바일은 길게 눌러 붙여넣기)&#10;원두	4	6	kg	24,000원	1.2	로스터스원"></textarea>
         <div class="flex flex-wrap items-center gap-2">
@@ -864,8 +878,10 @@
       <!-- 품목 추가 -->
       <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-2.5">
         <div class="text-xs sm:text-sm font-bold text-gray-900">새 품목 추가</div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs sm:text-sm">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs sm:text-sm">
           <input id="invName" type="text" placeholder="품목명 *" class="rounded-lg border border-gray-300 px-2.5 py-2" />
+          <select id="invCategory" class="rounded-lg border border-gray-300 px-2.5 py-2" aria-label="카테고리"></select>
+          <input id="invSpec" type="text" placeholder="규격/입수(예: 1L×6입)" class="rounded-lg border border-gray-300 px-2.5 py-2" />
           <input id="invStock" type="number" step="0.1" placeholder="현재고" class="rounded-lg border border-gray-300 px-2.5 py-2" />
           <input id="invSafety" type="number" step="0.1" placeholder="안전재고" class="rounded-lg border border-gray-300 px-2.5 py-2" />
           <input id="invUnit" type="text" placeholder="단위(kg,박스)" class="rounded-lg border border-gray-300 px-2.5 py-2" />
@@ -879,10 +895,12 @@
       <!-- 테이블 -->
       <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
         <div class="overflow-x-auto">
-          <table class="w-full text-xs sm:text-sm text-left min-w-[920px]">
+          <table class="w-full text-xs sm:text-sm text-left min-w-[1120px]">
             <thead class="bg-gray-50 border-b border-gray-200 text-gray-600">
               <tr>
                 <th class="px-3 py-2.5 font-semibold">품목명</th>
+                <th class="px-3 py-2.5 font-semibold">카테고리</th>
+                <th class="px-3 py-2.5 font-semibold">규격/입수</th>
                 <th class="px-3 py-2.5 font-semibold text-right">현재고</th>
                 <th class="px-3 py-2.5 font-semibold text-right">안전재고</th>
                 <th class="px-3 py-2.5 font-semibold text-center">단위</th>
@@ -904,7 +922,7 @@
       <div id="affiliateBar" class="aff-bar no-print" role="complementary" aria-label="제휴 추천">
         <div class="aff-bar-head">
           <span class="aff-badge">제휴</span>
-          <span class="aff-title">카페 소모품·원두·컵·시럽 최저가 확인</span>
+          <span class="aff-title">카페 반복 주문 품목 최저가 확인</span>
           <span class="aff-links" id="affiliateLinks"></span>
         </div>
         <p class="aff-disc">이 링크는 쿠팡 파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다. 구매자에게 추가 비용은 발생하지 않습니다.</p>
@@ -1096,6 +1114,9 @@
     const STORAGE_KEY = 'store_ops_manager_v1'; // 기존 단일 매장 키 그대로 사용 → 불러올 때 자동으로 1호점 마이그레이션
     const STORE_SCHEMA_VERSION = 2;
     const DEFAULT_STORE_NAME = '기본 매장';
+    // 재고·발주 카테고리 (실제 카페 재고조사표·초도리스트의 대분류를 익명화·통합)
+    const INV_CATEGORIES = ['원두·유제품', '시럽·소스·파우더', '차·에이드·스무디', '컵·용기·포장', '소모품·위생', '디저트·베이커리'];
+    let invCategoryFilter = '전체';
     const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
     const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
     // 대한민국 관공서 공휴일 기본 달력(2025~2027): 양력 고정 공휴일 + 설날·추석·부처님오신날 연휴 + 대체공휴일.
@@ -1256,6 +1277,20 @@
         .sort((a, b) => a.month.localeCompare(b.month));
       if (!Array.isArray(out.staff)) out.staff = [];
       if (!Array.isArray(out.inventory)) out.inventory = [];
+      // 재고 품목 정규화 — 카테고리·규격/입수 필드가 없뜤 v2 저장 데이터·옛 CSV도 그대로 로드
+      out.inventory = out.inventory.filter(it => it && typeof it === 'object').map((it, i) => ({
+        id: String(it.id || ('inv_' + i)),
+        name: String(it.name || '').trim(),
+        category: String(it.category || '').trim(),
+        spec: String(it.spec || '').trim(),
+        stock: Number(it.stock) || 0,
+        safety: Number(it.safety) || 0,
+        unit: String(it.unit || '개'),
+        price: Number(it.price) || 0,
+        daily: Number(it.daily) || 0,
+        vendor: String(it.vendor || ''),
+        memo: String(it.memo || '')
+      })).filter(it => it.name);
       // 손익 설정 보정 (옛 백업에는 없으므로 기본값 사용)
       const defPnl = getDefaultPnl();
       const pIn = (parsed.pnl && typeof parsed.pnl === 'object' && !Array.isArray(parsed.pnl)) ? parsed.pnl : {};
@@ -1556,11 +1591,18 @@
       try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
     }
     // 쿠팡 파트너스 정식 단축 링크 (2026-12-22 파트너스 콘솔 > 상품 링크에서 상품별 발급 · 모두 302 → 상품 페이지 확인)
+    // 실제 카페 반복 구매 품목 기준 10종 (원두·휘핑크림·시럽·소스·파우더·와플믹스·컵·6구 캐리어·주방세제·매직랩·스팀행주)
     const AFF_ITEMS = [
-      { label: '원두', url: 'https://link.coupang.com/a/jGg71jrixM' },          // 헤일로빈 베트남 로부스타 블루드래곤 G1 커피 원두 1kg
-      { label: '테이크아웃 컵', url: 'https://link.coupang.com/a/jGg9RtawV2' },  // 담고온 2종세트 500개 (16온스 92파이 아이스 PET컵 + 뚜껑)
-      { label: '시럽', url: 'https://link.coupang.com/a/jGhbYzoPKe' },          // 그린스위트 카페시럽 1.5L
-      { label: '포장 소모품', url: 'https://link.coupang.com/a/jGhdMpJwAe' }    // 보름달비닐 커피비닐캐리어 인쇄 대형 2구 200매 15+1
+      { label: '원두', url: 'https://link.coupang.com/a/jGg71jrixM' },
+      { label: '휘핑크림', url: 'https://link.coupang.com/a/jGihY7ZSSq' },
+      { label: '시럽', url: 'https://link.coupang.com/a/jGhbYzoPKe' },
+      { label: '소스·파우더', url: 'https://link.coupang.com/a/jGioZ9Pmnc' },
+      { label: '와플믹스', url: 'https://link.coupang.com/a/jGinImQdsO' },
+      { label: '테이크아웃 컵·리드', url: 'https://link.coupang.com/a/jGg9RtawV2' },
+      { label: '6구 캐리어', url: 'https://link.coupang.com/a/jGifnyo8jY' },
+      { label: '주방세제', url: 'https://link.coupang.com/a/jGiiVWd2DA' },
+      { label: '매직랩', url: 'https://link.coupang.com/a/jGijOUYQSG' },
+      { label: '스팀행주', url: 'https://link.coupang.com/a/jGimslLDnE' }
     ];
     function initAffiliateBar() {
       const bar = document.getElementById('affiliateBar');
@@ -1791,16 +1833,44 @@
     }
 
     function getCafeTemplateItems() {
+      // 실제 카페 재고조사표·초도리스트·반복 주문 품목을 일반 명칭과 일반 시세로 정리한 기본 템플릿 30종 (2026-12-22)
       return [
-        { id: 'inv_1', name: '에스프레소 원두', stock: 4, safety: 6, unit: 'kg', price: 24000, daily: 1.2, vendor: '로스터스원', memo: '주 2회 발주 권장' },
-        { id: 'inv_2', name: '서울우유 1L', stock: 12, safety: 15, unit: '팩', price: 2700, daily: 5, vendor: '마트/유통', memo: '유통기한 확인' },
-        { id: 'inv_3', name: '바닐라 시럽', stock: 5, safety: 3, unit: '병', price: 11500, daily: 0.4, vendor: '카페자재몰', memo: '' },
-        { id: 'inv_4', name: '아이스 컵(16oz)', stock: 300, safety: 500, unit: '개', price: 75, daily: 120, vendor: '컵팩토리', memo: '리드와 동시 발주' },
-        { id: 'inv_5', name: '아이스 리드', stock: 600, safety: 500, unit: '개', price: 42, daily: 120, vendor: '컵팩토리', memo: '' },
-        { id: 'inv_6', name: '핫 컵(12oz)', stock: 450, safety: 400, unit: '개', price: 88, daily: 70, vendor: '컵팩토리', memo: '' },
-        { id: 'inv_7', name: '각얼음', stock: 2, safety: 4, unit: '포(10kg)', price: 4500, daily: 1, vendor: '대한제빙', memo: '' },
-        { id: 'inv_8', name: '빨대(혼합)', stock: 800, safety: 500, unit: '개', price: 12, daily: 110, vendor: '카페자재몰', memo: '' },
-        { id: 'inv_9', name: '컵 홀더', stock: 350, safety: 400, unit: '개', price: 35, daily: 100, vendor: '카페자재몰', memo: '' }
+        // 원두·유제품
+        { id: 'inv_1', name: '에스프레소 원두', category: '원두·유제품', spec: '1kg', stock: 4, safety: 6, unit: 'kg', price: 24000, daily: 1.2, vendor: '로스터리', memo: '주 2회 발주 권장' },
+        { id: 'inv_2', name: '우유 1L', category: '원두·유제품', spec: '1L×12입', stock: 12, safety: 15, unit: '팩', price: 2700, daily: 5, vendor: '유통/마트', memo: '유통기한 확인' },
+        { id: 'inv_3', name: '휘핑크림', category: '원두·유제품', spec: '1L×12입(1박스)', stock: 8, safety: 12, unit: '개', price: 4200, daily: 1.5, vendor: '도매유통', memo: '1박스=12개' },
+        { id: 'inv_4', name: '소프트믹스', category: '원두·유제품', spec: '1L×6입', stock: 5, safety: 4, unit: '팩', price: 6000, daily: 1.0, vendor: '도매유통', memo: '개봉 후 냉장' },
+        // 시럽·소스·파우더
+        { id: 'inv_5', name: '바닐라 시럽', category: '시럽·소스·파우더', spec: '1L×6입', stock: 5, safety: 3, unit: '병', price: 12000, daily: 0.4, vendor: '카페자재몰', memo: '펌프 별매' },
+        { id: 'inv_6', name: '헤이즐넛 시럽', category: '시럽·소스·파우더', spec: '1L×6입', stock: 2, safety: 3, unit: '병', price: 12000, daily: 0.3, vendor: '카페자재몰', memo: '' },
+        { id: 'inv_7', name: '카라멜 소스', category: '시럽·소스·파우더', spec: '2kg×6입', stock: 4, safety: 2, unit: '통', price: 15500, daily: 0.25, vendor: '카페자재몰', memo: '' },
+        { id: 'inv_8', name: '초코 소스', category: '시럽·소스·파우더', spec: '2kg×6입', stock: 1, safety: 2, unit: '통', price: 15000, daily: 0.2, vendor: '카페자재몰', memo: '개봉 잔량 확인' },
+        { id: 'inv_9', name: '녹차라떼 파우더', category: '시럽·소스·파우더', spec: '1kg×10입', stock: 3, safety: 2, unit: '봉', price: 17500, daily: 0.3, vendor: '카페자재몰', memo: '' },
+        { id: 'inv_10', name: '밀크티 파우더', category: '시럽·소스·파우더', spec: '1kg×10입', stock: 3, safety: 2, unit: '봉', price: 16500, daily: 0.2, vendor: '카페자재몰', memo: '' },
+        // 차·에이드·스무디
+        { id: 'inv_11', name: '유자청', category: '차·에이드·스무디', spec: '2kg×6입', stock: 3, safety: 2, unit: '병', price: 8500, daily: 0.15, vendor: '카페자재몰', memo: '' },
+        { id: 'inv_12', name: '레몬청', category: '차·에이드·스무디', spec: '2kg×6입', stock: 1, safety: 2, unit: '병', price: 9000, daily: 0.15, vendor: '카페자재몰', memo: '' },
+        { id: 'inv_13', name: '복숭아 아이스티 파우더', category: '차·에이드·스무디', spec: '1kg×12입', stock: 4, safety: 2, unit: '봉', price: 6500, daily: 0.3, vendor: '카페자재몰', memo: '' },
+        { id: 'inv_14', name: '레몬 농축액', category: '차·에이드·스무디', spec: '1.2kg×6입', stock: 2, safety: 1, unit: '병', price: 13500, daily: 0.1, vendor: '카페자재몰', memo: '' },
+        { id: 'inv_15', name: '딸기 스무디 베이스', category: '차·에이드·스무디', spec: '1.8kg×6입', stock: 4, safety: 3, unit: '통', price: 8800, daily: 0.4, vendor: '카페자재몰', memo: '냉동 보관' },
+        { id: 'inv_16', name: '냉동 딸기', category: '차·에이드·스무디', spec: '1kg×12입', stock: 5, safety: 3, unit: '봉', price: 5000, daily: 0.8, vendor: '유통/마트', memo: '냉동 보관' },
+        // 컵·용기·포장
+        { id: 'inv_17', name: '종이컵 20oz', category: '컵·용기·포장', spec: '1,000매/박스', stock: 600, safety: 1000, unit: '개', price: 62, daily: 120, vendor: '포장재업체', memo: '리드와 동시 발주' },
+        { id: 'inv_18', name: '종이컵 뚜껑 20oz', category: '컵·용기·포장', spec: '1,000매/박스(개폐형)', stock: 800, safety: 1000, unit: '개', price: 26, daily: 110, vendor: '포장재업체', memo: '' },
+        { id: 'inv_19', name: '투명컵 20oz', category: '컵·용기·포장', spec: '1,000매/박스', stock: 400, safety: 700, unit: '개', price: 82, daily: 150, vendor: '포장재업체', memo: '리드와 동시 발주' },
+        { id: 'inv_20', name: '투명컵 돔뚜껑 20oz', category: '컵·용기·포장', spec: '1,000매/박스', stock: 800, safety: 700, unit: '개', price: 26, daily: 150, vendor: '포장재업체', memo: '' },
+        { id: 'inv_21', name: '컵 홀더', category: '컵·용기·포장', spec: '1,000매/박스', stock: 1200, safety: 800, unit: '개', price: 34, daily: 100, vendor: '포장재업체', memo: '' },
+        { id: 'inv_22', name: '2구 비닐캐리어', category: '컵·용기·포장', spec: '200매×10팩', stock: 2, safety: 3, unit: '팩', price: 11500, daily: 0.3, vendor: '포장재업체', memo: '' },
+        { id: 'inv_23', name: '6구 캐리어', category: '컵·용기·포장', spec: '50개×1세트', stock: 2, safety: 4, unit: '세트', price: 15000, daily: 0.4, vendor: '포장재업체', memo: '6잔 포장용' },
+        // 소모품·위생
+        { id: 'inv_24', name: '개별포장 빨대', category: '소모품·위생', spec: '500매×4팩', stock: 4, safety: 2, unit: '팩', price: 4000, daily: 0.25, vendor: '카페자재몰', memo: '' },
+        { id: 'inv_25', name: '냅킨', category: '소모품·위생', spec: '10,000매/박스', stock: 2, safety: 1, unit: '박스', price: 42000, daily: 0.1, vendor: '카페자재몰', memo: '' },
+        { id: 'inv_26', name: '감열지', category: '소모품·위생', spec: '50롤/박스', stock: 2, safety: 1, unit: '박스', price: 10500, daily: 0.08, vendor: '카페자재몰', memo: '포스용지' },
+        { id: 'inv_27', name: '주방세제', category: '소모품·위생', spec: '13L(업소용)', stock: 2, safety: 1, unit: '통', price: 10800, daily: 0.03, vendor: '위생용품몰', memo: '대용량 리필' },
+        { id: 'inv_28', name: '매직랩', category: '소모품·위생', spec: '43.4m×4롤(점보형)', stock: 1, safety: 2, unit: '묶음', price: 28000, daily: 0.03, vendor: '위생용품몰', memo: '' },
+        { id: 'inv_29', name: '스팀행주', category: '소모품·위생', spec: '30×30cm×10장(흰색 면)', stock: 8, safety: 10, unit: '묶음', price: 11000, daily: 0.3, vendor: '위생용품몰', memo: '삶아서 재사용' },
+        // 디저트·베이커리
+        { id: 'inv_30', name: '와플파이 믹스', category: '디저트·베이커리', spec: '10kg', stock: 2, safety: 1, unit: '포', price: 42500, daily: 0.05, vendor: '제과재료몰', memo: '' }
       ];
     }
 
@@ -1992,9 +2062,11 @@
     }
     function detectInvMapping(parsed) {
       const { headers, hasHeader } = parsed;
-      if (!hasHeader) return { name:0, stock:1, safety:2, unit:3, price:4, daily:5, vendor:6, memo:7 };
+      if (!hasHeader) return { name:0, stock:1, safety:2, unit:3, price:4, daily:5, vendor:6, memo:7, category:-1, spec:-1 };
       const m = {
         name: findCol(headers, ['품목','상품','재료','name','item']),
+        category: findCol(headers, ['카테고리','분류','구분','category']),
+        spec: findCol(headers, ['규격','입수','규격/입수','spec']),
         stock: findCol(headers, ['현재고','현재재고','재고','stock','수량']),
         safety: findCol(headers, ['안전재고','안전','safety','최소']),
         unit: findCol(headers, ['단위','unit']),
@@ -2015,7 +2087,8 @@
         const txt = i => i >= 0 ? String(r[i] ?? '').trim() : '';
         items.push({
           id: 'inv_imp_' + Date.now() + '_' + idx,
-          name, stock: num(map.stock), safety: num(map.safety),
+          name, category: txt(map.category), spec: txt(map.spec),
+          stock: num(map.stock), safety: num(map.safety),
           unit: txt(map.unit) || '개', price: num(map.price), daily: num(map.daily),
           vendor: txt(map.vendor), memo: txt(map.memo)
         });
@@ -3472,11 +3545,29 @@
     }
 
     // ==================== TAB 6: 재고·발주 관리 ====================
+    function invItemCategory(item) {
+      return (item && item.category && String(item.category).trim()) || '기타';
+    }
     function renderInventoryTab() {
       const q = (document.getElementById('invSearch').value || '').trim().toLowerCase();
-      const filtered = state.inventory.filter(item =>
-        !q || item.name.toLowerCase().includes(q) || (item.vendor || '').toLowerCase().includes(q)
-      );
+      const present = [...new Set(state.inventory.map(invItemCategory))];
+      const cats = ['전체', ...INV_CATEGORIES, ...present.filter(c => !INV_CATEGORIES.includes(c))];
+      if (!cats.includes(invCategoryFilter)) invCategoryFilter = '전체';
+      const countByCat = {};
+      state.inventory.forEach(it => { const c = invItemCategory(it); countByCat[c] = (countByCat[c] || 0) + 1; });
+      const chipsBox = document.getElementById('invCatChips');
+      if (chipsBox) {
+        chipsBox.innerHTML = cats.map(c => {
+          const n = c === '전체' ? state.inventory.length : (countByCat[c] || 0);
+          const active = invCategoryFilter === c;
+          return `<button type="button" class="inv-chip${active ? ' active' : ''}" data-inv-cat="${esc(c)}" role="tab" aria-selected="${active}">${esc(c)}<span class="cnt">${n}</span></button>`;
+        }).join('');
+      }
+      const filtered = state.inventory.filter(item => {
+        if (invCategoryFilter !== '전체' && invItemCategory(item) !== invCategoryFilter) return false;
+        if (!q) return true;
+        return item.name.toLowerCase().includes(q) || (item.vendor || '').toLowerCase().includes(q) || (item.spec || '').toLowerCase().includes(q) || (item.memo || '').toLowerCase().includes(q);
+      });
 
       let lowCount = 0;
       let totalOrderAmt = 0;
@@ -3491,7 +3582,7 @@
 
       const tbody = document.getElementById('invTableBody');
       if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="11" class="px-4 py-8 text-center text-gray-400">품목이 없습니다. [카페 기본 품목 템플릿] 버튼을 눌러 시작하세요.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="13" class="px-4 py-8 text-center text-gray-400">조건에 맞는 품목이 없습니다. 카테고리 필터를 [전체]로 바꾸거나 [카페 기본 품목 템플릿] 버튼을 눌러 시작하세요.</td></tr>';
         if (typeof renderPnlTab === 'function') renderPnlTab();
         return;
       }
@@ -3502,13 +3593,15 @@
         const estAmt = recOrder * (Number(item.price) || 0);
         return `<tr class="${isLow ? 'bg-red-50' : 'hover:bg-gray-50'}">
           <td class="px-3 py-2 font-semibold ${isLow ? 'text-red-800' : 'text-gray-900'} whitespace-nowrap">${esc(item.name)}</td>
+          <td class="px-3 py-2 text-center"><span class="inv-cat-badge">${esc(invItemCategory(item))}</span></td>
+          <td class="px-3 py-2"><span class="inv-spec">${esc(item.spec || '-')}</span></td>
           <td class="px-3 py-2 text-right"><input type="number" step="0.1" data-inv-edit="${item.id}|stock" value="${item.stock}" class="w-16 text-right rounded border ${isLow ? 'border-red-400 bg-white' : 'border-gray-300'} px-1.5 py-1 num" /></td>
           <td class="px-3 py-2 text-right"><input type="number" step="0.1" data-inv-edit="${item.id}|safety" value="${item.safety}" class="w-16 text-right rounded border border-gray-300 px-1.5 py-1 num" /></td>
-          <td class="px-3 py-2 text-center text-gray-600">${esc(item.unit || '-')}</td>
-          <td class="px-3 py-2 text-right num">${fmtWon(item.price)}</td>
-          <td class="px-3 py-2 text-right num">${fmtNum(item.daily)}</td>
-          <td class="px-3 py-2 text-right num font-bold ${recOrder > 0 ? 'text-blue-700' : 'text-gray-400'}">${recOrder}</td>
-          <td class="px-3 py-2 text-right num font-semibold">${fmtWon(estAmt)}</td>
+          <td class="px-3 py-2 text-center text-gray-600 whitespace-nowrap">${esc(item.unit || '-')}</td>
+          <td class="px-3 py-2 text-right num whitespace-nowrap">${fmtWon(item.price)}</td>
+          <td class="px-3 py-2 text-right num whitespace-nowrap">${fmtNum(item.daily)}</td>
+          <td class="px-3 py-2 text-right num font-bold whitespace-nowrap ${recOrder > 0 ? 'text-blue-700' : 'text-gray-400'}">${recOrder}</td>
+          <td class="px-3 py-2 text-right num font-semibold whitespace-nowrap">${fmtWon(estAmt)}</td>
           <td class="px-3 py-2 text-gray-600 whitespace-nowrap">${esc(item.vendor || '-')}</td>
           <td class="px-3 py-2"><input type="text" data-inv-edit="${item.id}|memo" value="${esc(item.memo || '')}" class="w-28 rounded border border-gray-300 px-1.5 py-1 text-xs" /></td>
           <td class="px-3 py-2 text-center">
@@ -4271,14 +4364,27 @@
       });
 
       // ---- TAB 5 이벤트 ----
+      // 카테고리 필터 칩 클릭 + 새 품목 카테고리 선택지 초기화
+      const invCatSel = document.getElementById('invCategory');
+      if (invCatSel) {
+        invCatSel.innerHTML = INV_CATEGORIES.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + '<option value="기타">기타</option>';
+      }
+      document.getElementById('invCatChips').addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-inv-cat]');
+        if (!chip) return;
+        invCategoryFilter = chip.dataset.invCat || '전체';
+        renderInventoryTab();
+      });
       document.getElementById('btnLoadCafeTemplate').addEventListener('click', () => {
         const applyTemplate = () => {
         state.inventory = getCafeTemplateItems();
+        invCategoryFilter = '전체';
         saveState();
         renderInventoryTab();
-        showToast('카페 기본 품목 9종을 생성했습니다.');
+        showToast(`카페 기본 품목 ${state.inventory.length}종을 생성했습니다.`);
         };
-        if (state.inventory.length) openConfirm('카페 템플릿 적용', '기존 재고 품목이 템플릿 9종으로 교체됩니다.\n계속하시겠습니까?', applyTemplate);
+        const n = getCafeTemplateItems().length;
+        if (state.inventory.length) openConfirm('카페 템플릿 적용', `기존 재고 품목이 템플릿 ${n}종으로 교체됩니다.\n계속하시겠습니까?`, applyTemplate);
         else applyTemplate();
       });
       document.getElementById('invSearch').addEventListener('input', renderInventoryTab);
@@ -4288,6 +4394,8 @@
         state.inventory.push({
           id: 'inv_' + Date.now(),
           name,
+          category: document.getElementById('invCategory').value || '기타',
+          spec: document.getElementById('invSpec').value.trim(),
           stock: Number(document.getElementById('invStock').value) || 0,
           safety: Number(document.getElementById('invSafety').value) || 0,
           unit: document.getElementById('invUnit').value.trim() || '개',
@@ -4296,7 +4404,7 @@
           vendor: document.getElementById('invVendor').value.trim(),
           memo: ''
         });
-        ['invName', 'invStock', 'invSafety', 'invUnit', 'invPrice', 'invDaily', 'invVendor'].forEach(i => document.getElementById(i).value = '');
+        ['invName', 'invSpec', 'invStock', 'invSafety', 'invUnit', 'invPrice', 'invDaily', 'invVendor'].forEach(i => document.getElementById(i).value = '');
         saveState();
         renderInventoryTab();
       });
@@ -4323,8 +4431,8 @@
       });
       document.getElementById('btnExportInvCsv').addEventListener('click', () => {
         const storeName = getActiveStoreName();
-        const rows = [['매장', '품목명', '현재고', '안전재고', '단위', '단가', '일소진량', '거래처', '메모']];
-        state.inventory.forEach(i => rows.push([storeName, i.name, i.stock, i.safety, i.unit, i.price, i.daily, i.vendor, i.memo]));
+        const rows = [['매장', '품목명', '카테고리', '규격/입수', '현재고', '안전재고', '단위', '단가', '일소진량', '거래처', '메모']];
+        state.inventory.forEach(i => rows.push([storeName, i.name, invItemCategory(i), i.spec || '', i.stock, i.safety, i.unit, i.price, i.daily, i.vendor, i.memo]));
         downloadCsv(`재고발주시트_${safeFileName(storeName)}_${todayStr()}.csv`, rows);
       });
       document.getElementById('btnParseInvText').addEventListener('click', () => {
