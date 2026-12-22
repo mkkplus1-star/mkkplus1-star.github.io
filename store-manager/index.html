@@ -1078,16 +1078,16 @@
     /*************************************************************************
      * 수익화·분석 스위치 (배포 전 준비 상태)
      * - 승인 후 adsenseEnabled만 true로 바꾸고 adSlot에 광고 단위 ID를 넣으면 하단 슬롯이 활성화됩니다.
-     * - 쿠팡 파트너스는 2026-12-22 직접 검색 URL(np/search?lptag=)이 "사용권한이 없습니다(Access Denied 403)"로
-     *   차단되는 것이 확인되어 임시 비활성화(false)했습니다. 정식 단축 링크(link.coupang.com/a/…)를 발급받아
-     *   AFF_ITEMS URL을 교체한 뒤 다시 true로 켜세요.
+     * - 쿠팡 파트너스: 2026-12-22 직접 검색 URL(np/search?lptag=)이 403으로 차단되어 숨겼다가,
+     *   같은 날 쿠팡 파트너스 콘솔에서 정식 단축 링크(link.coupang.com/a/…) 4종을 발급받아
+     *   AFF_ITEMS URL을 교체하고 coupangEnabled=true로 재활성화했습니다.
      * - GA4는 배포 시 ga4Enabled=true로 바꾸면 비공개 속성 G-NTSP6HP2P4로 집계됩니다.
      *************************************************************************/
     const AD_CONFIG = {
       adsenseEnabled: false,
       pubId: 'ca-pub-1789929172356675',
       adSlot: '',
-      coupangEnabled: false,
+      coupangEnabled: true,
       coupangPartnersId: 'AF5031829',
       ga4Enabled: true,
       ga4Id: 'G-NTSP6HP2P4'
@@ -1555,11 +1555,12 @@
       }
       try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
     }
+    // 쿠팡 파트너스 정식 단축 링크 (2026-12-22 파트너스 콘솔 > 상품 링크에서 상품별 발급 · 모두 302 → 상품 페이지 확인)
     const AFF_ITEMS = [
-      { label: '원두', query: '커피 원두' },
-      { label: '테이크아웃 컵', query: '테이크아웃 종이컵' },
-      { label: '시럽', query: '카페 시럽' },
-      { label: '포장 소모품', query: '카페 포장 용품' }
+      { label: '원두', url: 'https://link.coupang.com/a/jGg71jrixM' },          // 헤일로빈 베트남 로부스타 블루드래곤 G1 커피 원두 1kg
+      { label: '테이크아웃 컵', url: 'https://link.coupang.com/a/jGg9RtawV2' },  // 담고온 2종세트 500개 (16온스 92파이 아이스 PET컵 + 뚜껑)
+      { label: '시럽', url: 'https://link.coupang.com/a/jGhbYzoPKe' },          // 그린스위트 카페시럽 1.5L
+      { label: '포장 소모품', url: 'https://link.coupang.com/a/jGhdMpJwAe' }    // 보름달비닐 커피비닐캐리어 인쇄 대형 2구 200매 15+1
     ];
     function initAffiliateBar() {
       const bar = document.getElementById('affiliateBar');
@@ -1567,10 +1568,9 @@
       if (!bar || !box) return;
       if (!AD_CONFIG.coupangEnabled) { bar.classList.add('hidden'); return; }
       bar.classList.remove('hidden');
-      // 쿠팡 파트너스 검색 링크 (단축 링크가 아닌 검색 URL + lptag 방식 — 기존 웹도구와 동일)
+      // 쿠팡 파트너스 정식 단축 링크(link.coupang.com/a/…) — 파트너스 콘솔 발급 링크를 그대로 사용
       box.innerHTML = AFF_ITEMS.map(it => {
-        const url = 'https://www.coupang.com/np/search?q=' + encodeURIComponent(it.query) + '&lptag=' + encodeURIComponent(AD_CONFIG.coupangPartnersId);
-        return `<a href="${esc(url)}" target="_blank" rel="noopener sponsored" data-aff="${esc(it.label)}">${esc(it.label)}</a>`;
+        return `<a href="${esc(it.url)}" target="_blank" rel="noopener sponsored" data-aff="${esc(it.label)}">${esc(it.label)}</a>`;
       }).join('');
     }
 
