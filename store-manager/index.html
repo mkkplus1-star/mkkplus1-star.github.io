@@ -285,6 +285,33 @@
     .aff-banner-go{font-size:11.5px;font-weight:800;color:#92400e;white-space:nowrap;flex-shrink:0}
     @media (max-width:520px){ .aff-banner-go{display:none} .aff-banner-title{font-size:12.5px} }
     .aff-banner-disc{margin:0;padding:0 8px 2px;font-size:10.5px;line-height:1.5;color:#8a7863}
+    /* 모바일 전용 컴팩트 규격 (2026-12-23) — PC(641px+) 레이아웃·카드 크기는 그대로 */
+    @media (max-width:640px){
+      .aff-bar{padding:8px 7px;border-radius:14px;gap:5px}
+      .aff-bar-head{gap:3px 6px}
+      .aff-badge{font-size:9.5px;padding:1px 7px;line-height:1.4}
+      .aff-title{font-size:12px;line-height:1.3}
+      .aff-low-summary{font-size:10.5px;padding:1px 8px;line-height:1.4}
+      .aff-sub{font-size:10.5px;line-height:1.4}
+      .aff-links.aff-cards{gap:6px}
+      .aff-card{padding:4px 6px 4px;gap:1px;border-radius:11px;min-height:84px}
+      .aff-card-top{flex-wrap:nowrap;gap:2px 3px}
+      .aff-cat{font-size:9px;padding:0 5px;line-height:1.5;gap:2px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+      .aff-low-badge{font-size:9px;padding:0 5px;line-height:1.5}
+      .aff-name{font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .aff-spec{font-size:10.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .aff-low-stock{font-size:10.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .aff-cta{height:28px;min-height:28px;font-size:10.5px;padding:0 6px;line-height:1}
+      .aff-cta-p{display:none}
+      .aff-disc{font-size:11px;line-height:1.4;padding-top:5px}
+      .aff-banner{padding:5px 6px 4px;border-radius:13px;margin-top:2px}
+      .aff-banner-btn{gap:8px;padding:3px 5px;border-radius:10px}
+      .aff-banner-ico{font-size:20px}
+      .aff-banner-title{font-size:12px;line-height:1.35}
+      .aff-banner-sub{font-size:10.5px;line-height:1.35}
+      .aff-banner-disc{font-size:10px;line-height:1.4;padding:0 4px 1px}
+    }
+    @media (max-width:380px){ .aff-title{font-size:11px} }
     /* 푸터 연계 링크 */
     .game-link{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:#92400e;text-decoration:none;border-bottom:1px dashed #d9b683;padding-bottom:1px}
     .game-link:hover{color:#78350f}
@@ -1879,7 +1906,7 @@
           <span class="aff-name">${esc(it.label)}</span>
           <span class="aff-spec">${esc(it.spec)}</span>
           <span class="aff-low-stock">${lowText}</span>
-          <span class="aff-cta">쿠팡 최저가 보기 →</span>
+          <span class="aff-cta"><span class="aff-cta-txt"><span class="aff-cta-p">쿠팡</span> 최저가 보기 →</span></span>
         </a>`;
       }).join('');
       const sum = document.getElementById('affLowSummary');
