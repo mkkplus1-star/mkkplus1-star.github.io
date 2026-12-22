@@ -1,0 +1,2963 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>매장 운영 매니저 — 카페·자영업 매출·알바·급여·세금·재고 관리</title>
+  <meta name="description" content="소규모 카페·자영업자를 위한 무료 웹 도구. 시간대별 매출 분석, 알바 시간표, 2026년 최저임금 기준 급여·주휴수당·4대보험 계산, 세금·보험 체크리스트, 재고·발주 시트를 한 곳에서 관리합니다. 모든 데이터는 이 기기에만 저장됩니다." />
+  <meta name="keywords" content="카페 관리, 자영업 매출관리, 알바 시간표, 급여 계산기, 주휴수당, 4대보험, 재고 발주, 매장 운영 매니저" />
+  <meta name="robots" content="index,follow" />
+  <meta name="theme-color" content="#1c1917" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="케미테크 웹툴" />
+  <meta property="og:title" content="매장 운영 매니저 — 카페·자영업 매출·알바·급여·세금·재고 관리" />
+  <meta property="og:description" content="시간대별 매출 분석, 알바 시간표, 2026년 최저임금 기준 급여·주휴수당·4대보험 계산, 세금·보험 체크리스트, 재고·발주 시트. 무료 웹 도구, 데이터는 기기에만 저장." />
+  <meta property="og:locale" content="ko_KR" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="매장 운영 매니저 — 카페·자영업 매출·알바·급여·세금·재고 관리" />
+  <meta name="twitter:description" content="시간대별 매출 분석, 알바 시간표, 급여·4대보험 계산, 세금 체크리스트, 재고·발주 시트. 데이터는 기기에만 저장됩니다." />
+  <link rel="canonical" href="https://mkkplus1-star.github.io/store-manager/" />
+  <meta property="og:url" content="https://mkkplus1-star.github.io/store-manager/" />
+  <meta property="og:image" content="https://mkkplus1-star.github.io/store-manager/og-image.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="매장 운영 매니저 — 카페·자영업 매출·알바·급여·세금·재고 관리" />
+  <meta name="twitter:image" content="https://mkkplus1-star.github.io/store-manager/og-image.png" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "매장 운영 매니저", "url": "https://mkkplus1-star.github.io/store-manager/", "description": "소규모 카페·자영업자를 위한 무료 웹 도구. 시간대별 매출 분석, 알바 시간표, 2026년 최저임금 기준 급여·주휴수당·4대보험 계산, 세금·보험 체크리스트, 재고·발주 시트를 한 곳에서 관리하며 모든 데이터는 기기에만 저장됩니다.", "image": "https://mkkplus1-star.github.io/store-manager/og-image.png", "inLanguage": "ko-KR", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}, "publisher": {"@type": "Organization", "name": "케미테크 웹툴", "url": "https://mkkplus1-star.github.io/"}}</script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b45309'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'%3E%EB%A7%A4%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --border: #e5e7eb;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #1f2937;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --ok: #059669;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 스크롤바 정돈 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    /* 탭 버튼: 말줄임/겹침 방지 */
+    .tab-btn {
+      white-space: nowrap;
+      flex-shrink: 0;
+      min-height: 44px;
+    }
+    .tab-btn.active {
+      background-color: #111827;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    /* 인쇄용 급여명세서 스타일 */
+    @media print {
+      body * { visibility: hidden; }
+      #payslipPrintArea, #payslipPrintArea * { visibility: visible; }
+      #payslipPrintArea {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: #fff !important;
+        padding: 20px !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .no-print { display: none !important; }
+    }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* ===== 2026-12-22 디자인 정리 ===== */
+    :root{--bg:#f4f1ea;--surface:#fffdf9;--border:#e7dfd2;--text:#292524;--muted:#78716c;--primary:#1c1917;--accent:#b45309}
+    body{background:linear-gradient(180deg,#faf6ee 0,#f4f1ea 220px,#f4f1ea 100%);color:var(--text)}
+    header{background:rgba(255,253,249,.92)!important;backdrop-filter:blur(10px);border-bottom:1px solid var(--border)!important}
+    .logo-mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#92400e,#d97706);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;box-shadow:0 6px 16px rgba(180,83,9,.28);flex-shrink:0}
+    .tab-btn{border-radius:999px!important;padding:.55rem 1rem!important;border-color:transparent!important;background:transparent!important;color:#57534e!important;transition:all .15s}
+    .tab-btn:hover{background:#f5efe3!important;color:#292524!important}
+    .tab-btn.active{background:#1c1917!important;color:#fff!important;box-shadow:0 6px 14px rgba(28,25,23,.22)}
+    main .bg-white,footer{background:var(--surface)}
+    main .rounded-xl{border-radius:18px!important}
+    main .border-gray-200{border-color:var(--border)!important}
+    main section>div,main section>div>div.bg-white{box-shadow:0 2px 10px rgba(87,64,35,.05)}
+    button,label{transition:all .15s}
+    input,select,textarea{background:#fff;border-color:#ddd3c2!important;border-radius:12px!important}
+    input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 3px rgba(217,119,6,.22);border-color:#d97706!important}
+    .paste-zone{border:1.5px dashed #d6c3a3;background:#fffaf0;border-radius:16px;padding:14px}
+    .paste-zone:focus-within{border-color:#d97706;background:#fff7e8}
+    .paste-zone textarea{border:none!important;background:transparent;box-shadow:none!important;resize:vertical;min-height:64px}
+    .preview-table{width:100%;border-collapse:collapse;font-size:12px}
+    .preview-table th,.preview-table td{padding:6px 8px;border-bottom:1px solid #eee3d0;text-align:left;white-space:nowrap}
+    .preview-table th{color:#92400e;background:#fdf3e0}
+    .preview-scroll{overflow-x:auto;border:1px solid #eee3d0;border-radius:12px;background:#fff}
+    table th{letter-spacing:-.01em}
+    .mobile-nav{display:none}
+    @media (max-width:767px){
+      body{padding-bottom:76px}
+      header nav{display:none}
+      .mobile-nav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:40;background:rgba(28,25,23,.96);border-radius:20px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.28)}
+      .mobile-nav .tab-btn{color:#d6d3d1!important;font-size:11px;padding:.55rem .1rem!important;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:2px}
+      .mobile-nav .tab-btn .ico{font-size:16px;line-height:1}
+      .mobile-nav .tab-btn.active{background:#d97706!important;color:#fff!important;box-shadow:none}
+      input,select,textarea{font-size:16px!important}
+      main{padding-left:12px!important;padding-right:12px!important}
+      table{min-width:640px!important}
+      .overflow-x-auto{-webkit-overflow-scrolling:touch}
+      #toast{bottom:96px;width:max-content;max-width:92vw;text-align:center}
+    }
+
+    /* ===== 수익화·연계 슬롯 (2026-12-22) ===== */
+    /* 하단 애드센스 슬롯: AD_CONFIG.adsenseEnabled가 false인 동안은 hidden이라 빈 박스가 보이지 않음 */
+    .ad-slot{max-width:728px;margin:20px auto 0;text-align:center}
+    .ad-slot ins{display:block}
+    /* 쿠팡 파트너스 문맥형 추천 바 (재고·발주 탭 하단) */
+    .aff-bar{background:#fffaf0;border:1px solid #e7dfd2;border-radius:14px;padding:11px 13px;display:flex;flex-direction:column;gap:6px}
+    .aff-bar-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+    .aff-badge{font-size:10px;font-weight:700;letter-spacing:.02em;color:#92400e;background:#fde9c8;border-radius:999px;padding:2px 7px;line-height:1.4}
+    .aff-title{font-size:12px;font-weight:700;color:#292524}
+    .aff-links{display:flex;flex-wrap:wrap;gap:5px;margin-left:auto}
+    .aff-links a{font-size:11px;font-weight:600;color:#92400e;background:#fff;border:1px solid #e3cfae;border-radius:999px;padding:4px 10px;text-decoration:none;white-space:nowrap}
+    .aff-links a:hover{background:#fdf0d9}
+    .aff-disc{margin:0;font-size:10.5px;line-height:1.5;color:#78716c}
+    /* 푸터 연계 링크 */
+    .game-link{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:#92400e;text-decoration:none;border-bottom:1px dashed #d9b683;padding-bottom:1px}
+    .game-link:hover{color:#78350f}
+    @media (max-width:400px){ .aff-links{margin-left:0} }
+    @media print{
+      .ad-slot,.aff-bar,.game-link{display:none!important}
+    }
+
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 상단 헤더 -->
+  <header class="bg-white border-b border-gray-200 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="logo-mark" aria-hidden="true">매</div>
+        <div class="flex flex-col gap-0.5">
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-gray-900">매장 운영 매니저</h1>
+        <span class="text-[11px] sm:text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full inline-block w-fit">
+          매출·급여 데이터는 기기에만 저장됩니다
+        </span>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="btnLoadSample" class="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 active:scale-[0.99] transition">
+          샘플 카페 데이터 불러오기
+        </button>
+        <button id="btnOpenSettings" class="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 transition">
+          데이터 백업/설정
+        </button>
+        <!-- 연계 게임 링크(데스크톱 전용 보조 칩 · 모바일은 푸터 링크) -->
+        <a id="cafeGameChip" href="https://mkkplus1-star.github.io/cafe-owner-game/" target="_blank" rel="noopener"
+           title="카페 창업·알바 관리 미리 체험하기 — 《카페 사장 키우기》"
+           class="hidden lg:inline-flex items-center min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition">🎮 카페 사장 키우기</a>
+      </div>
+    </div>
+
+    <!-- 5개 메인 탭 -->
+    <nav class="max-w-7xl mx-auto px-3 sm:px-6 pb-2 overflow-x-auto">
+      <div class="flex gap-1.5 min-w-max">
+        <button class="tab-btn active px-3.5 py-2 text-xs sm:text-sm rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 transition" data-tab="sales">매출</button>
+        <button class="tab-btn px-3.5 py-2 text-xs sm:text-sm rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 transition" data-tab="schedule">시간표</button>
+        <button class="tab-btn px-3.5 py-2 text-xs sm:text-sm rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 transition" data-tab="payroll">급여·노무</button>
+        <button class="tab-btn px-3.5 py-2 text-xs sm:text-sm rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 transition" data-tab="compliance">세금·보험</button>
+        <button class="tab-btn px-3.5 py-2 text-xs sm:text-sm rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 transition" data-tab="inventory">재고·발주</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- 메인 콘텐츠 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-6">
+
+    <!-- ==================== TAB 1: 매출 분석 ==================== -->
+    <section id="tab-sales" class="tab-panel space-y-4">
+      <div class="bg-white rounded-xl border border-gray-200 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-gray-900">매출 분석 (시간대별·날짜별)</h2>
+            <p class="text-xs sm:text-sm text-gray-500 mt-0.5">홀·포장 매출과 배달 플랫폼별 매출을 구분해 입력하면 합계·비중을 집계하고, 시간대 평균 매출로 적정 근무 인원을 계산합니다.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <label class="min-h-[40px] px-3 py-2 text-xs sm:text-sm font-medium rounded-lg border border-gray-300 bg-white hover:bg-gray-50 cursor-pointer inline-flex items-center">
+              CSV 업로드
+              <input id="salesCsvInput" type="file" accept=".csv,.txt" class="hidden" />
+            </label>
+            <button id="btnClearSales" class="min-h-[40px] px-3 py-2 text-xs sm:text-sm font-medium rounded-lg border border-red-200 text-red-700 bg-red-50 hover:bg-red-100">
+              매출 초기화
+            </button>
+          </div>
+        </div>
+
+        <!-- 엑셀 붙여넣기 -->
+        <div class="paste-zone space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <label for="salesPasteInput" class="text-sm font-bold text-amber-900">엑셀·구글시트에서 복사해 붙여넣기</label>
+            <span class="text-[11px] text-amber-800/70">헤더 있어도 없어도 됩니다 · 날짜 / 시간 / 금액 / 건수 / 구분(배민 등) 순서면 자동 인식</span>
+          </div>
+          <textarea id="salesPasteInput" rows="3" class="w-full p-1 text-sm" placeholder="여기를 눌러 Ctrl+V (모바일은 길게 눌러 붙여넣기)&#10;2026-12-15	08	85,000원	18	홀·포장&#10;2026-12-15	오후 1시	142,000원	29	배민"></textarea>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnParseSalesText" class="min-h-[40px] px-4 py-2 text-sm font-semibold rounded-full bg-gray-900 text-white hover:bg-gray-800">미리보기 확인</button>
+            <span class="text-[11px] text-gray-500">붙여넣는 즉시 미리보기가 열립니다. 금액의 콤마·원 단위, 2026.12.15 같은 날짜도 처리합니다.</span>
+          </div>
+        </div>
+
+        <!-- 컬럼 매핑 UI (업로드/붙여넣기 후 표시) -->
+        <div id="salesMappingBox" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3.5 space-y-3">
+          <div class="text-xs sm:text-sm font-semibold text-blue-900">컬럼 매핑 확인 (자동 매핑됨 · 필요 시 수정)</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            <div>
+              <label class="block text-xs text-blue-900 mb-1">날짜 컬럼 *</label>
+              <select id="mapDate" class="w-full rounded-lg border border-blue-300 bg-white px-2 py-2 text-xs sm:text-sm"></select>
+            </div>
+            <div>
+              <label class="block text-xs text-blue-900 mb-1">시간대 컬럼 *</label>
+              <select id="mapHour" class="w-full rounded-lg border border-blue-300 bg-white px-2 py-2 text-xs sm:text-sm"></select>
+            </div>
+            <div>
+              <label class="block text-xs text-blue-900 mb-1">결제금액 컬럼 *</label>
+              <select id="mapAmount" class="w-full rounded-lg border border-blue-300 bg-white px-2 py-2 text-xs sm:text-sm"></select>
+            </div>
+            <div>
+              <label class="block text-xs text-blue-900 mb-1">건수 컬럼 (선택)</label>
+              <select id="mapCount" class="w-full rounded-lg border border-blue-300 bg-white px-2 py-2 text-xs sm:text-sm"></select>
+            </div>
+            <div>
+              <label class="block text-xs text-blue-900 mb-1">구분·플랫폼 컬럼 (선택)</label>
+              <select id="mapChannel" class="w-full rounded-lg border border-blue-300 bg-white px-2 py-2 text-xs sm:text-sm"></select>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+            <label for="salesDefaultChannel" class="font-semibold text-blue-900">구분이 없는 행은</label>
+            <select id="salesDefaultChannel" class="rounded-lg border border-blue-300 bg-white px-2 py-2 text-xs sm:text-sm"></select>
+            <span class="text-[11px] text-blue-800/70">으로 넣습니다. 날짜·시간·홀·배민·쿠팡이츠처럼 플랫폼이 열로 나뉜 표도 자동 인식합니다.</span>
+          </div>
+          <div id="salesPastePreview"></div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="salesApplyMode" class="rounded-lg border border-blue-300 bg-white px-2 py-2 text-sm">
+              <option value="merge">기존 데이터에 합치기 (같은 날짜·시간·구분은 덮어씀)</option>
+              <option value="replace">기존 매출을 전부 교체</option>
+            </select>
+            <button id="btnApplySalesMapping" class="min-h-[40px] px-4 py-2 text-xs sm:text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700">적용하기</button>
+            <button id="btnCancelSalesMapping" class="min-h-[40px] px-4 py-2 text-xs sm:text-sm font-medium rounded-lg border border-blue-300 bg-white text-blue-900">취소</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 직접 입력 + 배달 플랫폼 관리 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+          <h3 class="text-sm font-bold text-gray-900">매출 직접 입력</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs sm:text-sm">
+            <div><label class="block text-xs text-gray-500 mb-1">날짜</label><input id="manualSalesDate" type="date" class="w-full rounded-lg border border-gray-300 px-2.5 py-2" /></div>
+            <div><label class="block text-xs text-gray-500 mb-1">시간대</label><select id="manualSalesHour" class="w-full rounded-lg border border-gray-300 px-2 py-2"></select></div>
+            <div><label class="block text-xs text-gray-500 mb-1">구분·플랫폼</label><select id="manualSalesChannel" class="w-full rounded-lg border border-gray-300 px-2 py-2"></select></div>
+            <div><label class="block text-xs text-gray-500 mb-1">금액(원)</label><input id="manualSalesAmount" type="number" step="100" placeholder="예: 85000" class="w-full rounded-lg border border-gray-300 px-2.5 py-2 num" /></div>
+            <div><label class="block text-xs text-gray-500 mb-1">건수</label><input id="manualSalesCount" type="number" min="0" step="1" placeholder="예: 18" class="w-full rounded-lg border border-gray-300 px-2.5 py-2 num" /></div>
+            <div class="flex items-end"><button id="btnAddManualSales" class="w-full min-h-[40px] rounded-lg bg-gray-900 text-white font-medium hover:bg-gray-800">매출 추가</button></div>
+          </div>
+          <p class="text-[11px] text-gray-500">같은 날짜·시간·구분으로 다시 입력하면 기존 금액을 덮어씁니다.</p>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-gray-900">배달 플랫폼 관리</h3>
+            <span class="text-[11px] text-gray-500">이름을 바꾸면 기존 매출에도 반영됩니다</span>
+          </div>
+          <div id="channelManagerList" class="space-y-2"></div>
+          <div class="flex gap-2">
+            <input id="newChannelName" type="text" placeholder="새 플랫폼 이름 (예: 땡겨요)" class="flex-1 min-w-0 rounded-lg border border-gray-300 px-2.5 py-2 text-xs sm:text-sm" />
+            <button id="btnAddChannel" class="min-h-[40px] px-4 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-medium hover:bg-blue-700">플랫폼 추가</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 요약 카드 -->
+      <div id="salesSummaryCards" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-xl border border-gray-200 p-3.5">
+          <div class="text-xs text-gray-500">총 매출액</div>
+          <div id="sumTotalSales" class="text-lg sm:text-xl font-bold text-gray-900 mt-1 num">0원</div>
+          <div id="sumTotalDays" class="text-[11px] text-gray-500 mt-0.5">데이터 0일</div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-3.5">
+          <div class="text-xs text-gray-500">평균 객단가</div>
+          <div id="sumAvgTicket" class="text-lg sm:text-xl font-bold text-gray-900 mt-1 num">0원</div>
+          <div id="sumTotalOrders" class="text-[11px] text-gray-500 mt-0.5">총 0건</div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-3.5">
+          <div class="text-xs text-gray-500">최고 피크 시간대</div>
+          <div id="sumPeakHour" class="text-lg sm:text-xl font-bold text-red-600 mt-1 num">-</div>
+          <div id="sumPeakShare" class="text-[11px] text-gray-500 mt-0.5">비중 0%</div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-3.5">
+          <div class="text-xs text-gray-500">평일 vs 주말 일평균</div>
+          <div id="sumWeekdayWeekend" class="text-sm sm:text-base font-bold text-gray-900 mt-1 num">- / -</div>
+          <div class="text-[11px] text-gray-500 mt-0.5">월~금 / 토~일</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-gray-900">구분·플랫폼별 매출</h3>
+          <span id="channelBreakdownSummary" class="text-[11px] text-gray-500"></span>
+        </div>
+        <div id="channelBreakdown" class="space-y-2.5"></div>
+      </div>
+
+      <!-- 그래프 영역 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-gray-900">날짜별 일 매출 추이</h3>
+            <span class="text-[11px] text-gray-500">단위: 원</span>
+          </div>
+          <div id="chartDailySales" class="w-full min-h-[210px] flex items-end overflow-x-auto pb-2"></div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-gray-900">요일별 평균 매출</h3>
+            <span class="text-[11px] text-gray-500">월~일 평균</span>
+          </div>
+          <div id="chartWeekdaySales" class="w-full min-h-[210px] flex items-end overflow-x-auto pb-2"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-gray-900">시간대별 매출 (06시~23시)</h3>
+          <div class="flex flex-wrap items-center gap-3 text-[11px]">
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-red-500 inline-block"></span> 피크(상위)</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-blue-500 inline-block"></span> 보통</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-300 inline-block"></span> 한가함(하위)</span>
+          </div>
+        </div>
+        <div id="chartHourlySales" class="w-full min-h-[220px] overflow-x-auto pb-2"></div>
+        <p class="text-[11px] text-gray-500">시간대 매출은 홀·포장과 배달을 합친 값입니다. 인력 부족·적정·과잉은 [2. 알바 시간표] 탭에서 인당 시간매출 기준으로 판정하고, 피크·한가함은 보조 표시로만 씁니다.</p>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 알바 시간표 ==================== -->
+    <section id="tab-schedule" class="tab-panel hidden space-y-4">
+      <!-- 영업시간 & 직원 추가 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+          <h2 class="text-sm sm:text-base font-bold text-gray-900">영업시간 설정 (30분 단위)</h2>
+          <div class="grid grid-cols-2 gap-2.5 text-xs sm:text-sm">
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">평일 오픈</label>
+              <select id="openWeekdayStart" class="w-full rounded-lg border border-gray-300 p-2"></select>
+            </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">평일 마감</label>
+              <select id="openWeekdayEnd" class="w-full rounded-lg border border-gray-300 p-2"></select>
+            </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">주말 오픈</label>
+              <select id="openWeekendStart" class="w-full rounded-lg border border-gray-300 p-2"></select>
+            </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">주말 마감</label>
+              <select id="openWeekendEnd" class="w-full rounded-lg border border-gray-300 p-2"></select>
+            </div>
+          </div>
+          <button id="btnSaveHours" class="w-full min-h-[40px] rounded-lg bg-gray-900 text-white text-xs sm:text-sm font-medium hover:bg-gray-800">영업시간 저장</button>
+        </div>
+
+        <div class="lg:col-span-2 bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm sm:text-base font-bold text-gray-900">직원 등록 (최대 10명, 사장 포함)</h2>
+            <span id="staffCountLabel" class="text-xs text-gray-500 num">0 / 10명</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs sm:text-sm">
+            <input id="newStaffName" type="text" placeholder="이름 (예: 김민지)" class="col-span-1 rounded-lg border border-gray-300 px-2.5 py-2" />
+            <input id="newStaffWage" type="number" step="10" placeholder="시급(원)" class="col-span-1 rounded-lg border border-gray-300 px-2.5 py-2" />
+            <select id="newStaffType" class="col-span-1 rounded-lg border border-gray-300 px-2 py-2">
+              <option value="employee">근로소득(4대보험)</option>
+              <option value="freelance">3.3% 사업소득</option>
+              <option value="owner">사장(본인)</option>
+            </select>
+            <input id="newStaffBreak" type="number" min="0" step="15" value="30" placeholder="휴게(분)" class="col-span-1 rounded-lg border border-gray-300 px-2.5 py-2" title="일 기본 휴게시간(분)" />
+            <button id="btnAddStaff" class="col-span-2 sm:col-span-1 min-h-[40px] rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700">추가</button>
+          </div>
+          <div id="staffBadgeList" class="flex flex-wrap gap-2 pt-1"></div>
+        </div>
+      </div>
+
+      <!-- 실시간 노무 경계선 경고 요약 -->
+      <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-gray-900">직원별 주간 근무시간 & 노무 경계선 경고</h3>
+          <span class="text-[11px] text-gray-500">14.5h 주휴 임박 · 15h+ 주휴수당 발생(4주 평균 기준) · 월 60h+(주 약 13.8h+) 4대보험 대상 · 주 40h/52h</span>
+        </div>
+        <div id="staffWarningSummary" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- 요일 선택 및 시간표 편집 -->
+      <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-gray-900">요일별 근무시간 편성 (30분 단위 / 하루 2구간 지원)</h3>
+            <p class="text-[11px] text-gray-500 mt-0.5">마감 시각을 24:00 너머로 올리면 <span class="text-indigo-700 font-semibold">익일(자정 넘김)</span> 마감으로 계산합니다. 예: 22:00 ~ 익일 02:00 → 4시간.</p>
+          </div>
+          <div id="daySelector" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div id="dayScheduleEditor" class="space-y-3 overflow-x-auto"></div>
+      </div>
+
+      <!-- 시간대별 근무 인원 + 매출 피크 오버레이 -->
+      <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm sm:text-base font-bold text-gray-900">시간대별 근무 인원 & 적정 인원 타임라인 (<span id="timelineDayLabel">월</span>요일)</h3>
+          <div class="flex flex-wrap gap-3 text-[11px]">
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-red-100 border border-red-400 inline-block"></span> 부족</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-100 border border-emerald-400 inline-block"></span> 적정</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-amber-100 border border-amber-400 inline-block"></span> 과잉</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-end gap-3 bg-amber-50 border border-amber-200 rounded-xl p-3">
+          <div>
+            <label for="optSalesPerStaff" class="block text-xs font-semibold text-amber-900 mb-1">인당 시간매출 기준 (원)</label>
+            <input id="optSalesPerStaff" type="number" min="1000" step="5000" class="w-36 rounded-lg border border-amber-300 bg-white px-2.5 py-2 text-sm font-bold num" />
+          </div>
+          <p class="flex-1 min-w-[220px] text-[11px] leading-relaxed text-amber-900/80">적정 인원 = 선택 요일의 시간대 평균 매출(홀·포장+배달) ÷ 인당 기준, 올림 처리합니다. 예를 들어 평균 25만원이면 기준 10만원일 때 적정 3명입니다. 기준을 낮추면 적정 인원이 늘고, 높이면 줄어듭니다.</p>
+          <span id="staffingBasisInfo" class="text-[11px] font-semibold text-amber-900"></span>
+        </div>
+        <div id="staffTimelineGrid" class="overflow-x-auto pb-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 급여·노무 계산기 ==================== -->
+    <section id="tab-payroll" class="tab-panel hidden space-y-4">
+      <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-xs text-amber-900">
+        참고용 시뮬레이션입니다(2026년 1월 기준 요율: 국민연금 9.5% · 건강보험 7.19% · 장기요양 건강보험료의 13.14% · 고용보험 1.8%). 실제 신고·판정은 노무사·세무사 또는 공식 기관 기준을 확인하세요.
+      </div>
+
+      <!-- 기준값 및 옵션 설정 -->
+      <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base sm:text-lg font-bold text-gray-900">급여·노무 계산기</h2>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnExportPayrollCsv" class="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-gray-300 bg-white hover:bg-gray-50">CSV 내보내기</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs sm:text-sm">
+          <div class="border border-gray-200 rounded-lg p-3">
+            <label class="block text-xs text-gray-500 mb-1">기준 최저시급 (2026년 기본)</label>
+            <input id="optMinWage" type="number" step="10" class="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 font-semibold num" />
+          </div>
+          <label class="border border-gray-200 rounded-lg p-3 flex items-start gap-2.5 cursor-pointer">
+            <input id="optOver5" type="checkbox" class="mt-1 w-4 h-4 accent-blue-600" />
+            <div>
+              <div class="font-semibold text-gray-900">상시 5인 이상 사업장</div>
+              <div class="text-[11px] text-gray-500">연장(주40h초과)·야간(22~06시) +50% 가산</div>
+            </div>
+          </label>
+          <label class="border border-gray-200 rounded-lg p-3 flex items-start gap-2.5 cursor-pointer">
+            <input id="optWeeklyHoliday" type="checkbox" class="mt-1 w-4 h-4 accent-blue-600" checked />
+            <div>
+              <div class="font-semibold text-gray-900">주휴수당 자동 계산</div>
+              <div class="text-[11px] text-gray-500">4주 평균 주 15h 이상 + 개근 시 반영</div>
+            </div>
+          </label>
+          <label class="border border-gray-200 rounded-lg p-3 flex items-start gap-2.5 cursor-pointer">
+            <input id="optAutoBreak" type="checkbox" class="mt-1 w-4 h-4 accent-blue-600" checked />
+            <div>
+              <div class="font-semibold text-gray-900">법정 휴게시간 공제 안내</div>
+              <div class="text-[11px] text-gray-500">4시간당 30분 / 8시간당 1시간 기준</div>
+            </div>
+          </label>
+
+          <div class="border border-gray-200 rounded-lg p-3">
+            <label class="block text-xs text-gray-500 mb-1">상시 5인 판정 방식</label>
+            <select id="optOver5Mode" class="w-full rounded-lg border border-gray-300 px-2 py-1.5">
+              <option value="manual">직접 체크 (위 토글)</option>
+              <option value="auto">시간표로 자동 판정</option>
+            </select>
+            <div id="over5AutoInfo" class="text-[11px] text-gray-500 mt-1"></div>
+          </div>
+          <label class="border border-gray-200 rounded-lg p-3 flex items-start gap-2.5 cursor-pointer">
+            <input id="optFreelanceWeeklyHoliday" type="checkbox" class="mt-1 w-4 h-4 accent-blue-600" />
+            <div><div class="font-semibold text-gray-900">3.3% 사업소득자 주휴수당 포함</div>
+            <div class="text-[11px] text-gray-500">끄면 사업소득자는 주휴수당 제외 (기본)</div></div>
+          </label>
+          <label class="border border-gray-200 rounded-lg p-3 flex items-start gap-2.5 cursor-pointer">
+            <input id="optFreelancePremium" type="checkbox" class="mt-1 w-4 h-4 accent-blue-600" />
+            <div><div class="font-semibold text-gray-900">3.3% 사업소득자 가산수당 포함</div>
+            <div class="text-[11px] text-gray-500">연장·야간·휴일 가산을 사업소득자에도 적용</div></div>
+          </label>
+          <label class="border border-gray-200 rounded-lg p-3 flex items-start gap-2.5 cursor-pointer">
+            <input id="optOvertimePremium" type="checkbox" class="mt-1 w-4 h-4 accent-blue-600" />
+            <div><div class="font-semibold text-gray-900">연장 가산 (주 40h 초과 +50%)</div>
+            <div class="text-[11px] text-gray-500">상시 5인 이상일 때만 반영</div></div>
+          </label>
+          <label class="border border-gray-200 rounded-lg p-3 flex items-start gap-2.5 cursor-pointer">
+            <input id="optDailyOvertime" type="checkbox" class="mt-1 w-4 h-4 accent-blue-600" />
+            <div><div class="font-semibold text-gray-900">일 8h 초과 연장 가산</div>
+            <div class="text-[11px] text-gray-500">주 연장분과 겹치면 큰 쪽만 반영</div></div>
+          </label>
+          <label class="border border-gray-200 rounded-lg p-3 flex items-start gap-2.5 cursor-pointer">
+            <input id="optNightPremium" type="checkbox" class="mt-1 w-4 h-4 accent-blue-600" />
+            <div><div class="font-semibold text-gray-900">야간 가산 (22~06시 +50%)</div>
+            <div class="text-[11px] text-gray-500">상시 5인 이상일 때만 반영</div></div>
+          </label>
+          <div class="border border-gray-200 rounded-lg p-3">
+            <label class="block text-xs text-gray-500 mb-1">휴일근로 가산 (+50%)</label>
+            <select id="optHolidayMode" class="w-full rounded-lg border border-gray-300 px-2 py-1.5">
+              <option value="none">적용 안 함</option>
+              <option value="sunday">일요일 근무만</option>
+              <option value="weekend">토·일 근무 모두</option>
+            </select>
+            <div class="text-[11px] text-gray-500 mt-1">상시 5인 이상일 때만 반영</div>
+          </div>
+          <div class="border border-gray-200 rounded-lg p-3">
+            <label class="block text-xs text-gray-500 mb-1">근로소득세 공제</label>
+            <select id="optIncomeTaxMode" class="w-full rounded-lg border border-gray-300 px-2 py-1.5">
+              <option value="estimate">간이 추정 공제</option>
+              <option value="rate">직접 입력한 % 공제</option>
+              <option value="none">공제 안 함</option>
+            </select>
+            <div class="flex items-center gap-1.5 mt-1.5">
+              <input id="optIncomeTaxRate" type="number" step="0.1" min="0" max="50" class="w-20 rounded-lg border border-gray-300 px-2 py-1 num" />
+              <span class="text-[11px] text-gray-500">% (직접 입력 방식일 때, 지방소득세 10% 별도)</span>
+            </div>
+          </div>
+          <div class="border border-gray-200 rounded-lg p-3">
+            <label class="block text-xs text-gray-500 mb-1">4대보험 적용 기준</label>
+            <select id="optInsuranceMode" class="w-full rounded-lg border border-gray-300 px-2 py-1.5">
+              <option value="auto60">월 60시간 이상만 4대보험</option>
+              <option value="always">전원 4대보험</option>
+              <option value="employmentOnly">고용·산재만</option>
+            </select>
+            <div class="text-[11px] text-gray-500 mt-1">2026년 요율 기준 · 실제 가입 판정은 계약 조건에 따라 다를 수 있습니다</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 직원별 급여 산출 테이블 -->
+      <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm text-left min-w-[820px]">
+            <thead class="bg-gray-50 border-b border-gray-200 text-gray-600">
+              <tr>
+                <th class="px-3 py-2.5 font-semibold">직원</th>
+                <th class="px-3 py-2.5 font-semibold">계약형태</th>
+                <th class="px-3 py-2.5 font-semibold text-right">주 근무(h)</th>
+                <th class="px-3 py-2.5 font-semibold text-right">월 환산(h)</th>
+                <th class="px-3 py-2.5 font-semibold text-right">기본급(월)</th>
+                <th class="px-3 py-2.5 font-semibold text-right">주휴수당(월)</th>
+                <th class="px-3 py-2.5 font-semibold text-right">연장/야간</th>
+                <th class="px-3 py-2.5 font-semibold text-right">공제액</th>
+                <th class="px-3 py-2.5 font-semibold text-right">실수령액(월)</th>
+                <th class="px-3 py-2.5 font-semibold text-center">개근/결근</th>
+                <th class="px-3 py-2.5 font-semibold text-center">명세서</th>
+              </tr>
+            </thead>
+            <tbody id="payrollTableBody" class="divide-y divide-gray-200"></tbody>
+            <tfoot id="payrollTableFoot" class="bg-gray-50 border-t border-gray-200 font-semibold"></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- 사업주 부담분 안내 -->
+      <div id="employerCostSummary" class="bg-white rounded-xl border border-gray-200 p-4 text-xs sm:text-sm text-gray-700 space-y-1"></div>
+
+      <!-- 간이 급여명세서 미리보기/인쇄 모달 영역 -->
+      <div id="payslipModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3">
+        <div class="bg-white rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 space-y-4">
+          <div id="payslipPrintArea" class="space-y-4"></div>
+          <div class="flex justify-end gap-2 no-print pt-2 border-t border-gray-200">
+            <button onclick="window.print()" class="min-h-[40px] px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">인쇄 / PDF 저장</button>
+            <button id="btnClosePayslip" class="min-h-[40px] px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium hover:bg-gray-50">닫기</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 세금·보험 체크리스트 ==================== -->
+    <section id="tab-compliance" class="tab-panel hidden space-y-4">
+      <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-xs text-amber-900">
+        참고용 시뮬레이션이며 실제 신고·판정은 노무사·세무사 또는 공식 기관 기준을 확인하세요.
+      </div>
+
+      <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-gray-900">사업장 조건 선택</h2>
+          <p class="text-xs sm:text-sm text-gray-500 mt-0.5">조건을 선택하면 해당하는 필수 세무·노무·위생 의무만 추려서 체크리스트로 보여줍니다.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm">
+          <div>
+            <label class="block text-xs text-gray-500 mb-1">고용 형태</label>
+            <select id="compStaffMode" class="w-full rounded-lg border border-gray-300 p-2.5">
+              <option value="solo">1인 운영 (직원 없음)</option>
+              <option value="hired">직원·알바 고용 중</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-500 mb-1">과세 유형</label>
+            <select id="compTaxType" class="w-full rounded-lg border border-gray-300 p-2.5">
+              <option value="simple">간이과세자</option>
+              <option value="general">일반과세자</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-500 mb-1">연 매출 구간</label>
+            <select id="compSalesRange" class="w-full rounded-lg border border-gray-300 p-2.5">
+              <option value="under48">4,800만 원 미만</option>
+              <option value="48to104">4,800만 ~ 1억 400만 원 미만</option>
+              <option value="over104">1억 400만 원 이상</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="complianceList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== TAB 5: 재고·발주 관리 ==================== -->
+    <section id="tab-inventory" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-gray-900">재고·발주 관리 시트</h2>
+            <p class="text-xs sm:text-sm text-gray-500 mt-0.5">안전재고 이하 품목은 빨간색으로 강조되며 주간 권장 발주량과 예상 금액을 자동 계산합니다.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnLoadCafeTemplate" class="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700">카페 기본 품목 템플릿</button>
+            <button id="btnExportInvCsv" class="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-gray-300 bg-white hover:bg-gray-50">CSV 다운로드</button>
+            <label class="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-gray-300 bg-white hover:bg-gray-50 cursor-pointer inline-flex items-center">
+              CSV 불러오기
+              <input id="invCsvInput" type="file" accept=".csv" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 요약 & 검색 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          <div class="bg-red-50 border border-red-200 rounded-lg p-3">
+            <div class="text-xs text-red-700">안전재고 이하 부족 품목</div>
+            <div id="invLowCount" class="text-lg font-bold text-red-700 num">0개</div>
+          </div>
+          <div class="bg-gray-50 border border-gray-200 rounded-lg p-3">
+            <div class="text-xs text-gray-600">이번 주 예상 발주 총액</div>
+            <div id="invOrderTotal" class="text-lg font-bold text-gray-900 num">0원</div>
+          </div>
+          <div class="flex items-end">
+            <input id="invSearch" type="text" placeholder="품목명·거래처 검색" class="w-full min-h-[44px] rounded-lg border border-gray-300 px-3 text-sm" />
+          </div>
+        </div>
+      </div>
+
+
+      <!-- 재고 엑셀 붙여넣기 -->
+      <div class="paste-zone space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-1">
+          <label for="invPasteInput" class="text-sm font-bold text-amber-900">엑셀·구글시트에서 복사해 붙여넣기</label>
+          <span class="text-[11px] text-amber-800/70">품목명 / 현재고 / 안전재고 / 단위 / 단가 / 일소진 / 거래처 / 메모 순서면 헤더 없이도 인식</span>
+        </div>
+        <textarea id="invPasteInput" rows="3" class="w-full p-1 text-sm" placeholder="여기를 눌러 Ctrl+V (모바일은 길게 눌러 붙여넣기)&#10;원두	4	6	kg	24,000원	1.2	로스터스원"></textarea>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnParseInvText" class="min-h-[40px] px-4 py-2 text-sm font-semibold rounded-full bg-gray-900 text-white hover:bg-gray-800">미리보기 확인</button>
+          <span class="text-[11px] text-gray-500">붙여넣는 즉시 미리보기가 열립니다. 같은 품목명은 기존 품목을 갱신합니다.</span>
+        </div>
+        <div id="invPasteBox" class="hidden space-y-3 pt-1">
+          <div id="invPastePreview"></div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="invApplyMode" class="rounded-lg border border-amber-300 bg-white px-2 py-2 text-sm">
+              <option value="merge">기존 재고에 합치기 (같은 품목명 갱신)</option>
+              <option value="replace">기존 재고를 전부 교체</option>
+            </select>
+            <button id="btnApplyInvPaste" class="min-h-[40px] px-4 py-2 text-sm font-semibold rounded-full bg-amber-700 text-white hover:bg-amber-800">적용하기</button>
+            <button id="btnCancelInvPaste" class="min-h-[40px] px-4 py-2 text-sm font-medium rounded-full border border-amber-300 bg-white text-amber-900">취소</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 품목 추가 -->
+      <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-2.5">
+        <div class="text-xs sm:text-sm font-bold text-gray-900">새 품목 추가</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs sm:text-sm">
+          <input id="invName" type="text" placeholder="품목명 *" class="rounded-lg border border-gray-300 px-2.5 py-2" />
+          <input id="invStock" type="number" step="0.1" placeholder="현재고" class="rounded-lg border border-gray-300 px-2.5 py-2" />
+          <input id="invSafety" type="number" step="0.1" placeholder="안전재고" class="rounded-lg border border-gray-300 px-2.5 py-2" />
+          <input id="invUnit" type="text" placeholder="단위(kg,박스)" class="rounded-lg border border-gray-300 px-2.5 py-2" />
+          <input id="invPrice" type="number" step="100" placeholder="단가(원)" class="rounded-lg border border-gray-300 px-2.5 py-2" />
+          <input id="invDaily" type="number" step="0.1" placeholder="일소진량" class="rounded-lg border border-gray-300 px-2.5 py-2" />
+          <input id="invVendor" type="text" placeholder="거래처" class="rounded-lg border border-gray-300 px-2.5 py-2" />
+          <button id="btnAddInvItem" class="min-h-[40px] rounded-lg bg-gray-900 text-white font-medium hover:bg-gray-800">품목 추가</button>
+        </div>
+      </div>
+
+      <!-- 테이블 -->
+      <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm text-left min-w-[920px]">
+            <thead class="bg-gray-50 border-b border-gray-200 text-gray-600">
+              <tr>
+                <th class="px-3 py-2.5 font-semibold">품목명</th>
+                <th class="px-3 py-2.5 font-semibold text-right">현재고</th>
+                <th class="px-3 py-2.5 font-semibold text-right">안전재고</th>
+                <th class="px-3 py-2.5 font-semibold text-center">단위</th>
+                <th class="px-3 py-2.5 font-semibold text-right">단가</th>
+                <th class="px-3 py-2.5 font-semibold text-right">일소진</th>
+                <th class="px-3 py-2.5 font-semibold text-right">주간 권장발주</th>
+                <th class="px-3 py-2.5 font-semibold text-right">예상 발주액</th>
+                <th class="px-3 py-2.5 font-semibold">거래처</th>
+                <th class="px-3 py-2.5 font-semibold">메모</th>
+                <th class="px-3 py-2.5 font-semibold text-center">관리</th>
+              </tr>
+            </thead>
+            <tbody id="invTableBody" class="divide-y divide-gray-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 쿠팡 파트너스 문맥형 제휴 추천 바 (재고·발주 탭 하단) · AD_CONFIG.coupangEnabled로 켜고 끔 -->
+      <div id="affiliateBar" class="aff-bar no-print" role="complementary" aria-label="제휴 추천">
+        <div class="aff-bar-head">
+          <span class="aff-badge">제휴</span>
+          <span class="aff-title">카페 소모품·원두·컵·시럽 최저가 확인</span>
+          <span class="aff-links" id="affiliateLinks"></span>
+        </div>
+        <p class="aff-disc">이 링크는 쿠팡 파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다. 구매자에게 추가 비용은 발생하지 않습니다.</p>
+      </div>
+    </section>
+
+    <!-- 하단 애드센스 슬롯: AD_CONFIG.adsenseEnabled=true일 때만 렌더 (승인 전에는 빈 박스도 보이지 않음) -->
+    <div id="adSlotBottom" class="ad-slot no-print hidden" role="complementary" aria-label="광고"></div>
+  </main>
+
+
+  <nav class="mobile-nav no-print" aria-label="주 메뉴">
+    <button class="tab-btn active" data-tab="sales"><span class="ico">▦</span>매출</button>
+    <button class="tab-btn" data-tab="schedule"><span class="ico">◷</span>시간표</button>
+    <button class="tab-btn" data-tab="payroll"><span class="ico">₩</span>급여</button>
+    <button class="tab-btn" data-tab="compliance"><span class="ico">✓</span>세금</button>
+    <button class="tab-btn" data-tab="inventory"><span class="ico">▤</span>재고</button>
+  </nav>
+
+  <!-- 푸터 -->
+  <footer class="border-t border-gray-200 bg-white mt-8 no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 space-y-2 text-[11px] text-gray-500">
+      <!-- 연계 게임 링크: 카페 창업·알바 관리 미리 체험하기 -->
+      <a id="cafeGameLink" class="game-link" href="https://mkkplus1-star.github.io/cafe-owner-game/" target="_blank" rel="noopener">
+        <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">연계</span>
+        카페 창업·알바 관리 미리 체험하기 — 《카페 사장 키우기》 <span aria-hidden="true">→</span>
+      </a>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span>매장 운영 매니저 · 모든 데이터는 브라우저 localStorage에만 저장되며 외부로 전송되지 않습니다.</span>
+        <span>기준 상수: 2026년 최저임금 10,320원 · 2026년 1월 기준 4대보험 요율 (세금·노무 계산은 참고용 시뮬레이션)</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 데이터 백업/설정 모달 -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-gray-900">데이터 백업 / 초기화</h3>
+        <button id="btnCloseSettings" class="text-gray-500 hover:text-gray-900 px-2 py-1 text-lg">&times;</button>
+      </div>
+      <p class="text-xs text-gray-600">
+        모든 매출·시간표·급여·체크리스트·재고 데이터는 이 기기의 브라우저(localStorage)에만 저장됩니다. 기기 변경이나 브라우저 캐시 삭제 전 JSON 백업을 권장합니다.
+      </p>
+      <div class="space-y-2.5">
+        <button id="btnExportJson" class="w-full min-h-[42px] rounded-lg bg-gray-900 text-white text-sm font-medium hover:bg-gray-800">
+          JSON 전체 백업 내보내기
+        </button>
+        <label class="w-full min-h-[42px] rounded-lg border border-gray-300 bg-white text-gray-800 text-sm font-medium hover:bg-gray-50 flex items-center justify-center cursor-pointer">
+          JSON 백업 불러오기
+          <input id="jsonImportInput" type="file" accept=".json" class="hidden" />
+        </label>
+        <button id="btnOpenResetConfirm" class="w-full min-h-[42px] rounded-lg border border-red-300 bg-red-50 text-red-700 text-sm font-medium hover:bg-red-100">
+          전체 데이터 초기화
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 공통 확인 모달 (alert/confirm 대체) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-3">
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <h4 id="confirmTitle" class="text-base font-bold text-gray-900">확인</h4>
+      <p id="confirmMessage" class="text-sm text-gray-600 whitespace-pre-line"></p>
+      <div class="flex justify-end gap-2">
+        <button id="btnConfirmCancel" class="min-h-[40px] px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium hover:bg-gray-50">취소</button>
+        <button id="btnConfirmOk" class="min-h-[40px] px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 메시지 -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] bg-gray-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-lg"></div>
+
+  <script>
+    /*************************************************************************
+     * 상단 분리 상수: 매년 변경되는 최저임금·보험요율·세율·기준일
+     * 실제 신고/판정 전 최신 고시 요율로 교체해 사용하세요.
+     *************************************************************************/
+    const LEGAL_RATES = {
+      EFFECTIVE_YEAR: 2026,
+      MIN_WAGE: 10320,                 // 2026년 최저임금(원)
+      WEEKS_PER_MONTH: 4.345,          // 월 평균 주수(365 / 12 / 7)
+      WEEKLY_HOLIDAY_THRESHOLD: 15,    // 주휴수당 발생 주 소정근로시간
+      WEEKLY_HOLIDAY_WARN: 14.5,       // 주휴 임박 경고 기준
+      MONTHLY_INSURANCE_THRESHOLD: 60, // 단시간근로자 4대보험 월 기준(시간)
+      WEEKLY_REGULAR_LIMIT: 40,        // 법정 주 근로시간
+      WEEKLY_MAX_LIMIT: 52,            // 연장 포함 주 최대 근로시간
+      OVERTIME_MULTIPLIER: 0.5,        // 상시 5인 이상 연장·야간 가산율(+50%)
+      NIGHT_START_HOUR: 22,            // 야간근로 시작(22시)
+      NIGHT_END_HOUR: 6,               // 야간근로 종료(06시)
+
+      // 3.3% 사업소득 원천징수
+      FREELANCE_INCOME_TAX: 0.03,
+      FREELANCE_LOCAL_TAX: 0.003,
+
+      // 4대보험 요율 — 2026년 1월 1일 기준 (근로자·사업주 50%씩 부담)
+      // 출처: 국민연금공단 4대보험료율('26.1월 기준), 4대사회보험 정보연계센터 2026년 기준
+      //  - 국민연금: 연금개혁으로 2026년 9.5%(각 4.75%) → 2027년 10.0% … 2033년 13.0%
+      //  - 건강보험: 7.19%(각 3.595%) · 장기요양: 각자 건강보험료의 13.14%(0.9448%/7.19%)
+      //  - 고용보험: 실업급여 1.8%(각 0.9%) + 사업주 고용안정·직업능력개발 0.25%(상시 150인 미만)
+      //  - 산재보험: 도소매·음식·숙박업 0.8% + 출퇴근재해 0.06% (2026년 고용노동부 고시)
+      EMPLOYEE_RATES: {
+        pension: 0.0475,        // 국민연금 4.75%
+        health: 0.03595,        // 건강보험 3.595%
+        employment: 0.009       // 고용보험 0.9%
+      },
+      EMPLOYER_RATES: {
+        pension: 0.0475,
+        health: 0.03595,
+        employment: 0.0115,    // 실업급여 0.9% + 고용안정·직업능력개발 0.25%
+        industrial: 0.008,     // 산재보험(도소매·음식·숙박업 0.8%)
+        commuting: 0.0006,     // 출퇴근재해 요율 0.06%(전 업종)
+        wageClaim: 0.0009      // 임금채권보장기금 부담금 0.09%(2026년 인상)
+      },
+      LONG_TERM_CARE_RATE_OF_HEALTH: 0.1314, // 장기요양보험료 = 각자 건강보험료 × 13.14%
+      PENSION_BASE_MIN: 410000,  // 국민연금 기준소득월액 하한 (2026.7.1~2027.6.30)
+      PENSION_BASE_MAX: 6590000  // 국민연금 기준소득월액 상한 (2026.7.1~2027.6.30)
+    }; 
+
+    /*************************************************************************
+     * 수익화·분석 스위치 (배포 전 준비 상태)
+     * - 승인 후 adsenseEnabled만 true로 바꾸고 adSlot에 광고 단위 ID를 넣으면 하단 슬롯이 활성화됩니다.
+     * - 쿠팡 파트너스는 현재 enabled=true (재고·발주 탭 하단 문맥형 바).
+     * - GA4는 배포 시 ga4Enabled=true로 바꾸면 비공개 속성 G-NTSP6HP2P4로 집계됩니다.
+     *************************************************************************/
+    const AD_CONFIG = {
+      adsenseEnabled: false,
+      pubId: 'ca-pub-1789929172356675',
+      adSlot: '',
+      coupangEnabled: true,
+      coupangPartnersId: 'AF5031829',
+      ga4Enabled: true,
+      ga4Id: 'G-NTSP6HP2P4'
+    };
+
+    const STORAGE_KEY = 'store_ops_manager_v1';
+    const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
+    const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+    // 기본 상태
+    function getDefaultState() {
+      return {
+        salesRows: [], // { date, hour, amount, count, channelId }
+        salesChannels: [ // 홀·포장 + 배달 플랫폼 (추가·삭제·이름 변경 가능)
+          { id: 'store', name: '홀·포장', kind: 'store' },
+          { id: 'baemin', name: '배민', kind: 'delivery' },
+          { id: 'coupang', name: '쿠팡이츠', kind: 'delivery' },
+          { id: 'yogiyo', name: '요기요', kind: 'delivery' }
+        ],
+        staffing: { salesPerStaffHour: 100000 }, // 인당 시간매출 기준(원)
+        hours: {
+          weekdayStart: '07:30',
+          weekdayEnd: '22:00',
+          weekendStart: '08:30',
+          weekendEnd: '22:00'
+        },
+        staff: [], // { id, name, wage, type: 'employee'|'freelance'|'owner', breakMin, perfectAttendance: true, schedule: { mon: [{s,e}], ... } }
+        selectedDayIdx: 0,
+        payrollOptions: {
+          minWage: LEGAL_RATES.MIN_WAGE,
+          over5: false,
+          over5Mode: 'manual',        // manual | auto (시간표 일평균 근무인원)
+          weeklyHoliday: true,        // 근로자 주휴수당 포함
+          freelanceWeeklyHoliday: false, // 3.3% 사업소득자 주휴수당 포함
+          freelancePremium: false,    // 3.3% 사업소득자 연장·야간·휴일 가산 포함
+          overtimePremium: true,      // 연장 가산 (주 40h 초과)
+          dailyOvertime: true,        // 일 8h 초과 연장 가산
+          nightPremium: true,         // 야간(22~06시) 가산
+          holidayMode: 'none',        // none | sunday | weekend 휴일근로 가산
+          incomeTaxMode: 'estimate',  // none | estimate(간이 추정) | rate(직접 입력 %)
+          incomeTaxRate: 3,           // 직접 입력 시 %
+          insuranceMode: 'auto60',    // auto60 | always | employmentOnly
+          autoBreak: true
+        },
+        compliance: {
+          staffMode: 'hired',
+          taxType: 'simple',
+          salesRange: '48to104',
+          checks: {},
+          memos: {}
+        },
+        inventory: [] // { id, name, stock, safety, unit, price, daily, vendor, memo }
+      };
+    }
+
+    function sanitizeState(parsed) {
+      const base = getDefaultState();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return base;
+      const out = Object.assign(base, parsed);
+      out.hours = Object.assign(getDefaultState().hours, parsed.hours || {});
+      out.payrollOptions = Object.assign(getDefaultState().payrollOptions, parsed.payrollOptions || {});
+      out.compliance = Object.assign(getDefaultState().compliance, parsed.compliance || {});
+      out.compliance.checks = (parsed.compliance && parsed.compliance.checks) || {};
+      out.compliance.memos = (parsed.compliance && parsed.compliance.memos) || {};
+      if (!Array.isArray(out.salesRows)) out.salesRows = [];
+      // 배달 플랫폼·인당 기준 (옛 백업에는 없으므로 기본값으로 채움)
+      const defChannels = getDefaultState().salesChannels;
+      if (!Array.isArray(out.salesChannels) || !out.salesChannels.length) out.salesChannels = defChannels;
+      out.salesChannels = out.salesChannels.filter(c => c && typeof c === 'object' && String(c.name || '').trim())
+        .map((c, i) => ({ id: String(c.id || ('channel_' + i)), name: String(c.name).trim(), kind: c.kind === 'store' ? 'store' : 'delivery' }));
+      if (!out.salesChannels.some(c => c.id === 'store')) out.salesChannels.unshift(defChannels[0]);
+      out.salesChannels.forEach(c => { if (c.id === 'store') c.kind = 'store'; });
+      out.staffing = Object.assign({ salesPerStaffHour: 100000 }, (parsed.staffing && typeof parsed.staffing === 'object') ? parsed.staffing : {});
+      out.staffing.salesPerStaffHour = Math.max(1000, Number(out.staffing.salesPerStaffHour) || 100000);
+      const knownIds = new Set(out.salesChannels.map(c => c.id));
+      out.salesRows = out.salesRows.filter(r => r && typeof r === 'object').map(r => {
+        let cid = r.channelId ? String(r.channelId) : 'store';
+        if (!knownIds.has(cid)) {
+          // 백업에 플랫폼 목록이 없거나 지워진 플랫폼이면 이름으로 되살려 구분을 보존
+          const nm = String(r.channelName || '').trim();
+          const found = nm ? out.salesChannels.find(c => c.name === nm) : null;
+          if (found) cid = found.id;
+          else if (nm) { out.salesChannels.push({ id: cid, name: nm, kind: 'delivery' }); knownIds.add(cid); }
+          else cid = 'store';
+        }
+        return { date: r.date, hour: r.hour, amount: r.amount, count: r.count, channelId: cid };
+      });
+      if (!Array.isArray(out.staff)) out.staff = [];
+      if (!Array.isArray(out.inventory)) out.inventory = [];
+      out.staff = out.staff.filter(st => st && typeof st === 'object').map(st => {
+        st.schedule = st.schedule || {};
+        DAY_KEYS.forEach(dk => { if (!Array.isArray(st.schedule[dk])) st.schedule[dk] = []; });
+        return st;
+      });
+      return out;
+    }
+    let state = loadState();
+    let pendingCsvParsed = null;
+    let confirmCallback = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        return sanitizeState(parsed);
+      } catch (e) {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('저장 공간이 부족합니다. 백업 후 일부 데이터를 정리하세요.');
+      }
+    }
+
+    // 유틸
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function fmtWon(n) {
+      return Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원';
+    }
+    function fmtNum(n, d = 1) {
+      const v = Number(n) || 0;
+      return v % 1 === 0 ? v.toString() : v.toFixed(d);
+    }
+    function channelById(id) {
+      return (state.salesChannels || []).find(c => c.id === id) || { id: 'store', name: '홀·포장', kind: 'store' };
+    }
+    function channelName(id) { return channelById(id).name; }
+    const CHANNEL_ALIASES = [
+      ['store', ['홀·포장','홀/포장','홀포장','홀','매장','포장','방문','내점','오프라인','store','dine','takeout','take-out']],
+      ['baemin', ['배달의민족','배민','baemin']],
+      ['coupang', ['쿠팡이츠','쿠팡','coupang']],
+      ['yogiyo', ['요기요','yogiyo']]
+    ];
+    function resolveChannelId(rawName, createIfMissing) {
+      const raw = String(rawName ?? '').trim();
+      if (!raw) return null;
+      const norm = raw.replace(/\s+/g, '').toLowerCase();
+      const exact = state.salesChannels.find(c => c.name.replace(/\s+/g, '').toLowerCase() === norm);
+      if (exact) return exact.id;
+      for (const [id, aliases] of CHANNEL_ALIASES) {
+        if (aliases.some(a => norm === a.replace(/\s+/g, '').toLowerCase() || norm.includes(a.replace(/\s+/g, '').toLowerCase()))) {
+          if (state.salesChannels.some(c => c.id === id)) return id;
+          if (createIfMissing) {
+            const def = getDefaultState().salesChannels.find(c => c.id === id);
+            if (def) { state.salesChannels.push({ ...def }); return id; }
+          }
+          return id;
+        }
+      }
+      if (!createIfMissing) return null;
+      const id = 'channel_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 1e4);
+      state.salesChannels.push({ id, name: raw, kind: 'delivery' });
+      return id;
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+    function openConfirm(title, message, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onOk;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+    function timeToMin(t) {
+      if (!t || !t.includes(':')) return 0;
+      const [h, m] = t.split(':').map(Number);
+      return h * 60 + m;
+    }
+    function minToTime(m) {
+      const clamped = Math.max(0, Math.min(24 * 60, m));
+      const h = Math.floor(clamped / 60);
+      const mm = clamped % 60;
+      return `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    }
+    // 자정 넘김 근무 지원(2026-12-22): 종료 시각이 시작보다 빠르면 익일 종료로 보거나,
+    // 종료 시각을 '24:30'~'30:00'(익일 00:30~06:00) 형식으로 저장한다.
+    function minToShiftEnd(m) {
+      const v = Math.max(0, Math.min(30 * 60, m));
+      const h = Math.floor(v / 60);
+      const mm = v % 60;
+      return `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    }
+    function shiftStartMin(sh) { return timeToMin(sh && sh.s); }
+    function shiftEndAbsMin(sh) {
+      const s = timeToMin(sh && sh.s);
+      const e = timeToMin(sh && sh.e);
+      if (e === s) return s;          // 시작=종료는 0시간(의도치 않은 경우 경고 표시)
+      return e < s ? e + 24 * 60 : e; // 종료<시작이면 익일로 간주
+    }
+    function shiftRawMin(sh) { return Math.max(0, shiftEndAbsMin(sh) - shiftStartMin(sh)); }
+    function shiftCrossesMidnight(sh) { return shiftEndAbsMin(sh) > 24 * 60; }
+    function fmtShiftEnd(sStr, eStr) {
+      const s = timeToMin(sStr), e = timeToMin(eStr);
+      if (e === s) return eStr;
+      const abs = e < s ? e + 24 * 60 : e;
+      if (abs > 24 * 60) return `익일 ${minToTime(abs - 24 * 60)}`;
+      return minToTime(abs);
+    }
+    function buildTimeOptions() {
+      const arr = [];
+      for (let m = 0; m <= 24 * 60; m += 30) arr.push(minToTime(m));
+      return arr;
+    }
+    // 로컬 기준 YYYY-MM-DD (toISOString은 UTC라 한국 자정 전후에 하루가 어긋남)
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    // ==================== 수익화·분석 슬롯 ====================
+    function initAnalytics() {
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+      if (!AD_CONFIG.ga4Enabled || !AD_CONFIG.ga4Id) return;
+      const s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(AD_CONFIG.ga4Id);
+      document.head.appendChild(s);
+      window.gtag('js', new Date());
+      window.gtag('config', AD_CONFIG.ga4Id);
+    }
+    function trackEvent(name, params) {
+      if (AD_CONFIG.ga4Enabled && typeof window.gtag === 'function') window.gtag('event', name, params || {});
+    }
+    function initAdSlot() {
+      const box = document.getElementById('adSlotBottom');
+      if (!box) return;
+      // 승인 전(adsenseEnabled=false)에는 hidden 유지 → 빈 광고 박스가 화면에 뜨지 않음
+      if (!AD_CONFIG.adsenseEnabled || !AD_CONFIG.adSlot) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      box.innerHTML = `<ins class="adsbygoogle" style="display:block" data-ad-client="${esc(AD_CONFIG.pubId)}" data-ad-slot="${esc(AD_CONFIG.adSlot)}" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
+      if (!window.__adsenseLoaderAdded) {
+        window.__adsenseLoaderAdded = true;
+        const s = document.createElement('script');
+        s.async = true;
+        s.crossOrigin = 'anonymous';
+        s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(AD_CONFIG.pubId);
+        document.head.appendChild(s);
+      }
+      try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+    }
+    const AFF_ITEMS = [
+      { label: '원두', query: '커피 원두' },
+      { label: '테이크아웃 컵', query: '테이크아웃 종이컵' },
+      { label: '시럽', query: '카페 시럽' },
+      { label: '포장 소모품', query: '카페 포장 용품' }
+    ];
+    function initAffiliateBar() {
+      const bar = document.getElementById('affiliateBar');
+      const box = document.getElementById('affiliateLinks');
+      if (!bar || !box) return;
+      if (!AD_CONFIG.coupangEnabled) { bar.classList.add('hidden'); return; }
+      bar.classList.remove('hidden');
+      // 쿠팡 파트너스 검색 링크 (단축 링크가 아닌 검색 URL + lptag 방식 — 기존 웹도구와 동일)
+      box.innerHTML = AFF_ITEMS.map(it => {
+        const url = 'https://www.coupang.com/np/search?q=' + encodeURIComponent(it.query) + '&lptag=' + encodeURIComponent(AD_CONFIG.coupangPartnersId);
+        return `<a href="${esc(url)}" target="_blank" rel="noopener sponsored" data-aff="${esc(it.label)}">${esc(it.label)}</a>`;
+      }).join('');
+    }
+
+    // ==================== 샘플 데이터 생성 ====================
+    function loadSampleData() {
+      const sampleSales = [];
+      const baseDate = new Date(2026, 11, 8); // 2026-12-08 (화) ~ 14일간
+      for (let d = 0; d < 14; d++) {
+        const dt = new Date(baseDate.getTime() + d * 86400000);
+        const dateStr = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+        const isWeekend = dt.getDay() === 0 || dt.getDay() === 6;
+        for (let h = 8; h <= 21; h++) {
+          let base = 45000;
+          if (h >= 8 && h <= 9) base = isWeekend ? 70000 : 145000; // 출근 피크
+          else if (h >= 12 && h <= 13) base = isWeekend ? 175000 : 195000; // 점심 피크
+          else if (h >= 14 && h <= 16) base = isWeekend ? 185000 : 95000;
+          else if (h >= 17 && h <= 19) base = isWeekend ? 110000 : 120000;
+          else if (h >= 20) base = 32000;
+          const jitter = 0.85 + Math.random() * 0.3;
+          const amount = Math.round((base * jitter) / 1000) * 1000;
+          const avgTicket = isWeekend ? 6200 : 5400;
+          const count = Math.max(1, Math.round(amount / avgTicket));
+          sampleSales.push({ date: dateStr, hour: h, amount, count, channelId: 'store' });
+          // 배달 샘플 (점심·저녁 비중 높음)
+          const deliveryBase = (h >= 11 && h <= 13) || (h >= 17 && h <= 20) ? 62000 : (h >= 14 && h <= 16 ? 28000 : 12000);
+          [['baemin', 0.55], ['coupang', 0.3], ['yogiyo', 0.15]].forEach(([cid, share]) => {
+            const dAmt = Math.round((deliveryBase * share * (0.85 + Math.random() * 0.3)) / 1000) * 1000;
+            if (dAmt > 0) sampleSales.push({ date: dateStr, hour: h, amount: dAmt, count: Math.max(1, Math.round(dAmt / 18000)), channelId: cid });
+          });
+        }
+      }
+
+      const sampleStaff = [
+        {
+          id: 'st_owner',
+          name: '박사장(본인)',
+          wage: 0,
+          type: 'owner',
+          breakMin: 30,
+          perfectAttendance: true,
+          schedule: {
+            mon: [{ s: '07:30', e: '14:00' }],
+            tue: [{ s: '07:30', e: '14:00' }],
+            wed: [{ s: '07:30', e: '14:00' }],
+            thu: [{ s: '07:30', e: '14:00' }],
+            fri: [{ s: '07:30', e: '14:00' }],
+            sat: [{ s: '09:00', e: '15:00' }],
+            sun: []
+          }
+        },
+        {
+          id: 'st_1',
+          name: '김민지',
+          wage: 10500,
+          type: 'employee',
+          breakMin: 30,
+          perfectAttendance: true,
+          schedule: {
+            mon: [{ s: '08:00', e: '13:30' }],
+            tue: [{ s: '08:00', e: '13:30' }],
+            wed: [{ s: '08:00', e: '13:30' }],
+            thu: [],
+            fri: [{ s: '08:00', e: '13:30' }],
+            sat: [],
+            sun: []
+          }
+        },
+        {
+          id: 'st_2',
+          name: '이서준',
+          wage: 10320,
+          type: 'employee',
+          breakMin: 0,
+          perfectAttendance: true,
+          schedule: {
+            mon: [],
+            tue: [{ s: '17:00', e: '22:00' }],
+            wed: [],
+            thu: [{ s: '17:00', e: '22:00' }],
+            fri: [{ s: '17:00', e: '22:00' }],
+            sat: [],
+            sun: []
+          }
+        },
+        {
+          id: 'st_3',
+          name: '정하은',
+          wage: 11000,
+          type: 'freelance',
+          breakMin: 30,
+          perfectAttendance: true,
+          schedule: {
+            mon: [{ s: '12:00', e: '15:00' }, { s: '18:00', e: '22:00' }],
+            tue: [],
+            wed: [{ s: '17:00', e: '22:00' }],
+            thu: [],
+            fri: [],
+            sat: [{ s: '12:00', e: '20:00' }],
+            sun: [{ s: '11:00', e: '19:00' }]
+          }
+        }
+      ];
+
+      ['baemin', 'coupang', 'yogiyo'].forEach(id => {
+        if (!state.salesChannels.some(c => c.id === id)) state.salesChannels.push({ ...getDefaultState().salesChannels.find(c => c.id === id) });
+      });
+      state.salesRows = sampleSales;
+      state.staff = sampleStaff;
+      state.inventory = getCafeTemplateItems();
+      saveState();
+      renderAll();
+      showToast('샘플 카페 데이터를 불러왔습니다.');
+    }
+
+    function getCafeTemplateItems() {
+      return [
+        { id: 'inv_1', name: '에스프레소 원두', stock: 4, safety: 6, unit: 'kg', price: 24000, daily: 1.2, vendor: '로스터스원', memo: '주 2회 발주 권장' },
+        { id: 'inv_2', name: '서울우유 1L', stock: 12, safety: 15, unit: '팩', price: 2700, daily: 5, vendor: '마트/유통', memo: '유통기한 확인' },
+        { id: 'inv_3', name: '바닐라 시럽', stock: 5, safety: 3, unit: '병', price: 11500, daily: 0.4, vendor: '카페자재몰', memo: '' },
+        { id: 'inv_4', name: '아이스 컵(16oz)', stock: 300, safety: 500, unit: '개', price: 75, daily: 120, vendor: '컵팩토리', memo: '리드와 동시 발주' },
+        { id: 'inv_5', name: '아이스 리드', stock: 600, safety: 500, unit: '개', price: 42, daily: 120, vendor: '컵팩토리', memo: '' },
+        { id: 'inv_6', name: '핫 컵(12oz)', stock: 450, safety: 400, unit: '개', price: 88, daily: 70, vendor: '컵팩토리', memo: '' },
+        { id: 'inv_7', name: '각얼음', stock: 2, safety: 4, unit: '포(10kg)', price: 4500, daily: 1, vendor: '대한제빙', memo: '' },
+        { id: 'inv_8', name: '빨대(혼합)', stock: 800, safety: 500, unit: '개', price: 12, daily: 110, vendor: '카페자재몰', memo: '' },
+        { id: 'inv_9', name: '컵 홀더', stock: 350, safety: 400, unit: '개', price: 35, daily: 100, vendor: '카페자재몰', memo: '' }
+      ];
+    }
+
+    // ==================== TAB 1: 매출 분석 로직 ====================
+
+    // ==================== 엑셀 붙여넣기 파서 (TSV/CSV 공통) ====================
+    function splitDelimited(text) {
+      const clean = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+      const lines = clean.split('\n').filter(l => l.trim() !== '');
+      if (!lines.length) return [];
+      const count = (ch) => lines.slice(0, 5).reduce((a, l) => a + (l.split(ch).length - 1), 0);
+      let delim = ',';
+      if (count('\t') >= count(',') && count('\t') >= count(';') && count('\t') > 0) delim = '\t';
+      else if (count(';') > count(',')) delim = ';';
+      return lines.map(line => {
+        const res = []; let cur = '', inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+            else inQ = !inQ;
+          } else if (ch === delim && !inQ) { res.push(cur.trim()); cur = ''; }
+          else cur += ch;
+        }
+        res.push(cur.trim());
+        return res;
+      });
+    }
+    function cleanNumber(v) {
+      if (v === null || v === undefined) return NaN;
+      let t = String(v).trim();
+      if (!t) return NaN;
+      const neg = /^\(.*\)$/.test(t);
+      t = t.replace(/[(),\s원₩%]/g, '').replace(/,/g, '');
+      if (!/^-?\d*\.?\d+$/.test(t)) return NaN;
+      const n = Number(t);
+      return neg ? -Math.abs(n) : n;
+    }
+    function parseDateCell(v) {
+      const t = String(v ?? '').trim();
+      if (!t) return null;
+      const serial = cleanNumber(t);
+      if (/^\d{5}(\.\d+)?$/.test(t) && serial >= 30000 && serial <= 70000) {
+        const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 86400000);
+        return d.toISOString().slice(0, 10);
+      }
+      let m = t.match(/(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
+      if (m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+      m = t.match(/^(\d{4})(\d{2})(\d{2})$/);
+      if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+      m = t.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+      if (m) return `${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`;
+      m = t.match(/^(\d{1,2})[-/.](\d{1,2})\.?$/);
+      if (m) return `${new Date().getFullYear()}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`;
+      return null;
+    }
+    function parseHourCell(v) {
+      const t = String(v ?? '').trim();
+      if (!t) return null;
+      const pm = /오후|pm/i.test(t), am = /오전|am/i.test(t);
+      let m = t.match(/(\d{1,2})\s*[:시]\s*(\d{1,2})?/);
+      let h = null;
+      if (m && (t.includes(':') || t.includes('시') || pm || am)) h = Number(m[1]);
+      else {
+        const n = cleanNumber(t);
+        if (!isNaN(n)) {
+          if (n >= 0 && n <= 23) h = Math.floor(n);
+          else if (n >= 100 && n <= 2359) h = Math.floor(n / 100);
+        }
+      }
+      if (h === null || h > 23) return null;
+      if (pm && h < 12) h += 12;
+      if (am && h === 12) h = 0;
+      return h;
+    }
+    const HEADER_WORDS = ['날짜','일자','영업일','시간대','시각','시간','결제금액','매출','금액','건수','주문','구분','플랫폼','채널','배민','쿠팡','요기요','홀','포장','품목','상품','현재고','재고','안전','단위','단가','가격','소진','거래처','메모','date','time','amount','sales','count','channel','platform','name','stock','price','vendor'];
+    function parseTableText(text) {
+      const grid = splitDelimited(text);
+      if (grid.length < 1) return null;
+      const first = grid[0];
+      const headerHits = first.filter(c => {
+        const clean = String(c).replace(/\s+/g, '').toLowerCase();
+        return HEADER_WORDS.some(k => clean.includes(k)) && isNaN(cleanNumber(c)) && !parseDateCell(c);
+      }).length;
+      // 첫 행에 실제 날짜와 금액이 있으면 헤더가 아니라 데이터 행 (배민·요기요 같은 플랫폼명 오인 방지)
+      const firstLooksLikeData = first.some(c => parseDateCell(c)) && first.some(c => !isNaN(cleanNumber(c)));
+      const hasHeader = headerHits >= 1 && grid.length >= 2 && !firstLooksLikeData;
+      const width = Math.max(...grid.map(r => r.length));
+      const headers = hasHeader ? first : Array.from({ length: width }, (_, i) => '컬럼' + (i + 1));
+      const rows = (hasHeader ? grid.slice(1) : grid).filter(r => r.some(c => String(c).trim() !== ''));
+      if (!rows.length) return null;
+      return { headers, rows, hasHeader };
+    }
+    function parseCsvText(text) { return parseTableText(text); }
+    function findCol(headers, keywords) {
+      return headers.findIndex(h => {
+        const clean = String(h).replace(/\s+/g, '').toLowerCase();
+        return keywords.some(k => clean.includes(k));
+      });
+    }
+    function detectWideChannelCols(parsed) {
+      // 날짜·시간·홀·배민·쿠팡이츠처럼 플랫폼이 열로 나뉜 표 감지 (2개 이상일 때만)
+      if (!parsed.hasHeader) return [];
+      const cols = [];
+      parsed.headers.forEach((h, i) => {
+        const clean = String(h).replace(/\s+/g, '').toLowerCase();
+        if (/건수|주문수|count|orders/.test(clean)) return;
+        const custom = state.salesChannels.find(c => clean === c.name.replace(/\s+/g, '').toLowerCase()
+          || clean === (c.name.replace(/\s+/g, '') + '매출').toLowerCase()
+          || clean === (c.name.replace(/\s+/g, '') + '금액').toLowerCase());
+        if (custom) { cols.push({ idx: i, channelId: custom.id, channelName: custom.name }); return; }
+        for (const [id, aliases] of CHANNEL_ALIASES) {
+          if (aliases.some(a => clean === a.replace(/\s+/g, '').toLowerCase() || clean === (a + '매출').toLowerCase() || clean === (a + '금액').toLowerCase())) {
+            const def = getDefaultState().salesChannels.find(c => c.id === id);
+            cols.push({ idx: i, channelId: id, channelName: channelName(id) || (def && def.name) || id });
+            break;
+          }
+        }
+      });
+      const uniq = [];
+      cols.forEach(c => { if (!uniq.some(u => u.channelId === c.channelId)) uniq.push(c); });
+      return uniq.length >= 2 ? uniq : [];
+    }
+    function detectSalesMapping(parsed) {
+      const { headers, rows, hasHeader } = parsed;
+      if (hasHeader) {
+        const wide = detectWideChannelCols(parsed);
+        return {
+          date: findCol(headers, ['날짜','일자','영업일','date']),
+          hour: findCol(headers, ['시간대','시각','시간','hour','time']),
+          amount: wide.length ? wide[0].idx : findCol(headers, ['결제금액','매출액','실매출','금액','매출','amount','sales','total']),
+          count: findCol(headers, ['건수','주문수','결제건','영수증','count','orders']),
+          channel: findCol(headers, ['구분','플랫폼','채널','주문유형','판매채널','배달앱','channel','platform'])
+        };
+      }
+      // 헤더 없음: 내용으로 추정 (날짜 열 → 금액 열 → 시간 열 → 건수 열)
+      const width = headers.length;
+      const colVals = i => rows.map(r => r[i]);
+      let date = -1;
+      for (let i = 0; i < width; i++) if (colVals(i).filter(v => parseDateCell(v)).length >= Math.ceil(rows.length / 2)) { date = i; break; }
+      if (date < 0) date = 0;
+      let amount = -1, bestMedian = -1;
+      for (let i = 0; i < width; i++) {
+        if (i === date) continue;
+        const nums = colVals(i).map(cleanNumber).filter(n => !isNaN(n)).sort((a,b)=>a-b);
+        if (!nums.length) continue;
+        const med = Math.abs(nums[Math.floor(nums.length/2)]);
+        if (med > bestMedian) { bestMedian = med; amount = i; }
+      }
+      let hour = -1, count = -1, channel = -1;
+      for (let i = 0; i < width; i++) {
+        if (i === date || i === amount) continue;
+        const vals = colVals(i);
+        const channelLike = vals.filter(v => resolveChannelId(v, false)).length;
+        if (channel < 0 && channelLike >= Math.ceil(rows.length / 2)) { channel = i; continue; }
+        const hourLike = vals.filter(v => { const h = parseHourCell(v); return h !== null && (/[:시]|오전|오후|am|pm/i.test(String(v)) || (cleanNumber(v) >= 0 && cleanNumber(v) <= 23)); }).length;
+        if (hour < 0 && hourLike >= Math.ceil(rows.length / 2)) hour = i;
+        else if (count < 0 && vals.some(v => !isNaN(cleanNumber(v)))) count = i;
+      }
+      return { date, hour, amount, count, channel };
+    }
+    function buildSalesRows(parsed, map, defaultChannelId) {
+      const rows = []; let invalid = 0;
+      const wide = detectWideChannelCols(parsed);
+      parsed.rows.forEach(r => {
+        const date = map.date >= 0 ? parseDateCell(r[map.date]) : null;
+        if (!date) { invalid++; return; }
+        const hour = map.hour >= 0 ? parseHourCell(r[map.hour]) : null;
+        const hr = hour === null ? 12 : hour;
+        if (wide.length) {
+          let any = false;
+          wide.forEach(w => {
+            const amount = cleanNumber(r[w.idx]);
+            if (isNaN(amount)) return;
+            any = true;
+            rows.push({ date, hour: hr, amount, count: amount === 0 ? 0 : 1, channelId: w.channelId, channelName: w.channelName });
+          });
+          if (!any) invalid++;
+          return;
+        }
+        const amount = map.amount >= 0 ? cleanNumber(r[map.amount]) : NaN;
+        if (isNaN(amount)) { invalid++; return; }
+        const cntRaw = map.count >= 0 ? cleanNumber(r[map.count]) : NaN;
+        const rawChannel = map.channel >= 0 ? String(r[map.channel] ?? '').trim() : '';
+        const cid = rawChannel ? (resolveChannelId(rawChannel, false) || null) : (defaultChannelId || 'store');
+        rows.push({ date, hour: hr, amount, count: isNaN(cntRaw) ? 1 : cntRaw, channelId: cid, channelName: rawChannel || channelName(cid) });
+      });
+      return { rows, invalid, wide: wide.length > 0 };
+    }
+    function detectInvMapping(parsed) {
+      const { headers, hasHeader } = parsed;
+      if (!hasHeader) return { name:0, stock:1, safety:2, unit:3, price:4, daily:5, vendor:6, memo:7 };
+      const m = {
+        name: findCol(headers, ['품목','상품','재료','name','item']),
+        stock: findCol(headers, ['현재고','현재재고','재고','stock','수량']),
+        safety: findCol(headers, ['안전재고','안전','safety','최소']),
+        unit: findCol(headers, ['단위','unit']),
+        price: findCol(headers, ['단가','가격','price','원가']),
+        daily: findCol(headers, ['일소진','소진','사용량','daily']),
+        vendor: findCol(headers, ['거래처','업체','vendor','supplier']),
+        memo: findCol(headers, ['메모','비고','memo','note'])
+      };
+      if (m.name < 0) m.name = 0;
+      return m;
+    }
+    function buildInvItems(parsed, map) {
+      const items = []; let invalid = 0;
+      parsed.rows.forEach((r, idx) => {
+        const name = String(r[map.name] ?? '').trim();
+        if (!name) { invalid++; return; }
+        const num = i => { const n = i >= 0 ? cleanNumber(r[i]) : NaN; return isNaN(n) ? 0 : n; };
+        const txt = i => i >= 0 ? String(r[i] ?? '').trim() : '';
+        items.push({
+          id: 'inv_imp_' + Date.now() + '_' + idx,
+          name, stock: num(map.stock), safety: num(map.safety),
+          unit: txt(map.unit) || '개', price: num(map.price), daily: num(map.daily),
+          vendor: txt(map.vendor), memo: txt(map.memo)
+        });
+      });
+      return { items, invalid };
+    }
+    let pendingInvParsed = null;
+    function previewTableHtml(headers, rowsHtml, summary) {
+      return `<div class="text-xs font-semibold text-gray-800 mb-1.5">${summary}</div>
+        <div class="preview-scroll"><table class="preview-table"><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>
+        <tbody>${rowsHtml}</tbody></table></div>`;
+    }
+    function renderSalesPreview() {
+      const box = document.getElementById('salesPastePreview');
+      if (!pendingCsvParsed || !box) return;
+      const map = {
+        date: parseInt(document.getElementById('mapDate').value, 10),
+        hour: parseInt(document.getElementById('mapHour').value, 10),
+        amount: parseInt(document.getElementById('mapAmount').value, 10),
+        count: parseInt(document.getElementById('mapCount').value, 10),
+        channel: parseInt(document.getElementById('mapChannel').value, 10)
+      };
+      const defCh = document.getElementById('salesDefaultChannel').value || 'store';
+      const { rows, invalid, wide } = buildSalesRows(pendingCsvParsed, map, defCh);
+      const total = rows.reduce((a, r) => a + r.amount, 0);
+      const byChannel = {};
+      rows.forEach(r => { const nm = r.channelName || channelName(r.channelId); byChannel[nm] = (byChannel[nm] || 0) + r.amount; });
+      const channelSummary = Object.entries(byChannel).map(([nm, v]) => `${esc(nm)} ${fmtWon(v)}`).join(' · ');
+      const head = rows.slice(0, 5).map(r => `<tr><td>${r.date}</td><td>${String(r.hour).padStart(2,'0')}시</td><td>${esc(r.channelName || channelName(r.channelId))}</td><td>${fmtWon(r.amount)}</td><td>${r.count}건</td></tr>`).join('');
+      box.innerHTML = previewTableHtml(['날짜','시간','구분','금액','건수'], head || '<tr><td colspan="5">인식된 행이 없습니다. 컬럼 매핑을 확인하세요.</td></tr>',
+        `미리보기: ${rows.length}행 인식 · 합계 ${fmtWon(total)}${channelSummary ? ` (${channelSummary})` : ''}${wide ? ' · 플랫폼 열 자동 분리' : ''}${invalid ? ` · 제외 ${invalid}행` : ''}${rows.length > 5 ? ' · 처음 5행만 표시' : ''}`);
+    }
+    function showInvPasteUI(parsed) {
+      pendingInvParsed = parsed;
+      const { items, invalid } = buildInvItems(parsed, detectInvMapping(parsed));
+      const head = items.slice(0, 5).map(i => `<tr><td>${esc(i.name)}</td><td>${fmtNum(i.stock)}${esc(i.unit)}</td><td>${fmtNum(i.safety)}</td><td>${fmtWon(i.price)}</td><td>${esc(i.vendor || '-')}</td></tr>`).join('');
+      document.getElementById('invPastePreview').innerHTML = previewTableHtml(['품목명','현재고','안전재고','단가','거래처'],
+        head || '<tr><td colspan="5">인식된 품목이 없습니다.</td></tr>',
+        `미리보기: ${items.length}개 품목 인식${invalid ? ` · 제외 ${invalid}행` : ''}${items.length > 5 ? ' · 처음 5개만 표시' : ''}`);
+      document.getElementById('invPasteBox').classList.remove('hidden');
+    }
+    async function readTableFile(file) {
+      const buf = await file.arrayBuffer();
+      try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+      catch (e) { return new TextDecoder('euc-kr').decode(buf); }
+    }
+
+    function showSalesMappingUI(parsed) {
+      pendingCsvParsed = parsed;
+      const { headers } = parsed;
+      const detected = detectSalesMapping(parsed);
+      const fill = (id, selectedIdx, optional) => {
+        const sel = document.getElementById(id);
+        sel.innerHTML = (optional ? '<option value="-1">선택 안 함</option>' : '') +
+          headers.map((h, i) => `<option value="${i}" ${i === selectedIdx ? 'selected' : ''}>${esc(h || '컬럼' + (i + 1))}</option>`).join('');
+        sel.onchange = renderSalesPreview;
+      };
+      fill('mapDate', detected.date >= 0 ? detected.date : 0, false);
+      fill('mapHour', detected.hour, true);
+      fill('mapAmount', detected.amount >= 0 ? detected.amount : Math.min(2, headers.length - 1), false);
+      fill('mapCount', detected.count, true);
+      fill('mapChannel', detected.channel, true);
+      const defSel = document.getElementById('salesDefaultChannel');
+      const prevDef = defSel.value;
+      defSel.innerHTML = state.salesChannels.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+      defSel.value = state.salesChannels.some(c => c.id === prevDef) ? prevDef : 'store';
+      defSel.onchange = renderSalesPreview;
+      document.getElementById('salesMappingBox').classList.remove('hidden');
+      renderSalesPreview();
+    }
+
+    function computeSalesMetrics() {
+      const rows = state.salesRows;
+      const dailyMap = {};
+      const weekdayBuckets = Array.from({ length: 7 }, () => ({ sum: 0, dates: new Set() }));
+      const hourlySum = {};
+      for (let h = 6; h <= 23; h++) hourlySum[h] = 0;
+
+      let totalSales = 0, totalOrders = 0;
+      const dateSet = new Set();
+      const channelTotals = {};
+      state.salesChannels.forEach(c => { channelTotals[c.id] = { id: c.id, name: c.name, kind: c.kind, amount: 0, count: 0 }; });
+      // 요일별 시간대 평균용: 요일×시간 합계와 요일별 날짜 수
+      const weekdayHourSum = Array.from({ length: 7 }, () => ({}));
+      const weekdayHourHas = Array.from({ length: 7 }, () => ({}));
+      const hourlyHas = {};
+
+      rows.forEach(r => {
+        const amt = Number(r.amount) || 0;
+        const cnt = (r.count === undefined || r.count === null || r.count === '') ? 1 : (Number(r.count) || 0);
+        const hr = Math.max(0, Math.min(23, parseInt(r.hour, 10) || 0));
+        totalSales += amt;
+        totalOrders += cnt;
+        dateSet.add(r.date);
+        dailyMap[r.date] = (dailyMap[r.date] || 0) + amt;
+
+        const dt = new Date(r.date + 'T00:00:00'); // 로컬 자정 기준으로 요일 계산
+        if (!isNaN(dt.getTime())) {
+          const jsDay = dt.getDay(); // 0=일
+          const idx = jsDay === 0 ? 6 : jsDay - 1; // 0=월 ~ 6=일
+          weekdayBuckets[idx].sum += amt;
+          weekdayBuckets[idx].dates.add(r.date);
+        }
+        if (hr >= 6 && hr <= 23) { hourlySum[hr] += amt; hourlyHas[hr] = true; }
+        const cid = r.channelId || 'store';
+        if (!channelTotals[cid]) channelTotals[cid] = { id: cid, name: channelName(cid), kind: 'delivery', amount: 0, count: 0 };
+        channelTotals[cid].amount += amt;
+        channelTotals[cid].count += cnt;
+        if (!isNaN(dt.getTime())) {
+          const idx2 = dt.getDay() === 0 ? 6 : dt.getDay() - 1;
+          weekdayHourSum[idx2][hr] = (weekdayHourSum[idx2][hr] || 0) + amt;
+          weekdayHourHas[idx2][hr] = true;
+        }
+      });
+
+      const daysCount = dateSet.size;
+      const dailyArr = Object.keys(dailyMap).sort().map(date => ({ date, sum: dailyMap[date] }));
+      const weekdayAvg = weekdayBuckets.map(b => (b.dates.size ? b.sum / b.dates.size : 0));
+
+      const weekdaySum = weekdayBuckets.slice(0, 5).reduce((a, b) => a + b.sum, 0);
+      const weekdayDays = weekdayBuckets.slice(0, 5).reduce((a, b) => a + b.dates.size, 0);
+      const weekendSum = weekdayBuckets.slice(5).reduce((a, b) => a + b.sum, 0);
+      const weekendDays = weekdayBuckets.slice(5).reduce((a, b) => a + b.dates.size, 0);
+
+      const activeHours = Object.entries(hourlySum).filter(([, v]) => v > 0);
+      let peakHour = null, peakVal = 0;
+      activeHours.forEach(([h, v]) => {
+        if (v > peakVal) { peakVal = v; peakHour = Number(h); }
+      });
+
+      // 피크/한가함 분류 (매출이 있는 시간대 기준)
+      const peakHours = new Set();
+      const slowHours = new Set();
+      if (activeHours.length > 0) {
+        const sortedVals = activeHours.map(([, v]) => v).sort((a, b) => a - b);
+        const lowCut = sortedVals[Math.floor(sortedVals.length * 0.25)];
+        const highCut = sortedVals[Math.floor(sortedVals.length * 0.7)];
+        activeHours.forEach(([h, v]) => {
+          if (v >= highCut) peakHours.add(Number(h));
+          else if (v <= lowCut) slowHours.add(Number(h));
+        });
+      }
+
+      return {
+        totalSales, totalOrders, daysCount,
+        avgTicket: totalOrders ? totalSales / totalOrders : 0,
+        peakHour,
+        peakShare: totalSales ? (peakVal / totalSales) * 100 : 0,
+        weekdayAvgDay: weekdayDays ? weekdaySum / weekdayDays : 0,
+        weekendAvgDay: weekendDays ? weekendSum / weekendDays : 0,
+        dailyArr, weekdayAvg, hourlySum, peakHours, slowHours,
+        channelTotals: Object.values(channelTotals),
+        deliverySales: Object.values(channelTotals).filter(c => c.kind === 'delivery').reduce((a, c) => a + c.amount, 0),
+        storeSales: Object.values(channelTotals).filter(c => c.kind !== 'delivery').reduce((a, c) => a + c.amount, 0),
+        weekdayHourSum, weekdayHourHas, hourlyHas,
+        weekdayDateCounts: weekdayBuckets.map(b => b.dates.size)
+      };
+    }
+
+    function hourlyAvgForDay(m, dayIdx, h) {
+      // 선택 요일 데이터가 있으면 그 요일 평균, 없으면 전체 일평균으로 대체
+      const dayCount = m.weekdayDateCounts[dayIdx] || 0;
+      if (dayCount > 0) {
+        return { avg: (m.weekdayHourSum[dayIdx][h] || 0) / dayCount, basis: 'weekday', days: dayCount, hasData: !!m.weekdayHourHas[dayIdx][h] };
+      }
+      if (m.daysCount > 0) {
+        return { avg: (m.hourlySum[h] || 0) / m.daysCount, basis: 'all', days: m.daysCount, hasData: !!m.hourlyHas[h] };
+      }
+      return { avg: 0, basis: 'none', days: 0, hasData: false };
+    }
+    function requiredStaff(avgSales, perStaff) {
+      if (!avgSales || avgSales <= 0) return 0;
+      return Math.max(1, Math.ceil(avgSales / Math.max(1000, perStaff || 100000)));
+    }
+    function renderChannelManager() {
+      const list = document.getElementById('channelManagerList');
+      if (!list) return;
+      list.innerHTML = state.salesChannels.map(c => {
+        const rowsN = state.salesRows.filter(r => (r.channelId || 'store') === c.id).length;
+        return `<div class="flex items-center gap-2">
+          <span class="text-[11px] font-semibold px-2 py-1 rounded-full ${c.kind === 'store' ? 'bg-gray-100 text-gray-700' : 'bg-orange-100 text-orange-800'} whitespace-nowrap">${c.kind === 'store' ? '매장' : '배달'}</span>
+          <input type="text" value="${esc(c.name)}" data-channel-rename="${esc(c.id)}" class="flex-1 min-w-0 rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs sm:text-sm" aria-label="플랫폼 이름" />
+          <span class="text-[11px] text-gray-400 num whitespace-nowrap">${rowsN}건</span>
+          ${c.kind === 'store' ? '<span class="text-[11px] text-gray-400 whitespace-nowrap">기본</span>' : `<button data-channel-del="${esc(c.id)}" class="min-h-[36px] px-2.5 py-1 text-xs rounded-lg border border-red-200 text-red-700 bg-red-50 hover:bg-red-100 whitespace-nowrap">삭제</button>`}
+        </div>`;
+      }).join('');
+      const fillChannelSelect = (id) => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = state.salesChannels.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+        sel.value = state.salesChannels.some(c => c.id === prev) ? prev : 'store';
+      };
+      fillChannelSelect('manualSalesChannel');
+      fillChannelSelect('salesDefaultChannel');
+    }
+    function renderSalesTab() {
+      const m = computeSalesMetrics();
+      document.getElementById('sumTotalSales').textContent = fmtWon(m.totalSales);
+      document.getElementById('sumTotalDays').textContent = `데이터 ${m.daysCount}일`;
+      document.getElementById('sumAvgTicket').textContent = fmtWon(m.avgTicket);
+      document.getElementById('sumTotalOrders').textContent = `총 ${m.totalOrders.toLocaleString('ko-KR')}건`;
+      document.getElementById('sumPeakHour').textContent = m.peakHour !== null ? `${String(m.peakHour).padStart(2, '0')}:00` : '-';
+      document.getElementById('sumPeakShare').textContent = `비중 ${m.peakShare.toFixed(1)}%`;
+      document.getElementById('sumWeekdayWeekend').textContent = `${m.weekdayAvgDay ? Math.round(m.weekdayAvgDay / 10000) + '만' : '-'} / ${m.weekendAvgDay ? Math.round(m.weekendAvgDay / 10000) + '만' : '-'}`;
+      document.getElementById('sumTotalDays').textContent = `데이터 ${m.daysCount}일 · 배달 비중 ${m.totalSales ? (m.deliverySales / m.totalSales * 100).toFixed(1) : '0.0'}%`;
+      renderChannelManager();
+      const cbEl = document.getElementById('channelBreakdown');
+      const cbSum = document.getElementById('channelBreakdownSummary');
+      if (cbEl) {
+        cbSum.textContent = m.totalSales ? `홀·포장 ${fmtWon(m.storeSales)} · 배달 합계 ${fmtWon(m.deliverySales)} (${(m.deliverySales / m.totalSales * 100).toFixed(1)}%)` : '매출 데이터가 없습니다';
+        const maxCh = Math.max(...m.channelTotals.map(c => c.amount), 1);
+        cbEl.innerHTML = m.channelTotals.map(c => {
+          const share = m.totalSales ? (c.amount / m.totalSales * 100) : 0;
+          const pct = c.amount > 0 ? Math.max(2, Math.round(c.amount / maxCh * 100)) : 0;
+          return `<div class="flex flex-wrap sm:flex-nowrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm">
+            <span class="w-16 sm:w-24 shrink-0 font-semibold text-gray-800 truncate">${esc(c.name)}</span>
+            <div class="order-last sm:order-none w-full sm:w-auto sm:flex-1 h-2.5 sm:h-4 bg-gray-100 rounded-full overflow-hidden"><div class="h-full rounded-full ${c.kind === 'store' ? 'bg-gray-800' : 'bg-orange-500'}" style="width:${pct}%"></div></div>
+            <span class="ml-auto sm:ml-0 w-auto sm:w-28 shrink-0 text-right num font-semibold text-gray-900">${fmtWon(c.amount)}</span>
+            <span class="w-auto sm:w-24 shrink-0 text-right num text-gray-500 text-[11px] sm:text-xs">${share.toFixed(1)}% · ${Math.round(c.count).toLocaleString('ko-KR')}건</span>
+          </div>`;
+        }).join('');
+      }
+      const manualDate = document.getElementById('manualSalesDate');
+      if (manualDate && !manualDate.value) manualDate.value = todayStr();
+      const manualHour = document.getElementById('manualSalesHour');
+      if (manualHour && !manualHour.options.length) {
+        manualHour.innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === 12 ? 'selected' : ''}>${String(h).padStart(2, '0')}시</option>`).join('');
+      }
+
+      // 일 매출 막대그래프
+      const dailyEl = document.getElementById('chartDailySales');
+      if (m.dailyArr.length === 0) {
+        dailyEl.innerHTML = '<div class="w-full text-center text-xs text-gray-400 py-10">매출 데이터가 없습니다. 상단 [샘플 카페 데이터 불러오기] 또는 CSV 업로드를 이용하세요.</div>';
+      } else {
+        const maxD = Math.max(...m.dailyArr.map(d => d.sum), 1);
+        dailyEl.innerHTML = `<div class="flex items-end gap-1.5 h-[180px] min-w-full px-1">${m.dailyArr.map(d => {
+          const pct = Math.max(4, Math.round((d.sum / maxD) * 100));
+          const shortDate = d.date.slice(5);
+          return `<div class="flex-1 min-w-[30px] flex flex-col items-center gap-1 h-full justify-end" title="${d.date}: ${fmtWon(d.sum)}">
+            <span class="text-[10px] text-gray-500 num">${Math.round(d.sum / 10000)}만</span>
+            <div class="w-full bg-blue-600 rounded-t-md hover:bg-blue-700 transition" style="height:${pct}%"></div>
+            <span class="text-[10px] text-gray-500 whitespace-nowrap">${shortDate}</span>
+          </div>`;
+        }).join('')}</div>`;
+      }
+
+      // 요일별 평균 막대그래프
+      const wdEl = document.getElementById('chartWeekdaySales');
+      const maxW = Math.max(...m.weekdayAvg, 1);
+      wdEl.innerHTML = `<div class="flex items-end gap-2 h-[180px] w-full px-1">${DAYS.map((day, i) => {
+        const val = m.weekdayAvg[i];
+        const pct = val ? Math.max(4, Math.round((val / maxW) * 100)) : 2;
+        const barColor = i >= 5 ? 'bg-indigo-600' : 'bg-gray-800';
+        return `<div class="flex-1 flex flex-col items-center gap-1 h-full justify-end" title="${day}요일 평균: ${fmtWon(val)}">
+          <span class="text-[10px] text-gray-500 num">${val ? Math.round(val / 10000) + '만' : '-'}</span>
+          <div class="w-full max-w-[44px] ${barColor} rounded-t-md transition" style="height:${pct}%"></div>
+          <span class="text-xs font-medium ${i >= 5 ? 'text-indigo-700' : 'text-gray-700'}">${day}</span>
+        </div>`;
+      }).join('')}</div>`;
+
+      // 시간대별 매출 막대그래프 (06~23시)
+      const hrEl = document.getElementById('chartHourlySales');
+      const hrs = Object.keys(m.hourlySum).map(Number);
+      const maxH = Math.max(...hrs.map(h => m.hourlySum[h]), 1);
+      hrEl.innerHTML = `<div class="flex items-end gap-1.5 h-[190px] min-w-[640px] px-1">${hrs.map(h => {
+        const val = m.hourlySum[h];
+        const pct = val ? Math.max(4, Math.round((val / maxH) * 100)) : 2;
+        let color = 'bg-blue-500';
+        if (m.peakHours.has(h)) color = 'bg-red-500';
+        else if (m.slowHours.has(h) || val === 0) color = 'bg-slate-300';
+        const avgH = m.daysCount ? val / m.daysCount : 0;
+        return `<div class="flex-1 flex flex-col items-center gap-1 h-full justify-end" title="${h}시 누적 매출: ${fmtWon(val)} · 일평균 ${fmtWon(avgH)} · 적정 ${requiredStaff(avgH, state.staffing.salesPerStaffHour)}명">
+          <span class="text-[10px] text-gray-500 num">${val ? Math.round(val / 10000) + '만' : ''}</span>
+          <div class="w-full ${color} rounded-t-md transition" style="height:${pct}%"></div>
+          <span class="text-[11px] font-medium text-gray-700">${h}시</span>
+        </div>`;
+      }).join('')}</div>`;
+    }
+
+    // ==================== TAB 2: 알바 시간표 로직 ====================
+    function calcShiftHours(shift, breakMin = 0, autoBreak = false) {
+      const rawMin = shiftRawMin(shift); // 자정 넘김 포함 원 근무시간(분)
+      if (rawMin <= 0) return 0;
+      let deduct = 0;
+      if (autoBreak) {
+        if (rawMin >= 8 * 60) deduct = 60;
+        else if (rawMin >= 4 * 60) deduct = 30;
+      } else {
+        deduct = Math.min(breakMin, Math.max(0, rawMin - 30));
+      }
+      return Math.max(0, (rawMin - deduct) / 60);
+    }
+
+    // 야간근로(22:00~익일 06:00) 구간과의 겹침을 분 단위로 계산 (자정 넘김 근무 포함)
+    function nightMinutesOfShift(sh) {
+      const s = shiftStartMin(sh);
+      const eAbs = shiftEndAbsMin(sh);
+      if (eAbs <= s) return 0;
+      const ns = LEGAL_RATES.NIGHT_START_HOUR * 60;           // 1320 (22:00)
+      const ne = LEGAL_RATES.NIGHT_END_HOUR * 60;             // 360 (06:00)
+      const windows = [
+        [0, ne], [ns, 24 * 60],                   // 당일 00~06시, 22~24시
+        [24 * 60, 24 * 60 + ne], [24 * 60 + ns, 48 * 60] // 익일 00~06시, 22~24시
+      ];
+      let mins = 0;
+      windows.forEach(([a, b]) => { mins += Math.max(0, Math.min(eAbs, b) - Math.max(s, a)); });
+      return mins;
+    }
+
+    function calcStaffWeeklyStats(st) {
+      let weeklyHours = 0;
+      let nightMin = 0;
+      let dailyOtHours = 0;
+      let weekendHours = 0;
+      let sundayHours = 0;
+      DAY_KEYS.forEach((dk, dayIdx) => {
+        const shifts = (st.schedule && st.schedule[dk]) || [];
+        // 자정 넘김 근무도 원 근무분(rawMin) 합계에 포함
+        const dayTotalRaw = shifts.reduce((acc, sh) => acc + shiftRawMin(sh), 0);
+        // 법정 휴게시간 옵션 적용
+        let dayDeductMin = 0;
+        if (dayTotalRaw > 0) {
+          if (state.payrollOptions.autoBreak) {
+            if (dayTotalRaw >= 480) dayDeductMin = 60;
+            else if (dayTotalRaw >= 240) dayDeductMin = 30;
+          } else {
+            dayDeductMin = Math.min(st.breakMin || 0, Math.max(0, dayTotalRaw - 30));
+          }
+        }
+        const dayHours = Math.max(0, (dayTotalRaw - dayDeductMin) / 60);
+        weeklyHours += dayHours;
+        dailyOtHours += Math.max(0, dayHours - 8);
+        if (dayIdx >= 5) weekendHours += dayHours;
+        if (dayIdx === 6) sundayHours += dayHours;
+
+        // 야간근로(22:00~06:00) 시간 계산 — 자정 넘김 구간 포함
+        shifts.forEach(sh => { nightMin += nightMinutesOfShift(sh); });
+      });
+
+      const monthlyHours = weeklyHours * LEGAL_RATES.WEEKS_PER_MONTH;
+      return { weeklyHours, monthlyHours, nightHours: nightMin / 60, dailyOtHours, weekendHours, sundayHours };
+    }
+
+    function renderScheduleTab() {
+      // 영업시간 셀렉트 채우기
+      const opts = buildTimeOptions();
+      const fillSel = (id, val) => {
+        const el = document.getElementById(id);
+        el.innerHTML = opts.map(t => `<option value="${t}" ${t === val ? 'selected' : ''}>${t}</option>`).join('');
+      };
+      fillSel('openWeekdayStart', state.hours.weekdayStart);
+      fillSel('openWeekdayEnd', state.hours.weekdayEnd);
+      fillSel('openWeekendStart', state.hours.weekendStart);
+      fillSel('openWeekendEnd', state.hours.weekendEnd);
+
+      // 직원 배지
+      document.getElementById('staffCountLabel').textContent = `${state.staff.length} / 10명`;
+      const badgeBox = document.getElementById('staffBadgeList');
+      if (state.staff.length === 0) {
+        badgeBox.innerHTML = '<span class="text-xs text-gray-400">등록된 직원이 없습니다.</span>';
+      } else {
+        badgeBox.innerHTML = state.staff.map(st => {
+          const typeLabel = st.type === 'owner' ? '사장' : st.type === 'freelance' ? '3.3%' : '근로소득';
+          return `<div class="inline-flex items-center gap-1.5 bg-gray-100 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs">
+            <span class="font-semibold text-gray-900">${esc(st.name)}</span>
+            <span class="text-gray-500">${typeLabel}${st.wage ? ' · ' + st.wage.toLocaleString() + '원' : ''}</span>
+            <button data-del-staff="${st.id}" class="text-red-500 hover:text-red-700 ml-1 font-bold" title="삭제">&times;</button>
+          </div>`;
+        }).join('');
+      }
+
+      // 노무 경계선 경고
+      const warnBox = document.getElementById('staffWarningSummary');
+      if (state.staff.length === 0) {
+        warnBox.innerHTML = '<div class="text-xs text-gray-400">직원을 추가하면 주간 근로시간과 노무 경계선 경고가 자동 표시됩니다.</div>';
+      } else {
+        warnBox.innerHTML = state.staff.map(st => {
+          const { weeklyHours, monthlyHours, nightHours } = calcStaffWeeklyStats(st);
+          const badges = [];
+          if (nightHours > 0) badges.push(`<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-semibold">야간 ${fmtNum(Math.round(nightHours * 10) / 10)}h</span>`);
+          if (st.type !== 'owner') {
+            if (weeklyHours >= LEGAL_RATES.WEEKLY_MAX_LIMIT) badges.push('<span class="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-semibold">주 52h 초과</span>');
+            else if (weeklyHours >= LEGAL_RATES.WEEKLY_REGULAR_LIMIT) badges.push('<span class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-[11px] font-semibold">주 40h 이상</span>');
+            else if (weeklyHours >= LEGAL_RATES.WEEKLY_HOLIDAY_THRESHOLD) badges.push('<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px] font-semibold">주휴수당 발생(15h+)</span>');
+            else if (weeklyHours >= LEGAL_RATES.WEEKLY_HOLIDAY_WARN) badges.push('<span class="px-2 py-0.5 rounded bg-yellow-100 text-yellow-800 text-[11px] font-semibold">주휴 임박(14.5h+)</span>');
+
+            if (state.payrollOptions.insuranceMode === 'always' || (state.payrollOptions.insuranceMode !== 'employmentOnly' && monthlyHours >= LEGAL_RATES.MONTHLY_INSURANCE_THRESHOLD)) {
+              badges.push('<span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[11px] font-semibold">월 60h+(4대보험 대상)</span>');
+            }
+          }
+          if (badges.length === 0) badges.push('<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px]">경고 없음</span>');
+          return `<div class="border border-gray-200 rounded-lg p-3 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-gray-900">${esc(st.name)}</span>
+              <span class="text-xs font-semibold text-gray-700 num">주 ${fmtNum(weeklyHours)}h / 월 ${fmtNum(monthlyHours)}h</span>
+            </div>
+            <div class="flex flex-wrap gap-1">${badges.join('')}</div>
+          </div>`;
+        }).join('');
+      }
+
+      // 요일 선택 버튼
+      const daySel = document.getElementById('daySelector');
+      daySel.innerHTML = DAYS.map((d, i) => `
+        <button data-day-idx="${i}" class="min-w-[40px] min-h-[38px] px-2.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg border transition ${state.selectedDayIdx === i ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'}">
+          ${d}
+        </button>
+      `).join('');
+
+      const dk = DAY_KEYS[state.selectedDayIdx];
+      document.getElementById('timelineDayLabel').textContent = DAYS[state.selectedDayIdx];
+
+      // 요일별 편집기
+      const editor = document.getElementById('dayScheduleEditor');
+      if (state.staff.length === 0) {
+        editor.innerHTML = '<div class="text-xs text-gray-400 py-4 text-center">직원을 먼저 등록하거나 샘플 데이터를 불러오세요.</div>';
+      } else {
+        editor.innerHTML = state.staff.map(st => {
+          const shifts = (st.schedule && st.schedule[dk]) || [];
+          const isOff = shifts.length === 0;
+          const shiftRows = shifts.map((sh, sIdx) => {
+            const zero = timeToMin(sh.s) === timeToMin(sh.e);
+            const cross = shiftCrossesMidnight(sh);
+            const shiftH = fmtNum(Math.round(shiftRawMin(sh) / 60 * 10) / 10);
+            return `
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <span class="text-gray-500 w-10">${sIdx + 1}구간</span>
+              <div class="inline-flex items-center border border-gray-300 rounded-lg overflow-hidden bg-white">
+                <button data-shift-adj="${st.id}|${sIdx}|s|-30" class="px-2 py-1.5 hover:bg-gray-100 font-bold">-</button>
+                <span class="px-2 py-1.5 num font-medium min-w-[52px] text-center">${sh.s}</span>
+                <button data-shift-adj="${st.id}|${sIdx}|s|30" class="px-2 py-1.5 hover:bg-gray-100 font-bold">+</button>
+              </div>
+              <span class="text-gray-400">~</span>
+              <div class="inline-flex items-center border ${cross ? 'border-indigo-300 bg-indigo-50/60' : (zero ? 'border-red-300' : 'border-gray-300')} rounded-lg overflow-hidden">
+                <button data-shift-adj="${st.id}|${sIdx}|e|-30" class="px-2 py-1.5 hover:bg-gray-100 font-bold">-</button>
+                <span class="px-2 py-1.5 num font-medium min-w-[64px] text-center ${cross ? 'text-indigo-800' : ''}">${fmtShiftEnd(sh.s, sh.e)}</span>
+                <button data-shift-adj="${st.id}|${sIdx}|e|30" class="px-2 py-1.5 hover:bg-gray-100 font-bold">+</button>
+              </div>
+              ${zero ? '<span class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-[11px] font-semibold">시작=종료 · 0시간</span>' : (cross ? `<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px] font-semibold">🌙 자정 넘김 · ${shiftH}h</span>` : `<span class="text-[11px] text-gray-400 num">${shiftH}h</span>`)}
+              ${shifts.length > 1 ? `<button data-remove-shift="${st.id}|${sIdx}" class="px-2 py-1.5 text-red-600 hover:bg-red-50 rounded-lg">구간삭제</button>` : ''}
+            </div>
+          `; }).join('');
+
+          return `<div class="border border-gray-200 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="min-w-[120px]">
+              <div class="text-sm font-bold text-gray-900">${esc(st.name)}</div>
+              <div class="text-[11px] text-gray-500">${isOff ? '휴무' : `${shifts.length}개 구간 근무`}</div>
+            </div>
+            <div class="flex-1 space-y-2">${isOff ? '<span class="text-xs text-gray-400">휴무일입니다.</span>' : shiftRows}</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${!isOff && shifts.length < 2 ? `<button data-add-shift="${st.id}" class="min-h-[36px] px-2.5 py-1 text-xs rounded-lg border border-blue-300 text-blue-700 bg-blue-50 hover:bg-blue-100">+ 2구간 추가</button>` : ''}
+              <button data-toggle-off="${st.id}" class="min-h-[36px] px-2.5 py-1 text-xs rounded-lg border ${isOff ? 'border-emerald-300 text-emerald-700 bg-emerald-50' : 'border-gray-300 text-gray-700 bg-white'} hover:opacity-90">
+                ${isOff ? '근무로 전환' : '휴무 토글'}
+              </button>
+            </div>
+          </div>`;
+        }).join('');
+      }
+
+      // 시간대별 근무 인원 + 매출 피크 오버레이
+      const salesM = computeSalesMetrics();
+      const tl = document.getElementById('staffTimelineGrid');
+      const isWeekend = state.selectedDayIdx >= 5;
+      const openMin = timeToMin(isWeekend ? state.hours.weekendStart : state.hours.weekdayStart);
+      const closeMin = timeToMin(isWeekend ? state.hours.weekendEnd : state.hours.weekdayEnd);
+      const hoursList = [];
+      // 영업시간 구간 + 해당 요일 근무가 잡힌 구간의 합집합 (마감 후 야간·자정 넘김 근무도 타임라인에 표시)
+      const ranges = [];
+      if (closeMin > openMin) ranges.push([Math.max(6 * 60, openMin), Math.min(closeMin, 24 * 60)]);
+      let minShiftStart = 24 * 60, maxShiftEnd = 0;
+      state.staff.forEach(st => (((st.schedule && st.schedule[dk]) || [])).forEach(sh => {
+        if (shiftRawMin(sh) > 0) {
+          minShiftStart = Math.min(minShiftStart, shiftStartMin(sh));
+          maxShiftEnd = Math.max(maxShiftEnd, shiftEndAbsMin(sh));
+        }
+      }));
+      if (maxShiftEnd > minShiftStart) ranges.push([minShiftStart, Math.min(maxShiftEnd, 30 * 60)]);
+      for (let h = 6; h < 30; h++) {
+        const mid = h * 60 + 30;
+        if (ranges.some(([a, b]) => mid >= a && mid < b)) hoursList.push(h);
+      }
+
+      const perStaff = Math.max(1000, Number(state.staffing.salesPerStaffHour) || 100000);
+      const perStaffInput = document.getElementById('optSalesPerStaff');
+      if (perStaffInput && document.activeElement !== perStaffInput) perStaffInput.value = perStaff;
+      const basisSample = hoursList.length ? hourlyAvgForDay(salesM, state.selectedDayIdx, hoursList[0]) : { basis: 'none', days: 0 };
+      const basisEl = document.getElementById('staffingBasisInfo');
+      if (basisEl) basisEl.textContent = basisSample.basis === 'weekday'
+        ? `${DAYS[state.selectedDayIdx]}요일 평균 · ${basisSample.days}일 데이터`
+        : basisSample.basis === 'all' ? `전체 일평균 · ${basisSample.days}일 데이터 (${DAYS[state.selectedDayIdx]}요일 데이터 없음)` : '매출 데이터 없음';
+      tl.innerHTML = hoursList.length === 0 ? '<div class="text-xs text-gray-400 py-4 text-center">영업시간(오픈·마감)을 확인해주세요. 영업시간이 없으면 시간대 타임라인을 표시할 수 없습니다.</div>' : `<div class="grid gap-1.5" style="min-width:${Math.max(320, hoursList.length * 56)}px;grid-template-columns: repeat(${hoursList.length}, minmax(52px, 1fr));">
+        ${hoursList.map(h => {
+          const mid = h * 60 + 30;
+          const salesH = h % 24; // 익일 구간은 같은 요일의 0시대 매출 평균을 참고
+          const count = state.staff.filter(st => {
+            const shifts = (st.schedule && st.schedule[dk]) || [];
+            return shifts.some(sh => { const ss = shiftStartMin(sh), ee = shiftEndAbsMin(sh); return ee > ss && ss <= mid && mid < ee; });
+          }).length;
+          const isPeak = salesM.peakHours.has(salesH);
+          const isSlow = salesM.slowHours.has(salesH);
+          const { avg, hasData } = hourlyAvgForDay(salesM, state.selectedDayIdx, salesH);
+          const need = requiredStaff(avg, perStaff);
+          let boxClass = 'bg-gray-50 border-gray-200 text-gray-700';
+          let status = '데이터 없음';
+          if (hasData || avg > 0) {
+            if (count < need) { boxClass = 'bg-red-100 border-red-400 text-red-900'; status = '부족'; }
+            else if (count > need) { boxClass = 'bg-amber-100 border-amber-400 text-amber-900'; status = '과잉'; }
+            else { boxClass = 'bg-emerald-50 border-emerald-300 text-emerald-900'; status = '적정'; }
+          }
+          const sub = isPeak ? '피크' : isSlow ? '한가' : '';
+          const hLabel = h >= 24 ? `익일 ${h - 24}시` : `${h}시`;
+          return `<div class="border rounded-lg p-1.5 text-center flex flex-col justify-between gap-0.5 min-h-[92px] ${boxClass} ${h >= 24 ? 'ring-1 ring-indigo-200' : ''}" title="${hLabel} 평균 매출 ${fmtWon(avg)} · 인당 기준 ${fmtWon(perStaff)} · 적정 ${need}명 · 현재 ${count}명">
+            <span class="text-[11px] font-semibold ${h >= 24 ? 'text-indigo-700' : ''}">${hLabel}${sub ? ` · ${sub}` : ''}</span>
+            <span class="text-sm font-bold num">${count}명 <span class="text-[10px] font-medium opacity-70">/ 적정 ${need}명</span></span>
+            <span class="text-[10px] num opacity-80">평균 ${avg ? Math.round(avg / 10000) + '만' : '-'}</span>
+            <span class="text-[10px] font-bold">${status}</span>
+          </div>`;
+        }).join('')}
+      </div>`;
+    }
+
+    // ==================== TAB 3: 급여·노무 계산기 ====================
+
+    function avgDailyWorkers() {
+      // 상시근로자 근사: 가동일(근무 있는 날) 기준 일평균 근무 인원 (사장 제외)
+      let personDays = 0, activeDays = 0;
+      DAY_KEYS.forEach(dk => {
+        const n = state.staff.filter(st => st.type !== 'owner' && ((st.schedule && st.schedule[dk]) || []).length > 0).length;
+        personDays += n;
+        if (n > 0) activeDays++;
+      });
+      return activeDays ? personDays / activeDays : 0;
+    }
+    function effectiveOver5() {
+      const o = state.payrollOptions;
+      return o.over5Mode === 'auto' ? avgDailyWorkers() >= 5 : !!o.over5;
+    }
+    function estimateIncomeTax(grossMonthly, insuranceDeduction) {
+      // 간이 추정: 연환산 후 근로소득공제·기본공제(본인)를 대략 반영한 참고용 계산
+      const annual = Math.max(0, (grossMonthly - insuranceDeduction) * 12);
+      let earnedDeduction;
+      if (annual <= 5000000) earnedDeduction = annual * 0.7;
+      else if (annual <= 15000000) earnedDeduction = 3500000 + (annual - 5000000) * 0.4;
+      else if (annual <= 45000000) earnedDeduction = 7500000 + (annual - 15000000) * 0.15;
+      else if (annual <= 100000000) earnedDeduction = 12000000 + (annual - 45000000) * 0.05;
+      else earnedDeduction = Math.min(20000000, 14750000 + (annual - 100000000) * 0.02);
+      const taxable = Math.max(0, annual - earnedDeduction - 1500000);
+      const brackets = [[14000000,0.06,0],[50000000,0.15,1260000],[88000000,0.24,5760000],[150000000,0.35,15440000],[300000000,0.38,19940000],[500000000,0.40,25940000],[1000000000,0.42,35940000],[Infinity,0.45,65940000]];
+      let tax = 0;
+      for (const [limit, rate, prog] of brackets) {
+        if (taxable <= limit) { tax = taxable * rate - prog; break; }
+      }
+      tax = Math.max(0, tax);
+      tax -= Math.min(tax * 0.55, 740000); // 근로소득세액공제 대략
+      return Math.max(0, tax) / 12;
+    }
+    function calcStaffPayroll(st) {
+      const { weeklyHours, monthlyHours, nightHours, dailyOtHours, weekendHours, sundayHours } = calcStaffWeeklyStats(st);
+      const opt = state.payrollOptions;
+      const wage = st.type === 'owner' ? 0 : (Number(st.wage) || state.payrollOptions.minWage);
+
+      const baseMonthly = monthlyHours * wage;
+      let weeklyHolidayPay = 0;
+      const weeklyHolidayEligible = st.type === 'employee'
+        ? opt.weeklyHoliday
+        : st.type === 'freelance' ? opt.freelanceWeeklyHoliday : false;
+      if (weeklyHolidayEligible && st.perfectAttendance && weeklyHours >= LEGAL_RATES.WEEKLY_HOLIDAY_THRESHOLD) {
+        const cappedWeekly = Math.min(weeklyHours, LEGAL_RATES.WEEKLY_REGULAR_LIMIT);
+        const whHoursPerWeek = (cappedWeekly / 40) * 8;
+        weeklyHolidayPay = whHoursPerWeek * wage * LEGAL_RATES.WEEKS_PER_MONTH;
+      }
+
+      let overtimeNightPay = 0;
+      const premiumEligible = st.type === 'employee' || (st.type === 'freelance' && opt.freelancePremium);
+      if (premiumEligible && effectiveOver5()) {
+        const weeklyOt = opt.overtimePremium ? Math.max(0, weeklyHours - LEGAL_RATES.WEEKLY_REGULAR_LIMIT) : 0;
+        const dailyOt = opt.dailyOvertime ? dailyOtHours : 0;
+        const otHours = Math.max(weeklyOt, dailyOt);
+        const nightH = opt.nightPremium ? nightHours : 0;
+        const holidayH = opt.holidayMode === 'weekend' ? weekendHours : opt.holidayMode === 'sunday' ? sundayHours : 0;
+        overtimeNightPay = (otHours + nightH + holidayH) * wage * LEGAL_RATES.OVERTIME_MULTIPLIER * LEGAL_RATES.WEEKS_PER_MONTH;
+      }
+
+      const grossMonthly = baseMonthly + weeklyHolidayPay + overtimeNightPay;
+      let deduction = 0;
+      let employerBurden = 0;
+      let dedBreakdown = {};
+
+      if (st.type === 'freelance') {
+        const inc = grossMonthly * LEGAL_RATES.FREELANCE_INCOME_TAX;
+        const loc = grossMonthly * LEGAL_RATES.FREELANCE_LOCAL_TAX;
+        deduction = inc + loc;
+        dedBreakdown = { '소득세(3%)': inc, '지방소득세(0.3%)': loc };
+      } else if (st.type === 'employee') {
+        const er = LEGAL_RATES.EMPLOYEE_RATES;
+        const empR = LEGAL_RATES.EMPLOYER_RATES;
+        const ltc = LEGAL_RATES.LONG_TERM_CARE_RATE_OF_HEALTH;
+        const pct = r => (r * 100).toFixed(4).replace(/\.?0+$/, '') + '%';
+        if (opt.insuranceMode === 'always' || (opt.insuranceMode !== 'employmentOnly' && monthlyHours >= LEGAL_RATES.MONTHLY_INSURANCE_THRESHOLD)) {
+          // 국민연금은 기준소득월액 상·하한을 적용 (2026.7~2027.6: 41만~659만 원)
+          const pensionBase = Math.min(Math.max(grossMonthly, LEGAL_RATES.PENSION_BASE_MIN), LEGAL_RATES.PENSION_BASE_MAX);
+          const p = pensionBase * er.pension;
+          const h = grossMonthly * er.health;
+          const l = h * ltc; // 장기요양보험료 = 각자 건강보험료 × 13.14%
+          const e = grossMonthly * er.employment;
+          deduction = p + h + l + e;
+          dedBreakdown = {
+            [`국민연금(${pct(er.pension)})`]: p,
+            [`건강보험(${pct(er.health)})`]: h,
+            [`장기요양(건강보험료의 ${(ltc * 100).toFixed(2).replace(/\.?0+$/, '')}%)`]: l,
+            [`고용보험(${pct(er.employment)})`]: e
+          };
+          // 사업주 부담: 국민연금·건강보험·장기요양·고용보험 + 산재·출퇴근재해·임금채권보장 부담금
+          employerBurden = pensionBase * empR.pension + grossMonthly * empR.health + (grossMonthly * empR.health) * ltc
+            + grossMonthly * empR.employment + grossMonthly * (empR.industrial + empR.commuting + empR.wageClaim);
+        } else {
+          // 월 60h 미만: 고용·산재 참고(간이)
+          const e = grossMonthly * er.employment;
+          deduction = e;
+          dedBreakdown = { [`고용보험(${pct(er.employment)})`]: e };
+          employerBurden = grossMonthly * (empR.employment + empR.industrial + empR.commuting + empR.wageClaim);
+        }
+        if (opt.incomeTaxMode !== 'none' && grossMonthly > 0) {
+          const incomeTax = opt.incomeTaxMode === 'rate'
+            ? grossMonthly * (Number(opt.incomeTaxRate) || 0) / 100
+            : estimateIncomeTax(grossMonthly, deduction);
+          if (incomeTax > 0) {
+            dedBreakdown['근로소득세' + (opt.incomeTaxMode === 'estimate' ? '(간이 추정)' : '')] = incomeTax;
+            dedBreakdown['지방소득세(소득세의 10%)'] = incomeTax * 0.1;
+            deduction += incomeTax * 1.1;
+          }
+        }
+      }
+
+      const netMonthly = Math.max(0, grossMonthly - deduction);
+      return {
+        weeklyHours, monthlyHours, nightHours, wage, baseMonthly, weeklyHolidayPay, overtimeNightPay,
+        grossMonthly, deduction, netMonthly, employerBurden, dedBreakdown
+      };
+    }
+
+    function renderPayrollTab() {
+      document.getElementById('optMinWage').value = state.payrollOptions.minWage;
+      document.getElementById('optOver5').checked = state.payrollOptions.over5;
+      document.getElementById('optWeeklyHoliday').checked = state.payrollOptions.weeklyHoliday;
+      document.getElementById('optAutoBreak').checked = state.payrollOptions.autoBreak;
+      const po = state.payrollOptions;
+      document.getElementById('optOver5Mode').value = po.over5Mode;
+      document.getElementById('optOver5').disabled = po.over5Mode === 'auto';
+      document.getElementById('optOver5').closest('label').style.opacity = po.over5Mode === 'auto' ? '.55' : '1';
+      document.getElementById('optFreelanceWeeklyHoliday').checked = po.freelanceWeeklyHoliday;
+      document.getElementById('optFreelancePremium').checked = po.freelancePremium;
+      document.getElementById('optOvertimePremium').checked = po.overtimePremium;
+      document.getElementById('optDailyOvertime').checked = po.dailyOvertime;
+      document.getElementById('optNightPremium').checked = po.nightPremium;
+      document.getElementById('optHolidayMode').value = po.holidayMode;
+      document.getElementById('optIncomeTaxMode').value = po.incomeTaxMode;
+      document.getElementById('optIncomeTaxRate').value = po.incomeTaxRate;
+      document.getElementById('optInsuranceMode').value = po.insuranceMode;
+      document.getElementById('over5AutoInfo').textContent =
+        `시간표 기준 일평균 근무 ${avgDailyWorkers().toFixed(1)}명 · 현재 적용: 상시 5인 ${effectiveOver5() ? '이상' : '미만'}`;
+
+      const tbody = document.getElementById('payrollTableBody');
+      const tfoot = document.getElementById('payrollTableFoot');
+      const empCostEl = document.getElementById('employerCostSummary');
+
+      if (state.staff.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="11" class="px-4 py-8 text-center text-gray-400">등록된 직원이 없습니다. [2. 알바 시간표] 탭에서 직원을 등록하세요.</td></tr>';
+        tfoot.innerHTML = '';
+        empCostEl.innerHTML = '';
+        return;
+      }
+
+      let sumGross = 0, sumDed = 0, sumNet = 0, sumEmployer = 0;
+
+      tbody.innerHTML = state.staff.map(st => {
+        const p = calcStaffPayroll(st);
+        sumGross += p.grossMonthly;
+        sumDed += p.deduction;
+        sumNet += p.netMonthly;
+        sumEmployer += p.employerBurden;
+        const typeLabel = st.type === 'owner' ? '사장' : st.type === 'freelance' ? '3.3%' : '근로소득';
+        return `<tr class="hover:bg-gray-50">
+          <td class="px-3 py-2.5 font-semibold text-gray-900 whitespace-nowrap">${esc(st.name)}${st.type !== 'owner' && p.wage < state.payrollOptions.minWage ? ' <span class="text-[11px] font-bold text-red-600">최저임금 미만</span>' : ''}</td>
+          <td class="px-3 py-2.5 text-gray-600 whitespace-nowrap">${typeLabel}</td>
+          <td class="px-3 py-2.5 text-right num">${fmtNum(p.weeklyHours)}</td>
+          <td class="px-3 py-2.5 text-right num">${fmtNum(p.monthlyHours)}</td>
+          <td class="px-3 py-2.5 text-right num">${fmtWon(p.baseMonthly)}</td>
+          <td class="px-3 py-2.5 text-right num text-amber-700">${fmtWon(p.weeklyHolidayPay)}</td>
+          <td class="px-3 py-2.5 text-right num">${fmtWon(p.overtimeNightPay)}</td>
+          <td class="px-3 py-2.5 text-right num text-red-600">-${fmtWon(p.deduction)}</td>
+          <td class="px-3 py-2.5 text-right num font-bold text-gray-900">${fmtWon(p.netMonthly)}</td>
+          <td class="px-3 py-2.5 text-center">
+            ${st.type === 'owner' ? '-' : `<input type="checkbox" data-perfect-id="${st.id}" ${st.perfectAttendance ? 'checked' : ''} class="w-4 h-4 accent-blue-600" title="주 개근 여부" />`}
+          </td>
+          <td class="px-3 py-2.5 text-center">
+            <button data-payslip-id="${st.id}" class="px-2.5 py-1 text-xs rounded border border-gray-300 bg-white hover:bg-gray-100 whitespace-nowrap">보기/인쇄</button>
+          </td>
+        </tr>`;
+      }).join('');
+
+      tfoot.innerHTML = `<tr>
+        <td colspan="4" class="px-3 py-2.5">월 예상 합계</td>
+        <td colspan="3" class="px-3 py-2.5 text-right num">세전 ${fmtWon(sumGross)}</td>
+        <td class="px-3 py-2.5 text-right num text-red-600">-${fmtWon(sumDed)}</td>
+        <td class="px-3 py-2.5 text-right num">${fmtWon(sumNet)}</td>
+        <td colspan="2"></td>
+      </tr>`;
+
+      empCostEl.innerHTML = `
+        <div class="font-semibold text-gray-900">사업주 부담분 참고 (4대보험 등 대략)</div>
+        <div>예상 사업주 추가 부담액: <strong class="num text-blue-700">${fmtWon(sumEmployer)}</strong> · 총 인건비(세전급여+사업주부담): <strong class="num">${fmtWon(sumGross + sumEmployer)}</strong></div>
+        <div class="text-[11px] text-gray-500">산재보험·출퇴근재해·임금채권보장 부담금 포함 참고값입니다. 업종·두루누리 지원·개인별 보수월액 등에 따라 실제 금액과 차이가 날 수 있습니다.</div>
+      `;
+    }
+
+    function openPayslip(staffId) {
+      const st = state.staff.find(s => s.id === staffId);
+      if (!st) return;
+      const p = calcStaffPayroll(st);
+      const breakdownRows = Object.entries(p.dedBreakdown).map(([k, v]) => `
+        <div class="flex justify-between text-sm"><span>${k}</span><span class="num text-red-600">-${fmtWon(v)}</span></div>
+      `).join('');
+
+      document.getElementById('payslipPrintArea').innerHTML = `
+        <div class="border-b border-gray-300 pb-3">
+          <h3 class="text-lg font-bold text-gray-900">간이 급여명세서 (예상)</h3>
+          <p class="text-xs text-gray-500 mt-0.5">발급일: ${todayStr()} · 참고용 시뮬레이션</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-sm bg-gray-50 p-3 rounded-lg">
+          <div><span class="text-gray-500">성명:</span> <strong>${esc(st.name)}</strong></div>
+          <div><span class="text-gray-500">시급:</span> <strong class="num">${fmtWon(p.wage)}</strong></div>
+          <div><span class="text-gray-500">주 근무시간:</span> <strong class="num">${fmtNum(p.weeklyHours)}시간</strong></div>
+          <div><span class="text-gray-500">월 환산시간:</span> <strong class="num">${fmtNum(p.monthlyHours)}시간</strong></div>
+          <div><span class="text-gray-500">야간(22~06시):</span> <strong class="num">${fmtNum(p.nightHours)}시간</strong></div>
+          <div><span class="text-gray-500">주 소정근로:</span> <strong class="num">${fmtNum(p.weeklyHours)}시간${p.weeklyHours >= 15 ? ' (주휴 대상)' : ' (주휴 미대상)'}</strong></div>
+        </div>
+        <div class="space-y-1.5 border-b border-gray-200 pb-3">
+          <div class="text-xs font-bold text-gray-500">지급 내역</div>
+          <div class="flex justify-between text-sm"><span>기본급(월 환산)</span><span class="num">${fmtWon(p.baseMonthly)}</span></div>
+          <div class="flex justify-between text-sm"><span>주휴수당</span><span class="num">${fmtWon(p.weeklyHolidayPay)}</span></div>
+          <div class="flex justify-between text-sm"><span>연장·야간 가산수당</span><span class="num">${fmtWon(p.overtimeNightPay)}</span></div>
+          <div class="flex justify-between text-sm font-bold pt-1"><span>지급 총액</span><span class="num">${fmtWon(p.grossMonthly)}</span></div>
+        </div>
+        <div class="space-y-1.5 border-b border-gray-200 pb-3">
+          <div class="text-xs font-bold text-gray-500">공제 내역</div>
+          ${breakdownRows || '<div class="text-xs text-gray-400">공제 내역 없음</div>'}
+          <div class="flex justify-between text-sm font-bold pt-1"><span>공제 총액</span><span class="num text-red-600">-${fmtWon(p.deduction)}</span></div>
+        </div>
+        <div class="flex justify-between items-center text-base font-bold bg-gray-900 text-white p-3 rounded-lg">
+          <span>실수령액 (예상)</span><span class="num">${fmtWon(p.netMonthly)}</span>
+        </div>
+        <p class="text-[11px] text-gray-500">참고용 시뮬레이션이며 실제 신고·판정은 노무사·세무사 또는 공식 기관 기준을 확인하세요.</p>
+      `;
+      document.getElementById('payslipModal').classList.remove('hidden');
+    }
+
+    // ==================== TAB 4: 세금·보험 체크리스트 ====================
+    function getComplianceItems() {
+      const { staffMode, taxType, salesRange } = state.compliance;
+      const items = [];
+
+      // 부가가치세
+      if (taxType === 'simple') {
+        items.push({
+          id: 'vat_simple',
+          title: '부가가치세 신고 (간이과세자)',
+          period: '매년 1월 1일 ~ 1월 25일 (연 1회)',
+          desc: salesRange === 'under48'
+            ? '연 매출 4,800만 원 미만은 납부 면제 대상일 수 있으나, 신고는 기한 내 진행해야 합니다.'
+            : '세금계산서 발급 의무 여부와 매입세액 공제 기준을 확인해 신고합니다.'
+        });
+      } else {
+        items.push({
+          id: 'vat_general',
+          title: '부가가치세 확정신고 (일반과세자)',
+          period: '매년 1월 25일 / 7월 25일 (연 2회)',
+          desc: '카드·현금영수증 매출 집계 및 매입 세금계산서/카드 내역 누락 여부를 점검합니다.'
+        });
+      }
+
+      // 종합소득세
+      items.push({
+        id: 'income_tax',
+        title: '종합소득세 신고·납부',
+        period: '매년 5월 1일 ~ 5월 31일',
+        desc: '전년도 사업소득을 합산 신고합니다. 인건비·임차료·재료비 증빙을 미리 정리하세요.'
+      });
+
+      // 위생/보건증 (카페 공통)
+      items.push({
+        id: 'health_cert',
+        title: '보건증(건강진단결과서) 갱신',
+        period: '발급일로부터 1년마다',
+        desc: '사장 본인 및 식품 취급 직원 전원의 유효기간을 관리하세요.'
+      });
+      items.push({
+        id: 'hygiene_edu',
+        title: '식품위생교육(보수교육) 이수',
+        period: '매년 1회 (온라인/집합)',
+        desc: '카페(휴게음식점/일반음식점) 영업자 대상 정기 위생교육을 기한 내 이수합니다.'
+      });
+
+      // 직원 고용 시
+      if (staffMode === 'hired') {
+        items.push({
+          id: 'withholding',
+          title: '원천세 신고 및 간이지급명세서 제출',
+          period: '매월 10일 (반기납 승인 시 1월·7월)',
+          desc: '근로소득/3.3% 사업소득 지급 시 원천징수 후 기한 내 신고·납부합니다.'
+        });
+        items.push({
+          id: 'four_ins',
+          title: '4대보험·고용/산재보험 가입 기준 확인',
+          period: '입사 시 / 월 60시간 기준 수시 점검',
+          desc: '단시간 근로자는 월 소정근로 60시간 이상 여부에 따라 가입 의무가 달라집니다.'
+        });
+        items.push({
+          id: 'contract',
+          title: '근로계약서 작성·교부·보관',
+          period: '근무 시작 전 필수',
+          desc: '임금, 소정근로시간, 휴게·휴일을 명시해 서면으로 작성·교부하고 3년간 보관합니다.'
+        });
+      }
+
+      return items;
+    }
+
+    function renderComplianceTab() {
+      document.getElementById('compStaffMode').value = state.compliance.staffMode;
+      document.getElementById('compTaxType').value = state.compliance.taxType;
+      document.getElementById('compSalesRange').value = state.compliance.salesRange;
+
+      const items = getComplianceItems();
+      const box = document.getElementById('complianceList');
+      box.innerHTML = items.map(item => {
+        const checked = !!state.compliance.checks[item.id];
+        const memo = state.compliance.memos[item.id] || '';
+        return `<div class="bg-white rounded-xl border ${checked ? 'border-emerald-300 bg-emerald-50/40' : 'border-gray-200'} p-4 space-y-2.5">
+          <div class="flex items-start gap-3">
+            <input type="checkbox" data-comp-check="${item.id}" ${checked ? 'checked' : ''} class="mt-1 w-5 h-5 accent-emerald-600 cursor-pointer" />
+            <div class="flex-1 space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-sm font-bold ${checked ? 'line-through text-gray-500' : 'text-gray-900'}">${item.title}</span>
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-gray-100 text-gray-700">${item.period}</span>
+              </div>
+              <p class="text-xs text-gray-600">${item.desc}</p>
+            </div>
+          </div>
+          <div class="pl-8">
+            <input type="text" data-comp-memo="${item.id}" value="${esc(memo)}" placeholder="다음 일정 메모 (예: 1월 15일 세무사 자료 전달)" class="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs" />
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // ==================== TAB 5: 재고·발주 관리 ====================
+    function renderInventoryTab() {
+      const q = (document.getElementById('invSearch').value || '').trim().toLowerCase();
+      const filtered = state.inventory.filter(item =>
+        !q || item.name.toLowerCase().includes(q) || (item.vendor || '').toLowerCase().includes(q)
+      );
+
+      let lowCount = 0;
+      let totalOrderAmt = 0;
+      state.inventory.forEach(item => {
+        if (Number(item.stock) <= Number(item.safety)) lowCount++;
+        const weeklyNeed = Math.max(0, Math.ceil((Number(item.daily) || 0) * 7 + (Number(item.safety) || 0) - (Number(item.stock) || 0)));
+        totalOrderAmt += weeklyNeed * (Number(item.price) || 0);
+      });
+      document.getElementById('invLowCount').textContent = `${lowCount}개`;
+      document.getElementById('invOrderTotal').textContent = fmtWon(totalOrderAmt);
+
+      const tbody = document.getElementById('invTableBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="11" class="px-4 py-8 text-center text-gray-400">품목이 없습니다. [카페 기본 품목 템플릿] 버튼을 눌러 시작하세요.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => {
+        const isLow = Number(item.stock) <= Number(item.safety);
+        const recOrder = Math.max(0, Math.ceil((Number(item.daily) || 0) * 7 + (Number(item.safety) || 0) - (Number(item.stock) || 0)));
+        const estAmt = recOrder * (Number(item.price) || 0);
+        return `<tr class="${isLow ? 'bg-red-50' : 'hover:bg-gray-50'}">
+          <td class="px-3 py-2 font-semibold ${isLow ? 'text-red-800' : 'text-gray-900'} whitespace-nowrap">${esc(item.name)}</td>
+          <td class="px-3 py-2 text-right"><input type="number" step="0.1" data-inv-edit="${item.id}|stock" value="${item.stock}" class="w-16 text-right rounded border ${isLow ? 'border-red-400 bg-white' : 'border-gray-300'} px-1.5 py-1 num" /></td>
+          <td class="px-3 py-2 text-right"><input type="number" step="0.1" data-inv-edit="${item.id}|safety" value="${item.safety}" class="w-16 text-right rounded border border-gray-300 px-1.5 py-1 num" /></td>
+          <td class="px-3 py-2 text-center text-gray-600">${esc(item.unit || '-')}</td>
+          <td class="px-3 py-2 text-right num">${fmtWon(item.price)}</td>
+          <td class="px-3 py-2 text-right num">${fmtNum(item.daily)}</td>
+          <td class="px-3 py-2 text-right num font-bold ${recOrder > 0 ? 'text-blue-700' : 'text-gray-400'}">${recOrder}</td>
+          <td class="px-3 py-2 text-right num font-semibold">${fmtWon(estAmt)}</td>
+          <td class="px-3 py-2 text-gray-600 whitespace-nowrap">${esc(item.vendor || '-')}</td>
+          <td class="px-3 py-2"><input type="text" data-inv-edit="${item.id}|memo" value="${esc(item.memo || '')}" class="w-28 rounded border border-gray-300 px-1.5 py-1 text-xs" /></td>
+          <td class="px-3 py-2 text-center">
+            <button data-inv-del="${item.id}" class="text-xs text-red-600 hover:underline">삭제</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    // CSV 다운로드(UTF-8 BOM)
+    function downloadCsv(filename, rows) {
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function renderAll() {
+      renderSalesTab();
+      renderScheduleTab();
+      renderPayrollTab();
+      renderComplianceTab();
+      renderInventoryTab();
+    }
+
+    // ==================== 이벤트 바인딩 ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      // 탭 전환
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+          document.getElementById(`tab-${target}`).classList.remove('hidden');
+          if (target === 'schedule') renderScheduleTab();
+          if (target === 'payroll') renderPayrollTab();
+        });
+      });
+
+      // 샘플 데이터 불러오기
+      document.getElementById('btnLoadSample').addEventListener('click', () => {
+        if (state.salesRows.length || state.staff.length || state.inventory.length) {
+          openConfirm('샘플 데이터 불러오기', '기존 매출·직원·재고 데이터가 샘플로 교체됩니다.\n계속하시겠습니까?', loadSampleData);
+        } else loadSampleData();
+      });
+
+      // 설정 모달
+      document.getElementById('btnOpenSettings').addEventListener('click', () => document.getElementById('settingsModal').classList.remove('hidden'));
+      document.getElementById('btnCloseSettings').addEventListener('click', () => document.getElementById('settingsModal').classList.add('hidden'));
+      document.getElementById('btnConfirmCancel').addEventListener('click', () => document.getElementById('confirmModal').classList.add('hidden'));
+      document.getElementById('btnConfirmOk').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        if (confirmCallback) confirmCallback();
+      });
+
+      // JSON 백업 내보내기/불러오기/초기화
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `store_ops_backup_${todayStr()}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('JSON 백업 파일을 저장했습니다.');
+      });
+      document.getElementById('jsonImportInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const imported = JSON.parse(reader.result);
+            state = sanitizeState(imported);
+            saveState();
+            renderAll();
+            document.getElementById('settingsModal').classList.add('hidden');
+            showToast('백업 데이터를 복원했습니다.');
+          } catch (err) {
+            showToast('올바른 JSON 백업 파일이 아닙니다.');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+      document.getElementById('btnOpenResetConfirm').addEventListener('click', () => {
+        openConfirm('전체 데이터 초기화', '저장된 모든 매출·시간표·급여·체크리스트·재고 데이터가 삭제됩니다.\n계속하시겠습니까?', () => {
+          state = getDefaultState();
+          saveState();
+          renderAll();
+          document.getElementById('settingsModal').classList.add('hidden');
+          showToast('전체 데이터를 초기화했습니다.');
+        });
+      });
+
+      // ---- TAB 1 이벤트 ----
+      document.getElementById('salesCsvInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        readTableFile(file).then(text => {
+          const parsed = parseCsvText(text);
+          if (!parsed) return showToast('유효한 CSV 내용이 아닙니다.');
+          showSalesMappingUI(parsed);
+        });
+        e.target.value = '';
+      });
+      document.getElementById('btnParseSalesText').addEventListener('click', () => {
+        const parsed = parseCsvText(document.getElementById('salesPasteInput').value);
+        if (!parsed) return showToast('붙여넣은 표를 인식하지 못했습니다.');
+        showSalesMappingUI(parsed);
+      });
+      document.getElementById('btnApplySalesMapping').addEventListener('click', () => {
+        if (!pendingCsvParsed) return;
+        const map = {
+          date: parseInt(document.getElementById('mapDate').value, 10),
+          hour: parseInt(document.getElementById('mapHour').value, 10),
+          amount: parseInt(document.getElementById('mapAmount').value, 10),
+          count: parseInt(document.getElementById('mapCount').value, 10),
+          channel: parseInt(document.getElementById('mapChannel').value, 10)
+        };
+        const defCh = document.getElementById('salesDefaultChannel').value || 'store';
+        const built = buildSalesRows(pendingCsvParsed, map, defCh);
+        const invalid = built.invalid;
+        // 처음 보는 플랫폼 이름은 자동 추가해 구분을 보존
+        const newRows = built.rows.map(r => ({
+          date: r.date, hour: r.hour, amount: r.amount, count: r.count,
+          channelId: r.channelId || resolveChannelId(r.channelName, true) || defCh
+        }));
+        if (!newRows.length) return showToast('인식된 매출 행이 없습니다. 컬럼 매핑을 확인하세요.');
+        const mode = document.getElementById('salesApplyMode').value;
+        const apply = () => {
+          if (mode === 'replace' || !state.salesRows.length) {
+            state.salesRows = newRows;
+          } else {
+            const merged = new Map(state.salesRows.map(r => [`${r.date}|${r.hour}|${r.channelId || 'store'}`, r]));
+            newRows.forEach(r => merged.set(`${r.date}|${r.hour}|${r.channelId || 'store'}`, r));
+            state.salesRows = [...merged.values()].sort((a, b) => a.date.localeCompare(b.date) || a.hour - b.hour || String(a.channelId).localeCompare(String(b.channelId)));
+          }
+          saveState();
+          pendingCsvParsed = null;
+          document.getElementById('salesMappingBox').classList.add('hidden');
+          document.getElementById('salesPasteInput').value = '';
+          renderSalesTab();
+          renderScheduleTab();
+          showToast(`${newRows.length}건 매출을 ${mode === 'replace' ? '교체' : '합쳐서'} 반영했습니다.${invalid ? ` (제외 ${invalid}행)` : ''}`);
+        };
+        if (mode === 'replace' && state.salesRows.length) {
+          openConfirm('매출 전체 교체', `기존 매출 ${state.salesRows.length}건이 새 데이터 ${newRows.length}건으로 교체됩니다.\n계속하시겠습니까?`, apply);
+        } else apply();
+      });
+      document.getElementById('btnCancelSalesMapping').addEventListener('click', () => {
+        document.getElementById('salesMappingBox').classList.add('hidden');
+        pendingCsvParsed = null;
+      });
+      document.getElementById('btnAddManualSales').addEventListener('click', () => {
+        const date = document.getElementById('manualSalesDate').value;
+        const hour = Number(document.getElementById('manualSalesHour').value);
+        const channelId = document.getElementById('manualSalesChannel').value || 'store';
+        const amount = Number(document.getElementById('manualSalesAmount').value);
+        const countRaw = document.getElementById('manualSalesCount').value;
+        if (!date) return showToast('날짜를 선택해주세요.');
+        if (!amount && amount !== 0) return showToast('금액을 입력해주세요.');
+        if (document.getElementById('manualSalesAmount').value === '') return showToast('금액을 입력해주세요.');
+        const row = { date, hour, amount, count: countRaw === '' ? 1 : Number(countRaw) || 0, channelId };
+        const idx = state.salesRows.findIndex(r => r.date === date && Number(r.hour) === hour && (r.channelId || 'store') === channelId);
+        if (idx >= 0) state.salesRows[idx] = row; else state.salesRows.push(row);
+        state.salesRows.sort((a, b) => a.date.localeCompare(b.date) || a.hour - b.hour);
+        saveState();
+        renderSalesTab();
+        renderScheduleTab();
+        showToast(`${channelName(channelId)} ${date} ${String(hour).padStart(2, '0')}시 ${fmtWon(amount)}을(를) ${idx >= 0 ? '수정' : '추가'}했습니다.`);
+      });
+      document.getElementById('btnAddChannel').addEventListener('click', () => {
+        const input = document.getElementById('newChannelName');
+        const name = input.value.trim();
+        if (!name) return showToast('플랫폼 이름을 입력해주세요.');
+        if (state.salesChannels.some(c => c.name.replace(/\s+/g, '').toLowerCase() === name.replace(/\s+/g, '').toLowerCase())) return showToast('이미 있는 플랫폼입니다.');
+        state.salesChannels.push({ id: 'channel_' + Date.now().toString(36), name, kind: 'delivery' });
+        input.value = '';
+        saveState();
+        renderSalesTab();
+        showToast(`${name} 플랫폼을 추가했습니다.`);
+      });
+      document.getElementById('newChannelName').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') document.getElementById('btnAddChannel').click();
+      });
+      document.getElementById('channelManagerList').addEventListener('change', (e) => {
+        const id = e.target.dataset.channelRename;
+        if (!id) return;
+        const ch = state.salesChannels.find(c => c.id === id);
+        const name = e.target.value.trim();
+        if (!ch) return;
+        if (!name) { e.target.value = ch.name; return showToast('이름은 비워둘 수 없습니다.'); }
+        if (state.salesChannels.some(c => c.id !== id && c.name.replace(/\s+/g, '').toLowerCase() === name.replace(/\s+/g, '').toLowerCase())) {
+          e.target.value = ch.name;
+          return showToast('이미 있는 플랫폼 이름입니다.');
+        }
+        ch.name = name;
+        saveState();
+        renderSalesTab();
+        showToast(`플랫폼 이름을 ${name}(으)로 바꿨습니다.`);
+      });
+      document.getElementById('channelManagerList').addEventListener('click', (e) => {
+        const del = e.target.closest('[data-channel-del]');
+        if (!del) return;
+        const id = del.dataset.channelDel;
+        const ch = state.salesChannels.find(c => c.id === id);
+        if (!ch || ch.kind === 'store') return;
+        const rowsN = state.salesRows.filter(r => (r.channelId || 'store') === id).length;
+        openConfirm('플랫폼 삭제', rowsN
+          ? `${ch.name} 플랫폼을 삭제하면 기존 매출 ${rowsN}건은 홀·포장으로 옮겨집니다.\n계속하시겠습니까?`
+          : `${ch.name} 플랫폼을 삭제할까요?`, () => {
+          state.salesRows.forEach(r => { if ((r.channelId || 'store') === id) r.channelId = 'store'; });
+          state.salesChannels = state.salesChannels.filter(c => c.id !== id);
+          saveState();
+          renderSalesTab();
+          renderScheduleTab();
+          showToast(`${ch.name} 플랫폼을 삭제했습니다.`);
+        });
+      });
+      document.getElementById('optSalesPerStaff').addEventListener('change', (e) => {
+        const v = Math.max(1000, Number(e.target.value) || 100000);
+        state.staffing.salesPerStaffHour = v;
+        e.target.value = v;
+        saveState();
+        renderScheduleTab();
+        renderSalesTab();
+        showToast(`인당 시간매출 기준을 ${fmtWon(v)}으로 저장했습니다.`);
+      });
+      document.getElementById('btnClearSales').addEventListener('click', () => {
+        openConfirm('매출 데이터 초기화', '업로드된 매출 데이터를 모두 삭제할까요?', () => {
+          state.salesRows = [];
+          saveState();
+          renderSalesTab();
+          renderScheduleTab();
+        });
+      });
+
+      // ---- TAB 2 이벤트 ----
+      document.getElementById('btnSaveHours').addEventListener('click', () => {
+        state.hours = {
+          weekdayStart: document.getElementById('openWeekdayStart').value,
+          weekdayEnd: document.getElementById('openWeekdayEnd').value,
+          weekendStart: document.getElementById('openWeekendStart').value,
+          weekendEnd: document.getElementById('openWeekendEnd').value
+        };
+        saveState();
+        renderScheduleTab();
+        showToast('영업시간을 저장했습니다.');
+      });
+      document.getElementById('btnAddStaff').addEventListener('click', () => {
+        if (state.staff.length >= 10) return showToast('직원은 최대 10명까지 등록 가능합니다.');
+        const name = document.getElementById('newStaffName').value.trim();
+        if (!name) return showToast('직원 이름을 입력해주세요.');
+        const type = document.getElementById('newStaffType').value;
+        const wage = type === 'owner' ? 0 : (Number(document.getElementById('newStaffWage').value) || state.payrollOptions.minWage);
+        const breakMin = Number(document.getElementById('newStaffBreak').value) || 0;
+        state.staff.push({
+          id: 'st_' + Date.now(),
+          name, wage, type, breakMin,
+          perfectAttendance: true,
+          schedule: { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] }
+        });
+        document.getElementById('newStaffName').value = '';
+        saveState();
+        renderScheduleTab();
+        renderPayrollTab();
+        showToast(`${name} 직원을 추가했습니다.`);
+      });
+
+      document.getElementById('tab-schedule').addEventListener('click', (e) => {
+        const delStaff = e.target.closest('[data-del-staff]');
+        if (delStaff) {
+          const id = delStaff.dataset.delStaff;
+          const target = state.staff.find(s => s.id === id);
+          openConfirm('직원 삭제', `${target ? target.name : '직원'}의 시간표와 급여 계산이 함께 삭제됩니다.\n계속하시겠습니까?`, () => {
+            state.staff = state.staff.filter(s => s.id !== id);
+            saveState();
+            renderScheduleTab();
+            renderPayrollTab();
+          });
+          return;
+        }
+        const dayBtn = e.target.closest('[data-day-idx]');
+        if (dayBtn) {
+          state.selectedDayIdx = Number(dayBtn.dataset.dayIdx);
+          saveState();
+          renderScheduleTab();
+          return;
+        }
+        const dk = DAY_KEYS[state.selectedDayIdx];
+        const adj = e.target.closest('[data-shift-adj]');
+        if (adj) {
+          const [id, sIdxStr, field, deltaStr] = adj.dataset.shiftAdj.split('|');
+          const st = state.staff.find(s => s.id === id);
+          const sh = st?.schedule?.[dk]?.[Number(sIdxStr)];
+          if (!sh) return;
+          const delta = Number(deltaStr);
+          const sCur = timeToMin(sh.s);
+          let eCur = timeToMin(sh.e);
+          if (eCur < sCur) eCur += 24 * 60; // 기존 저장분(종료<시작)은 익일로 정규화
+          if (field === 's') {
+            // 시작 시각: 00:00~23:30. 같은 날 종료가 앞서면 종료도 같이 밀어 최소 30분 유지
+            let ns = Math.max(0, Math.min(24 * 60 - 30, sCur + delta));
+            if (eCur <= 24 * 60 && ns >= eCur) {
+              const ne = Math.min(24 * 60, ns + 30);
+              ns = Math.min(ns, ne - 30);
+              sh.e = minToTime(ne);
+            }
+            sh.s = minToTime(ns);
+          } else {
+            // 종료 시각: 00:00~30:00(익일 06:00). 24:00를 넘으면 '익일' 마감으로 저장
+            let ne = eCur + delta;
+            const minEnd = sCur + 30;
+            if (ne <= 24 * 60) ne = Math.max(minEnd, ne); // 같은 날 구간이 시작+30분보다 빨라지지 않게
+            ne = Math.max(0, Math.min(30 * 60, ne));
+            sh.e = ne > 24 * 60 ? minToShiftEnd(ne) : minToTime(ne);
+          }
+          saveState();
+          renderScheduleTab();
+          renderPayrollTab();
+          return;
+        }
+        const addSh = e.target.closest('[data-add-shift]');
+        if (addSh) {
+          const st = state.staff.find(s => s.id === addSh.dataset.addShift);
+          if (st && st.schedule[dk].length < 2) {
+            st.schedule[dk].push({ s: '17:00', e: '21:00' });
+            saveState();
+            renderScheduleTab();
+            renderPayrollTab();
+          }
+          return;
+        }
+        const remSh = e.target.closest('[data-remove-shift]');
+        if (remSh) {
+          const [id, sIdxStr] = remSh.dataset.removeShift.split('|');
+          const st = state.staff.find(s => s.id === id);
+          if (st) {
+            st.schedule[dk].splice(Number(sIdxStr), 1);
+            saveState();
+            renderScheduleTab();
+            renderPayrollTab();
+          }
+          return;
+        }
+        const togOff = e.target.closest('[data-toggle-off]');
+        if (togOff) {
+          const st = state.staff.find(s => s.id === togOff.dataset.toggleOff);
+          if (st) {
+            st.schedule[dk] = st.schedule[dk].length === 0 ? [{ s: '09:00', e: '14:00' }] : [];
+            saveState();
+            renderScheduleTab();
+            renderPayrollTab();
+          }
+        }
+      });
+
+      // ---- TAB 3 이벤트 ----
+      const bindPayOpt = (id, key, isCheck) => {
+        document.getElementById(id).addEventListener('change', (e) => {
+          state.payrollOptions[key] = isCheck ? e.target.checked : (Number(e.target.value) || LEGAL_RATES.MIN_WAGE);
+          saveState();
+          renderPayrollTab();
+          renderScheduleTab();
+        });
+      };
+      bindPayOpt('optMinWage', 'minWage', false);
+      bindPayOpt('optOver5', 'over5', true);
+      bindPayOpt('optWeeklyHoliday', 'weeklyHoliday', true);
+      bindPayOpt('optAutoBreak', 'autoBreak', true);
+      bindPayOpt('optFreelanceWeeklyHoliday', 'freelanceWeeklyHoliday', true);
+      bindPayOpt('optFreelancePremium', 'freelancePremium', true);
+      bindPayOpt('optOvertimePremium', 'overtimePremium', true);
+      bindPayOpt('optDailyOvertime', 'dailyOvertime', true);
+      bindPayOpt('optNightPremium', 'nightPremium', true);
+      const bindPaySelect = (id, key) => {
+        document.getElementById(id).addEventListener('change', (e) => {
+          state.payrollOptions[key] = e.target.value;
+          saveState();
+          renderPayrollTab();
+          renderScheduleTab();
+        });
+      };
+      bindPaySelect('optOver5Mode', 'over5Mode');
+      bindPaySelect('optHolidayMode', 'holidayMode');
+      bindPaySelect('optIncomeTaxMode', 'incomeTaxMode');
+      bindPaySelect('optInsuranceMode', 'insuranceMode');
+      document.getElementById('optIncomeTaxRate').addEventListener('change', (e) => {
+        state.payrollOptions.incomeTaxRate = Math.max(0, Math.min(50, Number(e.target.value) || 0));
+        saveState();
+        renderPayrollTab();
+      });
+
+      document.getElementById('tab-payroll').addEventListener('change', (e) => {
+        const pf = e.target.dataset.perfectId;
+        if (pf) {
+          const st = state.staff.find(s => s.id === pf);
+          if (st) { st.perfectAttendance = e.target.checked; saveState(); renderPayrollTab(); }
+        }
+      });
+      document.getElementById('tab-payroll').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-payslip-id]');
+        if (btn) openPayslip(btn.dataset.payslipId);
+      });
+      document.getElementById('btnClosePayslip').addEventListener('click', () => document.getElementById('payslipModal').classList.add('hidden'));
+      document.getElementById('btnExportPayrollCsv').addEventListener('click', () => {
+        const rows = [['직원', '계약형태', '시급', '주근무(h)', '월환산(h)', '기본급(월)', '주휴수당(월)', '연장/야간', '공제액', '실수령액(월)']];
+        state.staff.forEach(st => {
+          const p = calcStaffPayroll(st);
+          rows.push([st.name, st.type, p.wage, p.weeklyHours.toFixed(1), p.monthlyHours.toFixed(1), Math.round(p.baseMonthly), Math.round(p.weeklyHolidayPay), Math.round(p.overtimeNightPay), Math.round(p.deduction), Math.round(p.netMonthly)]);
+        });
+        downloadCsv(`급여정산_${todayStr()}.csv`, rows);
+      });
+
+      // ---- TAB 4 이벤트 ----
+      ['compStaffMode', 'compTaxType', 'compSalesRange'].forEach(id => {
+        document.getElementById(id).addEventListener('change', (e) => {
+          const map = { compStaffMode: 'staffMode', compTaxType: 'taxType', compSalesRange: 'salesRange' };
+          state.compliance[map[id]] = e.target.value;
+          saveState();
+          renderComplianceTab();
+        });
+      });
+      document.getElementById('complianceList').addEventListener('change', (e) => {
+        if (e.target.dataset.compCheck) {
+          state.compliance.checks[e.target.dataset.compCheck] = e.target.checked;
+          saveState();
+          renderComplianceTab();
+        }
+      });
+      document.getElementById('complianceList').addEventListener('input', (e) => {
+        if (e.target.dataset.compMemo) {
+          state.compliance.memos[e.target.dataset.compMemo] = e.target.value;
+          saveState();
+        }
+      });
+
+      // ---- TAB 5 이벤트 ----
+      document.getElementById('btnLoadCafeTemplate').addEventListener('click', () => {
+        const applyTemplate = () => {
+        state.inventory = getCafeTemplateItems();
+        saveState();
+        renderInventoryTab();
+        showToast('카페 기본 품목 9종을 생성했습니다.');
+        };
+        if (state.inventory.length) openConfirm('카페 템플릿 적용', '기존 재고 품목이 템플릿 9종으로 교체됩니다.\n계속하시겠습니까?', applyTemplate);
+        else applyTemplate();
+      });
+      document.getElementById('invSearch').addEventListener('input', renderInventoryTab);
+      document.getElementById('btnAddInvItem').addEventListener('click', () => {
+        const name = document.getElementById('invName').value.trim();
+        if (!name) return showToast('품목명을 입력해주세요.');
+        state.inventory.push({
+          id: 'inv_' + Date.now(),
+          name,
+          stock: Number(document.getElementById('invStock').value) || 0,
+          safety: Number(document.getElementById('invSafety').value) || 0,
+          unit: document.getElementById('invUnit').value.trim() || '개',
+          price: Number(document.getElementById('invPrice').value) || 0,
+          daily: Number(document.getElementById('invDaily').value) || 0,
+          vendor: document.getElementById('invVendor').value.trim(),
+          memo: ''
+        });
+        ['invName', 'invStock', 'invSafety', 'invUnit', 'invPrice', 'invDaily', 'invVendor'].forEach(i => document.getElementById(i).value = '');
+        saveState();
+        renderInventoryTab();
+      });
+      document.getElementById('invTableBody').addEventListener('change', (e) => {
+        const ed = e.target.dataset.invEdit;
+        if (!ed) return;
+        const [id, field] = ed.split('|');
+        const item = state.inventory.find(i => i.id === id);
+        if (!item) return;
+        item[field] = field === 'memo' ? e.target.value : (Number(e.target.value) || 0);
+        saveState();
+        renderInventoryTab();
+      });
+      document.getElementById('invTableBody').addEventListener('click', (e) => {
+        const del = e.target.closest('[data-inv-del]');
+        if (del) {
+          const target = state.inventory.find(i => i.id === del.dataset.invDel);
+          openConfirm('품목 삭제', `${target ? target.name : '품목'}을(를) 삭제할까요?`, () => {
+            state.inventory = state.inventory.filter(i => i.id !== del.dataset.invDel);
+            saveState();
+            renderInventoryTab();
+          });
+        }
+      });
+      document.getElementById('btnExportInvCsv').addEventListener('click', () => {
+        const rows = [['품목명', '현재고', '안전재고', '단위', '단가', '일소진량', '거래처', '메모']];
+        state.inventory.forEach(i => rows.push([i.name, i.stock, i.safety, i.unit, i.price, i.daily, i.vendor, i.memo]));
+        downloadCsv(`재고발주시트_${todayStr()}.csv`, rows);
+      });
+      document.getElementById('btnParseInvText').addEventListener('click', () => {
+        const parsed = parseTableText(document.getElementById('invPasteInput').value);
+        if (!parsed) return showToast('붙여넣은 표를 인식하지 못했습니다.');
+        showInvPasteUI(parsed);
+      });
+      document.getElementById('invPasteInput').addEventListener('paste', () => {
+        setTimeout(() => {
+          const parsed = parseTableText(document.getElementById('invPasteInput').value);
+          if (parsed) showInvPasteUI(parsed);
+        }, 0);
+      });
+      document.getElementById('salesPasteInput').addEventListener('paste', () => {
+        setTimeout(() => {
+          const parsed = parseTableText(document.getElementById('salesPasteInput').value);
+          if (parsed) showSalesMappingUI(parsed);
+        }, 0);
+      });
+      document.getElementById('btnCancelInvPaste').addEventListener('click', () => {
+        document.getElementById('invPasteBox').classList.add('hidden');
+        pendingInvParsed = null;
+      });
+      document.getElementById('btnApplyInvPaste').addEventListener('click', () => {
+        if (!pendingInvParsed) return;
+        const { items, invalid } = buildInvItems(pendingInvParsed, detectInvMapping(pendingInvParsed));
+        if (!items.length) return showToast('인식된 품목이 없습니다.');
+        const mode = document.getElementById('invApplyMode').value;
+        const apply = () => {
+          if (mode === 'replace' || !state.inventory.length) {
+            state.inventory = items;
+          } else {
+            const byName = new Map(state.inventory.map(i => [i.name.trim().toLowerCase(), i]));
+            items.forEach(it => {
+              const key = it.name.trim().toLowerCase();
+              if (byName.has(key)) Object.assign(byName.get(key), it, { id: byName.get(key).id });
+              else { state.inventory.push(it); byName.set(key, it); }
+            });
+          }
+          saveState();
+          pendingInvParsed = null;
+          document.getElementById('invPasteBox').classList.add('hidden');
+          document.getElementById('invPasteInput').value = '';
+          renderInventoryTab();
+          showToast(`${items.length}개 품목을 ${mode === 'replace' ? '교체' : '합쳐서'} 반영했습니다.${invalid ? ` (제외 ${invalid}행)` : ''}`);
+        };
+        if (mode === 'replace' && state.inventory.length) {
+          openConfirm('재고 전체 교체', `기존 재고 ${state.inventory.length}개가 새 품목 ${items.length}개로 교체됩니다.\n계속하시겠습니까?`, apply);
+        } else apply();
+      });
+      document.getElementById('invCsvInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        readTableFile(file).then(text => {
+          const parsed = parseTableText(text);
+          if (!parsed) return showToast('유효한 CSV 파일이 아닙니다.');
+          showInvPasteUI(parsed);
+        });
+        e.target.value = '';
+      });
+
+      // ---- 수익화·분석·연계 ----
+      initAnalytics();
+      initAdSlot();
+      initAffiliateBar();
+      const affBar = document.getElementById('affiliateBar');
+      if (affBar) affBar.addEventListener('click', (e) => {
+        const a = e.target.closest('a[data-aff]');
+        if (!a) return;
+        trackEvent('affiliate_click', { link_url: a.href, link_label: a.dataset.aff || '' });
+      });
+      ['cafeGameChip', 'cafeGameLink'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', () => trackEvent('game_link_click', { link_url: el.href, placement: id }));
+      });
+
+      // 모달 바깥 클릭·ESC 닫기
+      ['settingsModal', 'payslipModal'].forEach(id => {
+        const m = document.getElementById(id);
+        if (m) m.addEventListener('click', (e) => { if (e.target === m) m.classList.add('hidden'); });
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        ['confirmModal', 'payslipModal', 'settingsModal'].some(id => {
+          const m = document.getElementById(id);
+          if (m && !m.classList.contains('hidden')) { m.classList.add('hidden'); return true; }
+          return false;
+        });
+      });
+
+      // 초기 렌더링
+      renderAll();
+    });
+  </script>
+</body>
+</html>

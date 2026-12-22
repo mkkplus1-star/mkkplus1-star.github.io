@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mkkplus1-star.github.io/store-manager/sitemap.xml
