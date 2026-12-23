@@ -6030,8 +6030,8 @@ async function rewardedAd(kind, cap=3) {
 }
 async function interstitialAd(kind) {
     const now = Date.now();
-    if (now - state.lastInterstitialAt < 180000) return;
-    if (!adAllowed('interstitial', 3)) return;
+    if (now - state.lastInterstitialAt < 420000) return;
+    if (!adAllowed('interstitial', 2)) return;
     try {
         const r = await window.AdBridge.showInterstitial(kind);
         if (r && r.ok) { state.adCounts.interstitial = (state.adCounts.interstitial || 0) + 1; state.lastInterstitialAt = now; }
