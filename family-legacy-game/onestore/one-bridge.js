@@ -6,10 +6,12 @@
 //   (다른 게임 지면 ID를 복사해 쓰지 말 것: 지면은 상품별로 발급·집계된다.)
 import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js";
 
-// TODO(발급 후 입력): 리워드 1개(6종 보상 공용) + 전면 1개(시대 전환·세대 교체 공용)
+// 지면 ID — ONEconsole > 앱 수익화 > 인앱 광고 에서 이 상품(PID 0001015299)용으로 발급된 상용 ID (2026-12-23 발급 확인).
+//   rewarded     : 리워드 비디오 광고 — 위기 회피·혼인 상대 다시 보기·오프라인 2배·후계자 리롤·시간 가속·즉시 재응시 6종 보상 공용
+//   interstitial : 전면광고 — 시대 전환·세대 교체 공용 (180초(3분) 쿨다운 · 하루 3회 상한)
 const PLACEMENTS = {
-  rewarded: "",
-  interstitial: ""
+  rewarded: "xVHV7-K7LT-9CSQ-MJFV",
+  interstitial: "x52UB-2Y7G-96CA-C9KP"
 };
 
 const sdk = createSDK();
