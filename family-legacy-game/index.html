@@ -2544,7 +2544,7 @@ const CELEBRITIES = [
       story: '한빛정밀화학을 세우려는 창업 가문이 서해 공장 부지와 설비 투자를 함께하자고 제안합니다. 훗날 큰 사고와 분쟁의 씨앗이 될 수도 있는 사업입니다.',
       choices: [ { text: '안전 설비에 돈을 아끼지 않는 조건으로 투자한다', eff: { wealth: -400, safety: 12, delayed: { years: 15, text: '한빛정밀화학 지분이 가문의 핵심 자산이 됐습니다.', eff: { wealth: 1100, fame: 40 } } } }, { text: '수익만 보고 무리하게 확장한다', eff: { wealth: 500, safety: -20, fame: -30 } } ] },
     { name: '빈센트 황', role: '글로벌 테크 투자자', icon: '🕶️', minYear: 2024, maxYear: 2045, deathYear: 2066, minRank: 5,
-      story: '은발에 검은 가죽 재킷을 입은 빈센트 황이 "당신 가문의 700년 데이터가 AI 모델의 완벽한 학습 자료입니다. 투자하시겠습니까?"라고 제안합니다.',
+      story: '은발에 검은 가죽 재킷을 입은 빈센트 황이 "당신 가문의 2000년 데이터가 AI 모델의 완벽한 학습 자료입니다. 투자하시겠습니까?"라고 제안합니다.',
       choices: [ { text: '가문 기록을 지키는 조건으로 투자받는다', eff: { wealth: 700, int: 4, fame: 60, rel: { name: '빈센트 황', val: 30 } } }, { text: '가문의 역사는 팔지 않는다', eff: { fame: 90, rel: { name: '빈센트 황', val: -10 } } } ] },
     { name: '장만복', role: '개경 객주의 후손 (가상)', icon: '🧮', minYear: 1465, maxYear: 1525, minRank: 0,
       story: '장덕수의 후손이라 자처하는 장만복이 찾아왔습니다. "조부님 장부에 당신 가문과의 거래가 적혀 있더군요. 그 인연을 이어갑시다."',
@@ -2670,7 +2670,7 @@ const CELEBRITIES = [
       story: '클로이 스위프턴이 월드투어와 음반 재녹음으로 음악 산업의 판도를 바꾸고 있습니다. 가문의 공연장 사업 협력을 제안합니다.',
       choices: [ { text: '공연·음원 사업에 협력한다', eff: { wealth: -400, delayed: { years: 5, text: '글로벌 공연 사업이 막대한 수익을 냈습니다.', eff: { wealth: 1300, fame: 80 } }, rel: { name: '클로이 스위프턴', val: 28 } } }, { text: '해외 연예 사업은 어렵다며 거절한다', eff: { safety: 8, rel: { name: '클로이 스위프턴', val: -10 } } } ] },
     { name: '그레타 린드', role: '기후 활동가 (가상)', icon: '🌍', minYear: 2020, maxYear: 2055, deathYear: 2071, minRank: 0,
-      story: '그레타 린드가 "당신들의 가문이 700년을 이어왔다면, 다음 700년도 지켜야 하지 않겠습니까"라며 기후 행동 동참을 촉구합니다.',
+      story: '그레타 린드가 "당신들의 가문이 2000년을 이어왔다면, 다음 2000년도 지켜야 하지 않겠습니까"라며 기후 행동 동참을 촉구합니다.',
       choices: [ { text: '탄소 감축 사업에 투자한다', eff: { wealth: -350, fame: 130, safety: 10, rel: { name: '그레타 린드', val: 32 } } }, { text: '경제 성장이 먼저라며 거절한다', eff: { wealth: 250, fame: -40, rel: { name: '그레타 린드', val: -25 } } } ] },
     // ===== 다른 게임 가상인물 조우 (카페 사장 키우기 · 인간인가 AI인가) =====
     { name: '윤재호', role: '전 직장 동기 · 카페 단골 (가상)', icon: '☕', minYear: 2018, maxYear: 2055, minRank: 0,
@@ -2740,10 +2740,10 @@ const CELEBRITIES = [
       story: '판정 기관의 김 대리가 조용히 기록을 남기며 말합니다. "기록은 제가 남길게요. 선택은 당신의 몫입니다."',
       choices: [ { text: '기록을 맡기고 협력한다', eff: { fame: 60, pol: 3, rel: { name: '김 대리', val: 28 } } }, { text: '감시가 불편하다며 거리를 둔다', eff: { safety: 10, fame: -15, rel: { name: '김 대리', val: -12 } } } ] },
     { name: 'TEST-999', role: 'AI 심판관 (가상)', icon: '🤖', isAI: true, minYear: 2040, maxYear: 2068, minRank: 0,
-      story: 'AI 심판관 TEST-999가 가주의 기록을 읽고 묻습니다. "700년을 이어온 가문이라니, 당신은 인간입니까, 기록입니까?"',
+      story: 'AI 심판관 TEST-999가 가주의 기록을 읽고 묻습니다. "2000년을 이어온 가문이라니, 당신은 인간입니까, 기록입니까?"',
       choices: [ { text: '인간임을 증명하듯 가문 이야기를 들려준다', eff: { fame: 90, int: 3, cha: 2, rel: { name: 'TEST-999', val: 28 } } }, { text: '판정을 거부하고 자리를 뜬다', eff: { safety: 8, fame: -20, rel: { name: 'TEST-999', val: -12 } } } ] },
     { name: '유재민', role: '국민 방송인 (가상)', icon: '🎤', minYear: 2015, maxYear: 2040, deathYear: 2056, minRank: 0,
-      story: '방송인 유재민이 가문 다큐멘터리 촬영을 제안합니다. "700년 가문 이야기, 시청자들이 좋아할 겁니다."',
+      story: '방송인 유재민이 가문 다큐멘터리 촬영을 제안합니다. "2000년 가문 이야기, 시청자들이 좋아할 겁니다."',
       choices: [ { text: '촬영에 응한다', eff: { fame: 110, cha: 3, rel: { name: '유재민', val: 28 } } }, { text: '조용히 살겠다며 거절한다', eff: { safety: 10, rel: { name: '유재민', val: -12 } } } ] },
     { name: '제프 베런', role: '테크 창업자 (가상)', icon: '📦', minYear: 2020, maxYear: 2045, deathYear: 2061, minRank: 0,
       story: '테크 창업자 제프 베런이 "물류와 우주, 다음은 가문의 유통망입니다"라며 대규모 제휴를 제안합니다.',
@@ -2752,7 +2752,7 @@ const CELEBRITIES = [
       story: '오필리아 윈이 가문 여성들의 이야기를 세계에 알리자며 출판·방송 협력을 제안합니다.',
       choices: [ { text: '협력해 가문 이야기를 알린다', eff: { wealth: -200, fame: 120, cha: 3, rel: { name: '오필리아 윈', val: 28 } } }, { text: '집안 이야기는 집안에서라며 거절한다', eff: { safety: 8, rel: { name: '오필리아 윈', val: -12 } } } ] },
     { name: '마크 린드버그', role: 'SNS 창업자 (가상)', icon: '🌐', minYear: 2020, maxYear: 2045, deathYear: 2061, minRank: 0,
-      story: 'SNS 창업자 마크 린드버그가 "가문의 700년 기록을 메타버스 박물관으로 만들죠"라고 제안합니다.',
+      story: 'SNS 창업자 마크 린드버그가 "가문의 2000년 기록을 메타버스 박물관으로 만들죠"라고 제안합니다.',
       choices: [ { text: '디지털 박물관에 투자한다', eff: { wealth: -350, delayed: { years: 5, text: '디지털 가문 박물관이 세계인의 발길을 끌었습니다.', eff: { wealth: 1000, fame: 90 } }, rel: { name: '마크 린드버그', val: 28 } } }, { text: '기록은 종이에 남긴다며 거절한다', eff: { fame: 25, safety: 6, rel: { name: '마크 린드버그', val: -12 } } } ] },
     { name: '미스터 잭팟', role: '수수께끼의 투자자 (가상)', icon: '🎰', minYear: 2025, maxYear: 2050, deathYear: 2066, minRank: 0,
       story: '정체불명의 투자자 미스터 잭팟이 "한 번의 베팅으로 가문의 운명을 바꿔보시겠습니까?"라며 거액의 판을 제안합니다.',
@@ -3113,12 +3113,12 @@ function modernCelebVariant(c) {
             { text: '윤리 기준을 세우고 연구를 후원한다', eff: { wealth: -1000, int: 6, flag: 'digital', rel: { name: '닥터 리아', val: 30 } } },
             { text: '인간의 죽음을 지우는 일이라며 연구를 막는다', eff: { fame: 150, safety: 10, rel: { name: '닥터 리아', val: -30 } } } ] };
     if (c.name === '빈센트 황' && py >= 2032) return { ...c,
-        story: 'AGI 시대가 열린 뒤, 빈센트 황이 "당신 가문의 700년 기록은 AI 시대의 데이터 주권을 시험하는 자료입니다. 함께 관리하시겠습니까?"라고 제안합니다.',
+        story: 'AGI 시대가 열린 뒤, 빈센트 황이 "당신 가문의 2000년 기록은 AI 시대의 데이터 주권을 시험하는 자료입니다. 함께 관리하시겠습니까?"라고 제안합니다.',
         choices: [
             { text: '가문 기록을 지키는 조건으로 협력한다', eff: { wealth: 700, int: 4, fame: 60, rel: { name: '빈센트 황', val: 30 } } },
             { text: '가문의 역사는 팔지 않는다', eff: { fame: 90, rel: { name: '빈센트 황', val: -10 } } } ] };
     if (c.name === '마크 린드버그' && py >= 2032) return { ...c,
-        story: 'AI와 가상공간이 일상이 된 뒤, 마크 린드버그가 "가문의 700년 기록을 디지털 박물관으로 보존하고, AI 판정 기록까지 함께 남기죠"라고 제안합니다.',
+        story: 'AI와 가상공간이 일상이 된 뒤, 마크 린드버그가 "가문의 2000년 기록을 디지털 박물관으로 보존하고, AI 판정 기록까지 함께 남기죠"라고 제안합니다.',
         choices: [
             { text: '디지털 박물관에 투자한다', eff: { wealth: -350, delayed: { years: 5, text: '디지털 가문 박물관이 세계인의 발길을 끌었습니다.', eff: { wealth: 1000, fame: 90 } }, rel: { name: '마크 린드버그', val: 28 } } },
             { text: '기록은 종이에 남긴다며 거절한다', eff: { fame: 25, safety: 6, rel: { name: '마크 린드버그', val: -12 } } } ] };
