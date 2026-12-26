@@ -3802,29 +3802,58 @@ function familyPower() {
         + Math.min(6, (state.relics ? state.relics.length : 0) * 1.5) + (state.faction ? 1 : 0)
         + childrenBenefitInfo().powerBonus + estateLevel() * 1.2; // 성인 자녀(최대 +4) + 본거지 확장(최대 +6)
 }
+
+// ===== 대체역사 판정 엔진 =====
+// 선택지(무엇을 돕겠다는지)만으로 역사가 바뀌지 않는다.
+// ① 가문 역량(관직·재력·명성·능력치·인맥·공적)이 문턱을 넘어야 개입 자체가 열리고
+// ② 문턱을 넘어도 시대 정세(국가 안정도·정권 신뢰·민심)를 반영한 확률로만 성공한다.
+// 확률 캡을 낮춰 억지로 막는 대신, 문턱과 조건을 올려 아무 선택이나 통하지 않게 한다.
+function altEraTemp() {
+    const inst = (typeof kingdomInstabilityScore === 'function') ? kingdomInstabilityScore() : 28;
+    const trust = (state.regimeTrust == null) ? 50 : state.regimeTrust;
+    const d = (inst - 28) * 0.003 + (50 - trust) * 0.0012;
+    return Math.max(-0.10, Math.min(0.10, d));
+}
+function altEraText() {
+    const t = altEraTemp();
+    return `정세 보정 ${t >= 0 ? '+' : ''}${Math.round(t * 100)}%`;
+}
+function altProb(threshold, opts) {
+    opts = opts || {};
+    const power = familyPower();
+    if (power < threshold) return 0;
+    const excess = power - threshold;
+    let p = (opts.base != null ? opts.base : 0.15) + excess * (opts.slope != null ? opts.slope : 0.02);
+    if (opts.era !== false) p += altEraTemp();
+    p += (opts.bonus || 0);
+    return Math.max(0.03, Math.min(0.90, p));
+}
+function altReasonLine(prob, detail) {
+    return `🔎 가문 영향력·정세 반영 → 성공률 ${Math.round(prob * 100)}%` + (detail ? ` (${detail})` : '');
+}
 const ALT_BRANCHES = {
-    1392: { flag:'goryeo', threshold:16, choice:'고려를 지키는 개혁 세력을 결집해 역성혁명을 저지한다',
+    1392: { flag:'goryeo', threshold:30, choice:'고려를 지키는 개혁 세력을 결집해 역성혁명을 저지한다',
         popupTitle:'고려 존속 — 역사가 바뀌었다', popupDesc:'가문의 힘으로 개혁파가 결집했고, 이성계는 역성혁명 대신 고려의 중흥을 택했습니다.\n고려는 존속하며, 이후의 역사는 기록과 다른 길을 걷습니다.',
         successEff:{ fame:80, safety:-10 }, failEff:{ safety:-25, fame:-20 } },
-    1592: { flag:'imjinEarly', threshold:45, choice:'수군과 의병, 보급망을 총동원해 왜란을 조기에 끝낸다',
+    1592: { flag:'imjinEarly', threshold:52, choice:'수군과 의병, 보급망을 총동원해 왜란을 조기에 끝낸다',
         popupTitle:'임진왜란 조기 종결 — 역사가 바뀌었다', popupDesc:'가문이 댄 군량과 화약, 정보망 덕분에 왜군은 조기에 물러났습니다.\n조선은 폐허가 되지 않았고, 국력은 온전히 보존됐습니다.',
         successEff:{ fame:120, antiJapan:2, safety:10 }, failEff:{ wealth:-200, safety:-20 } },
-    1636: { flag:'qingRepulsed', threshold:47, choice:'강화한 국경 방비로 청의 침공을 격퇴한다',
+    1636: { flag:'qingRepulsed', threshold:54, choice:'강화한 국경 방비로 청의 침공을 격퇴한다',
         popupTitle:'병자호란 격퇴 — 역사가 바뀌었다', popupDesc:'가문이 후원한 국경 방비와 화포가 청군을 물리쳤습니다.\n삼전도의 굴욕은 일어나지 않았습니다.',
         successEff:{ fame:120, safety:10 }, failEff:{ wealth:-200, safety:-20 } },
-    1876: { flag:'gaehwa', threshold:52, choice:'개화파와 손잡고 자주적 근대화를 단행한다',
+    1876: { flag:'gaehwa', threshold:56, choice:'개화파와 손잡고 자주적 근대화를 단행한다',
         popupTitle:'개화 성공 — 역사가 바뀌었다', popupDesc:'가문의 자본과 인맥으로 개화 사업이 궤도에 올랐습니다.\n대한제국은 스스로의 힘으로 근대 국가의 길을 걷기 시작합니다.',
         successEff:{ fame:100, int:3 }, failEff:{ wealth:-250, fame:-20 } },
-    1905: { flag:'noColon', threshold:52, choice:'국제 여론과 자주 국방으로 을사늑약을 무효화한다',
+    1905: { flag:'noColon', threshold:58, choice:'국제 여론과 자주 국방으로 을사늑약을 무효화한다',
         popupTitle:'일제강점 회피 — 역사가 바뀌었다', popupDesc:'가문이 움직인 외교망과 자금이 을사늑약을 무효로 만들었습니다.\n대한제국은 주권을 지킨 채 근대화를 이어갑니다.',
         successEff:{ fame:130, antiJapan:2, safety:10 }, failEff:{ wealth:-250, safety:-20 } },
-    1910: { flag:'noColon', threshold:54, choice:'마지막 외교전으로 병합 조약을 저지한다',
+    1910: { flag:'noColon', threshold:60, choice:'마지막 외교전으로 병합 조약을 저지한다',
         popupTitle:'일제강점 회피 — 역사가 바뀌었다', popupDesc:'병합 조약은 가문의 외교전 끝에 무산됐습니다.\n대한제국은 주권을 지킨 채 근대화를 이어갑니다.',
         successEff:{ fame:130, antiJapan:2, safety:10 }, failEff:{ wealth:-250, safety:-20 } },
-    1945: { flag:'unified', threshold:55, choice:'좌우를 아우르는 통일 정부 수립을 주도한다',
+    1945: { flag:'unified', threshold:60, choice:'좌우를 아우르는 통일 정부 수립을 주도한다',
         popupTitle:'평화 통일 정부 수립 — 역사가 바뀌었다', popupDesc:'가문의 중재로 분단을 막고 하나의 통일 정부가 세워졌습니다.\n한반도는 전쟁 없이 재건의 길로 들어섭니다.',
         successEff:{ fame:150, pol:4, safety:10 }, failEff:{ fame:-30, safety:-15 } },
-    1950: { flag:'warAvoided', threshold:56, choice:'남북 협상을 성사시켜 전쟁을 막는다',
+    1950: { flag:'warAvoided', threshold:62, choice:'남북 협상을 성사시켜 전쟁을 막는다',
         popupTitle:'한국전쟁 회피 — 역사가 바뀌었다', popupDesc:'가문이 댄 협상 채널과 보증이 전쟁의 불씨를 껐습니다.\n한반도는 포화 대신 재건과 교류의 시대를 맞습니다.',
         successEff:{ fame:150, safety:15 }, failEff:{ wealth:-300, safety:-20 } }
 };
@@ -3835,28 +3864,34 @@ function altThreshold(year, b) {
     if (year === 1905 && altFlag('parliamentEarly')) t -= 4; // 의회 설립으로 다진 국력
     return t;
 }
+function altBranchProb(year, b) {
+    const threshold = altThreshold(year, b);
+    const leanBonus = Math.max(-0.08, Math.min(0.12, (state.policyLean || 0) * 0.008));
+    return { threshold, power: familyPower(), prob: altProb(threshold, { base: 0.15, slope: 0.02, bonus: leanBonus }) };
+}
 function altBranchChoice(year) {
     if (year === 1392 && (altFlag('empire') || altFlag('laterEmpire') || altFlag('balhaeSurvives') || isDynastyRoute(year))) return null;
     const b = goryeoAltBranchText(year, ALT_BRANCHES[year]); if (!b || altFlag(b.flag)) return null;
     if (state.altAttempted && state.altAttempted[year]) return null;
-    const power = familyPower();
-    const threshold = altThreshold(year, b);
-    if (power < threshold) return null;
-    const leanBonus = Math.max(-0.08, Math.min(0.12, (state.policyLean || 0) * 0.008));
-    const prob = Math.max(0.10, Math.min(0.85, 0.25 + (power - threshold) * 0.03 + leanBonus));
-    return { text:`★ 대체역사: ${b.choice} (가문 역량 ${power.toFixed(1)} · 성공률 ${Math.round(prob * 100)}%)`,
+    const info = altBranchProb(year, b);
+    if (info.power < info.threshold) return null;
+    const prob = info.prob;
+    return { text:`★ 대체역사: ${b.choice} (가문 역량 ${info.power.toFixed(1)}/${info.threshold} · 성공률 ${Math.round(prob * 100)}%)`,
         custom: () => {
             state.altAttempted = state.altAttempted || {}; state.altAttempted[year] = true;
+            const line = altReasonLine(prob, `가문 역량 ${info.power.toFixed(1)}/${info.threshold} · ${altEraText()}`);
             if (Math.random() < prob) {
                 state.altHistory = state.altHistory || {}; state.altHistory[b.flag] = true; markHistoryDiverged(); purgeExcludedCelebRelations();
                 const sum = applyEffect(b.successEff);
                 addLog(`[대체역사] ${b.popupTitle}`, 'amber');
-                modalQueue.push(() => showModal('대체역사 분기', `${state.year}년`, b.popupTitle, b.popupDesc, [{ text:'바뀐 역사를 지켜본다', eff:{} }], null));
-                return `역사가 바뀌었습니다! ${sum.join(' · ')}`;
+                addLog(line, 'stone');
+                modalQueue.push(() => showModal('대체역사 분기', `${state.year}년`, b.popupTitle, b.popupDesc + `\n\n${line}`, [{ text:'바뀐 역사를 지켜본다', eff:{} }], null));
+                return `역사가 바뀌었습니다! ${sum.join(' · ')}\n${line}`;
             }
             const sum = applyEffect(b.failEff);
             addLog('[대체역사 시도 실패] 역사의 흐름을 바꾸지 못했습니다.', 'rose');
-            return `시도는 실패했고, 역사는 기록대로 흘러갑니다. ${sum.join(' · ')}`;
+            addLog(line, 'stone');
+            return `시도는 실패했고, 역사는 기록대로 흘러갑니다. ${sum.join(' · ')}\n${line}`;
         } };
 }
 function altLockedHint(year) {
@@ -3866,7 +3901,101 @@ function altLockedHint(year) {
     const power = familyPower();
     const threshold = altThreshold(year, b);
     if (power >= threshold) return '';
-    return `\n\n★ 대체역사 선택지는 가문 역량이 부족해 열리지 않았습니다. (역량 ${power.toFixed(1)} / 필요 ${threshold} — 자본·명성·능력치·직급·인맥·정책 여론을 키우세요)`;
+    return `\n\n★ 대체역사 선택지는 가문 역량이 부족해 열리지 않았습니다. (역량 ${power.toFixed(1)} / 필요 ${threshold} — 선택만으로는 역사가 바뀌지 않습니다. 자본·명성·능력치·직급·인맥·정책 여론을 키우세요)`;
+}
+// ===== 무력 통일·정변형 대체역사 (668 삼국 통일 · 918 태봉 사수 · 936 후삼국 통일) =====
+// ★ 선택지는 '어느 쪽을 돕겠다'는 방향일 뿐이다. 문턱(가문 역량)을 넘어야 시도가 열리고,
+// 넘어도 시대 정세를 반영한 확률로만 역사가 바뀐다. 실패하면 역사는 기록대로 흘러간다.
+const ALT_TAKEOVER = {
+    668: { goguryeo: { label:'대고구려 통일', threshold:54, base:0.14, slope:0.02 },
+           baekje:   { label:'대백제 통일',   threshold:56, base:0.14, slope:0.02 } },
+    918: { taebong: { label:'태봉 사수', threshold:28, base:0.15, slope:0.02 } },
+    936: { hubaekje: { label:'후백제 통일', threshold:42, base:0.15, slope:0.02 },
+           taebong:  { label:'태봉 통일',   threshold:44, base:0.15, slope:0.02 },
+           silla:    { label:'신라 재통일', threshold:46, base:0.14, slope:0.02 } }
+};
+const ALT_TAKEOVER_LABEL = {
+    668: { goguryeo:'★ 고구려를 사수하고 당군을 격퇴한다 (대고구려 통일 시도)', baekje:'★ 백제 잔존 세력을 결집해 남부를 장악한다 (대백제 통일 시도)' },
+    918: { taebong:'★ 궁예의 태봉을 사수하고 정변을 막는다 (태봉 사수 시도)' },
+    936: { hubaekje:'★ 후백제 군을 이끌어 삼국을 통일한다 (후백제 통일 시도)',
+           taebong:'★ 태봉의 정통을 내세워 삼국을 통일한다 (태봉 통일 시도)',
+           silla:'★ 신라를 부흥시켜 삼국을 재통일한다 (신라 재통일 시도)' }
+};
+const ALT_TAKEOVER_EFF = {
+    668: { goguryeo:{ war:6, safety:-20, fame:100, powerG:5 }, baekje:{ wealth:300, fame:80, safety:-15, powerB:5 } },
+    918: { taebong:{ war:5, safety:-20, fame:80 } },
+    936: { hubaekje:{ war:6, safety:-20, fame:100, wealth:200 }, taebong:{ war:5, safety:-18, fame:100, wealth:200 }, silla:{ wealth:250, fame:90, safety:-15 } }
+};
+function altTakeoverThreshold(year, key) {
+    const cfg = ALT_TAKEOVER[year] && ALT_TAKEOVER[year][key];
+    if (!cfg) return 0;
+    let t = cfg.threshold;
+    if (year === 936 && key === 'taebong' && altFlag('taebongKept')) t -= 6; // 918년 태봉을 지킨 가문
+    return t;
+}
+function altTakeoverStatus(year, key) {
+    const cfg = ALT_TAKEOVER[year] && ALT_TAKEOVER[year][key];
+    if (!cfg) return null;
+    const threshold = altTakeoverThreshold(year, key);
+    const power = familyPower();
+    let bonus = 0; const notes = [];
+    if (year === 668) {
+        // 삼국 세력 국력(state.power): 앞선 선택으로 키운 그 나라의 국력이 앞서면 확률이 오른다.
+        const pw = state.power || {};
+        const mine = pw[key] || 0;
+        const rival = Math.max(...['goguryeo','baekje','silla'].filter(k => k !== key).map(k => pw[k] || 0));
+        const edge = mine - rival;
+        if (edge !== 0) { bonus += Math.max(-0.06, Math.min(0.08, edge * 0.02)); notes.push(`${key === 'goguryeo' ? '고구려' : '백제'} 세력 우세 ${edge > 0 ? '+' : ''}${edge}`); }
+    }
+    if (year === 936) {
+        if (key === 'taebong' && altFlag('taebongKept')) notes.push('918년 태봉 존속');
+        if (state.nation === key) { bonus += 0.03; notes.push('가문의 기반 세력'); }
+    }
+    const prob = altProb(threshold, { base: cfg.base, slope: cfg.slope, bonus });
+    return { cfg, threshold, power, prob, notes };
+}
+function altTakeoverChoiceList(year) {
+    const cfgMap = ALT_TAKEOVER[year];
+    if (!cfgMap) return [];
+    return Object.keys(cfgMap).map(key => {
+        const st = altTakeoverStatus(year, key);
+        const label = ALT_TAKEOVER_LABEL[year][key];
+        if (st.power < st.threshold) {
+            return { text: label, locked: `가문 역량 부족 — 필요 ${st.threshold} · 현재 ${st.power.toFixed(1)} (관직·재력·명성·인맥·공적을 키우세요)`, custom: () => '' };
+        }
+        // 문턱을 넘어도 성공은 확률 판정: 보상 eff는 성공했을 때만 적용한다.
+        return { text: `${label} — 성공률 ${Math.round(st.prob * 100)}%${st.notes.length ? ' · ' + st.notes.join(' · ') : ''}`, custom: () => altTakeoverAttempt(year, key) };
+    });
+}
+function altTakeoverAttempt(year, key) {
+    const st = altTakeoverStatus(year, key);
+    const detail = `가문 역량 ${st.power.toFixed(1)}/${st.threshold} · ${altEraText()}${st.notes.length ? ' · ' + st.notes.join(' · ') : ''}`;
+    const line = altReasonLine(st.prob, detail);
+    if (Math.random() < st.prob) {
+        const eff = ALT_TAKEOVER_EFF[year][key];
+        const sum = applyEffect(eff);
+        const res = year === 668 ? unifyThreeKingdoms(key, line) : year === 918 ? keepTaebong(line) : unifyLaterThreeKingdoms(key, line);
+        return res + (sum.length ? `\n가문 영향: ${sum.join(' · ')}` : '');
+    }
+    // 실패: 역사는 기록대로 흘러간다.
+    let penalty, res;
+    if (year === 668) {
+        penalty = applyEffect({ fame: -60, safety: -15, wealth: -150 });
+        addLog('[대체역사 시도 실패] 삼국 통일의 주인을 바꾸지 못했습니다.', 'rose');
+        res = (key === 'goguryeo' ? '가문의 지원에도 평양성은 함락됐고, 고구려 부흥은 좌절됐습니다. ' : '백제 부흥군은 끝내 무너졌습니다. ')
+            + unifyThreeKingdoms('silla');
+    } else if (year === 918) {
+        penalty = applyEffect({ fame: -50, safety: -20 });
+        addLog('[태봉 사수 실패] 왕건의 정변을 막지 못했습니다. 역사대로 고려가 건국됐습니다.', 'rose');
+        recordChronicle('918년 가문이 궁예의 태봉을 지키려 했으나, 왕건의 정변이 성공해 고려가 건국됐습니다.');
+        res = '가문이 나섰지만 왕건의 정변은 성공했습니다. 역사대로 왕건이 고려를 세우며 궁예의 태봉은 막을 내렸습니다.';
+    } else {
+        const base = { hubaekje:'후백제', taebong:'태봉', silla:'신라' }[key];
+        penalty = applyEffect({ fame: -60, safety: -18, wealth: -200 });
+        addLog(`[대체역사 시도 실패] ${base} 통일이 좌절되고 역사대로 왕건의 고려가 후삼국을 통일했습니다.`, 'rose');
+        res = `${base}은(는) 끝내 무너졌고, ` + unifyLaterThreeKingdoms('goryeo');
+    }
+    return `${res}\n(역사가 바뀌지 않아 ${penalty.join(' · ') || '손실 없음'})\n${line}`;
 }
 
 const GORYEO_EXTRA_EVENTS = {
@@ -3919,9 +4048,12 @@ function altEventVariant(ev) {
             918:{ title:'남쪽 고려 건국과 발해의 대응', desc:'남쪽에서는 왕건이 궁예를 몰아내고 고려를 세웠습니다. 발해 조정은 새 남쪽 왕조와의 관계 설정을 두고 갈립니다.', choices:[
                 { text:'고려와 외교 관계를 맺고 교역을 연다', eff:{ wealth:320, pol:3, fame:35 } },
                 { text:'요나라의 움직임을 경계하며 북방을 굳힌다', eff:{ safety:12, war:3, fame:30 } } ] },
-            926:{ title:'요나라 침공 — 발해의 운명', desc:'요나라 대군이 발해 수도 상경을 포위했습니다. 기록대로라면 발해는 멸망하고 유민은 고려로 남하합니다. 가문의 힘으로 역사를 바꿀 수 있겠습니까?', choices:[
-                { text:'★ 전 가문의 힘을 모아 요군을 격퇴한다 (발해 존속!)', eff:{ war:6, safety:-20, fame:110 }, custom: () => attemptBalhaeSurvival() },
-                { text:'기록대로 멸망을 받아들이고 고려로 이주한다', eff:{ wealth:-150, fame:50, safety:-10 }, custom: () => balhaeFallMigrate() } ] }
+            926:(() => { const info = altBalhaeInfo(); const locked = info.power < info.threshold;
+                return { title:'요나라 침공 — 발해의 운명', desc:'요나라 대군이 발해 수도 상경을 포위했습니다. 기록대로라면 발해는 멸망하고 유민은 고려로 남하합니다. 가문의 힘으로 역사를 바꿀 수 있겠습니까?', choices:[
+                { text: locked ? '★ 전 가문의 힘을 모아 요군을 격퇴한다 (발해 존속 시도)' : `★ 전 가문의 힘을 모아 요군을 격퇴한다 (발해 존속 시도) — 성공률 ${Math.round(info.prob * 100)}%`,
+                  locked: locked ? `가문 역량 부족 — 필요 ${info.threshold} · 현재 ${info.power.toFixed(1)} (관직·재력·명성·인맥·공적을 키우세요)` : null,
+                  custom: () => attemptBalhaeSurvival() },
+                { text:'기록대로 멸망을 받아들이고 고려로 이주한다', eff:{ wealth:-150, fame:50, safety:-10 }, custom: () => balhaeFallMigrate() } ] }; })()
         };
         if (bv[y]) return bv[y];
     }
@@ -3933,9 +4065,12 @@ function altEventVariant(ev) {
         if (y === 918) return { title:'남쪽 고려 건국과 발해의 남하론', desc:'남쪽에서는 왕건이 고려를 세웠습니다. 발해 조정에서는 남쪽을 통일해 고구려의 옛 땅을 완전히 되찾자는 남하 통일론이 힘을 얻고 있습니다.', choices:[
             { text:'고려와 외교 관계를 맺고 남북국 공존을 택한다', eff:{ wealth:340, pol:3, fame:40 } },
             { text:'남하 통일 준비에 가문의 힘을 보탠다', eff:{ wealth:-140, war:4, fame:55 } } ] };
-        if (y === 936) return { title:'발해 남하 통일 전쟁', desc:'남쪽 후삼국의 패권 다툼이 절정에 달한 지금, 발해 대군이 남하해 한반도까지 통일할 절호의 기회가 왔습니다. 성공하면 발해는 만주와 한반도를 아우르는 대제국이 됩니다.', choices:[
-            { text:'★ 발해 대군과 함께 남하해 남북을 통일한다 (남하 통일!)', eff:{ war:6, safety:-20, fame:120, wealth:250 }, custom: () => balhaeSouthUnify() },
-            { text:'남북국 공존을 지키며 교역으로 번영한다', eff:{ wealth:420, fame:60, pol:3 } } ] };
+        if (y === 936) { const info = altBalhaeSouthInfo(); const locked = info.power < info.threshold;
+            return { title:'발해 남하 통일 전쟁', desc:'남쪽 후삼국의 패권 다툼이 절정에 달한 지금, 발해 대군이 남하해 한반도까지 통일할 절호의 기회가 왔습니다. 성공하면 발해는 만주와 한반도를 아우르는 대제국이 됩니다.', choices:[
+            { text: locked ? '★ 발해 대군과 함께 남하해 남북을 통일한다 (남하 통일 시도)' : `★ 발해 대군과 함께 남하해 남북을 통일한다 (남하 통일 시도) — 성공률 ${Math.round(info.prob * 100)}%`,
+              locked: locked ? `가문 역량 부족 — 필요 ${info.threshold} · 현재 ${info.power.toFixed(1)} (관직·재력·명성·인맥·공적을 키우세요)` : null,
+              custom: () => attemptBalhaeSouthUnify() },
+            { text:'남북국 공존을 지키며 교역으로 번영한다', eff:{ wealth:420, fame:60, pol:3 } } ] }; }
     }
     if (altFlag('empire') || altFlag('laterEmpire') || altFlag('balhaeSurvives')) {
         const base = dynastyBaseName();
@@ -5344,7 +5479,9 @@ function resolveFragmentationReunification() {
     if (!frag || state.year < frag.reunifyYear) return false;
     const sides = fragmentationSides();
     if (!sides) { delete alt.fragmentation; return false; }
-    const bonus = Math.min(0.14, Math.max(0, familyPower() - 25) * 0.003);
+    // 재통일 주체는 가문 선택만으로 정해지지 않는다. 각 세력의 기반(원래 왕조 우위)에 따라 갈리고,
+    // 가문 역량 문턱(40)을 넘는 가문만 지원 세력의 재통일 확률을 유의미하게 올릴 수 있다.
+    const bonus = Math.min(0.14, Math.max(0, familyPower() - 40) * 0.004);
     const weights = { original: 0.42, rebel: 0.33, third: 0.25 };
     if (frag.playerSide && weights[frag.playerSide] != null) weights[frag.playerSide] += bonus + (frag.storyBonus || 0);
     const total = weights.original + weights.rebel + weights.third;
@@ -6312,15 +6449,42 @@ function balhaeFallMigrate() {
         [{ text: '고려에서 가문을 다시 일으킨다', eff: {} }], null));
     return '발해는 멸망했고, 가문은 고려로 이주했습니다.';
 }
-function attemptBalhaeSurvival() {
+function altBalhaeInfo() {
+    const threshold = 46;
     const power = familyPower();
-    const threshold = 16;
-    const prob = Math.max(0.15, Math.min(0.88, 0.30 + (power - threshold) * 0.03));
-    if (Math.random() < prob) return balhaeSurvive();
-    addLog('[발해 존속 실패] 요군을 막아내지 못했습니다.', 'rose');
-    return '요군을 막아내지 못했습니다. ' + balhaeFallMigrate();
+    return { threshold, power, prob: altProb(threshold, { base: 0.15, slope: 0.02 }) };
 }
-function balhaeSurvive() {
+function attemptBalhaeSurvival() {
+    const info = altBalhaeInfo();
+    const line = altReasonLine(info.prob, `가문 역량 ${info.power.toFixed(1)}/${info.threshold} · ${altEraText()}`);
+    if (Math.random() < info.prob) {
+        const sum = applyEffect({ war: 6, safety: -20, fame: 110 });
+        return balhaeSurvive(line) + (sum.length ? `\n가문 영향: ${sum.join(' · ')}` : '');
+    }
+    applyEffect({ war: 6, safety: -20, fame: 30 });
+    addLog('[발해 존속 실패] 요군을 막아내지 못했습니다.', 'rose');
+    return '요군을 막아내지 못했습니다. ' + balhaeFallMigrate() + `\n${line}`;
+}
+function altBalhaeSouthInfo() {
+    const threshold = 48;
+    const power = familyPower();
+    return { threshold, power, prob: altProb(threshold, { base: 0.14, slope: 0.02 }) };
+}
+function attemptBalhaeSouthUnify() {
+    const info = altBalhaeSouthInfo();
+    const line = altReasonLine(info.prob, `가문 역량 ${info.power.toFixed(1)}/${info.threshold} · ${altEraText()}`);
+    if (Math.random() < info.prob) {
+        const sum = applyEffect({ war: 6, safety: -20, fame: 120, wealth: 250 });
+        return balhaeSouthUnify(line) + (sum.length ? `\n가문 영향: ${sum.join(' · ')}` : '');
+    }
+    const sum = applyEffect({ fame: -60, safety: -18, wealth: -200 });
+    state.altHistory = state.altHistory || {};
+    state.altHistory.laterUnifiedBy = 'goryeo';
+    recordChronicle('936년 발해의 남하 통일 원정이 좌절되고, 남쪽에서는 왕건의 고려가 후삼국을 통일했습니다.');
+    addLog('[발해 남하 통일 실패] 남하 원정이 좌절됐습니다. 남쪽은 고려가 통일했습니다.', 'rose');
+    return '발해 대군의 남하 원정은 좌절됐습니다. 남쪽에서는 역사대로 왕건의 고려가 후삼국을 통일했습니다.\n(역사가 바뀌지 않아 ' + sum.join(' · ') + ')\n' + line;
+}
+function balhaeSurvive(verdictLine) {
     state.altHistory = state.altHistory || {};
     state.altHistory.balhaeSurvives = true;
     state.altHistory.balhaeJoined = true;
@@ -6332,11 +6496,11 @@ function balhaeSurvive() {
     recordChronicle('926년 발해가 요나라 침공을 격퇴하고 존속했습니다. 가문은 발해 수호의 주역으로 기록됐습니다.');
     addLog('[발해 존속] 역사가 바뀌었습니다! 발해가 요군을 물리치고 해동성국의 명맥을 이었습니다!', 'amber');
     modalQueue.push(() => showModal('대체역사 분기', '926년', '발해 존속 — 역사가 바뀌었다',
-        '가문의 힘으로 발해가 요나라 대군을 물리쳤습니다.\n발해는 멸망하지 않고 남북국 시대를 이어가며, 이후 발해 왕조가 제국·입헌군주제·공화국·연방으로 진화해 2300년까지 이어지는 대체역사가 펼쳐집니다. 936년에는 남하 통일의 기회도 열립니다.',
+        '가문의 힘으로 발해가 요나라 대군을 물리쳤습니다.\n발해는 멸망하지 않고 남북국 시대를 이어가며, 이후 발해 왕조가 제국·입헌군주제·공화국·연방으로 진화해 2300년까지 이어지는 대체역사가 펼쳐집니다. 936년에는 남하 통일의 기회도 열립니다.' + (verdictLine ? `\n\n${verdictLine}` : ''),
         [{ text: '바뀐 역사를 지켜본다', eff: {} }], null));
-    return '역사가 바뀌었습니다! 발해가 존속합니다. 이후 발해 왕조의 대체역사가 2300년까지 이어집니다.';
+    return '역사가 바뀌었습니다! 발해가 존속합니다. 이후 발해 왕조의 대체역사가 2300년까지 이어집니다.' + (verdictLine ? `\n${verdictLine}` : '');
 }
-function balhaeSouthUnify() {
+function balhaeSouthUnify(verdictLine) {
     state.altHistory = state.altHistory || {};
     state.altHistory.balhaeSouthUnified = true;
     state.altHistory.laterUnifiedBy = 'balhae';
@@ -6345,17 +6509,17 @@ function balhaeSouthUnify() {
     recordChronicle('936년 발해가 남하해 만주와 한반도를 통일했습니다. 가문은 남하 통일의 주역으로 기록됐습니다.');
     addLog('[남하 통일] 역사가 바뀌었습니다! 발해가 남북을 통일했습니다!', 'amber');
     modalQueue.push(() => showModal('대체역사 분기', '936년', '발해 남하 통일 — 역사가 바뀌었다',
-        '발해 대군이 남하해 후삼국을 평정하고 만주와 한반도를 통일했습니다.\n이후 기록 속 고려·조선은 없이, 발해 왕조가 제국·입헌군주제·공화국·연방으로 진화하며 2300년까지 이어지는 대체역사가 펼쳐집니다.',
+        '발해 대군이 남하해 후삼국을 평정하고 만주와 한반도를 통일했습니다.\n이후 기록 속 고려·조선은 없이, 발해 왕조가 제국·입헌군주제·공화국·연방으로 진화하며 2300년까지 이어지는 대체역사가 펼쳐집니다.' + (verdictLine ? `\n\n${verdictLine}` : ''),
         [{ text: '바뀐 역사를 지켜본다', eff: {} }], null));
-    return '역사가 바뀌었습니다! 발해가 남하 통일했습니다. 이후 발해 왕조의 대체역사가 2300년까지 이어집니다.';
+    return '역사가 바뀌었습니다! 발해가 남하 통일했습니다. 이후 발해 왕조의 대체역사가 2300년까지 이어집니다.' + (verdictLine ? `\n${verdictLine}` : '');
 }
-function unifyLaterThreeKingdoms(winner) {
+function unifyLaterThreeKingdoms(winner, verdictLine) {
     state.altHistory = state.altHistory || {};
     state.altHistory.laterUnifiedBy = winner;
     if (winner === 'goryeo') {
         recordChronicle('936년 왕건이 후삼국을 통일했습니다. 가문은 고려의 새 질서에 합류했습니다.');
         addLog('[후삼국통일] 왕건의 고려가 후삼국을 통일했습니다. 역사는 기록대로 흘러갑니다.', 'amber');
-        return '왕건의 고려가 후삼국을 통일했습니다! 이후 역사는 기록대로 고려·조선을 거쳐 2300년까지 이어집니다.';
+        return '왕건의 고려가 후삼국을 통일했습니다! 이후 역사는 기록대로 고려·조선을 거쳐 2300년까지 이어집니다.' + (verdictLine ? `\n${verdictLine}` : '');
     }
     const meta = { hubaekje: { base: '후백제', surname: '견' }, taebong: { base: '태봉', surname: '궁' }, silla: { base: '신라', surname: '김' } }[winner];
     const base = meta.base;
@@ -6366,25 +6530,25 @@ function unifyLaterThreeKingdoms(winner) {
     recordChronicle('936년 ' + base + '이(가) 후삼국을 통일했습니다. 가문은 통일의 주역으로 기록됐습니다.');
     addLog('[천하통일] 역사가 바뀌었습니다! ' + base + '이(가) 후삼국을 통일했습니다!', 'amber');
     modalQueue.push(() => showModal('대체역사 분기', '936년', base + ' 통일 — 역사가 바뀌었다',
-        '가문의 선택으로 ' + base + '이(가) 후삼국을 통일했습니다.\n이후 기록 속 왕조는 없이, ' + base + ' 왕조가 제국·입헌군주제·공화국·연방으로 진화하며 2300년까지 이어지는 대체역사가 펼쳐집니다.',
+        '가문의 지원과 시대 정세가 맞물려 ' + base + '이(가) 후삼국을 통일했습니다.\n이후 기록 속 왕조는 없이, ' + base + ' 왕조가 제국·입헌군주제·공화국·연방으로 진화하며 2300년까지 이어지는 대체역사가 펼쳐집니다.' + (verdictLine ? `\n\n${verdictLine}` : ''),
         [{ text: '바뀐 역사를 지켜본다', eff: {} }], null));
-    return '역사가 바뀌었습니다! ' + base + '이(가) 후삼국을 통일했습니다. 이후 ' + base + ' 왕조의 대체역사가 2300년까지 이어집니다.';
+    return '역사가 바뀌었습니다! ' + base + '이(가) 후삼국을 통일했습니다. 이후 ' + base + ' 왕조의 대체역사가 2300년까지 이어집니다.' + (verdictLine ? `\n${verdictLine}` : '');
 }
-function keepTaebong() {
+function keepTaebong(verdictLine) {
     state.altHistory = state.altHistory || {};
     state.altHistory.taebongKept = true;
     markHistoryDiverged();
     recordChronicle('918년 궁예의 태봉이 왕건의 정변을 막아내고 존속했습니다.');
     addLog('[태봉 존속] 왕건의 정변이 실패했습니다. 태봉의 정통이 이어집니다.', 'amber');
-    return '왕건의 정변을 막아냈습니다! 궁예의 태봉이 존속하며, 936년 통일 전쟁에서 태봉 통일의 길이 열렸습니다.';
+    return '왕건의 정변을 막아냈습니다! 궁예의 태봉이 존속하며, 936년 통일 전쟁에서 태봉 통일의 길이 열렸습니다.' + (verdictLine ? `\n${verdictLine}` : '');
 }
-function unifyThreeKingdoms(winner) {
+function unifyThreeKingdoms(winner, verdictLine) {
     state.altHistory = state.altHistory || {};
     state.altHistory.unifiedBy = winner;
     if (winner === 'silla') {
         recordChronicle('668년 신라가 삼국을 통일했습니다. 가문은 통일 신라의 새 질서에 합류했습니다.');
         addLog('[삼국통일] 신라가 삼국을 통일했습니다. 역사는 기록대로 흘러갑니다.', 'amber');
-        return '신라가 삼국을 통일했습니다! 이후 역사는 기록대로 통일신라·고려·조선을 거쳐 2300년까지 이어집니다.';
+        return '신라가 삼국을 통일했습니다! 이후 역사는 기록대로 통일신라·고려·조선을 거쳐 2300년까지 이어집니다.' + (verdictLine ? `\n${verdictLine}` : '');
     }
     const base = winner === 'goguryeo' ? '대고구려' : '대백제';
     state.altHistory.empire = winner;
@@ -6394,11 +6558,10 @@ function unifyThreeKingdoms(winner) {
     recordChronicle('668년 ' + base + '이(가) 삼국을 통일했습니다. 가문은 통일의 주역으로 기록됐습니다.');
     addLog('[천하통일] 역사가 바뀌었습니다! ' + base + '이(가) 삼국을 통일했습니다!', 'amber');
     modalQueue.push(() => showModal('대체역사 분기', '668년', base + ' 통일 — 역사가 바뀌었다',
-        '가문의 선택으로 ' + base + '이(가) 삼국을 통일했습니다.\n이후 기록 속 왕조는 없이, ' + base + ' 왕조가 제국·입헌군주제·공화국·연방으로 진화하며 2300년까지 이어지는 대체역사가 펼쳐집니다.',
+        '가문의 지원과 시대 정세가 맞물려 ' + base + '이(가) 삼국을 통일했습니다.\n이후 기록 속 왕조는 없이, ' + base + ' 왕조가 제국·입헌군주제·공화국·연방으로 진화하며 2300년까지 이어지는 대체역사가 펼쳐집니다.' + (verdictLine ? `\n\n${verdictLine}` : ''),
         [{ text: '바뀐 역사를 지켜본다', eff: {} }], null));
-    return '역사가 바뀌었습니다! ' + base + '이(가) 삼국을 통일했습니다. 이후 ' + base + ' 왕조의 대체역사가 2300년까지 이어집니다.';
+    return '역사가 바뀌었습니다! ' + base + '이(가) 삼국을 통일했습니다. 이후 ' + base + ' 왕조의 대체역사가 2300년까지 이어집니다.' + (verdictLine ? `\n${verdictLine}` : '');
 }
-
 
 function initStartScreen() {
     const list = document.getElementById('job-list');
@@ -8560,7 +8723,12 @@ function checkYearlyEvents() {
         const variant = altEventVariant(ev);
         const title = variant ? variant.title : ev.title;
         const desc = (variant ? variant.desc : ev.desc) + altLockedHint(ev.year);
-        const choices = (variant ? variant.choices : ev.choices).slice();
+        let choices = (variant ? variant.choices : ev.choices).slice();
+        if (!variant && ALT_TAKEOVER[ev.year]) {
+            // ★ 무력 통일·정변 선택지는 정적으로 확정되지 않는다. 문턱·확률 판정 선택지로 교체한다.
+            // (이미 다른 세계로 바뀐 대체역사 루트의 전용 이벤트는 건드리지 않는다: 바뀐 역사는 바뀐 채로 이어간다.)
+            choices = [...choices.filter(c => !String(c.text || '').trim().startsWith('★')), ...altTakeoverChoiceList(ev.year)];
+        }
         const altChoice = altBranchChoice(ev.year);
         if (altChoice) choices.push(altChoice);
         if (ev.year === 668 && state.nation === 'goguryeo') {
