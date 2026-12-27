@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Disallow: /nanjung-voyage-1592/onestore/

@@ -1,0 +1,39 @@
+{
+  "id": "./",
+  "name": "대항해 1592 : 난중항해일기",
+  "short_name": "대항해 1592",
+  "description": "1592년 임진왜란, 조선·일본·명나라·류큐·오스만까지 78개 항구를 누비는 동아시아 대항해시대 무료 웹게임. 3D 지구본·실존 영웅 50인·해전·교역·역사 이벤트 43건.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0b3550",
+  "theme_color": "#0e5a8a",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    {
+      "src": "./screenshots/screenshot-01-start-1920x1080.png",
+      "sizes": "1920x1080", "type": "image/png", "form_factor": "wide",
+      "label": "시작 화면 — 3개 시작 연도(1575·1589·1592)와 실존 영웅 50인"
+    },
+    {
+      "src": "./screenshots/screenshot-02-globe-1920x1080.png",
+      "sizes": "1920x1080", "type": "image/png", "form_factor": "wide",
+      "label": "3D 지구본 — 78개 항구와 대권 항로"
+    },
+    {
+      "src": "./screenshots/screenshot-03-battle-1920x1080.png",
+      "sizes": "1920x1080", "type": "image/png", "form_factor": "wide",
+      "label": "해전 — 판옥선·거북선의 좌우현 포격과 전술 명령"
+    }
+  ]
+}
