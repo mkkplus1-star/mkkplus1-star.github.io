@@ -887,6 +887,82 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
   .celeb-line{font-size:11.5px}
 }
 
+/* ===== v3.9.3 — 상단 노치·카메라 렌즈(펀치홀) Safe Area =====
+   --sat/--sab = max(env(safe-area-inset-*), 폴백) · 풀스크린/원스토어 WebView 에서 env() 가 0px 이면 32px/14px 폴백 */
+:root{ --sat-fb:0px; --sab-fb:0px; --sat:max(env(safe-area-inset-top,0px),var(--sat-fb)); --sab:max(env(safe-area-inset-bottom,0px),var(--sab-fb)); --sal:env(safe-area-inset-left,0px); --sar:env(safe-area-inset-right,0px); }
+html.sa-fallback-top{ --sat-fb:32px; }
+html.sa-fallback-bottom{ --sab-fb:14px; }
+#topbar{ padding-top:calc(5px + var(--sat)); padding-left:calc(10px + var(--sal)); padding-right:calc(10px + var(--sar)); }
+#quest-bar{ padding-left:calc(10px + var(--sal)); padding-right:calc(10px + var(--sar)); }
+#port-facilities{ padding-left:calc(10px + var(--sal)); padding-right:calc(10px + var(--sar)); }
+#port-body{ padding-left:calc(10px + var(--sal)); padding-right:calc(10px + var(--sar)); }
+#port-quickbar{ padding-bottom:calc(7px + var(--sab)); padding-left:calc(10px + var(--sal)); padding-right:calc(10px + var(--sar)); }
+.modal-overlay{ padding:calc(8px + var(--sat)) calc(8px + var(--sar)) calc(10px + var(--sab)) calc(8px + var(--sal)); }
+.modal-box{ max-height:calc(100svh - 20px - var(--sat) - var(--sab)); }
+#toast{ top:calc(74px + var(--sat)); }
+#minimap{ bottom:calc(8px + var(--sab)); left:calc(8px + var(--sal)); }
+#sheet{ padding-bottom:var(--sab); }
+#sheet .sbody{ padding-bottom:calc(14px + var(--sab)); }
+#region-chips{ bottom:calc(10px + var(--sab)); }
+@media (max-width:700px){
+  #topbar{ padding-top:calc(4px + var(--sat)); padding-left:calc(6px + var(--sal)); padding-right:calc(6px + var(--sar)); }
+  #quest-bar{ padding-left:calc(6px + var(--sal)); padding-right:calc(6px + var(--sar)); }
+  #port-facilities{ padding-left:calc(6px + var(--sal)); padding-right:calc(6px + var(--sar)); }
+  #port-body{ padding-left:calc(8px + var(--sal)); padding-right:calc(8px + var(--sar)); }
+  #port-quickbar{ padding-left:calc(6px + var(--sal)); padding-right:calc(6px + var(--sar)); }
+  .modal-overlay{ padding:calc(6px + var(--sat)) calc(6px + var(--sar)) calc(8px + var(--sab)) calc(6px + var(--sal)); }
+  #toast{ top:auto; bottom:calc(104px + var(--sab)); }
+  #region-chips{ bottom:calc(52px + var(--sab)); }
+}
+
+/* ===== v3.9.3 — 외부 의뢰(주점·교역소·관청) · HUD 의뢰 요약 ===== */
+.sq-card{border-left:5px solid #c99a3e}
+.sq-card > h3{flex-wrap:nowrap}
+.sq-card > h3 span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.sq-offer,.sq-row{border:1.5px dashed var(--border);border-radius:7px;padding:5px 7px;margin-bottom:5px;background:#fff9eb;min-width:0}
+.sq-row.active{border-style:solid;background:#fff6e2;border-color:#c99a3e}
+.sq-row.ready{background:#eef6e6;border-color:#6a9a5a;border-style:solid}
+.sq-row-head{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
+.sq-iss{font-size:10px;font-weight:800;color:#6b4a1c;background:#f3e6c8;border:1px solid #d9b464;border-radius:9px;padding:0 6px;white-space:nowrap;line-height:1.5}
+.sq-ttl{font-size:12.5px;line-height:1.3;word-break:keep-all}
+.sq-client{font-size:10.5px;color:#7a4a12;font-weight:700;white-space:nowrap}
+.sq-badge{font-size:9.5px;font-weight:900;border-radius:9px;padding:0 6px;background:#e9e2d4;color:#5a4530;border:1px solid #b8a88a;white-space:nowrap;line-height:1.5}
+.sq-badge.ready{background:#356840;color:#fff;border-color:#2c5534}
+.sq-desc{font-size:11.5px;line-height:1.45;color:#3a2b1c;margin:3px 0;word-break:keep-all}
+.sq-meta{font-size:10.5px;font-weight:700;color:#6b4a1c;line-height:1.4;word-break:keep-all}
+.sq-acts{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;align-items:center}
+.sq-line{display:flex;align-items:center;gap:4px;margin-top:3px;font-size:10.5px;font-weight:800;color:#3a2a16;background:#fbeed2;border:1px solid #c99a3e;border-radius:6px;padding:1px 4px;white-space:nowrap;max-width:100%;cursor:pointer;min-height:0;line-height:1.5}
+.sq-line .sq-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sq-line .sq-cmd{font-size:9.5px;padding:0 5px;border:1px solid var(--gold);border-radius:4px;background:#3a2a16;color:#f6e2c0;font-weight:800;white-space:nowrap;flex-shrink:0}
+.sq-line.ready{background:#e6f0d8;border-color:#6a9a5a}
+@media (max-width:700px){
+  .sq-line{font-size:9.5px}
+  .sq-line .sq-cmd{font-size:9px}
+  .sq-ttl{font-size:11.5px}
+  .sq-desc{font-size:11px}
+  .sq-meta{font-size:10px}
+}
+
+/* ===== v3.9.3 — 학회 보고 거리·등급 차등 보상 ===== */
+.acad-list{display:flex;flex-direction:column;gap:3px;margin-bottom:5px}
+.acad-row{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:4px 6px;border:1px solid #d7c39a;border-radius:6px;background:#fff9eb;min-width:0}
+.acad-name{min-width:0;display:flex;flex-direction:column;gap:1px}
+.acad-name b{font-size:12px;line-height:1.25;word-break:keep-all}
+.acad-why{font-size:10px;font-weight:800;color:#7a4a12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acad-val{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.acad-rew{font-size:10.5px;font-weight:800;color:#2c5a2a;white-space:nowrap}
+.acad-sum{font-size:11px;font-weight:700;color:#4a3410;background:#fff4d8;border:1px dashed var(--gold);border-radius:6px;padding:4px 7px;margin-bottom:5px;line-height:1.45;word-break:keep-all}
+.acad-res{display:flex;flex-direction:column;gap:3px}
+.acad-res-row{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 6px;border:1px solid #d7c39a;border-radius:6px;background:#fff9eb;min-width:0}
+.acad-res-l{min-width:0}
+.acad-res-l b{font-size:12px}
+.acad-res-r{font-size:11px;font-weight:800;color:#2c5a2a;white-space:nowrap;flex-shrink:0}
+@media (max-width:700px){
+  .acad-row{flex-wrap:wrap}
+  .acad-val{margin-left:auto}
+  .acad-rew{font-size:10px}
+}
+
 </style>
 </head>
 <body>
@@ -2379,6 +2455,71 @@ function checkRank(silent){
     if (!silent) openSimpleModal('🎖 작위 상승', `<p><b>${RANKS[idx].name}</b> 칭호 획득!</p><p class="muted" style="margin-top:4px;">축하금 ${100 * idx}냥</p>`);
   }
 }
+
+/* ============================================================================
+   v3.9.3 — 모바일 노치·카메라 렌즈(펀치홀) Safe Area
+   · CSS 변수 --sat/--sab/--sal/--sar = env(safe-area-inset-*) 우선
+   · Android WebView/원스토어·standalone 풀스크린에서 env() 가 0px 으로 내려오면
+     html.sa-fallback-top (32px) · html.sa-fallback-bottom (14px) 최소 안전 여백 폴백
+   · 일반 모바일 브라우저(주소창이 이미 카메라 아래)에는 폴백을 켜지 않는다
+============================================================================ */
+function saEnvProbe(){
+  try {
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;left:-9999px;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);';
+    document.body.appendChild(el);
+    const cs = getComputedStyle(el);
+    const top = parseFloat(cs.paddingTop) || 0, bottom = parseFloat(cs.paddingBottom) || 0;
+    el.remove();
+    return { top, bottom };
+  } catch (e){ return { top: 0, bottom: 0 }; }
+}
+function saIsFullscreenApp(){
+  try {
+    if (window.__ONESTORE_BUILD__ === true) return true;
+    if (window.__ONESTORE_ADS__) return true;
+    if (navigator.standalone === true) return true;
+    if (window.matchMedia){
+      if (window.matchMedia('(display-mode: standalone)').matches) return true;
+      if (window.matchMedia('(display-mode: fullscreen)').matches) return true;
+      if (window.matchMedia('(display-mode: minimal-ui)').matches) return true;
+    }
+    const ua = navigator.userAgent || '';
+    if (/;\s*wv\)/.test(ua)) return true;               // Android WebView
+    if (/Android/i.test(ua) && /Version\/[\d.]+/.test(ua) && !/Chrome\/[\d.]+\.\d+\.\d+\.\d+ Mobile/i.test(ua)) return true;
+    if (window.AndroidBridge || window.__ONESTORE_APP__) return true;
+  } catch (e){}
+  return false;
+}
+function initSafeAreaInsets(){
+  try {
+    const root = document.documentElement;
+    const probe = saEnvProbe();
+    const full = saIsFullscreenApp();
+    const needTop = full && probe.top < 8;          // env(safe-area-inset-top) 가 0/너무 작음 → 최소 32px 폴백
+    const needBottom = full && probe.bottom < 4;    // 하단 내비게이션 바 대비 최소 14px 폴백
+    root.classList.toggle('sa-fallback-top', needTop);
+    root.classList.toggle('sa-fallback-bottom', needBottom);
+    root.dataset.saTop = String(Math.round(probe.top));
+    root.dataset.saBottom = String(Math.round(probe.bottom));
+    root.dataset.saFull = full ? '1' : '0';
+    return { top: probe.top, bottom: probe.bottom, full, needTop, needBottom };
+  } catch (e){ return null; }
+}
+window.__saApply = initSafeAreaInsets;
+(function initSafeAreaBoot(){
+  const run = () => { initSafeAreaInsets(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+  else run();
+  window.addEventListener('resize', run);
+  window.addEventListener('orientationchange', () => setTimeout(run, 60));
+  try {
+    if (window.matchMedia){
+      const mq = window.matchMedia('(display-mode: standalone)');
+      if (mq && mq.addEventListener) mq.addEventListener('change', run);
+    }
+  } catch (e){}
+})();
 
 
 /* ============================================================================
@@ -4327,6 +4468,7 @@ function advanceDay(){
   }
   if (typeof superiorServiceCheck === 'function') superiorServiceCheck();   // v3.8.3 — 복무 일수 충족 시 승진
   if (typeof superiorDeadlineCheck === 'function') superiorDeadlineCheck();
+  if (typeof sqAdvanceDayCheck === 'function') sqAdvanceDayCheck();   // v3.9.3 — 외부 의뢰 기한 만료·진행 동기화
   if (!quietAdvance && typeof superiorPendingReportCheck === 'function') superiorPendingReportCheck();   // v3.8 — 서면 보고 도착 정산
   // v3.5 — 상관 동행 항해 중 돌발 이벤트 (폭풍·밀수단·난파선·해적·발견 단서)
   if (!quietAdvance && state.superior && state.superior.mission && state.superior.mission.type === 'voyage' && state.player.route && state.player.routeMode !== 'land'){
@@ -4477,6 +4619,7 @@ function discoverOne(d){
   sfx('discover');
   toast('🧭 발견: ' + d.name + (d.desc ? ' — ' + d.desc : ''), 3000);
   renderHUD(); drawMap();
+  if (typeof sqOnDiscover === 'function') sqOnDiscover();   // v3.9.3 — 의뢰(발견물 탐사) 진행 동기화
 }
 function hearRumor(){
   if (state.silver < 10) { toast('은화 부족 (10냥)'); return; }
@@ -4510,21 +4653,7 @@ function hearRumor(){
   openSimpleModal('🍵 주점의 소문', html);
   renderHUD();
 }
-function reportDiscoveries(){
-  const list = state.discovered.filter(id => !(state.reported || []).includes(id));
-  if (!list.length) { toast('보고할 새 발견물이 없습니다'); return; }
-  state.reported = state.reported || [];
-  let silver = 0, rep = 0;
-  list.forEach(id => { state.reported.push(id); silver += REPORT_SILVER; rep += REPORT_REP; });
-  state.silver += silver; state.reputation += rep;
-  state.stats.reported = (state.stats.reported || 0) + list.length;
-  sfx('win'); addLog('🏛 발견물 ' + list.length + '건을 학회에 보고했습니다');
-  const preRank = state.rankIdx || 0; checkRank(true);
-  const rankNote = (state.rankIdx || 0) > preRank ? ` · 🎖 ${RANKS[state.rankIdx].name}` : '';
-  openSimpleModal('🏛 학회 보고', `<p>${list.map(id => '· ' + DISCOVERIES.find(d => d.id === id).name).join('<br>')}</p>
-    <p style="margin-top:6px;">은화 <b>${silver}냥</b> · 명성 <b>+${rep}</b>${rankNote}</p>`);
-  checkRegions(); addLoyaltyAll(1, false); renderHUD();
-}
+/* v3.9.3 — 학회 보고(거리 × 등급 차등 보상)는 part 22(p22_academy.js)의 reportDiscoveries() 로 이동 */
 
 /* ===== 해역 제패 ===== */
 function regionOfPort(p){
@@ -4688,6 +4817,7 @@ function enterCurrentPort(preferredId){
   if (typeof updatePortSiegeBtn === 'function') updatePortSiegeBtn(p);   // v3.5 — 적대 항구면 ⚔️ 공성전 버튼
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);   // v3.8.7 — 입항 시점에 화물이 충분해졌으면 즉시 납품·보고 단계로
   if (state.superior && typeof superiorCheckArrival === 'function' && !p.virtual) superiorCheckArrival(p);
+  if (typeof sqOnPortEnter === 'function') sqOnPortEnter(p);   // v3.9.3 — 외부 의뢰(전달·수색·순찰·납품·첩보·공성) 진행 동기화
   checkRegions(); renderHUD(true);
   setTimeout(() => checkMission(), 60);
   setTimeout(() => checkBetrayerAtPort(), 480);
@@ -4901,6 +5031,7 @@ function trade(id, qty){
   }
   // v3.8.7 — 교역 조달 임무: 필요한 품목을 채우면(어느 항구에서 사든) 즉시 '납품·보고' 단계로
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);
+  if (typeof sqCargoSync === 'function') sqCargoSync();   // v3.9.3 — 외부 의뢰 조달·납품 수량 동기화
   renderHUD(); renderPortBody();
   setTimeout(() => checkMission(), 40);
   autoSave();
@@ -4969,7 +5100,8 @@ function renderMarket(el, p){
     ${booms.length ? `<div class="muted" style="margin-bottom:4px;">🔥 이번 달 유행: ${booms.map(b => goodName(b.good) + ' ×' + b.mult).join(' · ')}</div>` : ''}
     <div>${rows}</div>
     <p class="muted" style="margin-top:5px;">싸게 사서 비싸게 팔기 · 많이 사면 시세↑·많이 팔면 시세↓ (월 45%만 회복) · 매입세 1%·하역 수수료 1.5% · 유지비 ${dailyUpkeepSilver()}냥/일</p>
-  </div>`;
+  </div>
+  ${(typeof sqFacilityCardHtml === 'function') ? sqFacilityCardHtml('market', p) : ''}`;
 }
 function influencePct(p){
   const mine = p.invested || 0, riv = p.rivals || 320;
@@ -5039,7 +5171,8 @@ function renderTavern(el, p){
     ${ownTalents.length ? `<div class="sect-t">보유 부관 (${ownTalents.length}명)</div>${ownTalents.map(t => talentRowHtml(t, true, cabinOfOfficer)).join('')}` : ''}
     <div class="sect-t">${p.name}의 인재</div>
     ${talents.length ? talents.map(t => talentRowHtml(t, false, null)).join('') : '<div class="muted">알려진 인재 없음</div>'}
-  </div>`;
+  </div>
+  ${(typeof sqFacilityCardHtml === 'function') ? sqFacilityCardHtml('tavern', p) : ''}`;
 }
 function autoAssignCabins(){
   if (!state || !state.officers || !state.officers.length) { toast('보유 부관이 없습니다'); return; }
@@ -5218,14 +5351,13 @@ function renderOffice(el, p){
       <span class="tiny">100냥 → 발전 +3 · 치안 +2 · 명성 +1</span>
     </div>
     <p class="muted">발전도↑ 매입가↓ · 점유율 경쟁</p>
-    <div class="sect-t">🏛 학회 보고 — 미보고 발견물 ${unreported.length}건</div>
-    ${unreported.length ? `<div class="wrap" style="margin-bottom:5px;">${unreported.map(id => `<span class="badge" style="background:#c99a3e;color:#1b1208;">${DISCOVERIES.find(d => d.id === id).name}</span>`).join(' ')}</div>
-      <button class="primary small" onclick="reportDiscoveries()">학회 보고 (${REPORT_SILVER}냥 · 명성 +${REPORT_REP})</button>` : '<div class="muted">보고할 발견물 없음</div>'}
+    ${(typeof acadOfficeHtml === 'function') ? acadOfficeHtml(p) : ((unreported.length ? `<div class="sect-t">🏛 학회 보고 — 미보고 발견물 ${unreported.length}건</div><button class="primary small" onclick="reportDiscoveries()">학회 보고</button>` : '<div class="sect-t">🏛 학회 보고</div><div class="muted">보고할 발견물 없음</div>'))}
     <div class="sect-t">🎖 작위</div>
     <div class="tiny">현재 <b>${r.name}</b> (명성 ${Math.round(state.reputation)} · 종합 점수 ${Math.round(rankScore())})${nextR ? ` → 다음 작위 <b>${nextR.name}</b> (${nextR.score}점)` : ' — 최고 작위'}</div>
     <div class="sect-t">🗺 7해역 제패 현황</div>
     ${ownRegions.map(({ rg, st }) => `<div class="goal-row ${state.conquered[rg.id] ? 'done' : ''}"><span>${rg.name}${state.conquered[rg.id] ? ' ✓' : ''}</span><span>방문 ${st.visit}/${st.need.visit} · 발견 ${st.disc}/${st.need.disc} · 투자 ${fmt(st.invest)}/${fmt(st.need.invest)}</span></div>`).join('')}
-  </div>`;
+  </div>
+  ${(typeof sqFacilityCardHtml === 'function') ? sqFacilityCardHtml('office', p) : ''}`;
 }
 function investPort(amount){
   const p = getPort(state.player.curPort); if (!p) return;
@@ -5377,6 +5509,7 @@ function loadStateFromJsonText(rawText, fromFile){
     if (typeof endingEnsureDefaults === 'function') endingEnsureDefaults(state);   // v3.8.5 — 엔딩·가문 세대·선대 기록 기본값
     if (typeof collabAfterLoad === 'function') collabAfterLoad(state);              // v3.8.6 — 시공의 섬 주입 · 콜라보 기본값
     if (typeof celebEnsureDefaults === 'function') celebEnsureDefaults(state);      // v3.9.2 — 유명인 연계 미션 기본값
+    if (typeof sqAfterLoad === 'function') sqAfterLoad();                          // v3.9.3 — 외부 의뢰 복원·만료·적장 중복 정리
     if (typeof ostAdNoteGameStart === 'function') ostAdNoteGameStart(false);       // v3.9.2 — 원스토어 광고 초반 보호 시각(미설정 시에만)
     document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
     if (typeof migrateSaveV38 === 'function') migrateSaveV38(state);   // v3.8 — 구 좌표(3000×1700) 세이브를 새 1:1 좌표계로 변환
@@ -6119,6 +6252,7 @@ function beginPrologue(){
   if (state.player && state.player.generation == null) state.player.generation = 1;
   if (typeof collabEnsureDefaults === 'function') collabEnsureDefaults(state);   // v3.8.6 — 시공의 섬 콜라보 기본값
   if (typeof celebEnsureDefaults === 'function') celebEnsureDefaults(state);     // v3.9.2 — 유명인 연계 미션 기본값
+  if (typeof sqEnsureDefaults === 'function') sqEnsureDefaults(state);           // v3.9.3 — 외부 의뢰 기본값
   if (typeof ostAdNoteGameStart === 'function') ostAdNoteGameStart(true);       // v3.9.2 — 새 게임: 첫 3분·첫 입항 2회 광고 보호 시작
   if (typeof startRoleApplyOnBegin === 'function') startRoleApplyOnBegin();   // v3.8 후속 — 연도·인물별 부하/독립 출발
   else if (typeof superiorStartNew === 'function') superiorStartNew();
@@ -6445,7 +6579,8 @@ function renderHUD(force){
     <div class="tiny" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px;">${status}</div>
     <div class="tiny fleet-line ${sepNow ? (fStolen ? 'stolen' : 'sep') : ''}">${fleetTxt}</div>
     ${(state.superior && typeof superiorHudLineHtml === 'function') ? superiorHudLineHtml() : ''}
-    ${(typeof commandHudLineHtml === 'function') ? commandHudLineHtml() : ''}</div>`;
+    ${(typeof commandHudLineHtml === 'function') ? commandHudLineHtml() : ''}
+    ${(typeof sqHudLineHtml === 'function') ? sqHudLineHtml() : ''}</div>`;
   const pqb = document.getElementById('pq-repair'); if (pqb) pqb.disabled = sepNow; const qrb = document.getElementById('qr-repair'); if (qrb) qrb.disabled = sepNow;
   // HUD TR
   const isMob = isMobileLayout();
@@ -6950,6 +7085,7 @@ function openMenu(){
       <button onclick="openStartModal(true)">🌅 새 게임</button>
       <button id="menu-chronicle" onclick="openChronicle()">📜 연대기 결산</button>
       ${typeof celebArcListHtml === 'function' ? `<button id="menu-celeb-arcs" onclick="openCelebArcList()">🌍 세계 인연 연계 (${celebArcDoneCount()}/${celebArcOrder().length})</button>` : ''}
+      ${typeof sqOpenModal === 'function' ? `<button id="menu-side-quests" onclick="sqOpenModal()">📜 외부 의뢰 (${sqActiveCount()}/${SQ_MAX_ACTIVE})</button>` : ''}
       <button onclick="openCaptivesModal()">⛓ 포로 관리 (${(state.captives || []).length})</button>
       <button id="menu-diplomacy" onclick="openDiplomacyPanel()">📜 외교·수배 (${typeof diploWantedCount === 'function' ? diploWantedCount() : 0})</button>
       <button onclick="openCommandModal()">⚓ 함대 지휘 (${commandDirectList().length}/${getCommandLimit(state) === Infinity ? '전체' : getCommandLimit(state)})</button>
@@ -7504,6 +7640,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     faction: opts.faction || null, distress: opts.distress || null, allyJoin: _v37AllyJoin, punitive: !!opts.punitive,
     reload: pSt.reload * _witR, reloadMax: pSt.reload * _witR, fireCd:0, boardCd:0, utilityLeft:2, mods: _mods,
     tactic: null, tacticCd: 0, moraleCollapse: false, celebArc: opts.celebArc || null,
+    sideQuestId: opts.sideQuestId || null,   // v3.9.3 — 외부 의뢰(해적·왜구 토벌) 연동
     steer: { active:false, x:0, y:0 }, steerHold: 0, orbitDir: 1,
     wind: { angle: w.angle, name: w.name },
     shots: [], parts: [], pops: [], fireships: [],
@@ -8409,7 +8546,7 @@ function finishBattle(win){
   if (!battle) return;
   const b = battle; battle = null;
   // v3.9.2 — 해전 패배 재도전(리워드 광고)용 기록
-  if (typeof window !== 'undefined') window.__ostLastNavalDefeat = { enemyName: b.enemyName, portId: b.portId || null, opts: { kind: b.kind, faction: b.faction || null, img: b.img || null, boss: b.boss, source: b.source || null, celebArc: b.celebArc || null } };
+  if (typeof window !== 'undefined') window.__ostLastNavalDefeat = { enemyName: b.enemyName, portId: b.portId || null, opts: { kind: b.kind, faction: b.faction || null, img: b.img || null, boss: b.boss, source: b.source || null, celebArc: b.celebArc || null, sideQuestId: b.sideQuestId || null } };
   if (typeof collabConsumeHazmat === 'function') collabConsumeHazmat();   // v3.8.6 — 다음 해전 피격 경감 버프는 이 해전으로 소모
   const _v36Ctx = (typeof v36SuperiorBattleContext === 'function') ? v36SuperiorBattleContext('naval') : null;   // v3.6 — 상관 동행 전투 전사 판정용
   const _v37 = (typeof v37OnNavalFinish === 'function') ? v37OnNavalFinish(b, !!win) : null;   // v3.7 — 외교·수배·원군·구원 결과 적용
@@ -8520,6 +8657,7 @@ function finishBattle(win){
     </div>`);
   }
   if (typeof celebOnNavalFinish === 'function') celebOnNavalFinish(b, !!win);   // v3.9.2 — 유명인 연계 해전(해적 소탕·은선 추적) 진행
+  if (typeof sqOnNavalFinish === 'function') sqOnNavalFinish(b, !!win);         // v3.9.3 — 외부 의뢰 토벌 진행
   if (!win && _v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') v36SuperiorBattleDeathRoll(false, _v36Ctx);   // v3.6 — 패배·중상 8%
   checkRegions(); renderHUD(true); saveGame(true);
   if (state.captivity && typeof openPrisonModal === 'function') openPrisonModal('main');
@@ -11281,7 +11419,8 @@ function startLandBattle(enemyName, opts = {}){
     enemyCom: com, stats: { killed:0, lost:0, routed:0, enemyLost:0, allyLost:0 },
     banner: { text: _v37AllyJoin ? ('📯 ' + _v37AllyJoin.faction + ' 의병대 합류!') : (siege ? '⚔ 성문을 부수고 점령하라!' : '⚔ 육상전 개시!'), life: 2.6, max: 2.6 },
     endTimer: 0, endWin: false, uiT: 0, shake: 0,
-    volleyCd: 0, bombardCd: 0, duelCd: 0, duelUsed: 0, source: opts.source || 'field'
+    volleyCd: 0, bombardCd: 0, duelCd: 0, duelUsed: 0, source: opts.source || 'field',
+    sideQuestId: opts.sideQuestId || null   // v3.9.3 — 외부 의뢰(산적 토벌·공성 참전) 연동
   };
   const T = lbTerrainNow();
   landBattle.logs = [
@@ -11983,6 +12122,7 @@ function finishLandBattle(win){
     </div>`);
   }
   if (!win && _v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') v36SuperiorBattleDeathRoll(false, _v36Ctx);   // v3.6 — 패배·중상 8%
+  if (typeof sqOnLandFinish === 'function') sqOnLandFinish(b, !!win);   // v3.9.3 — 외부 의뢰 토벌·공성 진행 (점령 반영 후)
   checkRegions(); renderHUD(true); saveGame(true);
 }
 
@@ -12006,7 +12146,7 @@ function updatePortSiegeBtn(p){
     else { wEl.textContent = ''; wEl.style.display = 'none'; }
   }
 }
-function startSiegeBattle(portId){
+function startSiegeBattle(portId, opts){
   if (!state) return;
   if (state.captivity){ prisonBlocksAction(); return; }
   const p = getPort(portId || state.player.curPort); if (!p) return;
@@ -12015,7 +12155,8 @@ function startSiegeBattle(portId){
   const nm = squadNames[p.owner] || (p.owner + ' 수성대');
   updatePortSiegeBtn(p);
   const com = lbCommanderFor('garrison', nm, { faction: p.owner });
-  startLandBattle(nm, { kind:'garrison', siege: p.id, terrain:'wall', boss:true, enemyCom: com, source:'siege', faction: p.owner, siegeOwner: p.owner });
+  startLandBattle(nm, { kind:'garrison', siege: p.id, terrain:'wall', boss:true, enemyCom: com, source:'siege', faction: p.owner, siegeOwner: p.owner,
+    sideQuestId: (opts && opts.sideQuestId) || null });   // v3.9.3 — 외부 의뢰(공성 참전) 연동
 }
 
 /* ---------- 육로 조우 → 육상전 ---------- */
@@ -13366,6 +13507,7 @@ function deathHeir(){
       <div class="bt-res-loot" id="heir-ancestors-note"><b>계승</b> — ${isOfficerHeir ? relation + ' ' + esc(heir.name) : '가문 후계자'}가 유지를 이어받았다. 은화 70% · 함대 · 발견물 · 포로 · 역사 분기 · 엔딩 기록 계승 · 명성·병력 일부 유지.<br>🪦 선대 ${genOld}대 ${esc(old.name)}의 묘비명 — ${esc(epitaph)}</div>
     </div>`;
   openSimpleModal('👑 계승 — ' + heirName, html);
+  if (typeof sqOnSuccession === 'function') sqOnSuccession('heir');   // v3.9.3 — 후계자 계승 시 외부 의뢰 안전 처리
   renderHUD(true); drawMap(); saveGame(true);
   setTimeout(() => { if (!document.querySelector('.modal-overlay.show')) reopenMissionIfNeeded(); }, 120);
   if (state.captivity) openPrisonModal('main');
@@ -14078,6 +14220,7 @@ function v36SuccFinish(html, title, historyText, type){
   state.history = state.history || [];
   state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type: type || 'succession', text: historyText });
   addLog(historyText);
+  if (typeof sqOnSuccession === 'function') sqOnSuccession('superior');   // v3.9.3 — 상관 서거·후계 계승 시 외부 의뢰 안전 처리
   if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
   try { checkRank(true); } catch (e) {}
   renderHUD(true);
@@ -14438,6 +14581,7 @@ function v37FactionChanged(newFac){
   if (!state.relations) v37InitDiplomacy();
   if (state.relations[newFac] == null || state.relations[newFac] < V37_STATUS_ALLY_MIN) state.relations[newFac] = 70;
   if (state.wanted && state.wanted[newFac]){ /* 수배는 유지 */ }
+  if (typeof sqOnFactionChange === 'function') sqOnFactionChange();   // v3.9.3 — 세력 변경 시 외부 의뢰 대상·진행 재점검
 }
 
 /* ---------- 기본 조회 ---------- */
@@ -19598,6 +19742,949 @@ function ostRewardBattleRetry(){
     renderHUD(true); saveGame(true);
     startNavalBattle(r.enemyName, r.portId, Object.assign({}, r.opts || {}));
   }, () => toast('광고를 끝까지 보지 않아 재도전이 취소되었습니다', 2200));
+}
+
+
+/* ============================================================================
+   part 21 (v3.9.3) — 외부 의뢰(계약·청탁·특명) 미션 시스템
+   · 상관 임무(state.superior.mission)와 완전히 분리된 별도 슬롯 state.sideQuests (동시 최대 3개 수락)
+   · 발주처 3곳 — 실제 항구 시설과 연결:
+       ① 주점(게시판·의뢰인): 해적·왜구 토벌 / 밀서·소식 전달 / 실종자 수색 / 발견물 탐사
+       ② 교역소(상인 조합·대상): 특산품 조달(어느 항구에서든 · 보유 화물 제외) / 급행 납품
+       ③ 관청(현지 수령·태수·총독·영주): 치안 순찰(입항 가능 항구만) / 구호 물자 / 첩보·공성(적 항구 전용)
+   · 1592년 이전 평화기에는 명·조선·일본 정규군 공격 의뢰 금지 — 왜구·산적·해적만
+   · 이미 보유 중인 포로·등용 부관·사망자를 의뢰 적장으로 중복 생성 금지(cpEnemyBlockSet 재사용)
+   · 보상: 은화·명성·공적(소량, 상관 임무보다 작게)·세력 우호도·보급 — 초반 수익 과잉 방지
+   · 수락·포기·보고·완료·만료(기한) · 세이브/로드 자동 복원 · 후계자 계승 시 안전 처리
+============================================================================ */
+const SQ_MAX_ACTIVE = 3;
+const SQ_BOARD_REFRESH_DAYS = 5;
+const SQ_ISSUER_LABEL = { tavern:'주점 게시판', market:'상인 조합', office:'관청 청탁' };
+const SQ_ISSUER_ICON = { tavern:'🍵', market:'⚖️', office:'🏛' };
+const SQ_OFFICE_TITLES = {
+  '조선':'현지 수령', '일본':'영주', '명나라':'태수', '류큐':'총관', '무소속':'자유항 관장',
+  '오스만':'베이', '무굴':'수바다르', '포르투갈':'캡틴', '스페인':'총독', '네덜란드':'총독', '잉글랜드':'총독',
+  '프랑스':'총독', '덴마크':'총독', '스웨덴':'총독', '러시아':'보이보드', '베네치아':'포데스타',
+  '페르시아':'칸', '여진':'수장', '대월':'왕', '아유타야':'프라야', '헤로':'총독', '한자':'한자 동맹 대표'
+};
+const SQ_RELIEF_GOODS = ['rice', 'timber', 'ceramic', 'sulfur', 'iron', 'tea', 'cotton'];
+
+/* ---------- 기본값 · 찾기 도우미 ---------- */
+function sqEnsureDefaults(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  if (!st) return null;
+  if (!Array.isArray(st.sideQuests)) st.sideQuests = [];
+  if (!st.sideQuestBoard || typeof st.sideQuestBoard !== 'object') st.sideQuestBoard = {};
+  if (typeof st.sideQuestSeq !== 'number') st.sideQuestSeq = 0;
+  if (!st.sideQuestStats || typeof st.sideQuestStats !== 'object') st.sideQuestStats = { accepted:0, done:0, failed:0, abandoned:0 };
+  ['accepted', 'done', 'failed', 'abandoned'].forEach(k => { if (typeof st.sideQuestStats[k] !== 'number') st.sideQuestStats[k] = 0; });
+  st.sideQuests = st.sideQuests.filter(q => q && q.id && q.type && q.stage);
+  return st;
+}
+function sqFind(id){ return state && Array.isArray(state.sideQuests) ? (state.sideQuests.find(q => q.id === id) || null) : null; }
+function sqActiveCount(){ return (state && Array.isArray(state.sideQuests)) ? state.sideQuests.length : 0; }
+function sqReadyCount(){ return (state && Array.isArray(state.sideQuests)) ? state.sideQuests.filter(q => q.stage === 'report').length : 0; }
+function sqHeld(id){ return Math.max(0, Math.floor(((state && state.cargo) || {})[id] || 0)); }
+function sqGoodBase(id){ const g = (typeof GOODS !== 'undefined') ? GOODS.find(x => x.id === id) : null; return g ? g.base : 40; }
+function sqRealPort(id){ const p = (typeof getPort === 'function') ? getPort(id) : null; return (p && !p.virtual) ? p : null; }
+function sqPortName(id){ const p = (typeof getPort === 'function') ? getPort(id) : null; return p ? p.name : id; }
+function sqLeftDays(q){ return q && q.deadlineDay ? Math.max(0, q.deadlineDay - (state.dayCount || 0)) : null; }
+function sqRangeDays(){ return (state && state.superior && typeof superiorRankRangeDays === 'function') ? superiorRankRangeDays(state.superior) : 999; }
+function sqLegDays(a, b){ if (!a || !b || a.id === b.id) return 0; try { return Math.max(0.5, Math.round(superiorApproxLegDays(a, b) * 10) / 10); } catch (e){ return 1; } }
+function sqReachable(from, to){ if (!from || !to) return false; try { return superiorApproxLegDays(from, to) <= sqRangeDays(); } catch (e){ return true; } }
+
+/* ---------- 결정론 RNG · 의뢰인 ---------- */
+function sqRng(seedStr){
+  let s = Math.floor(hash01(String(seedStr)) * 2147483646) + 1;
+  return function(){ s = (s * 48271) % 2147483647; return s / 2147483647; };
+}
+function sqShuffle(arr, rng){ const a = arr.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function sqPickFrom(arr, rng){ return arr[Math.floor(rng() * arr.length) % arr.length]; }
+function sqOwnerNamePool(owner){
+  const nb = (typeof NAMES_BY_FACTION !== 'undefined' && NAMES_BY_FACTION[owner]) ? NAMES_BY_FACTION[owner] : null;
+  if (nb && nb.length) return nb;
+  return (typeof NAMES_BY_FACTION !== 'undefined' && NAMES_BY_FACTION['무소속']) ? NAMES_BY_FACTION['무소속'] : ['상인'];
+}
+function sqClient(issuer, p, seed){
+  const pool = sqOwnerNamePool(p.owner);
+  const nm = pool[Math.floor(hash01('sqclient|' + issuer + '|' + p.id + '|' + seed) * pool.length) % pool.length];
+  let role;
+  if (issuer === 'tavern') role = (hash01('sqrole|' + p.id + '|' + seed) < 0.5) ? '주점 주인' : '게시판 의뢰인';
+  else if (issuer === 'market') role = (hash01('sqrole|' + p.id + '|' + seed) < 0.5) ? '상인 조합 대표' : '대상';
+  else role = SQ_OFFICE_TITLES[p.owner] || '현지 영주';
+  return { name: nm, role };
+}
+function sqPickCommander(poolKey, seed){
+  if (typeof cpPickEnemyName !== 'function') return null;
+  let name = cpPickEnemyName(poolKey, 'sq|' + seed, true);
+  const b = (typeof cpEnemyBlockSet === 'function') ? cpEnemyBlockSet({ skipPending: true }) : null;
+  if (b && name && (b.names.has(name) || b.ids.has(name))){
+    name = cpPickEnemyName(poolKey, 'sq2|' + seed + '|' + ((state && state.dayCount) || 0), true);
+  }
+  if (b && name && (b.names.has(name) || b.ids.has(name))) return null;
+  return name || null;
+}
+
+/* ---------- 항구 필터 ---------- */
+function sqEnterable(p){ return !!(p && !p.virtual && typeof superiorPortEnterable === 'function' && superiorPortEnterable(p)); }
+function sqHostile(p){ return !!(p && !p.virtual && typeof superiorPortIsHostileEnemy === 'function' && superiorPortIsHostileEnemy(p)); }
+function sqAttackAllowedPeacetime(port){
+  if (!port) return false;
+  if (typeof v37IsWarTime === 'function' && v37IsWarTime()) return true;
+  return ['조선', '명나라', '일본'].indexOf(port.owner) < 0;   // 1592 이전 평화기 — 정규군(조선·명·일본) 공격 의뢰 금지
+}
+function sqNearbyEnterable(p, opts){
+  opts = opts || {};
+  const out = [];
+  const list = (typeof realPorts === 'function') ? realPorts() : ((state && state.ports) || []);
+  list.forEach(q => {
+    if (!q || q.id === p.id) return;
+    if (!sqEnterable(q)) return;
+    if (opts.sameRegion && regionOfPort(q) !== regionOfPort(p)) return;
+    if (!sqReachable(p, q)) return;
+    out.push({ p: q, d: sqLegDays(p, q) });
+  });
+  out.sort((a, b) => a.d - b.d);
+  return out;
+}
+function sqHostileTargets(p){
+  const out = [];
+  const list = (typeof realPorts === 'function') ? realPorts() : ((state && state.ports) || []);
+  list.forEach(q => {
+    if (!q || q.id === p.id) return;
+    if (!sqHostile(q)) return;
+    if (!sqAttackAllowedPeacetime(q)) return;
+    if (!sqReachable(p, q)) return;
+    out.push({ p: q, d: sqLegDays(p, q) });
+  });
+  out.sort((a, b) => a.d - b.d);
+  return out;
+}
+
+/* ---------- 의뢰 생성 (발주처 3곳) ---------- */
+function sqOfferHunt(p, rng, seedBase){
+  const mode = rng() < 0.22 ? 'land' : 'naval';
+  const poolKey = mode === 'land' ? '산적' : '해적';
+  const commander = sqPickCommander(poolKey, seedBase + '|hunt|' + mode);
+  if (!commander) return null;
+  const ea = regionOfPort(p) === 'ea';
+  const enemyName = mode === 'land' ? (ea ? '왜구 약탈대' : '산적 패거리') : (ea ? '왜구 해적선' : '해적 습격대');
+  const client = sqClient('tavern', p, seedBase);
+  return {
+    issuer:'tavern', portId:p.id, type:'hunt', huntMode:mode, enemyName,
+    commander: { name: commander, poolKey },
+    title: (mode === 'land' ? '산적 소탕' : '해적 토벌') + ' — ' + enemyName + ' 격파',
+    desc: `${client.role} ${client.name}: “${p.name} 연안을 노리는 ${enemyName}. 두목 ${josa(commander, '을/를')} 쳐부숴 주시오. 출전하면 곧장 ${mode === 'land' ? '육상전' : '해전'}이 열립니다.”`,
+    clientRole: client.role, clientName: client.name,
+    reward: { silver: mode === 'naval' ? 38 : 32, rep: 3, merit: 3, supplies: { powder: 6 } },
+    deadlineDays: 25
+  };
+}
+function sqOfferVisit(p, rng, seedBase, kind){
+  const cands = sqNearbyEnterable(p).slice(0, 8);
+  if (!cands.length) return null;
+  const pick = sqPickFrom(cands, rng);
+  const t = pick.p, legD = pick.d;
+  const client = sqClient('tavern', p, seedBase);
+  const dl = Math.min(60, Math.max(12, Math.ceil(legD * 2) + 14));
+  if (kind === 'letter'){
+    return { issuer:'tavern', portId:p.id, type:'letter', targetPortId:t.id,
+      title:'밀서 전달 — ' + t.name,
+      desc:`${client.role} ${client.name}: “${t.name}의 수령에게 전할 밀서라오. 남의 눈을 피해 조용히 전해 주시오.” — ${t.name}에 입항하면 완료.`,
+      clientRole: client.role, clientName: client.name,
+      reward: { silver: 16 + Math.round(legD * 1.6), rep: 2, merit: 2 }, deadlineDays: dl };
+  }
+  return { issuer:'tavern', portId:p.id, type:'rescue', targetPortId:t.id,
+    title:'실종자 수색 — ' + t.name + ' 부근',
+    desc:`${client.role} ${client.name}: “우리 선원 하나가 ${t.name} 부근에서 연락이 끊겼소. 찾아 오면 사례하겠소.” — ${t.name}에 입항해 수색하면 완료.`,
+    clientRole: client.role, clientName: client.name,
+    reward: { silver: 24 + Math.round(legD * 1.2), rep: 3, merit: 2, supplies: { rice: 40, water: 40 } }, deadlineDays: Math.min(60, dl + 4) };
+}
+function sqOfferDiscover(p, rng, seedBase){
+  const client = sqClient('tavern', p, seedBase);
+  return { issuer:'tavern', portId:p.id, type:'discover', baseCount: (state.discovered || []).length,
+    title:'미지의 발견물 탐사',
+    desc:`${client.role} ${client.name}: “아직 지도에도 없는 새 발견물 하나만 찾아 오시오. 소문과 관측이 단서가 될 것이오.” — 새 발견물 1곳을 발견하면 완료.`,
+    clientRole: client.role, clientName: client.name,
+    reward: { silver: 32, rep: 3, merit: 3 }, deadlineDays: 45 };
+}
+function sqProcureCandidates(p, excludeGoods){
+  let near = sqNearbyEnterable(p, { sameRegion: true });
+  if (near.length < 4) near = sqNearbyEnterable(p);
+  const pool = near.slice(0, 10).map(x => x.p);
+  const seen = new Set(excludeGoods || []);
+  const out = [];
+  pool.forEach(q => {
+    const gid = (typeof SPECIALTY !== 'undefined') ? SPECIALTY[q.id] : null;
+    if (!gid || seen.has(gid)) return;
+    seen.add(gid);
+    const base = sqGoodBase(gid);
+    const qty = base <= 60 ? 3 : 2;
+    if (sqHeld(gid) >= qty) return;          // 이미 목표 수량 이상 보유한 품목은 신규 의뢰에서 제외
+    out.push({ goodId: gid, recPortId: q.id, qty, base, held: sqHeld(gid) });
+  });
+  return out;
+}
+function sqOfferProcure(p, rng, seedBase, excludeGoods){
+  const cands = sqProcureCandidates(p, excludeGoods);
+  if (!cands.length) return null;
+  const cand = sqShuffle(cands, rng)[0];
+  const client = sqClient('market', p, seedBase);
+  const nm = goodName(cand.goodId);
+  const silver = Math.max(18, Math.round(cand.base * 0.55 * cand.qty)) + 12;
+  return { issuer:'market', portId:p.id, type:'procure', goodId:cand.goodId, qty:cand.qty, recPortId:cand.recPortId,
+    title:`특산품 조달 — ${nm} ${cand.qty}개`,
+    desc:`${client.role} ${client.name}: “${nm} ${cand.qty}개만 모아 주시오. ${sqPortName(cand.recPortId)} 등 어느 항구에서 사든 수량만 채우면 되오.” (추천 항구는 힌트) — 보유 수량이 ${cand.qty}개가 되면 완료.`,
+    clientRole: client.role, clientName: client.name,
+    reward: { silver, rep: 2, merit: 2 }, deadlineDays: 40 };
+}
+function sqOfferDeliver(p, rng, seedBase){
+  const cands = sqProcureCandidates(p);
+  if (!cands.length) return null;
+  const cand = sqShuffle(cands, rng)[0];
+  const client = sqClient('market', p, seedBase);
+  const nm = goodName(cand.goodId);
+  const silver = Math.max(24, Math.round(cand.base * 0.75 * cand.qty)) + 22;
+  return { issuer:'market', portId:p.id, type:'deliver', goodId:cand.goodId, qty:cand.qty, recPortId:cand.recPortId,
+    title:`급행 납품 — ${nm} ${cand.qty}개 (${p.name})`,
+    desc:`${client.role} ${client.name}: “급한 주문이오! ${nm} ${cand.qty}개를 ${p.name} 교역소로 가져오시오. 어느 항구에서 구했든 상관없소.” — ${p.name}에 ${cand.qty}개를 들고 입항하면 납품 가능(납품 시 화물 소모).`,
+    clientRole: client.role, clientName: client.name,
+    reward: { silver, rep: 3, merit: 3 }, deadlineDays: 24 };
+}
+function sqOfferPatrol(p, rng, seedBase){
+  const near = sqNearbyEnterable(p, { sameRegion: true });
+  const pool = (near.length >= 2) ? near : sqNearbyEnterable(p);
+  if (pool.length < 2) return null;
+  const n = (pool.length >= 3 && rng() < 0.5) ? 3 : 2;
+  const stops = sqShuffle(pool.slice(0, 6), rng).slice(0, n).map(x => ({ id: x.p.id }));
+  let days = 0, prev = p;
+  stops.forEach(s => { const q = getPort(s.id); if (q){ days += sqLegDays(prev, q); prev = q; } });
+  days = Math.round(days * 10) / 10;
+  const client = sqClient('office', p, seedBase);
+  return { issuer:'office', portId:p.id, type:'patrol', stops,
+    title:'치안 순찰 — ' + stops.map(s => sqPortName(s.id)).join(' · '),
+    desc:`${client.role} ${client.name}: “${p.name} 주변 항구들의 치안을 살펴 주게. ${stops.map(s => sqPortName(s.id)).join(' → ')} 순서로 돌면 되네.” — 순찰지를 모두 입항하면 완료.`,
+    clientRole: client.role, clientName: client.name,
+    reward: { silver: 22 + stops.length * 6 + Math.round(days), rep: 3, merit: 3, relation: 3, relationFaction: p.owner, supplies: { rice: 50, water: 50 } },
+    deadlineDays: Math.max(20, Math.ceil(days * 2) + 15) };
+}
+function sqOfferRelief(p, rng, seedBase){
+  const goods = SQ_RELIEF_GOODS.filter(g => sqHeld(g) < (sqGoodBase(g) <= 60 ? 3 : 2));
+  if (!goods.length) return null;
+  const gid = sqPickFrom(goods, rng);
+  const base = sqGoodBase(gid);
+  const qty = base <= 60 ? 3 : 2;
+  const client = sqClient('office', p, seedBase);
+  const nm = goodName(gid);
+  return { issuer:'office', portId:p.id, type:'relief', goodId:gid, qty, recPortId: null,
+    title:`구호 물자 — ${nm} ${qty}개`,
+    desc:`${client.role} ${client.name}: “흉작으로 백성이 곤하오. ${nm} ${qty}개만 ${p.name} 관청에 보태 주시오.” — ${nm} ${qty}개를 모아 보고하면 완료(납품 시 화물 소모 · 항구 치안 상승).`,
+    clientRole: client.role, clientName: client.name,
+    reward: { silver: Math.max(10, Math.round(base * 0.45 * qty)) + 8, rep: 4, merit: 3, relation: 5, relationFaction: p.owner },
+    deadlineDays: 40 };
+}
+function sqOfferSpy(p, rng, seedBase){
+  const hostiles = sqHostileTargets(p);
+  if (!hostiles.length) return null;
+  const top = hostiles.slice(0, 3);
+  const pick = top[Math.floor(rng() * top.length) % top.length];
+  const t = pick.p, legD = pick.d;
+  const client = sqClient('office', p, seedBase);
+  return { issuer:'office', portId:p.id, type:'spy', targetPortId:t.id,
+    title:`첩보 — ${t.name}(${t.owner}) 잠입`,
+    desc:`${client.role} ${client.name}: “적항 ${t.name}의 수비 사정을 알아 오게. 잠입은 ${t.name} 앞바다에서 시도할 수 있소.” — ${t.name} 앞바다에서 첩보 잠입에 성공하면 완료.`,
+    clientRole: client.role, clientName: client.name,
+    reward: { silver: 42, rep: 4, merit: 4, relation: 2, relationFaction: p.owner },
+    deadlineDays: Math.max(20, Math.ceil(legD * 2) + 16) };
+}
+function sqOfferSiege(p, rng, seedBase){
+  const hostiles = sqHostileTargets(p);
+  if (!hostiles.length) return null;
+  const top = hostiles.slice(0, 3);
+  const pick = top[Math.floor(rng() * top.length) % top.length];
+  const t = pick.p, legD = pick.d;
+  const client = sqClient('office', p, seedBase);
+  return { issuer:'office', portId:p.id, type:'siege', targetPortId:t.id,
+    title:`공성 참전 — ${t.name}(${t.owner}) 함락`,
+    desc:`${client.role} ${client.name}: “적항 ${josa(t.name, '을/를')} 쳐부수어 주게. 공성전으로 함락하면 후히 사례하겠소.” — ${t.name}에 입항해 공성전을 열고 승리하면 완료.`,
+    clientRole: client.role, clientName: client.name,
+    reward: { silver: 88, rep: 6, merit: 6, relation: 5, relationFaction: p.owner },
+    deadlineDays: Math.max(30, Math.ceil(legD * 2) + 25) };
+}
+function sqGenTavernOffers(p, rng, seedBase){
+  const out = [];
+  const types = sqShuffle(['hunt', 'letter', 'rescue', 'discover'], rng);
+  for (const t of types){
+    if (out.length >= 2) break;
+    let o = null;
+    if (t === 'hunt') o = sqOfferHunt(p, rng, seedBase);
+    else if (t === 'letter') o = sqOfferVisit(p, rng, seedBase, 'letter');
+    else if (t === 'rescue') o = sqOfferVisit(p, rng, seedBase, 'rescue');
+    else if (t === 'discover') o = sqOfferDiscover(p, rng, seedBase);
+    if (o) out.push(o);
+  }
+  return out;
+}
+function sqGenMarketOffers(p, rng, seedBase){
+  const out = [];
+  const o1 = sqOfferProcure(p, rng, seedBase);
+  if (o1) out.push(o1);
+  const o2 = sqOfferDeliver(p, rng, seedBase);
+  if (o2 && !(o1 && o1.type === o2.type && o1.goodId === o2.goodId)) out.push(o2);
+  if (out.length < 2){
+    const ex = out.map(o => o.goodId);
+    const o3 = sqOfferProcure(p, rng, seedBase + '|b', ex);
+    if (o3) out.push(o3);
+    else if (out.length < 2){
+      const o4 = sqOfferDeliver(p, rng, seedBase + '|c');
+      if (o4 && !out.some(o => o.goodId === o4.goodId)) out.push(o4);
+    }
+  }
+  return out.slice(0, 2);
+}
+function sqGenOfficeOffers(p, rng, seedBase){
+  const out = [];
+  const hostiles = sqHostileTargets(p);
+  const order = [];
+  if (hostiles.length) order.push(rng() < 0.5 ? 'spy' : 'siege');
+  sqShuffle(['patrol', 'relief', 'spy', 'siege'], rng).forEach(t => { if (!order.includes(t)) order.push(t); });
+  for (const t of order){
+    if (out.length >= 2) break;
+    let o = null;
+    if (t === 'patrol') o = sqOfferPatrol(p, rng, seedBase);
+    else if (t === 'relief') o = sqOfferRelief(p, rng, seedBase);
+    else if (t === 'spy') o = sqOfferSpy(p, rng, seedBase);
+    else if (t === 'siege') o = sqOfferSiege(p, rng, seedBase);
+    if (o) out.push(o);
+  }
+  return out;
+}
+function sqGenOffers(portId, issuer, cycle){
+  if (!state) return [];
+  const p = sqRealPort(portId); if (!p) return [];
+  if (state.captivity) return [];
+  const seedBase = portId + '|' + issuer + '|' + cycle + '|' + ((state.dayCount) || 0);
+  const rng = sqRng(seedBase);
+  try {
+    if (issuer === 'tavern') return sqGenTavernOffers(p, rng, seedBase);
+    if (issuer === 'market') return sqGenMarketOffers(p, rng, seedBase);
+    if (issuer === 'office') return sqGenOfficeOffers(p, rng, seedBase);
+  } catch (e){ console.error(e); }
+  return [];
+}
+function sqBoardFor(portId, issuer){
+  sqEnsureDefaults(state);
+  const key = portId + '|' + issuer;
+  const day = state.dayCount || 0;
+  let b = state.sideQuestBoard[key];
+  if (!b || !Array.isArray(b.offers) || (day - (b.day || 0) >= SQ_BOARD_REFRESH_DAYS)){
+    const cycle = (b && typeof b.cycle === 'number') ? b.cycle + 1 : 0;
+    b = { day, cycle, offers: sqGenOffers(portId, issuer, cycle) };
+    state.sideQuestBoard[key] = b;
+  }
+  return b;
+}
+
+/* ---------- 진행 판정 ---------- */
+function sqUpdateQuest(q, silent){
+  if (!state || !q) return false;
+  const metNow = () => {
+    if (q.type === 'procure' || q.type === 'relief') return sqHeld(q.goodId) >= q.qty;
+    if (q.type === 'deliver') return sqHeld(q.goodId) >= q.qty && state.player.curPort === q.portId;
+    if (q.type === 'patrol') return (q.stops || []).length > 0 && q.stops.every(s => s.visited);
+    if (q.type === 'letter' || q.type === 'rescue') return !!q.met;
+    if (q.type === 'discover') return (state.discovered || []).length > (q.baseCount || 0);
+    if (q.type === 'hunt' || q.type === 'spy') return !!q.met;
+    if (q.type === 'siege'){ const tp = getPort(q.targetPortId); return !!tp && (tp.owner === state.player.faction || (state.conqueredPorts || []).includes(tp.id)); }
+    return false;
+  };
+  if (q.stage === 'report'){
+    if (q.type === 'procure' || q.type === 'deliver' || q.type === 'relief'){
+      if (sqHeld(q.goodId) < q.qty){ q.stage = 'active'; delete q.doneDay; if (!silent){ toast('📜 의뢰 — 화물이 부족해져 다시 진행 중', 2200); } if (typeof sqRefreshHud === 'function') sqRefreshHud(); return true; }
+    }
+    return false;
+  }
+  if (q.stage !== 'active') return false;
+  if (!metNow()) return false;
+  q.stage = 'report'; q.doneDay = state.dayCount || 0;
+  q.met = true;
+  if (!silent){
+    toast('📜 의뢰 목표 달성 — ' + q.title + ' · 보고·보상 수령 가능', 2600);
+    addLog('📜 의뢰 목표 달성 — ' + q.title + ' (' + (SQ_ISSUER_LABEL[q.issuer] || '') + ')');
+    sfx('bell');
+    saveGame(true);
+  }
+  if (typeof sqRefreshHud === 'function') sqRefreshHud();
+  return true;
+}
+function sqUpdateAllQuests(silent){
+  if (!state || !Array.isArray(state.sideQuests)) return;
+  state.sideQuests.slice().forEach(q => sqUpdateQuest(q, silent));
+  if (typeof sqRefreshHud === 'function') sqRefreshHud();
+}
+
+/* ---------- 훅: 입항 · 발견 · 거래 · 전투 ---------- */
+function sqOnPortEnter(p){
+  if (!state || !p || p.virtual) return;
+  sqEnsureDefaults(state);
+  let touched = false;
+  (state.sideQuests || []).forEach(q => {
+    if (q.stage !== 'active') return;
+    if ((q.type === 'letter' || q.type === 'rescue') && q.targetPortId === p.id){ q.met = true; touched = true; }
+    if (q.type === 'patrol'){ const st = (q.stops || []).find(s => s.id === p.id && !s.visited); if (st){ st.visited = true; touched = true; addLog('📜 순찰 기착 — ' + p.name + ' (' + q.stops.filter(s => s.visited).length + '/' + q.stops.length + ')'); sfx('bell'); } }
+  });
+  sqUpdateAllQuests(false);
+  if (touched && typeof saveGame === 'function') saveGame(true);
+}
+function sqOnDiscover(){ sqUpdateAllQuests(false); }
+function sqCargoSync(){ sqUpdateAllQuests(false); }
+function sqOnNavalFinish(b, win){
+  if (!state || !b || !b.sideQuestId) return;
+  const q = sqFind(b.sideQuestId); if (!q) return;
+  if (b.enemyCom && b.enemyCom.name && q.commander) q.commander.name = b.enemyCom.name;
+  if (win){ q.met = true; addLog('⚔ 의뢰 토벌 승리 — ' + q.title); sqUpdateQuest(q, false); saveGame(true); }
+  else { addLog('⚔ 의뢰 토벌 패배 — ' + q.title + ' · 다시 출전할 수 있다'); }
+}
+function sqOnLandFinish(b, win){
+  if (!state || !b || !b.sideQuestId) return;
+  const q = sqFind(b.sideQuestId); if (!q) return;
+  if (b.enemyCom && b.enemyCom.name && q.commander) q.commander.name = b.enemyCom.name;
+  if (win){
+    if (q.type === 'siege'){ addLog('⚔ 의뢰 공성 승리 — ' + q.title); }
+    else { q.met = true; addLog('⚔ 의뢰 토벌 승리 — ' + q.title); }
+    sqUpdateQuest(q, false); saveGame(true);
+  } else { addLog('⚔ 의뢰 토벌 패배 — ' + q.title + ' · 다시 출전할 수 있다'); }
+}
+
+/* ---------- 수락 · 포기 · 완료 ---------- */
+function sqAccept(portId, issuer, offerIdx){
+  if (!state) return null;
+  sqEnsureDefaults(state);
+  if ((state.sideQuests || []).length >= SQ_MAX_ACTIVE){ toast(`📜 의뢰는 최대 ${SQ_MAX_ACTIVE}개까지 동시에 받을 수 있습니다`, 2400); return null; }
+  const b = sqBoardFor(portId, issuer);
+  const offer = (b.offers || [])[offerIdx];
+  if (!offer){ toast('이미 수락한 의뢰입니다'); return null; }
+  if (offer.goodId && state.sideQuests.some(q => q.goodId === offer.goodId && (q.type === 'procure' || q.type === 'deliver' || q.type === 'relief') && q.stage === 'active')){
+    toast('같은 품목 의뢰가 이미 진행 중입니다'); return null;
+  }
+  const q = JSON.parse(JSON.stringify(offer));
+  q.id = 'sq' + (++state.sideQuestSeq);
+  q.stage = 'active'; q.acceptedDay = state.dayCount || 0;
+  q.deadlineDay = (state.dayCount || 0) + (offer.deadlineDays || 20);
+  if (q.type === 'patrol') q.stops = (offer.stops || []).map(s => ({ id: s.id, visited: false }));
+  state.sideQuests.push(q);
+  b.offers.splice(offerIdx, 1);
+  if (!b.offers.length){ b.cycle = (b.cycle || 0) + 1; b.offers = sqGenOffers(portId, issuer, b.cycle); b.day = state.dayCount || 0; }
+  state.sideQuestStats.accepted = (state.sideQuestStats.accepted || 0) + 1;
+  addLog('📜 의뢰 수락 — ' + q.title + ' (' + (SQ_ISSUER_LABEL[q.issuer] || '') + ' · 기한 ' + q.deadlineDays + '일)');
+  sfx('click'); toast('📜 의뢰 수락 — ' + q.title, 2400);
+  sqUpdateQuest(q, true);
+  sqRefreshHud(); renderHUD(true);
+  if (document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  if (document.getElementById('modal-generic').classList.contains('show')) sqOpenModal();
+  saveGame(true);
+  return q;
+}
+function sqAbandon(id){
+  const q = sqFind(id); if (!q) return false;
+  state.sideQuests = state.sideQuests.filter(x => x.id !== id);
+  state.sideQuestStats.abandoned = (state.sideQuestStats.abandoned || 0) + 1;
+  state.reputation = Math.max(0, (state.reputation || 0) - 1);
+  addLog('📜 의뢰 포기 — ' + q.title + ' (명성 −1)');
+  toast('📜 의뢰 포기 — ' + q.title, 2200);
+  sfx('click'); renderHUD(true);
+  if (document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  if (document.getElementById('modal-generic').classList.contains('show')) sqOpenModal();
+  saveGame(true);
+  return true;
+}
+function sqThanksLine(q){
+  const pool = {
+    tavern: ['고맙소! 이 은화로 한잔 하시오.', '역시 소문대로 믿음직하군!', '일이 깔끔하오. 다음에도 부탁하지.'],
+    market: ['거래는 정직해야 하오. 잘 받았소.', '약속한 수량 그대로군. 훌륭하오.', '장사는 이런 사람과 해야 하는 법이지.'],
+    office: ['백성들이 자네 은혜를 잊지 않을 것이오.', '치안이 한결 나아지겠군. 고맙소.', '관청의 은혜를 잊지 않겠소.']
+  };
+  const arr = pool[q.issuer] || ['고맙소.'];
+  return arr[Math.floor(hash01('sqthanks|' + q.id + '|' + q.type) * arr.length) % arr.length];
+}
+function sqClaim(id){
+  const q = sqFind(id); if (!q) return null;
+  if (q.stage !== 'report'){
+    if (!sqUpdateQuest(q, false) || q.stage !== 'report'){ toast('아직 완료 조건을 채우지 못했습니다'); return null; }
+  }
+  if (q.type === 'procure' || q.type === 'deliver' || q.type === 'relief'){
+    const h = sqHeld(q.goodId);
+    if (h < q.qty){ q.stage = 'active'; toast('화물이 부족합니다 (' + h + '/' + q.qty + ')'); sqOpenModal(); return null; }
+    state.cargo[q.goodId] = h - q.qty;
+    if (state.cargo[q.goodId] <= 0){ delete state.cargo[q.goodId]; if (state.cargoCost) delete state.cargoCost[q.goodId]; }
+  }
+  const r = q.reward || {};
+  const lines = [];
+  if (r.silver){ state.silver = (state.silver || 0) + r.silver; lines.push('은화 +' + fmt(r.silver) + '냥'); }
+  if (r.rep){ state.reputation = Math.max(0, (state.reputation || 0) + r.rep); lines.push('명성 +' + r.rep); }
+  if (r.merit){
+    if (state.superior && typeof superiorAddMerit === 'function'){ superiorAddMerit(r.merit); lines.push('공적 +' + r.merit); }
+    else {
+      state.reputation = (state.reputation || 0) + r.merit;
+      const i = lines.findIndex(l => l.indexOf('명성 +') === 0);
+      const total = (r.rep || 0) + r.merit;
+      if (i >= 0) lines[i] = '명성 +' + total + ' (공적 대신 포함)';
+      else lines.push('명성 +' + total + ' (공적 대신)');
+    }
+  }
+  if (r.relation && r.relationFaction && r.relationFaction !== '무소속' && typeof diploAdjust === 'function'){
+    diploAdjust(r.relationFaction, r.relation); lines.push(r.relationFaction + ' 우호 +' + r.relation);
+  }
+  if (r.supplies){
+    Object.keys(r.supplies).forEach(k => {
+      if (k === 'rice') state.rice = (state.rice || 0) + r.supplies[k];
+      else if (k === 'water') state.water = (state.water || 0) + r.supplies[k];
+      else if (k === 'powder') state.powder = (state.powder || 0) + r.supplies[k];
+      else if (k === 'troops') state.troops = (state.troops || 0) + r.supplies[k];
+      const lab = ({ rice:'군량', water:'식수', powder:'화약', troops:'병력' })[k] || k;
+      lines.push(lab + ' +' + r.supplies[k]);
+    });
+  }
+  if (q.type === 'relief'){
+    const pp = getPort(q.portId);
+    if (pp){ pp.stability = clamp((pp.stability || 50) + 2, 0, 100); pp.dev = clamp((pp.dev || 50) + 1, 0, 100); lines.push(pp.name + ' 치안 +2 · 발전 +1'); }
+  }
+  state.sideQuests = (state.sideQuests || []).filter(x => x.id !== q.id);
+  state.sideQuestStats.done = (state.sideQuestStats.done || 0) + 1;
+  state.stats = state.stats || {};
+  state.stats.sideQuestsDone = (state.stats.sideQuestsDone || 0) + 1;
+  addLog('📜 의뢰 완료 — ' + q.title + ' (' + lines.join(' · ') + ')');
+  if (typeof v35History === 'function') v35History('sidequest', `📜 ${SQ_ISSUER_LABEL[q.issuer] || '의뢰'} 완료 — ${q.title} (${lines.join(' · ')})`);
+  sfx('win');
+  try { checkRank(true); } catch (e){}
+  renderHUD(true);
+  if (typeof drawMap === 'function') drawMap();
+  if (document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  saveGame(true);
+  sqRefreshHud();
+  const html = `<div class="bt-res sq-result" id="sq-result" data-quest="${esc(q.id)}" data-type="${esc(q.type)}" data-issuer="${esc(q.issuer)}">
+      <div class="bt-res-hero">📜 <b>${esc(q.title)}</b> — 완료!</div>
+      <div class="bt-res-loot" id="sq-result-reward"><b>보상</b> — ${lines.map(esc).join(' · ')}</div>
+      <div class="bt-res-loot ps-quote-line">${esc(q.clientRole || '')} ${esc(q.clientName || '')}: “${esc(sqThanksLine(q))}”</div>
+      <div style="margin-top:6px;text-align:center;"><button class="primary" id="sq-result-close" onclick="closeGenericModal()">계속 항해</button></div>
+    </div>`;
+  openSimpleModal('📜 의뢰 완료 — ' + q.title, html);
+  return { quest: q, lines };
+}
+
+/* ---------- 의뢰 행동 (출항 · 출전 · 잠입) ---------- */
+function sqNearPort(portId){
+  const t = getPort(portId); if (!t || !state || !state.player) return false;
+  const d = wDist(state.player.x, state.player.y, t.dockX != null ? t.dockX : t.x, t.dockY != null ? t.dockY : t.y);
+  if (d <= 160) return true;
+  const here = getPort(state.player.curPort);
+  return !!(here && regionOfPort(here) === regionOfPort(t));
+}
+function sqAtPortVicinity(portId){
+  const t = getPort(portId); if (!t || !state || !state.player) return false;
+  if (state.player.curPort === portId) return true;
+  const d = wDist(state.player.x, state.player.y, t.dockX != null ? t.dockX : t.x, t.dockY != null ? t.dockY : t.y);
+  return d <= 40;
+}
+function sqSailTo(portId){
+  const p = getPort(portId); if (!p || !state) return;
+  if (state.captivity){ if (typeof prisonBlocksAction === 'function') prisonBlocksAction(); return; }
+  closeGenericModal({ skipAutoReport: true });
+  if (state.player.curPort === portId && document.getElementById('port-view').classList.contains('show')){ toast('이미 그 항구다'); return; }
+  if (document.getElementById('port-view').classList.contains('show') && typeof doDepartPort === 'function') doDepartPort();
+  setRouteTo(p.dockX != null ? p.dockX : p.x, p.dockY != null ? p.dockY : p.y, portId);
+}
+function sqStartHunt(q){
+  if (!state || state.captivity){ if (state && state.captivity && typeof prisonBlocksAction === 'function') prisonBlocksAction(); return false; }
+  closeGenericModal({ skipAutoReport: true });
+  const comName = q.commander && q.commander.name ? q.commander.name : null;
+  if (q.huntMode === 'land'){
+    if (typeof startLandBattle !== 'function') return false;
+    startLandBattle(q.enemyName, { kind:'bandit', boss:false, source:'sidequest', sideQuestId: q.id, faction:null,
+      enemyCom: comName ? { name: comName, enemyName: q.enemyName, faction:'무소속', img:null, role:'장수' } : undefined });
+  } else {
+    if (typeof startNavalBattle !== 'function') return false;
+    startNavalBattle(q.enemyName, null, { kind:'pirate', faction:null, source:'sidequest', sideQuestId: q.id, commanderName: comName });
+  }
+  return true;
+}
+function sqSpyChance(){
+  const p = (state && state.player) || {};
+  return Math.round(clamp(40 + ((p.wit || 50) - 50) * 0.6 + ((p.diplo || 50) - 50) * 0.3, 15, 92));
+}
+function sqOpenSpyModal(q){
+  const t = getPort(q.targetPortId) || {};
+  const chance = sqSpyChance();
+  const afford = (state.silver || 0) >= 60;
+  const html = `<div class="ps-badges">
+      <span class="ps-badge dark">🕵️ ${esc(t.name || '-')} (${esc(t.owner || '-')}) 잠입</span>
+      <span class="ps-badge">🧠 지략 ${Math.round((state.player && state.player.wit) || 50)}</span>
+      <span class="ps-badge">🤝 외교 ${Math.round((state.player && state.player.diplo) || 50)}</span>
+      <span class="ps-badge">🪙 은화 ${fmt(state.silver || 0)}</span>
+    </div>
+    <div class="ps-note">${esc(t.name || '')}의 수문을 지키는 자들을 어떻게 뚫을까? 성공하면 의뢰 목표를 달성한다.</div>
+    <div class="ps-acts" style="grid-template-columns:repeat(2,minmax(0,1fr));">
+      <button class="paper-btn ps-btn" id="sq-spy-bribe" onclick="sqSpyAct('${q.id}','bribe')"><b>💰 뇌물</b><div class="ps-sub ${afford ? 'ok' : 'no'}">은화 60 · ${afford ? '반드시 성공' : '은화 부족'}</div></button>
+      <button class="paper-btn ps-btn" id="sq-spy-talk" onclick="sqSpyAct('${q.id}','talk')"><b>🗣 설득</b><div class="ps-sub ok">성공 ${chance}% · 지략·외교</div></button>
+    </div>
+    <button class="small paper-btn ps-back" id="sq-spy-back" onclick="sqOpenModal()">← 의뢰 목록</button>`;
+  openSimpleModal('🕵️ 첩보 잠입 — ' + (t.name || ''), html);
+}
+function sqSpySuccess(q, note){
+  q.met = true;
+  addLog('🕵️ 의뢰 첩보 성공 — ' + note);
+  sfx('win'); toast('🕵️ ' + note, 2200);
+  sqUpdateQuest(q, false);
+  sqRefreshHud(); saveGame(true);
+  sqOpenModal();
+}
+function sqSpyAct(id, kind){
+  const q = sqFind(id); if (!q) return;
+  if (kind === 'bribe'){
+    if ((state.silver || 0) < 60){ toast('은화 부족 (60냥)'); return; }
+    state.silver -= 60;
+    sqSpySuccess(q, '뇌물로 수문을 열고 첩보를 빼냈다 (은화 −60)');
+    return;
+  }
+  if (Math.random() * 100 < sqSpyChance()) sqSpySuccess(q, '설득 성공 — 첩보를 손에 넣었다');
+  else {
+    addLog('🕵️ 의뢰 첩보 실패 — 수문이 굳게 닫혀 있었다 · 다시 시도 가능');
+    toast('🕵️ 설득 실패 — 다시 시도할 수 있다', 2200);
+    sfx('lose'); saveGame(true); sqOpenModal();
+  }
+}
+function sqGoLabel(q){
+  if (!q) return null;
+  if (q.type === 'hunt') return '⚔ 토벌 출전';
+  if (q.type === 'spy') return sqNearPort(q.targetPortId) ? '🕵️ 첩보 잠입' : '🧭 ' + sqPortName(q.targetPortId) + '로 출항';
+  if (q.type === 'siege') return sqAtPortVicinity(q.targetPortId) ? '⚔ 공성전 개시' : '🧭 ' + sqPortName(q.targetPortId) + '로 출항';
+  if (q.type === 'patrol'){ const nx = (q.stops || []).find(s => !s.visited); if (!nx) return null; return state.player.curPort === nx.id ? '✅ 순찰 기착' : '🧭 ' + sqPortName(nx.id) + '로 출항'; }
+  if (q.type === 'letter' || q.type === 'rescue') return '🧭 ' + sqPortName(q.targetPortId) + '로 출항';
+  if (q.type === 'procure') return '🧭 추천 항구로 출항';
+  if (q.type === 'deliver' || q.type === 'relief') return '🧭 ' + sqPortName(q.portId) + '로 출항';
+  if (q.type === 'discover') return '🔭 탐사 안내';
+  return null;
+}
+function sqGo(id){
+  const q = sqFind(id); if (!q) return;
+  if (q.stage === 'report'){ sqClaim(id); return; }
+  if (state.captivity){ if (typeof prisonBlocksAction === 'function') prisonBlocksAction(); return; }
+  if (q.type === 'hunt'){ sqStartHunt(q); return; }
+  if (q.type === 'spy'){
+    if (sqNearPort(q.targetPortId)){ closeGenericModal({ skipAutoReport: true }); sqOpenSpyModal(q); return; }
+    sqSailTo(q.targetPortId); return;
+  }
+  if (q.type === 'siege'){
+    const t = getPort(q.targetPortId); if (!t) return;
+    if (sqAtPortVicinity(t.id)){ closeGenericModal({ skipAutoReport: true }); if (typeof startSiegeBattle === 'function') startSiegeBattle(t.id, { sideQuestId: q.id }); return; }
+    sqSailTo(t.id); return;
+  }
+  if (q.type === 'patrol'){
+    const nx = (q.stops || []).find(s => !s.visited); if (!nx) return;
+    if (state.player.curPort === nx.id){ nx.visited = true; sqUpdateQuest(q, false); renderHUD(true); if (document.getElementById('port-view').classList.contains('show')) renderPortBody(); if (document.getElementById('modal-generic').classList.contains('show')) sqOpenModal(); return; }
+    sqSailTo(nx.id); return;
+  }
+  if (q.type === 'letter' || q.type === 'rescue'){ sqSailTo(q.targetPortId); return; }
+  if (q.type === 'procure'){ sqSailTo(q.recPortId || q.portId); return; }
+  if (q.type === 'deliver' || q.type === 'relief'){ sqSailTo(q.portId); return; }
+  if (q.type === 'discover'){ closeGenericModal({ skipAutoReport: true }); toast('🔭 미발견 발견물 1곳을 찾아 항해하라 — 주점 소문·🔭 망원경 관측이 단서', 3000); return; }
+}
+
+/* ---------- UI ---------- */
+function sqRewardText(r){
+  r = r || {};
+  const parts = [];
+  if (r.silver) parts.push('💰 ' + r.silver + '냥');
+  const hasSup = !!(state && state.superior);
+  const repAll = (r.rep || 0) + (hasSup ? 0 : (r.merit || 0));
+  if (repAll) parts.push('⭐ 명성 +' + repAll + ((!hasSup && r.merit) ? ' (공적 대신)' : ''));
+  if (hasSup && r.merit) parts.push('🏅 공적 +' + r.merit);
+  if (r.relation && r.relationFaction && r.relationFaction !== '무소속') parts.push('🤝 ' + r.relationFaction + ' 우호 +' + r.relation);
+  if (r.supplies) Object.keys(r.supplies).forEach(k => { const lab = ({ rice:'군량', water:'식수', powder:'화약', troops:'병력' })[k] || k; parts.push(lab + ' +' + r.supplies[k]); });
+  return parts.join(' · ');
+}
+function sqProgressText(q){
+  if (q.type === 'procure') return `📦 ${goodName(q.goodId)} ${Math.min(q.qty, sqHeld(q.goodId))}/${q.qty} · 어느 항구든`;
+  if (q.type === 'deliver' || q.type === 'relief') return `📦 ${goodName(q.goodId)} ${Math.min(q.qty, sqHeld(q.goodId))}/${q.qty}`;
+  if (q.type === 'patrol') return '📍 ' + (q.stops || []).map(s => (s.visited ? '✓' : '·') + sqPortName(s.id)).join(' ');
+  if (q.type === 'letter' || q.type === 'rescue') return `📍 ${sqPortName(q.targetPortId)} ${q.met ? '✓' : '입항 필요'}`;
+  if (q.type === 'discover') return `🔭 새 발견물 ${Math.max(0, (state.discovered || []).length - (q.baseCount || 0))}/1`;
+  if (q.type === 'hunt') return `⚔ ${q.enemyName} (두목 ${q.commander ? q.commander.name : '-'}) ${q.met ? '✓' : '격파 필요'}`;
+  if (q.type === 'spy') return `🕵️ ${sqPortName(q.targetPortId)} ${q.met ? '✓' : '잠입 필요'}`;
+  if (q.type === 'siege'){ const t = getPort(q.targetPortId) || {}; return `⚔ ${t.name || '-'}(${t.owner || ''}) ${q.met ? '✓' : '함락 필요'}`; }
+  return '';
+}
+function sqQuestRowHtml(q){
+  const rep = q.stage === 'report';
+  const left = sqLeftDays(q);
+  const meta = [sqProgressText(q), left != null ? '⏳ D-' + left : '', sqRewardText(q.reward)].filter(Boolean).join(' · ');
+  return `<div class="sq-row ${rep ? 'ready' : 'active'}" id="sq-row-${q.id}" data-quest="${q.id}" data-type="${esc(q.type)}" data-issuer="${esc(q.issuer)}" data-stage="${esc(q.stage)}">
+      <div class="sq-row-head"><span class="sq-iss">${SQ_ISSUER_ICON[q.issuer] || '📜'} ${esc(sqPortName(q.portId))} ${esc(SQ_ISSUER_LABEL[q.issuer] || '')}</span><b class="sq-ttl">${esc(q.title)}</b><span class="sq-badge ${rep ? 'ready' : ''}">${rep ? '✅ 보고 대기' : '진행 중'}</span></div>
+      <div class="sq-desc">${esc(q.desc || '')}${q.clientName ? ` <span class="sq-client">— ${esc(q.clientRole || '')} ${esc(q.clientName)}</span>` : ''}</div>
+      <div class="sq-meta">${esc(meta)}</div>
+      <div class="sq-acts">
+        ${rep ? `<button class="primary small" id="sq-claim-${q.id}" onclick="sqClaim('${q.id}')">📜 보고·보상 수령</button>` : (sqGoLabel(q) ? `<button class="primary small" id="sq-go-${q.id}" onclick="sqGo('${q.id}')">${esc(sqGoLabel(q))}</button>` : '')}
+        <button class="paper-btn small" id="sq-abandon-${q.id}" onclick="sqAbandon('${q.id}')">포기</button>
+      </div>
+    </div>`;
+}
+function sqFacilityCardHtml(issuer, p){
+  if (!state || !p || p.virtual) return '';
+  sqEnsureDefaults(state);
+  const mine = (state.sideQuests || []).filter(q => q.issuer === issuer && q.portId === p.id);
+  let b; try { b = sqBoardFor(p.id, issuer); } catch (e){ console.error(e); b = { offers: [] }; }
+  const offers = b.offers || [];
+  const icon = SQ_ISSUER_ICON[issuer] || '📜';
+  const ttl = issuer === 'tavern' ? '주점 게시판 의뢰' : issuer === 'market' ? '상인 조합 의뢰' : '관청 청탁';
+  const offerHtml = offers.length ? offers.map((o, i) => `<div class="sq-offer" data-offer="${i}" data-type="${esc(o.type)}">
+        <div class="sq-row-head"><b class="sq-ttl">${esc(o.title)}</b><span class="sq-client">${icon} ${esc(o.clientRole || '')} ${esc(o.clientName || '')}</span></div>
+        <div class="sq-desc">${esc(o.desc)}</div>
+        <div class="sq-meta">${esc(sqRewardText(o.reward))} · ⏳ ${o.deadlineDays || 0}일</div>
+        <div class="sq-acts"><button class="primary small sq-accept-btn" id="sq-accept-${i}" onclick="sqAccept('${esc(p.id)}','${issuer}',${i})">📜 수락</button></div>
+      </div>`).join('') : '<div class="muted">새 의뢰가 없습니다 — 며칠 뒤 다시 오세요.</div>';
+  return `<div class="card sq-card" id="sq-card-${issuer}" data-issuer="${issuer}" data-port="${esc(p.id)}">
+    <h3>${icon} ${ttl} <span>수락 중 ${(state.sideQuests || []).length}/${SQ_MAX_ACTIVE} · 상관 임무와 별개 · <button class="small paper-btn" id="sq-open-all-${issuer}" onclick="sqOpenModal()">📜 진행 중 의뢰</button></span></h3>
+    ${mine.length ? `<div class="sect-t">이 항구에서 받은 진행 중 의뢰 (${mine.length})</div>${mine.map(q => sqQuestRowHtml(q)).join('')}` : ''}
+    <div class="sect-t">📌 새 의뢰 (${offers.length})</div>
+    ${offerHtml}
+    <p class="tiny" style="margin-top:4px;">의뢰는 최대 ${SQ_MAX_ACTIVE}개 동시 수락 · 기한 초과 시 실패 · 진행 중 의뢰는 HUD 📜 또는 이 버튼으로 확인합니다.</p>
+  </div>`;
+}
+function sqHudLineText(){
+  const n = sqActiveCount(), ready = sqReadyCount();
+  const sup = state && state.superior;
+  const supN = sup ? (sup.mission ? 1 : 0) : 0;
+  let t = `📜 의뢰 ${n}/${SQ_MAX_ACTIVE}`;
+  if (sup) t += ` · 상관 ${supN}`;
+  if (ready) t += ` · ✅${ready}`;
+  return t;
+}
+function sqHudLineHtml(){
+  if (!state) return '';
+  const ready = sqReadyCount();
+  return `<button class="sq-line${ready ? ' ready' : ''}" id="sq-line" onclick="sqOpenModal()" title="외부 의뢰 — 주점·교역소·관청 (상관 임무와 별개)"><span class="sq-txt">${sqHudLineText()}</span><span class="sq-cmd">의뢰</span></button>`;
+}
+function sqRefreshHud(){
+  const el = document.getElementById('sq-line'); if (el) el.outerHTML = sqHudLineHtml() || '';
+  const m = document.getElementById('menu-side-quests'); if (m) m.textContent = `📜 외부 의뢰 (${sqActiveCount()}/${SQ_MAX_ACTIVE})`;
+}
+function sqOpenModal(){
+  if (!state) return;
+  sqEnsureDefaults(state);
+  const list = state.sideQuests || [];
+  if (!list.length){
+    openSimpleModal('📜 외부 의뢰 — 진행 중 0/' + SQ_MAX_ACTIVE, `<div class="ps-note">진행 중인 의뢰가 없습니다. 항구의 <b>주점</b>(해적·왜구 토벌 · 밀서 전달 · 실종자 수색 · 발견물 탐사) · <b>교역소</b>(특산품 조달 · 급행 납품) · <b>관청</b>(치안 순찰 · 구호 물자 · 첩보 · 공성)에서 📜 의뢰를 받으세요.</div>`);
+    return;
+  }
+  const ready = sqReadyCount();
+  const html = list.map(q => sqQuestRowHtml(q)).join('') +
+    `<p class="tiny" style="margin-top:4px;">🫡 상관 임무와 별개 — 최대 ${SQ_MAX_ACTIVE}개 동시 수락 · 기한을 넘기면 실패합니다.</p>`;
+  openSimpleModal('📜 외부 의뢰 — 진행 중 ' + list.length + '/' + SQ_MAX_ACTIVE + (ready ? ` · 보고 대기 ${ready}` : ''), html);
+}
+
+/* ---------- 하루 경과 · 만료 · 세이브/로드 ---------- */
+function sqAdvanceDayCheck(){
+  if (!state) return;
+  sqEnsureDefaults(state);
+  const day = state.dayCount || 0;
+  const expired = [];
+  state.sideQuests = state.sideQuests.filter(q => {
+    if (q.deadlineDay && day > q.deadlineDay){ expired.push(q); return false; }
+    return true;
+  });
+  expired.forEach(q => {
+    state.sideQuestStats.failed = (state.sideQuestStats.failed || 0) + 1;
+    state.reputation = Math.max(0, (state.reputation || 0) - 1);
+    addLog('⏳ 의뢰 기한 만료 — ' + q.title + ' (명성 −1 · ' + (SQ_ISSUER_LABEL[q.issuer] || '') + ')');
+    toast('⏳ 의뢰 기한 만료 — ' + q.title, 2600);
+  });
+  state.sideQuests.slice().forEach(q => sqUpdateQuest(q, false));
+  const bd = state.sideQuestBoard || {};
+  Object.keys(bd).forEach(k => { if (bd[k] && (day - (bd[k].day || 0) >= SQ_BOARD_REFRESH_DAYS)) delete bd[k]; });
+  sqRefreshHud();
+}
+function sqSanitize(silent){
+  if (!state) return;
+  sqEnsureDefaults(state);
+  const day = state.dayCount || 0;
+  state.sideQuests = state.sideQuests.filter(q => {
+    if (q.deadlineDay && day > q.deadlineDay){
+      state.sideQuestStats.failed = (state.sideQuestStats.failed || 0) + 1;
+      if (!silent) addLog('⏳ 의뢰 기한 만료 — ' + q.title);
+      return false;
+    }
+    if ((q.type === 'spy' || q.type === 'siege' || q.type === 'letter' || q.type === 'rescue') && !getPort(q.targetPortId)) return false;
+    if (!getPort(q.portId)) return false;
+    return true;
+  });
+  const b = (typeof cpEnemyBlockSet === 'function') ? cpEnemyBlockSet({ skipPending: true }) : null;
+  state.sideQuests.forEach(q => {
+    if (q.type === 'hunt' && q.commander && b && (b.names.has(q.commander.name) || b.ids.has(q.commander.name))){
+      const nn = (typeof cpPickEnemyName === 'function') ? cpPickEnemyName(q.commander.poolKey || '해적', 'sqrefresh|' + q.id + '|' + day, true) : null;
+      if (nn) q.commander.name = nn;
+    }
+    if (q.type === 'siege' && q.stage === 'active'){
+      const tp = getPort(q.targetPortId);
+      if (tp && (tp.owner === state.player.faction || (state.conqueredPorts || []).includes(tp.id))) q.met = true;
+    }
+    if (q.stage === 'active') sqUpdateQuest(q, true);
+  });
+  sqRefreshHud();
+}
+function sqAfterLoad(){
+  if (!state) return;
+  sqSanitize(true);
+}
+function sqOnSuccession(reason){
+  if (!state) return;
+  sqSanitize(true);
+  if ((state.sideQuests || []).length){
+    addLog('📜 후계자 계승 — 진행 중인 외부 의뢰 ' + state.sideQuests.length + '건을 그대로 이어받았다');
+  }
+  sqRefreshHud();
+}
+function sqOnFactionChange(){
+  if (!state) return;
+  sqSanitize(true);
+}
+
+
+/* ============================================================================
+   part 22 (v3.9.3) — 학회 보고 보상 차등화 (발견물 ↔ 보고 항구 거리 × 등급)
+   · 거리 배율: 근거리(같은 해역·인근 연안) ×0.45~0.75 · 이웃 해역(중거리) ×0.9~1.2 · 원거리(타 대륙·먼 대양) ×1.4~2.0
+   · 등급: ★1 일반 지형·항로 < ★2 명승·문화지 < ★3 희귀 유적·기현상 < ★4 전설·신화
+   · 이국 학회(발견물 문화권 밖)에 처음 전하면 +10% 우대 · 전체 배율 상한 ×2.0
+   · 학회 보고 화면에 각 발견물 예상 은화·명성 + 1줄 근거(근거리 ×0.55 · ★2) 표시
+============================================================================ */
+const ACAD_TIERS = {
+  1: { stars:'★',    label:'일반 지형·항로',     silver:14, rep:1 },
+  2: { stars:'★★',   label:'명승·문화지',        silver:24, rep:2 },
+  3: { stars:'★★★',  label:'희귀 유적·기현상',   silver:40, rep:3 },
+  4: { stars:'★★★★', label:'전설·신화',         silver:64, rep:5 }
+};
+const ACAD_DISC_TIER = {
+  /* 동아시아 */
+  hansan:2, uldolmok:2, tsushima_st:1, jeju_hall:2, naha_reef:1, fuji:3, greatwall:3, geumgang:2, westlake:2,
+  /* 동남아시아 */
+  halong:2, angkor:4, borobudur:4, mekong:1, malacca_st:1, java_vol:2, condao:1, spice_isle:2, southsea_reef:1,
+  /* 인도양 */
+  taj:3, ganges:1, maldives:1, comorin:1, andaman:1, bengal_monsoon:1, arabian_route:1, lanka_pearl:2, malabar:1,
+  /* 중동·아프리카 */
+  pyramid:4, victoria:2, pearl_gulf:1, aden_gulf:1, zanzibar:1, kilimanjaro:2, nile_delta:1, bosporus:1,
+  /* 지중해·유럽 */
+  colosseum:3, aurora:4, gibraltar:1, vesuvius:2, parthenon:3, alhambra:3, montstmichel:3, norway_fjord:2, london_tower:2,
+  /* 대서양·아메리카 */
+  aztec:3, machu:4, grandcanyon:2, capehorn:2, panama:1, amazon_mouth:1, niagara:2, galapagos:3,
+  /* 오세아니아 */
+  southerncross:4, barrier_reef:2, milford:2, tasmania:1, fiji:1, tonga:1, solomon:1, newcaledonia:1
+};
+const ACAD_MAX_MULT = 2.0;
+const ACAD_FOREIGN_BONUS = 1.10;
+
+function acadDisc(id){ return (typeof DISCOVERIES !== 'undefined') ? (DISCOVERIES.find(x => x.id === id) || null) : null; }
+function acadTierOf(id){ const t = ACAD_DISC_TIER[id]; return ACAD_TIERS[t] ? t : 2; }
+function acadKm(d, p){
+  if (!d || !p) return 0;
+  const px = (p.dockX != null) ? p.dockX : p.x, py = (p.dockY != null) ? p.dockY : p.y;
+  try { return wDist(d.x, d.y, px, py) * kmPerPxAt(d.x, d.y); } catch (e){ return wDist(d.x, d.y, px, py) * 10; }
+}
+/* 거리 구간 배율 — 근거리 0.45~0.75 (≤700km) · 중거리 0.9~1.2 (700~2500km) · 원거리 1.4~2.0 (2500km+, 상한 캡) */
+function acadDistanceMult(km){
+  if (km <= 700) return { band:'near', label:'근거리', mult: 0.45 + (km / 700) * 0.30 };
+  if (km <= 2500) return { band:'mid', label:'이웃 해역', mult: 0.90 + ((km - 700) / 1800) * 0.30 };
+  return { band:'far', label:'원거리', mult: 1.40 + clamp((km - 2500) / 3000, 0, 1) * 0.60 };
+}
+/* 발견물 문화권 — 가장 가까운 실제 항구의 culture (조선·일본·류큐·명) */
+function acadNearestPort(d){
+  if (!d) return null;
+  const list = (typeof realPorts === 'function') ? realPorts() : ((state && state.ports) || []);
+  let best = null, bd = 1e18;
+  list.forEach(p => {
+    if (!p || p.virtual) return;
+    const dd = wDist(d.x, d.y, p.dockX != null ? p.dockX : p.x, p.dockY != null ? p.dockY : p.y);
+    if (dd < bd){ bd = dd; best = p; }
+  });
+  return best;
+}
+/* 발견물 1건의 보고 보상 — { tier, stars, km, band, bandLabel, mult, silver, rep, foreign } */
+function acadRewardFor(discId, port){
+  const d = acadDisc(discId); if (!d) return null;
+  const p = port || (state && state.player ? getPort(state.player.curPort) : null);
+  const tier = acadTierOf(discId);
+  const T = ACAD_TIERS[tier];
+  const km = p ? acadKm(d, p) : 0;
+  const dm = acadDistanceMult(km);
+  const np = acadNearestPort(d);
+  const foreign = !!(p && np && np.culture && p.culture && np.culture !== p.culture);
+  const raw = dm.mult * (foreign ? ACAD_FOREIGN_BONUS : 1);
+  const mult = Math.min(ACAD_MAX_MULT, Math.round(raw * 100) / 100);
+  const silver = Math.max(3, Math.round(T.silver * mult));
+  const rep = Math.max(1, Math.round(T.rep * mult));
+  return { id: discId, name: d.name, tier, stars: T.stars, tierLabel: T.label, km: Math.round(km),
+    band: dm.band, bandLabel: dm.label, baseMult: Math.round(dm.mult * 100) / 100, foreign,
+    mult, silver, rep };
+}
+/* 1줄 근거 — 예: '근거리 ×0.55 · ★2' / '원거리 ×1.70 · ★4' / '… · 이국 +10%' */
+function acadRationale(r){
+  if (!r) return '';
+  return `${r.bandLabel} ×${r.mult.toFixed(2)} · ${r.stars}${r.foreign ? ' · 이국 +10%' : ''}`;
+}
+function acadWhyTitle(r){
+  if (!r) return '';
+  return `거리 ${fmt(r.km)}km · ${r.tierLabel} (${r.stars}) · 거리배율 ×${r.baseMult.toFixed(2)}${r.foreign ? ' × 이국 1.10' : ''} → 최종 ×${r.mult.toFixed(2)} (상한 ×2.0)`;
+}
+/* 관청 화면 — 미보고 발견물 목록(각 예상 보상 + 1줄 근거) + 일괄 보고 */
+function acadOfficeHtml(p){
+  if (!state || !p) return '';
+  const unreported = ((state.discovered || []).filter(id => !(state.reported || []).includes(id)));
+  if (!unreported.length){
+    return `<div class="sect-t">🏛 학회 보고 — 미보고 발견물 0건</div><div class="muted">보고할 발견물 없음 <span class="tiny">(먼 곳에서 발견할수록 · 희귀할수록 보상이 큽니다)</span></div>`;
+  }
+  const rows = unreported.map(id => acadRewardFor(id, p)).filter(Boolean);
+  const sumS = rows.reduce((a, r) => a + r.silver, 0), sumR = rows.reduce((a, r) => a + r.rep, 0);
+  const rowsHtml = rows.map(r => `<div class="acad-row" id="acad-row-${esc(r.id)}" data-disc="${esc(r.id)}" data-mult="${r.mult}" data-silver="${r.silver}" data-rep="${r.rep}" data-band="${r.band}" data-tier="${r.tier}">
+      <div class="acad-name"><b>${esc(r.name)}</b><span class="acad-why" title="${esc(acadWhyTitle(r))}">${esc(acadRationale(r))}</span></div>
+      <div class="acad-val"><span class="acad-rew">💰 ${r.silver}냥 · ⭐ +${r.rep}</span><button class="small paper-btn" id="acad-report-${esc(r.id)}" onclick="reportDiscoveries('${esc(r.id)}')">보고</button></div>
+    </div>`).join('');
+  return `<div class="sect-t">🏛 학회 보고 — 미보고 발견물 ${rows.length}건 <span class="tiny">거리·등급에 따라 보상 차등</span></div>
+    <div class="acad-list" id="acad-list">${rowsHtml}</div>
+    <div class="acad-sum" id="acad-sum">일괄 보고 합계 <b>${sumS}냥</b> · 명성 <b>+${sumR}</b> <span class="tiny">(가까운 발견물은 적게 · 먼 곳·희귀할수록 크게 — 최대 ×2.0)</span></div>
+    <button class="primary small" id="acad-report-all" onclick="reportDiscoveries()">🏛 학회 일괄 보고 (${rows.length}건 · ${sumS}냥 · 명성 +${sumR})</button>`;
+}
+/* 학회 보고 실행 — id 를 주면 1건만, 없으면 미보고 전체 일괄 보고 */
+function reportDiscoveries(onlyId){
+  if (!state) return null;
+  const p = getPort(state.player.curPort) || null;
+  let list = (state.discovered || []).filter(id => !(state.reported || []).includes(id));
+  if (onlyId) list = list.filter(id => id === onlyId);
+  if (!list.length){ toast('보고할 새 발견물이 없습니다'); return null; }
+  state.reported = state.reported || [];
+  const results = list.map(id => acadRewardFor(id, p)).filter(Boolean);
+  if (!results.length){ toast('보고할 새 발견물이 없습니다'); return null; }
+  let silver = 0, rep = 0;
+  results.forEach(r => { state.reported.push(r.id); silver += r.silver; rep += r.rep; });
+  state.silver = (state.silver || 0) + silver;
+  state.reputation = (state.reputation || 0) + rep;
+  state.stats = state.stats || {};
+  state.stats.reported = (state.stats.reported || 0) + results.length;
+  sfx('win');
+  addLog(`🏛 발견물 ${results.length}건을 ${p ? p.name : ''} 학회에 보고 — 은화 +${silver}냥 · 명성 +${rep} (거리·등급 차등)`);
+  if (typeof v35History === 'function'){
+    v35History('report', `🏛 ${p ? p.name : ''} 학회 보고 — ${results.map(r => r.name + '(' + r.bandLabel + ' ×' + r.mult.toFixed(2) + ' ' + r.stars + ')').join(', ')} → 은화 +${silver}냥 · 명성 +${rep}`);
+  }
+  const preRank = state.rankIdx || 0;
+  if (typeof checkRank === 'function') checkRank(true);
+  const rankNote = (state.rankIdx || 0) > preRank ? ` · 🎖 ${RANKS[state.rankIdx].name}` : '';
+  const rowsHtml = results.map(r => `<div class="acad-res-row" data-disc="${esc(r.id)}" data-mult="${r.mult}"><div class="acad-res-l"><b>${esc(r.name)}</b><div class="tiny acad-why">${esc(acadRationale(r))} · ${fmt(r.km)}km</div></div><div class="acad-res-r">💰 ${r.silver}냥 · ⭐ +${r.rep}</div></div>`).join('');
+  openSimpleModal('🏛 학회 보고 — ' + (p ? p.name + ' 학회' : '학회'), `<div class="acad-res" id="acad-result" data-count="${results.length}" data-silver="${silver}" data-rep="${rep}">${rowsHtml}</div>
+    <div class="acad-sum" style="margin-top:6px;">합계 — 은화 <b id="acad-total-silver">${silver}냥</b> · 명성 <b id="acad-total-rep">+${rep}</b>${rankNote}</div>
+    <p class="tiny" style="margin-top:4px;">가까운 곳에서 발견한 것은 적게, 먼 대륙·먼 대양에서 가져온 것과 희귀한 유적·전설은 크게 보상합니다 (최상한 ×2.0 · 이국 학회 +10%).</p>`);
+  try { checkRegions(); } catch (e){}
+  if (typeof addLoyaltyAll === 'function') addLoyaltyAll(1, false);
+  renderHUD();
+  if (document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  if (typeof saveGame === 'function') saveGame(true);
+  return { silver, rep, results };
 }
 
 </script>
