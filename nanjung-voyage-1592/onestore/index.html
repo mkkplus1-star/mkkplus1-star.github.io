@@ -798,6 +798,80 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
   .pn-wrap{max-height:58vh}
 }
 
+/* ===== v3.9.2 — 상대 능력치 1줄 배지 · 일기토 리워크 · 해전 전술 · 연계 미션 · 광고 버튼 ===== */
+.cmd-badge-line{display:flex;align-items:center;justify-content:center;gap:6px;margin:2px 0 4px;min-width:0;flex-wrap:nowrap;overflow:hidden}
+.cmd-stat-badge{display:inline-flex;align-items:center;gap:2px;white-space:nowrap;font-size:10.5px;font-weight:800;line-height:1.45;padding:1px 7px;border-radius:999px;background:#f3e6c8;border:1px solid #c9a04a;color:#4a3210;max-width:100%;overflow:hidden;letter-spacing:-0.1px}
+.cmd-stat-badge i{font-style:normal;font-size:9px;font-weight:800;color:#8a5a12;margin-left:2px}
+.cmd-stat-badge i:first-child{margin-left:0}
+.duel-box{position:relative}
+.dl-taunt{font-size:11.5px;font-weight:700;color:#5a3a14;text-align:center;background:#fdf2d6;border:1px dashed #d9b464;border-radius:6px;padding:2px 6px;margin:0 0 4px;line-height:1.4;word-break:keep-all}
+.duel-gauge-row{display:flex;align-items:center;gap:6px;margin:2px 0 4px}
+.dl-gauge-lbl{font-size:10px;font-weight:800;color:#8a5a12;white-space:nowrap}
+.dl-gauge-wrap{flex:1;min-width:40px;height:9px;margin:0}
+.dl-gauge-txt{font-size:10px;font-weight:800;color:#6b4a1c;white-space:nowrap}
+.duel-gauge-row.full .dl-gauge-txt{color:#a62c2c}
+.duel-gauge-row.full .dl-gauge-wrap{border-color:#a62c2c}
+.duel-btns .duel-finisher{grid-column:1/-1;min-height:40px;font-size:13px;border:2px solid #c9a04a;background:#fff6df;color:#6b4a1c}
+.duel-btns .duel-finisher.ready{background:linear-gradient(180deg,#ffe7a6,#f7c65a);border-color:#a62c2c;color:#5a1d0e;animation:dlPulse .75s infinite alternate}
+.duel-btns .duel-finisher:disabled{opacity:.55}
+@keyframes dlPulse{from{box-shadow:0 0 0 0 rgba(166,44,44,.25)}to{box-shadow:0 0 0 4px rgba(166,44,44,.22)}}
+.dl-cutin{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) scale(.94);z-index:20;display:none;align-items:center;gap:10px;max-width:92%;padding:10px 14px;border-radius:12px;background:rgba(20,10,4,.92);border:2px solid #f0c060;color:#ffe9b8;pointer-events:none;box-shadow:0 8px 26px rgba(0,0,0,.55)}
+.dl-cutin.show{display:flex;animation:dlCutinIn 1.5s ease forwards}
+@keyframes dlCutinIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.8)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}20%{transform:translate(-50%,-50%) scale(1)}82%{opacity:1}100%{opacity:0}}
+.dl-cutin-pt{width:54px;height:54px;border-radius:50%;border:2.5px solid #f0c060;object-fit:cover;object-position:top center;flex-shrink:0}
+.dl-cutin-ttl{font-size:12px;font-weight:900;color:#ffcf6a;letter-spacing:.5px}
+.dl-cutin-cry{font-size:18px;font-weight:900;line-height:1.2;word-break:keep-all}
+.dl-cutin-sub{font-size:11px;font-weight:800;color:#ffd9a0}
+.modal-box.dl-shake{animation:dlShake .58s linear}
+@keyframes dlShake{0%,100%{transform:translateX(0)}12%{transform:translateX(-7px)}24%{transform:translateX(6px)}36%{transform:translateX(-5px)}48%{transform:translateX(4px)}60%{transform:translateX(-3px)}72%{transform:translateX(2px)}86%{transform:translateX(-1px)}}
+.battle-box{position:relative}
+.bt-quote-cutin{position:absolute;left:50%;top:54px;transform:translateX(-50%);z-index:8;display:none;max-width:94%;padding:5px 11px;border-radius:8px;background:rgba(24,14,6,.88);color:#ffe9b8;font-size:12px;font-weight:800;text-align:center;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.4);line-height:1.35}
+.bt-quote-cutin.show{display:block;animation:btQuoteIn 2.1s ease forwards}
+@keyframes btQuoteIn{0%{opacity:0;transform:translate(-50%,-6px)}12%{opacity:1;transform:translate(-50%,0)}82%{opacity:1}100%{opacity:0}}
+.bt-quote-cutin .q-ally{color:#bfe6ff}
+.bt-quote-cutin .q-enemy{color:#ffb3a0}
+.bt-quote-cutin .q-sep{color:#c9a04a;padding:0 4px}
+.bt-tactics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:5px}
+.bt-tactic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:38px;padding:2px 3px;line-height:1.12;border:2px solid var(--border);border-radius:6px;background:#fff9eb;color:var(--ink);cursor:pointer;overflow:hidden}
+.bt-tactic .lb{font-size:10.5px;font-weight:800;white-space:nowrap}
+.bt-tactic .sub{font-size:8.5px;color:#8a6a3a;white-space:nowrap}
+.bt-tactic.on{border-color:#a62c2c;background:#ffe8cf;color:#5a1d0e}
+.bt-tactic.ready{border-color:var(--gold);background:#fff1cc}
+.bt-tactic:disabled{opacity:.5}
+.bt-duel-challenge{grid-column:1/-1;min-height:34px;border-color:#a62c2c;background:#ffe2d2;color:#5a1d0e}
+.bt-duel-challenge .lb{font-size:11.5px}
+.hud-tl .fleet-line .call-fleet-btn{font-size:9.5px;min-height:0;padding:0 6px;line-height:1.5;margin-left:3px;border-radius:8px;vertical-align:middle}
+.fleet-lock .call-fleet-btn{font-size:11px;min-height:28px;padding:2px 8px;margin-left:6px}
+.celeb-card{display:flex;gap:8px;align-items:flex-start;background:#fff9eb;border:1.5px solid var(--border);border-left:5px solid #c99a3e;border-radius:7px;padding:6px 8px;margin-bottom:6px}
+.celeb-card.done{border-left-color:#356840;background:#eef6e6}
+.celeb-card.locked{opacity:.72;border-left-color:#9a8a72}
+.celeb-card img.celeb-pt{width:46px;height:46px;border-radius:50%;border:2px solid var(--gold);object-fit:cover;object-position:top center;flex-shrink:0}
+.celeb-icon-ava{width:46px;height:46px;border-radius:50%;border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;background:#2b1d12;color:#f0cb72;font-size:22px;flex-shrink:0}
+.celeb-head{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0}
+.celeb-title{font-weight:900;font-size:12.5px;line-height:1.25}
+.celeb-sub{font-size:10.5px;color:var(--ink2);line-height:1.35}
+.celeb-line{font-size:12px;line-height:1.5;margin:4px 0;word-break:keep-all}
+.celeb-step-chips{display:flex;gap:3px;flex-wrap:wrap;margin:3px 0}
+.celeb-step-chip{font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:10px;background:#efe2c4;border:1px solid var(--border);color:#6b4a1c;white-space:nowrap}
+.celeb-step-chip.on{background:#3a2620;color:#f6e2c0;border-color:#c9a04a}
+.celeb-step-chip.done{background:#356840;color:#fff;border-color:#2c5534}
+.celeb-acts{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}
+.celeb-goal{font-size:11.5px;font-weight:800;color:#6b4a1c;background:#fff6df;border:1px solid #e0c37f;border-radius:5px;padding:3px 7px;margin:4px 0}
+.celeb-goal.ok{color:#2c6a37;border-color:#7fae6a;background:#eef6e6}
+.celeb-prog{font-size:11px;color:#6b4a1c;margin:2px 0 0}
+.ost-ad-btn{font-size:11px !important}
+@media (max-width:700px){
+  .cmd-stat-badge{font-size:9.5px;padding:0 6px}
+  .cmd-stat-badge i{font-size:8px}
+  .dl-cutin-cry{font-size:15px}
+  .bt-quote-cutin{font-size:10.5px;top:44px;padding:4px 8px}
+  .bt-tactic{min-height:34px}
+  .bt-tactic .lb{font-size:9.5px}
+  .bt-tactic .sub{font-size:8px}
+  .celeb-title{font-size:12px}
+  .celeb-line{font-size:11.5px}
+}
+
 </style>
 </head>
 <body>
@@ -887,6 +961,7 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
         <button class="primary" onclick="departPort()">⛵ 출항</button>
         <button onclick="quickSupply()">보급 25냥</button>
         <button id="pq-repair" onclick="quickRepair()">수리 40냥</button>
+        <button id="pq-ost-free" class="ost-ad-btn" style="display:none;" onclick="ostRewardPortSupply()">📺 무료 보급·수리</button>
       </div>
     </section>
   </main>
@@ -992,6 +1067,7 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
       </div>
     </div>
     <canvas id="battle-canvas" width="720" height="450"></canvas>
+    <div class="bt-quote-cutin" id="bt-quote-cutin" aria-live="polite"></div>
     <div class="bt-status">
       <div class="bt-side">
         <span id="bt-ally-pt"></span>
@@ -1006,9 +1082,11 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
         <span id="bt-enemy-hp">3척</span>
       </div>
     </div>
+    <div class="cmd-badge-line" id="bt-en-badge-line"><span id="bt-en-badge"></span></div>
     <div class="bt-cmdline" id="bt-cmdline"></div>
     <div class="bt-diplo" id="bt-diplo-line" style="display:none;"></div>
     <div class="stat-line" id="bt-stat-line"></div>
+    <div id="bt-tactics" class="bt-tactics"></div>
     <div id="bt-controls" class="bt-actions"></div>
     <div class="log-box" id="bt-log"></div>
   </div>
@@ -1038,7 +1116,7 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
 
 <!-- 일기토 -->
 <div class="modal-overlay" id="modal-duel">
-  <div class="modal-box" style="max-width:560px;">
+  <div class="modal-box duel-box" style="max-width:560px;">
     <div class="modal-head"><h2 id="dl-title" style="font-size:16px;">일기토</h2><button class="small" onclick="closeDuel()">닫기</button></div>
     <div class="duel-row">
       <img id="dl-my-pt" class="pt-md" alt="">
@@ -1049,10 +1127,18 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
         <div class="bar-wrap"><div class="bar-fill red" id="dl-en-bar" style="width:100%"></div></div></div>
       <img id="dl-en-pt" class="pt-md" alt="">
     </div>
+    <div class="cmd-badge-line" id="dl-en-badge-line"><span id="dl-en-badge"></span></div>
+    <div id="dl-taunt" class="dl-taunt"></div>
+    <div class="duel-gauge-row" id="dl-gauge">
+      <span class="dl-gauge-lbl">⚡ 필살 게이지</span>
+      <div class="bar-wrap dl-gauge-wrap"><div class="bar-fill gold" id="dl-gauge-bar" style="width:0%"></div></div>
+      <span class="dl-gauge-txt" id="dl-gauge-txt">0%</span>
+    </div>
     <div id="dl-tell" style="text-align:center;font-weight:700;color:#8a5a12;min-height:20px;font-size:12.5px;"></div>
     <div class="stat-line" id="dl-stat-line"></div>
     <div class="duel-btns" id="dl-btns"></div>
     <div class="log-box" id="dl-log"></div>
+    <div id="dl-cutin" class="dl-cutin" aria-live="polite"></div>
   </div>
 </div>
 
@@ -1094,6 +1180,7 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
       </div>
     </div>
     <div class="diplo-warn" id="lb-diplo-warn" style="display:none;"></div>
+    <div class="cmd-badge-line" id="lb-en-badge-line"><span id="lb-en-badge"></span></div>
     <div class="stat-line" id="lb-stat-line"></div>
     <div class="lb-morale-row">
       <span class="lb-mlbl">아군 사기</span><div class="bar-wrap"><div class="bar-fill gold" id="lb-ally-morale-bar" style="width:80%"></div></div><span class="lb-mval" id="lb-ally-morale">80</span>
@@ -2147,6 +2234,7 @@ function hasPerk(p){ return !!(state.perks && state.perks.includes(p)); }
 function sightRadius(){
   let r = 62 * (1 + 0.35 * cabinPower('surveyor'));   // v3.8 — 1°=10px 기준 6.2°(구 95px≈4.8° 동아시아와 비슷)
   if (hasPerk('optics')) r *= 1.2;
+  if (typeof celebSightMult === 'function') r *= celebSightMult();   // v3.9.2 — 갈릴레오 연계: 시야·발견 반경 +8%
   return r;
 }
 function sailInfoAt(vx, vy, x, y){
@@ -2960,7 +3048,9 @@ function handleMapTap(cx, cy){
     if (d < hitR && d < best) { best = d; hitP = p; }
   });
   if (hitP) {
-    if (wDist(hitP.dockX, hitP.dockY, state.player.x, state.player.y) < 14) { state.player.curPort = hitP.id; enterCurrentPort(); return; }
+    // v3.9.2 — 바로 옆 항구를 눌렀을 때: curPort 를 미리 바꾸지 않고 enterCurrentPort 에 맡겨
+    //   해로(내 배) 입항이면 fleetPortId 를 그 항구로 동기화한다(육로처럼 분리되지 않음).
+    if (wDist(hitP.dockX, hitP.dockY, state.player.x, state.player.y) < 14) { enterCurrentPort(hitP.id); return; }
     // v3.8.9 — 내륙 전설의 도시(샹그릴라·페트라): 오직 수륙양용선 기함만 진입 (일반 배·일반 말 차단)
     if (hitP.inland) {
       if (typeof mythAmphibFlagship === 'function' && mythAmphibFlagship()) { setRouteTo(hitP.dockX, hitP.dockY, hitP.id); view.follow = true; return; }
@@ -3922,6 +4012,13 @@ function setTravelMode(mode){
   toast(travelMode === 'land' ? '🐎 육로 모드 — 항구를 누르세요' : '⛵ 해로 모드', 1500);
   sfx('click');
 }
+/* v3.9.2 — 해로 모드로 조용히 복귀(토스트 없음): 입항·도착·배 호출 후 육로 모드가 남아 다음 항구 클릭이 육로로 빠지던 문제 방지 */
+function resetTravelModeSea(){
+  travelMode = 'sea';
+  const a = document.getElementById('tm-sea'), b = document.getElementById('tm-land');
+  if (a) a.classList.toggle('on', true);
+  if (b) b.classList.toggle('on', false);
+}
 let travelMode = 'sea';
 
 let curSpeedKnot = 0;
@@ -4143,6 +4240,7 @@ function onArrive(){
   if (wasLand && pid) { const dp = getPort(pid); if (dp) { p.x = dp.dockX; p.y = dp.dockY; } }
   else if (pid && !wasPass) { const dp = getPort(pid); if (dp && !isLand(dp.dockX, dp.dockY)) { p.x = dp.dockX; p.y = dp.dockY; } }   // v3.8.2 — 해로 도착도 접안점에 정확히
   if (pid && !wasLand && !wasPass) state.fleetPortId = pid;   // 해로 항해 = 함대 동행 / 여객선 = 함대 그대로
+  if (typeof resetTravelModeSea === 'function') resetTravelModeSea();   // v3.9.2 — 도착 후 육로 모드 잔류 방지(다음 항구 클릭 = 해로)
   if (pid) { p.curPort = pid; enterCurrentPort(); }
   else toast('목적지에 도착');
   renderHUD(true);
@@ -4487,6 +4585,7 @@ function openEncounterModal(f){
     `<div class="ev-head"><img class="pt-md" src="${img}" alt=""><h3>${esc(f.name)} <span class="muted">(${kindName})</span></h3></div>` +
     `<p class="ev-text">바다 위 <b>${esc(f.name)}</b> 조우. 어떻게 할까?</p>` +
     `<div class="tiny" id="enc-commander" style="margin:4px 0 2px;">적장: <b>${esc(encCmdName)}</b> · ${esc(encCmdTag)} 장수</div>` +
+    `<div class="cmd-badge-line" id="enc-stat-badge">${(typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: encCmdName, kindId: encCmd.kindId, faction: encCmd.faction, poolKey: encCmd.poolKey }) : ''}</div>` +
     (warn ? `<div class="diplo-warn ${warn.kind}" id="enc-warn" data-kind="${warn.kind}" data-faction="${esc(fac || (f.kind === 'pirate' ? '해적' : ''))}">${esc(warn.text)}</div>` : '') +
     `<div class="wrap">
       <button class="primary" id="enc-fight" onclick="closeGenericModal();startNavalBattle('${esc(f.name)}', null, {kind:'${f.kind}', img:'${fleetPortrait(f)}', faction:'${facArg}', commanderName:'${esc(encCmdName)}'})">⚔ 해전</button>
@@ -4522,19 +4621,36 @@ function getPort(id){
 ============================================================================ */
 let curPortFac = 'market';
 
-function enterCurrentPort(){
+function enterCurrentPort(preferredId){
   if (!state) return;
   if (state.captivity){ prisonBlocksAction(); return; }
-  let p = getPort(state.player.curPort);
+  // v3.9.2 — 함대 정박 동기화 판정용: 입항 직전 상태(육로·여객선 분리 이동이었는지)
+  const _preCurPort = state.player.curPort;
+  const _preFleet = fleetPortIdNow();
+  const _preSep = _preFleet !== _preCurPort;
+  const _routeModeBefore = state.player.routeMode;
+  const _wasPassenger = !!state.player.passenger;
+  let p = preferredId ? getPort(preferredId) : getPort(state.player.curPort);
   const NEAR_PORT_PX = 20;   // v3.8 — 1°=10px 기준 2° 이내
   const intended = p ? { q: p, d: wDist(p.dockX, p.dockY, state.player.x, state.player.y) } : null;
-  const near = (intended && intended.d <= NEAR_PORT_PX) ? intended : portsForMap().map(q => ({ q, d: wDist(q.dockX, q.dockY, state.player.x, state.player.y) })).sort((a, b) => a.d - b.d)[0];   // v3.8.6 — 시공의 섬 포함
+  // v3.9.2 — 지도에서 항구를 직접 눌러 왔으면(preferredId) 그 항구를 우선한다(가까운 다른 항구·이전 항구로 휘지 않음)
+  const near = preferredId
+    ? ((intended && intended.d <= NEAR_PORT_PX + 6) ? intended : null)
+    : ((intended && intended.d <= NEAR_PORT_PX) ? intended : portsForMap().map(q => ({ q, d: wDist(q.dockX, q.dockY, state.player.x, state.player.y) })).sort((a, b) => a.d - b.d)[0]);   // v3.8.6 — 시공의 섬 포함
   const inPort = document.getElementById('port-view').classList.contains('show');
-  if (!inPort && (!near || near.d > NEAR_PORT_PX)) { toast('항구가 멉니다 — 지도를 눌러 접근'); return; }
-  if (near && near.d <= NEAR_PORT_PX) { state.player.curPort = near.q.id; p = near.q; }
-  if (!p) return;
-  // v3.7 — 적대 세력 항구는 입항 거부(뇌물 밀입항 / 공성전 / 회항)
-  if (typeof v37PortEntryGate === 'function' && v37PortEntryGate(p)) return;
+  if (!inPort && (!near || near.d > NEAR_PORT_PX + 6)) { toast('항구가 멉니다 — 지도를 눌러 접근'); return; }
+  const _cand = (near && near.d <= NEAR_PORT_PX + 6) ? near.q : p;
+  if (!_cand) return;
+  // v3.7 — 적대 세력 항구는 입항 거부(뇌물 밀입항 / 공성전 / 회항). v3.9.2 — curPort 를 바꾸기 전에 판정한다
+  if (typeof v37PortEntryGate === 'function' && v37PortEntryGate(_cand)) return;
+  if (near && near.d <= NEAR_PORT_PX + 6) state.player.curPort = near.q.id;
+  p = _cand;
+  // v3.9.2 — 해로(내 배)·수륙양용·중간 기항·항구 직접 클릭 입항이면 현재 항구로 fleetPortId 를 반드시 동기화.
+  //   진짜 육로·여객선으로 배를 두고 온 경우(_preSep 또는 여객선·육로 이동)에만 동기화하지 않는다.
+  if (!_preSep && !_wasPassenger && _routeModeBefore !== 'land'){
+    state.fleetPortId = p.id;
+    if (typeof resetTravelModeSea === 'function') resetTravelModeSea();   // 입항 후 육로 모드 잔류 방지
+  }
   state.player.route = null; state.player.target = null; curSpeedKnot = 0;
   state.visitedPorts = state.visitedPorts || [];
   if (!state.visitedPorts.includes(p.id)) {
@@ -4561,6 +4677,9 @@ function enterCurrentPort(){
   setTimeout(() => checkMission(), 60);
   setTimeout(() => checkBetrayerAtPort(), 480);
   if (p.virtual && typeof collabOnEnterIsland === 'function') collabOnEnterIsland(p);   // v3.8.6 — 시공의 섬 입항 시 7인 콜라보 모달
+  if (typeof celebTriggerOnPortEnter === 'function') celebTriggerOnPortEnter(p.id);    // v3.9.2 — 대륙별 유명인 연계 미션 트리거
+  if (typeof ostAdNotePortEntered === 'function') ostAdNotePortEntered();              // v3.9.2 — 원스토어 전면광고 훅(입항 완료 직후 · 조건 충족 시에만)
+  if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons();      // v3.9.2 — 리워드 광고 버튼(지면 있을 때만 표시)
   autoSave();
 }
 function quickSupply(){
@@ -4701,6 +4820,7 @@ function tradePrice(port, goodId, dir){
   let price = port.market[goodId] * f;
   const b = boomFor(port, goodId); if (b) price *= b.mult;
   if (typeof mythTradePriceMult === 'function') price *= mythTradePriceMult(dir);   // v3.8.9 — 페트라 정화: 매입 -5% · 매각 +5%
+  if (typeof celebTradePriceMult === 'function') price *= celebTradePriceMult(port, dir);   // v3.9.2 — 비르발 향신료 분쟁: 무굴 매입 −3%
   return Math.max(1, Math.round(price));
 }
 function fmtAvg(v){ return Math.round(v * 10) / 10; }
@@ -4775,11 +4895,12 @@ function renderPortBody(){
   const el = document.getElementById('port-body');
   if (!el || !state) return;
   const p = getPort(state.player.curPort); if (!p) return;
-  if (p.virtual && typeof renderCollabPortBody === 'function'){ renderCollabPortBody(el, p); return; }   // v3.8.6 — 시공의 섬 전용 화면
+  if (p.virtual && typeof renderCollabPortBody === 'function'){ renderCollabPortBody(el, p); if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons(); return; }   // v3.8.6 — 시공의 섬 전용 화면
   if (curPortFac === 'market') renderMarket(el, p);
   else if (curPortFac === 'tavern') renderTavern(el, p);
   else if (curPortFac === 'shipyard') renderShipyard(el, p);
   else renderOffice(el, p);
+  if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons();
 }
 
 function renderMarket(el, p){
@@ -4824,7 +4945,7 @@ function renderMarket(el, p){
   const _tariffPct = Math.round(portTariffRate(p) * 1000) / 10;
   el.innerHTML = `<div class="card">
     <h3>${p.name} 교역소 <span>은화 <b>${fmt(state.silver)}</b>냥 · 적재 ${cargoUsed()}/${cargoCapNow()}${sep ? ' 행낭' : ''}</span></h3>
-    ${sep ? `<div class="fleet-lock">⚓ 배 정박 중(${esc(fName)}) — 소량 거래 가능 · 행낭 ${SATCHEL_CAP}</div>` : ''}
+    ${sep ? `<div class="fleet-lock">🚶 배를 ${esc(fName)}에 두고 왔습니다 — 소량 거래 가능 · 행낭 ${SATCHEL_CAP} <button class="paper-btn call-fleet-btn" id="mkt-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button></div>` : ''}
     ${_tm > 1 ? `<div class="diplo-tariff" id="mkt-tariff">⚠ ${esc(p.owner)} 불화 — 관세할증 +25% 적용 중 (매입 ↑ · 매각 ↓)</div>` : ''}
     <div class="mkt-head"><span>항구 발전도 <b>${Math.round(p.dev)}</b> · 관세 <b id="mkt-tariff-rate">${_tariffPct}%</b> · 점유율 <b>${influencePct(p)}%</b></span>
       <span>수출 ${prof.exports.map(goodName).join('·')} <span class="muted">(싸게)</span> / 수요 ${prof.demands.map(goodName).join('·')} <span class="muted">(비싸게)</span></span></div>
@@ -5012,7 +5133,7 @@ function renderShipyard(el, p){
   el.innerHTML = `<div class="card">
     <h3>${p.name} 조선소 <span>기함 ${state.player.ship} · 내구 ${state.shipHp}/${state.shipMaxHp}</span></h3>
     ${trainee ? `<div class="fleet-lock" id="shipyard-trainee-lock">⚠ 견습 항해원은 상관 기함 탑승 중 — 함선 건조·함대 편성은 갑판장 승진 시 해금</div>` : ''}
-    ${sep ? `<div class="fleet-lock">⚓ 함대가 ${esc(fName)}에 정박 중 — 조선소 정비·건조·개조는 함대 동행 항구에서만</div>` : ''}
+    ${sep ? `<div class="fleet-lock">🚶 배를 ${esc(fName)}에 두고 왔습니다 — 조선소 정비·건조·개조는 함대 동행 항구에서만 <button class="paper-btn call-fleet-btn" id="shipyard-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button></div>` : ''}
     <div class="wrap">
       <button class="small" ${dis} onclick="quickRepair()">수리 40냥</button>
       <button class="small" onclick="state.silver>=30&&(state.silver-=30,state.powder+=40,sfx('coin'),renderHUD(),renderPortBody())">화약 30냥</button>
@@ -5240,6 +5361,8 @@ function loadStateFromJsonText(rawText, fromFile){
     state.eventTiming = state.eventTiming || {};
     if (typeof endingEnsureDefaults === 'function') endingEnsureDefaults(state);   // v3.8.5 — 엔딩·가문 세대·선대 기록 기본값
     if (typeof collabAfterLoad === 'function') collabAfterLoad(state);              // v3.8.6 — 시공의 섬 주입 · 콜라보 기본값
+    if (typeof celebEnsureDefaults === 'function') celebEnsureDefaults(state);      // v3.9.2 — 유명인 연계 미션 기본값
+    if (typeof ostAdNoteGameStart === 'function') ostAdNoteGameStart(false);       // v3.9.2 — 원스토어 광고 초반 보호 시각(미설정 시에만)
     document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
     if (typeof migrateSaveV38 === 'function') migrateSaveV38(state);   // v3.8 — 구 좌표(3000×1700) 세이브를 새 1:1 좌표계로 변환
     if (typeof migrateSaveV388 === 'function') migrateSaveV388(state);   // v3.8.8 — 78항구 세이브를 92항구 지도로 이전(제거된 항구 → 가장 가까운 유지 항구)
@@ -5980,6 +6103,8 @@ function beginPrologue(){
   };
   if (state.player && state.player.generation == null) state.player.generation = 1;
   if (typeof collabEnsureDefaults === 'function') collabEnsureDefaults(state);   // v3.8.6 — 시공의 섬 콜라보 기본값
+  if (typeof celebEnsureDefaults === 'function') celebEnsureDefaults(state);     // v3.9.2 — 유명인 연계 미션 기본값
+  if (typeof ostAdNoteGameStart === 'function') ostAdNoteGameStart(true);       // v3.9.2 — 새 게임: 첫 3분·첫 입항 2회 광고 보호 시작
   if (typeof startRoleApplyOnBegin === 'function') startRoleApplyOnBegin();   // v3.8 후속 — 연도·인물별 부하/독립 출발
   else if (typeof superiorStartNew === 'function') superiorStartNew();
   if (typeof v37InitDiplomacy === 'function') v37InitDiplomacy(true);   // v3.7 — 세력별 외교 우호도·수배 초기화
@@ -6294,7 +6419,10 @@ function renderHUD(force){
   const sepNow = isFleetSeparated();
   const fPortNow = getPort(fleetPortIdNow());
   const fStolen = isFleetStolen();
-  const fleetTxt = sepNow ? `⚓ 함대: ${esc(fPortNow ? fPortNow.name : '-')} (분리${fStolen ? '·도주' : ''})` : '⚓ 함대: 동행';
+  const _fNameNow = esc(fPortNow ? fPortNow.name : '-');
+  const fleetTxt = sepNow
+    ? (fStolen ? `🏴 도주한 배: ${_fNameNow}` : `🚶 배를 ${_fNameNow}에 두고 왔습니다<button class="small paper-btn call-fleet-btn" id="hud-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button>`)
+    : '⚓ 함대: 동행';
   document.getElementById('hud-tl').innerHTML = `${pt}<div class="who" style="min-width:0;">
     <div class="nm">${esc(p.name)} <span class="badge b-${p.faction}">${p.faction}</span></div>
     <div class="tiny">${RANKS[state.rankIdx || 0].name} · 기함 ${p.ship}</div>
@@ -6322,7 +6450,8 @@ function renderHUD(force){
     (isMob ? `<div class="r windrow">풍향 ${esc(w.name)}</div>` : '') +
     `<div class="r">보급 <b class="${sup < 5 ? 'low' : ''}">${sup}일</b>${(!isMob && state.daysAtSea) ? ' · 출항 ' + state.daysAtSea + '일' : ''}</div>` +
     `<div class="r">탐험 <b>${explorationPct()}%</b> · 발견 ${state.discovered.length}/${DISCOVERIES.length}${unreported ? ` <span style="color:#a62c2c">미보고 ${unreported}</span>` : ''}</div>` +
-    `<div class="r">해역 <b>${conq}/7</b> · 작위 ${state.rankIdx || 0}/5</div>`;
+    `<div class="r">해역 <b>${conq}/7</b> · 작위 ${state.rankIdx || 0}/5</div>` +
+    ((typeof ostAdEmergencyWaterVisible === 'function' && ostAdEmergencyWaterVisible()) ? `<div class="r"><button class="small paper-btn ost-ad-btn" id="ost-rd-water" onclick="ostRewardEmergencyWater()">📺 긴급 식수 +120</button></div>` : '');
   if (isMobileLayout()) renderSheet();
   updateChips();
   const ob = document.getElementById('btn-observe'); if (ob) ob.disabled = (state.obsDay === state.dayCount);
@@ -6404,7 +6533,7 @@ function openShipChoiceModal(){
       `<button class="paper-btn sc-btn" onclick="shipChoice('land')"><b>🐎 육로 복귀</b><div class="sc-sub">${esc(fp ? fp.name : '-')}로 걷기</div></button>` +
     `</div>` +
     `<div class="sc-note">🔧 조선소 수리·건조·개조는 함대 동행 항구에서만</div>`;
-  openSimpleModal(`⚓ 함대가 ${fp ? fp.name : '-'}에 정박 중`, html);
+  openSimpleModal(`🚶 배를 ${fp ? fp.name : '-'}에 두고 왔습니다`, html);
 }
 function shipChoice(kind){
   if (!state) return;
@@ -6468,6 +6597,7 @@ function shipChoiceCall(){
     return;
   }
   state.fleetPortId = cp.id;
+  if (typeof resetTravelModeSea === 'function') resetTravelModeSea();   // v3.9.2 — 배 호출 후 해로 모드 복귀
   let msg = `⚓ 함대 합주 — ${days + extraDay}일 · ${free ? '무료(지연)' : cost + '냥'}`;
   if (risky && tier.riskKind === 'embezzle') {
     const skim = Math.min(state.silver, Math.round(cost * (0.15 + Math.random() * 0.10)));
@@ -6735,6 +6865,8 @@ function openSimpleModal(title, html){
   document.getElementById('modal-generic').classList.add('show');
 }
 function closeGenericModal(opts){
+  const _mgb = document.getElementById('mg-body');
+  const _wasBattleResult = !!(_mgb && _mgb.querySelector('#bt-result, #lb-result'));   // v3.9.2 — 해전/공성 결과창 닫기 판정
   document.getElementById('modal-generic').classList.remove('show');
   const cb = document.getElementById('mg-close'); if (cb) cb.style.display = '';
   fleetPending = null;
@@ -6745,10 +6877,13 @@ function closeGenericModal(opts){
     if (!state || (opts && opts.skipAutoReport) || document.querySelector('.modal-overlay.show')) return;
     if (state.pendingSuperiorDeath && typeof openSuperiorDeathModal === 'function') { openSuperiorDeathModal(); return; }
     if (state.pendingCapture) { openCaptureModal(); return; }
+    if (state._celebPendingOpen && typeof celebOpenArc === 'function'){ const _cid = state._celebPendingOpen; state._celebPendingOpen = null; celebOpenArc(_cid); return; }
     // v3.8 후속 — 자동 보고 재팝업은 지금 즉시 보고가 가능할 때(상관 항구·동행 중)만
     if (state.superior && state.superior.mission && state.superior.mission.stage === 'report'
         && (typeof superiorCanReportNow !== 'function' || superiorCanReportNow())) superiorReportPrompt();
   }, 45);
+  // v3.9.2 — 원스토어 전면광고: 해전/공성 결과창을 닫은 직후에만(텀 600초·일 3회·초반 보호·빈 지면 미호출)
+  if (_wasBattleResult && typeof ostAdMaybeInterstitial === 'function') setTimeout(() => { ostAdMaybeInterstitial('battle_result'); }, 350);
 }
 function openGoalModal(intro){
   const rows = REGIONS.map(r => {
@@ -6759,7 +6894,8 @@ function openGoalModal(intro){
       <div class="bar-wrap"><div class="bar-fill ${done ? 'green' : 'gold'}" style="width:${Math.round(Math.min(1, (st.visit / st.need.visit + st.disc / st.need.disc + st.invest / st.need.invest) / 3) * 100)}%"></div></div>
     </div>`;
   }).join('');
-  openSimpleModal('🗺 7해역 제패 목표', (intro ? '<p class="ev-text" style="margin-top:0;">방문·발견·투자로 일곱 해역을 채우면 대항해 완성.</p>' : '') + rows);
+  openSimpleModal('🗺 7해역 제패 목표', (intro ? '<p class="ev-text" style="margin-top:0;">방문·발견·투자로 일곱 해역을 채우면 대항해 완성.</p>' : '') + rows +
+    (typeof celebArcListHtml === 'function' ? `<div class="sect-t" id="goal-celeb-arcs-ttl">🌍 세계 인연 연계 미션 <span class="tiny">진행 ${celebArcDoneCount()}/${celebArcOrder().length} 완료</span></div>${celebArcListHtml({ compact:true })}` : ''));
 }
 function openCodex(){
   const deadList = state.deadHeroes || [];
@@ -6780,6 +6916,7 @@ function openCodex(){
     <div class="codex-regions">${REGIONS.map(r => `<span class="cx-chip ${regFound[r.id] >= r.need.disc ? 'ok' : ''}">${r.name} ${regFound[r.id]}/${regCount[r.id]}</span>`).join('')}</div>
     <div class="codex-grid" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr));">${disc}</div>
     ${(typeof mythCodexHtml === 'function') ? mythCodexHtml() : ''}
+    ${(typeof celebArcListHtml === 'function') ? `<div class="sect-t">🌍 세계 인연 — 대륙별 유명인 연계 미션 (${celebArcDoneCount()}/${celebArcOrder().length} 완료)</div>${celebArcListHtml({ compact:true })}` : ''}
     <div class="sect-t">기록</div>
     <p class="tiny">방문 항구 ${collabRealVisitedCount()}/${realPortTotal()}${collabVisitedLabel()} · 함선 ${state.ships.length}척 · 부관 ${state.officers.length}명<br>승리 ${state.stats.wins} · 육상전 ${state.stats.landWins || 0} · 일기토 ${state.stats.duels}승 · 교역 순이익 ${fmt(state.stats.tradeProfit)}냥 · 투자 ${fmt(state.stats.investTotal || 0)}냥</p>
     <p class="tiny" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;"><span>🏁 엔딩 ${(state.endingsUnlocked || []).length}개 · 가문 ${state.gen || 1}대</span><button class="small primary" id="codex-chronicle" onclick="openChronicle()" style="white-space:nowrap;">📜 연대기 결산</button></p>
@@ -6797,6 +6934,7 @@ function openMenu(){
       <button id="menu-loadfile" onclick="pickSaveFile()">📥 파일 불러오기</button>
       <button onclick="openStartModal(true)">🌅 새 게임</button>
       <button id="menu-chronicle" onclick="openChronicle()">📜 연대기 결산</button>
+      ${typeof celebArcListHtml === 'function' ? `<button id="menu-celeb-arcs" onclick="openCelebArcList()">🌍 세계 인연 연계 (${celebArcDoneCount()}/${celebArcOrder().length})</button>` : ''}
       <button onclick="openCaptivesModal()">⛓ 포로 관리 (${(state.captives || []).length})</button>
       <button id="menu-diplomacy" onclick="openDiplomacyPanel()">📜 외교·수배 (${typeof diploWantedCount === 'function' ? diploWantedCount() : 0})</button>
       <button onclick="openCommandModal()">⚓ 함대 지휘 (${commandDirectList().length}/${getCommandLimit(state) === Infinity ? '전체' : getCommandLimit(state)})</button>
@@ -6810,10 +6948,38 @@ function openMenu(){
     <p class="tiny">자동 저장은 450ms마다 묶어 저장 · 새 게임 시 기존 저장 덮어씀</p>`);
 }
 
-/* ===== 일기토 (함장 결투) ===== */
+/* ===== 일기토 (함장 결투) — v3.9.2 삼국지식 3수 수 싸움 ===== */
 let duel = null;
-const DUEL_MOVES = { charge:{ name:'돌격', icon:'🗡' }, shot:{ name:'사격', icon:'🔫' }, evade:{ name:'회피', icon:'🌀' } };
-const DUEL_BEATS = { charge:'shot', shot:'evade', evade:'charge' };
+const DUEL_MOVES = {
+  charge: { name:'돌격', icon:'⚔️', sub:'강공 · 견제에 강함' },
+  evade:  { name:'견제', icon:'🏃', sub:'회피 · 방어에 강함' },
+  guard:  { name:'방어', icon:'🛡️', sub:'반격 · 돌격에 강함' }
+};
+/* 상성 3수: ⚔️ 돌격 > 🏃 견제 > 🛡️ 방어 > ⚔️ 돌격 */
+const DUEL_BEATS = { charge:'evade', evade:'guard', guard:'charge' };
+const DUEL_GAUGE_MAX = 100;
+function dlTauntFor(cmd, sea){
+  if (typeof HEROES_MASTER !== 'undefined' && cmd){
+    const h = HEROES_MASTER.find(x => x.id === (cmd.kindId || cmd.img));
+    if (h && h.skill) return `“${h.skill}… 각오하라!”`;
+  }
+  const nm = (cmd && cmd.name) || '';
+  const pool = sea
+    ? ['“이 바다가 그대의 무덤이 되리라.”', '“돛을 올려라! 일기토로 끝내겠다!”', '“칼이 말한다 — 누가 강한지.”']
+    : ['“검 앞에서는 명성도 소용없다.”', '“한 칼에 끝내 주마.”', '“덤벼라, 바다의 떠돌이여.”'];
+  return pool[Math.floor(hash01('taunt|' + nm + '|' + ((cmd && cmd.faction) || '') + '|' + (sea ? 's' : 'l')) * pool.length) % pool.length];
+}
+function dlFinisherCry(){
+  const p = (state && state.player) || {};
+  if (p.heroId && typeof HEROES_MASTER !== 'undefined'){
+    const h = HEROES_MASTER.find(x => x.id === p.heroId);
+    if (h && h.skill) return `${h.skill}!!`;
+  }
+  const jobCry = { '의병장':'의병의 칼날을 받아라!!', '해상상인':'값을 치러라!!', '화약장인':'화약의 불꽃이다!!', '자유해적':'약탈할 차례다!!', '암행밀사':'목을 노린다!!' };
+  if (p.job && jobCry[p.job]) return jobCry[p.job];
+  const pool = ['일섬!!', '가라앉아라!!', '받아라 — 필살의 한 칼!!', '이 한 칼로 끝낸다!!'];
+  return pool[Math.floor(hash01('cry|' + (p.name || '') + '|' + (p.faction || '')) * pool.length) % pool.length];
+}
 /* v3.8.4 — 일기토 능력치 보정: 육전(land) · 통솔(lead) · 지략(wit) · 해전(naval, 해상 접현·함장 일기토 한정) */
 function dlStatMods(){
   const p = (state && state.player) || {};
@@ -6843,7 +7009,7 @@ function startDuel(enemyName, opts ={}){
   const dispName = cmd.name + (tag && tag !== cmd.name ? ' · ' + tag : '');
   const _dm = dlStatMods();
   const _startHp = clamp(100 + _dm.leadHp, 60, 130);
-  duel = { enemyName, displayName: dispName, commander: cmd, enemyImg: opts.img || 'konishi', kind: opts.kind || 'japan', faction: opts.faction || null, myHp:_startHp, enHp:100, round:0, log:[], tell:'', enemyMove:null, after: opts.after || null, sea: !!opts.sea, boardBonus: opts.boardBonus || 1, hintPct: _dm.hintPct, mods: _dm };
+  duel = { enemyName, displayName: dispName, commander: cmd, enemyImg: opts.img || 'konishi', kind: opts.kind || 'japan', faction: opts.faction || null, myHp:_startHp, enHp:100, round:0, log:[], tell:'', enemyMove:null, after: opts.after || null, sea: !!opts.sea, boardBonus: opts.boardBonus || 1, hintPct: _dm.hintPct, mods: _dm, gauge: 0, gaugeMax: DUEL_GAUGE_MAX, finisherUsed: 0, taunt: dlTauntFor(cmd, !!opts.sea) };
   document.getElementById('dl-title').textContent = '🤺 일기토 — ' + dispName;
   document.getElementById('dl-my-name').textContent = state.player.name;
   document.getElementById('dl-en-name').textContent = dispName;
@@ -6852,41 +7018,95 @@ function startDuel(enemyName, opts ={}){
   const myPt = document.getElementById('dl-my-pt'); if (myImg) { myPt.src = myImg; myPt.style.display = ''; } else myPt.style.display = 'none';
   const enImg = duel.enemyImg && PORTRAITS[duel.enemyImg] ? PORTRAITS[duel.enemyImg] : '';
   const enPt = document.getElementById('dl-en-pt'); if (enImg) { enPt.src = enImg; enPt.style.display = ''; } else enPt.style.display = 'none';
-  document.getElementById('dl-btns').innerHTML = Object.entries(DUEL_MOVES).map(([k, v]) =>
-    `<button class="paper-btn" onclick="duelPick('${k}')">${v.icon} ${v.name}<div class="hbt">${k === 'charge' ? '사격에 강함' : k === 'shot' ? '회피에 강함' : '돌격에 강함'}</div></button>`).join('');
+  // v3.9.2 — 상대 능력치 1줄 미니 배지 + 시작 일갈(초상·배지와 함께)
+  const _enBadge = document.getElementById('dl-en-badge');
+  if (_enBadge) _enBadge.innerHTML = (typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: cmd.name, kindId: cmd.kindId, img: cmd.img || opts.img, faction: cmd.faction, poolKey: cmd.poolKey }) : '';
+  const _taunt = document.getElementById('dl-taunt');
+  if (_taunt){ _taunt.innerHTML = `<b>${esc(cmd.name)}</b> ${esc(duel.taunt)}`; _taunt.style.display = ''; }
+  const _cut = document.getElementById('dl-cutin'); if (_cut) _cut.classList.remove('show');
+  renderDuelButtons();
   document.getElementById('dl-log').innerHTML = '';
   prepDuelRound();
   document.getElementById('modal-duel').classList.add('show');
   updateDuelUI();
 }
+function renderDuelButtons(){
+  const box = document.getElementById('dl-btns'); if (!box || !duel) return;
+  box.innerHTML = Object.entries(DUEL_MOVES).map(([k, v]) =>
+    `<button class="paper-btn dl-move-btn" id="dl-move-${k}" onclick="duelPick('${k}')">${v.icon} ${v.name}<div class="hbt">${v.sub}</div></button>`).join('') +
+    `<button class="paper-btn dl-finisher" id="dl-finisher" onclick="duelFinisher()" disabled>⚡ 필살 일섬<div class="hbt" id="dl-finisher-sub">게이지 0%</div></button>`;
+}
 function prepDuelRound(){
   const r = Math.random();
-  duel.enemyMove = r < 0.38 ? 'charge' : r < 0.72 ? 'shot' : 'evade';
+  duel.enemyMove = r < 0.36 ? 'charge' : r < 0.70 ? 'evade' : 'guard';
   const truthful = Math.random() < (duel.hintPct != null ? duel.hintPct : 0.35);   // v3.7 기본 35% · v3.8.4 지략 보정 (0.25~0.65)
-  const tellMap = { charge:'적장이 검을 높이 치켜든다 — 돌격 조짐!', shot:'적장이 조총의 방아쇠를 당긴다 — 사격 조짐!', evade:'적장이 몸을 낮추고 숨을 고른다 — 회피 조짐!' };
+  const tellMap = {
+    charge: '적장이 검을 높이 치켜든다 — ⚔️ 돌격 조짐!',
+    evade:  '적장이 몸을 낮추고 시선을 굴린다 — 🏃 견제 조짐!',
+    guard:  '적장이 방패를 세우고 숨을 고른다 — 🛡️ 방어 조짐!'
+  };
   duel.tell = truthful ? tellMap[duel.enemyMove] : '적장의 움직임이 보이지 않는다…';
 }
 function duelPick(pick){
-  if (!duel) return;
+  if (!duel || duel._ending || !DUEL_MOVES[pick]) return;
   duel.round++;
   const em = duel.enemyMove;
   let line = '';
-  if (pick === em) { const d = 5; duel.myHp = Math.max(0, duel.myHp - d); duel.enHp = Math.max(0, duel.enHp - d); line = '두 칼날이 맞부딪혔다. 양쪽 모두 상처를 입었다 (-' + d + ').'; }
-  else if (DUEL_BEATS[pick] === em) {
-    // v3.8.4 — 육전 피해 배율(0.75+land/200) · 지략 치명타(+wit×0.2%) · 해전 일기토(+naval/500) · 접현 기습 보정
-    const _m = duel.mods || dlStatMods();
+  const _m = duel.mods || dlStatMods();
+  if (pick === em) {
+    const d = 5;
+    duel.myHp = Math.max(0, duel.myHp - d); duel.enHp = Math.max(0, duel.enHp - d);
+    duel.gauge = clamp((duel.gauge || 0) + 16, 0, DUEL_GAUGE_MAX);
+    line = `⚡ 맞불! — ${DUEL_MOVES[pick].icon} ${DUEL_MOVES[pick].name}이 서로 부딪혔다. 양쪽 모두 −${d} · 게이지 +16`;
+  } else if (DUEL_BEATS[pick] === em) {
+    // v3.8.4 — 육전 피해 배율(0.75+land/200) · 지략 치명타(+wit×0.2%) · 해전 일기토(+naval/500) · 접현 기습 보정 · v3.9.2 상성 승리 추가 피해 ×1.15 + 게이지 대폭 상승
     const _crit = _m.witCrit * (duel.sea ? _m.navalMul : 1) * (duel.boardBonus || 1);
-    const d = Math.round((17 + state.player.naval / 14 + state.player.wit / 25) * _m.landMul * _crit);
-    duel.enHp = Math.max(0, duel.enHp - d); line = DUEL_MOVES[pick].icon + ' ' + DUEL_MOVES[pick].name + '이 적의 ' + DUEL_MOVES[em].name + '을(를) 갈랐다! 적에게 ' + d + ' 피해!'; sfx('sword');
-  }
-  else {
-    const _m = duel.mods || dlStatMods();
+    const d = Math.round((17 + state.player.naval / 14 + state.player.wit / 25) * _m.landMul * _crit * 1.15);
+    duel.enHp = Math.max(0, duel.enHp - d);
+    duel.gauge = clamp((duel.gauge || 0) + 28, 0, DUEL_GAUGE_MAX);
+    line = `✅ 간파! — ${DUEL_MOVES[pick].icon} ${DUEL_MOVES[pick].name} > ${DUEL_MOVES[em].icon} ${DUEL_MOVES[em].name} · 적에게 ${d} 피해! · 게이지 +28`;
+    sfx('sword');
+  } else {
     const d = Math.round((17 + state.player.land / 10) * _m.dmgTakenMul);
-    duel.myHp = Math.max(0, duel.myHp - d); line = '적의 ' + DUEL_MOVES[em].name + '에 밀렸다… 아군 ' + d + ' 피해.'; sfx('lose');
+    duel.myHp = Math.max(0, duel.myHp - d);
+    duel.gauge = clamp((duel.gauge || 0) + 10, 0, DUEL_GAUGE_MAX);
+    line = `⚠️ 역공! — 적의 ${DUEL_MOVES[em].icon} ${DUEL_MOVES[em].name}에 밀렸다… 아군 ${d} 피해 · 게이지 +10`;
+    sfx('lose');
   }
   duel.log.unshift(line);
   updateDuelUI();
   if (duel.enHp <= 0 || duel.myHp <= 0) { endDuel(); return; }
+  prepDuelRound(); updateDuelUI();
+}
+/* v3.9.2 — ⚡ 필살 일섬: 게이지 100% 도달 시 발동 · 장수 고유/성향별 외침 컷인 + 화면 흔들림 + 큰 피해 */
+function duelFinisher(){
+  if (!duel) return;
+  if ((duel.gauge || 0) < DUEL_GAUGE_MAX){ toast('⚡ 필살 게이지가 아직 차지 않았다'); return; }
+  const _m = duel.mods || dlStatMods();
+  const cry = dlFinisherCry();
+  const d = Math.round((30 + (state.player.land + state.player.naval) / 6 + state.player.wit / 8) * _m.landMul * (duel.sea ? _m.navalMul : 1) * (duel.boardBonus || 1) * 1.35);
+  duel.enHp = Math.max(0, duel.enHp - d);
+  duel.gauge = 0; duel.finisherUsed = (duel.finisherUsed || 0) + 1; duel.round++;
+  duel.log.unshift(`⚡ 필살 일섬! — “${cry}” 적에게 ${d} 피해!`);
+  duel.tell = `⚡ 필살 일섬! “${cry}” — 적에게 ${d} 피해!`;
+  const cut = document.getElementById('dl-cutin');
+  if (cut){
+    const myImg = (state.player.heroId && PORTRAITS[state.player.heroId]) ? PORTRAITS[state.player.heroId] : '';
+    cut.innerHTML = `${myImg ? `<img class="dl-cutin-pt" src="${myImg}" alt="">` : ''}<div class="dl-cutin-txt"><div class="dl-cutin-ttl">⚡ 필살 일섬</div><div class="dl-cutin-cry">“${esc(cry)}”</div><div class="dl-cutin-sub">적에게 ${d} 피해!</div></div>`;
+    cut.classList.remove('show'); void cut.offsetWidth; cut.classList.add('show');
+    setTimeout(() => { const c2 = document.getElementById('dl-cutin'); if (c2) c2.classList.remove('show'); }, 1500);
+  }
+  const box = document.querySelector('#modal-duel .modal-box');
+  if (box){ box.classList.remove('dl-shake'); void box.offsetWidth; box.classList.add('dl-shake'); setTimeout(() => box.classList.remove('dl-shake'), 620); }
+  sfx('boom'); sfx('sword');
+  updateDuelUI();
+  if (duel.enHp <= 0 || duel.myHp <= 0){
+    // v3.9.2 — 필살 일섬 컷인이 끝날 때까지(0.95초) 결과창을 잠시 미룬다
+    duel._ending = true;
+    const box2 = document.getElementById('dl-btns'); if (box2) box2.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    setTimeout(() => { if (duel && duel._ending) endDuel(); }, 950);
+    return;
+  }
   prepDuelRound(); updateDuelUI();
 }
 function updateDuelUI(){
@@ -6897,11 +7117,19 @@ function updateDuelUI(){
   document.getElementById('dl-en-bar').style.width = duel.enHp + '%';
   document.getElementById('dl-tell').textContent = duel.tell;
   document.getElementById('dl-log').innerHTML = duel.log.slice(0, 5).map(l => `<div>${esc(l)}</div>`).join('');
+  const g = clamp(duel.gauge || 0, 0, DUEL_GAUGE_MAX);
+  const gb = document.getElementById('dl-gauge-bar'); if (gb) gb.style.width = g + '%';
+  const gt = document.getElementById('dl-gauge-txt'); if (gt) gt.textContent = Math.round(g) + '%' + (g >= DUEL_GAUGE_MAX ? ' — 필살 준비 완료!' : '');
+  const gw = document.getElementById('dl-gauge'); if (gw) gw.classList.toggle('full', g >= DUEL_GAUGE_MAX);
+  const fin = document.getElementById('dl-finisher');
+  if (fin){ const ready = g >= DUEL_GAUGE_MAX; fin.disabled = !ready; fin.classList.toggle('ready', ready);
+    const fs = document.getElementById('dl-finisher-sub'); if (fs) fs.textContent = ready ? '준비 완료 — 누르면 발동!' : '게이지 ' + Math.round(g) + '%'; }
 }
 function endDuel(){
   const win = duel.enHp <= 0 && duel.myHp > 0;
   const after = duel.after; const nm = duel.displayName || duel.enemyName; const dcmd = duel.commander || null; const dkind = duel.kind; const dimg = duel.enemyImg; const dfac = duel.faction || null;
   document.getElementById('modal-duel').classList.remove('show');
+  const _dcut = document.getElementById('dl-cutin'); if (_dcut) _dcut.classList.remove('show');
   duel = null;
   if (after) { after(win); return; }
   // v3.7 — 조우 일기토도 공격 결과(외교·수배) 적용
@@ -6924,7 +7152,9 @@ function endDuel(){
 }
 function closeDuel(){
   if (!duel) { document.getElementById('modal-duel').classList.remove('show'); return; }
-  const after = duel.after; document.getElementById('modal-duel').classList.remove('show'); duel = null;
+  const after = duel.after; document.getElementById('modal-duel').classList.remove('show');
+  const _dcut = document.getElementById('dl-cutin'); if (_dcut) _dcut.classList.remove('show');
+  duel = null;
   if (after) after(false, true);
   else { toast('일기토 취소'); renderHUD(true); }
 }
@@ -7258,6 +7488,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     img: opts.img || null, boss: comp.boss, war: comp.war, ships, playerShip: pShip, aboard: !!_aboard, source: opts.source || null,
     faction: opts.faction || null, distress: opts.distress || null, allyJoin: _v37AllyJoin, punitive: !!opts.punitive,
     reload: pSt.reload * _witR, reloadMax: pSt.reload * _witR, fireCd:0, boardCd:0, utilityLeft:2, mods: _mods,
+    tactic: null, tacticCd: 0, moraleCollapse: false, celebArc: opts.celebArc || null,
     steer: { active:false, x:0, y:0 }, steerHold: 0, orbitDir: 1,
     wind: { angle: w.angle, name: w.name },
     shots: [], parts: [], pops: [], fireships: [],
@@ -7274,6 +7505,9 @@ function startNavalBattle(enemyName, portId, opts = {}){
   btRenderStatLine();
   document.getElementById('bt-ally-pt').innerHTML = state.player.heroId && PORTRAITS[state.player.heroId] ? `<img src="${PORTRAITS[state.player.heroId]}" alt="">` : '';
   document.getElementById('bt-enemy-pt').innerHTML = opts.img && PORTRAITS[opts.img] ? `<img src="${PORTRAITS[opts.img]}" alt="">` : '';
+  // v3.9.2 — 상대 대장 능력치 1줄 배지
+  const _btEnBadge = document.getElementById('bt-en-badge');
+  if (_btEnBadge) _btEnBadge.innerHTML = (typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: enemyCom.name, kindId: enemyCom.kindId, img: enemyCom.img || opts.img, faction: enemyCom.faction, poolKey: enemyCom.poolKey }) : '';
   document.getElementById('bt-speed').textContent = '1×';
   document.getElementById('modal-battle').classList.add('show');
   if (typeof v36UpdateBattleCmdLine === 'function') v36UpdateBattleCmdLine();
@@ -7287,15 +7521,80 @@ function startNavalBattle(enemyName, portId, opts = {}){
     else { _dl.textContent = ''; _dl.dataset.ally = ''; _dl.style.display = 'none'; }
   }
   renderBattleControls(); updateBattleUI(); btRefreshControls(); drawBattle();
+  btShowQuoteCutin(enemyCom, opts.kind || 'japan');   // v3.9.2 — 해전 시작 1줄 일갈 컷인(비차단 · 2초 자동 소멸)
+}
+
+/* ---------- v3.9.2 — 해전 시작 1줄 일갈 컷인 (자동 2.1초 · 전투 진행 방해 없음) ---------- */
+function btQuipFor(cmd, side, kind){
+  if (side === 'ally'){
+    const p = (state && state.player) || {};
+    const h = (p.heroId && typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === p.heroId) : null;
+    if (h && h.skill) return `“${h.skill} — 전 함대, 전개하라!”`;
+    const pool = ['“전 함대, 일제사격 준비!”', '“바람을 타고 밀어붙이겠습니다!”', '“적 기함을 노려라!”'];
+    return pool[Math.floor(hash01('aq|' + (p.name || '')) * pool.length) % pool.length];
+  }
+  const nm = (cmd && cmd.name) || '';
+  const h2 = (cmd && typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === (cmd.kindId || cmd.img)) : null;
+  if (h2 && h2.skill) return `“${h2.skill}으로 맞서겠다!”`;
+  const pool = ['“한 척도 살려 보내지 마라!”', '“포문을 열어라!”', '“이 바다를 건너지 못하게 하라!”'];
+  return pool[Math.floor(hash01('eq|' + nm + '|' + (kind || '')) * pool.length) % pool.length];
+}
+function btShowQuoteCutin(enemyCom, kind){
+  const el = document.getElementById('bt-quote-cutin'); if (!el) return;
+  let pname = state.player.name;
+  try { if (state.superior && typeof getCommandLimit === 'function' && getCommandLimit(state) === 0) pname = state.superior.name + ' 기함'; } catch (e) {}
+  const aq = btQuipFor(null, 'ally', kind), eq = btQuipFor(enemyCom, 'enemy', kind);
+  el.innerHTML = `<span class="q-ally">${esc(pname)} ${esc(aq)}</span><span class="q-sep">VS</span><span class="q-enemy">${esc((enemyCom && enemyCom.name) || (battle && battle.enemyName) || '적장')} ${esc(eq)}</span>`;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  setTimeout(() => { const e2 = document.getElementById('bt-quote-cutin'); if (e2) e2.classList.remove('show'); }, 2200);
+}
+
+/* ---------- v3.9.2 — 진형 / 계책 1줄 전술 (학익진 · 일문자진 · 🔥 화공) ---------- */
+const BT_TACTICS = {
+  hawk: { name:'학익진', icon:'🦅', sub:'포격 화력↑·기동↓' },
+  line: { name:'일문자진', icon:'➖', sub:'돌격·접현↑' },
+  fire: { name:'화공', icon:'🔥', sub:'쿨다운·지략 비례' }
+};
+const BT_TACTIC_CD = 4;      // 진형 해산 후 재전개 쿨다운(초) · 학익진↔일문자진 직접 전환은 즉시
+function btTacticMods(){
+  if (!battle) return { dmgMul:1, spdMul:1, boardRangeMul:1, boardBonusMul:1 };
+  if (battle.tactic === 'hawk') return { dmgMul:1.18, spdMul:0.88, boardRangeMul:1, boardBonusMul:1 };
+  if (battle.tactic === 'line') return { dmgMul:0.92, spdMul:1.08, boardRangeMul:1.25, boardBonusMul:1.25 };
+  return { dmgMul:1, spdMul:1, boardRangeMul:1, boardBonusMul:1 };
+}
+function battleTactic(kind){
+  if (!battle || battle.phase !== 'fight' || battle.paused) return;
+  if (kind === 'fire'){ battleFireShip(); return; }
+  if (kind !== 'hawk' && kind !== 'line') return;
+  if (battle.tacticCd > 0){ battle.logs.unshift('🏴 진형 전환 준비 중… (' + Math.ceil(battle.tacticCd) + 's)'); updateBattleUI(); btRefreshControls(); return; }
+  if (battle.tactic === kind){
+    // 해산 — 재전개에만 쿨다운(4초). 학익진 ↔ 일문자진 직접 전환은 즉시 가능(교대 상성)
+    battle.tactic = null; battle.tacticCd = BT_TACTIC_CD;
+    battle.logs.unshift('🏴 진형 해산 — 기본 전술');
+  } else {
+    battle.tactic = kind; battle.tacticCd = 0;
+    battle.logs.unshift(kind === 'hawk' ? '🦅 학익진 전개! — 포격 화력 +18% · 기동 −12%' : '➖ 일문자진 전개! — 돌격·접현 +25% (접현 거리·보정↑ · 포격 −8%)');
+    if (battle.playerShip) btPop(battle.playerShip.x, battle.playerShip.y - 40, BT_TACTICS[kind].name + '!', '#ffe08a', 22, true);
+    sfx('drum');
+  }
+  updateBattleUI(); btRefreshControls();
 }
 
 /* ---------- 하단 1줄 액션 버튼 ---------- */
 function renderBattleControls(){
+  const t = document.getElementById('bt-tactics');
+  if (t){
+    t.innerHTML =
+      `<button class="bt-tactic" id="bt-tactic-hawk" onclick="battleTactic('hawk')"><span class="lb">🦅 학익진</span><span class="sub">포격 화력↑·기동↓</span></button>` +
+      `<button class="bt-tactic" id="bt-tactic-line" onclick="battleTactic('line')"><span class="lb">➖ 일문자진</span><span class="sub">돌격·접현↑</span></button>` +
+      `<button class="bt-tactic" id="bt-act-fire" onclick="battleTactic('fire')"><span class="lb">🔥 화공</span><span class="sub" id="bt-sub-fire">화약 20</span></button>` +
+      `<button class="bt-tactic bt-duel-challenge" id="bt-act-duel" onclick="battleDuelChallenge()" style="display:none"><span class="lb">⚔️ 일기토 도전</span><span class="sub" id="bt-sub-duel">적 기함 내구 65%↓ · 접현 거리</span></button>`;
+  }
   const c = document.getElementById('bt-controls'); if (!c) return;
+  c.style.gridTemplateColumns = 'repeat(4,minmax(0,1fr))';
   c.innerHTML =
     `<button class="bt-act" id="bt-act-volley" onclick="battleVolley()"><span class="ic">💣</span><span class="lb">일제사격</span><span class="sub" id="bt-sub-volley">재장전</span></button>` +
     `<button class="bt-act" id="bt-act-chain" onclick="battleChain()"><span class="ic">🔗</span><span class="lb">사슬탄</span><span class="sub" id="bt-sub-chain">돛 손상</span></button>` +
-    `<button class="bt-act" id="bt-act-fire" onclick="battleFireShip()"><span class="ic">🔥</span><span class="lb">화공선</span><span class="sub" id="bt-sub-fire">화약 20</span></button>` +
     `<button class="bt-act" id="bt-act-board" onclick="battleBoard()"><span class="ic">⚔️</span><span class="lb">접현 돌격</span><span class="sub" id="bt-sub-board">근접 필요</span></button>` +
     `<button class="bt-act" id="bt-act-utility" onclick="battleUtility()"><span class="ic" id="bt-ic-utility">💨</span><span class="lb" id="bt-lb-utility">급선회</span><span class="sub" id="bt-sub-utility">×2</span></button>`;
   btRefreshControls();
@@ -7318,7 +7617,20 @@ function btRefreshControls(){
   set('bt-act-volley', !ready, 'bt-sub-volley', ready ? '준비!' : rl.toFixed(1) + 's');
   set('bt-act-chain',  !ready, 'bt-sub-chain',  ready ? '돛 손상!' : rl.toFixed(1) + 's');
   const fireDis = battle.fireCd > 0 || state.powder < BT_COST_FIRE;
-  set('bt-act-fire', fireDis, 'bt-sub-fire', state.powder < BT_COST_FIRE ? '화약 부족' : (battle.fireCd > 0 ? Math.ceil(battle.fireCd) + 's' : '화약 ' + BT_COST_FIRE));
+  set('bt-act-fire', fireDis, 'bt-sub-fire', state.powder < BT_COST_FIRE ? '화약 부족' : (battle.fireCd > 0 ? Math.ceil(battle.fireCd) + 's' : '화약 ' + BT_COST_FIRE + '·지략'));
+  // v3.9.2 — 진형 버튼 상태(전개 중/쿨다운)
+  [['hawk', 'bt-tactic-hawk'], ['line', 'bt-tactic-line']].forEach(([k, id]) => {
+    const el = document.getElementById(id); if (!el) return;
+    const on = battle.tactic === k;
+    el.classList.toggle('on', !!on);
+    el.classList.toggle('ready', !on && fight && battle.tacticCd <= 0);
+    el.disabled = !fight || (battle.tacticCd > 0 && !on);
+    const sub = el.querySelector('.sub');
+    if (sub) sub.textContent = on ? '전개 중 · 해산' : (battle.tacticCd > 0 ? '전환 ' + Math.ceil(battle.tacticCd) + 's' : (k === 'hawk' ? '포격 화력↑·기동↓' : '돌격·접현↑'));
+  });
+  // v3.9.2 — 적 기함 접현 조건 충족 시 ⚔️ 일기토 도전 버튼 노출
+  const dc = document.getElementById('bt-act-duel');
+  if (dc){ const di = btDuelChallengeInfo(); const show = !!di.ok && fight; dc.style.display = show ? '' : 'none'; dc.disabled = !show; }
   const btgt = btBoardTarget();
   const boardDis = !btgt || battle.boardCd > 0;
   const binfo = btgt ? null : btBoardRangeInfo();
@@ -7426,6 +7738,9 @@ function btFireSide(shooter, side, target, kind, opts){
     const ta = Math.random() * BT_TAU;
     const tx = target.x + Math.cos(ta) * spread, ty = target.y + Math.sin(ta) * spread;
     let raw = shooter.dmg * (opts.powerMul || 1);
+    if (shooter.side === 'ally' && kind === 'ball' && battle && battle.tactic) raw *= btTacticMods().dmgMul;   // v3.9.2 — 학익진 포격↑·일문자진 포격↓
+    if (shooter.side === 'ally' && typeof celebNavalDmgMult === 'function') raw *= celebNavalDmgMult();      // v3.9.2 — 오스만 제독 보상: 해전 포격 +5%
+    if (shooter.side === 'enemy' && battle && battle.moraleCollapse) raw *= 0.75;                          // v3.9.2 — 접현 일기토 승리: 적 사기 붕괴
     if (kind === 'chain') raw *= 0.34;
     if (crit) raw *= 1.6;
     raw *= rand(0.85, 1.15);
@@ -7503,9 +7818,10 @@ function btBoardRangeInfo(){
   if (!battle) return { any:false, blocked:false };
   const ps = battle.playerShip; if (!ps || !ps.alive) return { any:false, blocked:false };
   let any = false, blocked = false;
+  const _br = BT_BOARD_R * btTacticMods().boardRangeMul;   // v3.9.2 — 일문자진 접현 거리 +25%
   battle.ships.forEach(e => {
     if (e.side !== 'enemy' || !e.alive) return;
-    if (Math.hypot(e.x - ps.x, e.y - ps.y) > BT_BOARD_R + (e.isFlag ? 18 : 0)) return;
+    if (Math.hypot(e.x - ps.x, e.y - ps.y) > _br + (e.isFlag ? 18 : 0)) return;
     any = true;
     if (e.isFlag && e.hp > e.maxHp * 0.65) blocked = true;
   });
@@ -7524,7 +7840,7 @@ function btBoardTarget(){
   });
   if (!best) return null;
   const realD = Math.hypot(best.x - ps.x, best.y - ps.y);
-  return realD <= BT_BOARD_R ? best : null;
+  return realD <= BT_BOARD_R * btTacticMods().boardRangeMul ? best : null;
 }
 function battleBoard(){
   if (!battle || battle.phase !== 'fight' || battle.paused) return;
@@ -7544,7 +7860,51 @@ function battleBoard(){
   let bcmd = null;
   if (tgt.isFlag && battle.enemyCom) bcmd = Object.assign({}, battle.enemyCom);
   else if (typeof cpResolveEnemyCommander === 'function') bcmd = cpResolveEnemyCommander({ enemyName: tgt.name, name: tgt.name, kind: battle.kind, faction: battle.faction, img: tgt.img || null, heroFromImg: false, remember: true, seed: 'board|' + tgt.id + '|' + (battle.enemyName || '') + '|' + ((state && state.dayCount) || 0) });
-  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard, after: win => btAfterBoard(tgt.id, win) });
+  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul, after: win => btAfterBoard(tgt.id, win) });
+}
+/* ---------- v3.9.2 — 기함 접현 시 ⚔️ 일기토 도전 (적 기함 내구 65%↓ · 접현 거리) ---------- */
+function btDuelChallengeInfo(){
+  if (!battle || battle.phase !== 'fight' || battle.paused) return { ok:false };
+  const ps = battle.playerShip; const ef = battle.ships.find(s => s.side === 'enemy' && s.isFlag && s.alive);
+  if (!ps || !ps.alive || !ef) return { ok:false };
+  const dist = Math.hypot(ef.x - ps.x, ef.y - ps.y);
+  const hpOk = ef.hp <= ef.maxHp * 0.65;
+  const near = dist <= (BT_BOARD_R + 40) * btTacticMods().boardRangeMul;
+  return { ok: !!(hpOk && near), hpOk, near, ef, ps, dist };
+}
+function battleDuelChallenge(){
+  if (!battle || battle.phase !== 'fight' || battle.paused) return;
+  const info = btDuelChallengeInfo();
+  if (!info.ok){ battle.logs.unshift('⚔ 일기토 도전 조건 미충족 — 적 기함 내구 65%↓ · 접현 거리 필요'); updateBattleUI(); btRefreshControls(); return; }
+  battle.paused = true;
+  document.getElementById('modal-battle').classList.remove('show');
+  const tgt = info.ef;
+  const bcmd = battle.enemyCom ? Object.assign({}, battle.enemyCom) : null;
+  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul, after: win => btAfterDuelChallenge(win) });
+}
+function btAfterDuelChallenge(win){
+  if (!battle) return;
+  battle.paused = false;
+  const ps = battle.playerShip;
+  const ef = battle.ships.find(s => s.side === 'enemy' && s.isFlag && s.alive);
+  document.getElementById('modal-battle').classList.add('show');
+  if (win){
+    battle.moraleCollapse = true;   // 적 사기 대폭 붕괴 — 적 포격 위력 −25%
+    if (ef){ const d = Math.round(ef.maxHp * 0.35); ef.hp = Math.max(1, ef.hp - d); btBoomFx(ef.x, ef.y, 60); btPop(ef.x, ef.y - 34, '일기토 승리!', '#ffd76a', 24, true); }
+    battle.ships.forEach(e => { if (e.side === 'enemy' && e.alive){ e.status.fire = Math.max(e.status.fire, 3); e.reload = 0; } });
+    battle.logs.unshift('⚔ 일기토 승리! 적장을 꺾어 적 사기가 무너졌다 — 전선 우세! (적 포격 −25% · 기함 내구 추가 타격)');
+    battle.banner = { text: '⚔ 일기토 승리 — 적 사기 붕괴!', life: 2.2, max: 2.2 };
+    battle.shake = Math.max(battle.shake, 0.5); sfx('win');
+    state.warScore = clamp(state.warScore + 4, 0, 100); state.reputation += 2;
+  } else {
+    state.morale = clamp(state.morale - Math.round(btMoraleLoss(6)), 0, 100);
+    if (ps && ps.alive) ps.hp = Math.max(1, ps.hp - 12);
+    battle.logs.unshift('⚠ 일기토 패배 — 아군 사기↓ (사기 −' + Math.round(btMoraleLoss(6)) + ' · 기함 내구 −12)');
+    battle.banner = { text: '⚠ 일기토 패배 — 아군 사기↓', life: 2, max: 2 };
+    sfx('lose');
+  }
+  updateBattleUI(); btRefreshControls();
+  if (battle && battle.phase === 'fight') btCheckEnd();
 }
 function boardingFromBattle(){ battleBoard(); }
 function btAfterBoard(tgtId, win){
@@ -7969,6 +8329,7 @@ function stepNavalBattle(dt){
   if (battle.shake > 0) battle.shake = Math.max(0, battle.shake - d * 1.8);
   if (battle.fireCd > 0) battle.fireCd = Math.max(0, battle.fireCd - d);
   if (battle.boardCd > 0) battle.boardCd = Math.max(0, battle.boardCd - d);
+  if (battle.tacticCd > 0) battle.tacticCd = Math.max(0, battle.tacticCd - d);   // v3.9.2 — 진형 전환 쿨다운
   if (battle.steerHold > 0) battle.steerHold = Math.max(0, battle.steerHold - d);
   const fighting = battle.phase === 'fight';
   battle.ships.forEach(s => {
@@ -7977,7 +8338,7 @@ function stepNavalBattle(dt){
     btUpdateReload(s, d);
     if (s === battle.playerShip) btSteerPlayer(s, d);
     else btSteerAI(s, d, fighting);
-    const spd = s.maxSpeed * (s.status.sail > 0 ? 0.42 : 1) * (s.evade > 0 ? 1.25 : 1) * (s.sailing == null ? 1 : s.sailing);
+    const spd = s.maxSpeed * (s.status.sail > 0 ? 0.42 : 1) * (s.evade > 0 ? 1.25 : 1) * (s.sailing == null ? 1 : s.sailing) * (s === battle.playerShip ? btTacticMods().spdMul : 1);   // v3.9.2 — 학익진 기동↓·일문자진 기동↑
     s.curSpeed = spd;
     s.x += Math.cos(s.heading) * spd * d;
     s.y += Math.sin(s.heading) * spd * d;
@@ -8032,6 +8393,8 @@ function btRollLoot(b, n){
 function finishBattle(win){
   if (!battle) return;
   const b = battle; battle = null;
+  // v3.9.2 — 해전 패배 재도전(리워드 광고)용 기록
+  if (typeof window !== 'undefined') window.__ostLastNavalDefeat = { enemyName: b.enemyName, portId: b.portId || null, opts: { kind: b.kind, faction: b.faction || null, img: b.img || null, boss: b.boss, source: b.source || null, celebArc: b.celebArc || null } };
   if (typeof collabConsumeHazmat === 'function') collabConsumeHazmat();   // v3.8.6 — 다음 해전 피격 경감 버프는 이 해전으로 소모
   const _v36Ctx = (typeof v36SuperiorBattleContext === 'function') ? v36SuperiorBattleContext('naval') : null;   // v3.6 — 상관 동행 전투 전사 판정용
   const _v37 = (typeof v37OnNavalFinish === 'function') ? v37OnNavalFinish(b, !!win) : null;   // v3.7 — 외교·수배·원군·구원 결과 적용
@@ -8044,6 +8407,7 @@ function finishBattle(win){
   lostShips.forEach(s => { const i = state.ships.indexOf(s.originName); if (i > 0) state.ships.splice(i, 1); });
   b.stats.escortsLost = lostShips.length;
   if (win){
+    if (typeof window !== 'undefined') window.__ostLastNavalDefeat = null;
     state.shipHp = Math.max(12, Math.min(maxHp, Math.round(ps.hp)));
     const sunk = b.stats.sunk || 0, cap = b.stats.captured || 0, capFlag = !!b.stats.capturedFlag;
     const silver = 90 + sunk * 55 + (capFlag ? 90 : 0) + (b.boss ? 60 : 0) + randInt(0, 30);
@@ -8137,8 +8501,10 @@ function finishBattle(win){
       </div>
       <div class="bt-res-loot"><b>후유증</b> — 사기 -12 · 병력 -12% · 아군 손실 ${lostShips.length}척</div>
       ${_v37Html}
+      ${(typeof ostAdRewardedVisible === 'function' && ostAdRewardedVisible()) ? `<div style="margin-top:8px;text-align:center;"><button class="paper-btn ost-ad-btn" id="ost-rd-retry" onclick="ostRewardBattleRetry()">📺 광고 보고 재도전 (1회)</button></div>` : ''}
     </div>`);
   }
+  if (typeof celebOnNavalFinish === 'function') celebOnNavalFinish(b, !!win);   // v3.9.2 — 유명인 연계 해전(해적 소탕·은선 추적) 진행
   if (!win && _v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') v36SuperiorBattleDeathRoll(false, _v36Ctx);   // v3.6 — 패배·중상 8%
   checkRegions(); renderHUD(true); saveGame(true);
   if (state.captivity && typeof openPrisonModal === 'function') openPrisonModal('main');
@@ -9457,6 +9823,7 @@ function superiorMainHtml(){
       <span class="ps-badge ${s.source === 'surrender' ? 'warn' : ''}">${s.source === 'surrender' ? '항복 출신' : '자원 부하'}</span>
       <span class="ps-badge" id="sv-activity-radius">활동 반경: ${esc(superiorActivityRadiusLabel(s))}</span>
     </div>
+    <div class="cmd-badge-line" id="sv-stat-badge">${(typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: s.name, img: s.icon, faction: s.faction }) : ''}</div>
     ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 수행 중 — ${esc(m.label)}</b><span>봉급 ${m.rewardSilver}냥 · 공적 +${m.rewardMerit}${m.deadlineDay ? ' · 기한 ' + Math.max(0, m.deadlineDay - state.dayCount) + '일' : ''}</span></div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
     ${s.pendingReport ? `<div class="sv-mission" id="sv-pending-report"><b>✉️ ${esc(superiorPendingReportLine())}</b><span>${esc(s.pendingReport.label)} · D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}</span></div><div class="ps-note" id="sv-pending-note">✉️ 서면 보고서 이동 중 (D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}) — 정산 후 새 임무 가능</div>` : ''}
     <div class="sv-acts">
@@ -10920,6 +11287,9 @@ function startLandBattle(enemyName, opts = {}){
   document.getElementById('lb-speed').textContent = '1×';
   lbChipSig = '';
   lbRenderStatLine();
+  // v3.9.2 — 적장 능력치 1줄 배지
+  const _lbEnBadge = document.getElementById('lb-en-badge');
+  if (_lbEnBadge) _lbEnBadge.innerHTML = (typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: com.name, kindId: com.kindId, img: com.img, faction: com.faction }) : '';
   document.getElementById('modal-landbattle').classList.add('show');
   renderLandControls(); lbRefreshControls(); lbUpdateUI(); drawLandBattle();
   return landBattle;
@@ -11937,7 +12307,7 @@ function drawLandBattle(){
 
 
 /* ============================================================================
-   part 10: v3.5 — 적장 생포·등용·몸값·압송·처형/추방 · 전사/사망(deadHeroes)
+   part 10: v3.5 — 적장 생포·등용·몸값·압송·처형/추방 · 전사/사망자 명부
                      · 주인공 전사 엔딩 · 후계자 계승
    v3.9.1 — 적장 후보 제외 목록 isUnavailableAsEnemy(id, name): 현재 수감 중인 포로 · 등용한 부관/아군 ·
             처형·자결·사망·전사자 · 플레이어 본인은 해전·육상전·공성전·일기토·돌발 조우 어느 경로로도
@@ -12143,6 +12513,43 @@ function cpResolveEnemyCommander(o){
 function cpGenericNameLabel(poolKey){
   return ({ '해적':'해적', '산적':'산적', '일본':'일본', '명나라':'명나라', '조선':'조선' }[poolKey] || poolKey || '적');
 }
+/* ============================================================================
+   v3.9.2 — 상대 능력치 1줄 미니 배지 (통88 해92 육70 지84 외80)
+   · 실존 영웅(HEROES_MASTER)은 그 영웅의 실제 능력치, 고유 이름 적장은 이름·세력 기반 결정론 수치
+   · 어느 전투·대화 모달(해전·육상전·일기토·생포·상관·조우)에서 같은 인물이면 같은 수치가 나온다
+============================================================================ */
+const CMD_STAT5_LABEL = { lead:'통', naval:'해', land:'육', wit:'지', diplo:'외' };
+const CMD_STAT5_KEYS = ['lead','naval','land','wit','diplo'];
+function cmdStat5Of(o){
+  if (!o) return null;
+  if (typeof o.lead === 'number' && typeof o.naval === 'number' && typeof o.land === 'number' && typeof o.wit === 'number' && typeof o.diplo === 'number'){
+    return { lead: Math.round(o.lead), naval: Math.round(o.naval), land: Math.round(o.land), wit: Math.round(o.wit), diplo: Math.round(o.diplo), isHero: true, name: o.name || '', id: o.id || null };
+  }
+  const nm = String(o.name || o.enemyName || o.commanderName || '').trim();
+  const ids = [o.kindId, o.img, o.id, o.heroId].filter(Boolean);
+  let h = null;
+  if (typeof HEROES_MASTER !== 'undefined'){
+    for (const id of ids){ h = HEROES_MASTER.find(x => x.id === id); if (h) break; }
+    if (!h && nm) h = HEROES_MASTER.find(x => x.name === nm) || null;
+  }
+  if (h) return { lead: h.lead, naval: h.naval, land: h.land, wit: h.wit, diplo: h.diplo, isHero: true, name: h.name, id: h.id };
+  if (!nm) return null;
+  const seed = 'cmd5|' + nm + '|' + (o.faction || o.poolKey || '');
+  const b = k => 46 + Math.floor(hash01(seed + ':' + k) * 41);   // 46 ~ 86 (고유 이름 적장 결정론 수치)
+  return { lead: b('lead'), naval: b('naval'), land: b('land'), wit: b('wit'), diplo: b('diplo'), isHero: false, name: nm };
+}
+function cmdStatBadgeText(o){
+  const s = cmdStat5Of(o); if (!s) return '';
+  return `통${s.lead} 해${s.naval} 육${s.land} 지${s.wit} 외${s.diplo}`;
+}
+function cmdStatBadgeHtml(o, opts){
+  const s = cmdStat5Of(o); if (!s) return '';
+  opts = opts || {};
+  const nm = s.name || (o && (o.name || o.enemyName)) || '';
+  const title = `${nm} — 통솔 ${s.lead} · 해전 ${s.naval} · 육전 ${s.land} · 지략 ${s.wit} · 외교 ${s.diplo}`;
+  const idAttr = opts.id ? ` id="${esc(opts.id)}"` : '';
+  return `<span class="cmd-stat-badge${opts.cls ? ' ' + opts.cls : ''}"${idAttr} title="${esc(title)}" aria-label="${esc(title)}"><i>통</i>${s.lead} <i>해</i>${s.naval} <i>육</i>${s.land} <i>지</i>${s.wit} <i>외</i>${s.diplo}</span>`;
+}
 
 /* ---------- 표시 도우미 ---------- */
 function v35Seq(){ state.v35Seq = (state.v35Seq || 0) + 1; return state.v35Seq; }
@@ -12332,6 +12739,7 @@ function captureMainHtml(){
       <span class="ps-badge">${c.source === 'naval' ? '⚓ 해전' : c.source === 'siege' ? '🏰 공성전' : c.source === 'duel' ? '🤺 일기토' : '🐎 육상전'} 생포</span>
       ${c.moraleLow ? '<span class="ps-badge">😖 적군 사기 붕괴</span>' : ''}
     </div>
+    <div class="cmd-badge-line" id="cp-stat-badge">${cmdStatBadgeHtml({ name: c.name, img: c.img, faction: c.faction })}</div>
     <div class="cp-stats">${cpStatLine(c)}</div>
     <div class="ps-acts cp-acts">
       <button class="paper-btn cp-btn" id="cp-recruit" ${can ? '' : 'disabled'} onclick="captureAct('recruit')"><b>🤝 등용 설득</b><div class="ps-sub ${can ? 'ok' : 'no'}">${esc(captureReqShort(c))}</div></button>
@@ -12353,7 +12761,7 @@ function captureDisposeHtml(){
     </div>
     <div class="ps-badges">
       <span class="ps-badge dark">🤝 충성 잠재 ${c.loyalty}</span>
-      <span class="ps-badge warn">⚔️ 처형: 명성 −8 · 전리품↑ · 영구 사망(🪦 deadHeroes)</span>
+      <span class="ps-badge warn">⚔️ 처형: 명성 −8 · 전리품↑ · 영구 사망(🪦 전사자 명부)</span>
       <span class="ps-badge">🏃 추방: 전리품 소액 · 안전</span>
     </div>
     <div class="ps-acts cp-acts two">
@@ -12455,7 +12863,7 @@ function captureRecruitFail(c, coerce, pct){
           <div><span>사기</span><b>−${coerce ? 2 : 1}</b></div>
           <div><span>명성</span><b>${coerce ? '−1' : '변동 없음'}</b></div>
         </div>
-        <div class="bt-res-loot" id="cp-fate-note"><b>${fate === 'self' ? '🪦 자결' : '🏃 탈출'}</b> — ${esc(c.name)}${josaPart(c.name, '이/가')} ${fate === 'self' ? '스스로 목숨을 끊었다 (deadHeroes 등록)' : '포로막을 뚫고 달아났다'}.</div>
+        <div class="bt-res-loot" id="cp-fate-note"><b>${fate === 'self' ? '🪦 자결' : '🏃 탈출'}</b> — ${esc(c.name)}${josaPart(c.name, '이/가')} ${fate === 'self' ? '스스로 목숨을 끊었다. 그 이름은 이제 역사의 기록으로만 남는다' : '포로막을 뚫고 달아났다'}.</div>
       </div>`;
     openSimpleModal((fate === 'self' ? '🪦 포로 자결 — ' : '🏃 포로 탈출 — ') + c.name, html);
     renderHUD(true); saveGame(true);
@@ -12529,7 +12937,7 @@ function captureDispose(how){
     state.fear = (state.fear || 0) + 1;
     state.stats.executed = (state.stats.executed || 0) + 1;
     const rec = registerDeadHero({ id: c.img || undefined, name: c.name, faction: c.faction }, '처형');
-    v35History('execute', `⚔️ 적장 ${c.name} 처형 — 공포 +1 · 전리품 +${gain}냥 · 명성 −8 · 🪦 deadHeroes 등록`);
+    v35History('execute', `⚔️ 적장 ${c.name} 처형 — 공포 +1 · 전리품 +${gain}냥 · 명성 −8 · 🪦 이 바다에 다시 서지 못한다`);
     sfx('boom');
     openSimpleModal('⚔️ 처형 — ' + c.name, `<div class="bt-res cp-res" id="cp-result" data-act="execute">
         <div class="bt-res-hero">⚔️ <b>${esc(c.name)}</b> 처형 — 공포가 퍼졌다</div>
@@ -12541,7 +12949,7 @@ function captureDispose(how){
           <div><span>사유</span><b>처형</b></div>
           <div><span>날짜</span><b>${esc(rec.dayLabel)}</b></div>
         </div>
-        <div class="bt-res-loot" id="cp-dead-note"><b>🪦 ${esc(c.name)}</b> — deadHeroes 영구 등록. 이후 재회·등용·부관 목록에서 제외되고 도감에 <b>🪦 전사</b> 배지가 붙는다.</div>
+        <div class="bt-res-loot" id="cp-dead-note"><b>🪦 ${esc(c.name)}</b>${josaPart(c.name, '은/는')} 이제 이 바다에 다시 서지 못한다. 전사자 명부에 이름이 오르고, 도감에 <b>🪦 전사</b> 배지가 붙는다.</div>
       </div>`);
   } else {
     const gain = 20 + randInt(0, 25);
@@ -12570,7 +12978,7 @@ function openCaptivesModal(){
     return `<div class="cp-row" data-cp="${esc(c.id)}">
       <div class="cp-row-head">${cpPortraitHtml(c, 'pt-sm')}
         <div style="min-width:0;flex:1;"><div class="tline1">${cpRoleIcon(c.role)} <b>${esc(c.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(c.role)}</span> <span class="loy lt-mid">충성 잠재 ${c.loyalty}</span> <span class="tiny">${esc(c.faction)} · ${esc(c.date)} 포획</span></div>
-        <div class="talent-stats">${cpStatLine(c)} · 몸값 ${fmt(c.ransom)}냥</div></div>
+        <div class="cmd-badge-line">${cmdStatBadgeHtml({ name: c.name, img: c.img, faction: c.faction })} <span class="talent-stats">${cpStatLine(c)} · 몸값 ${fmt(c.ransom)}냥</span></div></div>
       </div>
       <div class="cp-acts four">
         <button class="paper-btn cp-btn" id="cp-list-recruit-${i}" ${can ? '' : 'disabled'} onclick="captiveAct('${esc(c.id)}','recruit')"><b>🤝 등용 설득</b><div class="ps-sub ${can ? 'ok' : 'no'}">${esc(captureReqShort(c))}</div></button>
@@ -12624,7 +13032,7 @@ function captiveAct(id, act){
   }
 }
 
-/* ---------- 전사자(deadHeroes) ---------- */
+/* ---------- 전사자 명부 ---------- */
 function isDeadHero(nameOrId){
   if (!state || !state.deadHeroes || !state.deadHeroes.length) return false;
   return state.deadHeroes.some(d => d.name === nameOrId || (d.id && d.id === nameOrId));
@@ -12697,7 +13105,7 @@ function v35NavalWinCapture(b){
   const pct = (b.stats && b.stats.fireships) ? 9 : 6;
   if (Math.random() * 100 < pct){
     const rec = registerDeadHero({ id: c.kindId || c.img || undefined, name: c.name, faction: c.faction }, (b.stats && b.stats.fireships) ? '화공선 폭발 · 기함 침몰' : '기함 격침');
-    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="bt-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — 적장 <b>${esc(c.name)}</b>${josaPart(c.name, '이/가')} ${(b.stats && b.stats.fireships) ? '화공선 폭발' : '기함 격침'}과 함께 바다로 사라졌다 (deadHeroes 등록)</div>`);
+    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="bt-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — 적장 <b>${esc(c.name)}</b>${josaPart(c.name, '이/가')} ${(b.stats && b.stats.fireships) ? '화공선 폭발' : '기함 격침'}과 함께 바다에 잠들었다. 함대는 그 이름을 오래 기억할 것이다.</div>`);
     return null;
   }
   return null;
@@ -12713,7 +13121,7 @@ function v35LandWinFate(b){
   const pct = b.siege ? 8 : 6;                               // 공성 함락 8% · 야전 6%
   if (Math.random() * 100 < pct){
     registerDeadHero({ id: com.kindId || com.img || undefined, name: com.name, faction: com.faction }, b.siege ? '공성 함락 · 전사' : '전장에서 전사');
-    return { deathText: `${josa(com.name, '이/가')} ${b.siege ? '성 함락' : '전장'}에서 전사했다 (🪦 deadHeroes 등록)` };
+    return { deathText: `${josa(com.name, '이/가')} ${b.siege ? '성 함락' : '전장'}에서 전사했다. 그 이름은 기록으로 남았다.` };
   }
   const info = makeCaptiveInfo({ name: com.name, faction: com.faction, img: com.img || null, kind: b.kind, role: com.role || '장수', size: b.boss ? 3 : 1, source: b.siege ? 'siege' : 'land', moraleLow: !!(b.stats && b.stats.routed > 0) });
   state.pendingCapture = info;
@@ -12735,7 +13143,7 @@ function v35DuelWinCapture(name, kind, img, commander, factionArg){
   const body = document.getElementById('mg-body');
   if (Math.random() * 100 < 8){                              // 일기토 치명상 8%
     registerDeadHero({ id: ckindId || (img || undefined), name: nm, faction }, '일기토 치명상');
-    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="duel-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — <b>${esc(nm)}</b>${josaPart(nm, '은/는')} 일기토의 치명상을 입고 숨졌다 (deadHeroes 등록)</div>`);
+    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="duel-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — <b>${esc(nm)}</b>${josaPart(nm, '은/는')} 일기토의 치명상을 입고 숨을 거두었다. 결투는 그렇게 막을 내렸다.</div>`);
     return null;
   }
   const info = makeCaptiveInfo({ name: nm, faction, img: cimg, kind, role: '장수', source: 'duel' });
@@ -13307,7 +13715,7 @@ function v36SuperiorAge(sup){
 }
 
 /* ============================================================================
-   2. 상관 서거 처리 — deadHeroes 등록 · 유산 추첨 · 후계 구도 확정
+   2. 상관 서거 처리 — 사망자 명부 기재 · 유산 추첨 · 후계 구도 확정
 ============================================================================ */
 function v36PickRival(sup){
   const fac = (sup && sup.faction) || '무소속';
@@ -17012,6 +17420,7 @@ function openChronicle(){
     ${midHtml}
     ${finHtml}
     ${(typeof mythChronicleHtml === 'function') ? mythChronicleHtml() : ''}
+    ${(typeof celebChronicleHtml === 'function') ? celebChronicleHtml() : ''}
     ${ancHtml}
     <p class="tiny">중간·최종 엔딩은 각 1회 자동으로 열리며, 이미 본 엔딩은 여기서 다시 볼 수 있습니다.</p>
   </div>`);
@@ -18541,6 +18950,629 @@ function mythChronicleHtml(){
     <p class="tiny" id="chron-myth-line">🛞 수륙양용선 ${built ? '건조 완료' : '미건조'} · ${cityLine}</p>
     <p class="tiny" id="chron-myth-titles">🏔️ 발견 칭호: ${esc(titles.join(' · ') || '없음')}</p>
   </div>`;
+}
+
+
+/* ============================================================================
+   part 19 (v3.9.2) — 대륙별 대표 유명인 6명 × 2~3단계 연계 미션 · 사건
+   · 베네치아 갈릴레오(망원경 유리 렌즈) · 런던 셰익스피어(해상 모험담 취재)
+   · 콜카타 아크바르/비르발(관용의 칙령과 향신료 분쟁) · 이스탄불 오스만 궁정 제독(지중해 해적 소탕)
+   · 마카오 마테오 리치(동서 세계지도 교환) · 카야오/리마 안데스 은선 사건(추적 or 묵인)
+   · 항구 첫 입항 시 개시 · state.celebArcs 로 세이브/복원 · 외부 링크 0건
+============================================================================ */
+const CELEB_ARC_LS_NOTE = '연계 미션 진행은 세이브에 저장됩니다';
+
+function celebArcOrder(){ return ['galileo', 'shakespeare', 'birbal', 'ottoman', 'matteoricci', 'andes']; }
+
+function celebVisitStats(){
+  const vp = (state.visitedPorts || []).filter(id => !(typeof mythIsMythId === 'function' && mythIsMythId(id)));
+  const regs = new Set();
+  vp.forEach(id => { const p = getPort(id); if (p && !p.virtual) regs.add(regionOfPort(p)); });
+  return { ports: vp.length, regions: regs.size, needPorts: 12, needRegions: 3 };
+}
+
+const CELEB_ARCS = {
+  galileo: {
+    id:'galileo', npc:'갈릴레오 갈릴레이', npcTitle:'파도바의 천문학자', portrait:'galileo', icon:'🔭', faction:'베네치아',
+    region:'유럽', city:'베네치아', portIds:['venice'], title:'망원경 유리 렌즈 의뢰',
+    steps:[
+      { key:'intro', ttl:'첫 만남', text:'“밤하늘을 더 멀리 보려면 정밀하게 갈아낸 렌즈 유리가 필요하오. 유리·거울 3개만 구해 준다면, 내 관측을 나누겠소.”',
+        act:{ type:'accept', label:'의뢰를 받는다' } },
+      { key:'deliver', ttl:'특수 유리 조달', text:'“베네치아·런던·암스테르담 어디든 좋소. 정밀 유리(유리·거울) 3개를 모아 오시오.”',
+        goal:{ type:'goods', id:'glass', qty:3 }, act:{ type:'deliver', label:'유리 3개 건넨다' } },
+      { key:'observe', ttl:'관측 성공', text:'“잘 갈린 렌즈다! 자, 밤하늘을 함께 보겠소? 무엇을 기록해 남기겠소?”',
+        choices:[
+          { key:'moon', label:'달의 산맥을 그려 보여준다', sub:'지략 +2 · 명성 +4 · 시야·발견 반경 +8%', reward:'달의 산맥과 크레이터 — 관측 기록이 베네치아 서고에 남았다.' },
+          { key:'jupiter', label:'목성의 위성 네 개를 기록한다', sub:'지략 +3 · 명성 +2 · 시야·발견 반경 +8%', reward:'목성 곁을 도는 네 개의 작은 별 — 관측 기록이 남았다.' }
+        ] }
+    ]
+  },
+  shakespeare: {
+    id:'shakespeare', npc:'윌리엄 셰익스피어', npcTitle:'런던의 극작가', portrait:null, icon:'🎭', faction:'잉글랜드',
+    region:'유럽', city:'런던', portIds:['london'], title:'해상 모험담 취재',
+    steps:[
+      { key:'intro', ttl:'첫 만남', text:'“바다 너머 이야기로 무대를 채우려 하오. 자네 항해담을 들려주겠소?”',
+        act:{ type:'accept', label:'이야기를 건넨다' } },
+      { key:'pick', ttl:'취재 — 어떤 이야기인가', text:'“어떤 이야기가 가장 귀에 박히오?”',
+        choices:[
+          { key:'battle', label:'해전의 함성 — 격침과 나포의 이야기', sub:'해전 승리 1회 필요 · 명성 +6 · 후원금 120냥',
+            reqText:'해전 승리 1회 필요', req:(st) => ((st.stats && st.stats.wins) || 0) + ((st.stats && st.stats.sunkTotal) || 0) >= 1,
+            reward:'포성과 함성 — 객석이 숨을 죽였다.' },
+          { key:'voyage', label:'먼 바다의 항해담 — 지도 너머의 풍경', sub:'항해 1,500km 이상 또는 항구 8곳 방문 필요 · 명성 +4 · 후원금 100냥',
+            reqText:'항해 1,500km 또는 항구 8곳 방문 필요', req:(st) => ((st.stats && st.stats.distanceKm) || 0) >= 1500 || (st.visitedPorts || []).length >= 8,
+            reward:'낯선 별과 풍랑의 이야기 — 무대에 안개가 내렸다.' },
+          { key:'log', label:'정직하게 — 항해일지를 그대로 건넨다', sub:'명성 +2 · 후원금 50냥',
+            reward:'읽어 내려간 항해일지 한 권 — 그 자체로 한 편의 희곡이었다.' }
+        ] },
+      { key:'final', ttl:'초연 성공', text:'“자네 이야기로 무대를 채웠소. 이건 약속한 후원금이오.”',
+        act:{ type:'finish', label:'후원금을 받는다' } }
+    ]
+  },
+  birbal: {
+    id:'birbal', npc:'비르발', npcTitle:'아크바르 황제의 재상', portrait:'birbal', icon:'📜', faction:'무굴',
+    region:'인도양', city:'콜카타', portIds:['kolkata'], title:'관용의 칙령과 향신료 분쟁',
+    steps:[
+      { key:'intro', ttl:'첫 만남', text:'“황제의 관용 칙령을 두고 향신료 상인들이 다투고 있소. 자네가 나서 주겠소?”',
+        act:{ type:'accept', label:'중재를 맡는다' } },
+      { key:'pick', ttl:'분쟁 해결 — 어떻게 나설까', text:'“외교로 앉히겠소, 아니면 현장을 뜯어보겠소?”',
+        choices:[
+          { key:'diplomacy', label:'외교 중재 — 양측 대표를 궁정에 앉힌다', sub:'명성 +4 · 무굴 우호 +10 · 매입 −3%',
+            reward:'양측이 궁정에서 화해의 문장에 서명했다.' },
+          { key:'investigate', label:'상인 조사 — 창고 장부를 직접 뜯어본다', sub:'은화 +60 · 무굴 우호 +6 · 매입 −3%',
+            reward:'장부에서 숨긴 매점이 드러났다 — 상인들이 벌금을 냈다.' }
+        ] },
+      { key:'final', ttl:'칙령 반포', text:'“황제께서 자네 공을 아시오. 무굴의 항구에서 자네 거래를 후대하겠다.”',
+        act:{ type:'finish', label:'칙령을 받는다' } }
+    ]
+  },
+  ottoman: {
+    id:'ottoman', npc:'울루치 알리', npcTitle:'오스만 궁정 제독', portrait:'uluch_ali', icon:'⚓', faction:'오스만',
+    region:'중동·아프리카', city:'이스탄불', portIds:['istanbul'], title:'지중해 해적 소탕 의뢰',
+    steps:[
+      { key:'intro', ttl:'첫 만남', text:'“지중해에 바르바리 해적이 들끓소. 근해의 해적선을 쳐부숴 주시오. 포격과 명성은 내가 챙겨 주리다.”',
+        act:{ type:'accept', label:'소탕 의뢰를 받는다' } },
+      { key:'battle', ttl:'해적 소탕 출항', text:'“이스탄불 앞바다로 나가 해적 기함을 격파하시오. 접현 일기토도 좋소.”',
+        battle:{ enemyName:'지중해 바르바리 해적', portId:'istanbul', kind:'pirate', faction:null },
+        act:{ type:'battle', label:'해적 소탕 출항' } },
+      { key:'final', ttl:'소탕 완료', text:'“수고했소! 해적 두목은 어떻게 하겠소?”',
+        choices:[
+          { key:'capture', label:'두목을 포로로 묶어 제독께 넘긴다', sub:'명성 +2 추가 · 은화 +120 · 화약 +40 · 해전 포격 +5%', reward:'해적 두목이 이스탄불 감옥에 갇혔다.' },
+          { key:'loot', label:'격침한 배의 물자만 거둬 돌아온다', sub:'은화 +30 추가 · 은화 +120 · 화약 +40 · 해전 포격 +5%', reward:'전리품을 가득 실어 돌아왔다.' }
+        ] }
+    ]
+  },
+  matteoricci: {
+    id:'matteoricci', npc:'마테오 리치', npcTitle:'예수회 선교사 · 지도 제작자', portrait:'matteoricci', icon:'🗺', faction:'포르투갈',
+    region:'동아시아', city:'마카오', portIds:['macao'], title:'동서 세계지도 교환',
+    steps:[
+      { key:'intro', ttl:'첫 만남', text:'“동서의 세계지도를 맞바꾸고 싶소. 서로 다른 대륙의 항구를 얼마나 다녀왔는지 보여 주시오.”',
+        act:{ type:'accept', label:'지도를 보여준다' } },
+      { key:'verify', ttl:'항해 기록 인증', text:'“방문한 항구 12곳, 다녀온 해역 3곳 이상이면 내가 새로 그린 세계지도를 건네겠소.”',
+        goal:{ type:'visits' }, act:{ type:'verify', label:'항해 기록을 인증한다' } },
+      { key:'final', ttl:'세계지도 교환', text:'“동과 서가 한 장에 담겼소. 이 지도와 함께, 아직 밝히지 못한 바다의 한 줄기 단서를 주겠소.”',
+        choices:[
+          { key:'archive', label:'지도를 학회 서고에 바친다', sub:'지략 +3 · 명성 +3 · 미발견 해역 단서', reward:'세계지도가 마카오 학회 서고에 걸렸다.' },
+          { key:'aboard', label:'지도를 배에 싣고 먼 바다로 나선다', sub:'지략 +3 · 은화 +60 · 미발견 해역 단서', reward:'지도를 선실 벽에 걸고 돛을 올렸다.' }
+        ] }
+    ]
+  },
+  andes: {
+    id:'andes', npc:'부왕의 심문관', npcTitle:'리마 · 안데스 은선 사건', portrait:null, icon:'🪙', faction:'스페인',
+    region:'대서양·아메리카', city:'카야오(리마)', portIds:['callao'], title:'안데스 은선 사건',
+    steps:[
+      { key:'intro', ttl:'첫 만남', text:'“포토시에서 캐낸 은이 밤마다 은선에 실려 빠져나가고 있소. 은선을 추적하겠소, 아니면 눈 감아 주겠소?”',
+        choices:[
+          { key:'chase', label:'은선을 추적한다 — 해상에서 조우한다', sub:'조우 해전 · 승리 시 은화 +200 · 명성 +5 · 스페인 우호 +5',
+            reward:'은선의 돛이 지평선 너머로 달아난다 — 추격을 시작한다.' },
+          { key:'ignore', label:'묵인한다 — 뇌물을 받는다', sub:'은화 +90 · 명성 −2 · 스페인 우호 −4',
+            reward:'은화 자루가 손에 쥐어졌다. 부왕의 기록에는 오르지 않는다.' }
+        ] },
+      { key:'battle', ttl:'은선 추적 해전', branchOnly:['chase'], text:'“은선이 카야오 앞바다에 나타났소. 나포해 은을 되찾으시오!”',
+        battle:{ enemyName:'안데스 은선', portId:'callao', kind:'pirate', faction:null },
+        act:{ type:'battle', label:'은선 추적 출항' } },
+      { key:'final', ttl:'사건 종결', text:'“약속한 몫이오. 이제 이 바다의 일은 여기서 끝내지.”',
+        act:{ type:'finish', label:'보상을 받는다' } }
+    ]
+  }
+};
+
+function celebEnsureDefaults(st){
+  if (!st) return;
+  if (!st.celebArcs || typeof st.celebArcs !== 'object') st.celebArcs = {};
+  if (!st.celebBuffs || typeof st.celebBuffs !== 'object') st.celebBuffs = {};
+  if (st._celebPendingOpen === undefined) st._celebPendingOpen = null;
+  // v3.9.2 구 세이브 호환: 알 수 없는 단계 정리
+  Object.keys(st.celebArcs).forEach(id => {
+    const A = CELEB_ARCS[id]; const ar = st.celebArcs[id];
+    if (!A || !ar) { delete st.celebArcs[id]; return; }
+    ar.step = Math.max(0, Math.min(A.steps.length - 1, ar.step || 0));
+    if (!ar.status) ar.status = 'active';
+  });
+}
+
+function celebBuffsOn(){ const b = (state && state.celebBuffs) || {}; return b; }
+function celebSightMult(){ return celebBuffsOn().galileo ? 1.08 : 1; }               // 갈릴레오: 시야·발견 반경 +8%
+function celebNavalDmgMult(){ return celebBuffsOn().ottoman ? 1.05 : 1; }            // 오스만 제독: 해전 포격 +5%
+function celebTradePriceMult(port, dir){ return (dir > 0 && celebBuffsOn().birbal) ? 0.97 : 1; }   // 비르발: 매입 −3%
+
+/* ---------- 목표 판정 ---------- */
+function celebGoalOk(goal){
+  if (!goal) return true;
+  if (goal.type === 'goods') return ((state.cargo && state.cargo[goal.id]) || 0) >= goal.qty;
+  if (goal.type === 'visits'){ const v = celebVisitStats(); return v.ports >= v.needPorts && v.regions >= v.needRegions; }
+  return true;
+}
+function celebGoalText(goal){
+  if (!goal) return '';
+  if (goal.type === 'goods'){
+    const have = (state.cargo && state.cargo[goal.id]) || 0;
+    const nm = (typeof goodName === 'function') ? goodName(goal.id) : goal.id;
+    return `${have >= goal.qty ? '✅' : '📦'} 보유 ${nm} ${have}/${goal.qty}${have >= goal.qty ? ' — 준비 완료!' : ''}`;
+  }
+  if (goal.type === 'visits'){
+    const v = celebVisitStats();
+    const ok = v.ports >= v.needPorts && v.regions >= v.needRegions;
+    return `${ok ? '✅' : '🧭'} 방문 항구 ${v.ports}/${v.needPorts} · 다녀온 해역 ${v.regions}/${v.needRegions}${ok ? ' — 인증 가능!' : ''}`;
+  }
+  return '';
+}
+
+/* ---------- 단계 표시 ---------- */
+function celebArcProgressText(id){
+  const A = CELEB_ARCS[id]; if (!A) return '';
+  const ar = state.celebArcs && state.celebArcs[id];
+  if (!ar) return '미발견';
+  if (ar.status === 'done') return '완료';
+  return `${Math.min(ar.step + 1, A.steps.length)}/${A.steps.length} · ${A.steps[ar.step].ttl}`;
+}
+function celebArcDoneCount(){ let n = 0; celebArcOrder().forEach(id => { if (state && state.celebArcs && state.celebArcs[id] && state.celebArcs[id].status === 'done') n++; }); return n; }
+function celebArcActiveCount(){ let n = 0; celebArcOrder().forEach(id => { if (state && state.celebArcs && state.celebArcs[id] && state.celebArcs[id].status === 'active') n++; }); return n; }
+
+function celebArcListHtml(opts){
+  opts = opts || {};
+  if (!state) return '';
+  celebEnsureDefaults(state);
+  const rows = celebArcOrder().map(id => {
+    const A = CELEB_ARCS[id]; const ar = state.celebArcs[id];
+    const done = !!(ar && ar.status === 'done');
+    const active = !!(ar && ar.status === 'active');
+    const cls = done ? 'done' : active ? 'active' : 'locked';
+    const ava = (A.portrait && PORTRAITS[A.portrait]) ? `<img class="celeb-pt" src="${PORTRAITS[A.portrait]}" alt="${esc(A.npc)}">` : `<div class="celeb-icon-ava">${A.icon}</div>`;
+    if (!ar) return `<div class="celeb-card locked" data-celeb="${id}" data-status="locked">${ava}<div style="min-width:0;flex:1;"><div class="celeb-head"><b class="celeb-title">${esc(A.region)} · ${esc(A.city)} — 아직 만나지 못한 인연</b></div><div class="celeb-sub">${esc(A.city)}에 첫 입항하면 개시됩니다.</div></div></div>`;
+    const step = A.steps[Math.min(ar.step, A.steps.length - 1)];
+    return `<div class="celeb-card ${cls}" data-celeb="${id}" data-status="${ar.status}" data-step="${ar.step}">${ava}<div style="min-width:0;flex:1;">
+      <div class="celeb-head"><b class="celeb-title">${A.icon} ${esc(A.title)}</b><span class="celeb-sub">— ${esc(A.npc)}</span></div>
+      <div class="celeb-sub">${done ? '✓ 완료' : `진행 중 ${ar.step + 1}/${A.steps.length}단계 — ${esc(step.ttl)}`}${done ? '' : ' · ' + esc(A.region)}</div>
+      ${(active && !opts.compact) ? `<div class="celeb-acts"><button class="small primary" onclick="celebOpenArc('${id}')">이어하기</button></div>` : ''}
+    </div>${(active && opts.compact) ? `<button class="small primary" id="celeb-open-${id}" onclick="celebOpenArc('${id}')">${ar.step + 1}/${A.steps.length}</button>` : (done ? '<span class="collab-done">✓</span>' : '')}</div>`;
+  }).join('');
+  return `<div class="celeb-list" id="celeb-arc-list">${rows}</div>`;
+}
+function openCelebArcList(){
+  if (!state) return;
+  openSimpleModal(`🌍 세계 인연 연계 미션 (${celebArcDoneCount()}/${celebArcOrder().length})`,
+    celebArcListHtml() + `<p class="tiny" style="margin-top:6px;">진행 중인 연계 미션은 여기 🔜 🌍 메뉴·📜 연대기 결산·📖 도감에서 언제든 다시 열 수 있습니다. · ${CELEB_ARC_LS_NOTE}</p>`);
+}
+function celebChronicleHtml(){
+  if (!state) return '';
+  return `<div class="sect-t" id="chron-celeb-ttl">🌍 세계 인연 연계 미션 <span class="tiny">완료 ${celebArcDoneCount()}/${celebArcOrder().length}</span></div>${celebArcListHtml({ compact:true })}`;
+}
+
+/* ---------- 트리거: 해당 항구 첫 입항 ---------- */
+function celebTriggerOnPortEnter(portId){
+  if (!state || !portId) return [];
+  celebEnsureDefaults(state);
+  const started = [];
+  celebArcOrder().forEach(id => {
+    const A = CELEB_ARCS[id]; if (!A.portIds.includes(portId)) return;
+    if (state.celebArcs[id] && state.celebArcs[id].status) return;
+    state.celebArcs[id] = { step: 0, status: 'active', branch: null, startedDay: state.dayCount || 0, doneDay: 0 };
+    addLog('🌍 세계 인연 — ' + A.npc + ' · ' + A.title + ' 연계 미션 시작');
+    started.push(id);
+    if (typeof document !== 'undefined' && !document.querySelector('.modal-overlay.show')) {
+      setTimeout(() => {
+        if (!state || !state.celebArcs[id] || state.celebArcs[id].status !== 'active') return;
+        if (!document.querySelector('.modal-overlay.show')) celebOpenArc(id);
+        else state._celebPendingOpen = state._celebPendingOpen || id;
+      }, 520);
+    } else if (state) { state._celebPendingOpen = id; }
+  });
+  if (started.length) saveGame(true);
+  return started;
+}
+
+/* ---------- 연계 모달 ---------- */
+function celebNormalizeStep(id){
+  const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
+  if (!A || !ar) return;
+  while (ar.step < A.steps.length - 1){
+    const st = A.steps[ar.step];
+    if (st.branchOnly && ar.branch && !st.branchOnly.includes(ar.branch)) ar.step++;
+    else break;
+  }
+}
+function celebStepSkipped(id, idx){
+  const A = CELEB_ARCS[id]; const ar = state.celebArcs[id];
+  const st = A.steps[idx];
+  if (st.branchOnly && ar.branch && !st.branchOnly.includes(ar.branch)) return true;
+  return false;
+}
+function celebOpenArc(id){
+  if (!state) return;
+  const A = CELEB_ARCS[id]; if (!A) return;
+  celebEnsureDefaults(state);
+  const ar = state.celebArcs[id]; if (!ar) return;
+  celebNormalizeStep(id);
+  const total = A.steps.length;
+  const done = ar.status === 'done';
+  const step = A.steps[Math.min(ar.step, total - 1)];
+  const ava = (A.portrait && PORTRAITS[A.portrait]) ? `<img class="celeb-pt" src="${PORTRAITS[A.portrait]}" alt="${esc(A.npc)}">` : `<div class="celeb-icon-ava">${A.icon}</div>`;
+  const s5 = (typeof cmdStat5Of === 'function') ? cmdStat5Of({ name: A.npc, img: A.portrait, faction: A.faction }) : null;
+  const badge = (s5 && s5.isHero) ? cmdStatBadgeHtml({ name: A.npc, img: A.portrait, faction: A.faction }) : '';
+  const visSteps = A.steps.filter((s, i) => !celebStepSkipped(id, i));
+  const chips = visSteps.map((s, i) => {
+    const cls = done ? 'done' : (i < ar.step ? 'done' : i === ar.step ? 'on' : '');
+    return `<span class="celeb-step-chip ${cls}">${i + 1}. ${esc(s.ttl)}</span>`;
+  }).join('');
+  let body = '';
+  if (done){
+    body = `<div class="celeb-line">✓ <b>${esc(A.title)}</b> 완료 — ${esc(A.npc)}의 인연이 항해 일지에 남았습니다.</div>`;
+  } else {
+    body += `<div class="celeb-line">${esc(step.text)}</div>`;
+    if (step.goal){ const ok = celebGoalOk(step.goal); body += `<div class="celeb-goal ${ok ? 'ok' : ''}" id="celeb-goal">${esc(celebGoalText(step.goal))}</div>`; }
+    if (step.choices){
+      const choices = step.choices.map(c => {
+        const reqOk = !c.req || c.req(state);
+        return `<button class="paper-btn sc-btn" id="celeb-choice-${c.key}" ${reqOk ? '' : 'disabled'} onclick="celebPickChoice('${id}','${c.key}')"><b>${esc(c.label)}</b><div class="sc-sub ${reqOk ? 'ok' : 'no'}">${esc(reqOk ? c.sub : (c.reqText || '조건 미달'))}</div></button>`;
+      }).join('');
+      body += `<div class="celeb-acts" style="display:grid;grid-template-columns:1fr;gap:5px;">${choices}</div>`;
+    } else if (step.act){
+      const a = step.act;
+      if (a.type === 'battle'){
+        body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-battle-go" onclick="celebStepAct('${id}')"><b>⚔️ ${esc(a.label)}</b><div class="sc-sub ok">${esc(step.battle ? step.battle.enemyName : '해전')} · 승리 시 진행</div></button></div>`;
+      } else if (a.type === 'deliver' || a.type === 'verify'){
+        const ok = celebGoalOk(step.goal);
+        body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" ${ok ? '' : 'disabled'} onclick="celebStepAct('${id}')"><b>${esc(a.label)}</b><div class="sc-sub ${ok ? 'ok' : 'no'}">${ok ? '조건 충족 — 진행 가능' : '조건이 아직 부족합니다'}</div></button></div>`;
+      } else {
+        body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" onclick="celebStepAct('${id}')"><b>${esc(a.label)}</b></button></div>`;
+      }
+    }
+  }
+  const html =
+    `<div class="celeb-card ${done ? 'done' : 'active'}" id="celeb-modal-card" data-celeb="${id}" data-step="${ar.step}" data-status="${ar.status}" style="align-items:flex-start;">
+      ${ava}
+      <div style="min-width:0;flex:1;">
+        <div class="celeb-head"><b class="celeb-title">${esc(A.npc)}</b><span class="celeb-sub">${esc(A.npcTitle)} · ${esc(A.city)}</span></div>
+        <div class="celeb-sub" style="font-weight:800;color:#6b4a1c;">${A.icon} ${esc(A.title)}</div>
+        <div class="cmd-badge-line" style="justify-content:flex-start;">${badge}</div>
+      </div>
+    </div>
+    <div class="celeb-step-chips" id="celeb-step-chips">${chips}</div>
+    ${body}
+    <div class="celeb-acts" style="justify-content:flex-end;margin-top:4px;"><button class="small paper-btn" id="celeb-close-btn" onclick="closeGenericModal()">나중에</button></div>
+    <p class="tiny" id="celeb-arc-note" style="margin-top:2px;">🌍 세계 인연 ${celebArcDoneCount()}/${celebArcOrder().length} 완료 · 목록은 🌍 메뉴·📜 연대기 결산에서 다시 열 수 있습니다.</p>`;
+  openSimpleModal(`${A.icon} ${A.title} — ${A.npc}`, html);
+}
+
+function celebPickChoice(id, key){
+  const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
+  if (!A || !ar) return;
+  const step = A.steps[ar.step]; if (!step || !step.choices) return;
+  const ch = step.choices.find(c => c.key === key); if (!ch) return;
+  if (ch.req && !ch.req(state)){ toast(ch.reqText || '조건 미달'); return; }
+  const wasLast = (ar.step === A.steps.length - 1);
+  ar.branch = key;
+  addLog('🌍 ' + A.title + ' — ' + ch.label + ' (' + (ch.reward || '') + ')');
+  sfx('click');
+  if (wasLast){ ar.step = A.steps.length - 1; celebFinishArc(id); return; }   // 마지막 단계 선택 → 바로 완료·보상
+  ar.step = Math.min(A.steps.length - 1, ar.step + 1);
+  celebNormalizeStep(id);
+  saveGame(true);
+  celebOpenArc(id);
+}
+
+function celebStartBattle(id){
+  const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
+  if (!A || !ar) return;
+  const step = A.steps[ar.step]; if (!step || !step.battle) return;
+  const bt = step.battle;
+  closeGenericModal({ skipAutoReport: true });
+  startNavalBattle(bt.enemyName, bt.portId, { kind: bt.kind, faction: bt.faction || null, source: 'celeb', celebArc: id });
+}
+
+function celebStepAct(id){
+  const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
+  if (!A || !ar || ar.status === 'done') return;
+  const step = A.steps[ar.step]; const act = step && step.act; if (!act) return;
+  if (act.type === 'accept'){
+    ar.step = Math.min(A.steps.length - 1, ar.step + 1);
+    celebNormalizeStep(id);
+    addLog('🌍 세계 인연 — ' + A.title + ': ' + act.label);
+    sfx('click'); saveGame(true); celebOpenArc(id); return;
+  }
+  if (act.type === 'deliver'){
+    const g = step.goal;
+    if (!g || !celebGoalOk(g)){ toast('화물이 부족합니다'); return; }
+    state.cargo[g.id] = (state.cargo[g.id] || 0) - g.qty;
+    if (state.cargo[g.id] <= 0){ delete state.cargo[g.id]; if (state.cargoCost) delete state.cargoCost[g.id]; }
+    ar.step = Math.min(A.steps.length - 1, ar.step + 1);
+    addLog('🌍 ' + A.title + ' — ' + act.label + ' (화물 소모)');
+    sfx('coin'); renderHUD(true); saveGame(true); celebOpenArc(id); return;
+  }
+  if (act.type === 'verify'){
+    if (!celebGoalOk(step.goal)){ toast('조건이 아직 부족합니다'); return; }
+    ar.step = Math.min(A.steps.length - 1, ar.step + 1);
+    addLog('🌍 ' + A.title + ' — ' + act.label);
+    sfx('bell'); saveGame(true); celebOpenArc(id); return;
+  }
+  if (act.type === 'battle'){ celebStartBattle(id); return; }
+  if (act.type === 'finish'){ celebFinishArc(id); return; }
+}
+
+/* ---------- 보상 ---------- */
+function celebApplyReward(id, branch){
+  const addSilver = n => { state.silver = (state.silver || 0) + n; };
+  const addRep = n => { state.reputation = clamp((state.reputation || 0) + n, 0, 1000); };
+  const addWit = n => { state.player.wit = clamp((state.player.wit || 50) + n, 0, 100); };
+  const addDiplo = (fac, n) => { if (typeof diploAdjust === 'function') diploAdjust(fac, n); };
+  if (id === 'galileo'){
+    if (branch === 'moon'){ addWit(2); addRep(4); return { summary:'지략 +2 · 명성 +4 · 시야·발견 반경 +8%', lines:['지략 +2', '명성 +4', '🔭 시야·발견 반경 +8% (영구)'] }; }
+    addWit(3); addRep(2); return { summary:'지략 +3 · 명성 +2 · 시야·발견 반경 +8%', lines:['지략 +3', '명성 +2', '🔭 시야·발견 반경 +8% (영구)'] };
+  }
+  if (id === 'shakespeare'){
+    if (branch === 'battle'){ addSilver(120); addRep(6); return { summary:'명성 +6 · 후원금 +120냥', lines:['명성 +6', '은화 +120냥 (후원금)'] }; }
+    if (branch === 'voyage'){ addSilver(100); addRep(4); return { summary:'명성 +4 · 후원금 +100냥', lines:['명성 +4', '은화 +100냥 (후원금)'] }; }
+    addSilver(50); addRep(2); return { summary:'명성 +2 · 후원금 +50냥', lines:['명성 +2', '은화 +50냥 (후원금)'] };
+  }
+  if (id === 'birbal'){
+    if (branch === 'investigate'){ addSilver(60); addDiplo('무굴', 6); return { summary:'은화 +60 · 무굴 우호 +6 · 매입 −3%', lines:['은화 +60냥', '무굴 우호 +6', '💰 전 항구 매입 −3% (영구)'] }; }
+    addRep(4); addDiplo('무굴', 10); return { summary:'명성 +4 · 무굴 우호 +10 · 매입 −3%', lines:['명성 +4', '무굴 우호 +10', '💰 전 항구 매입 −3% (영구)'] };
+  }
+  if (id === 'ottoman'){
+    addSilver(120); state.powder = (state.powder || 0) + 40; addRep(6);
+    if (branch === 'capture'){ addRep(2); return { summary:'은화 +120 · 화약 +40 · 명성 +8 · 해전 포격 +5%', lines:['은화 +120냥', '화약 +40', '명성 +8 (두목 포로 인도 +2)', '⚓ 해전 포격 피해 +5% (영구)'] }; }
+    addSilver(30);
+    return { summary:'은화 +150 · 화약 +40 · 명성 +6 · 해전 포격 +5%', lines:['은화 +150냥 (물자 +30)', '화약 +40', '명성 +6', '⚓ 해전 포격 피해 +5% (영구)'] };
+  }
+  if (id === 'matteoricci'){
+    addWit(3);
+    if (branch === 'archive') addRep(3); else addSilver(60);
+    let hintTxt = '미발견 해역 단서 없음 (이미 모두 밝힘)';
+    try {
+      if (typeof collabGrantDiscoveryHint === 'function'){
+        const d = collabGrantDiscoveryHint();
+        if (d) hintTxt = `🗺 미발견 해역 힌트 — ‘${d.name}’ 부근 (지도에 단서 표시)`;
+      }
+    } catch (e){}
+    state._celebLastHint = hintTxt;
+    return { summary:'지략 +3 · ' + (branch === 'archive' ? '명성 +3' : '은화 +60') + ' · 미발견 해역 1줄 힌트', lines:['지략 +3', branch === 'archive' ? '명성 +3' : '은화 +60냥', hintTxt] };
+  }
+  if (id === 'andes'){
+    if (branch === 'chase'){ addSilver(200); addRep(5); addDiplo('스페인', 5); return { summary:'은화 +200 · 명성 +5 · 스페인 우호 +5', lines:['은화 +200냥 (은선 회수)', '명성 +5', '스페인 우호 +5'] }; }
+    addSilver(90); addRep(-2); addDiplo('스페인', -4); return { summary:'은화 +90 · 명성 −2 · 스페인 우호 −4', lines:['은화 +90냥 (뇌물)', '명성 −2', '스페인 우호 −4'] };
+  }
+  return { summary:'', lines:[] };
+}
+
+function celebFinishArc(id){
+  const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
+  if (!A || !ar || ar.status === 'done') return;
+  const res = celebApplyReward(id, ar.branch);
+  ar.status = 'done'; ar.doneDay = state.dayCount || 0;
+  state.celebBuffs[id] = true;
+  addLog('🌍 세계 인연 완료 — ' + A.title + ' · ' + res.summary);
+  if (typeof v35History === 'function') v35History('celeb', `🌍 ${A.npc} — ${A.title} 완료 (${res.summary})`);
+  sfx('win');
+  renderHUD(true); saveGame(true);
+  const step = A.steps[A.steps.length - 1];
+  openSimpleModal('🌍 연계 완료 — ' + A.title, `<div class="bt-res" id="celeb-result" data-celeb="${id}" data-branch="${esc(ar.branch || '')}">
+      <div class="bt-res-hero">🌍 <b>${esc(A.title)}</b> — ${esc(A.npc)}의 연계 미션 완료!</div>
+      <div class="bt-res-loot"><b>보상</b> — ${res.lines.map(esc).join(' · ')}</div>
+      <p class="tiny" style="margin-top:5px;">🌍 세계 인연 ${celebArcDoneCount()}/${celebArcOrder().length} 완료</p>
+      <div style="margin-top:6px;text-align:center;"><button class="primary" id="celeb-result-close" onclick="closeGenericModal()">계속 항해</button></div>
+    </div>`);
+}
+
+/* ---------- 해전 연계(오스만 해적 소탕 · 안데스 은선 추적) ---------- */
+function celebOnNavalFinish(b, win){
+  if (!state || !b || !b.celebArc) return;
+  const id = b.celebArc; const A = CELEB_ARCS[id];
+  const ar = state.celebArcs && state.celebArcs[id];
+  if (!A || !ar || ar.status !== 'active') return;
+  const step = A.steps[ar.step];
+  if (!step || !step.act || step.act.type !== 'battle') return;
+  if (!win){ addLog('⚓ 세계 인연 — ' + A.title + ': 해전 패배… 다시 도전할 수 있다'); return; }
+  ar.step = Math.min(A.steps.length - 1, ar.step + 1);
+  addLog('⚓ 세계 인연 — ' + A.title + ': 해전 승리! 연계 미션 진행');
+  state._celebPendingOpen = id;
+  saveGame(true);
+}
+
+
+/* ============================================================================
+   part 20 (v3.9.2) — 원스토어 광고 텀 훅 사전 탑재
+   · 사용자 확정: 전면광고 최소 600초(10분) 간격 · 하루 최대 3회
+   · 초반 보호: 게임 시작 후 첫 3분(180초) + 첫 입항 2회 완료 전 무광고
+   · 노출 시점: 입항 완료 직후 / 해전·공성 결과창 닫기 직후에만 (항해·전투·일기토 중·오클릭 금지)
+   · 리워드(자발 시청, 하루 최대 5회) 3곳: ① 항구 무료 보급/수리 ② 대양 긴급 식수 ③ 해전 패배 재도전 1회
+   · window.__ONESTORE_ADS__.placements 값이 비어 있으면 버튼 숨김 + 광고 요청 절대 금지(웹/미발급 상태에서 에러 0)
+   · one-bridge.js 의 PLACEMENTS 빈 값 규칙은 그대로 유지한다.
+============================================================================ */
+const OST_AD_LS_KEY = 'imjin_1592_ost_ads_v1';
+const OST_AD_INTERSTITIAL_GAP_MS = 600000;   // 600초(10분) 최소 간격
+const OST_AD_INTERSTITIAL_DAILY_MAX = 3;      // 하루 최대 3회
+const OST_AD_FIRST_PROTECT_MS = 180000;       // 게임 시작 후 첫 3분(180초) 무광고
+const OST_AD_PROTECT_ENTRIES = 2;             // 첫 입항 2회 완료 전 무광고
+const OST_AD_REWARDED_DAILY_MAX = 5;          // 리워드 하루 최대 5회
+
+function ostAdTodayKey(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function ostAdState(){
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(OST_AD_LS_KEY) || 'null'); } catch (e){ s = null; }
+  if (!s || typeof s !== 'object') s = {};
+  const today = ostAdTodayKey();
+  if (s.date !== today){ s.date = today; s.count = 0; }
+  if (s.rewardedDate !== today){ s.rewardedDate = today; s.rewardedCount = 0; }
+  if (typeof s.count !== 'number') s.count = 0;
+  if (typeof s.rewardedCount !== 'number') s.rewardedCount = 0;
+  if (typeof s.lastShownAt !== 'number') s.lastShownAt = 0;
+  if (typeof s.startedAt !== 'number') s.startedAt = 0;
+  if (typeof s.entries !== 'number') s.entries = 0;
+  return s;
+}
+function ostAdSaveState(s){ try { localStorage.setItem(OST_AD_LS_KEY, JSON.stringify(s)); } catch (e){} }
+
+/* ---------- 브리지 · 지면ID (빈 값이면 모든 광고 기능 비활성 · 요청 0건) ---------- */
+function ostAdsBridge(){ return (typeof window !== 'undefined' && window.__ONESTORE_ADS__) ? window.__ONESTORE_ADS__ : null; }
+function ostAdPlacement(type){
+  const b = ostAdsBridge();
+  const pl = b && b.placements;
+  const v = pl && pl[type];
+  return (typeof v === 'string' && v.trim()) ? v.trim() : '';
+}
+function ostAdInterstitialAvailable(){ return !!ostAdPlacement('interstitial'); }
+function ostAdRewardedAvailable(){ return !!ostAdPlacement('rewarded'); }
+function ostAdBridgeSupported(type){
+  const b = ostAdsBridge();
+  if (!b || typeof b.isSupported !== 'function') return false;
+  try { return !!b.isSupported(type); } catch (e){ return false; }
+}
+
+/* ---------- 세션 시계 · 초반 보호 ---------- */
+function ostAdNoteGameStart(force){
+  const s = ostAdState();
+  if (force || !s.startedAt){ s.startedAt = Date.now(); s.entries = 0; ostAdSaveState(s); }
+  return s.startedAt;
+}
+function ostAdSession(){ const s = ostAdState(); return { startedAt: s.startedAt || 0, entries: s.entries || 0 }; }
+function ostAdElapsedMs(){ const s = ostAdState(); return s.startedAt ? (Date.now() - s.startedAt) : 0; }
+
+/* ---------- 전면광고 판정 (순수 함수 — 테스트용으로 상태 객체도 돌려준다) ---------- */
+function ostAdInterstitialStatus(reason){
+  const s = ostAdState();
+  const now = Date.now();
+  const hasPlacement = ostAdInterstitialAvailable();
+  const okReason = (reason === 'port_enter' || reason === 'battle_result');
+  const elapsed = s.startedAt ? now - s.startedAt : 0;
+  const protectTime = elapsed >= OST_AD_FIRST_PROTECT_MS;
+  const protectEntry = (s.entries || 0) >= OST_AD_PROTECT_ENTRIES;
+  const dailyLeft = Math.max(0, OST_AD_INTERSTITIAL_DAILY_MAX - (s.count || 0));
+  const sinceLast = now - (s.lastShownAt || 0);
+  const gapOk = sinceLast >= OST_AD_INTERSTITIAL_GAP_MS;
+  let busy = false;
+  try {
+    if (typeof duel !== 'undefined' && duel) busy = true;
+    if (typeof battle !== 'undefined' && battle) busy = true;
+    if (typeof landBattle !== 'undefined' && landBattle) busy = true;
+    if (typeof document !== 'undefined' && document.querySelector && document.querySelector('.modal-overlay.show')) busy = true;
+  } catch (e){}
+  const due = !!(hasPlacement && okReason && protectTime && protectEntry && dailyLeft > 0 && gapOk && !busy);
+  return { due, hasPlacement, okReason, elapsed, protectTime, protectEntry, dailyLeft, sinceLast, gapOk, busy,
+    date: s.date, count: s.count || 0, entries: s.entries || 0, lastShownAt: s.lastShownAt || 0, startedAt: s.startedAt || 0 };
+}
+function ostAdMaybeInterstitial(reason){
+  const st = ostAdInterstitialStatus(reason);
+  if (!st.due) return false;
+  const pid = ostAdPlacement('interstitial');
+  if (!pid) return false;                       // 빈 지면 — 절대 광고 요청 금지
+  const b = ostAdsBridge();
+  if (!b || typeof b.showInterstitial !== 'function') return false;
+  const s = ostAdState();
+  s.count = (s.count || 0) + 1; s.lastShownAt = Date.now(); ostAdSaveState(s);
+  try { Promise.resolve(b.showInterstitial({ placementId: pid })).catch(() => {}); } catch (e){}
+  return true;
+}
+function ostAdNotePortEntered(){
+  const s = ostAdState();
+  if (!s.startedAt) s.startedAt = Date.now();
+  s.entries = (s.entries || 0) + 1;
+  ostAdSaveState(s);
+  if (ostAdInterstitialAvailable()){
+    setTimeout(() => { ostAdMaybeInterstitial('port_enter'); }, 650);   // 입항 완료 직후
+  }
+  return s.entries;
+}
+
+/* ---------- 리워드 광고 (자발 시청 · 하루 최대 5회) ---------- */
+function ostAdRewardedLeft(){ const s = ostAdState(); return Math.max(0, OST_AD_REWARDED_DAILY_MAX - (s.rewardedCount || 0)); }
+function ostAdRewardedVisible(){ return ostAdRewardedAvailable() && ostAdRewardedLeft() > 0; }
+function ostAdShowRewarded(onReward, onFail){
+  const pid = ostAdPlacement('rewarded');
+  if (!pid) return false;                       // 빈 지면 — 요청 금지
+  if (ostAdRewardedLeft() <= 0) return false;
+  const b = ostAdsBridge();
+  if (!b || typeof b.showRewarded !== 'function') return false;
+  let settled = false;
+  const done = ok => {
+    if (settled) return; settled = true;
+    if (ok){ const s = ostAdState(); s.rewardedCount = (s.rewardedCount || 0) + 1; ostAdSaveState(s); if (typeof onReward === 'function') onReward(); }
+    else if (typeof onFail === 'function') onFail();
+  };
+  try {
+    Promise.resolve(b.showRewarded({ placementId: pid, requestId: 'ost' + Date.now() })).then(res => {
+      const status = (res && res.status) || '';
+      done(status === 'completed' || status === 'rewarded' || status === 'success');
+    }).catch(() => done(false));
+  } catch (e){ done(false); }
+  return true;
+}
+
+/* ① 항구 무료 보급 / 수리 */
+function ostRewardPortSupply(){
+  if (!state) return false;
+  if (!ostAdRewardedVisible()){ return false; }
+  const pv = document.getElementById('port-view');
+  if (!pv || !pv.classList.contains('show')){ toast('항구에서만 이용할 수 있습니다'); return false; }
+  return ostAdShowRewarded(() => {
+    state.rice = (state.rice || 0) + 150; state.water = (state.water || 0) + 150;
+    const repaired = !isFleetSeparated();
+    if (repaired) state.shipHp = state.shipMaxHp;
+    addLog('📺 광고 시청 — 항구 무료 보급·수리 (군량 +150 · 식수 +150' + (repaired ? ' · 선체 수리' : '') + ')');
+    sfx('bell'); toast('📺 무료 보급·수리 완료!', 2200);
+    renderHUD(true); if (typeof renderPortBody === 'function') renderPortBody(); saveGame(true);
+  }, () => toast('광고를 끝까지 보지 않아 보상이 지급되지 않았습니다', 2200));
+}
+function ostAdRefreshPortButtons(){
+  const el = document.getElementById('pq-ost-free');
+  if (el) el.style.display = ostAdRewardedVisible() ? '' : 'none';
+}
+
+/* ② 대양 긴급 식수 보급 (바다에서 보급이 바닥에 가까울 때만 노출) */
+function ostAdEmergencyWaterVisible(){
+  if (!state || !ostAdRewardedVisible()) return false;
+  try { if (document.getElementById('port-view').classList.contains('show')) return false; } catch (e){}
+  if (typeof supplyDays === 'function' && supplyDays() <= 2) return true;
+  return (state.water || 0) <= 60;
+}
+function ostRewardEmergencyWater(){
+  if (!state || !ostAdRewardedVisible()) return false;
+  return ostAdShowRewarded(() => {
+    state.water = (state.water || 0) + 120;
+    addLog('📺 광고 시청 — 대양 긴급 식수 보급 (식수 +120)');
+    sfx('bell'); toast('📺 긴급 식수 +120', 2200);
+    renderHUD(true); saveGame(true);
+  }, () => toast('광고를 끝까지 보지 않아 식수가 지급되지 않았습니다', 2200));
+}
+
+/* ③ 해전 패배 재도전 1회 */
+function ostRewardBattleRetry(){
+  if (!state) return false;
+  const rec = (typeof window !== 'undefined') ? window.__ostLastNavalDefeat : null;
+  if (!rec){ toast('재도전할 해전 기록이 없습니다'); return false; }
+  if (!ostAdRewardedVisible()) return false;
+  return ostAdShowRewarded(() => {
+    const r = window.__ostLastNavalDefeat; window.__ostLastNavalDefeat = null;
+    if (!r || !state) return;
+    state.shipHp = Math.max(20, Math.round((state.shipMaxHp || 120) * 0.35));
+    state.morale = clamp((state.morale || 0) + 5, 0, 100);
+    addLog('📺 광고 시청 — 해전 패배 재도전 (기함 내구 35% 복구)');
+    closeGenericModal({ skipAutoReport: true });
+    renderHUD(true); saveGame(true);
+    startNavalBattle(r.enemyName, r.portId, Object.assign({}, r.opts || {}));
+  }, () => toast('광고를 끝까지 보지 않아 재도전이 취소되었습니다', 2200));
 }
 
 </script>
