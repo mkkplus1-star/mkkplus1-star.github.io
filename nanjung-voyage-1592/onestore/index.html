@@ -466,6 +466,8 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 .cp-btn b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cp-btn .ps-sub{font-size:9.5px;font-weight:800;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.95;color:#6a4a22}
 .cp-btn .ps-sub.ok{color:#2c6a37}.cp-btn .ps-sub.no{color:#a62c2c}
+/* v3.8.6 — 진한 빨간 기본 버튼(엔딩 계속/후계자 계승) 안 보조 글씨 대비 상향: 밝은 연크림색 */
+button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,button.primary.cp-btn .ps-sub,button.primary.cp-btn .ps-sub.ok,button.primary.cp-btn .ps-sub.no{color:rgba(255,248,235,0.88)}
 .cp-btn:disabled{opacity:.5}
 .cp-cta{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .cp-cta button{white-space:nowrap}
@@ -723,6 +725,37 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
   .ending-hero h3{font-size:15px}
   .ending-emoji{font-size:28px}
   .ending-para{font-size:11.5px}
+}
+
+/* ===== v3.8.6 시공의 섬 — 7개 게임 콜라보 이스터에그 ===== */
+.b-시공{background:linear-gradient(90deg,#0f8a7d,#c99a3e);color:#06181c}
+.collab-intro{margin-top:0;font-size:12px}
+.collab-progress{margin:2px 0 7px}
+.collab-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.collab-card{border:1.5px solid var(--border);border-left:5px solid var(--cc,#c99a3e);border-radius:8px;padding:7px 8px;background:#fff9eb;display:flex;flex-direction:column;gap:4px;min-width:0}
+.collab-card.claimed{background:#eef5e4;border-color:#8fae6f;border-left-color:var(--cc,#c99a3e)}
+.collab-head{display:flex;gap:6px;align-items:center;min-width:0}
+.collab-ava{width:34px;height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:19px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6d8,#d9b263);border:1.5px solid #b8862e}
+.collab-who{min-width:0}
+.collab-role{font-weight:800;font-size:12.5px;line-height:1.25}
+.collab-game{font-size:10.5px;color:#8a5a12;font-weight:700;line-height:1.3;word-break:keep-all}
+.collab-line{font-size:11.5px;line-height:1.45;color:#2a1d10;font-weight:600;word-break:keep-all}
+.collab-reunion{font-size:10.5px;line-height:1.4;color:#41602f;background:#f3f8ea;border:1px dashed #9ab47e;border-radius:5px;padding:3px 5px;word-break:keep-all}
+.collab-gain{font-size:10.5px;line-height:1.4;color:#5a3d14;background:#fdf2d6;border-radius:5px;padding:3px 5px;border:1px solid #e0c48a;word-break:keep-all}
+.collab-card.claimed .collab-gain{background:#e9f2dc;border-color:#9ab47e;color:#31502a}
+.collab-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:auto;padding-top:2px}
+.collab-badge{display:inline-block;margin-left:3px;padding:0 5px;border-radius:8px;background:#356840;color:#fff;font-size:9.5px;font-weight:800;vertical-align:middle;white-space:nowrap}
+.collab-done{font-size:10.5px;font-weight:800;color:#2c6a37;white-space:nowrap}
+.collab-link{font-size:10.5px;font-weight:800;color:#0b5f8a;text-decoration:underline;white-space:nowrap}
+.collab-link:hover{color:#a62c2c}
+.collab-foot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-top:8px;padding-top:7px;border-top:1px dashed var(--border)}
+.collab-port-card h3 span{font-size:11px;font-weight:700;color:var(--ink2)}
+@media (max-width:700px){
+  .collab-grid{grid-template-columns:1fr}
+  .collab-line{font-size:11px}
+  .collab-role{font-size:12px}
+  .collab-foot{align-items:stretch}
+  .collab-foot button{width:100%}
 }
 
 </style>
@@ -1070,6 +1103,17 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
       <button class="small" id="ending-close-x" onclick="endingContinue()">계속 항해 ▶</button>
     </div>
     <div id="ending-body"></div>
+  </div>
+</div>
+
+<!-- 시공의 섬 — 다른 7개 게임 미래 캐릭터 콜라보 이스터에그 (v3.8.6) -->
+<div class="modal-overlay" id="modal-collab">
+  <div class="modal-box collab-box" style="max-width:660px;">
+    <div class="modal-head">
+      <h2 id="collab-title" style="font-size:16px;">🏝 시공의 섬 — 시간을 건너온 7인</h2>
+      <button class="small" id="collab-close" onclick="closeCollabModal()">닫기</button>
+    </div>
+    <div id="collab-body"></div>
   </div>
 </div>
 
@@ -1458,6 +1502,8 @@ const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 const fmt = n => Math.round(n).toLocaleString('ko-KR');
 function hasBatchim(w){ if(!w) return false; const c=String(w).trim().charCodeAt(String(w).trim().length-1); if(c<0xAC00||c>0xD7A3) return false; return (c-0xAC00)%28!==0; }
 function josa(w,p){ const b=hasBatchim(w); const c=String(w).trim().charCodeAt(String(w).trim().length-1); const m={'은/는':b?'은':'는','이/가':b?'이':'가','을/를':b?'을':'를','와/과':b?'과':'와','로/으로':(b&&(c-0xAC00)%28!==8)?'으로':'로'}; return w+(m[p]||''); }
+/* v3.8.6 — 괄호 조사 대체용: 이름 뒤에 붙일 조사만 돌려준다(예: 이운룡 → '이', 충성의 길 → '을') */
+function josaPart(w,p){ const s=String(w); const f=josa(s,p); return f.slice(s.length); }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function hash01(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } return ((h>>>0)%1000)/1000; }
 
@@ -1881,6 +1927,7 @@ function rollBooms(){
   state.mods = (state.mods || []).filter(x => x.untilDay > state.dayCount);
   const cand = [];
   state.ports.forEach(p => {
+    if (p.virtual) return;   // v3.8.6 — 시공의 섬(가상 항구)은 시세 유행 대상에서 제외
     if (Math.random() < 0.10) {
       const prof = portTradeProfile(p);
       const g = pick(prof.demands.length ? prof.demands : prof.exports);
@@ -1978,7 +2025,8 @@ function sailInfoAt(vx, vy, x, y){
   const oceanness = oceannessAt(x, y);
   const hullMult = (1 - oceanness) * (ship.ocean >= 1 ? 1 : 0.94 + ship.ocean * 0.06) + oceanness * (ship.ocean || 1);
   const crewMult = (1 + 0.06 * cabinPower('navigator')) * (1 + ((state.upgrades && state.upgrades.sail) || 0) * 0.07);
-  const knots = (ship.knots || 5) * windMult * hullMult * crewMult;
+  const collabMult = (typeof collabSpeedMult === 'function') ? collabSpeedMult() : 1;   // v3.8.6 — 시공의 섬 방오 코팅 항속 +5% (180일)
+  const knots = (ship.knots || 5) * windMult * hullMult * crewMult * collabMult;
   const dailyKm = knots * 1.852 * SAIL_HOURS_PER_DAY;   // v3.8 — 하루 항해 시간(24h)
   return { ship, wind, dot, windMult, knots, dailyKm, dailyPx: dailyKm / scale, scale };
 }
@@ -2470,9 +2518,9 @@ function drawFlatMap(c, w, h){
   });
   // 항구 (밝혀진 곳만)
   const portsInView = [];
-  state.ports.forEach(pt => {
+  portsForMap().forEach(pt => {   // v3.8.6 — 실존 78항구 + 시공의 섬
     if (pt.dockX < wx0 - 30 || pt.dockX > wx1 + 30 || pt.dockY < wy0 - 30 || pt.dockY > wy1 + 30) return;
-    if (!isRevealed(pt.dockX, pt.dockY) && !isRevealed(pt.x, pt.y)) return;
+    if (!pt.virtual && !isRevealed(pt.dockX, pt.dockY) && !isRevealed(pt.x, pt.y)) return;   // v3.8.6 — 시공의 섬은 안개 너머로도 황금·청록빛 포탈이 보인다
     const col = ownerColor(pt.owner);
     const s = worldToScreen(pt.x, pt.y);
     portsInView.push({ pt, sx: s.x, sy: s.y, col });
@@ -2508,7 +2556,7 @@ function wrapShifts(pts){
 /* 항구 점 + 라벨 — 평면·지구본 공용 (portsInView: [{pt,sx,sy,col}]) */
 function drawPortMarkersAndLabels(c, w, h, portsInView){
   const ppd = screenPpd();
-  const priorityOf = pt => (pt.type === '거대항' ? 4 : (['군항','수영','남만항','중계항','해협항','중립항','보급항'].includes(pt.type) ? 3 : 1)) + (state.visitedPorts.includes(pt.id) ? 2 : 0) + (state.player.curPort === pt.id ? 5 : 0);
+  const priorityOf = pt => (pt.virtual ? 50 : 0) + (pt.type === '거대항' ? 4 : (['군항','수영','남만항','중계항','해협항','중립항','보급항'].includes(pt.type) ? 3 : 1)) + (state.visitedPorts.includes(pt.id) ? 2 : 0) + (state.player.curPort === pt.id ? 5 : 0);
   portsInView.forEach(o => { o.prio = priorityOf(o.pt); });
   portsInView.sort((a, b) => b.prio - a.prio);
   const labels = [];
@@ -2522,19 +2570,31 @@ function drawPortMarkersAndLabels(c, w, h, portsInView){
   };
   portsInView.forEach(o => {
     const { pt, sx, sy, col } = o;
-    c.beginPath(); c.arc(sx, sy, 4.2, 0, Math.PI * 2); c.fillStyle = '#fff5dc'; c.fill();
-    c.lineWidth = 2; c.strokeStyle = col; c.stroke();
-    if (state.visitedPorts.includes(pt.id)) { c.beginPath(); c.arc(sx, sy, 6.2, 0, Math.PI * 2); c.strokeStyle = 'rgba(240,203,114,0.9)'; c.lineWidth = 1.2; c.stroke(); }
+    if (pt.virtual){
+      // v3.8.6 — 시공의 섬: 황금/청록빛 등대·포탈 마커
+      if (typeof collabDrawIslandMarker === 'function') collabDrawIslandMarker(c, sx, sy, ppd);
+    } else {
+      c.beginPath(); c.arc(sx, sy, 4.2, 0, Math.PI * 2); c.fillStyle = '#fff5dc'; c.fill();
+      c.lineWidth = 2; c.strokeStyle = col; c.stroke();
+      if (state.visitedPorts.includes(pt.id)) { c.beginPath(); c.arc(sx, sy, 6.2, 0, Math.PI * 2); c.strokeStyle = 'rgba(240,203,114,0.9)'; c.lineWidth = 1.2; c.stroke(); }
+    }
     if (!showLabel(pt)) return;
-    c.font = (o.prio >= 4 ? 'bold 12.5px' : 'bold 11.5px') + ' sans-serif';
+    c.font = ((o.prio >= 4 || pt.virtual) ? 'bold 12.5px' : 'bold 11.5px') + ' sans-serif';
     const tw = c.measureText(pt.name).width;
-    const rx = sx + 7, ry = sy - 9, rw = tw + 6, rh = 16;
+    const offX = pt.virtual ? Math.max(13, 9 + Math.sqrt(Math.max(1, ppd) / 10) * 2.4) : 7;
+    const rx = sx + offX, ry = sy - 9, rw = tw + 6, rh = 16;
     if (rx < -20 || rx > w + 20 || ry < 60 || ry > h - 40) return;
     if (labels.some(r => !(rx + rw < r[0] || rx > r[0] + r[2] || ry + rh < r[1] || ry > r[1] + r[3]))) return;
     labels.push([rx, ry, rw, rh]);
     c.textAlign = 'left'; c.textBaseline = 'middle';
-    c.fillStyle = 'rgba(12,20,28,0.72)'; c.fillText(pt.name, rx + 1, sy + 0.5);
-    c.fillStyle = '#fff4d4'; c.fillText(pt.name, rx, sy);
+    if (pt.virtual){
+      c.save(); c.shadowColor = 'rgba(60,225,205,0.95)'; c.shadowBlur = 6;
+      c.fillStyle = 'rgba(8,24,28,0.85)'; c.fillText(pt.name, rx + 1, sy + 0.5);
+      c.fillStyle = '#ffe9a8'; c.fillText(pt.name, rx, sy); c.restore();
+    } else {
+      c.fillStyle = 'rgba(12,20,28,0.72)'; c.fillText(pt.name, rx + 1, sy + 0.5);
+      c.fillStyle = '#fff4d4'; c.fillText(pt.name, rx, sy);
+    }
   });
 }
 /* AI 함대 이름 — 평면·지구본 공용 */
@@ -2743,13 +2803,17 @@ function handleMapTap(cx, cy){
   const pxw = Math.max(0.02, screenPxPerWorld());
   const hitR = clamp(24 / pxw, 10, 70);
   let hitP = null, best = 1e9;
-  state.ports.forEach(p => {
+  portsForMap().forEach(p => {   // v3.8.6 — 시공의 섬 탭 가능
     const d = Math.min(wDist(p.x, p.y, wx, wy), wDist(p.dockX, p.dockY, wx, wy));
     if (d < hitR && d < best) { best = d; hitP = p; }
   });
   if (hitP) {
     if (wDist(hitP.dockX, hitP.dockY, state.player.x, state.player.y) < 14) { state.player.curPort = hitP.id; enterCurrentPort(); return; }
-    if (travelMode === 'land') setLandRouteTo(hitP.id); else setRouteTo(hitP.dockX, hitP.dockY, hitP.id);
+    if (travelMode === 'land' && !hitP.virtual) setLandRouteTo(hitP.id);
+    else {
+      if (hitP.virtual && travelMode === 'land') toast('🏝 시공의 섬은 해로로만 갈 수 있다', 1700);
+      setRouteTo(hitP.dockX, hitP.dockY, hitP.id);
+    }
     view.follow = true; return;
   }
   const hitF = state.aiFleets.find(f => isRevealed(f.x, f.y) && wDist(f.x, f.y, wx, wy) < hitR);
@@ -2815,6 +2879,14 @@ function drawMinimap(){
       nctx.font = 'bold 9px sans-serif'; nctx.textAlign = 'center'; nctx.textBaseline = 'middle';
       nctx.fillStyle = stolen ? '#ff6b5e' : '#ffd76a'; nctx.fillText(stolen ? '🏴' : '⚓', fx, fy + 0.5);
     }
+  }
+  // 🏝 시공의 섬 (가상 항구 · v3.8.6)
+  const _sk = (typeof collabIslandPort === 'function') ? collabIslandPort() : null;
+  if (_sk){
+    const ix = _sk.x * sx, iy = _sk.y * sy;
+    nctx.save(); nctx.translate(ix, iy); nctx.rotate(Math.PI / 4);
+    nctx.fillStyle = '#f0cb72'; nctx.strokeStyle = '#2fd8c8'; nctx.lineWidth = 1.5;
+    nctx.fillRect(-3.5, -3.5, 7, 7); nctx.strokeRect(-3.5, -3.5, 7, 7); nctx.restore();
   }
   // 배
   nctx.fillStyle = '#ffd76a'; nctx.beginPath(); nctx.arc(state.player.x * sx, state.player.y * sy, 3, 0, Math.PI * 2); nctx.fill();
@@ -3154,8 +3226,8 @@ function drawGlobeMap(c, w, h){
   });
   // 항구 점 + 라벨
   const portsInView = [];
-  state.ports.forEach(pt => {
-    if (!isRevealed(pt.dockX, pt.dockY) && !isRevealed(pt.x, pt.y)) return;
+  portsForMap().forEach(pt => {   // v3.8.6 — 실존 78항구 + 시공의 섬
+    if (!pt.virtual && !isRevealed(pt.dockX, pt.dockY) && !isRevealed(pt.x, pt.y)) return;   // v3.8.6 — 시공의 섬은 안개 너머로도 황금·청록빛 포탈이 보인다
     const q = globeProjectRaw(pt.x / PX_PER_DEG - 180, 90 - pt.y / PX_PER_DEG, g);
     if (q[2] < 0.025) return;
     if (q[0] < -30 || q[0] > w + 30 || q[1] < 40 || q[1] > h - 20) return;
@@ -3905,6 +3977,7 @@ function advanceDay(){
   if (state.day > 30) {
     state.day = 1; state.month++; if (state.month > 12) { state.month = 1; state.year++; }
     state.ports.forEach(p => {
+      if (p.virtual) return;   // v3.8.6 — 시공의 섬(가상 항구)은 시세 갱신 대상에서 제외
       p.prevMarket = p.market;
       // v3.8.3 — 월 시세: 새 기준 시세로 100% 덮어쓰지 않고 TRADE.monthlyRecover 만큼만 수렴(거래 충격이 천천히 회복 → 무한 핑퐁 차단)
       const nm = genMarket(p);
@@ -4154,7 +4227,7 @@ function regionOfPort(p){
 }
 function regionStats(rid){
   const r = REGION_BY_ID[rid];
-  const ports = state.ports.filter(p => regionOfPort(p) === rid);
+  const ports = realPorts().filter(p => regionOfPort(p) === rid);   // v3.8.6 — 시공의 섬(가상 항구)은 해역 제패에서 제외
   const visit = ports.filter(p => state.visitedPorts.includes(p.id)).length;
   const disc = DISCOVERIES.filter(d => DISC_REGION[d.id] === rid && state.discovered.includes(d.id)).length;
   const invest = ports.reduce((s, p) => s + (p.invested || 0), 0);
@@ -4181,10 +4254,10 @@ function checkRegions(){
 function showFinalEnding(){
   codex.endings = andUnique(codex.endings, '대항해 완성');
   try { localStorage.setItem(CODEX_KEY, JSON.stringify(codex)); } catch (e) {}
-  const vis = state.visitedPorts.length;
+  const vis = collabRealVisitedCount();
   openSimpleModal('🎊 대항해 완성', `<div class="start-hero"><h2>일곱 해역 제패</h2><p style="font-size:11px;margin-top:4px;">${state.year}년 ${state.month}월 · ${RANKS[state.rankIdx || 0].name}</p></div>
     <p>일곱 해역의 미지의 바다를 모두 밝혔다.</p>
-    <p style="margin-top:8px;">항구 <b>${vis}/78</b> · 발견 <b>${state.discovered.length}/${DISCOVERIES.length}</b> · 승리 <b>${state.stats.wins}</b> · 일기토 <b>${state.stats.duels}</b>승<br>교역 이익 <b>${fmt(state.stats.tradeProfit)}냥</b> · 투자 <b>${fmt(state.stats.investTotal || 0)}냥</b></p>
+    <p style="margin-top:8px;">항구 <b>${vis}/${realPortTotal()}</b> · 발견 <b>${state.discovered.length}/${DISCOVERIES.length}</b> · 승리 <b>${state.stats.wins}</b> · 일기토 <b>${state.stats.duels}</b>승<br>교역 이익 <b>${fmt(state.stats.tradeProfit)}냥</b> · 투자 <b>${fmt(state.stats.investTotal || 0)}냥</b>${collabVisitedLabel()}</p>
     <div style="margin-top:8px;"><button class="primary" onclick="closeGenericModal()">항해 계속</button></div>`);
 }
 function andUnique(arr, v){ return arr && arr.includes(v) ? arr : (arr || []).concat([v]); }
@@ -4242,7 +4315,7 @@ function doObserve(){
   toast('🔭 관측 완료 — 주변 해역 밝힘');
   renderHUD(); drawMap();
 }
-function getPort(id){ return state.ports.find(p => p.id === id); }
+function getPort(id){ return (state && state.ports ? state.ports.find(p => p.id === id) : undefined) || ((typeof COLLAB_ISLAND !== 'undefined' && id === COLLAB_ISLAND_ID) ? COLLAB_ISLAND : undefined); }   // v3.8.6 — 시공의 섬(가상 항구) 해석
 
 
 /* ============================================================================
@@ -4256,7 +4329,7 @@ function enterCurrentPort(){
   let p = getPort(state.player.curPort);
   const NEAR_PORT_PX = 20;   // v3.8 — 1°=10px 기준 2° 이내
   const intended = p ? { q: p, d: wDist(p.dockX, p.dockY, state.player.x, state.player.y) } : null;
-  const near = (intended && intended.d <= NEAR_PORT_PX) ? intended : state.ports.map(q => ({ q, d: wDist(q.dockX, q.dockY, state.player.x, state.player.y) })).sort((a, b) => a.d - b.d)[0];
+  const near = (intended && intended.d <= NEAR_PORT_PX) ? intended : portsForMap().map(q => ({ q, d: wDist(q.dockX, q.dockY, state.player.x, state.player.y) })).sort((a, b) => a.d - b.d)[0];   // v3.8.6 — 시공의 섬 포함
   const inPort = document.getElementById('port-view').classList.contains('show');
   if (!inPort && (!near || near.d > NEAR_PORT_PX)) { toast('항구가 멉니다 — 지도를 눌러 접근'); return; }
   if (near && near.d <= NEAR_PORT_PX) { state.player.curPort = near.q.id; p = near.q; }
@@ -4266,9 +4339,9 @@ function enterCurrentPort(){
   state.player.route = null; state.player.target = null; curSpeedKnot = 0;
   state.visitedPorts = state.visitedPorts || [];
   if (!state.visitedPorts.includes(p.id)) {
-    state.visitedPorts.push(p.id); state.reputation += 2;
-    addLog('새 항구 개척: ' + p.name);
-    toast('새 항구: ' + p.name + ' (명성 +2)', 1800);
+    state.visitedPorts.push(p.id);
+    if (p.virtual) { addLog('🏝 시공의 섬 상륙 — 환상항'); toast('🏝 시공의 섬 상륙!', 1800); }   // v3.8.6 — 가상 항구 · 명성/78 통계 제외
+    else { state.reputation += 2; addLog('새 항구 개척: ' + p.name); toast('새 항구: ' + p.name + ' (명성 +2)', 1800); }
   }
   state.daysAtSea = 0; state.fatigue = clamp(state.fatigue - 15, 0, 100);
   sfx('bell');
@@ -4279,12 +4352,15 @@ function enterCurrentPort(){
   const ow = document.getElementById('pv-owner'); ow.textContent = p.owner; ow.className = 'badge b-' + p.owner;
   document.getElementById('pv-sub').textContent = `${p.type} · 치안 ${Math.round(p.stability)}%${p.dockName ? ' · ' + p.dockName : ''}`;
   drawPortBanner(p.culture);
+  if (p.virtual && typeof collabPaintBanner === 'function') collabPaintBanner();   // v3.8.6 — 시공의 섬 전용 배너
+  const _pf = document.getElementById('port-facilities'); if (_pf) _pf.style.display = p.virtual ? 'none' : '';   // 시공의 섬은 교역소·주점·조선소·관청 대신 전용 화면
   setPortFac('market');
   if (typeof updatePortSiegeBtn === 'function') updatePortSiegeBtn(p);   // v3.5 — 적대 항구면 ⚔️ 공성전 버튼
-  if (state.superior && typeof superiorCheckArrival === 'function') superiorCheckArrival(p);
+  if (state.superior && typeof superiorCheckArrival === 'function' && !p.virtual) superiorCheckArrival(p);
   checkRegions(); renderHUD(true);
   setTimeout(() => checkMission(), 60);
   setTimeout(() => checkBetrayerAtPort(), 480);
+  if (p.virtual && typeof collabOnEnterIsland === 'function') collabOnEnterIsland(p);   // v3.8.6 — 시공의 섬 입항 시 7인 콜라보 모달
   autoSave();
 }
 function quickSupply(){
@@ -4492,6 +4568,7 @@ function renderPortBody(){
   const el = document.getElementById('port-body');
   if (!el || !state) return;
   const p = getPort(state.player.curPort); if (!p) return;
+  if (p.virtual && typeof renderCollabPortBody === 'function'){ renderCollabPortBody(el, p); return; }   // v3.8.6 — 시공의 섬 전용 화면
   if (curPortFac === 'market') renderMarket(el, p);
   else if (curPortFac === 'tavern') renderTavern(el, p);
   else if (curPortFac === 'shipyard') renderShipyard(el, p);
@@ -4586,6 +4663,7 @@ function renderTavern(el, p){
       <button class="paper-btn" onclick="quickSupply()">보급 25냥</button>
     </div>
     <p class="muted" style="margin-top:5px;">단서 ${hints.length}${hints.length ? ' · ' + hints.map(h => h.name).join(', ') : ' — 소문 듣기로 탐험 지점 표시'}</p>
+    <p class="tiny" id="tavern-collab-rumor" style="color:#0b5f8a;">🌫 ${COLLAB_RUMOR_LINE} <span class="muted">(동쪽 먼 바다 · 지도에 황금빛 포탈)</span></p>
     <div class="row" style="margin-top:8px;">
       <div class="sect-t" style="margin:0;flex:1;">선실 배치 (${state.officers.length}명)</div>
       <button class="small primary" id="btn-auto-cabin" onclick="autoAssignCabins()" ${state.officers.length ? '' : 'disabled'} title="보유 부관을 적성·능력치·충성에 맞춰 최적 선실에 자동 배치">⚡ 최적 배치</button>
@@ -4864,7 +4942,8 @@ function validateSaveObject(s){
   if (typeof s.player.curPort !== 'string' || !s.player.curPort) return { ok:false, error:'현재 항구 정보가 없습니다' };
   // 시작 화면(state 없음)에서도 검증할 수 있도록 정적 항구 목록(PORTS_DATA)으로 확인한다
   const _knownPort = (typeof PORTS_DATA !== 'undefined' && Array.isArray(PORTS_DATA) && PORTS_DATA.some(p => p.id === s.player.curPort))
-    || (Array.isArray(s.ports) && s.ports.some(p => p.id === s.player.curPort));
+    || (Array.isArray(s.ports) && s.ports.some(p => p.id === s.player.curPort))
+    || (typeof COLLAB_ISLAND_ID !== 'undefined' && s.player.curPort === COLLAB_ISLAND_ID);   // v3.8.6 — 시공의 섬
   if (!_knownPort) return { ok:false, error:'알 수 없는 항구입니다: ' + s.player.curPort };
   if (!Array.isArray(s.ports) || s.ports.length === 0) return { ok:false, error:'항구 정보(ports)가 없습니다' };
   if (typeof s.year !== 'number' || typeof s.month !== 'number' || typeof s.day !== 'number') return { ok:false, error:'날짜 정보가 없습니다' };
@@ -4883,7 +4962,7 @@ function refreshStartSaveRow(){
   const btn = document.getElementById('btn-resume'); if (!btn) return;
   const s = readSaveMetaForStart();
   if (s){
-    const p = (typeof PORTS_DATA !== 'undefined' && PORTS_DATA.find(x => x.id === s.player.curPort)) || (Array.isArray(s.ports) && s.ports.find(x => x.id === s.player.curPort)) || null;
+    const p = (typeof PORTS_DATA !== 'undefined' && PORTS_DATA.find(x => x.id === s.player.curPort)) || (Array.isArray(s.ports) && s.ports.find(x => x.id === s.player.curPort)) || ((typeof COLLAB_ISLAND !== 'undefined' && s.player.curPort === COLLAB_ISLAND_ID) ? COLLAB_ISLAND : null);
     btn.textContent = `📂 이어하기 (${s.year}년 ${s.month}월 · ${p ? p.name : s.player.curPort})`;
     btn.classList.remove('empty'); btn.disabled = false;
     btn.title = '저장된 항해 이어하기';
@@ -4945,6 +5024,7 @@ function loadStateFromJsonText(rawText, fromFile){
     state.suppressedEvents = state.suppressedEvents || {};
     state.eventTiming = state.eventTiming || {};
     if (typeof endingEnsureDefaults === 'function') endingEnsureDefaults(state);   // v3.8.5 — 엔딩·가문 세대·선대 기록 기본값
+    if (typeof collabAfterLoad === 'function') collabAfterLoad(state);              // v3.8.6 — 시공의 섬 주입 · 콜라보 기본값
     document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
     if (typeof migrateSaveV38 === 'function') migrateSaveV38(state);   // v3.8 — 구 좌표(3000×1700) 세이브를 새 1:1 좌표계로 변환
     if (state.player && isLand(state.player.x, state.player.y)) { const ns = nearestSea(state.player.x, state.player.y); state.player.x = ns.x; state.player.y = ns.y; }   // v3.8.2 — 구 세이브 위치가 새 풀해상도 마스크에서 육지면 바다로
@@ -5215,6 +5295,7 @@ function beginPrologue(){
     midEndingShown:false, finalEndingShown:false, endingsUnlocked:[], ancestors:[], gen:1, midEnding:null, finalEnding:null, noryangResolved:false, deathHeirPick:0
   };
   if (state.player && state.player.generation == null) state.player.generation = 1;
+  if (typeof collabEnsureDefaults === 'function') collabEnsureDefaults(state);   // v3.8.6 — 시공의 섬 콜라보 기본값
   if (typeof startRoleApplyOnBegin === 'function') startRoleApplyOnBegin();   // v3.8 후속 — 연도·인물별 부하/독립 출발
   else if (typeof superiorStartNew === 'function') superiorStartNew();
   if (typeof v37InitDiplomacy === 'function') v37InitDiplomacy(true);   // v3.7 — 세력별 외교 우호도·수배 초기화
@@ -5362,7 +5443,7 @@ function missionInfo(){
 }
 function missionDone(){
   const m = state.mission, st = state.stats || {};
-  if (m.stage === 'm1') return state.visitedPorts.length >= 2 && ((st.trades || 0) >= 1 || (st.rumors || 0) >= 1);
+  if (m.stage === 'm1') return collabRealVisitedCount() >= 2 && ((st.trades || 0) >= 1 || (st.rumors || 0) >= 1);   // v3.8.6 — 시공의 섬은 /78 방문 수에서 제외
   if (m.stage === 'm2') {
     const b = m.base || { reported: 0, investTotal: 0, distanceKm: 0 };
     return ((st.reported || 0) - b.reported) >= 1 || ((st.investTotal || 0) - b.investTotal) >= 100 || ((st.distanceKm || 0) - b.distanceKm) >= 500;
@@ -5581,7 +5662,7 @@ let fleetPending = null;
 function ferryDestCandidates(){
   const cp = getPort(state.player.curPort); if (!cp) return [];
   const rid = regionOfPort(cp);
-  const list = state.ports.filter(p => p.id !== cp.id && (regionOfPort(p) === rid || (state.visitedPorts || []).includes(p.id)));
+  const list = realPorts().filter(p => p.id !== cp.id && (regionOfPort(p) === rid || (state.visitedPorts || []).includes(p.id)));   // v3.8.6 — 시공의 섬은 여객선 목적지에서 제외
   list.sort((a, b) => Math.hypot(a.x - cp.x, a.y - cp.y) - Math.hypot(b.x - cp.x, b.y - cp.y));
   return list.slice(0, 6);
 }
@@ -5748,11 +5829,11 @@ function doPassengerTo(destId){
 /* ===== v3.1 부관 배신 — 도주·재회·기습 ===== */
 function pickBetrayerHidePort(excludeIds){
   const ex = new Set((excludeIds || []).concat([state.player.curPort]));
-  const cands = state.ports.filter(p => !ex.has(p.id))
+  const cands = realPorts().filter(p => !ex.has(p.id))
     .map(p => ({ p, d: Math.hypot(p.x - state.player.x, p.y - state.player.y) * kmPerPxAt(p.x, p.y) }))
     .filter(o => o.d > 60 && o.d < 1800).sort((a, b) => a.d - b.d).slice(0, 8);
   if (cands.length) return pick(cands).p;
-  const rest = state.ports.filter(p => !ex.has(p.id));
+  const rest = realPorts().filter(p => !ex.has(p.id));
   return rest.length ? pick(rest) : state.ports[0];
 }
 function betrayerById(id){ return (state.betrayers || []).find(b => b.id === id) || null; }
@@ -5994,7 +6075,7 @@ function openCodex(){
     <div class="codex-regions">${REGIONS.map(r => `<span class="cx-chip ${regFound[r.id] >= r.need.disc ? 'ok' : ''}">${r.name} ${regFound[r.id]}/${regCount[r.id]}</span>`).join('')}</div>
     <div class="codex-grid" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr));">${disc}</div>
     <div class="sect-t">기록</div>
-    <p class="tiny">방문 항구 ${state.visitedPorts.length}/78 · 함선 ${state.ships.length}척 · 부관 ${state.officers.length}명<br>승리 ${state.stats.wins} · 육상전 ${state.stats.landWins || 0} · 일기토 ${state.stats.duels}승 · 교역 순이익 ${fmt(state.stats.tradeProfit)}냥 · 투자 ${fmt(state.stats.investTotal || 0)}냥</p>
+    <p class="tiny">방문 항구 ${collabRealVisitedCount()}/78${collabVisitedLabel()} · 함선 ${state.ships.length}척 · 부관 ${state.officers.length}명<br>승리 ${state.stats.wins} · 육상전 ${state.stats.landWins || 0} · 일기토 ${state.stats.duels}승 · 교역 순이익 ${fmt(state.stats.tradeProfit)}냥 · 투자 ${fmt(state.stats.investTotal || 0)}냥</p>
     <p class="tiny" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;"><span>🏁 엔딩 ${(state.endingsUnlocked || []).length}개 · 가문 ${state.gen || 1}대</span><button class="small primary" id="codex-chronicle" onclick="openChronicle()" style="white-space:nowrap;">📜 연대기 결산</button></p>
     <div class="sect-t">🪦 전사 · ⛓ 포로</div>
     <p class="tiny" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;"><span>🪦 전사 ${deadList.length}명 · ⛓ 포로 ${(state.captives || []).length}명 · 적장 생포 ${state.stats.enemyCaptured || 0}회</span><button class="small primary" id="codex-captives" onclick="openCaptivesModal()" style="white-space:nowrap;">⛓ 포로 관리</button></p>
@@ -6017,6 +6098,7 @@ function openMenu(){
       <button id="menu-bgm" onclick="bgmToggleMute();openMenu();">${bgmButtonLabel()} ${bgmPrefs.muted ? '켜기' : '끄기'}</button>
       ${typeof bgmMenuRowHtml === 'function' ? bgmMenuRowHtml() : ''}
     </div>
+    <p class="tiny" id="menu-collab-rumor" style="margin-top:6px;color:#0b5f8a;">🌫 ${COLLAB_RUMOR_LINE}</p>
     <p class="tiny" id="menu-autosave-line" style="margin-top:8px;">자동 저장 ON · 마지막 저장: ${lastSaveText()}</p>
     <p class="tiny">자동 저장은 450ms마다 묶어 저장 · 새 게임 시 기존 저장 덮어씀</p>`);
 }
@@ -6840,6 +6922,7 @@ function fleeBattle(){
   if (!battle) return;
   const nm = battle.enemyName;
   battle.paused = true; battle = null;
+  if (typeof collabConsumeHazmat === 'function') collabConsumeHazmat();   // v3.8.6 — 다음 해전 피격 경감 버프 소모(후퇴)
   document.getElementById('modal-battle').classList.remove('show');
   state.morale = clamp(state.morale - Math.round(btMoraleLoss(5)), 0, 100);
   toast('전장에서 후퇴 (사기 -' + Math.round(btMoraleLoss(5)) + ')'); sfx('lose'); renderHUD(true);
@@ -6861,7 +6944,8 @@ function btPop(x, y, text, col, size, crit){
 function btDamage(target, dmg, o){
   if (!target || !target.alive || !(dmg > 0)) return;
   // v3.8.4 — 통솔: 아군 전 함선(기함·호위함·원군) 피해 경감 (lead/500, 최대 20%)
-  if (battle && target.side === 'ally') dmg = dmg * (1 - btStatMods().leadArmor);
+  // v3.8.6 — 시공의 섬 현장 안전지킴이 버프: 다음 해전 아군 피해 ×0.8
+  if (battle && target.side === 'ally') dmg = dmg * (1 - btStatMods().leadArmor) * ((typeof collabHazmatMult === 'function') ? collabHazmatMult() : 1);
   target.hp = Math.max(0, target.hp - dmg);
   target.flash = 0.16;
   if (battle){
@@ -7241,6 +7325,7 @@ function btRollLoot(b, n){
 function finishBattle(win){
   if (!battle) return;
   const b = battle; battle = null;
+  if (typeof collabConsumeHazmat === 'function') collabConsumeHazmat();   // v3.8.6 — 다음 해전 피격 경감 버프는 이 해전으로 소모
   const _v36Ctx = (typeof v36SuperiorBattleContext === 'function') ? v36SuperiorBattleContext('naval') : null;   // v3.6 — 상관 동행 전투 전사 판정용
   const _v37 = (typeof v37OnNavalFinish === 'function') ? v37OnNavalFinish(b, !!win) : null;   // v3.7 — 외교·수배·원군·구원 결과 적용
   const _v37Html = (_v37 && _v37.html) ? _v37.html : '';
@@ -7318,7 +7403,7 @@ function finishBattle(win){
     const hull = Math.max(20, Math.round(maxHp * 0.3));
     state.shipHp = hull;
     let best = null, bd = 1e9;
-    state.ports.forEach(p => { const d = Math.hypot((p.dockX || p.x) - state.player.x, (p.dockY || p.y) - state.player.y); if (d < bd){ bd = d; best = p; } });
+    state.ports.forEach(p => { if (p.virtual) return; const d = Math.hypot((p.dockX || p.x) - state.player.x, (p.dockY || p.y) - state.player.y); if (d < bd){ bd = d; best = p; } });   // v3.8.6 — 시공의 섬은 표류 도착지 제외
     const oldPort = state.player.curPort;
     if (best){
       state.player.curPort = best.id; state.player.x = best.dockX; state.player.y = best.dockY; state.player.heading = -Math.PI / 2;
@@ -7968,6 +8053,7 @@ function prisonPortOf(c){ return getPort(c.portId); }
 function prisonNearestPort(owners){
   let best = null, bd = 1e9;
   (state.ports || []).forEach(p => {
+    if (p.virtual) return;   // v3.8.6 — 시공의 섬은 감금 이송·도망 목적지 제외
     const d = Math.hypot((p.dockX != null ? p.dockX : p.x) - state.player.x, (p.dockY != null ? p.dockY : p.y) - state.player.y);
     const own = !owners || !owners.length || owners.includes(p.owner);
     const score = own ? d : d + 100000;
@@ -7976,7 +8062,7 @@ function prisonNearestPort(owners){
   return best;
 }
 function prisonFriendlyPortId(fromId){
-  const list = (state.ports || []).filter(q => q.id !== fromId);
+  const list = realPorts().filter(q => q.id !== fromId);   // v3.8.6 — 시공의 섬 제외
   if (!list.length) return fromId;
   const d = q => Math.hypot((q.dockX != null ? q.dockX : q.x) - state.player.x, (q.dockY != null ? q.dockY : q.y) - state.player.y);
   const same = list.filter(q => q.owner === state.player.faction).sort((a, b) => d(a) - d(b));
@@ -8764,17 +8850,17 @@ function superiorRouteStops(sup, n, forceRegion){
   const fac = (sup && sup.faction) || state.player.faction;
   const range = superiorRankRangeDays(sup);
   const within = p => superiorApproxLegDays(cur, p) <= range;
-  let pool = state.ports.filter(p => p.id !== cur.id && regionOfPort(p) === rid && p.owner === fac && within(p));
-  if (pool.length < n) pool = state.ports.filter(p => p.id !== cur.id && regionOfPort(p) === rid && within(p));
-  if (pool.length < n) pool = state.ports.filter(p => p.id !== cur.id && within(p));
+  let pool = realPorts().filter(p => p.id !== cur.id && regionOfPort(p) === rid && p.owner === fac && within(p));
+  if (pool.length < n) pool = realPorts().filter(p => p.id !== cur.id && regionOfPort(p) === rid && within(p));
+  if (pool.length < n) pool = realPorts().filter(p => p.id !== cur.id && within(p));
   // 선장(35일) 이상만 — 반경 안의 다른 권역 원정 루트 (30%)
   const otherRids = REGIONS.map(r => r.id).filter(x => x !== rid);
   if (!forceRegion && range >= 35 && Math.random() < 0.30 && otherRids.length){
     const orid = otherRids[Math.floor(Math.random() * otherRids.length)];
-    const op = state.ports.filter(p => p.id !== cur.id && regionOfPort(p) === orid && within(p));
+    const op = realPorts().filter(p => p.id !== cur.id && regionOfPort(p) === orid && within(p));
     if (op.length >= 2) pool = op;
   }
-  if (!pool.length) pool = state.ports.filter(p => p.id !== cur.id).sort((a, b) => superiorApproxLegDays(cur, a) - superiorApproxLegDays(cur, b)).slice(0, 4);
+  if (!pool.length) pool = realPorts().filter(p => p.id !== cur.id).sort((a, b) => superiorApproxLegDays(cur, a) - superiorApproxLegDays(cur, b)).slice(0, 4);
   const recent = new Set((sup && sup.recentStops) || []);
   const sorted = pool.slice().sort((a, b) => Math.hypot(a.x - cur.x, a.y - cur.y) - Math.hypot(b.x - cur.x, b.y - cur.y));
   const fresh = sorted.filter(p => !recent.has(p.id));
@@ -8791,11 +8877,11 @@ function superiorRouteStops(sup, n, forceRegion){
 function superiorNearbyPorts(n){
   const cp = getPort(state.player.curPort); if (!cp) return [];
   const rid = regionOfPort(cp);
-  const list = state.ports.filter(p => p.id !== cp.id && regionOfPort(p) === rid)
+  const list = realPorts().filter(p => p.id !== cp.id && regionOfPort(p) === rid)
     .map(p => ({ p, d: Math.hypot(p.x - cp.x, p.y - cp.y) })).sort((a, b) => a.d - b.d);
   const same = list.filter(x => x.p.owner === state.player.faction);
   const out = (same.length ? same : list).slice(0, n || 4).map(x => x.p);
-  return out.length ? out : state.ports.filter(p => p.id !== cp.id).slice(0, n || 4);
+  return out.length ? out : realPorts().filter(p => p.id !== cp.id).slice(0, n || 4);
 }
 
 /* ---------- 5종 심화 임무 ---------- */
@@ -8819,7 +8905,7 @@ function superiorHostilePortNear(sup){
   const dist = p => Math.hypot(p.x - cur.x, p.y - cur.y);
   const relOf = p => (typeof diploRel === 'function' ? diploRel(p.owner) : 0);
   const range = superiorRankRangeDays(sup);
-  const pool = state.ports.filter(p => p.id !== cur.id
+  const pool = realPorts().filter(p => p.id !== cur.id
     && !(state.safePorts || []).includes(p.id)
     && !(state.conqueredPorts || []).includes(p.id)
     && !superiorMissionOwnerBlocked(sup, p.owner));
@@ -8844,8 +8930,8 @@ function superiorSpyTargetPort(sup){
   const range = superiorRankRangeDays(sup);
   const foreign = p => p.id !== cur.id && p.owner !== own && p.owner !== state.player.faction;
   const nonFriendly = p => p.owner !== '무소속' && !superiorMissionIsAlly(p.owner);
-  const near = state.ports.filter(p => foreign(p) && regionOfPort(p) === rid);
-  const all = state.ports.filter(foreign);
+  const near = realPorts().filter(p => foreign(p) && regionOfPort(p) === rid);
+  const all = realPorts().filter(foreign);
   const inRange = prime => prime.filter(p => superiorApproxLegDays(cur, p) <= range);
   const choose = arr => {
     const neg = arr.filter(p => nonFriendly(p) && typeof diploRel === 'function' && diploRel(p.owner) < 0);
@@ -8946,12 +9032,12 @@ function superiorMakeMission(type){
   let buy = null;
   const range = superiorRankRangeDays(s);
   const dNow = p => Math.hypot(p.x - now.x, p.y - now.y);
-  let near = state.ports.filter(p => p.id !== now.id && regionOfPort(p) === regionOfPort(now) && p.owner === (s.faction || now.owner) && superiorApproxLegDays(now, p) <= range)
+  let near = realPorts().filter(p => p.id !== now.id && regionOfPort(p) === regionOfPort(now) && p.owner === (s.faction || now.owner) && superiorApproxLegDays(now, p) <= range)
     .map(p => ({ p, d: dNow(p) })).sort((a, b) => a.d - b.d);
-  if (!near.length) near = state.ports.filter(p => p.id !== now.id && regionOfPort(p) === regionOfPort(now) && p.owner === (s.faction || now.owner))
+  if (!near.length) near = realPorts().filter(p => p.id !== now.id && regionOfPort(p) === regionOfPort(now) && p.owner === (s.faction || now.owner))
     .map(p => ({ p, d: dNow(p) })).sort((a, b) => a.d - b.d);
-  let pickFrom = near.length ? near : state.ports.filter(p => p.id !== now.id && superiorApproxLegDays(now, p) <= range).map(p => ({ p, d: dNow(p) })).sort((a, b) => a.d - b.d);
-  if (!pickFrom.length) pickFrom = state.ports.filter(p => p.id !== now.id).map(p => ({ p, d: dNow(p) })).sort((a, b) => a.d - b.d);
+  let pickFrom = near.length ? near : realPorts().filter(p => p.id !== now.id && superiorApproxLegDays(now, p) <= range).map(p => ({ p, d: dNow(p) })).sort((a, b) => a.d - b.d);
+  if (!pickFrom.length) pickFrom = realPorts().filter(p => p.id !== now.id).map(p => ({ p, d: dNow(p) })).sort((a, b) => a.d - b.d);
   buy = pickFrom[0] ? pickFrom[0].p : now;
   const goodId = SPECIALTY[buy.id] || 'silk';
   const base = (GOODS.find(g => g.id === goodId) || { base: 40 }).base;
@@ -10687,6 +10773,7 @@ function finishLandBattle(win){
 /* ---------- 공성전 진입 (항구 화면 ⚔️ 공성전 버튼) ---------- */
 function isPortHostile(p){
   if (!p || !state) return false;
+  if (p.virtual) return false;   // v3.8.6 — 시공의 섬(가상 항구)은 공성전 대상 제외
   if (p.owner === state.player.faction) return false;
   if ((state.safePorts || []).includes(p.id)) return false;
   return true;
@@ -11435,7 +11522,7 @@ function captureRecruit(c, coerce){
         <div><span>항해</span><b>${c.stats.nav}</b></div>
         <div><span>부관 수</span><b>${state.officers.length}명</b></div>
       </div>
-      <div class="bt-res-loot"><b>부하 영입 완료</b> — ${esc(c.name)}이(가) 즉시 부관으로 합류했다. ${lowNote}</div>
+      <div class="bt-res-loot"><b>부하 영입 완료</b> — ${esc(c.name)}${josaPart(c.name, '이/가')} 즉시 부관으로 합류했다. ${lowNote}</div>
     </div>`;
   openSimpleModal('🤝 적장 등용 — ' + c.name, html);
   renderHUD(true); saveGame(true);
@@ -11469,7 +11556,7 @@ function captureRecruitFail(c, coerce, pct){
           <div><span>사기</span><b>−${coerce ? 2 : 1}</b></div>
           <div><span>명성</span><b>${coerce ? '−1' : '변동 없음'}</b></div>
         </div>
-        <div class="bt-res-loot" id="cp-fate-note"><b>${fate === 'self' ? '🪦 자결' : '🏃 탈출'}</b> — ${esc(c.name)}이(가) ${fate === 'self' ? '스스로 목숨을 끊었다 (deadHeroes 등록)' : '포로막을 뚫고 달아났다'}.</div>
+        <div class="bt-res-loot" id="cp-fate-note"><b>${fate === 'self' ? '🪦 자결' : '🏃 탈출'}</b> — ${esc(c.name)}${josaPart(c.name, '이/가')} ${fate === 'self' ? '스스로 목숨을 끊었다 (deadHeroes 등록)' : '포로막을 뚫고 달아났다'}.</div>
       </div>`;
     openSimpleModal((fate === 'self' ? '🪦 포로 자결 — ' : '🏃 포로 탈출 — ') + c.name, html);
     renderHUD(true); saveGame(true);
@@ -11500,7 +11587,7 @@ function captureRansomAct(c){
         <div><span>명성</span><b>+3</b></div>
         <div><span>은화</span><b>${fmt(state.silver)}냥</b></div>
       </div>
-      <div class="bt-res-loot">“다음엔 같은 편으로 보지.” — ${esc(c.name)}은(는) 풀려나 고향으로 향했다.</div>
+      <div class="bt-res-loot">“다음엔 같은 편으로 보지.” — ${esc(c.name)}${josaPart(c.name, '은/는')} 풀려나 고향으로 향했다.</div>
     </div>`);
   renderHUD(true); saveGame(true);
 }
@@ -11517,7 +11604,7 @@ function captureHold(c){
   v35History('captive', `⛓ 적장 ${c.name} 압송 — 포로 감금 (${state.captives.length}명 보유)`);
   sfx('drum');
   openSimpleModal('⛓ 포로 압송 — ' + c.name, `<div class="bt-res cp-res" id="cp-result" data-act="hold">
-      <div class="bt-res-hero">⛓ <b>${esc(c.name)}</b>을(를) 포로막에 가두었다</div>
+      <div class="bt-res-hero">⛓ <b>${esc(c.name)}</b>${josaPart(c.name, '을/를')} 포로막에 가두었다</div>
       <div class="bt-res-grid">
         <div><span>포로</span><b>${esc(c.name)}</b></div>
         <div><span>직책</span><b>${esc(c.role)}</b></div>
@@ -11563,7 +11650,7 @@ function captureDispose(how){
     v35History('exile', `🏃 적장 ${c.name} 추방 — 전리품 +${gain}냥 (안전)`);
     sfx('bell');
     openSimpleModal('🏃 추방 — ' + c.name, `<div class="bt-res cp-res" id="cp-result" data-act="exile">
-        <div class="bt-res-hero">🏃 <b>${esc(c.name)}</b>을(를) 풀어주고 국경 밖으로 보냈다</div>
+        <div class="bt-res-hero">🏃 <b>${esc(c.name)}</b>${josaPart(c.name, '을/를')} 풀어주고 국경 밖으로 보냈다</div>
         <div class="bt-res-grid">
           <div><span>전리품</span><b>+${gain}냥</b></div>
           <div><span>명성</span><b>변동 없음</b></div>
@@ -11710,7 +11797,7 @@ function v35NavalWinCapture(b){
   const pct = (b.stats && b.stats.fireships) ? 9 : 6;
   if (Math.random() * 100 < pct){
     const rec = registerDeadHero({ id: c.kindId || c.img || undefined, name: c.name, faction: c.faction }, (b.stats && b.stats.fireships) ? '화공선 폭발 · 기함 침몰' : '기함 격침');
-    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="bt-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — 적장 <b>${esc(c.name)}</b>이(가) ${(b.stats && b.stats.fireships) ? '화공선 폭발' : '기함 격침'}과 함께 바다로 사라졌다 (deadHeroes 등록)</div>`);
+    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="bt-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — 적장 <b>${esc(c.name)}</b>${josaPart(c.name, '이/가')} ${(b.stats && b.stats.fireships) ? '화공선 폭발' : '기함 격침'}과 함께 바다로 사라졌다 (deadHeroes 등록)</div>`);
     return null;
   }
   return null;
@@ -11726,7 +11813,7 @@ function v35LandWinFate(b){
   const pct = b.siege ? 8 : 6;                               // 공성 함락 8% · 야전 6%
   if (Math.random() * 100 < pct){
     registerDeadHero({ id: com.kindId || com.img || undefined, name: com.name, faction: com.faction }, b.siege ? '공성 함락 · 전사' : '전장에서 전사');
-    return { deathText: `${com.name}이(가) ${b.siege ? '성 함락' : '전장'}에서 전사했다 (🪦 deadHeroes 등록)` };
+    return { deathText: `${josa(com.name, '이/가')} ${b.siege ? '성 함락' : '전장'}에서 전사했다 (🪦 deadHeroes 등록)` };
   }
   const info = makeCaptiveInfo({ name: com.name, faction: com.faction, img: com.img || null, kind: b.kind, role: com.role || '장수', size: b.boss ? 3 : 1, source: b.siege ? 'siege' : 'land', moraleLow: !!(b.stats && b.stats.routed > 0) });
   state.pendingCapture = info;
@@ -11748,7 +11835,7 @@ function v35DuelWinCapture(name, kind, img, commander, factionArg){
   const body = document.getElementById('mg-body');
   if (Math.random() * 100 < 8){                              // 일기토 치명상 8%
     registerDeadHero({ id: ckindId || (img || undefined), name: nm, faction }, '일기토 치명상');
-    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="duel-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — <b>${esc(nm)}</b>은(는) 일기토의 치명상을 입고 숨졌다 (deadHeroes 등록)</div>`);
+    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="duel-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — <b>${esc(nm)}</b>${josaPart(nm, '은/는')} 일기토의 치명상을 입고 숨졌다 (deadHeroes 등록)</div>`);
     return null;
   }
   const info = makeCaptiveInfo({ name: nm, faction, img: cimg, kind, role: '장수', source: 'duel' });
@@ -11858,7 +11945,7 @@ function openDeathModal(){
       </div>
       <div class="death-heir-box"><div class="death-heir-title">⚔️ 후계자 선택 — 누가 함대와 가문을 이어받을까 (${cands.length}명)</div>
         <div class="death-heir-cards" id="death-heir-cards">${cardsHtml}</div></div>
-      <div class="bt-res-loot death-loot"><b>일대기</b> — ${esc(p.name)}의 항해가 여기서 끝났다.${heir ? ` <b>${esc(heir.relation || '후계자')} ${esc(heir.name)}</b>${heir.officer ? `(충성 ${Math.round(heir.loyalty || 0)} · ${esc(heir.role)})` : '(가문 후계자)'}이(가) 함대를 이어받을 수 있다.` : ' 가문의 후계자가 함대를 이어받을 수 있다.'}</div>
+      <div class="bt-res-loot death-loot"><b>일대기</b> — ${esc(p.name)}의 항해가 여기서 끝났다.${heir ? ` <b>${esc(heir.relation || '후계자')} ${esc(heir.name)}</b>${heir.officer ? `(충성 ${Math.round(heir.loyalty || 0)} · ${esc(heir.role)})` : '(가문 후계자)'}${josaPart(heir.name, '이/가')} 함대를 이어받을 수 있다.` : ' 가문의 후계자가 함대를 이어받을 수 있다.'}</div>
       <div class="cp-acts two death-acts">
         <button class="primary cp-btn" id="dt-heir" data-heir-name="${esc(heir ? heir.name : '')}" onclick="deathHeir()"><b>⚔️ 후계자로 계속 항해 — ${heir ? esc(heir.name) + ' 계승' : '가문 후계자 계승'}</b><div class="ps-sub">${heirBtnSub}</div></button>
         <button class="paper-btn cp-btn" id="dt-new" onclick="deathNewVoyage()"><b>🌅 새 항해 시작</b><div class="ps-sub">처음부터 새 선장으로</div></button>
@@ -11871,7 +11958,7 @@ function openDeathModal(){
   // v3.8.5 — 역사 연대기/로그에 전사 요약 1회 기록
   if (!pd.logged && typeof v35History === 'function'){
     pd.logged = true;
-    v35History('death', `🪦 ${p.name} 전사 — ${pd.cause} (${narr.kindLabel || '전사'} · ${narr.place || ''} · ${begin}~${state.year} · ${rankName} · 항구 ${(state.visitedPorts || []).length}/${(typeof PORTS_DATA !== 'undefined') ? PORTS_DATA.length : 78} · 발견 ${state.discovered.length}/${DISCOVERIES.length}) — ${narr.epitaph}`);
+    v35History('death', `🪦 ${p.name} 전사 — ${pd.cause} (${narr.kindLabel || '전사'} · ${narr.place || ''} · ${begin}~${state.year} · ${rankName} · 항구 ${collabRealVisitedCount()}/${realPortTotal()} · 발견 ${state.discovered.length}/${DISCOVERIES.length}) — ${narr.epitaph}`);
     try { saveGame(true); } catch (e) {}
   }
   sfx('lose');
@@ -11907,7 +11994,7 @@ function deathHeir(){
   state.ancestors.push({
     gen: genOld, name: old.name, faction, cause: pd.cause, date: pd.date || `${state.year}.${state.month}.${state.day}`,
     beginYear: state.beginYear || state.year, endYear: state.year, rank: rankName,
-    visited: (state.visitedPorts || []).length, discovered: (state.discovered || []).length,
+    visited: collabRealVisitedCount(), discovered: (state.discovered || []).length,
     wins: (state.stats && state.stats.wins) || 0, landWins: (state.stats && state.stats.landWins) || 0,
     epitaph, heir: heirName, relation
   });
@@ -11937,7 +12024,7 @@ function deathHeir(){
   state.stats.inherits = (state.stats.inherits || 0) + 1;
   if (typeof endingEnsureDefaults === 'function') endingEnsureDefaults();
   document.getElementById('modal-death').classList.remove('show');
-  v35History('inherit', `👑 ${old.name} 전사 — ${relation} ${heirName}이(가) 계승 (제${newPlayer.generation}대 · 은화 70% · 함대 ${(state.ships || []).length}척 · 발견 ${state.discovered.length})`);
+  v35History('inherit', `👑 ${old.name} 전사 — ${relation} ${josa(heirName, '이/가')} 계승 (제${newPlayer.generation}대 · 은화 70% · 함대 ${(state.ships || []).length}척 · 발견 ${state.discovered.length})`);
   sfx('win');
   const html = `<div class="bt-res cp-res" id="heir-result" data-heir="${esc(heirName)}" data-gen="${newPlayer.generation}" data-relation="${esc(relation)}">
       <div class="bt-res-hero">👑 <b>${esc(heirName)}</b> — 함대를 이어받다 (제${newPlayer.generation}대)</div>
@@ -15519,7 +15606,7 @@ function endingPlaceName(){
   if (p.curPort && typeof getPort === 'function'){ const cp = getPort(p.curPort); if (cp && cp.name) return cp.name; }
   if (typeof PORTS_DATA !== 'undefined' && Array.isArray(PORTS_DATA) && Number.isFinite(p.x) && Number.isFinite(p.y)){
     let best = null, bd = 1e9;
-    PORTS_DATA.forEach(x => { if (!Number.isFinite(x.dockX) || !Number.isFinite(x.dockY)) return; const d = Math.hypot(x.dockX - p.x, x.dockY - p.y); if (d < bd){ bd = d; best = x; } });
+    PORTS_DATA.forEach(x => { if (x.virtual) return; if (!Number.isFinite(x.dockX) || !Number.isFinite(x.dockY)) return; const d = Math.hypot(x.dockX - p.x, x.dockY - p.y); if (d < bd){ bd = d; best = x; } });   // v3.8.6 — 시공의 섬은 지명 판정 제외
     if (best) return bd < 120 ? (best.name + ' 앞바다') : '외해';
   }
   return '남해';
@@ -15603,10 +15690,10 @@ function endingStatsData(){
   Object.keys(wantedObj).forEach(f => { if (f === '무소속') return; const w = wantedObj[f] || {}; const lv = w.level || 0; if (lv >= 1) wantedCount++; if (lv >= 2) wantedLv2++; });
   const homeRel = rels[home] != null ? Number(rels[home]) : 70;
   const loyalHome = !!(home && home !== '무소속' && !st.rebelNation && homeRel >= 0 && wantedLv2 === 0);
-  const visited = (st.visitedPorts || []).length;
+  const visited = (typeof collabRealVisitedCountFor === 'function') ? collabRealVisitedCountFor(st) : (st.visitedPorts || []).length;   // v3.8.6 — 시공의 섬 제외(/78)
   const discovered = (st.discovered || []).length;
   const wins = s.wins || 0, landWins = s.landWins || 0, sieges = s.sieges || 0, duels = s.duels || 0;
-  const portsTotal = (typeof PORTS_DATA !== 'undefined' && PORTS_DATA.length) ? PORTS_DATA.length : 78;
+  const portsTotal = (typeof realPortTotal === 'function') ? realPortTotal() : 78;
   const discTotal = (typeof DISCOVERIES !== 'undefined') ? DISCOVERIES.length : 60;
   const ancestors = (st.ancestors || []).map(a => ({ gen: a.gen, name: a.name, cause: a.cause, date: a.date, epitaph: a.epitaph }));
   return {
@@ -15940,8 +16027,8 @@ function deathNarrativeFor(pd, opts){
   }
   const officers = (st.officers || []).filter(n => (typeof isDeadHero === 'function') ? !isDeadHero(n) : true);
   const compTxt = officers.length ? officers.slice(0, 3).join(' · ') : '';
-  const visited = (st.visitedPorts || []).length;
-  const portsTotal = (typeof PORTS_DATA !== 'undefined' && PORTS_DATA.length) ? PORTS_DATA.length : 78;
+  const visited = (typeof collabRealVisitedCountFor === 'function') ? collabRealVisitedCountFor(st) : (st.visitedPorts || []).length;   // v3.8.6 — 시공의 섬 제외(/78)
+  const portsTotal = (typeof realPortTotal === 'function') ? realPortTotal() : 78;
   const discovered = (st.discovered || []).length;
   const discTotal = (typeof DISCOVERIES !== 'undefined') ? DISCOVERIES.length : 60;
   const wins = s.wins || 0, landWins = s.landWins || 0, sieges = s.sieges || 0, duels = s.duels || 0;
@@ -15960,27 +16047,27 @@ function deathNarrativeFor(pd, opts){
   /* 1단락 — 죽음의 현장 (원인별 분기) */
   let p1;
   if (kind === 'naval')
-    p1 = `${st.year}년 ${st.month}월, ${place}의 파도가 거세게 일었다. ${cause} — 기함의 돛이 찢어지고 함포의 연기가 바다를 덮었다. ${p.name}은(는) 마지막 포격 명령을 내린 채 갑판 위에서 무너졌고, 선원들의 외침이 파도에 묻혔다.`;
+    p1 = `${st.year}년 ${st.month}월, ${place}의 파도가 거세게 일었다. ${cause} — 기함의 돛이 찢어지고 함포의 연기가 바다를 덮었다. ${josa(p.name, '은/는')} 마지막 포격 명령을 내린 채 갑판 위에서 무너졌고, 선원들의 외침이 파도에 묻혔다.`;
   else if (kind === 'land')
-    p1 = `${st.year}년 ${st.month}월, ${place}의 전장에서 함성이 멎었다. ${cause} — 성벽과 방패가 부서지고 창검의 숲이 그를 삼켰다. ${p.name}은(는) 마지막까지 부대의 퇴로를 지켜보다 그 자리에 쓰러졌다.`;
+    p1 = `${st.year}년 ${st.month}월, ${place}의 전장에서 함성이 멎었다. ${cause} — 성벽과 방패가 부서지고 창검의 숲이 그를 삼켰다. ${josa(p.name, '은/는')} 마지막까지 부대의 퇴로를 지켜보다 그 자리에 쓰러졌다.`;
   else if (kind === 'duel')
     p1 = `${st.year}년 ${st.month}월, ${place}에서 적장과 마주 선 ${p.name}. ${cause} — 일기토의 칼날이 스치고 짧은 숨이 바다 바람에 흩어졌다. 그의 손에 쥔 칼이 갑판에 떨어지는 소리가 유난히 크게 울렸다.`;
   else if (kind === 'prison')
-    p1 = `${st.year}년 ${st.month}월, ${place}의 어두운 감방에서 ${p.name}은(는) 마지막 탈출을 시도했다. ${cause} — 쇠사슬이 끌리는 소리와 함께 등불이 꺼졌고, 그는 자유의 바다를 보지 못한 채 눈을 감았다.`;
+    p1 = `${st.year}년 ${st.month}월, ${place}의 어두운 감방에서 ${josa(p.name, '은/는')} 마지막 탈출을 시도했다. ${cause} — 쇠사슬이 끌리는 소리와 함께 등불이 꺼졌고, 그는 자유의 바다를 보지 못한 채 눈을 감았다.`;
   else
     p1 = `${st.year}년 ${st.month}월, ${place}에서 ${p.name}의 숨이 잦아들었다. ${cause} — 오랜 항해가 몸을 무겁게 눌렀고, 어느 날의 파도처럼 그는 조용히 눈을 감았다. 곁을 지키던 이들의 부름에도 대답이 없었다.`;
 
   /* 2단락 — 항해의 행적 */
-  const p2 = `${begin}년 ${p.faction || '무소속'}의 항구에서 출항한 지 ${years}년. ${supTxt ? supTxt + '에서' : '스스로'} 바다를 익힌 그는 ${rankName}까지 올랐고, ${rebelTxt}을(를) 걸으며 ${portsTotal}개 항구 중 ${visited}곳을 밟고 ${discTotal}개의 발견물 중 ${discovered}개를 세상에 알렸다. 해전 ${wins}승 · 육전 ${landWins}승${sieges ? ' · 공성 ' + sieges + '승' : ''}${duels ? ' · 일기토 ' + duels + '승' : ''} — 그가 지난 바다마다 적의 돛이 쓰러져 있었다.`.replace(/  +/g, ' ');
+  const p2 = `${begin}년 ${p.faction || '무소속'}의 항구에서 출항한 지 ${years}년. ${supTxt ? supTxt + '에서' : '스스로'} 바다를 익힌 그는 ${rankName}까지 올랐고, ${josa(rebelTxt, '을/를')} 걸으며 ${portsTotal}개 항구 중 ${visited}곳을 밟고 ${discTotal}개의 발견물 중 ${discovered}개를 세상에 알렸다. 해전 ${wins}승 · 육전 ${landWins}승${sieges ? ' · 공성 ' + sieges + '승' : ''}${duels ? ' · 일기토 ' + duels + '승' : ''} — 그가 지난 바다마다 적의 돛이 쓰러져 있었다.`.replace(/  +/g, ' ');
 
   /* 3단락 — 동료와 시대 */
   let p3 = '';
-  if (compTxt) p3 += `갑판을 함께 지키던 ${compTxt}이(가) 마지막까지 그의 곁을 떠나지 않았다. `;
+  if (compTxt) p3 += `갑판을 함께 지키던 ${josa(compTxt, '이/가')} 마지막까지 그의 곁을 떠나지 않았다. `;
   if (supTxt) p3 += `${supTxt}의 이름은 그가 세운 공적과 함께 오래 남을 것이다. `;
   p3 += `역사는 ${altCount}번의 다른 길과 ${supCount}번의 멎은 사건을 기록했다. ${eraTxt} — ${st.year}년의 바다는 그의 부재를 가장 먼저 알게 될 것이다.`;
 
   /* 4단락 — 유지와 후계 */
-  const heirLine = heir ? `${heir.relation || heir.role || '후계자'} ${heir.name}이(가) 남겨진 함대와 유지를 이어받는다.` : '남겨진 함대는 가문의 후계자가 이어받는다.';
+  const heirLine = heir ? `${heir.relation || heir.role || '후계자'} ${josa(heir.name, '이/가')} 남겨진 함대와 유지를 이어받는다.` : '남겨진 함대는 가문의 후계자가 이어받는다.';
   const p4 = `그의 깃발은 내려갔지만 함대는 멈추지 않는다. ${heirLine} ${genNow}대의 항해가 여기서 끝나고, 새로운 선장의 ${genNow + 1}대 항해가 시작된다.`;
 
   const paragraphs = [p1, p2, p3, p4];
@@ -16109,6 +16196,377 @@ function endingInstallHooks(){
   }
 }
 try { endingInstallHooks(); } catch (e) { console.warn('ending hooks', e); }
+
+
+/* ============================================================================
+   part 18 (v3.8.6): 가상의 숨은 섬 「시공의 섬 (時空之島)」 + 다른 7개 게임 미래 캐릭터 콜라보 이스터에그
+   - 78개 실존 항구와 겹치지 않는 태평양 서부 외해(동경 152.0° · 북위 24.0° → world 3320,660) — 가상 항구(port.virtual = true)
+   - /78 통계 · 해역 제패 · 엔딩 분기 · 상관 임무 풀 · 여객선 · 부관 도주지 · 공성전 등에서는 realPorts() 로 제외
+   - 웹 빌드에서만 각 인물 카드에 🎮 다른 세계 보기 링크(새 탭) — 원스토어 빌드(__ONESTORE_BUILD__)에선 외부 링크 0건
+     (build_web.py 가 COLLAB_URLS_START ~ COLLAB_URLS_END 마커 블록을 원스토어 빌드에서 빈 객체로 치환)
+   - 세이브당 1회(state.collabClaimed[id]) · 후계자 계승 시에도 유지(state 객체 유지) · 재방문 시 재회 대사 + 차 한 잔(사기 +2 · 하루 1회)
+============================================================================ */
+const COLLAB_ISLAND_ID = 'sikong';
+const COLLAB_ISLAND = {
+  id: COLLAB_ISLAND_ID, name: '시공의 섬', x: 3320, y: 660, dockX: 3320, dockY: 660, dockName: '안개 부두',
+  owner: '시공', culture: 'ryukyu', type: '환상항',
+  desc: '동쪽 먼 바다 안개 속에만 떠오르는 섬 — 미래의 배들이 모인다',
+  stability: 100, tax: 0, virtual: true, collab: true
+};
+
+/* 다른 7개 게임 라이브 URL — build_web.py 가 원스토어 빌드에서 이 블록을 const COLLAB_WORLD_URLS = {}; 로 치환한다 */
+const COLLAB_WORLD_URLS = {};   /* 원스토어 빌드 — 외부 링크 URL 제거 */
+
+const COLLAB_RUMOR_LINE = '동쪽 먼 바다에 미래의 배들이 모이는 안개 섬이 있다는 소문이…';
+
+const COLLAB_CHARS = [
+  { id: 'pro', emoji: '🕵️', title: '시민 감찰관', game: '프로신고러 키우기', color: '#2e7d5b',
+    quote: '“어라, 여기엔 불법 조업도 탈세도 안 보이네?”',
+    reunion: '“또 보네, 선장. 이 섬은 워낙 깨끗해서 신고할 것도 없어.”',
+    gain: '수배 Lv 1단계 감소 · 수배가 없으면 공적 +20' },
+  { id: 'hazmat', emoji: '🦺', title: '현장 안전지킴이', game: '위험물 전문가 키우기', color: '#b8561d',
+    quote: '“화약고 환기랑 소화설비부터 점검하시죠!”',
+    reunion: '“선장, 화약고 환기는 아직 잘 되고 있죠? 다시 한번 점검해 드릴게요.”',
+    gain: '화약 +60 보충 · 다음 해전 피격 경감 (-20%)' },
+  { id: 'chem', emoji: '🧪', title: '화학 엔지니어', game: '화학 전공 인생 시뮬레이션', color: '#1e6f8a',
+    quote: '“연금술 말고 합성입니다. 선체에 방오 코팅 올려 드릴게요.”',
+    reunion: '“방오 코팅 상태가 아직 좋네요. 필요하면 또 얼마든지요.”',
+    gain: '함대 내구도 전 회복 · 항속 +5% (180일)' },
+  { id: 'humanai', emoji: '🤖', title: 'AI 심사관', game: '인간인가 AI인가', color: '#5c4a72',
+    quote: '“당신은 선장입니까, 아니면 잘 짜인 항해 알고리즘입니까?”',
+    reunion: '“오늘의 판정은… 인간. 그 낯선 웃음까지 인간답군요.”',
+    gain: '지략 +6 · 미발견 발견물 단서 1건' },
+  { id: 'cafe', emoji: '☕', title: '로스터리 사장', game: '카페 사장 키우기', color: '#7a4a22',
+    quote: '“밤샘 당직엔 에스프레소죠. 선원들 사기부터 끌어올립시다!”',
+    reunion: '“오늘도 원두는 신선하게 볶아 뒀습니다. 한 잔하고 가시죠.”',
+    gain: '식수 +150 보충 · 사기 최대치(100) 회복' },
+  { id: 'family', emoji: '📜', title: '가문 기록관', game: '충신이냐 역적이냐: 2000년 가문 키우기', color: '#8a5a12',
+    quote: '“2000년 뒤에도 그 이름이 남을지 지켜보겠습니다.”',
+    reunion: '“가문의 기록에 당신의 이름을 다시 적어 두었습니다, 선장.”',
+    gain: '명성 +15 · 통솔 +5' },
+  { id: 'worldwar', emoji: '⚓', title: '철갑함 참모', game: '세계대전 : 슈퍼파워 1870', color: '#3a4a6a',
+    quote: '“300년 뒤엔 철갑함이 증기를 뿜으며 대양을 가릅니다.”',
+    reunion: '“함대 전력은 여전히 눈부시군요. 오늘의 한 수, 들어 보시겠습니까?”',
+    gain: '해전 +6 · 교역·전투 팁 1줄' }
+];
+
+const COLLAB_WW_TIPS = [
+  '교역 팁 — 같은 화물도 근원지에서 멀수록 비싸게 팔린다.',
+  '해전 팁 — 적 함선의 현측을 향해 좌우현 포격을 집중하라.',
+  '항해 팁 — 순풍을 등지면 하루 항해 거리가 크게 늘어난다.'
+];
+
+/* ===== 접근자 · /78 회귀 방지 ===== */
+function realPorts(){
+  const list = (typeof state !== 'undefined' && state && Array.isArray(state.ports)) ? state.ports
+    : ((typeof PORTS_DATA !== 'undefined') ? PORTS_DATA : []);
+  return list.filter(p => p && !p.virtual);
+}
+function realPortTotal(){
+  const list = (typeof PORTS_DATA !== 'undefined') ? PORTS_DATA : [];
+  return list.filter(p => p && !p.virtual).length || 78;
+}
+/* 시공의 섬은 실존 78항구 데이터(PORTS_DATA)와 state.ports(78곳)에 넣지 않는 별도 가상 항구 객체다.
+   — /78 통계·state.ports.length·해역 제패·상관 임무 풀·여객선·부관 도주지 등 기존 78항구 전제를 그대로 보존한다. */
+function collabIslandPort(){ return COLLAB_ISLAND; }
+/* 지도(평면·지구본) 표시용 — 실존 항구 목록 + 시공의 섬 */
+function portsForMap(){
+  const base = (typeof state !== 'undefined' && state && Array.isArray(state.ports)) ? state.ports : [];
+  return base.some(p => p && p.id === COLLAB_ISLAND_ID) ? base : base.concat([COLLAB_ISLAND]);
+}
+function collabRealVisitedCountFor(st){
+  st = st || (typeof state !== 'undefined' ? state : null); if (!st) return 0;
+  return (st.visitedPorts || []).filter(id => id !== COLLAB_ISLAND_ID).length;   // v3.8.6 — 시공의 섬은 /78 방문 수에서 제외
+}
+function collabRealVisitedCount(){ return collabRealVisitedCountFor(typeof state !== 'undefined' ? state : null); }
+function collabIsVisited(){
+  return !!(typeof state !== 'undefined' && state && (state.visitedPorts || []).includes(COLLAB_ISLAND_ID));
+}
+function collabVisitedLabel(){
+  return collabIsVisited() ? ' · 🏝 시공의 섬 방문' : '';
+}
+
+/* ===== 기본값 · 세이브 호환 ===== */
+function collabEnsureDefaults(st){
+  st = st || (typeof state !== 'undefined' ? state : null); if (!st) return;
+  if (!st.collabClaimed || typeof st.collabClaimed !== 'object') st.collabClaimed = {};
+  if (!st.collabBuffs || typeof st.collabBuffs !== 'object') st.collabBuffs = {};
+  if (st.collabBuffs.hazmat == null) st.collabBuffs.hazmat = false;
+  if (st.collabBuffs.coatingUntilDay == null) st.collabBuffs.coatingUntilDay = 0;
+  if (st.collabTeaDay == null) st.collabTeaDay = -1;
+  if (st.collabVisited == null) st.collabVisited = false;
+  if (st.collabLastTip == null) st.collabLastTip = '';
+}
+/* 구 세이브(콜라보 필드 없음) 호환 — 콜라보 필드 기본값만 보충한다(시공의 섬은 state.ports 밖의 고정 가상 항구 객체) */
+function collabAfterLoad(st){
+  st = st || (typeof state !== 'undefined' ? state : null); if (!st) return;
+  collabEnsureDefaults(st);
+}
+
+/* ===== 버프 ===== */
+function collabSpeedMult(){
+  if (typeof state === 'undefined' || !state || !state.collabBuffs) return 1;
+  return ((state.dayCount || 0) < (state.collabBuffs.coatingUntilDay || 0)) ? 1.05 : 1;
+}
+function collabHazmatMult(){
+  return (typeof state !== 'undefined' && state && state.collabBuffs && state.collabBuffs.hazmat) ? 0.8 : 1;
+}
+function collabConsumeHazmat(){
+  if (typeof state !== 'undefined' && state && state.collabBuffs && state.collabBuffs.hazmat){
+    state.collabBuffs.hazmat = false;
+    if (typeof addLog === 'function') addLog('🦺 현장 안전지킴이의 점검 효과가 해전과 함께 끝났다');
+    return true;
+  }
+  return false;
+}
+function collabBuffsLine(){
+  if (typeof state === 'undefined' || !state || !state.collabBuffs) return '';
+  const out = [];
+  if (state.collabBuffs.hazmat) out.push('🦺 다음 해전 피격 -20%');
+  if (collabSpeedMult() > 1) out.push('🎨 방오 코팅 항속 +5% (D-' + Math.max(0, (state.collabBuffs.coatingUntilDay || 0) - (state.dayCount || 0)) + '일)');
+  return out.join(' · ');
+}
+
+/* ===== 혜택 지급 (세이브당 1회) ===== */
+function collabGrantDiscoveryHint(){
+  if (typeof state === 'undefined' || !state || typeof DISCOVERIES === 'undefined') return null;
+  const have = new Set(state.discovered || []);
+  const hinted = new Set((state.hints || []).map(h => h && h.id));
+  const pool = DISCOVERIES.filter(d => !have.has(d.id) && !hinted.has(d.id));
+  if (!pool.length) return null;
+  const p = state.player || { x: 0, y: 0 };
+  const d = pool.slice().sort((a, b) => wDist(a.x, a.y, p.x, p.y) - wDist(b.x, b.y, p.x, p.y))[0];
+  state.hints = state.hints || [];
+  state.hints.push({ id: d.id, x: d.x, y: d.y, name: d.name });
+  return d;
+}
+function collabApplyBenefit(id){
+  if (typeof state === 'undefined' || !state) return '';
+  const pl = state.player || (state.player = {});
+  if (id === 'pro'){
+    const wf = Object.keys(state.wanted || {})
+      .filter(f => f !== '무소속' && state.wanted[f] && (state.wanted[f].level || 0) >= 1)
+      .sort((a, b) => (state.wanted[b].level || 0) - (state.wanted[a].level || 0));
+    if (wf.length){
+      const f = wf[0], w = state.wanted[f], before = w.level || 1;
+      w.level = before - 1;
+      if (w.level <= 0){ w.level = 0; w.bounty = 0; w.reason = ''; w.strikes = 0; }
+      else { w.bounty = Math.max(0, Math.round((w.bounty || 0) * 0.5)); w.strikes = Math.max(0, (w.strikes || 0) - 1); }
+      return `🚨 ${f} 수배 Lv.${before} → ${w.level ? 'Lv.' + w.level : '해제'}`;
+    }
+    if (state.superior && typeof superiorAddMerit === 'function'){ try { superiorAddMerit(20); } catch (e) {} return '공적 +20'; }
+    state.reputation = (state.reputation || 0) + 20;
+    return '공적 +20 (독립 선장 — 명성 +20)';
+  }
+  if (id === 'hazmat'){
+    state.powder = Math.round((state.powder || 0) + 60);
+    state.collabBuffs.hazmat = true;
+    return '화약 +60 · 다음 해전 피격 경감 (-20%)';
+  }
+  if (id === 'chem'){
+    state.shipHp = state.shipMaxHp;
+    state.collabBuffs.coatingUntilDay = (state.dayCount || 0) + 180;
+    return '함대 내구도 전 회복 · 항속 +5% (180일)';
+  }
+  if (id === 'humanai'){
+    pl.wit = clamp((pl.wit == null ? 50 : pl.wit) + 6, 0, 100);
+    const d = collabGrantDiscoveryHint();
+    return '지략 +6' + (d ? ` · 미발견 발견물 단서 — ${d.name}` : ' · (남은 발견물 단서 없음)');
+  }
+  if (id === 'cafe'){
+    state.water = Math.round((state.water || 0) + 150);
+    state.morale = 100;
+    return '식수 +150 · 사기 최대치(100) 회복';
+  }
+  if (id === 'family'){
+    state.reputation = (state.reputation || 0) + 15;
+    pl.lead = clamp((pl.lead == null ? 50 : pl.lead) + 5, 0, 100);
+    return '명성 +15 · 통솔 +5';
+  }
+  if (id === 'worldwar'){
+    pl.naval = clamp((pl.naval == null ? 50 : pl.naval) + 6, 0, 100);
+    const tip = COLLAB_WW_TIPS[Math.floor(Math.random() * COLLAB_WW_TIPS.length)];
+    state.collabLastTip = tip;
+    return '해전 +6 · ' + tip;
+  }
+  return '';
+}
+function collabClaim(id){
+  if (typeof state === 'undefined' || !state) return null;
+  collabEnsureDefaults();
+  const c = COLLAB_CHARS.find(x => x.id === id); if (!c) return null;
+  if (state.collabClaimed[id]){
+    if (typeof toast === 'function') toast('이미 받은 혜택입니다 — ' + c.title + '의 재회 인사만 나눕니다');
+    return null;
+  }
+  const res = collabApplyBenefit(id);
+  state.collabClaimed[id] = true;
+  if (typeof addLog === 'function') addLog('🏝 시공의 섬 — ' + c.title + ' 《' + c.game + '》 혜택: ' + res);
+  if (typeof sfx === 'function') sfx('win');
+  if (typeof toast === 'function') toast('🎁 ' + res, 3200);
+  collabRenderModal();
+  if (typeof renderHUD === 'function') renderHUD(true);
+  if (typeof autoSave === 'function') autoSave();
+  return res;
+}
+
+/* ===== 재방문 — 차 한 잔 (사기 +2 · 하루 1회) ===== */
+function collabTea(){
+  if (typeof state === 'undefined' || !state) return null;
+  collabEnsureDefaults();
+  const anyClaimed = COLLAB_CHARS.some(c => state.collabClaimed[c.id]);
+  if (!anyClaimed){ if (typeof toast === 'function') toast('먼저 일곱 이방인의 혜택을 받아 보세요'); return null; }
+  if (state.collabTeaDay === state.dayCount){ if (typeof toast === 'function') toast('🍵 오늘의 차는 이미 마셨습니다 — 다음 날 다시'); return null; }
+  state.collabTeaDay = state.dayCount;
+  state.morale = clamp((state.morale || 0) + 2, 0, 100);
+  if (typeof sfx === 'function') sfx('bell');
+  if (typeof toast === 'function') toast('🍵 재회의 차 한 잔 — 사기 +2', 2200);
+  if (typeof addLog === 'function') addLog('🍵 시공의 섬 — 재회의 차 한 잔 (사기 +2)');
+  collabRenderModal();
+  if (typeof renderHUD === 'function') renderHUD(true);
+  if (typeof autoSave === 'function') autoSave();
+  return 2;
+}
+
+/* ===== 모달 ===== */
+function collabLinksEnabled(){
+  if (typeof window !== 'undefined' && window.__ONESTORE_BUILD__ === true) return false;
+  try { if (typeof location !== 'undefined' && location.pathname.indexOf('/onestore/') >= 0) return false; } catch (e) {}
+  return true;
+}
+function collabLinkHtml(c){
+  if (!collabLinksEnabled()) return '';
+  const urls = (typeof COLLAB_WORLD_URLS !== 'undefined' && COLLAB_WORLD_URLS) ? COLLAB_WORLD_URLS : {};
+  const url = urls[c.id]; if (!url) return '';
+  return `<a class="collab-link" id="collab-link-${c.id}" data-char="${c.id}" href="${url}" target="_blank" rel="noopener">🎮 다른 세계 보기</a>`;
+}
+function collabModalHtml(){
+  const claimed = (state && state.collabClaimed) || {};
+  const n = COLLAB_CHARS.filter(c => claimed[c.id]).length;
+  const cards = COLLAB_CHARS.map(c => {
+    const done = !!claimed[c.id];
+    const link = collabLinkHtml(c);
+    return `<div class="collab-card${done ? ' claimed' : ''}" data-char="${c.id}" style="--cc:${c.color}">
+      <div class="collab-head"><span class="collab-ava" aria-hidden="true">${c.emoji}</span>
+        <div class="collab-who"><div class="collab-role">${esc(c.title)}${done ? ` <span class="collab-badge" id="collab-badge-${c.id}">✅ 받음</span>` : ''}</div>
+          <div class="collab-game">《${esc(c.game)}》</div></div></div>
+      <div class="collab-line">${esc(c.quote)}</div>
+      ${done ? `<div class="collab-reunion" id="collab-reunion-${c.id}">${esc(c.reunion)}</div>` : ''}
+      <div class="collab-gain">🎁 ${esc(c.gain)}</div>
+      <div class="collab-actions">${done
+        ? `<span class="collab-done" id="collab-done-${c.id}">✅ 혜택 받음</span>`
+        : `<button class="primary small collab-claim" id="collab-claim-${c.id}" onclick="collabClaim('${c.id}')">🎁 혜택 받기</button>`}${link}</div>
+    </div>`;
+  }).join('');
+  const teaDone = !!(state && state.collabTeaDay === state.dayCount);
+  const buffs = collabBuffsLine();
+  return `<div class="collab-wrap" id="collab-wrap" data-claimed="${n}">
+    <p class="ev-text collab-intro">동쪽 먼 바다, 실존 78개 항구 어디에도 없는 안개 섬. 다른 시대의 배를 타고 온 일곱 이방인이 이곳에서 선장을 기다린다. <b>인물마다 혜택은 이 항해에서 딱 한 번</b>(후계자 계승 후에도 유지).</p>
+    <p class="tiny collab-progress" id="collab-progress">만난 이 <b>${n}/7</b> · 재방문 시 반가운 재회 인사 + 🍵 차 한 잔(사기 +2 · 하루 1회)</p>
+    <div class="collab-grid" id="collab-grid">${cards}</div>
+    <div class="collab-foot">
+      <span class="tiny" id="collab-buffs">${buffs ? '진행 중 버프: ' + esc(buffs) : '진행 중인 콜라보 버프 없음'}</span>
+      <button class="paper-btn small" id="collab-tea" onclick="collabTea()" ${(!n || teaDone) ? 'disabled' : ''}>${teaDone ? '🍵 오늘의 차 완료' : '🍵 재회의 차 한 잔 (사기 +2)'}</button>
+    </div>
+  </div>`;
+}
+function collabRenderModal(){
+  const b = document.getElementById('collab-body'); if (!b) return;
+  b.innerHTML = collabModalHtml();
+}
+function openCollabModal(){
+  if (typeof state === 'undefined' || !state) return;
+  collabEnsureDefaults();
+  collabRenderModal();
+  const m = document.getElementById('modal-collab'); if (m) m.classList.add('show');
+  if (typeof sfx === 'function') sfx('bell');
+}
+function closeCollabModal(){
+  const m = document.getElementById('modal-collab'); if (m) m.classList.remove('show');
+}
+
+/* ===== 시공의 섬 입항 ===== */
+function collabOnEnterIsland(p){
+  if (!p || !p.virtual || typeof state === 'undefined' || !state) return;
+  collabEnsureDefaults();
+  const first = !state.collabVisited;
+  state.collabVisited = true;
+  if (typeof addLog === 'function') addLog((first ? '🏝 시공의 섬 첫 상륙 — ' : '🏝 시공의 섬 재방문 — ') + '안개 너머 일곱 이방인이 모여든다');
+  setTimeout(() => {
+    if (typeof state === 'undefined' || !state || state.captivity) return;
+    openCollabModal();
+  }, 360);
+}
+function renderCollabPortBody(el, p){
+  if (!el) return;
+  const claimed = (state && state.collabClaimed) || {};
+  const n = COLLAB_CHARS.filter(c => claimed[c.id]).length;
+  const buffs = collabBuffsLine();
+  el.innerHTML = `<div class="card collab-port-card">
+    <h3>🏝 시공의 섬 <span>환상항 · 시간을 건너온 7인</span></h3>
+    <p class="ev-text">동쪽 먼 바다 안개 속에만 떠오르는 섬. 실존 항구 78곳 어디에도 없는 이곳에는 다른 시대의 배를 타고 온 일곱 낯선 이들이 기다리고 있다.</p>
+    <p class="tiny">만난 이 <b id="collab-port-count">${n}/7</b> · 혜택은 이 항해에서 인물당 1회 · 재방문 시 차 한 잔(사기 +2 · 하루 1회)</p>
+    ${buffs ? `<p class="tiny" id="collab-port-buffs">진행 중 버프: ${esc(buffs)}</p>` : ''}
+    <div class="wrap"><button class="primary" id="collab-open-btn" onclick="openCollabModal()">🎭 시공의 7인 만나기</button>
+      <button class="paper-btn" onclick="collabTea()" ${n ? '' : 'disabled'}>🍵 재회의 차 한 잔 (사기 +2)</button></div>
+    <p class="tiny" style="margin-top:6px;">※ 시공의 섬은 가상의 항구로 <b>/78 항구 통계·해역 제패·엔딩 분기</b>에는 포함되지 않는다.</p>
+  </div>`;
+}
+function collabPaintBanner(){
+  const cv = document.getElementById('port-canvas'); if (!cv) return;
+  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const sky = ctx.createLinearGradient(0, 0, 0, H * 0.7);
+  sky.addColorStop(0, '#071c2c'); sky.addColorStop(0.55, '#0f4d5e'); sky.addColorStop(1, '#e6c77e');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#083444'; ctx.fillRect(0, H * 0.68, W, H * 0.32);
+  ctx.fillStyle = 'rgba(255,240,190,0.8)';
+  for (let i = 0; i < 46; i++){ const sx = (i * 197.3) % W, sy = (i * 71.7) % (H * 0.5); ctx.fillRect(sx, sy, 2, 2); }
+  const halo = ctx.createRadialGradient(W * 0.5, H * 0.48, 4, W * 0.5, H * 0.48, H * 0.42);
+  halo.addColorStop(0, 'rgba(120,245,225,0.85)'); halo.addColorStop(0.5, 'rgba(60,190,180,0.35)'); halo.addColorStop(1, 'rgba(20,90,100,0)');
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(W * 0.5, H * 0.48, H * 0.42, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.translate(W * 0.5, H * 0.5);
+  ctx.beginPath(); ctx.ellipse(0, 0, H * 0.2, H * 0.34, 0, 0, Math.PI * 2);
+  const pg = ctx.createLinearGradient(0, -H * 0.34, 0, H * 0.34); pg.addColorStop(0, '#effffb'); pg.addColorStop(0.5, '#5be7d4'); pg.addColorStop(1, '#0b6c7a');
+  ctx.fillStyle = pg; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#f0cb72'; ctx.stroke();
+  ctx.restore();
+  [W * 0.24, W * 0.76].forEach((x, i) => {
+    ctx.fillStyle = i ? '#c99a3e' : '#e8c36c'; ctx.fillRect(x - 9, H * 0.3, 18, H * 0.42);
+    ctx.fillStyle = '#7a5a1e'; ctx.fillRect(x - 9, H * 0.42, 18, 5); ctx.fillRect(x - 9, H * 0.56, 18, 5);
+    ctx.beginPath(); ctx.moveTo(x - 13, H * 0.3); ctx.lineTo(x, H * 0.18); ctx.lineTo(x + 13, H * 0.3); ctx.closePath(); ctx.fillStyle = '#f6dfa0'; ctx.fill();
+    const bm = ctx.createRadialGradient(x, H * 0.24, 1, x, H * 0.24, 70); bm.addColorStop(0, 'rgba(255,240,170,0.9)'); bm.addColorStop(1, 'rgba(255,240,170,0)');
+    ctx.fillStyle = bm; ctx.beginPath(); ctx.arc(x, H * 0.24, 70, 0, Math.PI * 2); ctx.fill();
+  });
+}
+
+/* ===== 지도 마커 (평면 · 3D 지구본 공용) — 황금/청록빛 등대·포탈 ===== */
+function collabDrawIslandMarker(c, sx, sy, ppd){
+  const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+  const base = Math.max(5, Math.min(15, 4.2 + Math.sqrt(Math.max(1, ppd) / 10) * 2.4));
+  const pulse = 0.5 + 0.5 * Math.sin(t * 2.4);
+  if (c.createRadialGradient){
+    const g = c.createRadialGradient(sx, sy, 0, sx, sy, base * 3.6);
+    g.addColorStop(0, 'rgba(80,240,215,' + (0.46 + 0.24 * pulse).toFixed(3) + ')');
+    g.addColorStop(0.55, 'rgba(40,190,180,' + (0.2 + 0.12 * pulse).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(20,120,130,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(sx, sy, base * 3.6, 0, Math.PI * 2); c.fill();
+  }
+  c.save(); c.translate(sx, sy);
+  c.beginPath(); c.ellipse(0, -base * 0.15, base * 0.92, base * 1.32, 0, 0, Math.PI * 2);
+  const pg = c.createLinearGradient(0, -base * 1.5, 0, base * 1.15);
+  pg.addColorStop(0, '#effffb'); pg.addColorStop(0.45, '#58e7d3'); pg.addColorStop(1, '#0b6c7a');
+  c.fillStyle = pg; c.fill();
+  c.lineWidth = Math.max(1.5, base * 0.2); c.strokeStyle = '#f0cb72'; c.stroke();
+  c.beginPath(); c.arc(0, -base * 0.15, base * 0.26, 0, Math.PI * 2); c.fillStyle = 'rgba(255,252,232,0.95)'; c.fill();
+  c.beginPath(); c.moveTo(-base * 0.42, -base * 1.55); c.lineTo(0, -base * 2.5); c.lineTo(base * 0.42, -base * 1.55); c.closePath();
+  c.fillStyle = '#ffe08a'; c.fill(); c.strokeStyle = '#8a5a12'; c.lineWidth = 0.9; c.stroke();
+  c.strokeStyle = 'rgba(255,236,160,0.9)'; c.lineWidth = 1.2;
+  for (let k = 0; k < 2; k++){
+    const a = t * 1.2 + k * Math.PI / 2, r0 = base * 1.7, r1 = base * (2.15 + 0.25 * pulse);
+    c.beginPath(); c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0 - base * 0.1); c.lineTo(Math.cos(a) * r1, Math.sin(a) * r1 - base * 0.1); c.stroke();
+  }
+  c.restore();
+}
+
 
 </script>
 <!-- 원스토어 Web 상품 전용 브리지 (원스토어 빌드에서만 로드) -->
