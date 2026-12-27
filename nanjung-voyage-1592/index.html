@@ -698,6 +698,48 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 /* v3.8.4 — 해전·육상전 지휘 보정 1줄 배지 */
 .stat-line{font-size:10.5px;font-weight:700;color:#6b4a1c;background:#fff6df;border:1px solid #e0c37f;border-radius:5px;padding:3px 7px;margin:3px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+/* ===== v3.8.5: 1부 중간 엔딩 · 1620 최종 멀티 엔딩 · 연대기 결산 · 전사 서사/후계자 선택 ===== */
+.ending-box{border-color:#c9a24a}
+.ending-hero{text-align:center;padding:8px 8px 6px;border-radius:8px;margin-bottom:8px;background:linear-gradient(135deg,#1b2634,#3a2a18);color:#f8efd9;border:1.5px solid var(--gold)}
+.ending-emoji{font-size:34px;line-height:1.1}
+.ending-hero h3{font-size:18px;color:#f0cb72;margin:2px 0;letter-spacing:0.5px}
+.ending-sub{font-size:12px;color:#e8d9be;line-height:1.5}
+.ending-reason{font-size:10.5px;color:#cdbb99;margin-top:3px}
+.ending-title-badge{margin:6px 0;padding:6px 8px;border-radius:6px;background:#fff9eb;border:1px solid var(--border);text-align:center}
+.ending-title-badge b{display:block;font-size:13.5px;color:#8a5a12}
+.ending-title-badge span{font-size:11px;color:var(--ink2)}
+.ending-grid b{font-size:11.5px}
+.ending-narrative{padding:2px 2px 4px}
+.ending-para{font-size:12.5px;line-height:1.65;margin:4px 0}
+.ending-hist{font-size:11px}
+.ending-anc{margin:6px 0;font-size:11px;padding:5px 7px;border-radius:6px;background:#f3ead6;border:1px dashed var(--border);line-height:1.55;word-break:keep-all}
+.ending-acts{margin-top:8px}
+.chron-wrap .chron-card{margin:6px 0;padding:7px 8px;border:1px solid var(--border);border-radius:7px;background:#fff9eb}
+.chron-wrap .chron-card.done{background:#eef5e4;border-color:#8fae6f}
+.chron-wrap .chron-card.locked{background:#f1ece0;color:var(--ink2)}
+.chron-ttl{font-size:12.5px;line-height:1.5}
+.chron-anc{margin-top:6px;padding:6px 8px;border-radius:6px;background:#f3ead6;border:1px dashed var(--border);font-size:11px;line-height:1.55}
+.death-narrative{margin:6px 0 8px;padding:7px 9px;border-radius:7px;background:#fff9eb;border:1px solid #d7c39a}
+.death-para{font-size:12px;line-height:1.68;margin:0 0 5px;color:#3a2b1c;text-align:justify;word-break:keep-all}
+.death-epitaph{margin-top:5px;padding-top:5px;border-top:1px dashed #c9b38a;text-align:center;font-size:12.5px;font-weight:800;color:#7a2a1a}
+.death-heir-box{margin:6px 0 4px}
+.death-heir-title{font-size:11.5px;font-weight:800;color:#5a4530;margin-bottom:4px}
+.death-heir-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.death-heir-opt{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 3px;min-width:0;border:1.5px solid var(--border);border-radius:6px;background:#fff9eb;cursor:pointer}
+.death-heir-opt.on{border-color:var(--red);background:#fff1d4;box-shadow:0 0 0 2px rgba(166,44,44,0.22)}
+.death-heir-opt .rel{font-size:9.5px;font-weight:800;color:#8a5a12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.death-heir-opt .nm{font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.death-heir-opt .sub{font-size:9px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media (max-width:700px){
+  .death-para{font-size:11px;line-height:1.62}
+  .death-epitaph{font-size:11.5px}
+  .death-heir-opt{padding:4px 2px}
+  .death-heir-opt .nm{font-size:10.5px}
+  .ending-hero h3{font-size:15px}
+  .ending-emoji{font-size:28px}
+  .ending-para{font-size:11.5px}
+}
+
 </style>
 </head>
 <body>
@@ -1032,6 +1074,17 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
       <h2 id="succ-title" style="font-size:16px;">⚖️ 상관 서거 — 후계자 선출</h2>
     </div>
     <div id="succ-body"></div>
+  </div>
+</div>
+
+<!-- 1부 중간 엔딩 · 1620 최종 엔딩 · 연대기 결산 (v3.8.5) -->
+<div class="modal-overlay" id="modal-ending">
+  <div class="modal-box ending-box" style="max-width:660px;">
+    <div class="modal-head">
+      <h2 id="ending-title" style="font-size:16px;">📜 엔딩</h2>
+      <button class="small" id="ending-close-x" onclick="endingContinue()">계속 항해 ▶</button>
+    </div>
+    <div id="ending-body"></div>
   </div>
 </div>
 
@@ -4906,6 +4959,7 @@ function loadStateFromJsonText(rawText, fromFile){
     _savedOnce = true;
     state.suppressedEvents = state.suppressedEvents || {};
     state.eventTiming = state.eventTiming || {};
+    if (typeof endingEnsureDefaults === 'function') endingEnsureDefaults(state);   // v3.8.5 — 엔딩·가문 세대·선대 기록 기본값
     document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
     if (typeof migrateSaveV38 === 'function') migrateSaveV38(state);   // v3.8 — 구 좌표(3000×1700) 세이브를 새 1:1 좌표계로 변환
     if (state.player && isLand(state.player.x, state.player.y)) { const ns = nearestSea(state.player.x, state.player.y); state.player.x = ns.x; state.player.y = ns.y; }   // v3.8.2 — 구 세이브 위치가 새 풀해상도 마스크에서 육지면 바다로
@@ -5172,7 +5226,8 @@ function beginPrologue(){
     upgrades:{ cannon:0, hull:0, sail:0, cargo:0 }, rankIdx:0, sailSpeed:1, daysAtSea:0, obsDay:-1, cd:{ rest:-999 },
     mission:{ stage:'m1', accepted:false, mentor: mentorFor(player) },
     endingShown:false, worldVer:5, captivity:null, superior:null, history:[], safePorts:[],
-    captives:[], deadHeroes:[], pendingCapture:null, pendingDeath:null, recruits:{}, conqueredPorts:[], beginYear:_sy
+    captives:[], deadHeroes:[], pendingCapture:null, pendingDeath:null, recruits:{}, conqueredPorts:[], beginYear:_sy,
+    midEndingShown:false, finalEndingShown:false, endingsUnlocked:[], ancestors:[], gen:1, midEnding:null, finalEnding:null, noryangResolved:false, deathHeirPick:0
   };
   if (state.player && state.player.generation == null) state.player.generation = 1;
   if (typeof startRoleApplyOnBegin === 'function') startRoleApplyOnBegin();   // v3.8 후속 — 연도·인물별 부하/독립 출발
@@ -5955,6 +6010,7 @@ function openCodex(){
     <div class="codex-grid" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr));">${disc}</div>
     <div class="sect-t">기록</div>
     <p class="tiny">방문 항구 ${state.visitedPorts.length}/78 · 함선 ${state.ships.length}척 · 부관 ${state.officers.length}명<br>승리 ${state.stats.wins} · 육상전 ${state.stats.landWins || 0} · 일기토 ${state.stats.duels}승 · 교역 순이익 ${fmt(state.stats.tradeProfit)}냥 · 투자 ${fmt(state.stats.investTotal || 0)}냥</p>
+    <p class="tiny" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;"><span>🏁 엔딩 ${(state.endingsUnlocked || []).length}개 · 가문 ${state.gen || 1}대</span><button class="small primary" id="codex-chronicle" onclick="openChronicle()" style="white-space:nowrap;">📜 연대기 결산</button></p>
     <div class="sect-t">🪦 전사 · ⛓ 포로</div>
     <p class="tiny" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;"><span>🪦 전사 ${deadList.length}명 · ⛓ 포로 ${(state.captives || []).length}명 · 적장 생포 ${state.stats.enemyCaptured || 0}회</span><button class="small primary" id="codex-captives" onclick="openCaptivesModal()" style="white-space:nowrap;">⛓ 포로 관리</button></p>
     <p class="tiny" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;"><span>${typeof diploWantedCount === 'function' ? `🚨 수배 ${diploWantedCount()}건 · 총 현상금 ${fmt(diploTotalBounty())}냥` : ''}</span><button class="small primary" id="codex-diplomacy" onclick="openDiplomacyPanel()" style="white-space:nowrap;">📜 외교·수배</button></p>
@@ -5968,6 +6024,7 @@ function openMenu(){
       <button id="menu-backup" onclick="backupSaveFile()">💾 파일로 백업 (.json)</button>
       <button id="menu-loadfile" onclick="pickSaveFile()">📥 파일 불러오기</button>
       <button onclick="openStartModal(true)">🌅 새 게임</button>
+      <button id="menu-chronicle" onclick="openChronicle()">📜 연대기 결산</button>
       <button onclick="openCaptivesModal()">⛓ 포로 관리 (${(state.captives || []).length})</button>
       <button id="menu-diplomacy" onclick="openDiplomacyPanel()">📜 외교·수배 (${typeof diploWantedCount === 'function' ? diploWantedCount() : 0})</button>
       <button onclick="openCommandModal()">⚓ 함대 지휘 (${commandDirectList().length}/${getCommandLimit(state) === Infinity ? '전체' : getCommandLimit(state)})</button>
@@ -11744,7 +11801,8 @@ function tryPlayerDeath(cause, pct){
 }
 function killPlayer(cause){
   if (!state) return;
-  state.pendingDeath = { cause: cause || '치명상', date: v35DayLabel(), day: state.dayCount || 0 };
+  state.pendingDeath = { cause: cause || '치명상', date: v35DayLabel(), day: state.dayCount || 0, place: (typeof endingPlaceName === 'function') ? endingPlaceName() : '', kind: (typeof deathCauseKind === 'function') ? deathCauseKind(cause) : 'other' };
+  state.deathHeirPick = 0;
   state.captivity = null;
   state.stats = state.stats || {};
   state.stats.playerDeaths = (state.stats.playerDeaths || 0) + 1;
@@ -11753,6 +11811,15 @@ function killPlayer(cause){
   openDeathModal();
 }
 function deathHeirCandidate(){
+  // v3.8.5 — 후보 2~3명(수제자·부관·장남/장녀·제자) 중 선택된 후계자
+  if (typeof deathHeirCandidates === 'function'){
+    const list = deathHeirCandidates();
+    if (list && list.length){
+      const i = Math.min(Math.max(0, state.deathHeirPick || 0), list.length - 1);
+      return list[i];
+    }
+    return null;
+  }
   if (!state || !state.officers || !state.officers.length) return null;
   let best = null;
   state.officers.forEach(n => {
@@ -11762,7 +11829,7 @@ function deathHeirCandidate(){
   });
   if (!best) return null;
   const t = talentByName(best.name);
-  return { name: best.name, loyalty: best.loyalty, role: t ? t.role : '부관' };
+  return { name: best.name, loyalty: best.loyalty, role: t ? t.role : '부관', relation: '부관', officer: true };
 }
 function openDeathModal(){
   if (!state || !state.pendingDeath) return;
@@ -11780,61 +11847,99 @@ function openDeathModal(){
     rankExtra += ` · ${state.superior.name} 휘하${sr ? ' ' + sr.name : ''}`;
   }
   if (state.rebel) rankExtra += ' · 반란군 🏴';
-  const heir = deathHeirCandidate();
+  // v3.8.5 — 장문 서사(3~4단락) + 묘비명 + 후계자 후보 카드
+  const narr = (typeof deathNarrativeFor === 'function') ? deathNarrativeFor(pd) : { kind: 'other', kindLabel: '전사', paragraphs: [`${state.year}년 ${pd.date || ''} ${pd.cause || '치명상'} — ${p.name}의 항해가 여기서 끝났다.`], epitaph: '“바다에 잠든 선장”' };
+  pd.epitaph = pd.epitaph || narr.epitaph;
+  pd.kindLabel = pd.kindLabel || narr.kindLabel;
+  const cands = (typeof deathHeirCandidates === 'function') ? deathHeirCandidates() : [];
+  const sel = Math.min(Math.max(0, state.deathHeirPick || 0), Math.max(0, cands.length - 1));
+  const heir = cands[sel] || cands[0] || deathHeirCandidate() || null;
   const captureCount = (s.enemyCaptured || 0) + (state.captives ? state.captives.length : 0);
-  const html = `<div class="death-card" id="death-card" data-cause="${esc(pd.cause)}">
+  const narrHtml = `<div class="death-narrative" id="death-narrative" data-kind="${esc(narr.kind)}">${narr.paragraphs.map(t => `<p class="death-para">${esc(t)}</p>`).join('')}<div class="death-epitaph" id="death-epitaph">${esc(narr.epitaph)}</div></div>`;
+  const cardsHtml = cands.map((c, i) => `<button class="paper-btn death-heir-opt${i === sel ? ' on' : ''}" id="dt-heir-opt-${i}" data-heir-name="${esc(c.name)}" data-relation="${esc(c.relation || '')}" onclick="deathPickHeir(${i})" aria-pressed="${i === sel ? 'true' : 'false'}">
+        <span class="rel">${esc(c.relation || '후계자')}</span><b class="nm">${esc(c.name)}</b><span class="sub">${c.officer ? '충성 ' + Math.round(c.loyalty || 0) + ' · ' + esc(c.role || '부관') : '가문 후계자'}</span></button>`).join('');
+  const heirBtnSub = heir ? (heir.officer ? `${esc(heir.relation || '부관')} · 충성 ${Math.round(heir.loyalty || 0)} · ${esc(heir.role || '부관')}` : `가문 후계자 · ${esc(heir.relation || '장남')}`) : '은화 70% · 함대 · 발견물 일부 계승';
+  const html = `<div class="death-card" id="death-card" data-cause="${esc(pd.cause)}" data-kind="${esc(narr.kind)}">
       <div class="death-hero">🪦 <b>${esc(p.name)}</b> — 바다에서 눈을 감다</div>
       <div class="death-sub">${begin}년 출항 · ${esc(pd.date)} 전사 · ${esc(pd.cause)}</div>
+      ${narrHtml}
       <div class="bt-res-grid death-grid">
         <div><span>활동 연도</span><b id="dt-years">${begin} ~ ${state.year}년</b></div>
         <div><span>최고 신분</span><b id="dt-rank">${esc(rankName)}${esc(rankExtra)}</b></div>
-        <div><span>격침·육전 승수</span><b id="dt-wins">해전 ${s.wins || 0} · 육전 ${s.landWins || 0} · 격침 ${s.sunkTotal || 0}척</b></div>
+        <div><span>격침·육전 승수</span><b id="dt-wins">해전 ${s.wins || 0} · 육전 ${s.landWins || 0} · 공성 ${s.sieges || 0} · 격침 ${s.sunkTotal || 0}척</b></div>
         <div><span>발견물</span><b id="dt-disc">${state.discovered.length}/${DISCOVERIES.length}</b></div>
         <div><span>포로·귀순·전사</span><b id="dt-record">생포 ${captureCount} · 등용 ${s.recruited || 0} · 귀순 ${s.defects || 0} · 처형 ${s.executed || 0}</b></div>
-        <div><span>전사자·대수</span><b id="dt-dead">🪦 ${(state.deadHeroes || []).length}명 · ${p.generation || 1}대</b></div>
+        <div><span>전사자·대수</span><b id="dt-dead">🪦 ${(state.deadHeroes || []).length}명 · ${state.gen || p.generation || 1}대</b></div>
       </div>
-      <div class="bt-res-loot death-loot"><b>일대기</b> — ${esc(p.name)}의 항해가 여기서 끝났다.${heir ? ` 부관 <b>${esc(heir.name)}</b>(충성 ${heir.loyalty} · ${esc(heir.role)})이(가) 함대를 이어받을 수 있다.` : ' 가문의 후계자가 함대를 이어받을 수 있다.'}</div>
+      <div class="death-heir-box"><div class="death-heir-title">⚔️ 후계자 선택 — 누가 함대와 가문을 이어받을까 (${cands.length}명)</div>
+        <div class="death-heir-cards" id="death-heir-cards">${cardsHtml}</div></div>
+      <div class="bt-res-loot death-loot"><b>일대기</b> — ${esc(p.name)}의 항해가 여기서 끝났다.${heir ? ` <b>${esc(heir.relation || '후계자')} ${esc(heir.name)}</b>${heir.officer ? `(충성 ${Math.round(heir.loyalty || 0)} · ${esc(heir.role)})` : '(가문 후계자)'}이(가) 함대를 이어받을 수 있다.` : ' 가문의 후계자가 함대를 이어받을 수 있다.'}</div>
       <div class="cp-acts two death-acts">
-        <button class="primary cp-btn" id="dt-heir" onclick="deathHeir()"><b>👑 ${heir ? esc(heir.name) + ' 계승' : '가문 후계자 계승'}</b><div class="ps-sub">${heir ? '부관 · 충성 ' + heir.loyalty + ' · ' + esc(heir.role) : '은화 70% · 함대 · 발견물 일부 계승'}</div></button>
-        <button class="paper-btn cp-btn" id="dt-new" onclick="deathNewVoyage()"><b>🔄 새 항해 시작</b><div class="ps-sub">처음부터 새 선장으로</div></button>
+        <button class="primary cp-btn" id="dt-heir" data-heir-name="${esc(heir ? heir.name : '')}" onclick="deathHeir()"><b>⚔️ 후계자로 계속 항해 — ${heir ? esc(heir.name) + ' 계승' : '가문 후계자 계승'}</b><div class="ps-sub">${heirBtnSub}</div></button>
+        <button class="paper-btn cp-btn" id="dt-new" onclick="deathNewVoyage()"><b>🌅 새 항해 시작</b><div class="ps-sub">처음부터 새 선장으로</div></button>
       </div>
-      <div class="ps-note">계승 시 은화 70% · 함대 · 발견물 · 포로를 물려받고 명성·병력은 일부만 남는다. 새 항해는 저장을 지우고 시작 화면으로 돌아간다.</div>
+      <div class="ps-note">계승 시 은화 70% · 함대 · 발견물 · 포로 · 역사 분기 · 엔딩 기록 · 가문 세대를 물려받고 명성·병력은 일부만 남는다. 새 항해는 저장을 지우고 시작 화면으로 돌아간다.</div>
     </div>`;
   document.getElementById('dt-title').textContent = '🪦 전사 — ' + p.name + '의 항해가 끝났다';
   document.getElementById('dt-body').innerHTML = html;
   document.getElementById('modal-death').classList.add('show');
+  // v3.8.5 — 역사 연대기/로그에 전사 요약 1회 기록
+  if (!pd.logged && typeof v35History === 'function'){
+    pd.logged = true;
+    v35History('death', `🪦 ${p.name} 전사 — ${pd.cause} (${narr.kindLabel || '전사'} · ${narr.place || ''} · ${begin}~${state.year} · ${rankName} · 항구 ${(state.visitedPorts || []).length}/${(typeof PORTS_DATA !== 'undefined') ? PORTS_DATA.length : 78} · 발견 ${state.discovered.length}/${DISCOVERIES.length}) — ${narr.epitaph}`);
+    try { saveGame(true); } catch (e) {}
+  }
   sfx('lose');
 }
 function deathHeir(){
   if (!state || !state.pendingDeath) return;
   const pd = state.pendingDeath;
   const old = state.player;
-  const heir = deathHeirCandidate();
-  const t = heir ? talentByName(heir.name) : null;
+  const cands = (typeof deathHeirCandidates === 'function') ? deathHeirCandidates() : [];
+  const selIdx = Math.min(Math.max(0, state.deathHeirPick || 0), Math.max(0, cands.length - 1));
+  const heir = cands[selIdx] || deathHeirCandidate() || null;
+  const isOfficerHeir = !!(heir && heir.officer);
+  const t = isOfficerHeir ? talentByName(heir.name) : null;
   const st = t ? t.stats : null;
   const faction = old.faction;
+  const genOld = old.generation || 1;
   const heirName = heir ? heir.name : pick(NAMES_BY_FACTION[faction] || NAMES_BY_FACTION['조선']);
+  const relation = heir ? (heir.relation || heir.role || '후계자') : '가문 후계자';
   // 전사자 명부에 옛 주인공 기록
   state.deadHeroes = state.deadHeroes || [];
   if (!state.deadHeroes.some(d => d.name === old.name)){
-    state.deadHeroes.push({ id: old.heroId || ('player' + (old.generation || 1)), name: old.name, faction, cause: pd.cause, dayLabel: pd.date, day: pd.day || (state.dayCount || 0), role: '주인공' });
+    state.deadHeroes.push({ id: old.heroId || ('player' + genOld), name: old.name, faction, cause: pd.cause, dayLabel: pd.date, day: pd.day || (state.dayCount || 0), role: '주인공' });
   }
-  if (heir){
+  if (isOfficerHeir){
     state.officers = (state.officers || []).filter(n => n !== heirName);
     Object.keys(state.cabins || {}).forEach(k => { if (state.cabins[k] === heirName) state.cabins[k] = null; });
   }
+  // v3.8.5 — 선대 추모 기록(state.ancestors) · 가문 세대(state.gen)
+  const rankName = (typeof RANKS !== 'undefined' && RANKS[state.rankIdx || 0]) ? RANKS[state.rankIdx || 0].name : '무명 선장';
+  const narr = (typeof deathNarrativeFor === 'function') ? deathNarrativeFor(pd) : null;
+  const epitaph = pd.epitaph || (narr && narr.epitaph) || '';
+  state.ancestors = state.ancestors || [];
+  state.ancestors.push({
+    gen: genOld, name: old.name, faction, cause: pd.cause, date: pd.date || `${state.year}.${state.month}.${state.day}`,
+    beginYear: state.beginYear || state.year, endYear: state.year, rank: rankName,
+    visited: (state.visitedPorts || []).length, discovered: (state.discovered || []).length,
+    wins: (state.stats && state.stats.wins) || 0, landWins: (state.stats && state.stats.landWins) || 0,
+    epitaph, heir: heirName, relation
+  });
   const newPlayer = Object.assign({}, old, {
     name: heirName, heroId: null,
     job: t ? t.role : '가문 후계자',
     lead: st ? clamp(Math.round(old.lead * 0.4 + 50 + st.gun * 0.12), 40, 95) : clamp(Math.round(old.lead * 0.6 + 20), 40, 95),
-    naval: st ? st.nav : old.naval,
-    land: st ? clamp(50 + Math.round(st.gun * 0.3), 40, 95) : old.land,
-    wit: st ? st.surv : old.wit,
-    diplo: st ? clamp(45 + Math.round(st.trade * 0.3), 30, 95) : old.diplo,
+    naval: st ? st.nav : clamp(Math.round((old.naval == null ? 50 : old.naval) * 0.6 + 20), 40, 95),
+    land: st ? clamp(50 + Math.round(st.gun * 0.3), 40, 95) : clamp(Math.round(old.land * 0.6 + 20), 40, 95),
+    wit: st ? st.surv : clamp(Math.round(old.wit * 0.6 + 20), 40, 95),
+    diplo: st ? clamp(45 + Math.round(st.trade * 0.3), 30, 95) : clamp(Math.round(old.diplo * 0.6 + 20), 30, 95),
     skill: t ? (t.desc || t.role + ' 출신') : '가문의 유산',
-    generation: (old.generation || 1) + 1
+    generation: genOld + 1,
+    heirRelation: relation, ancestorName: old.name, inheritedFrom: genOld
   });
   state.player = newPlayer;
+  state.gen = newPlayer.generation;   // v3.8.5 — 가문 세대 gen: N대
   const beforeSilver = state.silver || 0;
   state.silver = Math.round(beforeSilver * 0.7);
   state.troops = Math.max(40, Math.round((state.troops || 0) * 0.8));
@@ -11842,22 +11947,27 @@ function deathHeir(){
   state.morale = 70;
   state.reputation = Math.max(0, Math.round((state.reputation || 0) * 0.7));
   state.pendingDeath = null;
+  state.deathHeirPick = 0;
   state.stats = state.stats || {};
   state.stats.inherits = (state.stats.inherits || 0) + 1;
+  if (typeof endingEnsureDefaults === 'function') endingEnsureDefaults();
   document.getElementById('modal-death').classList.remove('show');
-  v35History('inherit', `👑 ${old.name} 전사 — ${heirName}이(가) 계승 (제${newPlayer.generation}대 · 은화 70% · 함대 ${(state.ships || []).length}척 · 발견 ${state.discovered.length})`);
+  v35History('inherit', `👑 ${old.name} 전사 — ${relation} ${heirName}이(가) 계승 (제${newPlayer.generation}대 · 은화 70% · 함대 ${(state.ships || []).length}척 · 발견 ${state.discovered.length})`);
   sfx('win');
-  const html = `<div class="bt-res cp-res" id="heir-result" data-heir="${esc(heirName)}">
+  const html = `<div class="bt-res cp-res" id="heir-result" data-heir="${esc(heirName)}" data-gen="${newPlayer.generation}" data-relation="${esc(relation)}">
       <div class="bt-res-hero">👑 <b>${esc(heirName)}</b> — 함대를 이어받다 (제${newPlayer.generation}대)</div>
       <div class="bt-res-grid">
         <div><span>새 선장</span><b>${esc(heirName)}</b></div>
-        <div><span>출신</span><b>${esc(newPlayer.job)}</b></div>
+        <div><span>출신 · 관계</span><b>${esc(newPlayer.job)} · ${esc(relation)}</b></div>
         <div><span>은화</span><b>${fmt(beforeSilver)} → ${fmt(state.silver)}</b></div>
         <div><span>함대</span><b>${(state.ships || []).length}척</b></div>
         <div><span>발견물</span><b>${state.discovered.length}/${DISCOVERIES.length}</b></div>
         <div><span>명성</span><b>${Math.round(state.reputation)}</b></div>
+        <div><span>가문 세대</span><b id="heir-gen">${newPlayer.generation}대</b></div>
+        <div><span>선대</span><b id="heir-ancestor">${esc(old.name)} (${genOld}대)</b></div>
+        <div><span>이어받은 기록</span><b id="heir-endings">엔딩 ${(state.endingsUnlocked || []).length}개 · 역사 ${(state.altHistory || []).length + Object.keys(state.suppressedEvents || {}).length}건</b></div>
       </div>
-      <div class="bt-res-loot"><b>계승</b> — ${heir ? '부관 ' + esc(heir.name) + '이(가) 유지를 이어받았다.' : '가문의 후계자가 유지를 이어받았다.'} 은화 70% · 함대 · 발견물 · 포로 계승 · 명성·병력 일부 유지.</div>
+      <div class="bt-res-loot" id="heir-ancestors-note"><b>계승</b> — ${isOfficerHeir ? relation + ' ' + esc(heir.name) : '가문 후계자'}가 유지를 이어받았다. 은화 70% · 함대 · 발견물 · 포로 · 역사 분기 · 엔딩 기록 계승 · 명성·병력 일부 유지.<br>🪦 선대 ${genOld}대 ${esc(old.name)}의 묘비명 — ${esc(epitaph)}</div>
     </div>`;
   openSimpleModal('👑 계승 — ' + heirName, html);
   renderHUD(true); drawMap(); saveGame(true);
@@ -11900,6 +12010,7 @@ function v35AfterLoad(){
   state.recruits = state.recruits || {};
   state.conqueredPorts = state.conqueredPorts || [];
   state.stats = state.stats || {};
+  if (typeof endingEnsureDefaults === 'function') endingEnsureDefaults(state);   // v3.8.5 — 엔딩·선대·가문 세대 기본값
   cpNormalizeLoadedNames();
   v35RestoreTalents();
   if (state.pendingDeath){
@@ -15384,6 +15495,635 @@ function bgmMenuRowHtml(){
   return `<div class="bgm-vol-row" style="margin:2px 0 4px;"><span class="tiny">🎵 BGM</span><input type="range" id="bgm-volume" min="0" max="100" value="${Math.round(bgmPrefs.volume * 100)}" oninput="bgmSetVolume(this.value/100)"><span id="bgm-volume-val">${Math.round(bgmPrefs.volume * 100)}%</span></div>`;
 }
 try { bgmInit(); } catch (e) {}
+
+
+/* ============================================================================
+   part 17 (v3.8.5): 1부 중간 엔딩 · 1620년 최종 멀티 엔딩 · 📜 연대기 결산
+   + 주인공 전사(pendingDeath) 장문 서사 · 후계자 계승 강화 (p10_capture.js 확장)
+   - 중간 엔딩(midEnding): 노량해전(임진왜란 종전) 완료 직후 또는 1600년 1월
+       · 임진왜란 억제(suppressedEvents['busan']) → '전쟁 없는 16세기'
+       · 안전망: 1592년 개전 후 noryang 억제/건너뜀 → 1600년 1월 '임진왜란 종전'
+   - 최종 엔딩(finalEnding): 1620년 12월(또는 year > 1620) 1회 자동 팝업 — 멀티 엔딩 6종
+   - state.midEndingShown / finalEndingShown / endingsUnlocked / ancestors / gen 는
+     모두 state 에 저장되어 SAVE_KEY · 파일 백업/불러오기 · 자동 저장에 그대로 포함된다.
+============================================================================ */
+const ENDING_VERSION = 'v3.8.5';
+let endingCurrent = null;
+let endingDateReached = false;   // 실제 날짜 진행(advanceDay)으로 1600년/1620년 문턱에 닿았는지
+
+/* ---------- 세이브 호환 기본값 ---------- */
+function endingEnsureDefaults(st){
+  st = st || state; if (!st) return;
+  if (!Array.isArray(st.endingsUnlocked)) st.endingsUnlocked = [];
+  if (!Array.isArray(st.ancestors)) st.ancestors = [];
+  if (st.midEndingShown == null) st.midEndingShown = st.endingsUnlocked.some(e => e && e.kind === 'mid');
+  if (st.finalEndingShown == null) st.finalEndingShown = st.endingsUnlocked.some(e => e && e.kind === 'final');
+  if (st.midEnding === undefined) st.midEnding = null;
+  if (st.finalEnding === undefined) st.finalEnding = null;
+  if (st.noryangResolved == null) st.noryangResolved = false;
+  if (st.deathHeirPick == null) st.deathHeirPick = 0;
+  const pg = Number(st.player && st.player.generation) || 1;
+  const g = Math.max(pg, Number(st.gen) || 1);
+  st.gen = g;
+  if (st.player && st.player.generation == null) st.player.generation = g;
+}
+
+function endingPlaceName(){
+  if (!state) return '알 수 없는 바다';
+  const p = state.player || {};
+  if (p.curPort && typeof getPort === 'function'){ const cp = getPort(p.curPort); if (cp && cp.name) return cp.name; }
+  if (typeof PORTS_DATA !== 'undefined' && Array.isArray(PORTS_DATA) && Number.isFinite(p.x) && Number.isFinite(p.y)){
+    let best = null, bd = 1e9;
+    PORTS_DATA.forEach(x => { if (!Number.isFinite(x.dockX) || !Number.isFinite(x.dockY)) return; const d = Math.hypot(x.dockX - p.x, x.dockY - p.y); if (d < bd){ bd = d; best = x; } });
+    if (best) return bd < 120 ? (best.name + ' 앞바다') : '외해';
+  }
+  return '남해';
+}
+
+/* ---------- 1부 중간 엔딩 ---------- */
+function endingMidDue(){
+  if (!state || state.midEndingShown) return null;
+  if (state.noryangResolved) return { kind: 'war_end', reason: '임진왜란 종전' };
+  if (state.year >= 1600){
+    const sup = state.suppressedEvents || {};
+    const fired = state.firedEvents || [];
+    if (sup.busan || !fired.includes('busan')) return { kind: 'peace_16c', reason: '전쟁 없는 16세기' };
+    return { kind: 'war_end', reason: '임진왜란 종전' };   // 안전망 — 개전 후 노량이 억제·건너뛰어진 경우
+  }
+  return null;
+}
+
+/* ---------- 최종 엔딩 판정 ---------- */
+const FINAL_ENDINGS = {
+  final_rebel: { emoji: '🏴', name: '반역의 제독', rank: '패왕', title: '반역의 제독 — 패왕', narrative: [
+    '왕의 깃발을 꺾고 스스로 바다의 주인이 되었다. 함대가 그의 이름 앞에 무릎을 꿇었고, 바다는 법이 없는 곳임을 온 천하에 알렸다.',
+    '역사는 그를 반역자라 적겠지만 — 바다를 건너는 자들에게 그는 두려움의 다른 이름으로 남을 것이다.' ] },
+  final_admiral: { emoji: '⚓', name: '충무의 제독', rank: '명장', title: '충무의 제독 — 명장', narrative: [
+    '아무도 지키지 않겠다던 바다를 끝까지 지켜냈다. 부제독의 자리에서 총사령관의 깃발까지, 그가 선 자리마다 적의 함대가 무너졌다.',
+    '조정은 그를 신뢰했고 선원들은 그를 따랐다. 바다의 별이 된 장수 — 훗날의 사관은 그를 이렇게 적을 것이다.' ] },
+  final_merchant: { emoji: '💰', name: '천하의 거상', rank: '거상', title: '천하의 거상', narrative: [
+    '은화가 그의 손끝에서 강처럼 흘렀다. 78개 항구의 시세가 그의 배 한 척에 출렁였고, 왕들도 그의 어음을 먼저 찾았다.',
+    '칼보다 무거운 것은 장부였고, 함포보다 먼저 항구를 여는 것은 그의 상단의 깃발이었다.' ] },
+  final_explorer: { emoji: '🧭', name: '7해역의 대항해가', rank: '대항해가', title: '7해역의 대항해가', narrative: [
+    '일곱 해역의 지도를 모두 밝혔다. 아무도 가 보지 않은 바다에 돛을 올리고, 발견물과 함께 돌아왔다.',
+    '그의 항해 일지는 다음 세대의 선장들이 처음 펼치는 책이 될 것이다.' ] },
+  final_peace: { emoji: '🕊', name: '평화의 수호자', rank: '수호자', title: '평화의 수호자', narrative: [
+    '전쟁의 불이 번지지 않게 막아냈다. 조선과 일본, 명과 류큐 사이에 교역의 물길이 열리고, 항구마다 우호의 깃발이 나란히 걸렸다.',
+    '검을 뽑지 않고도 바다를 지킨 자 — 그가 지난 자리에는 평화의 16세기가 남았다.' ] },
+  final_sailor: { emoji: '🌊', name: '시대의 항해사', rank: '항해사', title: '시대의 항해사', narrative: [
+    '격변의 시대를 한 척의 배로 건너왔다. 바다는 그를 영웅이라 부르지도, 패자라 부르지도 않았다 — 그저 끝까지 항해한 자라 불렀다.',
+    '1575년의 물길에서 1620년의 마지막 돛까지, 그가 남긴 항적은 한 시대의 지도가 되었다.' ] }
+};
+
+function endingFinalDue(){
+  if (!state || state.finalEndingShown) return false;
+  return state.year > 1620 || (state.year === 1620 && state.month >= 12);
+}
+
+/* ---------- 결산 데이터 ---------- */
+function endingStatsData(){
+  const st = state; const s = st.stats || {};
+  const begin = st.beginYear || st.year;
+  const player = st.player || {};
+  const rankIdx = st.rankIdx || 0;
+  const rankName = (typeof RANKS !== 'undefined' && RANKS[rankIdx]) ? RANKS[rankIdx].name : '무명 선장';
+  let supName = null, supRank = null, supRankIdx = -1, supMerit = 0;
+  if (st.superior){
+    supName = st.superior.name || null; supMerit = st.superior.merit || 0;
+    if (typeof superiorRankIdx === 'function'){
+      supRankIdx = superiorRankIdx(supMerit, (typeof superiorServiceDays === 'function') ? superiorServiceDays(st.superior) : 0);
+    } else supRankIdx = 0;
+    supRank = (typeof SUPERIOR_RANKS !== 'undefined' && SUPERIOR_RANKS[supRankIdx]) ? SUPERIOR_RANKS[supRankIdx].name : null;
+  }
+  const fired = st.firedEvents || [];
+  const sup = st.suppressedEvents || {};
+  const timing = st.eventTiming || {};
+  const evAll = (typeof EVENTS !== 'undefined') ? EVENTS : [];
+  const evIds = evAll.map(e => e.id);
+  const firedIds = fired.filter(id => evIds.includes(id));
+  const canonicalIds = firedIds.filter(id => { const t = timing[id]; return !t || !t.status || t.status === 'canonical'; });
+  const timedIds = firedIds.filter(id => { const t = timing[id]; return t && (t.status === 'early' || t.status === 'late'); });
+  const suppressIds = Object.keys(sup);
+  const altFlags = Array.isArray(st.altHistory) ? st.altHistory.slice() : [];
+  const evTitle = id => { const e = evAll.find(x => x.id === id); return e ? e.title : id; };
+  const firedTitles = firedIds.filter(id => !sup[id]).slice(-4).map(evTitle);
+  const suppressed = suppressIds.slice(0, 4).map(id => ({ id, title: evTitle(id), reason: (sup[id] && sup[id].reason) || '' }));
+  const rels = st.relations || {};
+  const nations = (typeof DIPLO_NATIONS !== 'undefined') ? DIPLO_NATIONS : [];
+  const home = player.faction || '무소속';
+  let allyCount = 0;
+  nations.forEach(f => { if (f !== home && (Number(rels[f]) || 0) >= 40) allyCount++; });
+  let wantedCount = 0, wantedLv2 = 0;
+  const wantedObj = st.wanted || {};
+  Object.keys(wantedObj).forEach(f => { if (f === '무소속') return; const w = wantedObj[f] || {}; const lv = w.level || 0; if (lv >= 1) wantedCount++; if (lv >= 2) wantedLv2++; });
+  const homeRel = rels[home] != null ? Number(rels[home]) : 70;
+  const loyalHome = !!(home && home !== '무소속' && !st.rebelNation && homeRel >= 0 && wantedLv2 === 0);
+  const visited = (st.visitedPorts || []).length;
+  const discovered = (st.discovered || []).length;
+  const wins = s.wins || 0, landWins = s.landWins || 0, sieges = s.sieges || 0, duels = s.duels || 0;
+  const portsTotal = (typeof PORTS_DATA !== 'undefined' && PORTS_DATA.length) ? PORTS_DATA.length : 78;
+  const discTotal = (typeof DISCOVERIES !== 'undefined') ? DISCOVERIES.length : 60;
+  const ancestors = (st.ancestors || []).map(a => ({ gen: a.gen, name: a.name, cause: a.cause, date: a.date, epitaph: a.epitaph }));
+  return {
+    beginYear: begin, year: st.year, month: st.month, day: st.day, years: Math.max(0, st.year - begin),
+    playerName: player.name || '', faction: home, gen: st.gen || (player.generation || 1),
+    rankName, rankIdx, supName, supRank, supRankIdx, supMerit, independent: !st.superior,
+    wins, landWins, sieges, duels, sunkTotal: s.sunkTotal || 0, military: wins + landWins + sieges,
+    visited, portsTotal, discovered, discTotal,
+    tradeProfit: Math.round(s.tradeProfit || 0), investTotal: Math.round(s.investTotal || 0),
+    silver: Math.round(st.silver || 0), reputation: Math.round(st.reputation || 0),
+    troops: st.troops || 0, ships: (st.ships || []).length,
+    firedCount: firedIds.filter(id => !sup[id]).length, canonicalCount: canonicalIds.length,
+    canonicalTitles: canonicalIds.filter(id => !sup[id]).slice(-4).map(evTitle),
+    timedCount: timedIds.length, altCount: altFlags.length, altFlags: altFlags.slice(0, 4),
+    suppressedCount: suppressIds.length, suppressed,
+    allyCount, wantedCount, wantedLv2, homeRel, loyalHome,
+    rebelNation: st.rebelNation || null, rebel: !!st.rebelNation || wantedLv2 > 0 || st.rebel === true,
+    conqueredCount: (st.conqueredPorts || []).length,
+    busanSuppressed: !!sup.busan, noryangFired: firedIds.includes('noryang'), noryangResolved: !!st.noryangResolved,
+    midEndingShown: !!st.midEndingShown, ancestors
+  };
+}
+
+/* ---------- 칭호 · 최종 엔딩 판정 ---------- */
+function judgeMidTitle(d){
+  d = d || endingStatsData();
+  const sc = {
+    command: d.wins * 3 + d.landWins * 2 + d.sieges * 4 + d.duels * 2 + d.sunkTotal,
+    trade: d.tradeProfit / 80 + d.investTotal / 100 + d.silver / 100,
+    explore: d.visited * 3 + d.discovered * 4
+  };
+  const top = Math.max(sc.command, sc.trade, sc.explore);
+  if (top <= 0) return { emoji: '🌊', name: '시대의 항해사', line: '바다를 향해 첫 돛을 올린 자 — 2부의 항해가 기다린다.' };
+  if (top === sc.command) return { emoji: '⚔️', name: '바다를 지킨 제독', line: `해전 ${d.wins}승 · 육전 ${d.landWins}승 · 공성 ${d.sieges}승 — 적이 이 바다를 두려워했다.` };
+  if (top === sc.trade) return { emoji: '💰', name: '남해의 큰 상단주', line: `교역 순이익 ${fmt(d.tradeProfit)}냥 · 투자 ${fmt(d.investTotal)}냥 — 바다는 그의 시장이었다.` };
+  return { emoji: '🧭', name: '7해역의 개척자', line: `방문 항구 ${d.visited}/${d.portsTotal} · 발견물 ${d.discovered}/${d.discTotal} — 지도 끝까지 돛을 밀어붙였다.` };
+}
+
+function endingFinalJudgement(d){
+  d = d || endingStatsData();
+  if (d.rebel || d.wantedLv2 > 0 || (d.conqueredCount >= 3 && d.faction === '무소속'))
+    return Object.assign({ id: 'final_rebel', kind: 'final', condition: '자국 반역·수배 Lv2 / 독립 세력 공성 다수' }, FINAL_ENDINGS.final_rebel);
+  const highRank = d.supRankIdx >= 3 || d.rankIdx >= 4;                         // 부제독 이상 (또는 독립 대제독)
+  const topRecord = d.military >= 15 || d.wins >= 12 || (d.wins >= 8 && d.landWins >= 4);
+  if (highRank && topRecord && d.loyalHome)
+    return Object.assign({ id: 'final_admiral', kind: 'final', condition: '부제독 이상 · 해전/육전/공성 최상위 · 자국 충성 유지' }, FINAL_ENDINGS.final_admiral);
+  if (d.tradeProfit >= 8000 || (d.tradeProfit + d.investTotal + d.silver) >= 15000 || d.silver >= 12000)
+    return Object.assign({ id: 'final_merchant', kind: 'final', condition: '교역 순이익·자산·투자 최상위' }, FINAL_ENDINGS.final_merchant);
+  if (d.visited >= 50 && d.discovered >= 35)
+    return Object.assign({ id: 'final_explorer', kind: 'final', condition: '방문 항구 50+ · 발견물 35+' }, FINAL_ENDINGS.final_explorer);
+  if (d.busanSuppressed || d.allyCount >= 5)
+    return Object.assign({ id: 'final_peace', kind: 'final', condition: '임진왜란 억제 · 주요 세력 우방 다수' }, FINAL_ENDINGS.final_peace);
+  return Object.assign({ id: 'final_sailor', kind: 'final', condition: '균형형 — 위 조건 외' }, FINAL_ENDINGS.final_sailor);
+}
+
+/* ---------- HTML 조립 ---------- */
+function endingHistorySummaryHtml(d, prefix){
+  const altTxt = (d.altFlags && d.altFlags.length) ? d.altFlags.join(' · ') : '없음';
+  const supTxt = (d.suppressed && d.suppressed.length) ? d.suppressed.map(x => `${x.title}(${(x.reason || '').split(' — ')[0]})`).join(' · ') : '없음';
+  const canTxt = (d.canonicalTitles && d.canonicalTitles.length) ? d.canonicalTitles.join(' · ') : '없음';
+  return `<div class="ending-hist" id="${prefix}-history">
+    <div class="sect-t" style="margin-top:8px;">📜 역사 연대기 요약</div>
+    <p class="tiny" id="${prefix}-hist-count">정사 ${d.firedCount}건 · 대체역사 ${d.altCount}건 · 미발생(억제) ${d.suppressedCount}건 · 조기/지연 ${d.timedCount}건</p>
+    <p class="tiny">📜 정사: ${esc(canTxt)}</p>
+    <p class="tiny">🔀 대체 분기: ${esc(altTxt)}</p>
+    <p class="tiny">⏱ 억제: ${esc(supTxt)}</p>
+  </div>`;
+}
+
+function endingAncestorsHtml(d){
+  const anc = d.ancestors || [];
+  const gen = d.gen || 1;
+  if (!anc.length) return `<div class="ending-anc" id="ending-ancestors" data-gen="${gen}">👑 가문 ${gen}대 — 첫 항해</div>`;
+  const list = anc.map(a => `${a.gen}대 ${esc(a.name)}(${esc(a.cause || '전사')}${a.date ? ' · ' + esc(a.date) : ''})`).join(' → ');
+  return `<div class="ending-anc" id="ending-ancestors" data-gen="${gen}">👑 가문 ${gen}대 계승 · 선대 ${anc.length}인: ${list}</div>`;
+}
+
+function endingBuildMidRecord(due, d){
+  d = d || endingStatsData();
+  const badge = judgeMidTitle(d);
+  const war = due.kind === 'war_end';
+  const dateLabel = `${state.year}.${state.month}.${state.day}`;
+  return {
+    id: war ? 'mid_war_end' : 'mid_peace_16c', kind: 'mid',
+    emoji: war ? '⚓' : '🕊',
+    name: war ? '임진왜란 종전' : '전쟁 없는 16세기',
+    title: war ? '1부 중간 엔딩 — 임진왜란 종전' : '1부 중간 엔딩 — 전쟁 없는 16세기',
+    subtitle: war ? '노량의 바다가 잠들었다. 7년 전쟁의 막이 내리고, 이제 1620년의 바다가 열린다.'
+                 : '부산진에 불이 붙지 않았다. 전쟁 없는 16세기가 저물고, 이제 1620년의 바다가 열린다.',
+    reason: due.reason, dateLabel, date: { y: state.year, m: state.month, d: state.day },
+    titleBadge: badge, snapshot: JSON.parse(JSON.stringify(d))
+  };
+}
+
+function endingMidHtml(rec){
+  const d = rec.snapshot || endingStatsData();
+  const badge = rec.titleBadge || judgeMidTitle(d);
+  const rankLine = (d.supName ? `${esc(d.supName)} 휘하 ${esc(d.supRank || '')}` : '독립 선장') + ` · ${esc(d.rankName)}`;
+  const ancHtml = endingAncestorsHtml(d);
+  return `<div id="mid-ending-card" class="ending-card" data-ending="${esc(rec.id)}" data-reason="${esc(rec.reason || '')}">
+    <div class="ending-hero"><div class="ending-emoji">${rec.emoji}</div><h3 id="mid-title">${esc(rec.title)}</h3>
+      <div class="ending-sub" id="mid-sub">${esc(rec.subtitle || '')}</div>
+      <div class="ending-reason">사유: ${esc(rec.reason || '')} · ${esc(rec.dateLabel || '')}</div></div>
+    <div class="ending-title-badge" id="mid-title-badge" data-title="${esc(badge.name)}"><b>${badge.emoji} 칭호 — ${esc(badge.name)}</b><span>${esc(badge.line)}</span></div>
+    <div class="bt-res-grid ending-grid" id="mid-stats">
+      <div><span>경과 연수</span><b id="mid-years">${d.beginYear}~${d.year}년 (${d.years}년)</b></div>
+      <div><span>직급</span><b id="mid-rank">${rankLine}</b></div>
+      <div><span>해전·육전·공성 승리</span><b id="mid-wins">해전 ${d.wins} · 육전 ${d.landWins} · 공성 ${d.sieges}</b></div>
+      <div><span>방문 항구</span><b id="mid-visited">${d.visited}/${d.portsTotal}</b></div>
+      <div><span>발견물</span><b id="mid-discovered">${d.discovered}/${d.discTotal}</b></div>
+      <div><span>교역 순이익</span><b id="mid-trade">${fmt(d.tradeProfit)}냥</b></div>
+      <div><span>명성</span><b id="mid-rep">${fmt(d.reputation)}</b></div>
+      <div><span>자산</span><b id="mid-silver">${fmt(d.silver)}냥</b></div>
+      <div><span>가문 세대</span><b id="mid-gen">${d.gen}대</b></div>
+    </div>
+    ${endingHistorySummaryHtml(d, 'mid')}
+    ${ancHtml}
+    <div class="cp-acts two ending-acts">
+      <button class="primary cp-btn" id="ending-continue" onclick="endingContinue()"><b>⚓ 2부 계속 항해 (1620년까지)</b><div class="ps-sub">중간 엔딩을 넘기고 1620년 최종 결산으로</div></button>
+      <button class="paper-btn cp-btn" id="ending-new" onclick="endingNewVoyage()"><b>🌅 새 항해 시작</b><div class="ps-sub">저장을 지우고 새 선장으로</div></button>
+    </div>
+    <p class="ps-note">2부는 1620년 12월의 최종 멀티 엔딩까지 이어집니다. 언제든 ☰ 메뉴 · 도감의 <b>📜 연대기 결산</b>에서 다시 볼 수 있습니다.</p>
+  </div>`;
+}
+
+function endingScoreTableHtml(d){
+  const rows = [
+    ['해전·육전·공성', `해전 ${d.wins} · 육전 ${d.landWins} · 공성 ${d.sieges}`],
+    ['교역 순이익·투자', `${fmt(d.tradeProfit)}냥 · ${fmt(d.investTotal)}냥`],
+    ['방문 항구·발견물', `${d.visited}/${d.portsTotal} · ${d.discovered}/${d.discTotal}`],
+    ['명성·자산', `${fmt(d.reputation)} · ${fmt(d.silver)}냥`],
+    ['직급·가문', `${d.supName ? d.supName + ' 휘하 ' + (d.supRank || '') : '독립'} · ${d.rankName} · ${d.gen}대`],
+    ['외교·수배', `우방 ${d.allyCount} · 수배 ${d.wantedCount}${d.wantedLv2 ? ' (Lv2)' : ''}`],
+    ['역사 분기', `정사 ${d.firedCount} · 대체 ${d.altCount} · 억제 ${d.suppressedCount}`],
+    ['함대·병력', `함선 ${d.ships}척 · 병력 ${fmt(d.troops)}명`],
+    ['활동 연도', `${d.beginYear}~${d.year}년 (${d.years}년)`]
+  ];
+  return `<div class="bt-res-grid ending-grid" id="final-scores">` + rows.map(([k, v], i) => `<div><span>${k}</span><b id="final-score-${i}">${esc(v)}</b></div>`).join('') + `</div>`;
+}
+
+function endingFinalHtml(rec){
+  const d = rec.snapshot || endingStatsData();
+  const narr = (rec.narrative || []).map(t => `<p class="ending-para">${esc(t)}</p>`).join('');
+  return `<div id="final-ending-card" class="ending-card" data-ending="${esc(rec.id)}">
+    <div class="ending-hero"><div class="ending-emoji">${rec.emoji}</div><h3 id="final-title">${esc(rec.title)}</h3>
+      <div class="ending-sub" id="final-sub">1620년 12월 · 최종 결산 — ${esc(d.playerName)} ${d.gen}대</div>
+      <div class="ending-reason" id="final-condition">판정: ${esc(rec.condition || '')}</div></div>
+    <div class="ending-narrative" id="final-narrative">${narr}</div>
+    <div class="sect-t">📊 핵심 점수표</div>
+    ${endingScoreTableHtml(d)}
+    ${endingHistorySummaryHtml(d, 'final')}
+    ${endingAncestorsHtml(d)}
+    <div class="cp-acts two ending-acts">
+      <button class="primary cp-btn" id="ending-continue" onclick="endingContinue()"><b>🌊 자유 항해 계속하기</b><div class="ps-sub">1620년 이후의 바다로 계속</div></button>
+      <button class="paper-btn cp-btn" id="ending-new" onclick="endingNewVoyage()"><b>🌅 새 항해 시작</b><div class="ps-sub">저장을 지우고 새 선장으로</div></button>
+    </div>
+    <p class="ps-note">최종 엔딩 후에도 자유롭게 항해할 수 있습니다. ☰ 메뉴 · 도감의 <b>📜 연대기 결산</b>에서 다시 볼 수 있습니다.</p>
+  </div>`;
+}
+
+function endingRenderRecord(rec, reopen){
+  endingCurrent = rec;
+  if (reopen){ const mg = document.getElementById('modal-generic'); if (mg) mg.classList.remove('show'); }
+  document.getElementById('ending-title').textContent = (rec.kind === 'mid' ? '📜 1부 중간 엔딩' : '🌅 최종 엔딩') + (reopen ? ' — 다시 보기' : '');
+  document.getElementById('ending-body').innerHTML = (rec.kind === 'mid') ? endingMidHtml(rec) : endingFinalHtml(rec);
+  document.getElementById('modal-ending').classList.add('show');
+}
+
+/* ---------- 표시 · 기록 ---------- */
+function endingShowMidEnding(opts){
+  opts = opts || {};
+  if (!state) return null;
+  if (opts.reopen){
+    const rec = (state.endingsUnlocked || []).slice().reverse().find(e => e && e.kind === 'mid');
+    if (!rec) return null;
+    endingRenderRecord(rec, true); return rec;
+  }
+  const due = endingMidDue(); if (!due) return null;
+  endingEnsureDefaults();
+  const d = endingStatsData();
+  const rec = endingBuildMidRecord(due, d);
+  state.midEndingShown = true;
+  state.midEnding = { id: rec.id, title: rec.title, reason: rec.reason, dateLabel: rec.dateLabel };
+  state.endingsUnlocked = (state.endingsUnlocked || []).filter(e => !(e && e.kind === 'mid'));
+  state.endingsUnlocked.push(rec);
+  v35History('ending', `🏁 ${rec.title} — ${d.playerName} (${d.gen}대 · ${rec.dateLabel} · 칭호 ${rec.titleBadge.emoji} ${rec.titleBadge.name})`);
+  sfx('win'); saveGame(true); renderHUD(true);
+  endingRenderRecord(rec, false);
+  return rec;
+}
+
+function endingShowFinalEnding(opts){
+  opts = opts || {};
+  if (!state) return null;
+  if (opts.reopen){
+    const rec = (state.endingsUnlocked || []).slice().reverse().find(e => e && e.kind === 'final');
+    if (!rec) return null;
+    endingRenderRecord(rec, true); return rec;
+  }
+  if (!endingFinalDue()) return null;
+  endingEnsureDefaults();
+  const d = endingStatsData();
+  const j = endingFinalJudgement(d);
+  const dateLabel = `${state.year}.${state.month}.${state.day}`;
+  const rec = { id: j.id, kind: 'final', emoji: j.emoji, name: j.name, rank: j.rank, title: j.title,
+    narrative: j.narrative, condition: j.condition, dateLabel, date: { y: state.year, m: state.month, d: state.day },
+    snapshot: JSON.parse(JSON.stringify(d)) };
+  state.finalEndingShown = true;
+  state.finalEnding = { id: rec.id, emoji: rec.emoji, title: rec.title, dateLabel };
+  state.endingsUnlocked = (state.endingsUnlocked || []).filter(e => !(e && e.kind === 'final'));
+  state.endingsUnlocked.push(rec);
+  v35History('ending', `🌅 최종 엔딩 — ${rec.emoji} ${rec.title} (${d.playerName} · ${d.gen}대 · ${dateLabel})`);
+  sfx('win'); saveGame(true); renderHUD(true);
+  endingRenderRecord(rec, false);
+  return rec;
+}
+
+/* ---------- 자동 판정 (훅에서 호출) ---------- */
+function endingCheck(){
+  if (!state || !state.started) return false;
+  endingEnsureDefaults();
+  if (document.querySelector('.modal-overlay.show')) return false;
+  if (state.pendingDeath || state.pendingSuperiorDeath || state.pendingCapture || state.captivity) return false;
+  const mid = endingMidDue();
+  if (mid && (state.noryangResolved || endingDateReached)){ endingShowMidEnding(); return true; }
+  if (endingFinalDue() && endingDateReached){ endingShowFinalEnding(); return true; }
+  return false;
+}
+
+/* ---------- 버튼 ---------- */
+function endingContinue(){
+  const rec = endingCurrent;
+  const el = document.getElementById('modal-ending'); if (el) el.classList.remove('show');
+  endingCurrent = null;
+  if (state){
+    endingEnsureDefaults();
+    saveGame(true); renderHUD(true);
+    toast(rec && rec.kind === 'final' ? '🌊 자유 항해 — 1620년 이후의 바다' : '⚓ 2부 항해 계속 — 1620년의 바다로', 2200);
+    // 중간 엔딩 직후 1620년 최종 문턱에 이미 닿아 있으면 이어서 결산을 연다
+    setTimeout(() => { if (state && !document.querySelector('.modal-overlay.show')) endingCheck(); }, 180);
+    setTimeout(() => { if (state && !document.querySelector('.modal-overlay.show') && typeof checkMission === 'function') checkMission(); }, 300);
+  }
+}
+function endingNewVoyage(){
+  const el = document.getElementById('modal-ending'); if (el) el.classList.remove('show');
+  endingCurrent = null;
+  if (typeof deathNewVoyage === 'function'){ deathNewVoyage(); return; }
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  state = null;
+  document.querySelectorAll('.modal-overlay.show').forEach(el2 => el2.classList.remove('show'));
+  if (typeof openStartModal === 'function') openStartModal(false);
+}
+
+/* ---------- 📜 연대기 결산 (재열람 + 미도달 진행률) ---------- */
+function endingProgressPct(targetY){
+  const st = state; if (!st) return 0;
+  const beginY = st.beginYear || st.year;
+  const cur = st.year * 12 + (st.month - 1);
+  const start = beginY * 12, target = targetY * 12 + 11;
+  return clamp(Math.round((cur - start) / Math.max(1, target - start) * 100), 0, 100);
+}
+function openChronicle(){
+  if (!state) return;
+  endingEnsureDefaults();
+  const list = state.endingsUnlocked || [];
+  const mid = list.slice().reverse().find(e => e && e.kind === 'mid');
+  const fin = list.slice().reverse().find(e => e && e.kind === 'final');
+  const cur = `${state.year}년 ${state.month}월`;
+  const midPct = endingProgressPct(1600);
+  const finPct = endingProgressPct(1620);
+  const midHint = state.noryangResolved ? '노량해전 완료 — 조건 충족'
+    : (state.year >= 1600 ? '1600년 도달 — 조건 충족' : `조건: 노량해전(임진왜란 종전) 완료 또는 1600년 1월 도달 · 현재 ${cur} (${midPct}%)`);
+  const remainM = Math.max(0, (1620 * 12 + 11) - (state.year * 12 + (state.month - 1)));
+  const finHint = `조건: 1620년 12월 도달 · 현재 ${cur} · ${remainM ? 'D-' + remainM + '개월' : '도달'} (${finPct}%)`;
+  const anc = state.ancestors || [];
+  const ancHtml = `<div class="chron-anc" id="chron-ancestors" data-gen="${state.gen || 1}"><b>👑 가문 ${state.gen || 1}대</b> — ${anc.length ? '선대 ' + anc.length + '인: ' + anc.map(a => `${a.gen}대 ${esc(a.name)}(${esc(a.cause || '전사')}${a.date ? ' · ' + esc(a.date) : ''})`).join(' → ') : '아직 선대 없음 (첫 세대)'}</div>`;
+  const midHtml = mid
+    ? `<div class="chron-card done" id="chron-mid-card"><div class="chron-ttl">${mid.emoji} <b>${esc(mid.title)}</b> <span class="tiny">달성 ${esc(mid.dateLabel || '')} · ${esc(mid.reason || '')}</span></div><p class="tiny">칭호: ${esc((mid.titleBadge && mid.titleBadge.name) || '')} · ${esc(mid.subtitle || '')}</p><button class="primary small" id="chron-view-mid" onclick="endingReopen('mid')">📜 1부 중간 엔딩 다시 보기</button></div>`
+    : `<div class="chron-card locked" id="chron-mid-card"><div class="chron-ttl">⚓ <b>1부 중간 엔딩</b> — 아직 미도달</div><p class="tiny" id="chron-mid-hint">${esc(midHint)}</p></div>`;
+  const finHtml = fin
+    ? `<div class="chron-card done" id="chron-final-card"><div class="chron-ttl">${fin.emoji} <b>${esc(fin.title)}</b> <span class="tiny">달성 ${esc(fin.dateLabel || '')}</span></div><p class="tiny">판정: ${esc(fin.condition || '')}</p><button class="primary small" id="chron-view-final" onclick="endingReopen('final')">🌅 최종 엔딩 다시 보기</button></div>`
+    : `<div class="chron-card locked" id="chron-final-card"><div class="chron-ttl">🌅 <b>1620년 최종 엔딩</b> — 아직 미도달</div><p class="tiny" id="chron-final-hint">${esc(finHint)}</p></div>`;
+  const rankName = (typeof RANKS !== 'undefined' && RANKS[state.rankIdx || 0]) ? RANKS[state.rankIdx || 0].name : '무명 선장';
+  openSimpleModal('📜 연대기 결산', `<div class="chron-wrap" id="chronicle">
+    <p class="tiny" id="chron-now">현재 — ${state.year}년 ${state.month}월 · ${esc(state.player.name)} (${state.gen || 1}대) · ${esc(rankName)}</p>
+    ${midHtml}
+    ${finHtml}
+    ${ancHtml}
+    <p class="tiny">중간·최종 엔딩은 각 1회 자동으로 열리며, 이미 본 엔딩은 여기서 다시 볼 수 있습니다.</p>
+  </div>`);
+}
+function endingReopen(kind){
+  const rec = (state && state.endingsUnlocked || []).slice().reverse().find(e => e && e.kind === kind);
+  if (!rec){ toast('아직 달성하지 못한 엔딩입니다'); return null; }
+  const mg = document.getElementById('modal-generic'); if (mg) mg.classList.remove('show');
+  endingRenderRecord(rec, true);
+  return rec;
+}
+
+/* ============================================================================
+   주인공 전사 서사 · 후계자 계승 도우미 (p10_capture.js openDeathModal/deathHeir 확장)
+============================================================================ */
+function deathCauseKind(cause){
+  const c = String(cause || '');
+  if (/해전|기함|침몰|격침|포격|화공/.test(c)) return 'naval';
+  if (/공성|육상전|육전|성문|성벽|돌격/.test(c)) return 'land';
+  if (/일기토|결투/.test(c)) return 'duel';
+  if (/감금|탈옥|탈출|옥중|포로/.test(c)) return 'prison';
+  return 'other';
+}
+const DEATH_KIND_LABEL = { naval: '해전 전사', land: '공성·육상전 전사', duel: '일기토 패배', prison: '감금 탈출 중 치명상', other: '병사·풍랑' };
+
+function deathNarrativeFor(pd, opts){
+  pd = pd || (state && state.pendingDeath) || {};
+  if (!state || !state.player){
+    return { kind: 'other', kindLabel: '전사', place: '바다', paragraphs: ['바다에서 눈을 감았다.'], epitaph: '“바다에 잠들다”', text: '바다에서 눈을 감았다.' };
+  }
+  const p = state.player, st = state, s = st.stats || {};
+  const cause = pd.cause || '치명상';
+  const kind = deathCauseKind(cause);
+  const kindLabel = DEATH_KIND_LABEL[kind] || '전사';
+  const begin = st.beginYear || st.year;
+  const years = Math.max(0, st.year - begin);
+  const place = endingPlaceName();
+  const rankName = (typeof RANKS !== 'undefined' && RANKS[st.rankIdx || 0]) ? RANKS[st.rankIdx || 0].name : '무명 선장';
+  let supTxt = '';
+  if (st.superior && st.superior.name){
+    const sIdx = (typeof superiorRankIdx === 'function') ? superiorRankIdx(st.superior.merit || 0, (typeof superiorServiceDays === 'function') ? superiorServiceDays(st.superior) : 0) : 0;
+    const sr = (typeof SUPERIOR_RANKS !== 'undefined' && SUPERIOR_RANKS[sIdx]) ? SUPERIOR_RANKS[sIdx] : null;
+    supTxt = `${st.superior.name}${sr ? ' ' + sr.name : ''} 휘하`;
+  }
+  const officers = (st.officers || []).filter(n => (typeof isDeadHero === 'function') ? !isDeadHero(n) : true);
+  const compTxt = officers.length ? officers.slice(0, 3).join(' · ') : '';
+  const visited = (st.visitedPorts || []).length;
+  const portsTotal = (typeof PORTS_DATA !== 'undefined' && PORTS_DATA.length) ? PORTS_DATA.length : 78;
+  const discovered = (st.discovered || []).length;
+  const discTotal = (typeof DISCOVERIES !== 'undefined') ? DISCOVERIES.length : 60;
+  const wins = s.wins || 0, landWins = s.landWins || 0, sieges = s.sieges || 0, duels = s.duels || 0;
+  const cands = (pd.candidates && pd.candidates.length) ? pd.candidates : (typeof deathHeirCandidates === 'function' ? deathHeirCandidates() : []);
+  const sel = Math.min(Math.max(0, st.deathHeirPick || 0), Math.max(0, cands.length - 1));
+  const heir = cands[sel] || cands[0] || null;
+  const rebelTxt = st.rebelNation ? `${st.rebelNation}에 맞선 반역의 길`
+    : (st.wanted && Object.values(st.wanted).some(w => w && (w.level || 0) >= 2) ? '수배의 길' : '충성의 길');
+  const altCount = (st.altHistory || []).length;
+  const supCount = Object.keys(st.suppressedEvents || {}).length;
+  const genNow = st.gen || (p.generation || 1);
+  const eraTxt = st.midEndingShown
+    ? (st.year >= 1618 ? '1620년 최종 결산을 눈앞에 둔 2부의 항해' : '임진왜란을 넘어선 2부의 항해')
+    : (st.year >= 1620 ? '1620년의 종착지에 닿은 항해' : '1부의 항해가 끝나기도 전에 찾아온 이별');
+
+  /* 1단락 — 죽음의 현장 (원인별 분기) */
+  let p1;
+  if (kind === 'naval')
+    p1 = `${st.year}년 ${st.month}월, ${place}의 파도가 거세게 일었다. ${cause} — 기함의 돛이 찢어지고 함포의 연기가 바다를 덮었다. ${p.name}은(는) 마지막 포격 명령을 내린 채 갑판 위에서 무너졌고, 선원들의 외침이 파도에 묻혔다.`;
+  else if (kind === 'land')
+    p1 = `${st.year}년 ${st.month}월, ${place}의 전장에서 함성이 멎었다. ${cause} — 성벽과 방패가 부서지고 창검의 숲이 그를 삼켰다. ${p.name}은(는) 마지막까지 부대의 퇴로를 지켜보다 그 자리에 쓰러졌다.`;
+  else if (kind === 'duel')
+    p1 = `${st.year}년 ${st.month}월, ${place}에서 적장과 마주 선 ${p.name}. ${cause} — 일기토의 칼날이 스치고 짧은 숨이 바다 바람에 흩어졌다. 그의 손에 쥔 칼이 갑판에 떨어지는 소리가 유난히 크게 울렸다.`;
+  else if (kind === 'prison')
+    p1 = `${st.year}년 ${st.month}월, ${place}의 어두운 감방에서 ${p.name}은(는) 마지막 탈출을 시도했다. ${cause} — 쇠사슬이 끌리는 소리와 함께 등불이 꺼졌고, 그는 자유의 바다를 보지 못한 채 눈을 감았다.`;
+  else
+    p1 = `${st.year}년 ${st.month}월, ${place}에서 ${p.name}의 숨이 잦아들었다. ${cause} — 오랜 항해가 몸을 무겁게 눌렀고, 어느 날의 파도처럼 그는 조용히 눈을 감았다. 곁을 지키던 이들의 부름에도 대답이 없었다.`;
+
+  /* 2단락 — 항해의 행적 */
+  const p2 = `${begin}년 ${p.faction || '무소속'}의 항구에서 출항한 지 ${years}년. ${supTxt ? supTxt + '에서' : '스스로'} 바다를 익힌 그는 ${rankName}까지 올랐고, ${rebelTxt}을(를) 걸으며 ${portsTotal}개 항구 중 ${visited}곳을 밟고 ${discTotal}개의 발견물 중 ${discovered}개를 세상에 알렸다. 해전 ${wins}승 · 육전 ${landWins}승${sieges ? ' · 공성 ' + sieges + '승' : ''}${duels ? ' · 일기토 ' + duels + '승' : ''} — 그가 지난 바다마다 적의 돛이 쓰러져 있었다.`.replace(/  +/g, ' ');
+
+  /* 3단락 — 동료와 시대 */
+  let p3 = '';
+  if (compTxt) p3 += `갑판을 함께 지키던 ${compTxt}이(가) 마지막까지 그의 곁을 떠나지 않았다. `;
+  if (supTxt) p3 += `${supTxt}의 이름은 그가 세운 공적과 함께 오래 남을 것이다. `;
+  p3 += `역사는 ${altCount}번의 다른 길과 ${supCount}번의 멎은 사건을 기록했다. ${eraTxt} — ${st.year}년의 바다는 그의 부재를 가장 먼저 알게 될 것이다.`;
+
+  /* 4단락 — 유지와 후계 */
+  const heirLine = heir ? `${heir.relation || heir.role || '후계자'} ${heir.name}이(가) 남겨진 함대와 유지를 이어받는다.` : '남겨진 함대는 가문의 후계자가 이어받는다.';
+  const p4 = `그의 깃발은 내려갔지만 함대는 멈추지 않는다. ${heirLine} ${genNow}대의 항해가 여기서 끝나고, 새로운 선장의 ${genNow + 1}대 항해가 시작된다.`;
+
+  const paragraphs = [p1, p2, p3, p4];
+  const placeShort = place.replace(/\s*앞바다$/, '');
+  const verbMap = { naval: '잠들다', land: '쓰러지다', duel: '홀로 맞서다', prison: '감옥에서 눈감다', other: '조용히 눈감다' };
+  const seaName = (p.faction && p.faction !== '무소속') ? p.faction : '자유';
+  const epitaph = `“${seaName}의 바다를 지키다, ${st.year}년 ${placeShort}에서 ${verbMap[kind]}”`;
+  return { kind, kindLabel, cause, place, paragraphs, epitaph, text: paragraphs.join('\n\n') };
+}
+
+/* 후계자 후보 2~3명 (장남·장녀·제자/수제자·부관) */
+function deathHeirCandidates(){
+  if (!state) return [];
+  const pd = state.pendingDeath || {};
+  if (Array.isArray(pd.candidates) && pd.candidates.length) return pd.candidates;
+  const p = state.player || {};
+  const faction = p.faction || '조선';
+  const pool = (typeof NAMES_BY_FACTION !== 'undefined' ? (NAMES_BY_FACTION[faction] || NAMES_BY_FACTION['조선']) : ['김항해', '이바다', '박돛']).slice();
+  const used = new Set([p.name]);
+  const pickName = () => {
+    let n = pool[Math.floor(Math.random() * pool.length)] || '가문 후계자';
+    for (let k = 0; k < 15 && used.has(n); k++) n = pool[Math.floor(Math.random() * pool.length)] || n;
+    if (used.has(n)) n = n + ' (후계)';
+    used.add(n); return n;
+  };
+  const offs = [];
+  (state.officers || []).forEach(n => {
+    if ((typeof isDeadHero === 'function') && isDeadHero(n)) return;
+    const l = (typeof officerLoyaltyOf === 'function') ? officerLoyaltyOf(n) : 60;
+    const t = (typeof talentByName === 'function') ? talentByName(n) : null;
+    offs.push({ name: n, loyalty: Math.round(l), role: t ? t.role : '부관', relation: '부관', officer: true, stats: null });
+  });
+  offs.sort((a, b) => b.loyalty - a.loyalty);
+  const out = [];
+  const genIdx = (state.gen || (p.generation || 1)) % 2 === 0;
+  if (offs.length >= 2){
+    out.push(Object.assign({}, offs[0], { relation: '수제자' }));
+    out.push(Object.assign({}, offs[1], { relation: '부관' }));
+    out.push({ name: pickName(), loyalty: null, role: '가문 후계자', relation: genIdx ? '장녀' : '장남', officer: false, stats: null });
+  } else if (offs.length === 1){
+    out.push(Object.assign({}, offs[0], { relation: '수제자' }));
+    out.push({ name: pickName(), loyalty: null, role: '가문 후계자', relation: '장남', officer: false, stats: null });
+    out.push({ name: pickName(), loyalty: null, role: '가문 후계자', relation: '장녀', officer: false, stats: null });
+  } else {
+    out.push({ name: pickName(), loyalty: null, role: '가문 후계자', relation: '장남', officer: false, stats: null });
+    out.push({ name: pickName(), loyalty: null, role: '가문 후계자', relation: '장녀', officer: false, stats: null });
+    out.push({ name: pickName(), loyalty: null, role: '가문 후계자', relation: '제자', officer: false, stats: null });
+  }
+  pd.candidates = out;
+  return out;
+}
+function deathHeirButtonSub(c){
+  if (!c) return '';
+  if (c.officer) return `${esc(c.relation || '부관')} · 충성 ${Math.round(c.loyalty || 0)} · ${esc(c.role || '부관')}`;
+  return `가문 후계자 · ${esc(c.relation || '장남')}`;
+}
+function deathPickHeir(i){
+  if (!state || !state.pendingDeath) return;
+  state.deathHeirPick = i;
+  deathRefreshHeirPick();
+  sfx('click');
+}
+function deathRefreshHeirPick(){
+  if (!state || !state.pendingDeath) return;
+  const cands = deathHeirCandidates();
+  const sel = Math.min(Math.max(0, state.deathHeirPick || 0), Math.max(0, cands.length - 1));
+  document.querySelectorAll('#death-heir-cards .death-heir-opt').forEach((el, i) => {
+    el.classList.toggle('on', i === sel);
+    el.setAttribute('aria-pressed', i === sel ? 'true' : 'false');
+  });
+  const btn = document.getElementById('dt-heir'); const c = cands[sel];
+  if (btn && c){
+    btn.dataset.heirName = c.name; btn.dataset.relation = c.relation || '';
+    btn.innerHTML = `<b>⚔️ 후계자로 계속 항해 — ${esc(c.name)} 계승</b><div class="ps-sub">${deathHeirButtonSub(c)}</div>`;
+  }
+}
+
+/* ============================================================================
+   훅 설치 — chooseEvent · closeEventResult · closeGenericModal · advanceDay
+============================================================================ */
+function endingInstallHooks(){
+  if (typeof chooseEvent === 'function' && !chooseEvent.__endingHook){
+    const _ce = chooseEvent;
+    chooseEvent = function(eid, idx){
+      const r = _ce.apply(this, arguments);
+      try {
+        if (state && eid === 'noryang'){
+          endingEnsureDefaults();
+          state.noryangResolved = true;
+          state.noryangResolvedDate = `${state.year}.${state.month}.${state.day}`;
+        }
+      } catch (e) {}
+      return r;
+    };
+    chooseEvent.__endingHook = true;
+  }
+  if (typeof closeEventResult === 'function' && !closeEventResult.__endingHook){
+    const _cer = closeEventResult;
+    closeEventResult = function(){
+      const r = _cer.apply(this, arguments);
+      setTimeout(() => { if (state && !document.querySelector('.modal-overlay.show')) endingCheck(); }, 45);
+      return r;
+    };
+    closeEventResult.__endingHook = true;
+  }
+  if (typeof closeGenericModal === 'function' && !closeGenericModal.__endingHook){
+    const _cg = closeGenericModal;
+    closeGenericModal = function(opts){
+      const r = _cg.apply(this, arguments);
+      setTimeout(() => { if (state && !document.querySelector('.modal-overlay.show')) endingCheck(); }, 150);
+      return r;
+    };
+    closeGenericModal.__endingHook = true;
+  }
+  if (typeof advanceDay === 'function' && !advanceDay.__endingHook){
+    const _ad = advanceDay;
+    advanceDay = function(){
+      const r = _ad.apply(this, arguments);
+      if (state){
+        endingDateReached = state.year >= 1600;   // 실제 날짜 진행으로 1600년/1620년 문턱 도달 (새 항해 시 초기화)
+        if (!document.querySelector('.modal-overlay.show')) endingCheck();
+      }
+      return r;
+    };
+    advanceDay.__endingHook = true;
+  }
+}
+try { endingInstallHooks(); } catch (e) { console.warn('ending hooks', e); }
 
 </script>
 <!-- PWA 서비스 워커 등록 (https에서만) -->
