@@ -2,7 +2,7 @@
   "id": "./",
   "name": "대항해 1592 : 난중항해일기",
   "short_name": "대항해 1592",
-  "description": "1592년 임진왜란, 조선·일본·명나라·류큐·오스만까지 78개 항구를 누비는 동아시아 대항해시대 무료 웹게임. 3D 지구본·실존 영웅 50인·해전·교역·역사 이벤트 43건.",
+  "description": "1592년 임진왜란, 조선·일본·명나라·류큐·오스만까지 92개 항구를 누비는 동아시아 대항해시대 무료 웹게임. 3D 지구본·실존 영웅 50인·해전·교역·역사 이벤트 43건.",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./",
@@ -28,7 +28,7 @@
     {
       "src": "./screenshots/screenshot-02-globe-1920x1080.png",
       "sizes": "1920x1080", "type": "image/png", "form_factor": "wide",
-      "label": "3D 지구본 — 78개 항구와 대권 항로"
+      "label": "3D 지구본 — 92개 항구와 대권 항로"
     },
     {
       "src": "./screenshots/screenshot-03-battle-1920x1080.png",
