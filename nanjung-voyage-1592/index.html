@@ -2444,23 +2444,56 @@ function explorationPct(){
   if (!fogSeaTotal) return 0;
   return Math.min(100, Math.round(fogSeaCount / fogSeaTotal * 1000) / 10);
 }
-function rankScore(){
-  return state.reputation + state.stats.wins * 8 + Math.max(0, state.stats.tradeProfit) / 120
-    + state.discovered.length * 2 + (state.stats.reported || 0) * 1 + state.stats.duels * 4;
+function rankScore(st){
+  const s = st || state;
+  if (!s) return 0;
+  const stt = s.stats || {};
+  return (s.reputation || 0) + (stt.wins || 0) * 8 + Math.max(0, stt.tradeProfit || 0) / 120
+    + (s.discovered || []).length * 2 + (stt.reported || 0) * 1 + (stt.duels || 0) * 4;
 }
+/* v3.9.7 — 작위 칭호 문턱을 대폭 상향(70/110/160/300/430 → 150/320/600/1100/1800).
+   상관 직급(SUPERIOR_RANKS: 견습 항해원~총사령관)과 별개인 독립 선장의 작위다. 상관 휘하일 때는 작위 승급·표시를 열지 않는다(checkRank·rankTitleName). */
 const RANKS = [
-  { score:0, name:'무명 선장' }, { score:70, name:'해상 상단주' }, { score:110, name:'수군 별장' },
-  { score:160, name:'통제사' }, { score:300, name:'대제독' }, { score:430, name:'천하를 주름잡는 거상·명장' }
+  { score:0, name:'무명 선장' }, { score:150, name:'해상 상단주' }, { score:320, name:'수군 별장' },
+  { score:600, name:'통제사' }, { score:1100, name:'대제독' }, { score:1800, name:'천하를 주름잡는 거상·명장' }
 ];
+function rankIdxForScore(sc){
+  let idx = 0;
+  RANKS.forEach((r, i) => { if ((sc || 0) >= r.score) idx = i; });
+  return idx;
+}
+function rankNextForScore(sc){                       // 현재 종합 점수 기준 다음 목표(점수 문턱) — 관청의 '독립 후 작위 해금' 안내용
+  sc = (sc == null) ? rankScore() : sc;
+  for (let i = 0; i < RANKS.length; i++) if (sc < RANKS[i].score) return { idx:i, score:RANKS[i].score, name:RANKS[i].name };
+  return null;
+}
+function rankTitleName(){                            // 표시용 칭호 — v3.9.7: 상관 휘하일 때는 상관 직급명(견습 항해원~총사령관)만, 독립 후에만 작위(RANKS)
+  if (!state) return '무명 선장';
+  if (state.superior && typeof SUPERIOR_RANKS !== 'undefined' && typeof superiorRankIdx === 'function'){
+    const i = superiorRankIdx(state.superior.merit || 0, (typeof superiorServiceDays === 'function') ? superiorServiceDays(state.superior) : 0);
+    return (SUPERIOR_RANKS[i] && SUPERIOR_RANKS[i].name) || SUPERIOR_RANKS[0].name;
+  }
+  return (RANKS[state.rankIdx || 0] || RANKS[0]).name;
+}
 function checkRank(silent){
   if (!state) return;
-  let idx = 0;
-  RANKS.forEach((r, i) => { if (rankScore() >= r.score) idx = i; });
+  if (state.superior) return;   // v3.9.7 — 상관 휘하: 작위(통제사·대제독 등) 승급·축하금·표시 보류. 독립한 뒤 checkRank가 한꺼번에 정산한다
+  const idx = rankIdxForScore(rankScore());
   if (idx > (state.rankIdx || 0)) {
     state.rankIdx = idx; state.silver += 100 * idx;
     addLog('작위 상승: ' + RANKS[idx].name);
     if (!silent) openSimpleModal('🎖 작위 상승', `<p><b>${RANKS[idx].name}</b> 칭호 획득!</p><p class="muted" style="margin-top:4px;">축하금 ${100 * idx}냥</p>`);
   }
+}
+/* v3.9.7 — 옛 점수 문턱(70/110/160/300/430)으로 부풀려진 state.rankIdx 를 새 문턱 기준으로 1회 재계산.
+   이미 받은 은화 축하금은 회수하지 않고, 점수가 허용하는 것보다 높은 rankIdx 만 내린다. v397RankReset 로 멱등. */
+function migrateSaveV397(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  if (!st || st.v397RankReset) return false;
+  const newIdx = rankIdxForScore(rankScore(st));
+  if (newIdx < (st.rankIdx || 0)) st.rankIdx = newIdx;
+  st.v397RankReset = 1;
+  return true;
 }
 
 /* ============================================================================
@@ -4739,7 +4772,7 @@ function showFinalEnding(){
   codex.endings = andUnique(codex.endings, '대항해 완성');
   try { localStorage.setItem(CODEX_KEY, JSON.stringify(codex)); } catch (e) {}
   const vis = collabRealVisitedCount();
-  openSimpleModal('🎊 대항해 완성', `<div class="start-hero"><h2>일곱 해역 제패</h2><p style="font-size:11px;margin-top:4px;">${state.year}년 ${state.month}월 · ${RANKS[state.rankIdx || 0].name}</p></div>
+  openSimpleModal('🎊 대항해 완성', `<div class="start-hero"><h2>일곱 해역 제패</h2><p style="font-size:11px;margin-top:4px;">${state.year}년 ${state.month}월 · ${esc(rankTitleName())}</p></div>
     <p>일곱 해역의 미지의 바다를 모두 밝혔다.</p>
     <p style="margin-top:8px;">항구 <b>${vis}/${realPortTotal()}</b> · 발견 <b>${state.discovered.length}/${DISCOVERIES.length}</b> · 승리 <b>${state.stats.wins}</b> · 일기토 <b>${state.stats.duels}</b>승<br>교역 이익 <b>${fmt(state.stats.tradeProfit)}냥</b> · 투자 <b>${fmt(state.stats.investTotal || 0)}냥</b>${collabVisitedLabel()}</p>
     <div style="margin-top:8px;"><button class="primary" onclick="closeGenericModal()">항해 계속</button></div>`);
@@ -5413,7 +5446,19 @@ function buyUpgrade(id){
 function renderOffice(el, p){
   const mine = p.invested || 0, riv = p.rivals || 320, pct = influencePct(p);
   const unreported = state.discovered.filter(id => !(state.reported || []).includes(id));
-  const r = RANKS[state.rankIdx || 0], nextR = RANKS[(state.rankIdx || 0) + 1];
+  const rSc = rankScore();
+  let rankHtml;
+  if (state.superior && typeof SUPERIOR_RANKS !== 'undefined'){
+    // v3.9.7 — 상관 휘하: 작위(RANKS) 대신 상관 직급만 보여 주고, 독립 후 작위 해금 안내 1줄
+    const sIdx = superiorRankIdx(state.superior.merit || 0, (typeof superiorServiceDays === 'function') ? superiorServiceDays(state.superior) : 0);
+    const supR = SUPERIOR_RANKS[sIdx] || SUPERIOR_RANKS[0];
+    const nxt = rankNextForScore(rSc);
+    rankHtml = `<div class="tiny" id="office-rank-line">현재 <b>${esc(supR.name)}</b> · ${esc(state.superior.name)} 휘하 (공적 ${fmt(state.superior.merit || 0)} · 복무 ${(typeof superiorServiceDays === 'function') ? superiorServiceDays(state.superior) : 0}일)</div>`
+      + `<div class="tiny" id="office-rank-lock">🔒 독립 후 작위 해금 (현재 종합 점수 ${Math.round(rSc)} · ${nxt ? `다음 목표 <b>${esc(nxt.name)}</b> ${nxt.score}점` : '최고 작위 도달'})</div>`;
+  } else {
+    const r = RANKS[state.rankIdx || 0] || RANKS[0], nextR = RANKS[(state.rankIdx || 0) + 1];
+    rankHtml = `<div class="tiny" id="office-rank-line">현재 <b>${r.name}</b> (명성 ${Math.round(state.reputation)} · 종합 점수 ${Math.round(rSc)})${nextR ? ` → 다음 작위 <b>${nextR.name}</b> (${nextR.score}점)` : ' — 최고 작위'}</div>`;
+  }
   const ownRegions = REGIONS.map(rg => ({ rg, st: regionStats(rg.id) }));
   el.innerHTML = `<div class="card">
     <h3>🏛 ${p.name} 관청 <span>${p.owner} · 발전도 ${Math.round(p.dev)} · 치안 ${Math.round(p.stability)}%</span></h3>
@@ -5429,7 +5474,7 @@ function renderOffice(el, p){
     <p class="muted">발전도↑ 매입가↓ · 점유율 경쟁</p>
     ${(typeof acadOfficeHtml === 'function') ? acadOfficeHtml(p) : ((unreported.length ? `<div class="sect-t">🏛 학회 보고 — 미보고 발견물 ${unreported.length}건</div><button class="primary small" onclick="reportDiscoveries()">학회 보고</button>` : '<div class="sect-t">🏛 학회 보고</div><div class="muted">보고할 발견물 없음</div>'))}
     <div class="sect-t">🎖 작위</div>
-    <div class="tiny">현재 <b>${r.name}</b> (명성 ${Math.round(state.reputation)} · 종합 점수 ${Math.round(rankScore())})${nextR ? ` → 다음 작위 <b>${nextR.name}</b> (${nextR.score}점)` : ' — 최고 작위'}</div>
+    ${rankHtml}
     <div class="sect-t">🗺 7해역 제패 현황</div>
     ${ownRegions.map(({ rg, st }) => `<div class="goal-row ${state.conquered[rg.id] ? 'done' : ''}"><span>${rg.name}${state.conquered[rg.id] ? ' ✓' : ''}</span><span>방문 ${st.visit}/${st.need.visit} · 발견 ${st.disc}/${st.need.disc} · 투자 ${fmt(st.invest)}/${fmt(st.need.invest)}</span></div>`).join('')}
   </div>
@@ -5590,6 +5635,7 @@ function loadStateFromJsonText(rawText, fromFile){
     document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
     if (typeof migrateSaveV38 === 'function') migrateSaveV38(state);   // v3.8 — 구 좌표(3000×1700) 세이브를 새 1:1 좌표계로 변환
     if (typeof migrateSaveV388 === 'function') migrateSaveV388(state);   // v3.8.8 — 78항구 세이브를 92항구 지도로 이전(제거된 항구 → 가장 가까운 유지 항구)
+    if (typeof migrateSaveV397 === 'function') migrateSaveV397(state);   // v3.9.7 — 옛 작위 문턱(70/110/160/300/430) 세이브의 rankIdx 를 새 문턱(150/320/600/1100/1800) 기준으로 1회 정상화(멱등)
     if (state.player && isLand(state.player.x, state.player.y) && !(typeof mythAmphibFlagship === 'function' && mythAmphibFlagship())) { const ns = nearestSea(state.player.x, state.player.y); state.player.x = ns.x; state.player.y = ns.y; }   // v3.8.2 — 구 세이브 위치가 새 풀해상도 마스크에서 육지면 바다로 (v3.8.9 — 수륙양용선 기함은 육지 위 위치 유지)
     initLandRoads(); travelMode = 'sea';
     const tms = document.getElementById('tm-sea'), tml = document.getElementById('tm-land'); if (tms) tms.classList.add('on'); if (tml) tml.classList.remove('on');
@@ -6323,7 +6369,7 @@ function beginPrologue(){
     visitedPorts:[player.curPort], conquered:{}, firedEvents:EVENTS.filter(ev => ev.y < _sy || (ev.y === _sy && ev.m < 1)).map(ev => ev.id), mods:[], perks:[],
     stats:{ wins:0, duels:0, tradeProfit:0, reported:0, investTotal:0, trades:0, rumors:0, distanceKm:0 },
     aiFleets: spawnAIFleets(), logs:[], fogPoints:[], trail:[],
-    upgrades:{ cannon:0, hull:0, sail:0, cargo:0 }, rankIdx:0, sailSpeed:1, daysAtSea:0, obsDay:-1, cd:{ rest:-999 },
+    upgrades:{ cannon:0, hull:0, sail:0, cargo:0 }, rankIdx:0, v397RankReset:1, sailSpeed:1, daysAtSea:0, obsDay:-1, cd:{ rest:-999 },
     mission:{ stage:'m1', accepted:false, mentor: mentorFor(player) },
     endingShown:false, worldVer:5, portsVer:92, captivity:null, superior:null, history:[], safePorts:[],
     captives:[], deadHeroes:[], pendingCapture:null, pendingDeath:null, recruits:{}, conqueredPorts:[], beginYear:_sy,
@@ -6655,7 +6701,7 @@ function renderHUD(force){
     : '⚓ 함대: 동행';
   document.getElementById('hud-tl').innerHTML = `${pt}<div class="who" style="min-width:0;">
     <div class="nm">${esc(p.name)} <span class="badge b-${p.faction}">${p.faction}</span></div>
-    <div class="tiny">${RANKS[state.rankIdx || 0].name} · 기함 ${p.ship}</div>
+    <div class="tiny">${rankTitleName()} · 기함 ${p.ship}</div>
     <div class="bar-wrap"><div class="bar-fill ${hpPct < 35 ? 'red' : ''}" style="width:${hpPct}%"></div></div>
     <div class="tiny" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px;">${status}</div>
     <div class="tiny fleet-line ${sepNow ? (fStolen ? 'stolen' : 'sep') : ''}">${fleetTxt}</div>
@@ -6681,7 +6727,7 @@ function renderHUD(force){
     (isMob ? `<div class="r windrow">풍향 ${esc(w.name)}</div>` : '') +
     `<div class="r">보급 <b class="${sup < 5 ? 'low' : ''}">${sup}일</b>${(!isMob && state.daysAtSea) ? ' · 출항 ' + state.daysAtSea + '일' : ''}</div>` +
     `<div class="r">탐험 <b>${explorationPct()}%</b> · 발견 ${state.discovered.length}/${DISCOVERIES.length}${unreported ? ` <span style="color:#a62c2c">미보고 ${unreported}</span>` : ''}</div>` +
-    `<div class="r">해역 <b>${conq}/7</b> · 작위 ${state.rankIdx || 0}/5</div>` +
+    `<div class="r">해역 <b>${conq}/7</b> · ${(state.superior && typeof SUPERIOR_RANKS !== 'undefined') ? `직급 ${esc(rankTitleName())}` : `작위 ${state.rankIdx || 0}/5`}</div>` +
     ((typeof ostAdEmergencyWaterVisible === 'function' && ostAdEmergencyWaterVisible()) ? `<div class="r"><button class="small paper-btn ost-ad-btn" id="ost-rd-water" onclick="ostRewardEmergencyWater()">📺 긴급 식수 +120</button></div>` : '');
   if (isMobileLayout()) renderSheet();
   updateChips();
@@ -11205,6 +11251,7 @@ function superiorIndependence(){
         <div><span>지원 기함</span><b>${esc(giftShip)}</b></div>
         <div><span>${via === 'silver' ? '계약금 상환' : '지원금'}</span><b>${via === 'silver' ? '−' + fmt(SUPERIOR_INDEP_SILVER) + '냥' : '+200냥'}</b></div>
         <div><span>명성</span><b>+10</b></div>
+        <div><span>작위</span><b id="ind-rank">${esc((RANKS[state.rankIdx || 0] || RANKS[0]).name)}</b></div>
         <div><span>소속</span><b>${esc(state.player.faction)} 독립 선장</b></div>
         <div><span>함선</span><b>${state.ships.length}척</b></div>
       </div>
@@ -12899,8 +12946,10 @@ function cpFameTier(c){
   return (rating >= 82 || c.size >= 3) ? 2 : 1;
 }
 function cpPlayerRankIdx(){
-  const sup = (state && state.superior && typeof superiorRankIdx === 'function') ? superiorRankIdx(state.superior.merit || 0, superiorServiceDays(state.superior)) : 0;
-  return Math.max(sup, state.rankIdx || 0);
+  // v3.9.7 — 상관 휘하일 때는 실제 상관 직급(sup)만 사용한다. 독립했을 때만 작위(state.rankIdx)를 쓴다.
+  if (!state) return 0;
+  if (state.superior) return (typeof superiorRankIdx === 'function') ? superiorRankIdx(state.superior.merit || 0, (typeof superiorServiceDays === 'function') ? superiorServiceDays(state.superior) : 0) : 0;
+  return state.rankIdx || 0;
 }
 function cpRecruitLock(c){
   if (!c) return '포로 없음';
@@ -13502,13 +13551,13 @@ function openDeathModal(){
   if (landBattle){ landBattle.paused = true; landBattle = null; }
   const begin = state.beginYear || state.year;
   const s = state.stats || {};
-  const rankName = RANKS[state.rankIdx || 0].name;
-  let rankExtra = '';
+  const rankName = rankTitleName();
+  let rankLabel = rankName;
   if (state.superior){
-    const sr = (typeof SUPERIOR_RANKS !== 'undefined') ? SUPERIOR_RANKS[superiorRankIdx(state.superior.merit)] : null;
-    rankExtra += ` · ${state.superior.name} 휘하${sr ? ' ' + sr.name : ''}`;
+    const sr = (typeof SUPERIOR_RANKS !== 'undefined' && typeof superiorRankIdx === 'function') ? SUPERIOR_RANKS[superiorRankIdx(state.superior.merit || 0, (typeof superiorServiceDays === 'function') ? superiorServiceDays(state.superior) : 0)] : null;
+    rankLabel = `${(sr && sr.name) || rankName} · ${state.superior.name} 휘하`;
   }
-  if (state.rebel) rankExtra += ' · 반란군 🏴';
+  if (state.rebel) rankLabel += ' · 반란군 🏴';
   // v3.8.5 — 장문 서사(3~4단락) + 묘비명 + 후계자 후보 카드
   const narr = (typeof deathNarrativeFor === 'function') ? deathNarrativeFor(pd) : { kind: 'other', kindLabel: '전사', paragraphs: [`${state.year}년 ${pd.date || ''} ${pd.cause || '치명상'} — ${p.name}의 항해가 여기서 끝났다.`], epitaph: '“바다에 잠든 선장”' };
   pd.epitaph = pd.epitaph || narr.epitaph;
@@ -13527,7 +13576,7 @@ function openDeathModal(){
       ${narrHtml}
       <div class="bt-res-grid death-grid">
         <div><span>활동 연도</span><b id="dt-years">${begin} ~ ${state.year}년</b></div>
-        <div><span>최고 신분</span><b id="dt-rank">${esc(rankName)}${esc(rankExtra)}</b></div>
+        <div><span>최고 신분</span><b id="dt-rank">${esc(rankLabel)}</b></div>
         <div><span>격침·육전 승수</span><b id="dt-wins">해전 ${s.wins || 0} · 육전 ${s.landWins || 0} · 공성 ${s.sieges || 0} · 격침 ${s.sunkTotal || 0}척</b></div>
         <div><span>발견물</span><b id="dt-disc">${state.discovered.length}/${DISCOVERIES.length}</b></div>
         <div><span>포로·귀순·전사</span><b id="dt-record">생포 ${captureCount} · 등용 ${s.recruited || 0} · 귀순 ${s.defects || 0} · 처형 ${s.executed || 0}</b></div>
@@ -13578,7 +13627,7 @@ function deathHeir(){
     Object.keys(state.cabins || {}).forEach(k => { if (state.cabins[k] === heirName) state.cabins[k] = null; });
   }
   // v3.8.5 — 선대 추모 기록(state.ancestors) · 가문 세대(state.gen)
-  const rankName = (typeof RANKS !== 'undefined' && RANKS[state.rankIdx || 0]) ? RANKS[state.rankIdx || 0].name : '무명 선장';
+  const rankName = (typeof rankTitleName === 'function') ? rankTitleName() : ((typeof RANKS !== 'undefined' && RANKS[state.rankIdx || 0]) ? RANKS[state.rankIdx || 0].name : '무명 선장');
   const narr = (typeof deathNarrativeFor === 'function') ? deathNarrativeFor(pd) : null;
   const epitaph = pd.epitaph || (narr && narr.epitaph) || '';
   state.ancestors = state.ancestors || [];
@@ -17453,7 +17502,7 @@ function endingFinalJudgement(d){
     return Object.assign({ id: 'final_bridge', kind: 'final', condition: '히든 — 내륙 전설의 도시 샹그릴라 · 파이티티 2곳 모두 발견' }, FINAL_ENDINGS.final_bridge);
   if (d.rebel || d.wantedLv2 > 0 || (d.conqueredCount >= 3 && d.faction === '무소속'))
     return Object.assign({ id: 'final_rebel', kind: 'final', condition: '자국 반역·수배 Lv2 / 독립 세력 공성 다수' }, FINAL_ENDINGS.final_rebel);
-  const highRank = d.supRankIdx >= 3 || d.rankIdx >= 4;                         // 부제독 이상 (또는 독립 대제독)
+  const highRank = d.supName ? (d.supRankIdx >= 3) : (d.rankIdx >= 4);   // v3.9.7 — 상관 휘하: 부제독 이상 / 독립: 대제독 이상(새 기준 1,100점)
   const topRecord = d.military >= 15 || d.wins >= 12 || (d.wins >= 8 && d.landWins >= 4);
   if (highRank && topRecord && d.loyalHome)
     return Object.assign({ id: 'final_admiral', kind: 'final', condition: '부제독 이상 · 해전/육전/공성 최상위 · 자국 충성 유지' }, FINAL_ENDINGS.final_admiral);
@@ -17508,7 +17557,7 @@ function endingBuildMidRecord(due, d){
 function endingMidHtml(rec){
   const d = rec.snapshot || endingStatsData();
   const badge = rec.titleBadge || judgeMidTitle(d);
-  const rankLine = (d.supName ? `${esc(d.supName)} 휘하 ${esc(d.supRank || '')}` : '독립 선장') + ` · ${esc(d.rankName)}`;
+  const rankLine = d.supName ? `${esc(d.supName)} 휘하 ${esc(d.supRank || '')}` : `독립 선장 · ${esc(d.rankName)}`;   // v3.9.7 — 상관 휘하일 때는 상관 직급명만
   const ancHtml = endingAncestorsHtml(d);
   return `<div id="mid-ending-card" class="ending-card" data-ending="${esc(rec.id)}" data-reason="${esc(rec.reason || '')}">
     <div class="ending-hero"><div class="ending-emoji">${rec.emoji}</div><h3 id="mid-title">${esc(rec.title)}</h3>
@@ -17542,7 +17591,7 @@ function endingScoreTableHtml(d){
     ['교역 순이익·투자', `${fmt(d.tradeProfit)}냥 · ${fmt(d.investTotal)}냥`],
     ['방문 항구·발견물', `${d.visited}/${d.portsTotal} · ${d.discovered}/${d.discTotal}`],
     ['명성·자산', `${fmt(d.reputation)} · ${fmt(d.silver)}냥`],
-    ['직급·가문', `${d.supName ? d.supName + ' 휘하 ' + (d.supRank || '') : '독립'} · ${d.rankName} · ${d.gen}대`],
+    ['직급·가문', `${d.supName ? d.supName + ' 휘하 ' + (d.supRank || '') : '독립 · ' + d.rankName} · ${d.gen}대`],
     ['외교·수배', `우방 ${d.allyCount} · 수배 ${d.wantedCount}${d.wantedLv2 ? ' (Lv2)' : ''}`],
     ['역사 분기', `정사 ${d.firedCount} · 대체 ${d.altCount} · 억제 ${d.suppressedCount}`],
     ['함대·병력', `함선 ${d.ships}척 · 병력 ${fmt(d.troops)}명`],
@@ -17699,7 +17748,7 @@ function openChronicle(){
   const finHtml = fin
     ? `<div class="chron-card done" id="chron-final-card"><div class="chron-ttl">${fin.emoji} <b>${esc(fin.title)}</b> <span class="tiny">달성 ${esc(fin.dateLabel || '')}</span></div><p class="tiny">판정: ${esc(fin.condition || '')}</p><button class="primary small" id="chron-view-final" onclick="endingReopen('final')">🌅 최종 엔딩 다시 보기</button></div>`
     : `<div class="chron-card locked" id="chron-final-card"><div class="chron-ttl">🌅 <b>1620년 최종 엔딩</b> — 아직 미도달</div><p class="tiny" id="chron-final-hint">${esc(finHint)}</p></div>`;
-  const rankName = (typeof RANKS !== 'undefined' && RANKS[state.rankIdx || 0]) ? RANKS[state.rankIdx || 0].name : '무명 선장';
+  const rankName = (typeof rankTitleName === 'function') ? rankTitleName() : ((typeof RANKS !== 'undefined' && RANKS[state.rankIdx || 0]) ? RANKS[state.rankIdx || 0].name : '무명 선장');
   openSimpleModal('📜 연대기 결산', `<div class="chron-wrap" id="chronicle">
     <p class="tiny" id="chron-now">현재 — ${state.year}년 ${state.month}월 · ${esc(state.player.name)} (${state.gen || 1}대) · ${esc(rankName)}</p>
     ${midHtml}
@@ -17743,13 +17792,14 @@ function deathNarrativeFor(pd, opts){
   const begin = st.beginYear || st.year;
   const years = Math.max(0, st.year - begin);
   const place = endingPlaceName();
-  const rankName = (typeof RANKS !== 'undefined' && RANKS[st.rankIdx || 0]) ? RANKS[st.rankIdx || 0].name : '무명 선장';
+  // v3.9.7 — 상관 휘하일 때는 상관 직급명을 쓴다(작위 칭호는 독립 후에만)
   let supTxt = '';
   if (st.superior && st.superior.name){
     const sIdx = (typeof superiorRankIdx === 'function') ? superiorRankIdx(st.superior.merit || 0, (typeof superiorServiceDays === 'function') ? superiorServiceDays(st.superior) : 0) : 0;
     const sr = (typeof SUPERIOR_RANKS !== 'undefined' && SUPERIOR_RANKS[sIdx]) ? SUPERIOR_RANKS[sIdx] : null;
     supTxt = `${st.superior.name}${sr ? ' ' + sr.name : ''} 휘하`;
   }
+  const rankName = (typeof rankTitleName === 'function') ? rankTitleName() : ((typeof RANKS !== 'undefined' && RANKS[st.rankIdx || 0]) ? RANKS[st.rankIdx || 0].name : '무명 선장');
   const officers = (st.officers || []).filter(n => (typeof isDeadHero === 'function') ? !isDeadHero(n) : true);
   const compTxt = officers.length ? officers.slice(0, 3).join(' · ') : '';
   const visited = (typeof collabRealVisitedCountFor === 'function') ? collabRealVisitedCountFor(st) : (st.visitedPorts || []).length;   // v3.8.6 — 시공의 섬 제외(실존 항구만)
