@@ -1870,13 +1870,14 @@ const REGION_OTHER = {
 const REGION_OTHER_TOTAL = { ea: 18, sea: 11, in: 6, mea: 15, eu: 16, am: 20, oc: 6 };
 // v3.8 — 1:1 등장방형 좌표(1°=10px) 기준 해역 중심·배율: cx=(lon+180)*10, cy=(90-lat)*10
 const REGIONS = [
-  { id:'ea',  name:'동아시아',        cx:3085, cy:555,  zoom:7.2,  need:{visit:10, disc:5, invest:300}, reward:320, ports:[] },
-  { id:'sea', name:'동남아시아',      cx:2920, cy:820,  zoom:4.6,  need:{visit:4,  disc:3, invest:150}, reward:260, ports:REGION_OTHER.sea },
-  { id:'in',  name:'인도양',          cx:2580, cy:770,  zoom:4.2,  need:{visit:3,  disc:3, invest:150}, reward:260, ports:REGION_OTHER.in },
-  { id:'mea', name:'중동·아프리카',   cx:2220, cy:850,  zoom:3.4,  need:{visit:4,  disc:3, invest:150}, reward:260, ports:REGION_OTHER.mea },
-  { id:'eu',  name:'지중해·유럽',     cx:1890, cy:490,  zoom:4.6,  need:{visit:6,  disc:3, invest:300}, reward:320, ports:REGION_OTHER.eu },
-  { id:'am',  name:'대서양·아메리카', cx:1140, cy:760,  zoom:2.5,  need:{visit:5,  disc:3, invest:200}, reward:280, ports:REGION_OTHER.am },
-  { id:'oc',  name:'오세아니아',      cx:3400, cy:1150, zoom:3.4,  need:{visit:2,  disc:2, invest:100}, reward:220, ports:REGION_OTHER.oc }
+  // v3.9.8 — 경쟁 투자액(rivals) 5배·점유율 혜택에 맞춰 해역 투자 목표 10배 상향(합계 13,500냥, 보상은 그대로)
+  { id:'ea',  name:'동아시아',        cx:3085, cy:555,  zoom:7.2,  need:{visit:10, disc:5, invest:3000}, reward:320, ports:[] },
+  { id:'sea', name:'동남아시아',      cx:2920, cy:820,  zoom:4.6,  need:{visit:4,  disc:3, invest:1500}, reward:260, ports:REGION_OTHER.sea },
+  { id:'in',  name:'인도양',          cx:2580, cy:770,  zoom:4.2,  need:{visit:3,  disc:3, invest:1500}, reward:260, ports:REGION_OTHER.in },
+  { id:'mea', name:'중동·아프리카',   cx:2220, cy:850,  zoom:3.4,  need:{visit:4,  disc:3, invest:1500}, reward:260, ports:REGION_OTHER.mea },
+  { id:'eu',  name:'지중해·유럽',     cx:1890, cy:490,  zoom:4.6,  need:{visit:6,  disc:3, invest:3000}, reward:320, ports:REGION_OTHER.eu },
+  { id:'am',  name:'대서양·아메리카', cx:1140, cy:760,  zoom:2.5,  need:{visit:5,  disc:3, invest:2000}, reward:280, ports:REGION_OTHER.am },
+  { id:'oc',  name:'오세아니아',      cx:3400, cy:1150, zoom:3.4,  need:{visit:2,  disc:2, invest:1000}, reward:220, ports:REGION_OTHER.oc }
 ];
 const DISC_REGION = {
   // 동아시아 9
@@ -2493,6 +2494,15 @@ function migrateSaveV397(st){
   const newIdx = rankIdxForScore(rankScore(st));
   if (newIdx < (st.rankIdx || 0)) st.rankIdx = newIdx;
   st.v397RankReset = 1;
+  return true;
+}
+/* v3.9.8 — 경쟁 투자액(rivals) 기본값 5배 상향(320 + tax*6 → 1600 + tax*30)에 맞춰 기존 세이브의 항구 경쟁액을 1회 ×5.
+   v398RivalsScaled 로 멱등. 새 게임은 처음부터 v398RivalsScaled:1 이라 다시 곱하지 않는다. */
+function migrateSaveV398(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  if (!st || st.v398RivalsScaled) return false;
+  if (Array.isArray(st.ports)) st.ports.forEach(p => { if (p) p.rivals = Math.round((p.rivals || 320) * 5); });
+  st.v398RivalsScaled = 1;
   return true;
 }
 
@@ -4506,10 +4516,11 @@ function advanceDay(){
         const arr = (p.hist && p.hist[g.id]) || []; arr.push(Math.round(next[g.id])); if (arr.length > 7) arr.shift(); p.hist = p.hist || {}; p.hist[g.id] = arr;
       });
       p.market = next;
-      p.rivals = Math.round((p.rivals || 320) * (1.01 + Math.random() * 0.018));
+      p.rivals = Math.round((p.rivals || 1600) * (1.01 + Math.random() * 0.018));   // v3.9.8 — 경쟁 투자액 기본값 5배(1,600)
     });
     rollBooms();
     addLog('📅 ' + state.year + '년 ' + state.month + '월 — 새 시세가 열렸습니다');
+    if (typeof settleMonthlyDividends === 'function') settleMonthlyDividends();   // v3.9.8 — 점유율 30%↑ 항구 월간 상단 배당 (같은 달 멱등)
   }
   const onLand = state.player && state.player.routeMode === 'land';
   const amphOnLandD = !!(state.player && state.player.routeMode === 'amphib' && isLand(state.player.x, state.player.y));   // v3.8.9 — 수륙양용선 육지 횡단(보급 정상 소모)
@@ -5032,16 +5043,40 @@ function portMarketDepth(p){          // 항구 시장 깊이 — 거대항·상
   const base = PORT_DEPTH_BY_TYPE[p.type] || 30;
   return base * (0.80 + (p.dev || 50) / 250);
 }
-function portTariffRate(p){           // 관세율 — 자국 4% · 우방 6% · 중립 10% · 불화 18.75% · 적대 22% · 자유항 8%
+/* v3.9.8 — 항구 점유율(influencePct) 구간별 혜택: 관세 할인(%p) + 월간 상단 배당 */
+const SHARE_TIERS = [
+  { pct:75, cut:3, rate:0.008, label:'독점 상권' },
+  { pct:50, cut:2, rate:0.006, label:'과반 상권' },
+  { pct:30, cut:1, rate:0.004, label:'유력 상단' }
+];
+const SHARE_DIV_PER_PORT_CAP = 100;   // 항구당 월 배당 상한(냥)
+const SHARE_DIV_TOTAL_CAP = 500;      // 전체 월 배당 합계 상한(냥)
+function shareTierForPct(pct){
+  pct = Math.max(0, Math.round(pct || 0));
+  for (const t of SHARE_TIERS) if (pct >= t.pct) return t;
+  return null;
+}
+function portShareTier(p){ return shareTierForPct(influencePct(p)); }
+function shareDiscountedTariff(base, pct, isOwn){   // 관세율 − 점유율 할인 %p — 하한 0%, 자국 항구(3%)는 최소 1%
+  const t = shareTierForPct(pct);
+  const r = base - ((t ? t.cut : 0) / 100);
+  return isOwn ? Math.max(0.01, r) : Math.max(0, r);
+}
+function portTariffRate(p){           // 관세율 — 자국 3% · 무소속 6% · 우방 5% · 중립 8% · 불화 15% · 적대 18% → 점유율 30/50/75%↑ 에서 −1/2/3%p
   if (!p) return 0;
   const own = (state && state.player && state.player.faction) || '';
-  if (p.owner === own) return 0.03;
-  if (p.owner === '무소속') return 0.06;
-  const rel = (typeof diploRel === 'function') ? diploRel(p.owner) : 0;
-  if (rel >= 40) return 0.05;
-  if (rel >= -19) return 0.08;      // 중립(−19~+39)
-  if (rel >= -59) return 0.12 * 1.25; // 불화(+25% 할증)
-  return 0.18;                      // 적대
+  const isOwn = p.owner === own;
+  let base;
+  if (isOwn) base = 0.03;
+  else if (p.owner === '무소속') base = 0.06;
+  else {
+    const rel = (typeof diploRel === 'function') ? diploRel(p.owner) : 0;
+    if (rel >= 40) base = 0.05;
+    else if (rel >= -19) base = 0.08;      // 중립(−19~+39)
+    else if (rel >= -59) base = 0.12 * 1.25; // 불화(+25% 할증)
+    else base = 0.18;                      // 적대
+  }
+  return shareDiscountedTariff(base, influencePct(p), isOwn);
 }
 function tradeBuyQuote(p, id, q){      // q개 매입 견적 — 시장 충격(기하급수) 평균 단가 + 시장세
   q = Math.max(1, Math.floor(q));
@@ -5204,6 +5239,7 @@ function renderMarket(el, p){
     ${_tm > 1 ? `<div class="diplo-tariff" id="mkt-tariff">⚠ ${esc(p.owner)} 불화 — 관세할증 +25% 적용 중 (매입 ↑ · 매각 ↓)</div>` : ''}
     <div class="mkt-head"><span>항구 발전도 <b>${Math.round(p.dev)}</b> · 관세 <b id="mkt-tariff-rate">${_tariffPct}%</b> · 점유율 <b>${influencePct(p)}%</b></span>
       <span>수출 ${prof.exports.map(goodName).join('·')} <span class="muted">(싸게)</span> / 수요 ${prof.demands.map(goodName).join('·')} <span class="muted">(비싸게)</span></span></div>
+    <div class="tiny" id="mkt-share-perk">${sharePerkHtml(p)}</div>
     ${(typeof mythPetraBuff === 'function' && mythPetraBuff()) ? `<div class="tiny" style="margin-bottom:4px;"><button class="paper-btn small" id="mkt-petra-notebook" onclick="openPetraNotebook()">📓 정화의 항해 수첩 — 전 세계 실시간 시세·위치 힌트</button></div>` : ''}
     ${ev.kinds ? `<div class="mkt-eval" title="보유 화물 전량을 현 항구 매각가로 팔 때의 예상 손익">📦 화물 평가 ${plBadge(ev.profit, ev.pct)} <span class="muted">현 항구 매각 기준 · ${ev.kinds}종</span></div>` : ''}
     ${booms.length ? `<div class="muted" style="margin-bottom:4px;">🔥 이번 달 유행: ${booms.map(b => goodName(b.good) + ' ×' + b.mult).join(' · ')}</div>` : ''}
@@ -5213,8 +5249,45 @@ function renderMarket(el, p){
   ${(typeof sqFacilityCardHtml === 'function') ? sqFacilityCardHtml('market', p) : ''}`;
 }
 function influencePct(p){
-  const mine = p.invested || 0, riv = p.rivals || 320;
+  const mine = p.invested || 0, riv = p.rivals || 1600;   // v3.9.8 — 경쟁 투자액 기본값 5배(320 → 1,600)
   return Math.round(mine / (mine + riv) * 100);
+}
+/* v3.9.8 — 점유율 혜택 1줄 문구: '점유율 52% · 관세 −2%p · 월 배당 ~12냥 (과반 상권)' */
+function sharePerkText(p){
+  const pct = influencePct(p);
+  const t = shareTierForPct(pct);
+  if (!t) return `점유율 ${pct}% · 혜택 없음 (30%부터 관세 −1%p · 월 배당)`;
+  return `점유율 ${pct}% · 관세 −${t.cut}%p · 월 배당 ~${portShareDividend(p)}냥`;
+}
+function sharePerkHtml(p){
+  const t = portShareTier(p);
+  return sharePerkText(p) + (t ? ` <span class="muted">(${t.label})</span>` : '');
+}
+function portShareDividend(p){        // 항구 하나의 월간 상단 배당(점유율 30%↑ · invested>0) — 항구당 상한 100냥
+  if (!p || p.virtual) return 0;
+  const inv = p.invested || 0;
+  if (!(inv > 0)) return 0;
+  const t = portShareTier(p);
+  if (!t) return 0;
+  return Math.min(SHARE_DIV_PER_PORT_CAP, Math.max(1, Math.round(inv * t.rate)));
+}
+function shareMonthKey(y, m){ return `${y}-${String(m).padStart(2, '0')}`; }
+function settleMonthlyDividends(){     // v3.9.8 — 매달 1일 정산. state.lastDivMonth 로 같은 달 중복 지급 방지(로드·재시작 멱등)
+  if (!state || !Array.isArray(state.ports)) return { total:0, raw:0, count:0, key:null, skipped:true };
+  const key = shareMonthKey(state.year, state.month);
+  if (state.lastDivMonth === key) return { total:0, raw:0, count:0, key, skipped:true };
+  state.lastDivMonth = key;
+  let raw = 0, count = 0;
+  state.ports.forEach(p => {
+    const d = portShareDividend(p);
+    if (d > 0) { raw += d; count++; }
+  });
+  const total = Math.min(SHARE_DIV_TOTAL_CAP, raw);
+  if (total > 0) {
+    state.silver = (state.silver || 0) + total;
+    addLog(`💰 상단 배당 +${fmt(total)}냥 (${count}개 항구)`);
+  }
+  return { total, raw, count, key, skipped:false };
 }
 
 function talentRowHtml(t, isOwnedList, cabinOfOfficer){
@@ -5444,7 +5517,7 @@ function buyUpgrade(id){
 }
 
 function renderOffice(el, p){
-  const mine = p.invested || 0, riv = p.rivals || 320, pct = influencePct(p);
+  const mine = p.invested || 0, riv = p.rivals || 1600, pct = influencePct(p);
   const unreported = state.discovered.filter(id => !(state.reported || []).includes(id));
   const rSc = rankScore();
   let rankHtml;
@@ -5465,13 +5538,15 @@ function renderOffice(el, p){
     ${(typeof v37OfficeDiploHtml === 'function') ? v37OfficeDiploHtml(p) : ''}
     <div class="row" style="margin-bottom:3px;"><span><b>점유율</b> ${pct}% <span class="tiny">(내 투자 ${fmt(mine)}냥 · 경쟁 ${fmt(riv)}냥)</span></span></div>
     <div class="bar-wrap" style="height:10px;"><div class="bar-fill gold" style="width:${pct}%"></div></div>
+    <div class="tiny" id="office-share-guide">점유율 혜택 — 30% 관세−1%p·배당 · 50% −2%p · 75% −3%p</div>
+    <div class="tiny" id="office-share-perk">${sharePerkHtml(p)}</div>
     <div class="wrap" style="margin:8px 0;">
       <button class="primary small" onclick="investPort(100)">100냥 투자</button>
       <button class="small" onclick="investPort(300)">300냥</button>
       <button class="small" onclick="investPort(1000)">1000냥</button>
       <span class="tiny">100냥 → 발전 +3 · 치안 +2 · 명성 +1</span>
     </div>
-    <p class="muted">발전도↑ 매입가↓ · 점유율 경쟁</p>
+    <p class="muted">발전도↑ 매입가↓ · 점유율 30%↑ 관세 할인·매달 상단 배당</p>
     ${(typeof acadOfficeHtml === 'function') ? acadOfficeHtml(p) : ((unreported.length ? `<div class="sect-t">🏛 학회 보고 — 미보고 발견물 ${unreported.length}건</div><button class="primary small" onclick="reportDiscoveries()">학회 보고</button>` : '<div class="sect-t">🏛 학회 보고</div><div class="muted">보고할 발견물 없음</div>'))}
     <div class="sect-t">🎖 작위</div>
     ${rankHtml}
@@ -5636,6 +5711,7 @@ function loadStateFromJsonText(rawText, fromFile){
     if (typeof migrateSaveV38 === 'function') migrateSaveV38(state);   // v3.8 — 구 좌표(3000×1700) 세이브를 새 1:1 좌표계로 변환
     if (typeof migrateSaveV388 === 'function') migrateSaveV388(state);   // v3.8.8 — 78항구 세이브를 92항구 지도로 이전(제거된 항구 → 가장 가까운 유지 항구)
     if (typeof migrateSaveV397 === 'function') migrateSaveV397(state);   // v3.9.7 — 옛 작위 문턱(70/110/160/300/430) 세이브의 rankIdx 를 새 문턱(150/320/600/1100/1800) 기준으로 1회 정상화(멱등)
+    if (typeof migrateSaveV398 === 'function') migrateSaveV398(state);   // v3.9.8 — 경쟁 투자액 5배 상향에 맞춰 기존 세이브 rival ×5 (v398RivalsScaled 멱등)
     if (state.player && isLand(state.player.x, state.player.y) && !(typeof mythAmphibFlagship === 'function' && mythAmphibFlagship())) { const ns = nearestSea(state.player.x, state.player.y); state.player.x = ns.x; state.player.y = ns.y; }   // v3.8.2 — 구 세이브 위치가 새 풀해상도 마스크에서 육지면 바다로 (v3.8.9 — 수륙양용선 기함은 육지 위 위치 유지)
     initLandRoads(); travelMode = 'sea';
     const tms = document.getElementById('tm-sea'), tml = document.getElementById('tm-land'); if (tms) tms.classList.add('on'); if (tml) tml.classList.remove('on');
@@ -5661,7 +5737,7 @@ function loadStateFromJsonText(rawText, fromFile){
     state.lastReveal = [state.player.x, state.player.y];
     state.ports.forEach(p => {
       if (!p.hist) p.hist = genHist(p, p.market);
-      if (p.rivals == null) p.rivals = 320 + p.tax * 6;
+      if (p.rivals == null) p.rivals = 1600 + p.tax * 30;   // v3.9.8 — 경쟁 투자액 기본값 5배
       if (p.invested == null) p.invested = 0;
       if (p.dev == null) p.dev = 38 + p.tax;
     });
@@ -6332,7 +6408,7 @@ function buildPrologue(player){
 function beginPrologue(){
   sfx('drum');
   const ports = PORTS_DATA.map(p => {
-    const base = { ...p, dev: 38 + p.tax, invested: 0, rivals: 320 + p.tax * 6, specialty: SPECIALTY[p.id] };
+    const base = { ...p, dev: 38 + p.tax, invested: 0, rivals: 1600 + p.tax * 30, specialty: SPECIALTY[p.id] };   // v3.9.8 — 경쟁 투자액 5배
     base.market = genMarket(base); base.prevMarket = { ...base.market }; base.hist = genHist(base, base.market);
     return base;
   });
@@ -6369,13 +6445,14 @@ function beginPrologue(){
     visitedPorts:[player.curPort], conquered:{}, firedEvents:EVENTS.filter(ev => ev.y < _sy || (ev.y === _sy && ev.m < 1)).map(ev => ev.id), mods:[], perks:[],
     stats:{ wins:0, duels:0, tradeProfit:0, reported:0, investTotal:0, trades:0, rumors:0, distanceKm:0 },
     aiFleets: spawnAIFleets(), logs:[], fogPoints:[], trail:[],
-    upgrades:{ cannon:0, hull:0, sail:0, cargo:0 }, rankIdx:0, v397RankReset:1, sailSpeed:1, daysAtSea:0, obsDay:-1, cd:{ rest:-999 },
+    upgrades:{ cannon:0, hull:0, sail:0, cargo:0 }, rankIdx:0, v397RankReset:1, v398RivalsScaled:1, lastDivMonth: _sy + '-01', sailSpeed:1, daysAtSea:0, obsDay:-1, cd:{ rest:-999 },
     mission:{ stage:'m1', accepted:false, mentor: mentorFor(player) },
     endingShown:false, worldVer:5, portsVer:92, captivity:null, superior:null, history:[], safePorts:[],
     captives:[], deadHeroes:[], pendingCapture:null, pendingDeath:null, recruits:{}, conqueredPorts:[], beginYear:_sy,
     midEndingShown:false, finalEndingShown:false, endingsUnlocked:[], ancestors:[], gen:1, midEnding:null, finalEnding:null, noryangResolved:false, deathHeirPick:0
   };
   if (state.player && state.player.generation == null) state.player.generation = 1;
+  if (typeof migrateSaveV398 === 'function') migrateSaveV398(state);   // v3.9.8 — 새 게임은 v398RivalsScaled:1 이라 변화 없음(초기화 경로에서도 멱등 호출)
   if (typeof aiFleetEnsure === 'function') aiFleetEnsure();       // v3.9.5 — 유명 함장 AI 함대 매칭
   if (typeof collabEnsureDefaults === 'function') collabEnsureDefaults(state);   // v3.8.6 — 시공의 섬 콜라보 기본값
   if (typeof celebEnsureDefaults === 'function') celebEnsureDefaults(state);     // v3.9.2 — 유명인 연계 미션 기본값
@@ -18323,17 +18400,17 @@ function migrateSaveV388(st){
       if (!prev.desc) prev.desc = pd.desc;
       if (prev.specialty == null) prev.specialty = (typeof SPECIALTY !== 'undefined') ? SPECIALTY[pd.id] : undefined;
       if (!prev.market){
-        const base = { ...pd, dev: 38 + pd.tax, invested: 0, rivals: 320 + pd.tax * 6, specialty: (typeof SPECIALTY !== 'undefined') ? SPECIALTY[pd.id] : undefined };
+        const base = { ...pd, dev: 38 + pd.tax, invested: 0, rivals: 1600 + pd.tax * 30, specialty: (typeof SPECIALTY !== 'undefined') ? SPECIALTY[pd.id] : undefined };   // v3.9.8 — 경쟁 투자액 5배
         prev.market = genMarket(base); prev.prevMarket = { ...prev.market }; prev.hist = genHist(base, base.market);
       }
       if (!prev.prevMarket) prev.prevMarket = { ...prev.market };
       if (!prev.hist) prev.hist = genHist(prev, prev.market);
       if (prev.dev == null) prev.dev = 38 + pd.tax;
       if (prev.invested == null) prev.invested = 0;
-      if (prev.rivals == null) prev.rivals = 320 + pd.tax * 6;
+      if (prev.rivals == null) prev.rivals = 1600 + pd.tax * 30;   // v3.9.8 — 경쟁 투자액 5배
       return prev;
     }
-    const base = { ...pd, dev: 38 + pd.tax, invested: 0, rivals: 320 + pd.tax * 6, specialty: (typeof SPECIALTY !== 'undefined') ? SPECIALTY[pd.id] : undefined };
+    const base = { ...pd, dev: 38 + pd.tax, invested: 0, rivals: 1600 + pd.tax * 30, specialty: (typeof SPECIALTY !== 'undefined') ? SPECIALTY[pd.id] : undefined };   // v3.9.8 — 경쟁 투자액 5배
     base.market = genMarket(base); base.prevMarket = { ...base.market }; base.hist = genHist(base, base.market);
     return base;
   });
