@@ -805,6 +805,8 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
 .cmd-stat-badge i:first-child{margin-left:0}
 .duel-box{position:relative}
 .dl-taunt{font-size:11.5px;font-weight:700;color:#5a3a14;text-align:center;background:#fdf2d6;border:1px dashed #d9b464;border-radius:6px;padding:2px 6px;margin:0 0 4px;line-height:1.4;word-break:keep-all}
+/* v3.9.6 — 같은 전투 안 일기토 연전: 남은 체력 1줄 */
+.dl-chain{font-size:11.5px;font-weight:800;color:#9b2c2c;text-align:center;background:#fdeaea;border:1px solid #e0a3a3;border-radius:6px;padding:2px 6px;margin:0 0 4px;line-height:1.4;word-break:keep-all}
 .duel-gauge-row{display:flex;align-items:center;gap:6px;margin:2px 0 4px}
 .dl-gauge-lbl{font-size:10px;font-weight:800;color:#8a5a12;white-space:nowrap}
 .dl-gauge-wrap{flex:1;min-width:40px;height:9px;margin:0}
@@ -1209,6 +1211,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
     </div>
     <div class="cmd-badge-line" id="dl-en-badge-line"><span id="dl-en-badge"></span></div>
     <div id="dl-taunt" class="dl-taunt"></div>
+    <div id="dl-chain-line" class="dl-chain" style="display:none;"></div>
     <div class="duel-gauge-row" id="dl-gauge">
       <span class="dl-gauge-lbl">⚡ 필살 게이지</span>
       <div class="bar-wrap dl-gauge-wrap"><div class="bar-fill gold" id="dl-gauge-bar" style="width:0%"></div></div>
@@ -4375,7 +4378,9 @@ function stepSailing(dt){
   // v3.8.7 — 전설의 섬: 반경(MYTH_DISCOVER_RADIUS) 안을 지나가면 안개가 걷히며 발견
   if (typeof mythCheckDiscovery === 'function') mythCheckDiscovery();
   // AI 함대 이동 + 근접 조우
-  state.aiFleets.forEach(f => {
+  // v3.9.6 — 각자 담당 해역의 앵커 반경 안 순찰 + 함대 간 최소 간격(척력·밀어내기). 토벌 목표 함대는 제자리
+  if (typeof aiFleetStepAll === 'function') aiFleetStepAll(dt);
+  else state.aiFleets.forEach(f => {
     const fx = wrapX(f.x + f.dx * 16 * dt), fy = f.y + f.dy * 16 * dt;
     if (!isLand(fx, f.y)) f.x = fx; else f.dx *= -1;
     if (!isLand(f.x, fy)) f.y = fy; else f.dy *= -1;
@@ -7220,8 +7225,20 @@ function startDuel(enemyName, opts ={}){
   const tag = opts.tag || '';
   const dispName = cmd.name + (tag && tag !== cmd.name ? ' · ' + tag : '');
   const _dm = dlStatMods();
-  const _startHp = clamp(100 + _dm.leadHp, 60, 130);
-  duel = { enemyName, displayName: dispName, commander: cmd, enemyImg: opts.img || 'konishi', kind: opts.kind || 'japan', faction: opts.faction || null, myHp:_startHp, enHp:100, round:0, log:[], tell:'', enemyMove:null, after: opts.after || null, sea: !!opts.sea, boardBonus: opts.boardBonus || 1, hintPct: _dm.hintPct, mods: _dm, gauge: 0, gaugeMax: DUEL_GAUGE_MAX, finisherUsed: 0, taunt: dlTauntFor(cmd, !!opts.sea) };
+  const _maxHp = clamp(100 + _dm.leadHp, 60, 130);
+  // v3.9.6 — 같은 전투 안 연전: 진행 중인 해전/육상전 객체(opts.duelCtx)에 저장된 일기토 잔여 체력이 있으면 그대로 이어서 시작
+  //   새 전투의 첫 일기토는 저장값이 없으므로 평소대로 풀피(_maxHp)로 시작한다
+  const _ctx = opts.duelCtx || null;
+  let _startHp = _maxHp, _chain = false;
+  if (_ctx){
+    const prevMax = (Number.isFinite(Number(_ctx.playerDuelMaxHp)) && Number(_ctx.playerDuelMaxHp) > 0) ? Number(_ctx.playerDuelMaxHp) : _maxHp;
+    if (Number.isFinite(Number(_ctx.playerDuelHp)) && Number(_ctx.playerDuelHp) > 0){
+      _startHp = clamp(Math.round(Math.min(Number(_ctx.playerDuelHp), prevMax)), 1, _maxHp);
+      _chain = true;
+    }
+    _ctx.playerDuelMaxHp = _maxHp;
+  }
+  duel = { enemyName, displayName: dispName, commander: cmd, enemyImg: opts.img || 'konishi', kind: opts.kind || 'japan', faction: opts.faction || null, myHp:_startHp, maxHp:_maxHp, ctx:_ctx, chain:_chain, enHp:100, round:0, log:[], tell:'', enemyMove:null, after: opts.after || null, sea: !!opts.sea, boardBonus: opts.boardBonus || 1, hintPct: _dm.hintPct, mods: _dm, gauge: 0, gaugeMax: DUEL_GAUGE_MAX, finisherUsed: 0, taunt: dlTauntFor(cmd, !!opts.sea) };
   document.getElementById('dl-title').textContent = '🤺 일기토 — ' + dispName;
   document.getElementById('dl-my-name').textContent = state.player.name;
   document.getElementById('dl-en-name').textContent = dispName;
@@ -7325,8 +7342,14 @@ function updateDuelUI(){
   if (!duel) return;
   document.getElementById('dl-my-hp').textContent = duel.myHp;
   document.getElementById('dl-en-hp').textContent = duel.enHp;
-  document.getElementById('dl-my-bar').style.width = duel.myHp + '%';
+  document.getElementById('dl-my-bar').style.width = clamp(duel.myHp / (duel.maxHp || 100) * 100, 0, 100) + '%';
   document.getElementById('dl-en-bar').style.width = duel.enHp + '%';
+  // v3.9.6 — 같은 전투 연전이면 남은 체력 1줄 표시
+  const _cl = document.getElementById('dl-chain-line');
+  if (_cl){
+    if (duel.chain){ _cl.style.display = ''; _cl.textContent = `연전 — 남은 체력 ${duel.myHp}/${duel.maxHp}`; }
+    else { _cl.style.display = 'none'; _cl.textContent = ''; }
+  }
   document.getElementById('dl-tell').textContent = duel.tell;
   document.getElementById('dl-log').innerHTML = duel.log.slice(0, 5).map(l => `<div>${esc(l)}</div>`).join('');
   const g = clamp(duel.gauge || 0, 0, DUEL_GAUGE_MAX);
@@ -7337,8 +7360,22 @@ function updateDuelUI(){
   if (fin){ const ready = g >= DUEL_GAUGE_MAX; fin.disabled = !ready; fin.classList.toggle('ready', ready);
     const fs = document.getElementById('dl-finisher-sub'); if (fs) fs.textContent = ready ? '준비 완료 — 누르면 발동!' : '게이지 ' + Math.round(g) + '%'; }
 }
+/* v3.9.6 — 같은 전투 안 일기토 연전 체력 저장(해전 battle · 육상전 landBattle 공통)
+   승리·도주·무승부는 남은 HP 그대로, 패배(0)는 응급처치로 max(15, maxHp×25%) 로 살려 둔다 */
+function duelPersistChainHp(d, opts){
+  if (!d || !d.ctx) return 0;
+  opts = opts || {};
+  const maxHp = d.maxHp || clamp(100 + ((d.mods && d.mods.leadHp) || 0), 60, 130);
+  let hp;
+  if (opts.defeat || d.myHp <= 0) hp = Math.max(15, Math.round(maxHp * 0.25));
+  else hp = clamp(Math.round(d.myHp), 1, maxHp);
+  d.ctx.playerDuelHp = hp;
+  d.ctx.playerDuelMaxHp = maxHp;
+  return hp;
+}
 function endDuel(){
   const win = duel.enHp <= 0 && duel.myHp > 0;
+  const _chainHp = duel.ctx ? duelPersistChainHp(duel, { defeat: !win }) : 0;
   const after = duel.after; const nm = duel.displayName || duel.enemyName; const dcmd = duel.commander || null; const dkind = duel.kind; const dimg = duel.enemyImg; const dfac = duel.faction || null;
   document.getElementById('modal-duel').classList.remove('show');
   const _dcut = document.getElementById('dl-cutin'); if (_dcut) _dcut.classList.remove('show');
@@ -7364,6 +7401,7 @@ function endDuel(){
 }
 function closeDuel(){
   if (!duel) { document.getElementById('modal-duel').classList.remove('show'); return; }
+  if (duel.ctx && duel.round > 0) duelPersistChainHp(duel, { defeat: duel.myHp <= 0 });   // v3.9.6 — 닫아도 잃은 체력은 그 전투에 남는다
   const after = duel.after; document.getElementById('modal-duel').classList.remove('show');
   const _dcut = document.getElementById('dl-cutin'); if (_dcut) _dcut.classList.remove('show');
   duel = null;
@@ -8073,7 +8111,7 @@ function battleBoard(){
   let bcmd = null;
   if (tgt.isFlag && battle.enemyCom) bcmd = Object.assign({}, battle.enemyCom);
   else if (typeof cpResolveEnemyCommander === 'function') bcmd = cpResolveEnemyCommander({ enemyName: tgt.name, name: tgt.name, kind: battle.kind, faction: battle.faction, img: tgt.img || null, heroFromImg: false, remember: true, seed: 'board|' + tgt.id + '|' + (battle.enemyName || '') + '|' + ((state && state.dayCount) || 0) });
-  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul, after: win => btAfterBoard(tgt.id, win) });
+  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul, duelCtx: battle, after: win => btAfterBoard(tgt.id, win) });
 }
 /* ---------- v3.9.2 — 기함 접현 시 ⚔️ 일기토 도전 (적 기함 내구 65%↓ · 접현 거리) ---------- */
 function btDuelChallengeInfo(){
@@ -8093,7 +8131,7 @@ function battleDuelChallenge(){
   document.getElementById('modal-battle').classList.remove('show');
   const tgt = info.ef;
   const bcmd = battle.enemyCom ? Object.assign({}, battle.enemyCom) : null;
-  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul, after: win => btAfterDuelChallenge(win) });
+  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul, duelCtx: battle, after: win => btAfterDuelChallenge(win) });
 }
 function btAfterDuelChallenge(win){
   if (!battle) return;
@@ -8105,14 +8143,14 @@ function btAfterDuelChallenge(win){
     battle.moraleCollapse = true;   // 적 사기 대폭 붕괴 — 적 포격 위력 −25%
     if (ef){ const d = Math.round(ef.maxHp * 0.35); ef.hp = Math.max(1, ef.hp - d); btBoomFx(ef.x, ef.y, 60); btPop(ef.x, ef.y - 34, '일기토 승리!', '#ffd76a', 24, true); }
     battle.ships.forEach(e => { if (e.side === 'enemy' && e.alive){ e.status.fire = Math.max(e.status.fire, 3); e.reload = 0; } });
-    battle.logs.unshift('⚔ 일기토 승리! 적장을 꺾어 적 사기가 무너졌다 — 전선 우세! (적 포격 −25% · 기함 내구 추가 타격)');
+    battle.logs.unshift('⚔ 일기토 승리! 적장을 꺾어 적 사기가 무너졌다 — 전선 우세! (적 포격 −25% · 기함 내구 추가 타격) · 내 체력 ' + battle.playerDuelHp + '/' + battle.playerDuelMaxHp + ' — 같은 전투 연전에도 이 체력으로');
     battle.banner = { text: '⚔ 일기토 승리 — 적 사기 붕괴!', life: 2.2, max: 2.2 };
     battle.shake = Math.max(battle.shake, 0.5); sfx('win');
     state.warScore = clamp(state.warScore + 4, 0, 100); state.reputation += 2;
   } else {
     state.morale = clamp(state.morale - Math.round(btMoraleLoss(6)), 0, 100);
     if (ps && ps.alive) ps.hp = Math.max(1, ps.hp - 12);
-    battle.logs.unshift('⚠ 일기토 패배 — 아군 사기↓ (사기 −' + Math.round(btMoraleLoss(6)) + ' · 기함 내구 −12)');
+    battle.logs.unshift('⚠ 일기토 패배 — 아군 사기↓ (사기 −' + Math.round(btMoraleLoss(6)) + ' · 기함 내구 −12) · 응급처치 체력 ' + battle.playerDuelHp + '/' + battle.playerDuelMaxHp + ' — 같은 전투 연전 시 이 체력으로');
     battle.banner = { text: '⚠ 일기토 패배 — 아군 사기↓', life: 2, max: 2 };
     sfx('lose');
   }
@@ -8163,9 +8201,11 @@ function btAfterBoard(tgtId, win){
     if (ps && ps.alive) ps.hp = Math.max(1, ps.hp - 8 * (1 - btStatMods().leadArmor));
     battle.boardCd = 5;
     battle.logs.unshift('⚔ 백병전에 밀려 후퇴했다 (병력 -12 · 내구 -8)');
+    if (battle.playerDuelHp != null) battle.logs.unshift('🤺 일기토 잔여 체력 ' + battle.playerDuelHp + '/' + battle.playerDuelMaxHp + ' — 같은 전투 연전 시 이 체력으로');
     if (ps) btPop(ps.x, ps.y - 30, '백병전 패퇴', '#ff9a8a', 19, true);
     sfx('lose');
   }
+  if (battle && battle.playerDuelHp != null && win) battle.logs.unshift('🤺 일기토 잔여 체력 ' + battle.playerDuelHp + '/' + battle.playerDuelMaxHp + ' — 같은 전투 연전 시 이 체력으로');
   updateBattleUI(); btRefreshControls();
   if (battle && battle.phase === 'fight') btCheckEnd();
 }
@@ -11661,7 +11701,7 @@ function lbDuel(){
   const com = landBattle.enemyCom;
   landBattle.paused = true;
   document.getElementById('modal-landbattle').classList.remove('show');
-  startDuel(com.name, { img: com.img, kind: landBattle.kind, after: (win, cancelled) => lbAfterDuel(win, cancelled) });
+  startDuel(com.name, { img: com.img, kind: landBattle.kind, duelCtx: landBattle, after: (win, cancelled) => lbAfterDuel(win, cancelled) });
 }
 function lbAfterDuel(win, cancelled){
   if (!landBattle){ renderHUD(true); saveGame(true); return; }
@@ -11676,13 +11716,13 @@ function lbAfterDuel(win, cancelled){
     landBattle.banner = { text: '⚔ 적장 격파!', life: 1.6, max: 1.6 };
     landBattle.squads.forEach(s => { if (s.side === 'enemy' && s.alive){ s.morale = Math.max(0, s.morale - 34); } });
     if (cs){ cs.morale = Math.max(0, cs.morale - 30); lbPop(cs.x, cs.y - 46, '적장 부상!', '#ffd76a', 22); }
-    lbLog('⚔ 일기토 승리! 적군 사기 급락 — ' + com.name + ' 부상');
+    lbLog('⚔ 일기토 승리! 적군 사기 급락 — ' + com.name + ' 부상 · 내 체력 ' + landBattle.playerDuelHp + '/' + landBattle.playerDuelMaxHp);
     sfx('win');
     if (typeof v35LandDuelWin === 'function') v35LandDuelWin();
   } else {
     landBattle.squads.forEach(s => { if (s.side === 'ally' && s.alive){ s.morale = Math.max(0, s.morale - 16); } });
     landBattle.duelCd = 18;
-    lbLog('🤺 일기토 패배… 아군 사기 −16');
+    lbLog('🤺 일기토 패배… 아군 사기 −16 · 응급처치 체력 ' + landBattle.playerDuelHp + '/' + landBattle.playerDuelMaxHp + ' — 같은 전투 연전 시 이 체력으로');
     sfx('lose');
     if (typeof tryPlayerDeath === 'function' && tryPlayerDeath('일기토 치명상', 3)) return;
   }
@@ -20988,7 +21028,11 @@ function reportDiscoveries(onlyId){
 
 
 /* ============================================================================
-   part 23 (v3.9.5) — 유명 NPC 함장 AI 함대 · 정적 순찰/상단/수군 함대
+   part 23 (v3.9.6) — 유명 NPC 함장 AI 함대 · 해역별 분산 순찰/상단/수군 함대
+   · v3.9.6 — 전 세계 7대 해역/대륙(동아시아·동남아·인도양·중동·유럽·지중해·아프리카·아메리카·오세아니아)에
+     골고루 분산(총 18척 · 동아시아 5척 이내) · 각 함대는 자기 앵커 반경(patrolR) 안에서만 순찰하고
+     서로 최소 간격(AI_FLEET_MIN_SEP) 안으로는 붙지 않는다(척력) · 구 세이브는 v396FleetSpread 로 1회 재배치
+     (진행 중인 hunt 토벌 목표 함대 sideQuestId 는 그대로 보존)
    · 주점(TALENTS)에서 빠진 유명 NPC 12인을 바다 위 AI 함대의 실제 함장으로 매칭
      (조선 정기룡·배설·김덕령 / 일본 와키자카·모리·구키 / 명 양호 /
       포르투갈 안토니우 데 모타 / 스페인 페드로 메넨데스 / 네덜란드 코르넬리스 하우트만 /
@@ -21039,22 +21083,33 @@ const AI_FLEET_CAPTAIN_POOLS = {
   '오스만': ['sinan_pasha']
 };
 
-/* 함대 슬롯 — 기존 f1~f8 유지 + 조선·일본·잉글랜드 유명 함장 함대 6척 추가(총 14척) */
+/* 함대 슬롯 — v3.9.6: 전 세계 7대 해역/대륙에 골고루 분산(총 18척)
+   area: ea(동아시아)·sea(동남아시아)·inme(인도양·중동)·eu(유럽·지중해)·af(아프리카)·am(아메리카)·oc(오세아니아·태평양)
+   region: 게임 7해역 id(ea·sea·in·mea·eu·am·oc) · anchor: 스폰 기준 항구 · patrolR: 앵커 반경 순찰 범위(px)
+   동아시아는 5척 이내: 조선 2(정기룡 남해·김덕령 황해) + 왜 2(와키자카 규슈·구키 세토/혼슈) + 명 1(양호 동중국해 남부)
+   배설·모리는 동남아시아(남양)로 파견해 동아시아 밀집을 풀고, 아프리카·남미·오세아니아에는 무명 함대를 더했다 */
 const AI_FLEET_SLOTS = [
-  { id:'f1', baseName:'왜군 선봉 초계대', title:'왜 수군 전대', kind:'japan', faction:'일본', captainId:'wakizaka', anchor:'osaka', angle:125, dist:66, dx:0.22, dy:-0.15 },
-  { id:'f2', baseName:'포르투갈 상선단', title:'포르투갈 상선단', kind:'trade', faction:'포르투갈', captainId:'antonio_mota', anchor:'malacca', angle:82, dist:56, dx:-0.22, dy:0.16 },
-  { id:'f3', baseName:'명나라 수송선', title:'명 수군 순찰대', kind:'ming', faction:'명나라', captainId:'yang_hao', anchor:'shanghai', angle:96, dist:60, dx:0.22, dy:0.14 },
-  { id:'f4', baseName:'남해 자유 해적단', title:'', kind:'pirate', faction:null, captainId:null, anchor:'fuzhou', angle:135, dist:75, dx:-0.22, dy:-0.16 },
-  { id:'f5', baseName:'스페인 보물선단', title:'스페인 보물선단', kind:'trade', faction:'스페인', captainId:'pedro_menendez', anchor:'havana', angle:24, dist:58, dx:0.22, dy:0.16 },
-  { id:'f6', baseName:'네덜란드 동인도선단', title:'네덜란드 동인도선단', kind:'trade', faction:'네덜란드', captainId:'cornelis_houtman', anchor:'batavia', angle:330, dist:62, dx:-0.22, dy:0.16 },
-  { id:'f7', baseName:'오스만 갤리 함대', title:'오스만 갤리 함대', kind:'ming', faction:'오스만', captainId:'sinan_pasha', anchor:'istanbul', angle:196, dist:58, dx:0.22, dy:-0.16 },
-  { id:'f8', baseName:'무굴 상선단', title:'', kind:'trade', faction:'무굴', captainId:null, anchor:'goa', angle:238, dist:64, dx:-0.22, dy:0.16 },
-  { id:'f9', baseName:'조선 수군 순찰대', title:'경상 수군 순찰대', kind:'trade', faction:'조선', captainId:'jeonggiryeong', anchor:'busan', angle:104, dist:74, dx:0.16, dy:0.12 },
-  { id:'f10', baseName:'조선 수군 순찰대', title:'호남 의병 수군', kind:'trade', faction:'조선', captainId:'kim_deongnyeong', anchor:'yeosu', angle:214, dist:66, dx:-0.15, dy:0.13 },
-  { id:'f11', baseName:'조선 수군 순찰대', title:'삼도 수군 순찰대', kind:'trade', faction:'조선', captainId:'bae_seol', anchor:'jeju', angle:270, dist:55, dx:0.15, dy:-0.12 },
-  { id:'f12', baseName:'세토 내해 수군', title:'세토 내해 수군', kind:'japan', faction:'일본', captainId:'mori', anchor:'hakata', angle:90, dist:55, dx:0.18, dy:0.13 },
-  { id:'f13', baseName:'철갑선대', title:'철갑선대', kind:'japan', faction:'일본', captainId:'kuki', anchor:'nagasaki', angle:0, dist:55, dx:-0.18, dy:0.14 },
-  { id:'f14', baseName:'잉글랜드 사략 함대', title:'잉글랜드 사략 함대', kind:'trade', faction:'잉글랜드', captainId:'thomas_cavendish', anchor:'london', angle:246, dist:68, dx:-0.2, dy:0.15 }
+  // 동아시아 (5)
+  { id:'f1', baseName:'왜군 선봉 초계대', title:'왜 수군 전대', kind:'japan', faction:'일본', captainId:'wakizaka', area:'ea', region:'ea', anchor:'nagasaki', angle:150, dist:60, patrolR:40, dx:0.22, dy:-0.15 },
+  { id:'f2', baseName:'포르투갈 상선단', title:'포르투갈 상선단', kind:'trade', faction:'포르투갈', captainId:'antonio_mota', area:'sea', region:'sea', anchor:'malacca', angle:340, dist:75, patrolR:55, dx:-0.22, dy:0.16 },
+  { id:'f3', baseName:'명나라 수송선', title:'명 수군 순찰대', kind:'ming', faction:'명나라', captainId:'yang_hao', area:'ea', region:'ea', anchor:'fuzhou', angle:15, dist:62, patrolR:42, dx:0.22, dy:0.14 },
+  { id:'f4', baseName:'남해 자유 해적단', title:'', kind:'pirate', faction:null, captainId:null, area:'sea', region:'sea', anchor:'brunei', angle:295, dist:70, patrolR:55, dx:-0.22, dy:-0.16 },
+  { id:'f5', baseName:'스페인 보물선단', title:'스페인 보물선단', kind:'trade', faction:'스페인', captainId:'pedro_menendez', area:'am', region:'am', anchor:'havana', angle:180, dist:70, patrolR:58, dx:0.22, dy:0.16 },
+  { id:'f6', baseName:'네덜란드 동인도선단', title:'네덜란드 동인도선단', kind:'trade', faction:'네덜란드', captainId:'cornelis_houtman', area:'inme', region:'in', anchor:'colombo', angle:165, dist:70, patrolR:58, dx:-0.22, dy:0.16 },
+  { id:'f7', baseName:'오스만 갤리 함대', title:'오스만 갤리 함대', kind:'ming', faction:'오스만', captainId:'sinan_pasha', area:'eu', region:'eu', anchor:'alexandria', angle:270, dist:50, patrolR:46, dx:0.22, dy:-0.16 },
+  { id:'f8', baseName:'무굴 상선단', title:'', kind:'trade', faction:'무굴', captainId:null, area:'inme', region:'in', anchor:'goa', angle:238, dist:64, patrolR:55, dx:-0.22, dy:0.16 },
+  { id:'f9', baseName:'조선 수군 순찰대', title:'경상 수군 순찰대', kind:'trade', faction:'조선', captainId:'jeonggiryeong', area:'ea', region:'ea', anchor:'busan', angle:76, dist:56, patrolR:38, dx:0.16, dy:0.12 },
+  { id:'f10', baseName:'조선 수군 순찰대', title:'황해 의병 수군', kind:'trade', faction:'조선', captainId:'kim_deongnyeong', area:'ea', region:'ea', anchor:'incheon', angle:150, dist:50, patrolR:40, dx:-0.15, dy:0.13 },
+  { id:'f11', baseName:'조선 수군 순찰대', title:'남양 원양 순찰대', kind:'trade', faction:'조선', captainId:'bae_seol', area:'sea', region:'sea', anchor:'saigon', angle:120, dist:62, patrolR:52, dx:0.15, dy:-0.12 },
+  { id:'f12', baseName:'세토 내해 수군', title:'남양 파견 수군', kind:'japan', faction:'일본', captainId:'mori', area:'sea', region:'sea', anchor:'makassar', angle:110, dist:60, patrolR:55, dx:0.18, dy:0.13 },
+  { id:'f13', baseName:'철갑선대', title:'철갑선대', kind:'japan', faction:'일본', captainId:'kuki', area:'ea', region:'ea', anchor:'osaka', angle:100, dist:70, patrolR:42, dx:-0.18, dy:0.14 },
+  { id:'f14', baseName:'잉글랜드 사략 함대', title:'잉글랜드 사략 함대', kind:'trade', faction:'잉글랜드', captainId:'thomas_cavendish', area:'eu', region:'eu', anchor:'lisbon', angle:160, dist:70, patrolR:58, dx:-0.2, dy:0.15 },
+  // 아프리카 (2) — 동·서해안 순찰
+  { id:'f15', baseName:'스와힐리 해안 상선단', title:'', kind:'trade', faction:null, captainId:null, area:'af', region:'mea', anchor:'sofala', angle:90, dist:60, patrolR:58, dx:0.18, dy:0.12 },
+  { id:'f16', baseName:'기니 해안 해적단', title:'', kind:'pirate', faction:null, captainId:null, area:'af', region:'mea', anchor:'elmina', angle:190, dist:64, patrolR:58, dx:-0.18, dy:0.14 },
+  // 아메리카 (1 추가) · 오세아니아·태평양 (1)
+  { id:'f17', baseName:'남미 태평양 사략선', title:'', kind:'pirate', faction:null, captainId:null, area:'am', region:'am', anchor:'callao', angle:220, dist:65, patrolR:58, dx:-0.2, dy:-0.12 },
+  { id:'f18', baseName:'남태평양 원양 탐험대', title:'', kind:'trade', faction:null, captainId:null, area:'oc', region:'oc', anchor:'sydney', angle:110, dist:70, patrolR:64, dx:0.2, dy:0.1 }
 ];
 
 /* 외형 — 실존 초상이 없는 유명 함장은 이니셜 카드 SVG 를 PORTRAITS 에 등록 */
@@ -21083,7 +21138,8 @@ function aiFleetCardSvg(cap){
   });
 })();
 
-/* 해역 스폰점 — 항구 접안점 주변 바다에서 육지가 아닌 점을 결정론적으로 찾는다 */
+/* 해역 스폰점 — 항구 접안점에서 deg 방향 dist px 지점의 '가장 가까운 바다'를 결정론적으로 찾는다
+   v3.9.6 — 목표점 주변 나선 탐색(최근접) → 각도 오프셋 폴백. 각 함대의 앵커(hx,hy)이자 순찰 중심이 된다 */
 function aiFleetSeaNearPort(portId, deg, dist){
   let p = null;
   try {
@@ -21092,17 +21148,30 @@ function aiFleetSeaNearPort(portId, deg, dist){
   } catch (e){ p = null; }
   if (!p) return { x: 100, y: 100 };
   const bx = (p.dockX != null ? p.dockX : p.x), by = (p.dockY != null ? p.dockY : p.y);
+  const ok = (x, y) => {
+    x = wrapX(x);
+    if (y < 10 || y > WORLD_H - 10) return null;
+    if (isLand(x, y)) return null;
+    if (typeof isSeaClear === 'function' && !isSeaClear(x, y, 5)) return null;
+    try { if (typeof segIsLandFree === 'function' && !segIsLandFree(bx, by, x, y, 0)) return null; } catch (e){}
+    return { x, y };
+  };
+  const a0 = deg * Math.PI / 180, tx = bx + Math.cos(a0) * dist, ty = by + Math.sin(a0) * dist;
+  for (let r = 0; r <= 60; r += 4){
+    const n = r === 0 ? 1 : Math.max(8, Math.round(r * 0.9));
+    for (let k = 0; k < n; k++){
+      const aa = k * Math.PI * 2 / n;
+      const q = ok(tx + Math.cos(aa) * r, ty + Math.sin(aa) * r);
+      if (q) return q;
+    }
+  }
   const ds = [dist, dist * 1.35, dist * 1.8, dist * 0.72, dist * 2.2, 24];
   for (let k = 0; k < 26; k++){
     const off = (k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 15);
     for (const d of ds){
       const a = (deg + off) * Math.PI / 180;
-      const x = wrapX(bx + Math.cos(a) * d), y = by + Math.sin(a) * d;
-      if (y < 10 || y > WORLD_H - 10) continue;
-      if (isLand(x, y)) continue;
-      if (typeof isSeaClear === 'function' && !isSeaClear(x, y, 5)) continue;
-      try { if (typeof segIsLandFree === 'function' && !segIsLandFree(bx, by, x, y, 0)) continue; } catch (e){}
-      return { x, y };
+      const q = ok(bx + Math.cos(a) * d, by + Math.sin(a) * d);
+      if (q) return q;
     }
   }
   const ns = (typeof nearestSea === 'function') ? nearestSea(bx, by) : { x: bx, y: by };
@@ -21125,31 +21194,31 @@ function aiFleetApplyCaptain(f, capId){
   return true;
 }
 
+function aiFleetMakeFromSlot(s, sp){
+  const f = { id:s.id, name:s.baseName, baseName:s.baseName, title:s.title || '', kind:s.kind, faction:s.faction || null,
+    captainId:s.captainId || null, captain:null, captainImg:null, captainHeroId:null,
+    area:s.area || null, region:s.region || null, anchor:s.anchor || null, patrolR:s.patrolR || 55,
+    x:sp.x, y:sp.y, hx:sp.x, hy:sp.y, dx:s.dx || 0, dy:s.dy || 0, lastDay:null, patrolT:null, patrolW:null, patrolDir:null, patrolSpeed:null };
+  aiFleetInitPatrol(f, s);
+  if (s.captainId) aiFleetApplyCaptain(f, s.captainId);
+  return f;
+}
 function aiFleetSpawnList(){
-  return AI_FLEET_SLOTS.map(s => {
-    const sp = aiFleetSeaNearPort(s.anchor, s.angle, s.dist);
-    const f = { id:s.id, name:s.baseName, baseName:s.baseName, title:s.title || '', kind:s.kind, faction:s.faction || null,
-      captainId:s.captainId || null, captain:null, captainImg:null, captainHeroId:null,
-      x:sp.x, y:sp.y, dx:s.dx || 0, dy:s.dy || 0, lastDay:null };
-    if (s.captainId) aiFleetApplyCaptain(f, s.captainId);
-    return f;
-  });
+  return AI_FLEET_SLOTS.map(s => aiFleetMakeFromSlot(s, aiFleetSeaNearPort(s.anchor, s.angle, s.dist)));
 }
 function aiFleetEnsure(){
   if (!state) return;
   if (!Array.isArray(state.aiFleets)) state.aiFleets = [];
-  if (!state.v395Fleets){
+  // v3.9.6 — 구 세이브(14척 동아시아 밀집) → 7해역 분산(18척)으로 1회 재배치. 진행 중인 hunt 목표 함대(sideQuestId)는 그대로 보존
+  if (!state.v395Fleets || !state.v396FleetSpread){
     const oldHunt = state.aiFleets.filter(f => f && f.sideQuestId);
     state.aiFleets = aiFleetSpawnList().concat(oldHunt);
-    state.v395Fleets = 1;
+    state.v395Fleets = 1; state.v396FleetSpread = 1;
   } else {
     AI_FLEET_SLOTS.forEach(s => {
       let f = state.aiFleets.find(x => x && x.id === s.id);
       if (!f){
-        const sp = aiFleetSeaNearPort(s.anchor, s.angle, s.dist);
-        f = { id:s.id, name:s.baseName, baseName:s.baseName, title:s.title || '', kind:s.kind, faction:s.faction || null,
-          captainId:s.captainId || null, captain:null, captainImg:null, captainHeroId:null, x:sp.x, y:sp.y, dx:s.dx || 0, dy:s.dy || 0, lastDay:null };
-        if (s.captainId) aiFleetApplyCaptain(f, s.captainId);
+        f = aiFleetMakeFromSlot(s, aiFleetSeaNearPort(s.anchor, s.angle, s.dist));
         state.aiFleets.push(f);
       } else {
         if (f.baseName == null) f.baseName = s.baseName;
@@ -21157,10 +21226,106 @@ function aiFleetEnsure(){
         if (!f.faction && s.faction) f.faction = s.faction;
         if (!f.kind && s.kind) f.kind = s.kind;
         if (f.captainId == null && s.captainId) f.captainId = s.captainId;
+        if (f.area == null) f.area = s.area || null;
+        if (f.region == null) f.region = s.region || null;
+        if (f.anchor == null) f.anchor = s.anchor || null;
+        if (f.patrolR == null) f.patrolR = s.patrolR || 55;
+        if (f.hx == null || f.hy == null){ const sp = aiFleetSeaNearPort(s.anchor, s.angle, s.dist); f.hx = sp.x; f.hy = sp.y; }
+        aiFleetInitPatrol(f, s);
       }
     });
   }
   aiFleetSyncCaptains();
+}
+
+/* ---------- v3.9.6 — 해역별 순찰(앵커 반경 유지) + 함대 간 최소 간격(척력) ---------- */
+const AI_FLEET_MIN_SEP = 30;         // 두 함대는 이 간격(px) 안으로 붙지 않는다
+const AI_FLEET_REPEL = 62;           // 이 거리 안이면 서로 밀어낸다
+const AI_FLEET_PATROL_SPEED = 4.2;   // 순찰 속도(px/s, 1× 기준 — 구 dx·16 ≈ 4.2px/s 와 동일)
+const AI_FLEET_AREAS = ['ea', 'sea', 'inme', 'eu', 'af', 'am', 'oc'];
+
+function aiFleetInitPatrol(f, slot){
+  if (!f) return;
+  if (f.hx == null || f.hy == null){ f.hx = f.x; f.hy = f.y; }
+  if (f.patrolR == null) f.patrolR = (slot && slot.patrolR) || 55;
+  const key = f.id || f.name || 'f';
+  if (f.patrolT == null) f.patrolT = hash01('patrol|' + key) * Math.PI * 2;
+  if (f.patrolW == null) f.patrolW = 0.085 + hash01('patrolw|' + key) * 0.075;         // 각속도(rad/s) — 함대마다 다르게
+  if (f.patrolDir == null) f.patrolDir = hash01('patrold|' + key) < 0.5 ? 1 : -1;     // 시계/반시계
+  if (f.patrolSpeed == null) f.patrolSpeed = AI_FLEET_PATROL_SPEED * (0.85 + hash01('patrols|' + key) * 0.35);
+}
+
+function aiFleetStepOne(f, dt){
+  if (!f || f.sideQuestId) return;   // 토벌 목표 함대는 제자리(추적 대상) — 움직이지 않는다
+  if (f.x == null || f.y == null) return;
+  aiFleetInitPatrol(f);
+  const R = f.patrolR || 55, speed = f.patrolSpeed || AI_FLEET_PATROL_SPEED;
+  f.patrolT += (f.patrolDir || 1) * (f.patrolW || 0.1) * dt;
+  // 1) 순찰 목표점 — 앵커(hx,hy) 반경 0.8R 위를 도는 점
+  const tx = wrapX(f.hx + Math.cos(f.patrolT) * R * 0.8), ty = f.hy + Math.sin(f.patrolT) * R * 0.8;
+  let vx = wrapDX(tx - f.x), vy = ty - f.y; const vd = Math.hypot(vx, vy) || 1;
+  vx = vx / vd * speed; vy = vy / vd * speed;
+  // 2) 척력 — 다른 함대(토벌 목표 포함)와 너무 가까우면 밀어낸다
+  const list = state.aiFleets || [];
+  for (const o of list){
+    if (!o || o === f || o.x == null) continue;
+    const dx = wrapDX(f.x - o.x), dy = f.y - o.y; const d = Math.hypot(dx, dy);
+    if (d > 0.01 && d < AI_FLEET_REPEL){
+      const k = (AI_FLEET_REPEL - d) / AI_FLEET_REPEL;
+      const boost = (o.sideQuestId ? 1.5 : 1) * speed * (0.8 + 2.6 * k);
+      vx += dx / d * boost; vy += dy / d * boost;
+    }
+  }
+  // 3) 앵커 밧줄 — 반경 R*1.15 밖으로 나가면 앵커 쪽으로 되돌린다
+  const hdx = wrapDX(f.x - f.hx), hdy = f.y - f.hy, hd = Math.hypot(hdx, hdy);
+  if (hd > R * 1.15){ const k = Math.min(2.5, (hd - R * 1.15) / R * 2 + 0.6); vx -= hdx / hd * speed * k; vy -= hdy / hd * speed * k; }
+  // 4) 속도 상한
+  const vm = Math.hypot(vx, vy) || 1, cap = speed * 2.2;
+  if (vm > cap){ vx = vx / vm * cap; vy = vy / vm * cap; }
+  // 5) 이동 — 육지·막힘은 축별로 시도하고, 둘 다 막히면 순찰 각을 돌려 목표를 바꾼다
+  const nx = wrapX(f.x + vx * dt), ny = f.y + vy * dt;
+  let movedX = false, movedY = false;
+  if (ny > 4 && ny < WORLD_H - 4 && !isLand(nx, f.y)){ f.x = nx; movedX = true; }
+  if (ny > 4 && ny < WORLD_H - 4 && !isLand(f.x, ny)){ f.y = ny; movedY = true; }
+  if (!movedX && !movedY) f.patrolT += (f.patrolDir || 1) * 0.5;
+  // 6) 안전핀 — 실수로 육지에 얹혔으면 가까운 바다로
+  if (isLand(f.x, f.y)){ const ns = nearestSea(f.x, f.y); f.x = wrapX(ns.x); f.y = ns.y; }
+  // 7) 구버전 호환 dx·dy(방향·세기 0.22 기준) 갱신
+  const sv = Math.hypot(vx, vy) || 1;
+  f.dx = +(vx / sv * 0.22).toFixed(4); f.dy = +(vy / sv * 0.22).toFixed(4);
+  f.lastMoveDay = state.dayCount || 0;
+}
+
+function aiFleetEnforceSeparation(){
+  const list = (state.aiFleets || []).filter(f => f && f.x != null);
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++){
+    const a = list[i], b = list[j];
+    const dx = wrapDX(a.x - b.x), dy = a.y - b.y; const d = Math.hypot(dx, dy);
+    if (d >= AI_FLEET_MIN_SEP || d < 1e-6) continue;
+    // 토벌 목표(움직이지 않는 함대)가 아니라 일반 함대를 민다
+    let mover = a, other = b;
+    if (a.sideQuestId && !b.sideQuestId) { mover = b; other = a; }
+    else if (b.sideQuestId && !a.sideQuestId) { mover = a; other = b; }
+    const ux = wrapDX(mover.x - other.x), uy = mover.y - other.y, ud = Math.hypot(ux, uy) || 1;
+    const push = (AI_FLEET_MIN_SEP - d) + 0.5;
+    const tx = wrapX(mover.x + ux / ud * push), ty = mover.y + uy / ud * push;
+    if (ty > 4 && ty < WORLD_H - 4 && !isLand(tx, ty)) { mover.x = tx; mover.y = ty; }
+    else if (ty > 4 && ty < WORLD_H - 4 && !isLand(mover.x, ty)) { mover.y = ty; }
+    else if (ty > 4 && ty < WORLD_H - 4 && !isLand(tx, mover.y)) { mover.x = tx; }
+  }
+}
+
+function aiFleetStepAll(dt){
+  if (!state || !Array.isArray(state.aiFleets) || !(dt > 0)) return;
+  state.aiFleets.forEach(f => { try { aiFleetStepOne(f, dt); } catch (e){} });
+  aiFleetEnforceSeparation();
+}
+
+/* 해역별 분포 요약(tests·디버그용) — area 별 함대 수 */
+function aiFleetAreaSummary(){
+  const out = {}; AI_FLEET_AREAS.forEach(a => { out[a] = 0; });
+  (state && state.aiFleets || []).forEach(f => { if (!f || f.sideQuestId) return; const a = f.area || '?'; out[a] = (out[a] || 0) + 1; });
+  return out;
 }
 function aiFleetBlockedCap(capId, b){
   const c = NAMED_FLEET_CAPTAINS[capId];
