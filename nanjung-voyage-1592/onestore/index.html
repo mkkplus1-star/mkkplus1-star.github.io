@@ -9561,6 +9561,24 @@ function superiorMissionEta(m){                     // 임무 카드·상관 창
   const head = est > 0 ? (m.type === 'voyage' ? `예상 항해 약 ${est}일` : `예상 왕복 약 ${est}일`) : '이동 없음(즉시 전투)';
   return `${head} / 기한 ${dly}일`;
 }
+/* v3.9.1 — 입항 가능한 항구인가 (대항해 1592 항구 입항 게이트 v37PortEntryGate 와 같은 기준)
+   - 아군(자국·확보 항구 safePorts/conqueredPorts) · 자유항(무소속) · 비적대(우방·중립·불화)만 입항 가능
+   - 적대 세력 항구(diploBand === 'hostile') · 공성전 패배/철수 후 입항금지(state.portBans, v37PortBanOf) 항구는 불가 */
+function superiorPortEnterable(p, sup){
+  if (!state || !p || p.virtual) return false;
+  const own = p.owner === (state.player && state.player.faction) || (state.safePorts || []).includes(p.id) || (state.conqueredPorts || []).includes(p.id);
+  if (own) return true;
+  if (typeof v37PortBanOf === 'function' && v37PortBanOf(p)) return false;
+  if (p.owner === '무소속') return true;
+  if (typeof diploBand === 'function' && diploBand(p.owner) === 'hostile') return false;
+  return true;
+}
+function superiorPortIsHostileEnemy(p){
+  if (!state || !p) return false;
+  const own = p.owner === (state.player && state.player.faction) || (state.safePorts || []).includes(p.id) || (state.conqueredPorts || []).includes(p.id);
+  if (own || p.owner === '무소속') return false;
+  return (typeof diploBand === 'function' && diploBand(p.owner) === 'hostile');
+}
 function superiorRouteStops(sup, n, forceRegion){
   n = n || 3;
   const cur = getPort(state.player.curPort) || getPort(sup && sup.portId) || state.ports[0];
@@ -9568,17 +9586,21 @@ function superiorRouteStops(sup, n, forceRegion){
   const fac = (sup && sup.faction) || state.player.faction;
   const range = superiorRankRangeDays(sup);
   const within = p => superiorApproxLegDays(cur, p) <= range;
-  let pool = realPorts().filter(p => p.id !== cur.id && regionOfPort(p) === rid && p.owner === fac && within(p));
-  if (pool.length < n) pool = realPorts().filter(p => p.id !== cur.id && regionOfPort(p) === rid && within(p));
-  if (pool.length < n) pool = realPorts().filter(p => p.id !== cur.id && within(p));
+  // v3.9.1 — 순찰·동행(정찰) 기착지는 입항 가능한 항구만: 적대 세력 항구·공성 패배 입항금지 항구 제외
+  //   (적 항구는 첩보/잠입(spy) · 공성(assault) 임무에서만 목표로 나온다)
+  const ok = p => p.id !== cur.id && superiorPortEnterable(p, sup);
+  const allOk = realPorts().filter(ok);
+  let pool = allOk.filter(p => regionOfPort(p) === rid && p.owner === fac && within(p));
+  if (pool.length < n) pool = allOk.filter(p => regionOfPort(p) === rid && within(p));
+  if (pool.length < n) pool = allOk.filter(within);
   // 선장(35일) 이상만 — 반경 안의 다른 권역 원정 루트 (30%)
   const otherRids = REGIONS.map(r => r.id).filter(x => x !== rid);
   if (!forceRegion && range >= 35 && Math.random() < 0.30 && otherRids.length){
     const orid = otherRids[Math.floor(Math.random() * otherRids.length)];
-    const op = realPorts().filter(p => p.id !== cur.id && regionOfPort(p) === orid && within(p));
+    const op = allOk.filter(p => regionOfPort(p) === orid && within(p));
     if (op.length >= 2) pool = op;
   }
-  if (!pool.length) pool = realPorts().filter(p => p.id !== cur.id).sort((a, b) => superiorApproxLegDays(cur, a) - superiorApproxLegDays(cur, b)).slice(0, 4);
+  if (!pool.length) pool = allOk.slice().sort((a, b) => superiorApproxLegDays(cur, a) - superiorApproxLegDays(cur, b)).slice(0, 4);
   const recent = new Set((sup && sup.recentStops) || []);
   const sorted = pool.slice().sort((a, b) => Math.hypot(a.x - cur.x, a.y - cur.y) - Math.hypot(b.x - cur.x, b.y - cur.y));
   const fresh = sorted.filter(p => !recent.has(p.id));
@@ -9734,7 +9756,8 @@ function superiorTradeCandidates(nowArg, qtyArg){
   const cargo = state.cargo || {};
   const held = id => Math.max(0, Math.floor(cargo[id] || 0));
   const ownF = (s && s.faction) || now.owner;
-  const all = realPorts().filter(p => p.id !== now.id);
+  // v3.9.1 — 추천 항구도 입항 가능한 항구만 (적대 세력 항구·공성 패배 입항금지 항구 제외)
+  const all = realPorts().filter(p => p.id !== now.id && superiorPortEnterable(p, s));
   const mk = arr => arr.map(p => ({ p, d: dNow(p) })).sort((a, b) => a.d - b.d);
   const pools = [
     all.filter(p => regionOfPort(p) === regionOfPort(now) && p.owner === ownF && superiorApproxLegDays(now, p) <= range),
@@ -9815,6 +9838,16 @@ function superiorMakeMission(type){
   }
   if (type === 'patrol'){
     const stops = superiorRouteStops(s, 2 + (Math.random() < 0.35 ? 1 : 0));
+    if (!stops.length){
+      // v3.9.1 — 입항 가능한 정찰 항구가 하나도 없으면 다른 임무 타입(호송·교역 등)으로 전환 (첩보/공성은 적 항구 전용)
+      const alt = ['convoy', 'trade', 'spy', 'assault'];
+      let next = null;
+      for (const t of alt){
+        if (t === 'trade' && typeof superiorTradeHasCandidate === 'function' && !superiorTradeHasCandidate()) continue;
+        next = t; break;
+      }
+      if (next) return superiorMakeMission(next);
+    }
     const e = eta(now.id, stops.map(p => p.id).concat([home.id]));
     return { type:'patrol', stops: stops.map(p => ({ id: p.id, visited: false })), label:'다중 정찰 — ' + stops.map(p => p.name).join(' · ') + ' 순찰 보고', rewardSilver: rw(50), rewardMerit: 14, trust: 4, risk: 1, stage:'go', partialGiven: 0, ...e };
   }
@@ -10744,7 +10777,7 @@ function lbSpawn(type, x, y, o){
 /* ---------- 적장(적 지휘관) ---------- */
 const LB_KIND_FACTION = { japan:'일본', ming:'명나라', pirate:'무소속', bandit:'무소속', garrison:null };
 function lbFactionHeroes(faction){
-  return HEROES_MASTER.filter(h => h.faction === faction && (!state || !isDeadHero(h.name)));
+  return HEROES_MASTER.filter(h => h.faction === faction && (!state || (!isDeadHero(h.name) && !isUnavailableAsEnemy(h.id, h.name))));
 }
 function lbPickCommander(faction, fallbackName, fallbackImg){
   // v3.8.4 — 실존 영웅 무작위 대신 세력별 고유 이름 풀(장수·무명 장교)을 쓴다. 
@@ -10755,9 +10788,11 @@ function lbPickCommander(faction, fallbackName, fallbackImg){
 function lbCommanderFor(kind, enemyName, opts){
   if (opts && opts.enemyCom){
     const ec = Object.assign({}, opts.enemyCom);
-    if (typeof cpIsGenericEnemyName === 'function' && cpIsGenericEnemyName(ec.name)){
-      const rc = cpResolveEnemyCommander({ enemyName: ec.enemyName || enemyName || '', name: ec.name, kind, faction: ec.faction || (opts && opts.faction), img: ec.img || null, heroFromImg: false, remember: false, seed: 'land|' + kind + '|' + (ec.name || '') + '|' + ((state && state.dayCount) || 0) });
-      ec.name = rc.name; ec.faction = rc.faction || ec.faction; ec.img = ec.img || rc.img || null; ec.kindId = rc.kindId || null;
+    // v3.9.1 — 이름이 없거나, 이미 수감·등용·사망·본인인 적장이면 새 적장 배정
+    const _bad = (typeof isUnavailableAsEnemy === 'function') && isUnavailableAsEnemy(ec.kindId || ec.img, ec.name);
+    if (_bad || (typeof cpIsGenericEnemyName === 'function' && cpIsGenericEnemyName(ec.name))){
+      const rc = cpResolveEnemyCommander({ enemyName: ec.enemyName || enemyName || '', name: _bad ? '' : ec.name, kind, faction: ec.faction || (opts && opts.faction), img: _bad ? null : (ec.img || null), heroFromImg: false, remember: _bad ? true : false, seed: 'land|' + kind + '|' + (ec.name || '') + '|' + ((state && state.dayCount) || 0) });
+      ec.name = rc.name; ec.faction = rc.faction || ec.faction; ec.img = _bad ? (rc.img || null) : (ec.img || rc.img || null); ec.kindId = rc.kindId || null;
     }
     return ec;
   }
@@ -10765,7 +10800,7 @@ function lbCommanderFor(kind, enemyName, opts){
   if (opts && opts.img){
     const h = HEROES_MASTER.find(x => x.id === opts.img);
     const pid = state && state.player ? state.player.heroId : null;
-    if (h && h.faction === fac && h.id !== pid && h.name !== (state && state.player && state.player.name) && !isDeadHero(h.name)) return { name: h.name, faction: h.faction, img: h.id, role: '장수', kindId: h.id };
+    if (h && h.faction === fac && h.id !== pid && h.name !== (state && state.player && state.player.name) && !isDeadHero(h.name) && !isUnavailableAsEnemy(h.id, h.name)) return { name: h.name, faction: h.faction, img: h.id, role: '장수', kindId: h.id };
   }
   if (kind === 'bandit' || kind === 'pirate'){
     const cmd = cpResolveEnemyCommander({ enemyName: enemyName || '', name: enemyName || '', kind, faction: null, img: null, heroFromImg: false, remember: true, seed: 'land|' + kind + '|' + (enemyName || '') + '|' + ((state && state.dayCount) || 0) });
@@ -11904,6 +11939,9 @@ function drawLandBattle(){
 /* ============================================================================
    part 10: v3.5 — 적장 생포·등용·몸값·압송·처형/추방 · 전사/사망(deadHeroes)
                      · 주인공 전사 엔딩 · 후계자 계승
+   v3.9.1 — 적장 후보 제외 목록 isUnavailableAsEnemy(id, name): 현재 수감 중인 포로 · 등용한 부관/아군 ·
+            처형·자결·사망·전사자 · 플레이어 본인은 해전·육상전·공성전·일기토·돌발 조우 어느 경로로도
+            다시 적장으로 나오지 않는다. (탈출·석방·몸값 교환·추방으로 풀려난 인물은 정상 재출현)
 ============================================================================ */
 
 let captureView = 'main';
@@ -11980,26 +12018,85 @@ function cpIsGenericEnemyName(name){
   if (nm === '적장' || nm === '적 함대장' || nm === '이름 없는 자' || nm === '적 함대' || nm === '수비대장') return true;
   return CP_GENERIC_NAME_RE.test(nm);
 }
+/* ============================================================================
+   v3.9.1 — 적장 후보 제외 목록 (수감 중인 포로 · 등용한 부관/아군 · 처형·자결·사망·전사자 · 플레이어 본인)
+   - 하나라도 해당하면 해전·육상전·공성전·일기토·돌발 조우 어느 경로에서도 그 인물을 적장으로 다시 쓰지 않는다.
+   - 단, 탈출(captureRecruitFail escape)·몸값 석방(ransom)·추방(exile)으로 풀려난 인물은 captives/officers/deadHeroes
+     어디에도 남지 않으므로 정상적으로 다시 적으로 나올 수 있다.
+============================================================================ */
+function cpEnemyBlockSet(opts){
+  opts = opts || {};
+  const names = new Set(), ids = new Set();
+  if (!state) return { names, ids };
+  const addName = n => { if (n) names.add(String(n)); };
+  const addId = i => { if (i) ids.add(String(i)); };
+  (state.officers || []).forEach(addName);
+  Object.values(state.cabins || {}).forEach(addName);
+  Object.keys(state.recruits || {}).forEach(addName);
+  (state.captives || []).forEach(c => { if (!c) return; addName(c.name); addId(c.img); addId(c.kindId); addId(c.heroId); });
+  if (!opts.skipPending && state.pendingCapture){ const c = state.pendingCapture; addName(c.name); addId(c.img); addId(c.kindId); addId(c.heroId); }
+  (state.deadHeroes || []).forEach(d => { if (!d) return; addName(d.name); addId(d.id); addId(d.heroId); });
+  if (Array.isArray(state.executed)) state.executed.forEach(e => { if (!e) return; if (typeof e === 'string') addName(e); else { addName(e.name); addId(e.id); addId(e.heroId); } });
+  const me = state.player || state.hero || null;
+  if (me){ addName(me.name); addId(me.heroId); addId(me.id); }
+  return { names, ids };
+}
+/* v3.9.1 — 이 인물(id 또는 이름)을 지금 적장으로 쓸 수 없는가 (수감·등용·사망·본인) */
+function isUnavailableAsEnemy(id, name){
+  if (!state) return false;
+  const b = cpEnemyBlockSet();
+  const hid = id ? String(id) : '';
+  let nm = name ? String(name).trim() : '';
+  if (hid && b.ids.has(hid)) return true;
+  if (nm && b.names.has(nm)) return true;
+  if (typeof HEROES_MASTER !== 'undefined'){
+    if (hid && !nm){ const h = HEROES_MASTER.find(x => x.id === hid); if (h && b.names.has(h.name)) return true; }
+    else if (nm && !hid){ const h = HEROES_MASTER.find(x => x.name === nm); if (h && b.ids.has(h.id)) return true; }
+  }
+  return false;
+}
 function cpUsedEnemyNames(){
   const set = new Set();
   if (!state) return set;
-  (state.officers || []).forEach(n => set.add(n));
-  (state.captives || []).forEach(c => { if (c && c.name) set.add(c.name); });
-  (state.deadHeroes || []).forEach(d => { if (d && d.name) set.add(d.name); });
-  Object.keys(state.recruits || {}).forEach(n => set.add(n));
+  const b = cpEnemyBlockSet();
+  b.names.forEach(n => set.add(n));
+  b.ids.forEach(i => { const h = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === i) : null; if (h) set.add(h.name); });
   (state.usedEnemyNames || []).forEach(n => set.add(n));
-  if (state.pendingCapture && state.pendingCapture.name) set.add(state.pendingCapture.name);
   return set;
+}
+/* 풀의 모든 이름이 수감·등용·사망·본인일 때만 — 풀 이름의 조각(성/이름)을 섞어 새 고유 이름을 만든다 (제외 대상과 겹치지 않게) */
+function cpFreshUniqueName(poolKey, seed, used){
+  const pool = (CP_NAME_POOL[poolKey] || CP_NAME_POOL['무소속']).slice();
+  const spaced = pool.some(n => /\s/.test(String(n).trim()));      // 일본·서양식 '성 이름' 풀은 공백 유지
+  const part = n => { const t = String(n).trim().split(/\s+/); return t.length > 1 ? t : [String(n).trim().slice(0, 1), String(n).trim().slice(1)].filter(Boolean); };
+  const heads = [], tails = [];
+  pool.forEach(n => { const pp = part(n); if (pp[0] && !heads.includes(pp[0])) heads.push(pp[0]); if (pp[1] && !tails.includes(pp[1])) tails.push(pp[1]); });
+  const total = Math.max(1, heads.length * tails.length);
+  const start = Math.floor(hash01('cpfresh:' + (seed || '') + ':' + poolKey) * total) % total;
+  for (let k = 0; k < total; k++){
+    const i = (start + k) % total;
+    const nm = heads[Math.floor(i / tails.length)] + (spaced ? ' ' : '') + tails[i % tails.length];
+    if (!used.has(nm) && !pool.includes(nm)) return nm;
+  }
+  const alt = (CP_NAME_POOL['무소속'] || []).concat(CP_NAME_POOL['해적'] || []);
+  for (const nm of alt) if (!used.has(nm)) return nm;
+  for (let k = 1; k <= 99; k++){ const nm = '이름 없는 자 ' + k; if (!used.has(nm)) return nm; }
+  return pool[0] || '적장';
 }
 function cpPickEnemyName(poolKey, seed, remember){
   const pool = CP_NAME_POOL[poolKey] || CP_NAME_POOL['무소속'];
-  const used = cpUsedEnemyNames();
-  const avail = pool.filter(n => !used.has(n));
-  const src = avail.length ? avail : pool;
-  let idx = Math.floor(hash01('cpname:' + (seed || '') + ':' + poolKey) * src.length) % src.length;
-  // 같은 날 같은 씨앗으로 이미 뽑힌 이름이 걸리면 다음 후보로
-  let name = src[idx];
-  if (avail.length && !used.has(name) && remember && state){
+  const used = cpUsedEnemyNames();          // 제외 대상(수감·등용·사망·본인) + 최근 배정 이름
+  // v3.9.1 — 1차: 아직 한 번도 안 쓴 이름 · 2차: 최근 배정 이름까지 소진되면 '수감·등용·사망·본인이 아닌' 이름만 재등장 허용 · 3차: 새 고유 이름 생성
+  let avail = pool.filter(n => !used.has(n));
+  if (!avail.length){ const b = cpEnemyBlockSet(); avail = pool.filter(n => !b.names.has(n) && !b.ids.has(n)); }
+  let name;
+  if (avail.length){
+    const idx = Math.floor(hash01('cpname:' + (seed || '') + ':' + poolKey) * avail.length) % avail.length;
+    name = avail[idx];
+  } else {
+    name = cpFreshUniqueName(poolKey, seed, used);
+  }
+  if (remember && state && name){
     state.usedEnemyNames = state.usedEnemyNames || [];
     if (!state.usedEnemyNames.includes(name)) state.usedEnemyNames.push(name);
     if (state.usedEnemyNames.length > 240) state.usedEnemyNames.shift();
@@ -12013,24 +12110,30 @@ function cpResolveEnemyCommander(o){
   const allowImgHero = o.heroFromImg !== false;
   const explicit = String(o.commanderName || o.presetName || '').trim();
   // 0) 조우 모달 등에서 이미 지정된 적장 이름은 그대로 유지 (img 초상이 영웅이어도 덮어쓰지 않음)
+  //    v3.9.1 — 단, 수감 중인 포로·등용한 부관·처형/자결/사망자·플레이어 본인이면 쓰지 않고 아래에서 새 적장을 고른다
   if (explicit && !cpIsGenericEnemyName(explicit)){
     const he = HEROES_MASTER.find(h => h.name === explicit);
-    if (he) return { name: he.name, faction: he.faction, img: he.id, kindId: he.id, role: o.role || '장수', poolKey };
-    return { name: explicit, faction: displayFaction, img: null, kindId: null, role: o.role || '장수', poolKey };
+    if (!isUnavailableAsEnemy(he ? he.id : null, explicit)){
+      if (he) return { name: he.name, faction: he.faction, img: he.id, kindId: he.id, role: o.role || '장수', poolKey };
+      return { name: explicit, faction: displayFaction, img: null, kindId: null, role: o.role || '장수', poolKey };
+    }
   }
   const preset = String(o.name || '').trim();
   // 1) 명시된 실존 영웅(초상 id가 같은 세력 영웅과 일치) → 그대로 유지
   const hero = (allowImgHero && o.img) ? HEROES_MASTER.find(h => h.id === o.img) : null;
   const playerId = state && state.player ? state.player.heroId : null;
   const playerName = state && state.player ? state.player.name : null;
-  if (hero && hero.faction === poolKey && hero.id !== playerId && hero.name !== playerName && !isDeadHero(hero.name)){
+  if (hero && hero.faction === poolKey && hero.id !== playerId && hero.name !== playerName && !isDeadHero(hero.name) && !isUnavailableAsEnemy(hero.id, hero.name)){
     return { name: hero.name, faction: hero.faction, img: hero.id, kindId: hero.id, role: o.role || '장수', poolKey };
   }
   // 2) 이미 고유한 개인 이름이 들어 있으면 그대로 유지 (실존 영웅·포로·배신자·상관 등)
+  //    v3.9.1 — 수감·등용·사망·본인이면 유지하지 않고 세력 이름 풀에서 새 적장을 고른다
   if (preset && !cpIsGenericEnemyName(preset)){
     const h2 = HEROES_MASTER.find(h => h.name === preset);
-    if (h2) return { name: h2.name, faction: h2.faction, img: (allowImgHero && o.img && o.img === h2.id) ? h2.id : h2.id, kindId: h2.id, role: o.role || '장수', poolKey };
-    return { name: preset, faction: displayFaction, img: null, kindId: null, role: o.role || '장수', poolKey };
+    if (!isUnavailableAsEnemy(h2 ? h2.id : null, preset)){
+      if (h2) return { name: h2.name, faction: h2.faction, img: (allowImgHero && o.img && o.img === h2.id) ? h2.id : h2.id, kindId: h2.id, role: o.role || '장수', poolKey };
+      return { name: preset, faction: displayFaction, img: null, kindId: null, role: o.role || '장수', poolKey };
+    }
   }
   // 3) 세력별 이름 풀에서 고유 이름 부여 (한 번 부여되면 state.usedEnemyNames 에 기억)
   const seed = String(o.seed || (preset + '|' + (o.kind || '') + '|' + (o.faction || '') + '|' + ((state && state.dayCount) || 0)));
@@ -12565,10 +12668,11 @@ function v35NavalFaction(kind, enemyName, hero){
 }
 function v35NavalCommander(b){
   const kind = b.kind || 'japan';
-  if (b.enemyCom && b.enemyCom.name) return { name: b.enemyCom.name, faction: b.enemyCom.faction || v35NavalFaction(kind, b.enemyName || '', null), img: b.enemyCom.img || null, kindId: b.enemyCom.kindId || null, role: '장수', kind, size: b.boss ? 3 : 1 };
+  // v3.9.1 — 이미 수감·등용·사망·본인인 적장이면 그대로 쓰지 않고 다시 배정
+  if (b.enemyCom && b.enemyCom.name && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(b.enemyCom.kindId || b.enemyCom.img, b.enemyCom.name))) return { name: b.enemyCom.name, faction: b.enemyCom.faction || v35NavalFaction(kind, b.enemyName || '', null), img: b.enemyCom.img || null, kindId: b.enemyCom.kindId || null, role: '장수', kind, size: b.boss ? 3 : 1 };
   const hero = b.img ? HEROES_MASTER.find(h => h.id === b.img) : null;
   const faction = v35NavalFaction(kind, b.enemyName || '', hero);
-  if (hero && hero.faction === faction && !isDeadHero(hero.name)) return { name: hero.name, faction, img: b.img || null, kindId: hero.id, role: '장수', kind, size: b.boss ? 3 : 1 };
+  if (hero && hero.faction === faction && !isDeadHero(hero.name) && !isUnavailableAsEnemy(hero.id, hero.name)) return { name: hero.name, faction, img: b.img || null, kindId: hero.id, role: '장수', kind, size: b.boss ? 3 : 1 };
   // v3.8.4 — 미배정(구 경로·구 세이브)이면 generic 함대명 대신 세력별 고유 이름을 부여
   const cmd = cpResolveEnemyCommander({ enemyName: b.enemyName || '', name: b.enemyName || '', faction: (faction === '무소속' && kind === 'pirate') ? null : faction, kind, img: b.img || null, heroFromImg: false, remember: true, seed: 'naval|' + (b.enemyName || '') + '|' + kind + '|' + (b.faction || '') + '|' + (state.dayCount || 0) });
   return { name: cmd.name, faction: cmd.faction, img: cmd.img || null, kindId: cmd.kindId || null, role: '장수', kind, size: b.boss ? 3 : 1 };
@@ -12581,7 +12685,7 @@ function v35NavalWinCapture(b){
   const hostile = ['japan', 'ming', 'pirate'].includes(kind) || !!b.boss || kind === 'trade';
   if (!hostile) return null;
   const c = v35NavalCommander(b);
-  if (!c.name || isDeadHero(c.name)) return null;
+  if (!c.name || isDeadHero(c.name) || isUnavailableAsEnemy(c.kindId || c.img, c.name)) return null;
   const body = document.getElementById('mg-body');
   if (flag.captured){
     const info = makeCaptiveInfo({ name: c.name, faction: c.faction, img: c.img, kind, role: '장수', size: c.size, source: 'naval' });
@@ -12605,7 +12709,7 @@ function v35LandWinFate(b){
     com.name = rc.name; com.faction = rc.faction || com.faction; com.img = com.img || rc.img || null; com.kindId = rc.kindId || null;
     if (b && b.enemyCom){ b.enemyCom.name = com.name; b.enemyCom.faction = com.faction; b.enemyCom.img = com.img; b.enemyCom.kindId = com.kindId; }
   }
-  if (!com.name || isDeadHero(com.name)) return null;
+  if (!com.name || isDeadHero(com.name) || isUnavailableAsEnemy(com.kindId || com.img, com.name)) return null;
   const pct = b.siege ? 8 : 6;                               // 공성 함락 8% · 야전 6%
   if (Math.random() * 100 < pct){
     registerDeadHero({ id: com.kindId || com.img || undefined, name: com.name, faction: com.faction }, b.siege ? '공성 함락 · 전사' : '전장에서 전사');
@@ -12622,7 +12726,7 @@ function v35DuelWinCapture(name, kind, img, commander, factionArg){
   const hero = img ? HEROES_MASTER.find(h => h.id === img) : null;
   const cmd = (commander && commander.name) ? commander : cpResolveEnemyCommander({ name: name, enemyName: name, kind, faction: factionArg, img: img, heroFromImg: false, remember: true, seed: 'duel|' + (name || '') + '|' + kind + '|' + (state.dayCount || 0) });
   const nm = cmd.name || (hero ? hero.name : name);
-  if (!nm || isDeadHero(nm)) return null;
+  if (!nm || isDeadHero(nm) || isUnavailableAsEnemy(cmd.kindId || cmd.img, nm)) return null;
   const faction = cmd.faction || (hero ? hero.faction : (kind === 'japan' ? '일본' : kind === 'ming' ? '명나라' : '무소속'));
   const cmdIsHero = !!(hero && hero.faction === faction && cmd.name === hero.name && !commander);
   const cmdIsHero2 = !!(hero && hero.faction === faction && cmd.name === hero.name);
@@ -12867,6 +12971,27 @@ function cpNormalizeLoadedNames(){
   };
   (state.captives || []).forEach(fix);
   if (state.pendingCapture) fix(state.pendingCapture);
+  cpSanitizeLoadedEnemyState();
+}
+/* v3.9.1 — 구 세이브 호환: 로드 직후 수감·등용·사망·본인 이름이 적장 후보 기록(usedEnemyNames)에 남아 있지 않게 정리하고,
+   이미 수감·등용·사망한 인물이 pendingCapture 로 대기 중이면 정리한다. (전투 시점마다 isUnavailableAsEnemy 로 다시 걸러진다) */
+function cpSanitizeLoadedEnemyState(){
+  if (!state) return;
+  const b = cpEnemyBlockSet({ skipPending: true });
+  if (Array.isArray(state.usedEnemyNames) && (b.names.size || b.ids.size)){
+    state.usedEnemyNames = state.usedEnemyNames.filter(n => {
+      if (b.names.has(n)) return false;
+      const h = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.name === n) : null;
+      return !(h && b.ids.has(h.id));
+    });
+  }
+  const pc = state.pendingCapture;
+  if (pc && pc.name){
+    const hid = pc.kindId || pc.img || null;
+    const h = (hid && typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === hid) : null;
+    const blocked = b.names.has(pc.name) || (hid && b.ids.has(hid)) || (h ? (b.names.has(h.name) || b.ids.has(h.id)) : false);
+    if (blocked) state.pendingCapture = null;
+  }
 }
 function v35AfterLoad(){
   if (!state) return;
@@ -13188,7 +13313,8 @@ function v36PickRival(sup){
   const fac = (sup && sup.faction) || '무소속';
   const exName = sup && sup.name;
   const pName = state && state.player ? state.player.name : '';
-  let pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== exName && h.name !== pName && !isDeadHero(h.name)) : [];
+  // v3.9.1 — 현재 수감 중인 포로·등용한 부관·사망자·플레이어 본인은 라이벌/새 상관 후보에서 제외
+  let pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== exName && h.name !== pName && !isDeadHero(h.name) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
   if (pool.length){
     const h = pool[Math.floor(Math.random() * pool.length)];
     return { name: h.name, img: h.id, role: '부장', skill: h.skill || '', real: true };
@@ -13513,7 +13639,8 @@ function v36SuccHtml(pd){
 function v36NextSuperiorCandidate(pd){
   const fac = pd ? pd.faction : (state.superior && state.superior.faction);
   const pName = state.player ? state.player.name : '';
-  const pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== (pd ? pd.name : '') && h.name !== pName && !isDeadHero(h.name)) : [];
+  // v3.9.1 — 수감·등용·사망·본인인 장수는 새 상관 후보에서 제외
+  const pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== (pd ? pd.name : '') && h.name !== pName && !isDeadHero(h.name) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
   if (!pool.length) return null;
   const h = pool[0];
   return { h: h.name, hero: h };
