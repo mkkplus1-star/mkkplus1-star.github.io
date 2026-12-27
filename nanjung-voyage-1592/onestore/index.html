@@ -770,6 +770,33 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
 .collab-claim.locked:disabled{opacity:1}
 .myth-rumor-box b{font-size:12.5px}
 
+/* ===== v3.8.9 — 전설 인물 초상화 56×56 · 내륙 전설의 도시 · 수륙양용선 · 정화의 항해 수첩 ===== */
+.collab-ava{width:56px;height:56px;font-size:30px;border-radius:14px;overflow:hidden;padding:0}
+.collab-ava.has-pt{background:#1e140a;border:2px solid #b8862e;box-shadow:0 1px 4px rgba(60,35,5,.35)}
+.collab-ava .collab-pt{width:56px;height:56px;display:block;object-fit:cover;border-radius:11px}
+.collab-card.city{border-left-color:#9a4a1e;background:#fff6ea}
+.collab-grid.single{grid-template-columns:1fr}
+.collab-city-badge{background:#f3dcc4;border-color:#c08a5a;color:#6a3414}
+.amph-card{border:1.5px solid #c99a3e;background:linear-gradient(180deg,#fff7df,#fcefc9);border-left:5px solid #8a5a12}
+.amph-card .nm{font-weight:900}
+.amph-progress{color:#6a4512;font-weight:700}
+.pn-wrap{max-height:62vh;overflow:auto}
+.pn-row{display:flex;gap:6px;align-items:flex-start;padding:3px 4px;border-bottom:1px dashed #e3d3b0}
+.pn-good{min-width:64px;font-size:11.5px;color:#4a3410}
+.pn-list{display:flex;flex-direction:column}
+.pn-chips{display:flex;flex-wrap:wrap;gap:4px}
+.pn-chip{font-size:10.5px;background:#fdf2d6;border:1px solid #e0c48a;border-radius:6px;padding:2px 5px}
+.death-myth{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding:6px 8px;border:1px dashed #c99a3e;border-radius:6px;background:#fdf6e4;font-size:11.5px}
+.death-myth span{font-size:10.5px;color:#7a5a22}
+.death-myth b{color:#4a3410}
+.death-hidden-ending{color:#8a3a1e !important;font-weight:800 !important}
+.ending-myth-titles{margin:6px 0}
+.cmd-flag-btn{white-space:nowrap}
+@media (max-width:700px){
+  .collab-head{gap:7px}
+  .pn-wrap{max-height:58vh}
+}
+
 </style>
 </head>
 <body>
@@ -1182,7 +1209,8 @@ const SHIPS_MASTER = [
   { name: '갈레온선', cost: 370, hp: 158, atk: 31, spd: 1.1, range: 235, knots: 6.5, cargo: 66, windward: 0.96, ocean: 1.12, region: '유럽', owners: ['스페인','포르투갈','잉글랜드','프랑스'], desc: '유럽 대양 범선 · 화력·적재' },
   { name: '플루이트', cost: 260, hp: 105, atk: 15, spd: 1.12, range: 155, knots: 6.0, cargo: 96, windward: 1.0, ocean: 1.08, region: '네덜란드', owners: ['네덜란드','한자','덴마크'], desc: '네덜란드 화물선 · 대량 수송' },
   { name: '코그선', cost: 170, hp: 100, atk: 16, spd: 0.98, range: 140, knots: 5.2, cargo: 62, windward: 0.92, ocean: 0.92, region: '북유럽', owners: ['한자','덴마크','스웨덴','네덜란드'], desc: '한자 동맹 북해 화물선' },
-  { name: '홀크선', cost: 240, hp: 122, atk: 21, spd: 1.06, range: 175, knots: 5.8, cargo: 68, windward: 0.98, ocean: 1.02, region: '북유럽', owners: ['한자','네덜란드','잉글랜드','덴마크','스웨덴'], desc: '북유럽 무장 상선' }
+  { name: '홀크선', cost: 240, hp: 122, atk: 21, spd: 1.06, range: 175, knots: 5.8, cargo: 68, windward: 0.98, ocean: 1.02, region: '북유럽', owners: ['한자','네덜란드','잉글랜드','덴마크','스웨덴'], desc: '북유럽 무장 상선' },
+  { name: '수륙양용선', cost: 30000, hp: 200, atk: 34, spd: 1.15, range: 235, knots: 6.9, cargo: 80, windward: 1.05, ocean: 1.05, region: '전설', owners: ['전설'], amphibious: true, desc: '아틀란티스·레무리아 합작선 — 땅과 바다를 가른다' }
 ];
 const HEROES_MASTER = [
   { id: 'yisunsin', name: '이순신', faction: '조선', startPort: 'yeosu', lead: 98, naval: 100, land: 80, wit: 95, diplo: 78, skill: '학익진 일제포격', playable: true },
@@ -1361,6 +1389,7 @@ function hash01(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.ch
 function goodName(id){ const g=GOODS.find(x=>x.id===id); return g?g.name:id; }
 function shipBuildInfo(port, ship){
   if(!port||!ship) return {ok:false,price:ship?ship.cost:0,label:'건조 불가'};
+  if(ship.amphibious) return {ok:false,price:ship.cost,label:'수륙양용선 — 전설의 특별 건조'};
   const local=(ship.owners||[]).includes(port.owner);
   if(local) return {ok:true, price:Math.round(ship.cost*((port.type==='거대항'||port.type==='군항')?0.92:1.0)), label:'현지 건조'};
   if(ship.region==='동아시아' && ['joseon','japan','ming','ryukyu'].includes(port.culture))
@@ -2067,7 +2096,8 @@ function dailySupplyUse(){
   const base = 2.0 + state.troops * 0.018 + state.ships.length * 0.9;
   const tropical = state.player && latOfWorldY(state.player.y) < 22;
   const k = 1 - 0.07 * cabinPower('cook');
-  return { rice: base * k, water: base * (tropical ? 1.3 : 1) * k };
+  const _myth = (typeof mythSupplyMult === 'function') ? mythSupplyMult() : 1;   // v3.8.9 — 샹그릴라 최치원: 식수·군량 소모 -20%
+  return { rice: base * k * _myth, water: base * (tropical ? 1.3 : 1) * k * _myth };
 }
 function supplyDays(){
   const u = dailySupplyUse();
@@ -2697,6 +2727,20 @@ function drawShipAndMarkers(c, w, h, p, flat){
     c.beginPath(); c.moveTo(0, -12); c.lineTo(8, 9); c.lineTo(0, 5); c.lineTo(-8, 9); c.closePath();
     c.fillStyle = '#ffd76a'; c.fill(); c.strokeStyle = '#2b1a0c'; c.lineWidth = 2; c.stroke(); c.restore();
   }
+  // v3.8.9 — 🛞 수륙양용선 기함: 금색 바퀴 배지 + 빛나는 테두리 (평면·지구본 공용)
+  if (typeof mythAmphibFlagship === 'function' && mythAmphibFlagship()) {
+    c.save();
+    const aPulse = 0.5 + 0.5 * Math.sin(waveT * 3.0);
+    c.beginPath(); c.arc(ps.x, ps.y, 17 + aPulse * 2, 0, Math.PI * 2);
+    c.strokeStyle = 'rgba(255,215,90,' + (0.55 + 0.35 * aPulse).toFixed(3) + ')'; c.lineWidth = 2.4; c.stroke();
+    const wx2 = ps.x + 13, wy2 = ps.y + 13;
+    c.beginPath(); c.arc(wx2, wy2, 7.5, 0, Math.PI * 2); c.fillStyle = 'rgba(40,26,8,0.94)'; c.fill();
+    c.strokeStyle = '#ffd76a'; c.lineWidth = 2; c.stroke();
+    c.strokeStyle = '#ffe9a8'; c.lineWidth = 1.4;
+    for (let k = 0; k < 6; k++){ const a = k * Math.PI / 3; c.beginPath(); c.moveTo(wx2, wy2); c.lineTo(wx2 + Math.cos(a) * 6, wy2 + Math.sin(a) * 6); c.stroke(); }
+    c.beginPath(); c.arc(wx2, wy2, 1.8, 0, Math.PI * 2); c.fillStyle = '#ffd76a'; c.fill();
+    c.restore();
+  }
   // 🫡 v3.4 상관 함대 마커 (부하 모드 — 상관과 동행)
   if (state.superior) {
     const sx2 = ps.x + 27, sy2 = ps.y - 23;
@@ -2844,9 +2888,15 @@ function handleMapTap(cx, cy){
   });
   if (hitP) {
     if (wDist(hitP.dockX, hitP.dockY, state.player.x, state.player.y) < 14) { state.player.curPort = hitP.id; enterCurrentPort(); return; }
+    // v3.8.9 — 내륙 전설의 도시(샹그릴라·페트라): 오직 수륙양용선 기함만 진입 (일반 배·일반 말 차단)
+    if (hitP.inland) {
+      if (typeof mythAmphibFlagship === 'function' && mythAmphibFlagship()) { setRouteTo(hitP.dockX, hitP.dockY, hitP.id); view.follow = true; return; }
+      toast('⚠ 육지 진입 불가 — 수륙양용선 필요', 2200);
+      return;
+    }
     if (travelMode === 'land' && !hitP.virtual) setLandRouteTo(hitP.id);
     else {
-      if (hitP.virtual && travelMode === 'land') toast('🌫 전설의 섬은 해로로만 갈 수 있다', 1700);
+      if (hitP.virtual && travelMode === 'land' && !(typeof mythAmphibFlagship === 'function' && mythAmphibFlagship())) toast('🌫 전설의 섬은 해로로만 갈 수 있다', 1700);
       setRouteTo(hitP.dockX, hitP.dockY, hitP.id);
     }
     view.follow = true; return;
@@ -2854,6 +2904,8 @@ function handleMapTap(cx, cy){
   const hitF = state.aiFleets.find(f => isRevealed(f.x, f.y) && wDist(f.x, f.y, wx, wy) < hitR);
   if (hitF) { openEncounterModal(hitF); return; }
   if (isLand(wx, wy)) {
+    // v3.8.9 — 수륙양용선 기함은 육지 클릭도 A* 직통 항로로
+    if (typeof mythAmphibFlagship === 'function' && mythAmphibFlagship()) { setRouteTo(wx, wy, null); view.follow = true; return; }
     if (travelMode === 'land') {
       const nn = nearestLandNode(wx, wy);
       if (nn && nn.d < 20) { setLandRouteTo(nn.id); view.follow = true; return; }
@@ -2861,7 +2913,10 @@ function handleMapTap(cx, cy){
     }
     toast('육지 — 🐎 육로 모드를 켜세요', 1600); return;
   }
-  if (travelMode === 'land') { toast('바다 — ⛵ 해로 모드를 켜세요', 1600); return; }
+  if (travelMode === 'land') {
+    if (typeof mythAmphibFlagship === 'function' && mythAmphibFlagship()) { setRouteTo(wx, wy, null); view.follow = true; return; }
+    toast('바다 — ⛵ 해로 모드를 켜세요', 1600); return;
+  }
   setRouteTo(wx, wy, null); view.follow = true;
 }
 
@@ -3764,6 +3819,7 @@ function setLandRouteTo(portId){
   initLandRoads();
   const dest = getPort(portId); if (!dest) return;
   state.player.passenger = false;
+  if (dest.inland) { toast('⚠ 육지 진입 불가 — 수륙양용선 필요', 2200); return; }
   if (!landAdj[portId]) { toast('육로 미연결 — ⛵ 해로로 이동'); return; }
   let startId = null;
   const cp = state.player.curPort;
@@ -3846,6 +3902,8 @@ function setRouteTo(tx, ty, portId){
     openShipChoiceModal();
     return;
   }
+  // v3.8.9 — 수륙양용선 기함: 바다·육지 모두 A* 직통 항해 (바다 100% · 육지 50% / 최치원 개조 75%)
+  if (typeof mythAmphibFlagship === 'function' && mythAmphibFlagship()) { setAmphibRouteTo(tx, ty, portId); return; }
   const route = findSeaRoute(state.player.x, state.player.y, tx, ty);
   if (!route) { toast('해로를 찾지 못했습니다'); return; }
   state.lastReveal = [state.player.x, state.player.y];
@@ -3873,6 +3931,7 @@ function stepSailing(dt){
   if (!p.route || p.routeIdx >= p.route.length) { curSpeedKnot = 0; return; }
   let arrived = false;
   const isLandMode = p.routeMode === 'land';
+  const isAmphMode = p.routeMode === 'amphib';   // v3.8.9 — 수륙양용선 항해(바다·육지 직통)
   state.curWindName = null;
   dt = dt * (state.sailSpeed || 1);
   // 현재 목표 지점 방향 — 도달 반경 안이면 다음 웨이포인트로 (연속).
@@ -3887,8 +3946,11 @@ function stepSailing(dt){
   if (arrived) return onArrive();
   let vx = dx / dist, vy = dy / dist;
   const info = isLandMode ? null : sailInfoAt(vx, vy, p.x, p.y);
-  const movePx = (isLandMode ? landDailyKm() / kmPerPxAt(p.x, p.y) : info.dailyPx) / DAY_SECONDS;
+  const amphOnLand = isAmphMode && isLand(p.x, p.y);
+  const amphLandMult = amphOnLand ? mythAmphibLandSpeedMult() : 1;
+  const movePx = (isLandMode ? landDailyKm() / kmPerPxAt(p.x, p.y) : info.dailyPx * amphLandMult) / DAY_SECONDS;
   if (isLandMode) { curSpeedKnot = 0; state.curLandKmDay = Math.round(landDailyKm()); }
+  else if (amphOnLand) { curSpeedKnot = +(info.knots * amphLandMult).toFixed(1); state.curWindDot = info.dot; state.curLandKmDay = Math.round(info.dailyKm * amphLandMult); }
   else { curSpeedKnot = +info.knots.toFixed(1); state.curWindDot = info.dot; state.curLandKmDay = 0; }
   p.heading = Math.atan2(vy, vx);
   const stuckX = p.x, stuckY = p.y;   // v3.8.1 — 막힘 감지용
@@ -3902,7 +3964,7 @@ function stepSailing(dt){
     if (dd <= step) {
       // v3.8.1 — 이번 스텝 안에 웨이포인트에 닿으면 정확히 그 점으로 (모서리를 잘라 육지에 걸리던 문제 방지)
       const wx = wrapX(w2.x), wy = w2.y;
-      if (isLandMode ? isLand(wx, wy) : !isLand(wx, wy)) {
+      if (isLandMode ? isLand(wx, wy) : (isAmphMode ? true : !isLand(wx, wy))) {
         p.x = wx; p.y = wy;
         state.stats.distanceKm = (state.stats.distanceKm || 0) + dd * (isLandMode ? kmPerPxAt(p.x, p.y) : info.scale);
         p.routeIdx++;
@@ -3915,6 +3977,11 @@ function stepSailing(dt){
       if (isLand(nx, ny)) { p.x = nx; p.y = ny; }
       else { arrived = true; break; }
       state.stats.distanceKm = (state.stats.distanceKm || 0) + step * kmPerPxAt(p.x, p.y);
+    } else if (isAmphMode) {
+      // v3.8.9 — 수륙양용선: 바다·육지 모두 이동 (육지에선 속도 50% / 최치원 개조 75% — movePx 에 반영)
+      if (ny < 1 || ny > WORLD_H - 1) break;
+      p.x = nx; p.y = ny;
+      state.stats.distanceKm = (state.stats.distanceKm || 0) + step * info.scale;
     } else {
       // v3.8.2 — 해로: 이동 선분(p→nx)이 육지를 하나도 지나지 않을 때만 이동한다. 막히면 해안을 미끄러지지 않고 정지(아래 watchdog).
       if (isLand(nx, ny) || !segIsLandFree(p.x, p.y, nx, ny, 0)) break;
@@ -3929,8 +3996,13 @@ function stepSailing(dt){
       p.stuckT = (p.stuckT || 0) + dt;
       if (p.stuckT > 1.2) {
         p.stuckT = 0;
-        const r2 = findSeaRoute(p.x, p.y, p.target.x, p.target.y);
-        if (r2 && r2.length > 1) { p.route = r2; p.routeIdx = 1; p.routeMode = 'sea'; }
+        if (isAmphMode){
+          const r2a = findAmphibRoute(p.x, p.y, p.target.x, p.target.y);
+          if (r2a && r2a.length > 1) { p.route = r2a; p.routeIdx = 1; p.routeMode = 'amphib'; }
+        } else {
+          const r2 = findSeaRoute(p.x, p.y, p.target.x, p.target.y);
+          if (r2 && r2.length > 1) { p.route = r2; p.routeIdx = 1; p.routeMode = 'sea'; }
+        }
       }
     } else p.stuckT = 0;
   }
@@ -3954,7 +4026,7 @@ function stepSailing(dt){
     if (!isLand(fx, f.y)) f.x = fx; else f.dx *= -1;
     if (!isLand(f.x, fy)) f.y = fy; else f.dy *= -1;
   });
-  if (!arrived && !isLandMode && !p.passenger) {
+  if (!arrived && !isLandMode && !p.passenger && !(isAmphMode && isLand(p.x, p.y))) {
     if (state.betrayers && state.betrayers.length) {
       const bt = state.betrayers.find(b => (state.dayCount - (b.lastSeaDay ?? -99)) >= 5);
       if (bt && Math.random() < dt * 0.03) {
@@ -3986,7 +4058,7 @@ function stepSailing(dt){
       view.cx += (p.x - view.cx) * Math.min(1, dt * 2.5); view.cy += (p.y - view.cy) * Math.min(1, dt * 2.5); clampView();
     }
   }
-  if (!isLandMode && Math.random() < dt * 0.14) sfx('wave');
+  if (!isLandMode && !(isAmphMode && isLand(p.x, p.y)) && Math.random() < dt * 0.14) sfx('wave');
   if (arrived) onArrive();
   renderHUD();
 }
@@ -4031,6 +4103,8 @@ function advanceDay(){
     addLog('📅 ' + state.year + '년 ' + state.month + '월 — 새 시세가 열렸습니다');
   }
   const onLand = state.player && state.player.routeMode === 'land';
+  const amphOnLandD = !!(state.player && state.player.routeMode === 'amphib' && isLand(state.player.x, state.player.y));   // v3.8.9 — 수륙양용선 육지 횡단(보급 정상 소모)
+  const onLandLike = onLand || amphOnLandD;
   const use = dailySupplyUse();
   if (onLand) { use.rice *= 1.2; use.water *= 1.2; }
   state.rice = Math.max(0, Math.round(state.rice - use.rice)); state.water = Math.max(0, Math.round(state.water - use.water));
@@ -4045,7 +4119,7 @@ function advanceDay(){
     }
   }
   const doc = cabinPower('doctor');
-  if (onLand) {
+  if (onLandLike) {
     if (doc > 0) state.morale = clamp(state.morale + 0.5 * doc, 0, 100);
     else state.morale = clamp(state.morale - 0.2, 0, 100);
     state.fatigue = clamp(state.fatigue + 0.7, 0, 100);
@@ -4079,7 +4153,7 @@ function advanceDay(){
   if (!quietAdvance && typeof v37AdvanceDayCheck === 'function' && v37AdvanceDayCheck()) return;
   if (fireDueEvent()) return;
   if (!quietAdvance) {
-    if (onLand) {
+    if (onLandLike) {
       if (Math.random() < 0.035 && (state.rice + state.water) > 0 && state.dayCount - (state.lastLandDay ?? -99) > 8) { state.lastLandDay = state.dayCount; landHappening(); return; }
     } else if (Math.random() < 0.02 && (state.rice + state.water) > 0 && state.dayCount - (state.lastHappenDay ?? -99) > 14) { state.lastHappenDay = state.dayCount; seaHappening(); return; }
   }
@@ -4241,7 +4315,10 @@ function hearRumor(){
     addLog('🍵 소문: ' + d.name + ' (' + p.name + ' ' + dir + '쪽)');
   }
   if (mh){
-    html += `<div class="myth-rumor-box" id="myth-rumor-result" style="margin-top:8px;padding:6px 8px;border:1px dashed #7fb8d8;border-radius:6px;background:#eef8fd;">\n      <b>${mh.emoji} 전설의 소문 — ${esc(mh.hint)}</b>\n      <p class="tiny" style="margin:3px 0 0;">${esc(mh.rumorText)}</p>\n      <p class="tiny" style="margin:3px 0 0;">☰ 메뉴에 힌트가 기록됐다 · 아직 모습은 안 보이고, 지도에 희미한 ? 구역 원으로만 표시된다. 가까이 항해해 지나가면 안개가 걷히며 발견된다!</p>\n    </div>`;
+    const _mnote = mh.inland
+      ? '🗺 주점의 소문으로 내륙 전설의 도시의 위치가 지도에 드러났다! 수륙양용선을 타고 그곳까지 항해하면 된다. (☰ 메뉴에 기록됨)'
+      : '☰ 메뉴에 힌트가 기록됐다 · 아직 모습은 안 보이고, 지도에 희미한 ? 구역 원으로만 표시된다. 가까이 항해해 지나가면 안개가 걷히며 발견된다!';
+    html += `<div class="myth-rumor-box" id="myth-rumor-result" style="margin-top:8px;padding:6px 8px;border:1px dashed #7fb8d8;border-radius:6px;background:#eef8fd;">\n      <b>${mh.emoji} ${mh.inland ? '내륙 전설의 소문' : '전설의 소문'} — ${esc(mh.hint)}</b>\n      <p class="tiny" style="margin:3px 0 0;">${esc(mh.rumorText)}</p>\n      <p class="tiny" style="margin:3px 0 0;">${_mnote}</p>\n    </div>`;
   }
   sfx('bell');
   openSimpleModal('🍵 주점의 소문', html);
@@ -4362,6 +4439,7 @@ function getPort(id){
   const sp = (state && state.ports) ? state.ports.find(p => p.id === id) : undefined;
   if (sp) return sp;
   if (typeof mythIslandById === 'function'){ const m = mythIslandById(id); if (m) return m; }   // v3.8.7 — 전설의 섬 3곳(아틀란티스·엘도라도·레무리아)
+  if (typeof mythCityById === 'function'){ const c = mythCityById(id); if (c) return c; }       // v3.8.9 — 내륙 전설의 도시 2곳(샹그릴라·페트라)
   return undefined;
 }
 
@@ -4439,7 +4517,11 @@ function doDepartPort(){
   sfx('drum');
   const dp = getPort(state.player.curPort);
   // v3.8.1 — 접안점이 육지에 갇힌 항구(에도 등)에서는 항해 가능한 바다점으로 빼낸다
-  if (dp) { const ex = (typeof seaExitPoint === 'function') ? seaExitPoint(dp.dockX, dp.dockY) : dp; state.player.x = ex.x; state.player.y = ex.y; }
+  // v3.8.9 — 내륙 전설의 도시(샹그릴라·페트라)에선 수륙양용선이 땅 위 출발 (바다로 밀어내지 않는다)
+  if (dp) {
+    if (dp.inland) { state.player.x = dp.dockX; state.player.y = dp.dockY; }
+    else { const ex = (typeof seaExitPoint === 'function') ? seaExitPoint(dp.dockX, dp.dockY) : dp; state.player.x = ex.x; state.player.y = ex.y; }
+  }
   document.getElementById('port-view').classList.remove('show');
   document.body.classList.remove('in-port');
   revealAt(state.player.x, state.player.y, sightRadius(), true);
@@ -4545,6 +4627,7 @@ function tradePrice(port, goodId, dir){
   const f = dir > 0 ? (1 + TRADE.buySpread + tariff - devBonus - merch) : (1 - TRADE.sellSpread - tariff + devBonus + merch);
   let price = port.market[goodId] * f;
   const b = boomFor(port, goodId); if (b) price *= b.mult;
+  if (typeof mythTradePriceMult === 'function') price *= mythTradePriceMult(dir);   // v3.8.9 — 페트라 정화: 매입 -5% · 매각 +5%
   return Math.max(1, Math.round(price));
 }
 function fmtAvg(v){ return Math.round(v * 10) / 10; }
@@ -4672,6 +4755,7 @@ function renderMarket(el, p){
     ${_tm > 1 ? `<div class="diplo-tariff" id="mkt-tariff">⚠ ${esc(p.owner)} 불화 — 관세할증 +25% 적용 중 (매입 ↑ · 매각 ↓)</div>` : ''}
     <div class="mkt-head"><span>항구 발전도 <b>${Math.round(p.dev)}</b> · 관세 <b id="mkt-tariff-rate">${_tariffPct}%</b> · 점유율 <b>${influencePct(p)}%</b></span>
       <span>수출 ${prof.exports.map(goodName).join('·')} <span class="muted">(싸게)</span> / 수요 ${prof.demands.map(goodName).join('·')} <span class="muted">(비싸게)</span></span></div>
+    ${(typeof mythPetraBuff === 'function' && mythPetraBuff()) ? `<div class="tiny" style="margin-bottom:4px;"><button class="paper-btn small" id="mkt-petra-notebook" onclick="openPetraNotebook()">📓 정화의 항해 수첩 — 전 세계 실시간 시세·위치 힌트</button></div>` : ''}
     ${ev.kinds ? `<div class="mkt-eval" title="보유 화물 전량을 현 항구 매각가로 팔 때의 예상 손익">📦 화물 평가 ${plBadge(ev.profit, ev.pct)} <span class="muted">현 항구 매각 기준 · ${ev.kinds}종</span></div>` : ''}
     ${booms.length ? `<div class="muted" style="margin-bottom:4px;">🔥 이번 달 유행: ${booms.map(b => goodName(b.good) + ' ×' + b.mult).join(' · ')}</div>` : ''}
     <div>${rows}</div>
@@ -4837,7 +4921,7 @@ function renderShipyard(el, p){
   const fName = sep ? ((getPort(fleetPortIdNow()) || {}).name || '-') : '';
   const trainee = (typeof getCommandLimit === 'function' && state.superior && getCommandLimit(state) === 0);   // v3.8 후속 — 견습: 건조·편성 잠금
   const dis = (sep || trainee) ? 'disabled' : '';
-  const buildable = SHIPS_MASTER.filter(sh => shipBuildInfo(p, sh).ok);
+  const buildable = SHIPS_MASTER.filter(sh => !sh.amphibious && shipBuildInfo(p, sh).ok);   // v3.8.9 — 수륙양용선은 전설의 특별 건조 카드에서만
   const cards = buildable.map(sh => {
     const info = shipBuildInfo(p, sh);
     const cur = state.player.ship === sh.name;
@@ -4857,6 +4941,8 @@ function renderShipyard(el, p){
       <button class="small" onclick="state.silver>=30&&(state.silver-=30,state.powder+=40,sfx('coin'),renderHUD(),renderPortBody())">화약 30냥</button>
       <button class="small" onclick="quickSupply()">보급 25냥</button>
     </div>
+    <div class="sect-t">🛞 전설의 특별 건조 — 수륙양용선 (수륙양용선 도면 ${typeof mythBlueprintCount === 'function' ? mythBlueprintCount() : 0}/3)</div>
+    ${typeof mythAmphibiousCardHtml === 'function' ? mythAmphibiousCardHtml() : ''}
     <div class="sect-t">이 항구에서 건조 가능 (${buildable.length}종)</div>
     <div class="grid-3">${cards}</div>
     <p class="muted" style="margin-top:4px;">현지선 정가 · 타권역 +30% · 발전도 75+ 외국선 +45%</p>
@@ -4994,7 +5080,8 @@ function validateSaveObject(s){
   // 시작 화면(state 없음)에서도 검증할 수 있도록 정적 항구 목록(PORTS_DATA)으로 확인한다
   const _knownPort = (typeof PORTS_DATA !== 'undefined' && Array.isArray(PORTS_DATA) && PORTS_DATA.some(p => p.id === s.player.curPort))
     || (Array.isArray(s.ports) && s.ports.some(p => p.id === s.player.curPort))
-    || (typeof MYTH_ISLANDS !== 'undefined' && (MYTH_ISLANDS.some(m => m.id === s.player.curPort) || s.player.curPort === 'sikong'));   // v3.8.7 — 전설의 섬 3곳(구 세이브 sikong 포함)
+    || (typeof MYTH_ISLANDS !== 'undefined' && (MYTH_ISLANDS.some(m => m.id === s.player.curPort) || s.player.curPort === 'sikong'))   // v3.8.7 — 전설의 섬 3곳(구 세이브 sikong 포함)
+    || (typeof MYTH_CITIES !== 'undefined' && MYTH_CITIES.some(m => m.id === s.player.curPort));   // v3.8.9 — 내륙 전설의 도시 2곳
   if (!_knownPort) return { ok:false, error:'알 수 없는 항구입니다: ' + s.player.curPort };
   if (!Array.isArray(s.ports) || s.ports.length === 0) return { ok:false, error:'항구 정보(ports)가 없습니다' };
   if (typeof s.year !== 'number' || typeof s.month !== 'number' || typeof s.day !== 'number') return { ok:false, error:'날짜 정보가 없습니다' };
@@ -5079,7 +5166,7 @@ function loadStateFromJsonText(rawText, fromFile){
     document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
     if (typeof migrateSaveV38 === 'function') migrateSaveV38(state);   // v3.8 — 구 좌표(3000×1700) 세이브를 새 1:1 좌표계로 변환
     if (typeof migrateSaveV388 === 'function') migrateSaveV388(state);   // v3.8.8 — 78항구 세이브를 92항구 지도로 이전(제거된 항구 → 가장 가까운 유지 항구)
-    if (state.player && isLand(state.player.x, state.player.y)) { const ns = nearestSea(state.player.x, state.player.y); state.player.x = ns.x; state.player.y = ns.y; }   // v3.8.2 — 구 세이브 위치가 새 풀해상도 마스크에서 육지면 바다로
+    if (state.player && isLand(state.player.x, state.player.y) && !(typeof mythAmphibFlagship === 'function' && mythAmphibFlagship())) { const ns = nearestSea(state.player.x, state.player.y); state.player.x = ns.x; state.player.y = ns.y; }   // v3.8.2 — 구 세이브 위치가 새 풀해상도 마스크에서 육지면 바다로 (v3.8.9 — 수륙양용선 기함은 육지 위 위치 유지)
     initLandRoads(); travelMode = 'sea';
     const tms = document.getElementById('tm-sea'), tml = document.getElementById('tm-land'); if (tms) tms.classList.add('on'); if (tml) tml.classList.remove('on');
     state.perks = state.perks || []; state.mods = state.mods || []; state.hints = state.hints || [];
@@ -5637,8 +5724,8 @@ function renderHUD(force){
   const hpPct = clamp(state.shipHp / state.shipMaxHp * 100, 0, 100);
   const pt = p.heroId && PORTRAITS[p.heroId] ? `<img class="pt" src="${PORTRAITS[p.heroId]}" alt="">` : `<div class="pt-fallback">${esc(p.name[0] || '?')}</div>`;
   let status = `정박 · ${getPort(p.curPort) ? getPort(p.curPort).name : '-'}`;
-  if (p.route) { const landMode = p.routeMode === 'land'; const est = landMode ? landRouteKmAndDays(p.route, p.routeIdx) : routeKmAndDays(p.route, p.routeIdx); const dest = p.target && p.target.portId ? getPort(p.target.portId) : null;
-    status = `${p.passenger ? '🚢 여객선' : landMode ? '🐎 육로' : '⛵ 항해'}${dest ? ' → ' + dest.name : ''} · ${fmt(est.km)}km · ${est.days}일`; }
+  if (p.route) { const landMode = p.routeMode === 'land'; const amphMode = p.routeMode === 'amphib'; const est = landMode ? landRouteKmAndDays(p.route, p.routeIdx) : amphMode ? amphibRouteKmDays(p.route, p.routeIdx) : routeKmAndDays(p.route, p.routeIdx); const dest = p.target && p.target.portId ? getPort(p.target.portId) : null;
+    status = `${p.passenger ? '🚢 여객선' : landMode ? '🐎 육로' : amphMode ? '🛞 수륙양용 항해' : '⛵ 항해'}${dest ? ' → ' + dest.name : ''} · ${fmt(est.km)}km · ${est.days}일`; }
   else if (curSpeedKnot > 0) status = '항해 중';
   if (state.captivity){ const cc = state.captivity; const cp = getPort(cc.portId); status = `⛓ 감금 — ${cc.captorName} (${cp ? cp.name : '-'})`; }
   const sepNow = isFleetSeparated();
@@ -5658,12 +5745,15 @@ function renderHUD(force){
   const isMob = isMobileLayout();
   const dot = state.curWindDot || 0;
   const landMove = !!(p.route && p.routeMode === 'land');
+  const amphLandMove = !!(p.route && p.routeMode === 'amphib' && isLand(p.x, p.y));
   const rel = curSpeedKnot === 0 ? '정박' : dot > 0.3 ? '순풍' : dot < -0.3 ? '역풍' : '측풍';
   const unreported = state.discovered.filter(id => !(state.reported || []).includes(id)).length;
   const conq = Object.keys(state.conquered || {}).length;
   const speedRow = landMove
     ? `<div class="r">행군 <b>${state.curLandKmDay || Math.round(landDailyKm())}</b>km/일 · <span class="gold">육로</span></div>`
-    : `<div class="r">선속 <b>${curSpeedKnot}</b>노트 · <span class="gold">${rel}</span></div>`;
+    : amphLandMove
+      ? `<div class="r">선속 <b>${curSpeedKnot}</b>노트 · <span class="gold">🛞 수륙양용(육지 ${Math.round(mythAmphibLandSpeedMult() * 100)}%)</span></div>`
+      : `<div class="r">선속 <b>${curSpeedKnot}</b>노트 · <span class="gold">${rel}</span></div>`;
   document.getElementById('hud-tr').innerHTML =
     speedRow +
     (isMob ? `<div class="r windrow">풍향 ${esc(w.name)}</div>` : '') +
@@ -6126,6 +6216,7 @@ function openCodex(){
     <div class="sect-t">발견물 ${state.discovered.length}/${DISCOVERIES.length} · 단서 ${(state.hints || []).length}</div>
     <div class="codex-regions">${REGIONS.map(r => `<span class="cx-chip ${regFound[r.id] >= r.need.disc ? 'ok' : ''}">${r.name} ${regFound[r.id]}/${regCount[r.id]}</span>`).join('')}</div>
     <div class="codex-grid" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr));">${disc}</div>
+    ${(typeof mythCodexHtml === 'function') ? mythCodexHtml() : ''}
     <div class="sect-t">기록</div>
     <p class="tiny">방문 항구 ${collabRealVisitedCount()}/${realPortTotal()}${collabVisitedLabel()} · 함선 ${state.ships.length}척 · 부관 ${state.officers.length}명<br>승리 ${state.stats.wins} · 육상전 ${state.stats.landWins || 0} · 일기토 ${state.stats.duels}승 · 교역 순이익 ${fmt(state.stats.tradeProfit)}냥 · 투자 ${fmt(state.stats.investTotal || 0)}냥</p>
     <p class="tiny" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;"><span>🏁 엔딩 ${(state.endingsUnlocked || []).length}개 · 가문 ${state.gen || 1}대</span><button class="small primary" id="codex-chronicle" onclick="openChronicle()" style="white-space:nowrap;">📜 연대기 결산</button></p>
@@ -6146,6 +6237,7 @@ function openMenu(){
       <button onclick="openCaptivesModal()">⛓ 포로 관리 (${(state.captives || []).length})</button>
       <button id="menu-diplomacy" onclick="openDiplomacyPanel()">📜 외교·수배 (${typeof diploWantedCount === 'function' ? diploWantedCount() : 0})</button>
       <button onclick="openCommandModal()">⚓ 함대 지휘 (${commandDirectList().length}/${getCommandLimit(state) === Infinity ? '전체' : getCommandLimit(state)})</button>
+      ${(typeof mythPetraBuff === 'function' && mythPetraBuff()) ? `<button id="menu-petra-notebook" onclick="openPetraNotebook()">📓 정화의 항해 수첩 — 전 세계 시세·위치 힌트</button>` : ''}
       <button onclick="toggleMute();openMenu();">${isMuted ? '🔇 효과음 켜기' : '🔊 효과음 끄기'}</button>
       <button id="menu-bgm" onclick="bgmToggleMute();openMenu();">${bgmButtonLabel()} ${bgmPrefs.muted ? '켜기' : '끄기'}</button>
       ${typeof bgmMenuRowHtml === 'function' ? bgmMenuRowHtml() : ''}
@@ -12073,6 +12165,7 @@ function openDeathModal(){
         <div><span>포로·귀순·전사</span><b id="dt-record">생포 ${captureCount} · 등용 ${s.recruited || 0} · 귀순 ${s.defects || 0} · 처형 ${s.executed || 0}</b></div>
         <div><span>전사자·대수</span><b id="dt-dead">🪦 ${(state.deadHeroes || []).length}명 · ${state.gen || p.generation || 1}대</b></div>
       </div>
+      ${(typeof mythDeathTitlesHtml === 'function') ? mythDeathTitlesHtml() : ''}
       <div class="death-heir-box"><div class="death-heir-title">⚔️ 후계자 선택 — 누가 함대와 가문을 이어받을까 (${cands.length}명)</div>
         <div class="death-heir-cards" id="death-heir-cards">${cardsHtml}</div></div>
       <div class="bt-res-loot death-loot"><b>일대기</b> — ${esc(p.name)}의 항해가 여기서 끝났다.${heir ? ` <b>${esc(heir.relation || '후계자')} ${esc(heir.name)}</b>${heir.officer ? `(충성 ${Math.round(heir.loyalty || 0)} · ${esc(heir.role)})` : '(가문 후계자)'}${josaPart(heir.name, '이/가')} 함대를 이어받을 수 있다.` : ' 가문의 후계자가 함대를 이어받을 수 있다.'}</div>
@@ -12340,7 +12433,7 @@ function commandShipRowsHtml(){
       <div class="cmd-row-head"><b class="cmd-ship-nm">${isFlag ? '🚩 ' : ''}${esc(nm)}</b>${isFlag ? '<span class="badge cmd-flag-badge">기함</span>' : ''}
         <span class="cmd-badge ${isDirect ? 'direct' : 'delegate'}" id="cmd-badge-${i}">${isDirect ? '🎖 직접 지휘' : '🤖 위임(자동 엄호)'}</span></div>
       <div class="cmd-row-sub"><span class="tiny">내구 ${sh.hp != null ? sh.hp : '-'} · 화력 ${sh.atk != null ? sh.atk : '-'} · 적재 ${sh.cargo != null ? sh.cargo : '-'}${isFlag ? ' · 기함은 항상 직접 지휘' : ''}</span>
-        ${isFlag ? '' : `<button class="small paper-btn cmd-toggle-btn" id="cmd-toggle-${i}" onclick="commandToggleDirect(${i})">${isDirect ? '🤖 위임으로' : '🎖 직접 지휘로'}</button>`}</div>
+        ${isFlag ? '' : `<button class="small paper-btn cmd-flag-btn" id="cmd-flag-${i}" onclick="commandSetFlagship(${i})">🚩 기함으로</button><button class="small paper-btn cmd-toggle-btn" id="cmd-toggle-${i}" onclick="commandToggleDirect(${i})">${isDirect ? '🤖 위임으로' : '🎖 직접 지휘로'}</button>`}</div>
     </div>`;
   }).join('');
   const note = lim === Infinity
@@ -12379,6 +12472,29 @@ function commandToggleDirect(idx){
   renderHUD(true); saveGame(true);
   if (document.getElementById('modal-generic').classList.contains('show') && document.getElementById('cmd-list')) openCommandModal();
   else if (typeof renderPortBody === 'function' && document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  if (typeof drawMap === 'function') drawMap();
+}
+/* v3.8.9 — 기함 변경 (수륙양용선 ↔ 다른 배). 기함 탑승 시에만 육지 이동 권한이 열린다 */
+function commandSetFlagship(idx){
+  if (!state) return;
+  const ships = state.ships || [];
+  const nm = ships[idx]; if (!nm) return;
+  if (state.player.ship === nm){ toast('이미 기함입니다', 1600); return; }
+  // 육지(또는 내륙 전설 도시) 위에서 수륙양용선 기함을 내리면 갇히므로 차단
+  if (typeof mythAmphibFlagship === 'function' && mythAmphibFlagship() && isLand(state.player.x, state.player.y)){
+    toast('🛞 육지 위에서는 수륙양용선 기함을 바꿀 수 없습니다 — 항구·바다로 나온 뒤 변경하세요', 2600);
+    return;
+  }
+  const sh = (typeof SHIPS_MASTER !== 'undefined' ? SHIPS_MASTER.find(x => x.name === nm) : null) || { hp: 120 };
+  state.player.ship = nm;
+  state.shipMaxHp = (sh.hp || 120) + ((state.upgrades && state.upgrades.hull) || 0) * 25;
+  state.shipHp = state.shipMaxHp;
+  addLog('🚩 기함 변경: ' + nm);
+  sfx('click');
+  toast('🚩 기함 변경 — ' + nm + ((typeof mythAmphibFlagship === 'function' && mythAmphibFlagship()) ? ' · 수륙양용 육지 이동 활성' : ''), 2400);
+  renderHUD(true); saveGame(true);
+  if (document.getElementById('modal-generic').classList.contains('show') && document.getElementById('cmd-list')) openCommandModal();
+  if (typeof renderPortBody === 'function' && document.getElementById('port-view').classList.contains('show')) renderPortBody();
   if (typeof drawMap === 'function') drawMap();
 }
 function v36PromoLimitNote(beforeIdx, afterIdx){
@@ -13503,6 +13619,17 @@ const V37_GIFT_COOLDOWN = 20;    // 같은 세력에 선물·군자금 헌납 �
 const V37_TRUCE_DAYS = 20;       // 사면·배상금 직후 이 일수 안의 재공격은 휴전 파기
 
 function v37DiploAction(fac){
+  const a = _v37DiploActionBase(fac);
+  if (a && typeof mythDiploCostMult === 'function'){
+    const m = mythDiploCostMult();   // v3.8.9 — 페트라 정화: 친선·사면 외교 비용 -20%
+    if (m !== 1 && a.cost > 0){
+      if (a.bounty != null && a.bounty > 0){ a.base = Math.round((a.base || 0) * m); a.cost = a.base + a.bounty; }
+      else { a.cost = Math.round(a.cost * m); a.base = a.cost; }
+    }
+  }
+  return a;
+}
+function _v37DiploActionBase(fac){
   if (!state || fac === '무소속') return null;
   v37InitDiplomacy();
   const w = diploGetWanted(fac);
@@ -15758,6 +15885,10 @@ function endingMidDue(){
 
 /* ---------- 최종 엔딩 판정 ---------- */
 const FINAL_ENDINGS = {
+  /* v3.8.9 — 히든 진엔딩: 내륙 전설의 도시 샹그릴라 · 페트라 2곳 모두 발견 시 1620년 최종 결산에서 우선 해금 */
+  final_bridge: { emoji: '🌏', name: '땅과 바다를 잇는 자', rank: '대항해가', title: '히든 진엔딩 — 땅과 바다를 잇는 자', narrative: [
+    '바다의 끝에서 안개가 걷히고, 뱃바퀴가 사막과 설산을 밟았다. 누구도 이어 보지 못했던 땅과 바다의 길이 그 한 척의 배 위에서 하나가 되었다.',
+    '아틀란티스와 레무리아의 도면으로 지은 수륙양용선, 히말라야의 샹그릴라와 아라비아 사막의 페트라 — 지도에 없던 두 도시가 그의 항해 일지에 이름을 올렸다. 훗날의 항해자들은 그를 이렇게 부를 것이다. 땅과 바다를 잇는 자.' ] },
   final_rebel: { emoji: '🏴', name: '반역의 제독', rank: '패왕', title: '반역의 제독 — 패왕', narrative: [
     '왕의 깃발을 꺾고 스스로 바다의 주인이 되었다. 함대가 그의 이름 앞에 무릎을 꿇었고, 바다는 법이 없는 곳임을 온 천하에 알렸다.',
     '역사는 그를 반역자라 적겠지만 — 바다를 건너는 자들에게 그는 두려움의 다른 이름으로 남을 것이다.' ] },
@@ -15844,7 +15975,12 @@ function endingStatsData(){
     rebelNation: st.rebelNation || null, rebel: !!st.rebelNation || wantedLv2 > 0 || st.rebel === true,
     conqueredCount: (st.conqueredPorts || []).length,
     busanSuppressed: !!sup.busan, noryangFired: firedIds.includes('noryang'), noryangResolved: !!st.noryangResolved,
-    midEndingShown: !!st.midEndingShown, ancestors
+    midEndingShown: !!st.midEndingShown, ancestors,
+    // v3.8.9 — 내륙 전설의 도시 · 발견 칭호 · 수륙양용선
+    mythCities: { shangrila: !!(st.mythDiscovered && st.mythDiscovered.shangrila), petra: !!(st.mythDiscovered && st.mythDiscovered.petra) },
+    mythCityCount: (st.mythDiscovered ? (['shangrila','petra'].filter(id => !!st.mythDiscovered[id]).length) : 0),
+    mythTitles: Array.isArray(st.titles) ? st.titles.slice() : [],
+    amphibious: !!(st.amphibious && st.amphibious.built)
   };
 }
 
@@ -15865,6 +16001,9 @@ function judgeMidTitle(d){
 
 function endingFinalJudgement(d){
   d = d || endingStatsData();
+  // v3.8.9 — 히든 진엔딩 우선 해금: 샹그릴라 · 페트라 2곳 모두 발견
+  if (d.mythCityCount >= 2)
+    return Object.assign({ id: 'final_bridge', kind: 'final', condition: '히든 — 내륙 전설의 도시 샹그릴라 · 페트라 2곳 모두 발견' }, FINAL_ENDINGS.final_bridge);
   if (d.rebel || d.wantedLv2 > 0 || (d.conqueredCount >= 3 && d.faction === '무소속'))
     return Object.assign({ id: 'final_rebel', kind: 'final', condition: '자국 반역·수배 Lv2 / 독립 세력 공성 다수' }, FINAL_ENDINGS.final_rebel);
   const highRank = d.supRankIdx >= 3 || d.rankIdx >= 4;                         // 부제독 이상 (또는 독립 대제독)
@@ -15965,6 +16104,11 @@ function endingScoreTableHtml(d){
   return `<div class="bt-res-grid ending-grid" id="final-scores">` + rows.map(([k, v], i) => `<div><span>${k}</span><b id="final-score-${i}">${esc(v)}</b></div>`).join('') + `</div>`;
 }
 
+function endingMythTitlesHtml(d){
+  if (!d || !d.mythTitles || !d.mythTitles.length) return '';
+  const both = (d.mythCityCount || 0) >= 2;
+  return `<div class="ending-title-badge ending-myth-titles" id="final-myth-titles" data-titles="${esc(d.mythTitles.join('|'))}"><b>🏔️ 발견 칭호 — ${esc(d.mythTitles.join(' · '))}</b><span>${both ? '🌏 히든 진엔딩 「땅과 바다를 잇는 자」 해금' : '내륙 전설의 도시를 모두 찾으면 히든 진엔딩 「땅과 바다를 잇는 자」가 열린다'}</span></div>`;
+}
 function endingFinalHtml(rec){
   const d = rec.snapshot || endingStatsData();
   const narr = (rec.narrative || []).map(t => `<p class="ending-para">${esc(t)}</p>`).join('');
@@ -15973,6 +16117,7 @@ function endingFinalHtml(rec){
       <div class="ending-sub" id="final-sub">1620년 12월 · 최종 결산 — ${esc(d.playerName)} ${d.gen}대</div>
       <div class="ending-reason" id="final-condition">판정: ${esc(rec.condition || '')}</div></div>
     <div class="ending-narrative" id="final-narrative">${narr}</div>
+    ${endingMythTitlesHtml(d)}
     <div class="sect-t">📊 핵심 점수표</div>
     ${endingScoreTableHtml(d)}
     ${endingHistorySummaryHtml(d, 'final')}
@@ -16112,6 +16257,7 @@ function openChronicle(){
     <p class="tiny" id="chron-now">현재 — ${state.year}년 ${state.month}월 · ${esc(state.player.name)} (${state.gen || 1}대) · ${esc(rankName)}</p>
     ${midHtml}
     ${finHtml}
+    ${(typeof mythChronicleHtml === 'function') ? mythChronicleHtml() : ''}
     ${ancHtml}
     <p class="tiny">중간·최종 엔딩은 각 1회 자동으로 열리며, 이미 본 엔딩은 여기서 다시 볼 수 있습니다.</p>
   </div>`);
@@ -16196,6 +16342,8 @@ function deathNarrativeFor(pd, opts){
   if (compTxt) p3 += `갑판을 함께 지키던 ${josa(compTxt, '이/가')} 마지막까지 그의 곁을 떠나지 않았다. `;
   if (supTxt) p3 += `${supTxt}의 이름은 그가 세운 공적과 함께 오래 남을 것이다. `;
   p3 += `역사는 ${altCount}번의 다른 길과 ${supCount}번의 멎은 사건을 기록했다. ${eraTxt} — ${st.year}년의 바다는 그의 부재를 가장 먼저 알게 될 것이다.`;
+  if (Array.isArray(st.titles) && st.titles.length) p3 += ` 그는 「${st.titles.join(' · ')}」라는 칭호를 남겼다.`;
+  if (st.mythDiscovered && st.mythDiscovered.shangrila && st.mythDiscovered.petra) p3 += ' 땅과 바다를 잇는 자 — 샹그릴라와 페트라, 지도에 없던 두 도시를 모두 밟은 항해자로 기억될 것이다.';
 
   /* 4단락 — 유지와 후계 */
   const heirLine = heir ? `${heir.relation || heir.role || '후계자'} ${josa(heir.name, '이/가')} 남겨진 함대와 유지를 이어받는다.` : '남겨진 함대는 가문의 후계자가 이어받는다.';
@@ -16330,7 +16478,8 @@ try { endingInstallHooks(); } catch (e) { console.warn('ending hooks', e); }
 
 
 /* ============================================================================
-   part 18 (v3.8.7): 전설의 섬 3곳 — 🏛️ 아틀란티스 · 🏆 엘도라도 · 🌋 레무리아 + 유명 인물 7인 콜라보
+   part 18 (v3.8.9): 전설의 섬 3곳 — 🏛️ 아틀란티스 · 🏆 엘도라도 · 🌋 레무리아 + 실종·전설 인물 9인(초상화 내장)
+   + 🛞 수륙양용선(30,000냥 · 도면 3/3) + 내륙 전설의 도시 2곳(🏔️ 샹그릴라 · 🏜️ 페트라) + 히든 진엔딩 「땅과 바다를 잇는 자」
    - v3.8.6 「시공의 섬」 1곳을 대서양·남태평양·남인도양 먼 외해 3곳으로 재배치 (MYTH_ISLANDS 별도 구조)
    - 실존 항구(state.ports·PORTS_DATA, v3.8.8 92개)와 완전히 분리 — /92 통계·해역 제패·엔딩 분기·상관 임무 풀·여객선·부관 도주지·공성전 제외
    - 처음엔 안개에 숨김(state.mythDiscovered[id] 미발견 → 평면 지도·3D 지구본·미니맵 마커 0)
@@ -16383,43 +16532,94 @@ const MYTH_ISLANDS = [
 ];
 const MYTH_ISLAND_BY_ID = {}; MYTH_ISLANDS.forEach(m => MYTH_ISLAND_BY_ID[m.id] = m);
 
+/* ===== v3.8.9 — 내륙 전설의 도시 2곳 (오직 수륙양용선 기함 전용 · 도로(landAdj) 미연결 · isLand === true) ===== */
+const MYTH_CITY_IDS = ['shangrila', 'petra'];
+const MYTH_CITIES = [
+  { id:'shangrila', emoji:'🏔️', name:'샹그릴라', subtitle:'설산의 은거지',
+    x:2680, y:590, dockX:2680, dockY:590, dockName:'설산의 비경',          // 동경 88.0° · 북위 31.0° (히말라야·티베트 깊은 내륙 · isLand true)
+    owner:'전설', culture:'ryukyu', type:'내륙 전설도시',
+    desc:'히말라야와 티베트가 맞닿은 설산 깊은 내륙, 구름 위에 숨겨진 전설의 도시. 바퀴 달린 배가 아니면 누구도 발자국을 남기지 못했다.',
+    hint:'히말라야·티베트 깊은 내륙, 설산 너머의 전설 — 샹그릴라',
+    rumorText:'힌두쿠시 너머 설산 깊은 곳에, 구름에 둘러싸인 도시가 있다는 이야기가 돈다.',
+    rumorPorts:['kolkata','chennai','goa','calicut','colombo','surat','bangkok','haiphong','saigon','aceh'],
+    stability:100, tax:0, virtual:true, myth:true, inland:true, city:true, collab:true,
+    color:'#7fc8ff', color2:'#fff0b0', charIds:['choe_chiwon'] },
+  { id:'petra', emoji:'🏜️', name:'페트라', subtitle:'사막의 장미 도시',
+    x:2220, y:590, dockX:2220, dockY:590, dockName:'붉은 바위 계곡',        // 동경 42.0° · 북위 31.0° (아라비아 사막 깊은 내륙 · isLand true)
+    owner:'전설', culture:'ryukyu', type:'내륙 전설도시',
+    desc:'아라비아 사막 한복판, 붉은 바위 절벽을 깎아 세운 전설의 도시. 모래와 바람만이 길을 알던 곳에 뱃바퀴가 첫 자국을 남긴다.',
+    hint:'아라비아 사막 깊은 내륙, 붉은 바위 도시의 전설 — 페트라',
+    rumorText:'사막의 대상들이 밤마다 붉은 절벽 사이로 금빛 불빛이 새어 나온다고 속삭인다.',
+    rumorPorts:['basra','hormuz','aden','muscat','alexandria','istanbul','surat','calicut'],
+    stability:100, tax:0, virtual:true, myth:true, inland:true, city:true, collab:true,
+    color:'#ff9a6a', color2:'#fff0b0', charIds:['zheng_he'] }
+];
+const MYTH_CITY_BY_ID = {}; MYTH_CITIES.forEach(m => MYTH_CITY_BY_ID[m.id] = m);
+function mythAllPlaces(){ return MYTH_ISLANDS.concat(MYTH_CITIES); }
+function mythCityById(id){ return (id && MYTH_CITY_BY_ID[id]) ? MYTH_CITY_BY_ID[id] : null; }
+function mythPlaceById(id){ return mythIslandById(id) || mythCityById(id); }
+
+/* ===== 🛞 수륙양용선 — v3.8.9 최종 엔드게임 로망 ===== */
+const AMPH_SHIP_NAME = '수륙양용선';
+const AMPH_SHIP_SUB = '아틀란티스·레무리아 합작선';
+const AMPH_COST_SILVER = 30000;      // 세이브당 1척 한정 · 후계자 계승 후에도 유지
+const AMPH_BLUEPRINT_TOTAL = 3;      // 전설의 섬 3곳 발견 → 도면 1/3 → 2/3 → 3/3
+const AMPH_LAND_SPEED_BASE = 0.50;   // 육지에선 바다 속도의 50%
+const AMPH_LAND_SPEED_CHOE = 0.75;   // 샹그릴라 최치원 개조 후 75%
+const AMPH_SUPPLY_CHOE = 0.8;        // 최치원 보급 -20%
+
 /* 다른 7개 게임 라이브 URL — deploy/build_web.py 가 원스토어 빌드에서 이 블록을 const COLLAB_WORLD_URLS = {}; 로 치환한다 */
 const COLLAB_WORLD_URLS = {};   /* 원스토어 빌드 — 외부 링크 URL 제거 */
 
-/* ===== 유명 역사·전설 인물 7인 (게임별 카메오 · 이름 크게 표시) ===== */
+/* ===== 실종·전설 인물 9인 — 초상화(portraits-v389 · 192px WebP data URI) + 명분 대사 =====
+   v3.8.9: 기존 7인(비스마르크·앨런 튜링·사마천·베토벤·박문수·알프레드 노벨·마리 퀴리)을
+   '행방불명·전설 속으로 사라진 인물'로 교체. 캐릭터 키(worldwar/humanai/family/cafe/pro/hazmat/chem)와
+   게임 매핑·기존 혜택 수치는 그대로 유지 → 구 세이브 state.collabClaimed 호환. */
 const MYTH_CHARS = [
-  /* 🏛️ 아틀란티스 — 문명/역사/전술 계열 3인 */
-  { id:'worldwar', island:'atlantis', emoji:'⚓', name:'비스마르크', title:'철혈 참모', game:'세계대전 : 슈퍼파워 1870', color:'#3a4a6a',
-    quote:'“철과 증기의 시대가 오오. 300년 뒤엔 철갑함이 대양을 가를 것이오.”',
+  /* 🏛️ 아틀란티스 — 문명/해전/추론 계열 3인 */
+  { id:'worldwar', island:'atlantis', portrait:'henry_every', emoji:'🏴‍☠️', name:'헨리 에브리', title:'역사상 최대 보물을 털고 증발한 해적왕', game:'세계대전 : 슈퍼파워 1870', color:'#3a4a6a',
+    quote:'“강철 장갑판 두께와 함포 각도를 새로 계산한 철혈 해전 교범을 넘기오.”',
     reunion:'“함대 전력은 여전히 눈부시군요. 오늘의 한 수, 들어 보시겠습니까?”',
     gain:'해전 +6 · 교역/전투 팁 1줄' },
-  { id:'humanai', island:'atlantis', emoji:'🤖', name:'앨런 튜링', title:'AI 심사관', game:'인간인가 AI인가', color:'#5c4a72',
-    quote:'“당신은 진짜 선장입니까, 아니면 잘 짜인 항해 알고리즘입니까?”',
+  { id:'humanai', island:'atlantis', portrait:'satoshi_nakamoto', emoji:'🕶️', name:'사토시 나카모토', title:'정체불명, 흔적 없이 사라진 천재', game:'인간인가 AI인가', color:'#5c4a72',
+    quote:'“복잡한 해도와 조류를 암호 해독하듯 풀어 쓴 항해 추론 노트를 드리죠.”',
     reunion:'“오늘의 판정은… 인간. 그 낯선 웃음까지 인간답군요.”',
     gain:'지략 +6 · 미발견 발견물 단서 1건' },
-  { id:'family', island:'atlantis', emoji:'📜', name:'사마천', title:'가문 기록관', game:'충신이냐 역적이냐: 2000년 가문 키우기', color:'#8a5a12',
-    quote:'“2000년 뒤에도 그 이름이 남을지, 내가 붓으로 지켜보겠소.”',
+  { id:'family', island:'atlantis', portrait:'xufu', emoji:'📜', name:'서복', title:'불로초를 찾아 떠난 뒤 영원히 미귀환', game:'충신이냐 역적이냐: 2000년 가문 키우기', color:'#8a5a12',
+    quote:'“선장의 공적을 사기(史記) 형식의 항해기에 적어 각국에 전해 두었소.”',
     reunion:'“가문의 기록에 당신의 이름을 다시 적어 두었습니다, 선장.”',
     gain:'명성 +15 · 통솔 +5' },
-  /* 🏆 엘도라도 — 부/상업/감찰 계열 2인 */
-  { id:'cafe', island:'eldorado', emoji:'☕', name:'베토벤', title:'원두 60알 장인', game:'카페 사장 키우기', color:'#7a4a22',
-    quote:'“밤샘 당직엔 정확히 60알 내린 진한 커피죠. 사기부터 끌어올립시다!”',
-    reunion:'“오늘도 원두는 신선하게 볶아 뒀습니다. 60알, 한 잔하고 가시죠.”',
+  /* 🏆 엘도라도 — 탐험/의적 계열 2인 */
+  { id:'cafe', island:'eldorado', portrait:'percy_fawcett', emoji:'🧭', name:'퍼시 포셋', title:'황금 도시를 찾다 밀림으로 사라진 탐험가', game:'카페 사장 키우기', color:'#7a4a22',
+    quote:'“캠프에서 직접 볶은 진한 원두 자루와 맑은 식수면 폭풍 앞에서도 눈이 번쩍 뜨이죠!”',
+    reunion:'“오늘도 원두는 신선하게 볶아 뒀습니다. 한 잔하고 가시죠.”',
     gain:'식수 +150 · 사기 최대치(100)' },
-  { id:'pro', island:'eldorado', emoji:'🕵️', name:'박문수', title:'전설의 암행어사', game:'프로신고러 키우기', color:'#2e7d5b',
-    quote:'“어라, 이 황금 바다엔 탐관오리도 불법 조업도 안 보이네?”',
+  { id:'pro', island:'eldorado', portrait:'hong_gildong', emoji:'🕵️', name:'홍길동', title:'율도국으로 떠난 전설의 의적', game:'프로신고러 키우기', color:'#2e7d5b',
+    quote:'“내 율도국 밀서로 억울한 수배 기록을 한 번 재심해 주리다. 죄가 없다면 공적을 올려 주지!”',
     reunion:'“또 보네, 선장. 이 바다는 워낙 깨끗해서 신고할 것도 없어.”',
     gain:'수배 Lv 1 감소(없으면 공적 +20 / 독립 명성 +20)' },
-  /* 🌋 레무리아 — 과학/화약/기술 계열 2인 */
-  { id:'hazmat', island:'lemuria', emoji:'🦺', name:'알프레드 노벨', title:'화약·안전 박사', game:'위험물 전문가 키우기', color:'#b8561d',
-    quote:'“화약고 환기랑 소화설비부터 점검하시죠! 다루기만 잘하면 최고입니다.”',
+  /* 🌋 레무리아 — 화약/과학 계열 2인 */
+  { id:'hazmat', island:'lemuria', portrait:'ettore_majorana', emoji:'🦺', name:'에토레 마요라나', title:'1938년 배를 타고 증발한 천재 물리학자', game:'위험물 전문가 키우기', color:'#b8561d',
+    quote:'“습기 안 차게 배합한 안정화 화약통과 안전 점검표로 화약고 폭발 위험을 줄여 두었소.”',
     reunion:'“선장, 화약고 환기는 아직 잘 되고 있죠? 다시 한번 점검해 드리겠습니다.”',
     gain:'화약 +60 · 다음 해전 피격 -20%' },
-  { id:'chem', island:'lemuria', emoji:'🧪', name:'마리 퀴리', title:'화학자', game:'화학 전공 인생 시뮬레이션', color:'#1e6f8a',
-    quote:'“연금술 말고 화학입니다. 선체에 방오 코팅 올려 드릴게요.”',
+  { id:'chem', island:'lemuria', portrait:'saint_germain', emoji:'🧪', name:'생제르맹 백작', title:'어디론가 사라진 불멸의 연금술사', game:'화학 전공 인생 시뮬레이션', color:'#1e6f8a',
+    quote:'“선체 밑바닥에 따개비가 덜 붙도록 방오 실험 도료를 한 겹 올려 드렸소.”',
     reunion:'“방오 코팅 상태가 아직 좋네요. 필요하면 또 얼마든지요.”',
-    gain:'함대 내구도 전 회복 · 항속 +5%(180일)' }
+    gain:'함대 내구도 전 회복 · 항속 +5%(180일)' },
+  /* 🏔️ 샹그릴라 · 🏜️ 페트라 — 내륙 전설의 도시 (수륙양용선 전용 · 세이브당 1회) */
+  { id:'choe_chiwon', island:'shangrila', city:true, portrait:'choe_chiwon', emoji:'🏔️', name:'최치원', title:'가야산에 신발만 남기고 사라진 신라의 천재', game:'', color:'#2a6d8a',
+    quote:'“바퀴 마찰이 크군요. 베어링·기어비를 다시 짜서 속도를 높이고, 오래 버티는 나선형 정수·보존 통도 실어 드렸소.”',
+    reunion:'“바퀴는 잘 돌아가고 있소? 나선형 정수 통은 오래 버티도록 은을 입혀 두었소.”',
+    gain:'육지 속도 50% → 75% · 식수·군량 소모 -20% · 명성 +60 · 칭호 「설산을 넘은 자」' },
+  { id:'zheng_he', island:'petra', city:true, portrait:'zheng_he', emoji:'🏜️', name:'정화(鄭和)', title:'7차 대원정 뒤 기록이 불타 사라진 대항해 제독', game:'', color:'#9a4a1e',
+    quote:'“내 황금 통행패(파이자)를 보이면 각국 총독과 상단이 먼저 예를 갖출 것이오. 평생 모은 상단 연락망과 항해 수첩도 함께 넘기리다.”',
+    reunion:'“황금 통행패는 잘 쓰고 있소? 수첩의 시세는 매일 밤 새로 적어 두겠소.”',
+    gain:'전 항구 매입 -5% · 매각 +5% · 친선·사면 외교 비용 -20% · 전 세계 시세·위치 힌트 · 명성 +60 · 칭호 「사막을 건넌 선장」' }
 ];
+
+/* 초상화 data URI — build.py 가 portraits-v389/small/*.webp 를 base64 로 인라인 삽입 (미빌드 소스에선 빈 객체 → 이모지 폴백) */
+const MYTH_PORTRAITS = {"henry_every":"data:image/webp;base64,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","satoshi_nakamoto":"data:image/webp;base64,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","xufu":"data:image/webp;base64,UklGRkYOAABXRUJQVlA4IDoOAAAwTwCdASrAAMAAPm00lUgkIyIjplSasIANiWcAxy7zG1+UudPUfuD+eLe/Nn61DtQ256EsvjU8tSkJ/7VNyHFK0Ui66XgIa4HJlGtFPGGO1fSn3LVlrVRa5n9lMu0/imXxfuzXGHkJ+KUsMJPWcYjxu3YqLXDTRb/YFGnBIWYF+J5Xxvh6UzfLfMSdeMOlmqfEY1hzgttOPuycXe+XAV/DyZSNP43PKNs62gLSA853+WTFH8rNE/WtuOAMBPauJ8MWZvmshI8tdv5WAu8RmgtsRjTcfGAT5cKc1aENkKd35v8ZNeDtd87ga60uHIludVg+O6Xxb28gyq9AXnafaekwGO4Kq12OFsc9yhD/eeUUxF8vDJaq210mJqO9IE3kE9cPQUqTekabmKyx+km9ZA6ss1xG/fCwPBdM1cHuTf/xB3Xf5OIk6F4bWrSWPasDpkHo1cc3oTXPW1L3m8Ec234tn4bVmxVBm+/NTtgOpc7SQREu4E0nKaTuoXvAbAmVMRWG1RaQgnB15QnOUabfESi+USW45P8qZu1tgZX3DDgPQNNAS5SF0m845f600wwC/Bvy9hpqq3lN0Voe/LqmqgB8AGotcI/8BXRkX5qNdmsZ39K6SXtbkLecoag8KObgXLr1pRt5+HWnRDYVf/gYEhVObiyJWC0ig0IUIJer53HcH/1HePpU99q6zSu/qnxVL9elYc/6TkrgqQUIk/QKs4tvVclquqNF9Jiay02Ko6t7PUvBZ5WAgbkXOvFsjBm0/uD2ZEsBRIh+VXIo0kXTLqcxnTItv0Jnlucsj7Fvqj/lT5RMazVmo+buSPamuZumN3TnnR4KDDHlI3XhJM7JNqTl4AAA/vXECbmlj20Hznhi2/JLQPmI0gwUhg/ynEFm0/yQlmKFOhCBi0yniyF6209zTApZG/t6YRbDp1yYARmL7khbujeNp/J5fbrN4OEmbCXDmqJ9iuD9jPDU1vJbqLpJuw9OlcQCgstsOKTsf63wW7xBJO/cVfV0rRCheseuSvMlgBej6pGlNJnHGft9HUEXYBNXhfEeipYPQ1hDvi2GapABun8yoPBAl9qG0hVhbkTCcVh0nVeCCGvsV0wUEO4E+cbLcqg+aNcIoOJAmQ4CMbInc8x/90WZ5HnAXx2/FPV37prIBx3cPNi8gxv8mEBuyM3VezqvJbtCtRqZNaFB1WOU+VCHJWu+rVeKn8gdsupoy+Bw6iZvAwgarlcTzH1h1Jy5mM2pKUsBuPPBu50l/4CmhaEBje2r906rbW0qQtppRSiu4tSiuHBSvRxz26DQSrzQt+kqfDjTt6hezfy150eQmMQYzDGcnWBVhzfdq66AOTZj6TtJ5PDBZ+5lE4CmX2BVQ7urMppgVpk3WRmL0aE0N7RjidclLbX1OSEOxFsIWe0FZs/DONeaC0K8HhXz4kwXSlswjK1AAhuq+5GlQk9HHMvYqV+rMvVfTDU9JpHS6TnnhpMUf8Y93HPB1O9dPi7NIgRZLKkBTcS31c4Byg+r3L4WPr1mLy+tQX2ZsYPPydVA7cpaRgxdqjEqaHJrko1yi359w1QFLIRzhjaVjv3daqQ2OBajXHP4oedXaFcupx0T6Px4VG1tuqCXyK2TxvLZTfKsYWwIDSjasZ98DB2UPN7WjU6E7/y8Qlfhf00SUM4ap1BWGNve2gm/vMB48GMIiqdkDJn3tlA8uu5Bkuwib/v0xPYpU4ffHTASE2XqOQwYOWSS2Ep6JaYscOJG4lWflfKa0FCIxb3ZuTymgbrb/Kg93gJ7A/A9EKrpltC0kxD/M/kkB3uIyva1sYJbRZpN1a8aRCenxJiJkdYNetf+m3OlFfBov6SdHZ6uY0/7n7kgIWM0YFosxXDl+/mJxPOiWth9bGO7JlyycVAhzRqzl8G4sjoyLbuUY6eQebhgE7G3cv73gtt47F+pXfaJwSf8Of/XtrlYUI6/KnC1NsCSfj/oUlQmp4jgDanHSfkb4TXsl26CM980LWbJtFfSE8bSIiVu7gTj/jhneDpMi4/hnkqIam57ym+5pUa8YnqW/hS9LdHyK7T4QIHIfPzW2MAcVz5UCVED4nwYeMCjqeTtxH7fGSWu/SnUcf4dN+1WnZVmOZ3gIdJDpMiz/lUMtOhczVGZUvABsi0F/GEQpwFf/cMal4q8h2mvTC6dnDlBASRZYzAccqEczbe+Iv3Gy76tLO5psDScfjS49boUMR2flbtLLsjp0fisLPDJus9yQmF8piHmPSNVwelgJzrb5TVCa8K8uroMN6Hnp3dSs9fN2WEA7N5j204SO+lEfXffS+uBG6NHtJmIkQPl2juMbr9LZdmf+71Twpfemg60G2FRNM6QelE4btKsBpT6Qvfhxkm3AUlM3A0/QDtVv9Muqwxr3nLkdflcqbg9LbSh4fkrF/EqWEwl+n15baZJsxELeCj5Q13TYvsH8El3pIVyZFyg/r1hCRLvhZ5/lSqAon8iCLuqc4rH5VucDIfo8+1XPHRxGVeRsAQIZHTEWihty1nA7xb3T4eDSFCByo3AMpb63moAdvIa83wVQad9LUwZHLZKZFUOH8lSYbTiwwEjX+gyhFHLcBF421D6YS8swCflyPGTjwUMVkOpyqG77s3gg46WfSmbBrunFSLPQoJ78qGM8+UV3exEgPWr8af6N0ZxNwaVB3Ayn+vwawP+nhylGHWizgbgpVZlIiZhLcyv7wGmK3nqmsY0ucuXW0G8VqoH5yNi235MHTef5EOdDQa0vqr3IwirOEP8EtcxdGec+GTFdwNQjkPzmOpg4FjvLiNLxlEE4fkDJg2JbQmK5CuI+qfURf+X9bPYfKoPiwTk5Bcr4Dbnwr6wyMLRGyRwrTuyNACsCDVdlzG2ZnsqChMysB8AecsSGUK/UwvbYmiOGWdudlt2Q2u+qP0ktTtMN6BoCjILkL+H+ifkoW5CgitnxE6A+rIknDf7PgzaDSVTq2GQ2sk6qQtkcwYXbRKwPPOr7F2VqGhtI7G8bVbd7smFN/OOJfMOynM/HJwyAyQvAT6su/GUKUcWMU4RbW8woLxMM8+To4ad9wmhPb0ccnmQj25P4vdT4OK+GVKKcYDjLCd3bOdErf6WKqtLrqHOBEVvDuVuyaiP7sew2QR4njjM/8c8D/Q0SJxGc+L/rmFXgMV4LItFWFE83tVveAejDcIpC2KcM4ooA1Vdi9Ejz0/2KNo3xscfnmrecaXgLUJxn+zvVi9fv6doM7EueE5H9VMH/cjXMJb7Bk3lTQBLxkwc5UK1LEez7QJJAglYskd4BzshYSO22P2GUdwlj3fBP88YXXNrZefnme0GKpwZrkVrcZyiiOxr/KmfT4vAJmfJSaCzwgWanxS/NnnxIZqnb/7p3ZHjZTSOD7aivRSznpSQ951UOQH5IeCLgacmLWc7kblY2xsZhHS09M6Sxo+Aw+5+K6MzyoL7CJJzqKIMJFSdXWJy8pbHyC8GqYTQjglKLXNjWekHxN8ypWP1fklbyKje8aIBgnPfHFXW88jzoWzLdfpCCO3AA8pj9cY8D542qDwBN1ZKHN1UhtDJeFtkZ58ArqBWzs7U0raz+J5/PkQLph3L/Hgi5YqEExnVwMM/LjqC1dgwT2rqCsoNatBbIbBZZmVhk50fpuzp75Ei9cUeG7UVF0f7DRwX8UHj1SWAB/G3k1iFVN+jJT3c1c8sDurJZGpBsM5dn3tKE/t+IDTNGYzbGbAV5pNsAXdpDzyZ+Mf5oxJLsIBjG+d0WWahfaDbvuZLp4KDQPp9mkGSxMx2bFwh3wrE28uXAipv0gacuKf8wAAQomMJrSEVMEav0S+7E1tkgJTHcyIhclZn6Bnn65pNT8VgjEOWcojYhErZ2cL4F14cNdEaTsNEprNjSeTmvEYHLUtvLtxlc1FZqgG6mCIdFcd1tvqdjqd75NeuYnnabP8/ABHrU53iPuK1cCuyHhYTpdyudNiPpOhgHtHupjw6KR6oRKFaU5eqHgYaz6sOhutaCH9ZQyoxkgOnf4C+kGu+1nOGM9pwDH/2G2X5+y1/FnlpVUNL7dhca/rSDY1HQlNuhOx7LHTNXJ9swHXrzPuHb2517CO/gpJTfec0o1bdwtQWNiI/B2Z36Xakx8crgsG6fpFj+sgGP0hvi1rEYZoAYhjzrdZL5ulEvwxweaLg0ZHEt1i9Vzb9HRjHnS/c0shQt4fj5GcYrm3CcuEnQjuSvqBr5650ntoAn/3/MdwH3E0tf2/iVtsyT2LKruh6erZFyVP9TgmWkFVQxhqvXhT5L68sdqoivlJR/+RKMMbCtuSc+9LsRxdTvywx6YvIEUoK8jsIpG6UozOqJd5+ZvrCeQZSEQoc3sJX+BszL8V5Vn2AQz8opS+9Mk7LEwiE0HXN/FR5wldciXj489uljKLcV3GVsGl/BYfWbbXkguKzBX/C8nSr2eaWrbDJnfuLnPH2rjQH8HWz2fS9XOaMHdiLT3JegzWVMpnkvbYt/gJfOzRhKaN0ol405uVoXike/rG6ONvEEKgnvKuVgWQu9cebik69/pMr1vr1+obpybjxCkicX76//yyRn0pIDT/uZpUKzy3C+rl/bRoLCyiLcxHV+ZX9NsfYB/FcEzIdRk4xtR23y6fC1rcygzpUOgWX79zEX5ADohHPifSFg1TshDfq10QazwD/Wfz7UWs2MfX9cpJZi1pkaubMHsRDQ9Z3DrlmiRFtqaCMegCtHp4+K5CkZeGu0iPtAuwwwIAtV2DBnxSbZDoSToJG2YZRYjhbM0BaJH1LDjB5XfHDXkUD09aRn6hEN3dpiiD0C30H87q1GGBYZKq1tXuH3ETKvFKKgYT1HR8SPK4mCX/lQmWmMHlKLWCpkAA=","percy_fawcett":"data:image/webp;base64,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","hong_gildong":"data:image/webp;base64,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","ettore_majorana":"data:image/webp;base64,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","saint_germain":"data:image/webp;base64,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","choe_chiwon":"data:image/webp;base64,UklGRl4RAABXRUJQVlA4IFIRAADQXACdASrAAMAAPm00lUekIyIhJlJLcIANiWVlKFewB5Y+bDT739bg7nZnu7xG2X3GJe/ARhBmMakBrAk/+p79sY7b/LmWSTkGrKnX0srRJzr7Wx4VuvOJ2M4x3Ei6B6Mhwi1+1pCWuUD6nXiuGmdhAh2Q9dbGEmqzvBgKpdc2EiT84Apu9SEZEtyqMivZmnAWExq016z2EXSa5Bbp5t/An+1Td93X2gN+lWXaJJkmcZYGEE2KDBvgtrhd8Ayod93muYPS3eZURmL8ywpEV+s4dH69471k3KxbDKmcxzcVUN5+jt1nPzX++CnHBF9jlMjhNd4hdr3Dumd9UP+W1env9ic20MYQ6jZx8oOuoNGZQY4PoMKgHbeMyfnV0kdy9Hi0M5XZlwvv9770ei5iM87jhFF8t8OR24pN6tTl+rXy0SO8pHFmEdI1HCiTHJxLVaVX4nOzElMplhTLyD/hN3NkN+8w3FiUPzqHOhjsd0VsFmx3xy8BIEFA/wKldNn9mRENsnEeZ5QP1tYzaS4/XoMSVn8TRaCb2/s1a1K01FB6+UyV2MlqvzMxjIUAiYD4sqzJepjFI2nwKXUqqYZjoW5rS7Our/7GUgB2e63A6SqmGtVa4Q5ks1b3VpoK56HL8dnAAlxbsMRop5V97Fl++AA2gGaYgRugOogo8kAYQPiTxptOmm+FqfBiy6+Ah1f0TyxZ48iioBmMHHYSC/7AZWhuVYuK9aYamN81M2C1gEr9O+mX4SxqB2KHMAQOH/V4sWbceAq0RVWBXIHULDYEtn+29P+ohRFSAYtQIucqqBuByzIobmmkoQulyvtbwtGV6ozHscl+IjNhM0xs3g2bnM0wm9hY8q2KiOuDvh/NDzRy7KC9jqOMQoNKG6R7jpMbH47Djac0bDZvK06pQ5VddcNIc4on0tjGEn6Rx95rCNAicZrMrSaC6gOQD3vAu4/qQp1R+1RaXxyZU+WtaTwEz5mpcfdGaurajYoh72p/m5ZgAP7uVbb9sBYh5Lo/69OamhPbGfJiUZvumFmuojz0UNJXV9eNsy8oB8AHrt0njR5qqpFAub5kCFIJyQtp/oNbY/uoF/2RVkb4k3GAY26nAIjkUq4KLBovyORxq1exOhtQxpPpf2R50GJFkKUfsLgRvizwqi8yQCVcpr5fciqqM297pPfkpLPZRziFW/zDJXYNo/BPQMx5l/xIHhsKoGE72GwLx4pI1tXeFuCUhJ5cSpauemRpU2ZFt/QKHITASuRESpryEqawEdWs8j2SrTaElomwmU0w/xyniYCdI/ww3cA9naWUFqP6HNq8XqK5f720XK0jw0Jwz/qmUls71Bbptw64r3ROR9CN165ivcRwsaLx5cGaeM2KfJoSNkX1duiuEn04/CuMqpGroCcn+ZfI3clsQCtCCKbEK1m8ljGdyGVLniISaOBJRAkj6hEYW+TdZnZdDwmhtCV2CKi1UamPd9e7DI6kv6alzkHS7fJQ0YQGct5UnRmtaNEr7rtRPiV3+YUk6mPLvTebJhM30M6kP22ZxUF0kSVbDw0CO/+er4xG3J1ssf66/JeKYh4XZOLwzuvN5AVskDzcrWOXfJ8RSKMUDj83hcqb4Z5nXXdmDMo7l3iOBt0cQdaDdxE5Oq9Kh3sv/DbycEL23VIDEgSLm/h4VruoiwsZEO30B18tEiT8/AXv+nD9aYWHV39nYcVYrI0Mz9/xwWsM9+W/zFWHpDuETbfvxw9relfKkUPBY3JKMCEZ5mDaSivbrvwM05lwrnwqShZVJfTUm6+mHOsQdLROc8TSvlxVkrGP3ONfcB9++8Iu2fLnAmz5WeHWqxGOSW+fEL2uOulIW5FdcZ5se+wCzqAPlc5dzywf2IC7m6ZpdMV+11TcAxlAnNOqfGOjfzvPQQj44mJ1CbScprcuydPstUYlDu4WekKx2bVaYE/RT+io1Rv7A48BBVIoyI1QRnitrxJq8yckilqOtKdreoMpKM/3eiaDL4Az5FxTdK4MQe9xaMktaU4jXFB/GjVu5qD11tYJ4RiY+S720hwVQLq4yEtIaQBh5Fd16D+xrFaiTfwkV4j2y14PUp4l/+6z+pR7jTTgMIuIcx/iI0MI3UJTtC/h3nixqDxb7NSkhtlPQ0WrEAtVFzkPiKLmRti0333fRw/Ibzxcd4eTX/Oe5HhEl/UiIxG/of6dyUBogmpE4+fbJqozTMM4a/kOOPz+iBzFWCMTm96A77OLVxhonf9qMFgBpjqaBE9U6K0BZ0pffmnxyKrKKr3GsWS9bAcp/7SgpCih8bXwhcBz2GKV+agEMO4PXDyxNxxO6MX5qW6qJkxTLywP/uck/JKYwDk2diWABWLF5ASE02glUzk8dzPlM/DxcT4+Cd+aRonO/wPUtNYgfCJ/hRNcAV8JEk5REBw5YtbojJihgtS4aOteHDNU0uJYAPUmHluYa0jaoGO4AqnpSwFaMgr0ANU7+Pfqjeo+mOB2hIsbD73t4CtCdJIgUQeu9nmHRzrCxnD+kX13syNfXOi7eK/Q+ThXRm0sythsAXDwlxI5IvIv22Y3qr56RynZS0fz1wf08FQt6iRS2qDfsQAUVDOl4ixJkdWTiLeryup+5sDa317GIyf/qg+HTaiJ8vAn2PddKN2QQgli0qdea++QDsVLzLC7lDC9j6if6V0rwK/KTr7Nv0RawvpFViGUL/lHs1IME6vPtNfBlzBlAafuD04nrMon+XzqMtfH1VD/dcMq0xORU1RTZqihbQeJUzhuCn5CQ3TrgswypTCXKh0HFKa9MSww8HsBtqVtLnTTtcZG4mTaaCBFB7Tk357OTca2VJmKLXtchHvV/KWPWbz+9Omm3yTVWc+9l5EPy+eWibWggmQpfDQpIkYPrf0Y1aCxO4PFqy5C+m1GADVa197PzYlSqyynJYtcjSbuJrYCtiK7ldpzJJOCa23xZiCbAdld9UoQL+Qltp9JcXyxjhcHTCdhknUFS7H96Tfc+y7AfacSVLLUvPOqNY7EQzDQIZ68N0LUnOnY9gXtXkR4ji+GNDB6uCU49IdrFrPRyJjnDcNapSgQ3pUOBxKq8C5/1iRYewpxrEFGrrYWRSd4/uanGQlcT4EmD8LEyLhA6o8wqBrwqvkS2yjjSRNFSXVtHbJYVv6953rmcZ4kL2n1CFO0S5XxLHQIk3ldkcx7/MzHEcKo1oG8KX8+zXu5WS7vMWjO4qddTvljH1qtAS4W4xRq0w4vzdJatQpZx4ZoS7HUftdAJNpGWjKyMtQIvegcnN+qy0MV4n77GYtf6DttRoXTNtECbU9+tNaa4i1ISFBVohT7MfZExgx/ZqgEwufM6UFRPSvuryycrLtbM+pvncB001qKhNqLskT5Fu2jWFUDPMQ6Iv0O+Boinog8VmCLVkkVY/vOeZLzr3ExzzlbXQapOu3rzFq0wGbeQnYWgyGoiVP0kb3fJRYWmzUMNT8WzuCroUpffxyXtUpbi3YxEzFw/cFuLBIhxJX/P2N8Z6aWtxyTIVTWiAC9UbvTbL22WlAUYzmwlmR5ezESdRCkfDsG8GXWRLOHHHM6Xg8eCjdoJHaFkvAuIhXMf5sH9/kcGBD5PK7ANwHKD0I1ltTYLXOuoDMD6kS2o8gDOimlTe5H9BuQqZE74ech1wQicflDFBI7BOwNB2oRvXgb9MufsDSo3qjVsq4a6ny483mF4x5++5ZTTwCxM/ayeKD6I/GoUEt6lzflH8hNHs0hSCi1yNSVLskbVoKkle93x/PLbJgaI1CQPoBzlFZBX1ZwFKUK0lN8V/S9B8lxf7UdGAv+htP5U3UoO4EX4PUZ/dW/z7Wfu2XfDG7qA09PupbS3T9Zt1AXavlyMBFPm0L7F0DXS9CoRHe2imEgkcghHr94KwWbAF0V2xnrpufuFeBIuW7VaVNIvxCwRkx1ovwoP+TZR9LkTfPlJI1uW4i4w3uKDeoy8iIf7wKpWBi9hEbShdEws4FbBGA590d3+jqem41ezTsDt3wX3rmw0RbQzuWefYsxJlUvda1cIfoEe8LYGIX5GX1tIFdAHPqr009nrPGhOJNj9SgGzLSxYlbjt6+uzra55SDz5ap7qIMrAQPGBjfsrBSgI8xu/Vpb16r+yjhRALZu2VuaPUwAV4lQ3I+ec3kVdK5uyKLuqZeldnyFckruxkQo0RO0GOFHtfdmFr2Uso8FqP2x1q9qM7VCFXsXTwoBYNxcc3psCv5Fk227C0NfJbeVhzQfqGNZ426DFlEf8MxmmHAWNhFV1bk4uyVgD1CJbZC9T6QTM5rkLNKFxZjFeKtEbbFZC3enQhsARuntG9n4cMrl6MQZ8NEj780RsLtZs3C48pZFVj7fHv7RJEWgx6uh8ZE/+hSZQ862yWq39FNsZPPx/CYF7ZbIhPu2BuUtSdsSzQj60ZjpE+rPeBuaMlqikZ6gBJuND9z+0FLbPcg3bhLVENu42mC1GrEY0NjlqS9dAmYSvnj1lxLlVNrIo/dXIA9LJcnkb28pu23/6XkBzPY8xfTfJdS9wPWrB2XplccsG8muFMNLLX6HMaJ+GH59MwyS2zXHDJ3SUM7TkuA0fUNYA3JdL02Ch/UxoRdIUTyQe/gTtMfYDSsw3Sic/1HXyrA17ymVdfYNln+RUYiH9++gOYvk23QRQE6vSwbitB8IOl+dprMvYcTXnmLSg+SzqoueSu/0QWKQsoKouGpZ9mwKlV1j9V2ELwQNKuRGwsfs2tymaJFBiUNXLmk8iCP8iTNyKKsD/oqb3Tw9NEZ4K5N7v8SiTOmQChsjyDRtcz+jix0l01fnnz/+JxnVDZsUwbo6sVqCTNjLTqRXvpDQBQ3ms8WBtIKrmHDsXnmsJ/DCnzF6YduiMCTxyank91ryc1Ho+hqnV8NafRixGFgy4jALoIubPmexLfNUKYB9n0GPFqM61kKo96m2ICQQMIFuJ0UDY1a/1EmKz/XpMtUoupuK3pqy8ynLklBKtJXOfKRLiOqjbKWfi/9RxUiH2aJds0Tk8h8D97d/YNkc3CELWQiFeBYL5wL/yByOdgFdwgWhtj7jrQ/mevZJW97I0Lef2pqTK1qrEBg5N+z2FLNNzWQqMfbEBPlSLYYaPDOco6JQi+IeLHnIyEYzDNN0oni+9GyiQqxUAtqWJTL7ctNQo3H5stmb7OoHmuBQ8uFbWPg30TMalhCyIcjQlniD2sT8lw03ENYTvBBRr8uT+AHqcX3vskz2Nn4rau8ApxciubGV+jNJYM3XolbmS4sakaVI0vnRs4lACto9N15SLlgAd4lRKkPL3CviUpWunp24ZXJUqfvMkZ2ORRrkHJ3Ml4fqX0c08l5xVqwxIlsLtb6EYuBCA+tYAT5DvWrhlTMzEjzVE1tJBteYvyEvQOLxksSWbjWoGxaBQZOXCXwHLbpVAVCQO906eFo2K7gKNM31YDPJatF+9No54fINWNJfOy5fYNYWDdTuj+V68sVIGwTkB2hEmGS+Z1Au+Ynllf3yYU6dM4P29oe+259rlY5f7u0iP3TijcZAFNsL2x1X0L7Ik/+Cw/baA5kN0OwnbqtLRp4DSyZjKt6kaTUq8qKdnaodxdYp2lJRxOmKDHThOr4m7H3oAmL/CyYWCq++jQ7aqrlV3rgOIFbx/47EDG6YgsvliHOuL9BbBnwX70+SixjmsMLOea7EMw3Hxq5exAt2zpFkURwlhIp3idPxQuUXH16yaOpJbtGDJTSSHdjnbSwtPuu+F38GmUwbeuSCKNCIUTrfuLpumH72eoe4u9XDCwymxz9ZWsrV/v4FsvQ2a3SeHadojrnz9SBDtao4dIoHOW1AIReYVkrup2xO3BbAUY3StMoR/gaMIVK3CH2u1XiWvH8fbdRp9thrMOulyWs0TNEu6MDT4rlD50WWu0bV5lY5gLQ6oIaVVnbQAAA=","zheng_he":"data:image/webp;base64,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"};
 
 const COLLAB_WW_TIPS = [
   '교역 팁 — 같은 화물도 근원지에서 멀수록 비싸게 팔린다.',
@@ -16430,9 +16630,11 @@ const COLLAB_WW_TIPS = [
 /* ===== 접근자 · 실존 항구 수(92) 회귀 방지 ===== */
 function mythIslandById(id){ return (id && MYTH_ISLAND_BY_ID[id]) ? MYTH_ISLAND_BY_ID[id] : null; }
 function mythIsLegacyId(id){ return id === MYTH_LEGACY_PORT_ID; }
-function mythIsMythId(id){ return !!MYTH_ISLAND_BY_ID[id] || mythIsLegacyId(id); }
+function mythIsMythId(id){ return !!MYTH_ISLAND_BY_ID[id] || !!MYTH_CITY_BY_ID[id] || mythIsLegacyId(id); }
 function mythCharsOfIsland(id){ return MYTH_CHARS.filter(c => c.island === id); }
-function mythIslandOfChar(id){ const c = MYTH_CHARS.find(x => x.id === id); return c ? mythIslandById(c.island) : null; }
+function mythIslandOfChar(id){ const c = MYTH_CHARS.find(x => x.id === id); return c ? mythPlaceById(c.island) : null; }
+function mythIslandChars(){ return MYTH_CHARS.filter(c => !c.city); }
+function mythCityChars(){ return MYTH_CHARS.filter(c => c.city); }
 function realPorts(){
   const list = (typeof state !== 'undefined' && state && Array.isArray(state.ports)) ? state.ports
     : ((typeof PORTS_DATA !== 'undefined') ? PORTS_DATA : []);
@@ -16448,6 +16650,7 @@ function portsForMap(){
   const out = base.slice();
   if (typeof state !== 'undefined' && state && state.mythDiscovered){
     MYTH_ISLANDS.forEach(m => { if (state.mythDiscovered[m.id]) out.push(m); });
+    MYTH_CITIES.forEach(m => { if (state.mythDiscovered[m.id]) out.push(m); });   // v3.8.9 — 발견한 내륙 전설의 도시
   }
   return out;
 }
@@ -16459,19 +16662,19 @@ function collabRealVisitedCount(){ return collabRealVisitedCountFor(typeof state
 function collabIsVisited(){
   if (typeof state === 'undefined' || !state) return false;
   const vp = state.visitedPorts || [];
-  return MYTH_ISLAND_IDS.some(id => vp.includes(id)) || vp.includes(MYTH_LEGACY_PORT_ID);
+  return MYTH_ISLAND_IDS.some(id => vp.includes(id)) || MYTH_CITY_IDS.some(id => vp.includes(id)) || vp.includes(MYTH_LEGACY_PORT_ID);
 }
 function collabVisitedLabel(){
   if (typeof state === 'undefined' || !state) return '';
   const vp = state.visitedPorts || [];
-  const seen = MYTH_ISLANDS.filter(m => vp.includes(m.id));
+  const seen = mythAllPlaces().filter(m => vp.includes(m.id));
   if (!seen.length) return '';
   return ' · ' + seen.map(m => m.emoji + ' ' + m.name + ' 방문').join(' · ');
 }
 /* 구 v3.8.6 세이브의 「시공의 섬(sikong)」 표시용 — 가장 가까운 실존 항구로 보정해 보여 준다 */
 function mythSavePortFor(s){
   if (!s || !s.player) return null;
-  if (mythIslandById(s.player.curPort)) return mythIslandById(s.player.curPort);
+  if (mythPlaceById(s.player.curPort)) return mythPlaceById(s.player.curPort);
   if (mythIsLegacyId(s.player.curPort)){
     const list = (typeof PORTS_DATA !== 'undefined') ? PORTS_DATA : [];
     const x = Number.isFinite(s.player.x) ? s.player.x : 3320, y = Number.isFinite(s.player.y) ? s.player.y : 660;
@@ -16496,11 +16699,17 @@ function collabEnsureDefaults(st){
   if (!st.mythHinted || typeof st.mythHinted !== 'object') st.mythHinted = {};
   if (!st.mythLastClaimDay || typeof st.mythLastClaimDay !== 'object') st.mythLastClaimDay = {};
   if (!st.mythVisited || typeof st.mythVisited !== 'object') st.mythVisited = {};
+  // v3.8.9 — 수륙양용선 · 내륙 전설의 도시 · 발견 칭호
+  if (!st.amphibious || typeof st.amphibious !== 'object') st.amphibious = { built: false, builtDay: 0, name: AMPH_SHIP_NAME };
+  if (st.amphibious.built == null) st.amphibious.built = false;
+  if (!Array.isArray(st.titles)) st.titles = [];
+  if (!st.mythCityClaimed || typeof st.mythCityClaimed !== 'object') st.mythCityClaimed = {};
 }
 /* 구 세이브 호환 — 콜라보 필드 기본값 보충 + v3.8.6 「시공의 섬」 정박 세이브를 실존 항구로 보정 */
 function collabAfterLoad(st){
   st = st || (typeof state !== 'undefined' ? state : null); if (!st) return;
   collabEnsureDefaults(st);
+  if (Array.isArray(st.ships) && st.ships.includes(AMPH_SHIP_NAME)) st.amphibious.built = true;   // v3.8.9 — 함대에 수륙양용선이 있으면 건조 완료로 보정
   try {
     if (Array.isArray(st.visitedPorts)) st.visitedPorts = st.visitedPorts.filter(id => id !== MYTH_LEGACY_PORT_ID);
     const nearReal = (x, y) => {
@@ -16648,30 +16857,96 @@ function migrateSaveV388(st){
   return true;
 }
 
+/* ===== v3.8.9 — 수륙양용선 · 내륙 전설 도시 · 발견 칭호 도우미 ===== */
+function mythBlueprintCount(){
+  if (typeof state === 'undefined' || !state || !state.mythDiscovered) return 0;
+  return MYTH_ISLAND_IDS.filter(id => !!state.mythDiscovered[id]).length;
+}
+function mythBlueprintComplete(){ return mythBlueprintCount() >= AMPH_BLUEPRINT_TOTAL; }
+function mythAmphibBuilt(){ return !!(typeof state !== 'undefined' && state && state.amphibious && state.amphibious.built); }
+function mythAmphibFlagship(){ return mythAmphibBuilt() && !!(state && state.player && state.player.ship === AMPH_SHIP_NAME); }
+function mythChoeUpgrade(){ return !!(typeof state !== 'undefined' && state && state.collabClaimed && state.collabClaimed.choe_chiwon); }
+function mythPetraBuff(){ return !!(typeof state !== 'undefined' && state && state.collabClaimed && state.collabClaimed.zheng_he); }
+function mythAmphibLandSpeedMult(){ return mythChoeUpgrade() ? AMPH_LAND_SPEED_CHOE : AMPH_LAND_SPEED_BASE; }   // 육지 50% → 최치원 개조 75%
+function mythSupplyMult(){ return mythChoeUpgrade() ? AMPH_SUPPLY_CHOE : 1; }                                   // 최치원 보급 -20%
+function mythTradePriceMult(dir){ return mythPetraBuff() ? (dir > 0 ? 0.95 : 1.05) : 1; }                       // 페트라 정화: 매입 -5% · 매각 +5%
+function mythDiploCostMult(){ return mythPetraBuff() ? 0.8 : 1; }                                               // 페트라 정화: 친선·사면 외교 비용 -20%
+function mythAddTitle(title){
+  if (typeof state === 'undefined' || !state || !title) return false;
+  state.titles = Array.isArray(state.titles) ? state.titles : [];
+  if (state.titles.includes(title)) return false;
+  state.titles.push(title);
+  try {
+    if (typeof codex !== 'undefined'){
+      codex.titles = Array.isArray(codex.titles) ? codex.titles : [];
+      if (!codex.titles.includes(title)) codex.titles.push(title);
+      localStorage.setItem(CODEX_KEY, JSON.stringify(codex));
+    }
+  } catch (e) {}
+  if (typeof addLog === 'function') addLog('🏅 칭호 획득 — 「' + title + '」');
+  return true;
+}
+function mythCodexAddCity(id){
+  try {
+    if (typeof codex === 'undefined') return;
+    codex.myth = Array.isArray(codex.myth) ? codex.myth : [];
+    if (!codex.myth.includes(id)) codex.myth.push(id);
+    localStorage.setItem(CODEX_KEY, JSON.stringify(codex));
+  } catch (e) {}
+}
+function mythGrantAllDiscoveryHints(){
+  if (typeof state === 'undefined' || !state || typeof DISCOVERIES === 'undefined') return 0;
+  state.hints = state.hints || [];
+  const have = new Set(state.discovered || []);
+  const hinted = new Set(state.hints.map(h => h && h.id));
+  let n = 0;
+  DISCOVERIES.forEach(d => { if (have.has(d.id) || hinted.has(d.id)) return; state.hints.push({ id: d.id, x: d.x, y: d.y, name: d.name }); n++; });
+  return n;
+}
+function mythCityDiscoveredIds(){
+  if (typeof state === 'undefined' || !state || !state.mythDiscovered) return [];
+  return MYTH_CITY_IDS.filter(id => !!state.mythDiscovered[id]);
+}
+function mythCityDiscoveredCount(){ return mythCityDiscoveredIds().length; }
+function mythHiddenEndingUnlocked(){ return mythCityDiscoveredCount() >= 2; }
+
 /* ===== 발견(안개) 메커니즘 ===== */
 function mythIsDiscovered(id){ return !!(typeof state !== 'undefined' && state && state.mythDiscovered && state.mythDiscovered[id]); }
 function mythIsHinted(id){ return !!(typeof state !== 'undefined' && state && state.mythHinted && state.mythHinted[id]); }
-/* 배가 섬 반경(MYTH_DISCOVER_RADIUS) 안을 지나가면 안개가 걷히며 영구 발견. 발견한 섬(없으면 null) 반환 */
+/* 배가 반경(MYTH_DISCOVER_RADIUS=20px) 안을 지나가면 안개가 걷히며 영구 발견. 발견한 곳(없으면 null) 반환
+   - 전설의 섬 3곳: 발견할 때마다 수륙양용선 도면 1/3 → 2/3 → 3/3 진행
+   - 내륙 전설의 도시 2곳: 수륙양용선 건조 후에만 반경 20px 근접 발견 (그 전엔 완전히 숨김) */
 function mythCheckDiscovery(){
   if (typeof state === 'undefined' || !state || !state.player) return null;
   collabEnsureDefaults(state);
   let found = null;
-  MYTH_ISLANDS.forEach(m => {
+  const tryFind = (m, isCity) => {
     if (state.mythDiscovered[m.id]) return;
+    if (isCity && !mythAmphibBuilt()) return;
     if (wDist(state.player.x, state.player.y, m.x, m.y) > MYTH_DISCOVER_RADIUS) return;
     state.mythDiscovered[m.id] = true;
     found = m;
-    const msg = '🌫 안개가 걷히며 전설의 섬 「' + m.name + '」가 모습을 드러냈다!';
+    let msg;
+    if (isCity){
+      msg = m.emoji + ' 안개가 걷히며 내륙 전설의 도시 「' + m.name + '」가 모습을 드러냈다!';
+    } else {
+      const bp = mythBlueprintCount();
+      msg = '🌫 안개가 걷히며 전설의 섬 「' + m.name + '」가 모습을 드러냈다!'
+        + (bp >= AMPH_BLUEPRINT_TOTAL ? ' — 🛞 수륙양용선 도면 3/3 완성! (조선소·전설의 섬에서 30,000냥으로 건조)' : ' — 🛞 수륙양용선 도면 ' + bp + '/3');
+    }
     if (typeof addLog === 'function') addLog(msg + ' — ' + m.hint);
     if (typeof sfx === 'function') sfx('discover');
-    if (typeof toast === 'function') toast(msg, 3600);
+    if (typeof toast === 'function') toast(msg, 4200);
     if (typeof drawMap === 'function') drawMap();
     if (typeof drawMinimap === 'function') drawMinimap();
     if (typeof autoSave === 'function') autoSave();
-  });
+  };
+  MYTH_ISLANDS.forEach(m => tryFind(m, false));
+  MYTH_CITIES.forEach(m => tryFind(m, true));
   return found;
 }
-/* 권역 주점에서 소문을 들으면 방위 힌트만 먼저 해금(state.mythHinted[id] = true). 해금한 섬(없으면 null) 반환 */
+/* 권역 주점에서 소문을 들으면 방위 힌트만 먼저 해금(state.mythHinted[id] = true). 해금한 곳(없으면 null) 반환
+   - 내륙 전설의 도시 소문은 수륙양용선 건조 후에만 열린다 */
 function mythTavernRumor(p){
   if (typeof state === 'undefined' || !state || !p || !p.id) return null;
   collabEnsureDefaults(state);
@@ -16682,16 +16957,35 @@ function mythTavernRumor(p){
     if (typeof addLog === 'function') addLog('🍵 전설의 소문 — ' + m.hint + ' (' + p.name + ' 주점)');
     return m;
   }
+  if (mythAmphibBuilt()){
+    // v3.8.9 — 내륙 전설의 도시: 수륙양용선 건조 후 주점 소문을 들으면 그 자리에서 발견(state.mythDiscovered = true)
+    for (const m of MYTH_CITIES){
+      if (!(m.rumorPorts || []).includes(p.id)) continue;
+      if (state.mythDiscovered[m.id]) continue;
+      state.mythDiscovered[m.id] = true;
+      if (typeof addLog === 'function') addLog('🍵 전설의 소문 — ' + m.hint + ' (' + p.name + ' 주점) · 내륙 전설의 도시 「' + m.name + '」 발견');
+      if (typeof sfx === 'function') sfx('discover');
+      if (typeof drawMap === 'function') drawMap();
+      if (typeof drawMinimap === 'function') drawMinimap();
+      if (typeof autoSave === 'function') autoSave();
+      return m;
+    }
+  }
   return null;
 }
 function mythMenuRumorHtml(){
   if (typeof state === 'undefined' || !state) return '먼 바다 주점에서 전설의 섬 소문을 들을 수 있다…';
   const parts = [];
-  MYTH_ISLANDS.forEach(m => {
-    if (state.mythDiscovered && state.mythDiscovered[m.id]) parts.push(m.emoji + ' 전설의 섬 발견 — ' + m.name);
+  mythAllPlaces().forEach(m => {
+    if (state.mythDiscovered && state.mythDiscovered[m.id]) parts.push(m.emoji + (m.inland ? ' 내륙 전설의 도시 발견 — ' : ' 전설의 섬 발견 — ') + m.name);
     else if (state.mythHinted && state.mythHinted[m.id]) parts.push('🌫 ' + m.hint);
   });
-  if (!parts.length) return '🌫 먼 바다 주점(대서양·남태평양·남인도양)에서 전설의 섬 소문을 들을 수 있다…';
+  const bp = mythBlueprintCount();
+  const bpLine = mythAmphibBuilt()
+    ? ('🛞 수륙양용선 보유' + (mythAmphibFlagship() ? ' · 기함 탑승 (육지 이동 가능)' : ' · 기함으로 탑승해야 육지 이동'))
+    : ('🛞 수륙양용선 도면 ' + bp + '/3' + (bp >= AMPH_BLUEPRINT_TOTAL ? ' — 조선소·전설의 섬에서 30,000냥으로 건조 가능' : ''));
+  if (!parts.length) return '🌫 먼 바다 주점(대서양·남태평양·남인도양)에서 전설의 섬 소문을 들을 수 있다… · ' + bpLine;
+  parts.push(bpLine);
   return parts.join(' · ');
 }
 function mythTavernRumorLine(p){
@@ -16701,9 +16995,16 @@ function mythTavernRumorLine(p){
     if (state.mythDiscovered && state.mythDiscovered[m.id]) out.push(m.emoji + ' 전설의 섬 「' + m.name + '」 — 이미 발견');
     else if (state.mythHinted && state.mythHinted[m.id]) out.push('🌫 ' + m.hint);
   });
-  const here = MYTH_ISLANDS.some(m => (m.rumorPorts || []).includes(p && p.id) && !(state.mythDiscovered && state.mythDiscovered[m.id]) && !(state.mythHinted && state.mythHinted[m.id]));
-  if (here) out.push('🍵 이 주점에서 전설의 소문을 들을 수 있다 — 「소문 듣기」');
-  if (!out.length) out.push('🌫 먼 바다 주점(대서양·남태평양·남인도양)에서 전설의 섬 소문이 돈다…');
+  if (mythAmphibBuilt()){
+    MYTH_CITIES.forEach(m => {
+      if (state.mythDiscovered && state.mythDiscovered[m.id]) out.push(m.emoji + ' 내륙 전설의 도시 「' + m.name + '」 — 이미 발견');
+      else if (state.mythHinted && state.mythHinted[m.id]) out.push('🌫 ' + m.hint);
+    });
+  }
+  const hereIsl = MYTH_ISLANDS.some(m => (m.rumorPorts || []).includes(p && p.id) && !(state.mythDiscovered && state.mythDiscovered[m.id]) && !(state.mythHinted && state.mythHinted[m.id]));
+  const hereCity = mythAmphibBuilt() && MYTH_CITIES.some(m => (m.rumorPorts || []).includes(p && p.id) && !(state.mythDiscovered && state.mythDiscovered[m.id]) && !(state.mythHinted && state.mythHinted[m.id]));
+  if (hereIsl || hereCity) out.push('🍵 이 주점에서 전설의 소문을 들을 수 있다 — 「소문 듣기」');
+  if (!out.length) out.push('🌫 먼 바다 주점(대서양·남태평양·남인도양)에서 전설의 섬 소문이 돈다…' + (mythAmphibBuilt() ? ' · 내륙 전설의 도시 소문도 돈다' : ''));
   return out.join('<br>');
 }
 
@@ -16728,6 +17029,8 @@ function collabBuffsLine(){
   const out = [];
   if (state.collabBuffs.hazmat) out.push('🦺 다음 해전 피격 -20%');
   if (collabSpeedMult() > 1) out.push('🎨 방오 코팅 항속 +5% (D-' + Math.max(0, (state.collabBuffs.coatingUntilDay || 0) - (state.dayCount || 0)) + '일)');
+  if (mythChoeUpgrade()) out.push('🏔️ 육지 속도 75% · 식수·군량 소모 -20%');
+  if (mythPetraBuff()) out.push('🏜️ 매입 -5% · 매각 +5% · 친선·사면 외교 -20%');
   return out.join(' · ');
 }
 
@@ -16793,6 +17096,22 @@ function collabApplyBenefit(id){
     state.collabLastTip = tip;
     return '해전 +6 · ' + tip;
   }
+  /* v3.8.9 — 내륙 전설의 도시: 샹그릴라 최치원 · 페트라 정화(鄭和) (세이브당 1회 · 후계자 유지) */
+  if (id === 'choe_chiwon'){
+    state.reputation = (state.reputation || 0) + 60;
+    mythAddTitle('설산을 넘은 자');
+    state.mythCityClaimed = state.mythCityClaimed || {}; state.mythCityClaimed.shangrila = true;
+    mythCodexAddCity('shangrila');
+    return '명성 +60 · 칭호 「설산을 넘은 자」 · 육지 속도 50% → 75% · 식수·군량 소모 -20% · 도감 등록';
+  }
+  if (id === 'zheng_he'){
+    state.reputation = (state.reputation || 0) + 60;
+    mythAddTitle('사막을 건넌 선장');
+    state.mythCityClaimed = state.mythCityClaimed || {}; state.mythCityClaimed.petra = true;
+    const hn = mythGrantAllDiscoveryHints();
+    mythCodexAddCity('petra');
+    return '명성 +60 · 칭호 「사막을 건넌 선장」 · 전 항구 매입 -5% · 매각 +5% · 친선·사면 외교 비용 -20% · 위치 힌트 ' + hn + '건 개방 · 도감 등록';
+  }
   return '';
 }
 /* 한 번 입항에 1명만 — 그 섬에서 마지막으로 혜택을 받은 날로부터 1년(365일)이 지나야 다음 사람 가능 */
@@ -16807,24 +17126,27 @@ function collabClaim(id){
   if (typeof state === 'undefined' || !state) return null;
   collabEnsureDefaults();
   const c = MYTH_CHARS.find(x => x.id === id); if (!c) return null;
-  const isl = mythIslandById(c.island);
+  const isl = mythPlaceById(c.island);
   collabOpenIslandId = c.island;
   if (state.collabClaimed[id]){
     if (typeof toast === 'function') toast('이미 받은 혜택입니다 — ' + c.name + '의 재회 인사만 나눕니다');
     return null;
   }
-  const remain = mythCooldownRemain(c.island);
-  if (remain > 0){
-    if (typeof toast === 'function') toast('이번 방문에선 이미 축복을 받았습니다 — 출항 후 1년(365일) 뒤에 다시 오세요', 2800);
-    collabRenderModal();
-    return null;
+  if (!c.city){
+    const remain = mythCooldownRemain(c.island);
+    if (remain > 0){
+      if (typeof toast === 'function') toast('이번 방문에선 이미 축복을 받았습니다 — 출항 후 1년(365일) 뒤에 다시 오세요', 2800);
+      collabRenderModal();
+      return null;
+    }
   }
   const res = collabApplyBenefit(id);
+  if (!res) return null;
   state.collabClaimed[id] = true;
-  state.mythLastClaimDay[c.island] = state.dayCount || 0;
-  if (typeof addLog === 'function') addLog('🏝 ' + isl.name + ' — ' + c.name + ' (' + c.title + ') 《' + c.game + '》 혜택: ' + res);
+  if (!c.city) state.mythLastClaimDay[c.island] = state.dayCount || 0;
+  if (typeof addLog === 'function') addLog((isl ? isl.emoji : '🏝') + ' ' + (isl ? isl.name : c.island) + ' — ' + c.name + ' (' + c.title + ') 《' + (c.game || '내륙 전설의 도시') + '》 혜택: ' + res);
   if (typeof sfx === 'function') sfx('win');
-  if (typeof toast === 'function') toast('🎁 ' + res, 3200);
+  if (typeof toast === 'function') toast('🎁 ' + res, 3400);
   collabRenderModal();
   if (typeof renderHUD === 'function') renderHUD(true);
   if (typeof autoSave === 'function') autoSave();
@@ -16863,12 +17185,14 @@ function collabLinkHtml(c){
   return `<a class="collab-link" id="collab-link-${c.id}" data-char="${c.id}" href="${url}" target="_blank" rel="noopener">🎮 다른 세계 보기</a>`;
 }
 function collabIslandTitle(isl){ return `${isl.emoji} ${isl.name} — ${isl.subtitle}`; }
+function mythPortraitDataUri(c){ return (c && typeof MYTH_PORTRAITS !== 'undefined' && MYTH_PORTRAITS && MYTH_PORTRAITS[c.portrait]) ? MYTH_PORTRAITS[c.portrait] : ''; }
 function collabModalHtml(islandId){
-  const isl = mythIslandById(islandId) || mythIslandById(collabOpenIslandId) || MYTH_ISLANDS[0];
+  const isl = mythPlaceById(islandId) || mythPlaceById(collabOpenIslandId) || (state && mythPlaceById(state.player && state.player.curPort)) || MYTH_ISLANDS[0];
   const chars = mythCharsOfIsland(isl.id);
   const claimed = (state && state.collabClaimed) || {};
   const n = chars.filter(c => claimed[c.id]).length;
-  const remain = mythCooldownRemain(isl.id);
+  const isCity = !!isl.inland;
+  const remain = isCity ? 0 : mythCooldownRemain(isl.id);
   const locked = remain > 0;
   const cards = chars.map(c => {
     const done = !!claimed[c.id];
@@ -16876,10 +17200,17 @@ function collabModalHtml(islandId){
     const link = collabLinkHtml(c);
     const badge = done ? ` <span class="collab-badge" id="collab-badge-${c.id}">✅ 받음</span>`
       : (lockedNow ? ` <span class="collab-badge lock" id="collab-lock-${c.id}">🔒 다음 방문</span>` : '');
-    return `<div class="collab-card${done ? ' claimed' : ''}${lockedNow ? ' locked' : ''}" data-char="${c.id}" data-island="${isl.id}" style="--cc:${c.color}">
-      <div class="collab-head"><span class="collab-ava" aria-hidden="true">${c.emoji}</span>
+    const pt = mythPortraitDataUri(c);
+    const ava = pt
+      ? `<span class="collab-ava has-pt" aria-hidden="true"><img class="collab-pt" id="collab-pt-${c.id}" src="${pt}" alt="" width="56" height="56"></span>`
+      : `<span class="collab-ava" aria-hidden="true">${c.emoji}</span>`;
+    const gameHtml = c.city
+      ? `<div class="collab-game collab-city-badge">내륙 전설의 도시</div>`
+      : `<div class="collab-game">《${esc(c.game)}》</div>`;
+    return `<div class="collab-card${done ? ' claimed' : ''}${lockedNow ? ' locked' : ''}${c.city ? ' city' : ''}" data-char="${c.id}" data-island="${isl.id}" style="--cc:${c.color}">
+      <div class="collab-head">${ava}
         <div class="collab-who"><div class="collab-role"><span class="collab-name" id="collab-name-${c.id}">${esc(c.name)}</span> · ${esc(c.title)}${badge}</div>
-          <div class="collab-game">《${esc(c.game)}》</div></div></div>
+          ${gameHtml}</div></div>
       <div class="collab-line">${esc(c.quote)}</div>
       ${done ? `<div class="collab-reunion" id="collab-reunion-${c.id}">${esc(c.reunion)}</div>` : ''}
       <div class="collab-gain">🎁 ${esc(c.gain)}</div>
@@ -16893,13 +17224,22 @@ function collabModalHtml(islandId){
   }).join('');
   const teaDone = !!(state && state.collabTeaDay === state.dayCount);
   const buffs = collabBuffsLine();
-  return `<div class="collab-wrap" id="collab-wrap" data-island="${isl.id}" data-claimed="${n}">
-    <p class="ev-text collab-intro">${esc(isl.desc)}<br>이 섬에는 전설의 인물 <b>${chars.length}인</b>이 기다린다. <b>한 번 입항할 때는 한 사람의 축복만</b> 받을 수 있고, 받은 뒤에는 출항 후 <b>1년(365일)</b>이 지나야 다음 사람의 축복을 받을 수 있다. (인물별 핵심 혜택은 이 항해에서 한 번 · 후계자 계승 후에도 유지)</p>
-    <p class="tiny collab-progress" id="collab-progress">만난 이 <b>${n}/${chars.length}</b>${locked ? ` · ⏳ 이번 방문 축복 완료 — 출항 후 1년(365일) 뒤 다시 (D-${remain})` : ''} · 재방문 시 반가운 재회 인사 + 🍵 차 한 잔(사기 +2 · 하루 1회)</p>
-    <div class="collab-grid" id="collab-grid">${cards}</div>
+  const intro = isCity
+    ? `${esc(isl.desc)}<br>이곳은 <b>수륙양용선</b>으로만 닿을 수 있는 내륙 전설의 도시다. <b>최초 1회</b> 축복을 받을 수 있고, 받은 혜택과 칭호는 후계자 계승 후에도 유지된다. (도감 등록)`
+    : `${esc(isl.desc)}<br>이 섬에는 전설의 인물 <b>${chars.length}인</b>이 기다린다. <b>한 번 입항할 때는 한 사람의 축복만</b> 받을 수 있고, 받은 뒤에는 출항 후 <b>1년(365일)</b>이 지나야 다음 사람의 축복을 받을 수 있다. (인물별 핵심 혜택은 이 항해에서 한 번 · 후계자 계승 후에도 유지)`;
+  const progress = isCity
+    ? `만난 이 <b>${n}/${chars.length}</b> · 내륙 전설 도시 — 도감 등록 (세이브당 1회 · 후계자 유지)`
+    : `만난 이 <b>${n}/${chars.length}</b>${locked ? ` · ⏳ 이번 방문 축복 완료 — 출항 후 1년(365일) 뒤 다시 (D-${remain})` : ''} · 재방문 시 반가운 재회 인사 + 🍵 차 한 잔(사기 +2 · 하루 1회)`;
+  const footBtn = isCity
+    ? (isl.id === 'petra' && mythPetraBuff() ? `<button class="paper-btn small" id="collab-petra-notebook" onclick="openPetraNotebook()">📓 정화의 항해 수첩 (시세·위치 힌트)</button>` : '')
+    : `<button class="paper-btn small" id="collab-tea" onclick="collabTea()" ${(!n || teaDone) ? 'disabled' : ''}>${teaDone ? '🍵 오늘의 차 완료' : '🍵 재회의 차 한 잔 (사기 +2)'}</button>`;
+  return `<div class="collab-wrap" id="collab-wrap" data-island="${isl.id}" data-claimed="${n}" data-city="${isCity ? '1' : '0'}">
+    <p class="ev-text collab-intro">${intro}</p>
+    <p class="tiny collab-progress" id="collab-progress">${progress}</p>
+    <div class="collab-grid${isCity ? ' single' : ''}" id="collab-grid">${cards}</div>
     <div class="collab-foot">
       <span class="tiny" id="collab-buffs">${buffs ? '진행 중 버프: ' + esc(buffs) : '진행 중인 콜라보 버프 없음'}</span>
-      <button class="paper-btn small" id="collab-tea" onclick="collabTea()" ${(!n || teaDone) ? 'disabled' : ''}>${teaDone ? '🍵 오늘의 차 완료' : '🍵 재회의 차 한 잔 (사기 +2)'}</button>
+      ${footBtn}
     </div>
   </div>`;
 }
@@ -16907,13 +17247,13 @@ function collabRenderModal(){
   const b = document.getElementById('collab-body'); if (!b) return;
   b.innerHTML = collabModalHtml(collabOpenIslandId);
   const t = document.getElementById('collab-title');
-  const isl = mythIslandById(collabOpenIslandId);
+  const isl = mythPlaceById(collabOpenIslandId);
   if (t && isl) t.textContent = collabIslandTitle(isl);
 }
 function openCollabModal(islandId){
   if (typeof state === 'undefined' || !state) return;
   collabEnsureDefaults();
-  const isl = mythIslandById(islandId) || mythIslandById(state.player && state.player.curPort) || MYTH_ISLANDS.find(m => state.mythDiscovered[m.id]) || MYTH_ISLANDS[0];
+  const isl = mythPlaceById(islandId) || mythPlaceById(state.player && state.player.curPort) || MYTH_ISLANDS.find(m => state.mythDiscovered[m.id]) || MYTH_ISLANDS[0];
   collabOpenIslandId = isl.id;
   collabRenderModal();
   const m = document.getElementById('modal-collab'); if (m) m.classList.add('show');
@@ -16938,26 +17278,65 @@ function collabOnEnterIsland(p){
 }
 function renderCollabPortBody(el, p){
   if (!el) return;
-  const isl = p.myth ? p : (mythIslandById(p.id) || MYTH_ISLANDS[0]);
+  const isl = mythPlaceById(p.id) || (p.myth ? p : MYTH_ISLANDS[0]);
   const chars = mythCharsOfIsland(isl.id);
   const claimed = (state && state.collabClaimed) || {};
   const n = chars.filter(c => claimed[c.id]).length;
-  const remain = mythCooldownRemain(isl.id);
+  const isCity = !!isl.inland;
+  const remain = isCity ? 0 : mythCooldownRemain(isl.id);
   const buffs = collabBuffsLine();
-  el.innerHTML = `<div class="card collab-port-card">
-    <h3>${isl.emoji} ${esc(isl.name)} <span>전설항 · ${esc(isl.subtitle)}</span></h3>
+  el.innerHTML = `<div class="card collab-port-card${isCity ? ' inland' : ''}">
+    <h3>${isl.emoji} ${esc(isl.name)} <span>${isCity ? '내륙 전설도시' : '전설항'} · ${esc(isl.subtitle)}</span></h3>
     <p class="ev-text">${esc(isl.desc)}</p>
-    <p class="tiny">만난 이 <b id="collab-port-count">${n}/${chars.length}</b> · 한 번 입항할 때 1명만 혜택 · 출항 후 1년(365일) 쿨다운 · 재방문 시 차 한 잔(사기 +2 · 하루 1회)${remain ? ` · ⏳ 다음 축복까지 D-${remain}` : ''}</p>
+    <p class="tiny">만난 이 <b id="collab-port-count">${n}/${chars.length}</b> · ${isCity ? '수륙양용선 기함으로만 진입 · 최초 1회 축복 · 후계자 계승 후에도 유지' : '한 번 입항할 때 1명만 혜택 · 출항 후 1년(365일) 쿨다운 · 재방문 시 차 한 잔(사기 +2 · 하루 1회)'}${remain ? ` · ⏳ 다음 축복까지 D-${remain}` : ''}</p>
     ${buffs ? `<p class="tiny" id="collab-port-buffs">진행 중 버프: ${esc(buffs)}</p>` : ''}
     <div class="wrap"><button class="primary" id="collab-open-btn" onclick="openCollabModal('${isl.id}')">${isl.emoji} ${esc(isl.name)}의 ${chars.length}인 만나기</button>
-      <button class="paper-btn" onclick="collabTea()" ${n ? '' : 'disabled'}>🍵 재회의 차 한 잔 (사기 +2)</button></div>
-    <p class="tiny" style="margin-top:6px;">※ 전설의 섬은 가상의 항구로 <b>/${realPortTotal()} 항구 통계·해역 제패·엔딩 분기</b>에는 포함되지 않는다.</p>
+      ${isCity ? '' : `<button class="paper-btn" onclick="collabTea()" ${n ? '' : 'disabled'}>🍵 재회의 차 한 잔 (사기 +2)</button>`}
+      ${isCity && isl.id === 'petra' && mythPetraBuff() ? `<button class="paper-btn" id="collab-petra-notebook" onclick="openPetraNotebook()">📓 정화의 항해 수첩 (시세·위치 힌트)</button>` : ''}
+    </div>
+    <p class="tiny" style="margin-top:6px;">※ ${isCity ? '내륙 전설의 도시' : '전설의 섬'}은 가상의 ${isCity ? '도시' : '항구'}로 <b>/${realPortTotal()} 항구 통계·해역 제패·엔딩 분기</b>에는 포함되지 않는다.</p>
+    <div class="sect-t">🛞 전설의 특별 건조 — 수륙양용선</div>
+    ${mythAmphibiousCardHtml()}
   </div>`;
 }
 function collabPaintBanner(islandId){
   const cv = document.getElementById('port-canvas'); if (!cv) return;
   const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
   const id = (typeof islandId === 'string') ? islandId : (islandId && islandId.id) || 'atlantis';
+  if (id === 'shangrila'){
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#0e2a46'); sky.addColorStop(0.55, '#5e9cc8'); sky.addColorStop(1, '#eaf6ff');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(W * 0.5, H * 0.34, 4, W * 0.5, H * 0.34, H * 0.5);
+    glow.addColorStop(0, 'rgba(255,250,220,0.95)'); glow.addColorStop(0.5, 'rgba(180,225,255,0.35)'); glow.addColorStop(1, 'rgba(80,140,190,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(W * 0.5, H * 0.34, H * 0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#eaf6ff';
+    for (let i = 0; i < 46; i++){ const sx = (i * 191.7) % W, sy = (i * 53.3) % (H * 0.42); ctx.fillRect(sx, sy, 2, 2); }
+    const peaks = [[0.16, 0.78], [0.32, 0.42], [0.5, 0.24], [0.68, 0.44], [0.84, 0.74]];
+    peaks.forEach(([px, py]) => {
+      ctx.beginPath(); ctx.moveTo(W * px - H * 0.22, H * 0.84); ctx.lineTo(W * px, H * py); ctx.lineTo(W * px + H * 0.22, H * 0.84); ctx.closePath();
+      const pg = ctx.createLinearGradient(0, H * py, 0, H * 0.84); pg.addColorStop(0, '#ffffff'); pg.addColorStop(0.42, '#b8dcf4'); pg.addColorStop(1, '#35566e');
+      ctx.fillStyle = pg; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#ffe08a'; ctx.stroke();
+    });
+    ctx.fillStyle = 'rgba(255,248,230,0.85)'; ctx.beginPath(); ctx.arc(W * 0.5, H * 0.72, 14, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
+  if (id === 'petra'){
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#3a1626'); sky.addColorStop(0.5, '#c0623a'); sky.addColorStop(1, '#ffc98a');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(W * 0.5, H * 0.42, 4, W * 0.5, H * 0.42, H * 0.52);
+    glow.addColorStop(0, 'rgba(255,220,150,0.9)'); glow.addColorStop(0.5, 'rgba(220,100,60,0.35)'); glow.addColorStop(1, 'rgba(90,30,20,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(W * 0.5, H * 0.42, H * 0.52, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#7a3120'; ctx.fillRect(0, H * 0.72, W, H * 0.28);
+    ctx.fillStyle = '#d98a5c'; ctx.fillRect(W * 0.34, H * 0.24, W * 0.32, H * 0.54);
+    ctx.fillStyle = '#8a3a24'; ctx.beginPath(); ctx.moveTo(W * 0.34 - 14, H * 0.24); ctx.lineTo(W * 0.5, H * 0.12); ctx.lineTo(W * 0.66 + 14, H * 0.24); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#3a140c';
+    for (let k = 0; k < 4; k++) ctx.fillRect(W * 0.36 + k * W * 0.075, H * 0.36, W * 0.03, H * 0.42);
+    ctx.fillStyle = '#2a0e08'; ctx.fillRect(W * 0.47, H * 0.44, W * 0.06, H * 0.34);
+    ctx.strokeStyle = '#ffe0a0'; ctx.lineWidth = 3; ctx.strokeRect(W * 0.34, H * 0.24, W * 0.32, H * 0.54);
+    return;
+  }
   const sky = ctx.createLinearGradient(0, 0, 0, H * 0.7);
   if (id === 'eldorado'){ sky.addColorStop(0, '#2a1d05'); sky.addColorStop(0.55, '#8a5a12'); sky.addColorStop(1, '#ffe08a'); }
   else if (id === 'lemuria'){ sky.addColorStop(0, '#1c0a08'); sky.addColorStop(0.55, '#7a2a12'); sky.addColorStop(1, '#ff9a5a'); }
@@ -17013,7 +17392,9 @@ function collabPaintBanner(islandId){
 const MYTH_MARKER_PAL = {
   atlantis: { glow:[80,240,215], glow2:[40,190,180], g0:'#effffb', g1:'#58e7d3', g2:'#0b6c7a', rim:'#f0cb72', top:'#ffe08a', topRim:'#8a5a12', text:'#ffe9a8', shadow:'rgba(60,225,205,0.95)' },
   eldorado: { glow:[255,214,90], glow2:[235,165,40], g0:'#fffbe6', g1:'#ffd257', g2:'#a35a00', rim:'#fff0b0', top:'#fff3bf', topRim:'#8a5a12', text:'#fff0b0', shadow:'rgba(255,200,80,0.95)' },
-  lemuria:  { glow:[255,120,60], glow2:[220,70,30], g0:'#fff1dc', g1:'#ff8a45', g2:'#7a1e0a', rim:'#ffd08a', top:'#ffd76a', topRim:'#7a2a0a', text:'#ffe0b0', shadow:'rgba(255,110,60,0.95)' }
+  lemuria:  { glow:[255,120,60], glow2:[220,70,30], g0:'#fff1dc', g1:'#ff8a45', g2:'#7a1e0a', rim:'#ffd08a', top:'#ffd76a', topRim:'#7a2a0a', text:'#ffe0b0', shadow:'rgba(255,110,60,0.95)' },
+  shangrila: { glow:[150,220,255], glow2:[90,160,230], g0:'#ffffff', g1:'#9fd8ff', g2:'#2a5d8a', rim:'#ffe08a', top:'#fff0b0', topRim:'#8a5a12', text:'#e4f4ff', shadow:'rgba(120,200,255,0.95)' },
+  petra:     { glow:[255,160,120], glow2:[225,95,70], g0:'#fff0dc', g1:'#f09a6a', g2:'#8a3a1e', rim:'#ffd08a', top:'#ffe0a0', topRim:'#7a4a12', text:'#ffe8cc', shadow:'rgba(255,140,100,0.95)' }
 };
 function mythMarkerPal(id){ return MYTH_MARKER_PAL[id] || MYTH_MARKER_PAL.atlantis; }
 function mythLabelStyle(id){ const p = mythMarkerPal(id); return { text: p.text, shadow: p.shadow }; }
@@ -17031,7 +17412,24 @@ function collabDrawIslandMarker(c, sx, sy, ppd, pt){
     c.fillStyle = g; c.beginPath(); c.arc(sx, sy, base * 3.6, 0, Math.PI * 2); c.fill();
   }
   c.save(); c.translate(sx, sy);
-  if (id === 'eldorado'){
+  if (id === 'shangrila'){
+    // 🏔️ 설산 봉우리 — 흰 눈 덮인 능선 + 얼음빛 광채
+    c.beginPath(); c.moveTo(-base * 1.5, base * 1.15); c.lineTo(-base * 0.2, -base * 1.25); c.lineTo(base * 0.15, -base * 0.5); c.lineTo(base * 0.5, -base * 1.05); c.lineTo(base * 1.5, base * 1.15); c.closePath();
+    const pg = c.createLinearGradient(0, -base * 1.3, 0, base * 1.2); pg.addColorStop(0, P.g0); pg.addColorStop(0.5, P.g1); pg.addColorStop(1, P.g2);
+    c.fillStyle = pg; c.fill(); c.lineWidth = Math.max(1.5, base * 0.2); c.strokeStyle = P.rim; c.stroke();
+    c.beginPath(); c.moveTo(-base * 0.55, -base * 0.38); c.lineTo(-base * 0.2, -base * 1.25); c.lineTo(base * 0.15, -base * 0.5); c.closePath(); c.fillStyle = 'rgba(255,255,255,0.95)'; c.fill();
+    const sm = c.createRadialGradient(0, -base * 0.9, 0, 0, -base * 0.9, base * 1.8);
+    sm.addColorStop(0, 'rgba(180,230,255,' + (0.45 + 0.3 * pulse).toFixed(3) + ')'); sm.addColorStop(1, 'rgba(120,200,255,0)');
+    c.fillStyle = sm; c.beginPath(); c.arc(0, -base * 0.6, base * 1.8, 0, Math.PI * 2); c.fill();
+  } else if (id === 'petra'){
+    // 🏜️ 붉은 바위 절벽을 깎은 신전 정면
+    c.beginPath(); c.moveTo(-base * 1.35, base * 1.15); c.lineTo(-base * 1.05, -base * 0.7); c.lineTo(-base * 0.35, -base * 1.35); c.lineTo(base * 0.35, -base * 1.35); c.lineTo(base * 1.05, -base * 0.7); c.lineTo(base * 1.35, base * 1.15); c.closePath();
+    const pg = c.createLinearGradient(0, -base * 1.4, 0, base * 1.2); pg.addColorStop(0, P.g0); pg.addColorStop(0.5, P.g1); pg.addColorStop(1, P.g2);
+    c.fillStyle = pg; c.fill(); c.lineWidth = Math.max(1.5, base * 0.2); c.strokeStyle = P.rim; c.stroke();
+    c.fillStyle = 'rgba(60,20,10,0.85)';
+    for (let k = -1; k <= 1; k += 2) c.fillRect(k * base * 0.5 - base * 0.13, -base * 0.55, base * 0.26, base * 1.5);
+    c.beginPath(); c.moveTo(-base * 0.28, base * 0.95); c.lineTo(-base * 0.28, -base * 0.25); c.lineTo(0, -base * 0.55); c.lineTo(base * 0.28, -base * 0.25); c.lineTo(base * 0.28, base * 0.95); c.closePath(); c.fillStyle = 'rgba(48,14,8,0.9)'; c.fill();
+  } else if (id === 'eldorado'){
     c.save(); c.rotate(t * 0.4);
     for (let k = 0; k < 8; k++){
       c.rotate(Math.PI / 4);
@@ -17075,9 +17473,10 @@ function collabDrawIslandMarker(c, sx, sy, ppd, pt){
 function mythDrawHintZones(c, w, h){
   if (typeof state === 'undefined' || !state || !state.mythHinted) return;
   const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
-  MYTH_ISLANDS.forEach(m => {
+  mythAllPlaces().forEach(m => {
     if (state.mythDiscovered && state.mythDiscovered[m.id]) return;
     if (!state.mythHinted[m.id]) return;
+    if (m.inland && !mythAmphibBuilt()) return;
     const s = worldToScreen(m.x, m.y);
     if (s.vis === false) return;
     if (s.x < -70 || s.x > w + 70 || s.y < 50 || s.y > h - 10) return;
@@ -17096,7 +17495,7 @@ function mythDrawHintZones(c, w, h){
 }
 function mythDrawMinimapMarkers(g, sx, sy){
   if (typeof state === 'undefined' || !state) return;
-  MYTH_ISLANDS.forEach(m => {
+  mythAllPlaces().forEach(m => {
     if (state.mythDiscovered && state.mythDiscovered[m.id]){
       const ix = m.x * sx, iy = m.y * sy;
       g.save(); g.translate(ix, iy); g.rotate(Math.PI / 4);
@@ -17108,6 +17507,243 @@ function mythDrawMinimapMarkers(g, sx, sy){
       g.fillStyle = 'rgba(228,242,255,0.8)'; g.fillText('?', ix, iy); g.restore();
     }
   });
+}
+
+/* ============================================================================
+   v3.8.9 — 🛞 수륙양용선: A* 직통 항로(바다·육지 모두 통과) · 건조 · 특별 건조 카드
+   - 일반 선박: findSeaRoute 경로 그대로(isLand 차단 · 육지 관통 0건)
+   - 수륙양용선 기함(state.player.ship === '수륙양용선'): 바다 100% · 육지 50%(최치원 개조 75%)
+============================================================================ */
+const amphGs = new Float32Array(GW * GH), amphCame = new Int32Array(GW * GH), amphSeen = new Int32Array(GW * GH), amphClosed = new Int32Array(GW * GH);
+let amphSearchId = 0;
+function findAmphibRoute(sx, sy, tx, ty){
+  if (typeof GW === 'undefined' || typeof CELL === 'undefined') return null;
+  sx = wrapX(sx); sy = clamp(sy, 1, WORLD_H - 1); tx = wrapX(tx); ty = clamp(ty, 1, WORLD_H - 1);
+  const landCost = 1 / Math.max(0.2, mythAmphibLandSpeedMult());   // 육지 50% → 2배 · 75% → 1.33배
+  const s = { x: clamp(Math.floor(sx / CELL), 0, GW - 1), y: clamp(Math.floor(sy / CELL), 0, GH - 1) };
+  const t = { x: clamp(Math.floor(tx / CELL), 0, GW - 1), y: clamp(Math.floor(ty / CELL), 0, GH - 1) };
+  const sid = ++amphSearchId;
+  const key = (x, y) => y * GW + x;
+  const gs = amphGs, came = amphCame, closed = amphClosed;
+  const hx = [], hf = [];
+  const hpush = (n, f) => { hx.push(n); hf.push(f); let i = hx.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (hf[p] <= hf[i]) break; [hx[p], hx[i]] = [hx[i], hx[p]]; [hf[p], hf[i]] = [hf[i], hf[p]]; i = p; } };
+  const hpop = () => { const top = hx[0], lx = hx.pop(), lf = hf.pop(); if (hx.length) { hx[0] = lx; hf[0] = lf; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < hx.length && hf[l] < hf[m]) m = l; if (r < hx.length && hf[r] < hf[m]) m = r; if (m === i) break; [hx[m], hx[i]] = [hx[i], hx[m]]; [hf[m], hf[i]] = [hf[i], hf[m]]; i = m; } } return top; };
+  const h = (x, y) => { const ddx = Math.abs(x - t.x); return Math.hypot(Math.min(ddx, GW - ddx), y - t.y); };
+  const sk = key(s.x, s.y), tk = key(t.x, t.y);
+  gs[sk] = 0; amphSeen[sk] = sid; came[sk] = -1; hpush(sk, h(s.x, s.y));
+  let found = false;
+  while (hx.length) {
+    const cur = hpop();
+    if (closed[cur] === sid) continue; closed[cur] = sid;
+    if (cur === tk) { found = true; break; }
+    const cx = cur % GW, cy = (cur - cx) / GW;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = (cx + dx + GW) % GW, ny = cy + dy;
+      if (ny < 0 || ny >= GH) continue;
+      const nk = key(nx, ny);
+      if (closed[nk] === sid) continue;
+      const gcx = nx * CELL + CELL / 2, gcy = ny * CELL + CELL / 2;
+      const ng = gs[cur] + Math.hypot(dx, dy) * (isLand(gcx, gcy) ? landCost : 1);
+      if (amphSeen[nk] !== sid || ng < gs[nk]) { gs[nk] = ng; amphSeen[nk] = sid; came[nk] = cur; hpush(nk, ng + h(nx, ny)); }
+    }
+  }
+  if (!found) return null;
+  const raw = []; let k = tk;
+  while (k >= 0) { const cx = k % GW, cy = (k - cx) / GW; raw.push({ x: cx * CELL + CELL / 2, y: cy * CELL + CELL / 2 }); k = came[k]; }
+  raw.reverse();
+  // 같은 방향으로 이어지는 셀을 접어 웨이포인트를 줄인다 (지형 가중치 경로는 그대로 유지)
+  const run = [];
+  for (let i = 0; i < raw.length; i++){
+    if (i === 0 || i === raw.length - 1){ run.push(raw[i]); continue; }
+    const a = raw[i - 1], b = raw[i], nxt = raw[i + 1];
+    const d1x = Math.sign(Math.round(wrapDX(b.x - a.x))), d1y = Math.sign(b.y - a.y);
+    const d2x = Math.sign(Math.round(wrapDX(nxt.x - b.x))), d2y = Math.sign(nxt.y - b.y);
+    if (d1x !== d2x || d1y !== d2y) run.push(b);
+  }
+  const cont = [{ x: sx, y: sy }]; let lastx = sx;
+  run.forEach(q => { let x = q.x; x = lastx + wrapDX(x - lastx); cont.push({ x, y: q.y }); lastx = x; });
+  const txu = cont.length ? cont[cont.length - 1].x + wrapDX(tx - cont[cont.length - 1].x) : tx;
+  const lastC = cont[cont.length - 1];
+  if (Math.hypot(txu - lastC.x, ty - lastC.y) > 0.05) cont.push({ x: txu, y: ty });
+  else cont[cont.length - 1] = { x: txu, y: ty };
+  if (cont.length > 1 && Math.hypot(cont[1].x - cont[0].x, cont[1].y - cont[0].y) < 0.05) cont.splice(1, 1);
+  if (cont.length < 2) return null;
+  const out = cont.map(q => ({ x: wrapX(q.x), y: clamp(q.y, 1, WORLD_H - 1) }));
+  out[out.length - 1] = { x: wrapX(tx), y: ty };
+  return out;
+}
+function amphibRouteKmDays(route, fromIdx){
+  if (!route || route.length < 2) return { km:0, days:0 };
+  let km = 0, days = 0, px = state.player.x, py = state.player.y;
+  const sm = mythAmphibLandSpeedMult();
+  for (let i = fromIdx || 1; i < route.length; i++){
+    const q = route[i], dx = wrapDX(q.x - px), dy = q.y - py, segPx = Math.hypot(dx, dy);
+    if (segPx > 0.01){
+      const n = Math.max(1, Math.ceil(segPx / 4));
+      const vx = dx / segPx, vy = dy / segPx;
+      for (let k = 0; k < n; k++){
+        const t0 = (k + 0.5) / n;
+        const x = wrapX(px + dx * t0), y = py + dy * t0;
+        const info = sailInfoAt(vx, vy, x, y);
+        const segKm = (segPx / n) * info.scale;
+        km += segKm;
+        days += segKm / Math.max(10, info.dailyKm * (isLand(x, y) ? sm : 1));
+      }
+    }
+    px = q.x; py = q.y;
+  }
+  return { km: Math.round(km), days: Math.max(0.2, Math.round(days * 10) / 10) };
+}
+function setAmphibRouteTo(tx, ty, portId){
+  if (typeof state === 'undefined' || !state) return false;
+  const route = findAmphibRoute(state.player.x, state.player.y, tx, ty);
+  if (!route || route.length < 2) { toast('수륙양용 항로를 찾지 못했습니다'); return false; }
+  state.lastReveal = [state.player.x, state.player.y];
+  state.player.route = route; state.player.routeMode = 'amphib'; state.player.routeIdx = 1; state.curLandKmDay = 0; state.player.passenger = false;
+  state.player.target = { x: route[route.length - 1].x, y: route[route.length - 1].y, portId: portId || null };
+  const est = amphibRouteKmDays(route, 1);
+  state.player.etaDays = est.days; state.player.routeKm = est.km;
+  const dest = portId ? getPort(portId) : null;
+  const sup = supplyDays();
+  const msg = `🛞 수륙양용 항로${dest ? ' → ' + dest.name : ''}: ${fmt(est.km)}km · 약 ${est.days}일${sup < est.days ? ' ⚠ 보급 부족' : ''}`;
+  if (typeof addLog === 'function') addLog(msg);
+  toast(msg, 2600);
+  sfx('click'); renderHUD(); drawMap();
+  return true;
+}
+
+/* 특별 건조 카드 — 일반 조선소(renderShipyard) · 전설의 섬/내륙 도시 화면(renderCollabPortBody) 공용 */
+function mythAmphibiousCardHtml(){
+  const bp = mythBlueprintCount();
+  const built = mythAmphibBuilt();
+  const flagshipNow = mythAmphibFlagship();
+  const canBp = bp >= AMPH_BLUEPRINT_TOTAL;
+  const silver = (state && state.silver) || 0;
+  const canAfford = silver >= AMPH_COST_SILVER;
+  let stateTxt;
+  if (built) stateTxt = flagshipNow ? '✅ 보유 중 — 현재 기함 (육지 이동 권한 활성)' : '✅ 보유 중 — 함대 편성 (기함으로 탑승해야 육지 이동 권한 활성)';
+  else if (canBp) stateTxt = canAfford ? '도면 3/3 완성 · 건조 가능' : `도면 3/3 완성 · 은화 ${fmt(AMPH_COST_SILVER - silver)}냥 부족`;
+  else stateTxt = `도면 ${bp}/3 — 전설의 섬 3곳(아틀란티스·엘도라도·레무리아)을 모두 발견하면 완성`;
+  const btn = built ? '' : `<button class="primary small" id="amphibious-build-btn" ${canBp ? '' : 'disabled'} onclick="mythBuildAmphibious()">🛞 수륙양용선 건조 (${fmt(AMPH_COST_SILVER)}냥)</button>`;
+  return `<div class="ship-card amph-card" id="amphibious-card" data-bp="${bp}" data-built="${built ? '1' : '0'}">
+    <div class="row"><span class="nm">🛞 수륙양용선 <span class="tiny">(${esc(AMPH_SHIP_SUB)})</span></span><span class="badge" style="background:#8a5a12;color:#fff;">전설 · 세이브당 1척</span></div>
+    <div class="tiny" style="margin:2px 0;">내구 200 · 화포 34 · 적재 80 · 항속 1.15 · <b>amphibious: true</b> — 땅과 바다를 가른다</div>
+    <div class="tiny" style="margin-bottom:3px;">바다 100% · 육지 50%(샹그릴라 최치원 개조 후 75%) · 식수·군량 정상 소모 · 기함 탑승 시 육지 이동 권한 · 후계자 계승 후에도 유지</div>
+    <div class="tiny amph-progress" id="amphibious-progress">수륙양용선 도면 <b>${bp}/${AMPH_BLUEPRINT_TOTAL}</b> · ${esc(stateTxt)}</div>
+    <div class="row" style="margin-top:3px;">${btn}</div>
+  </div>`;
+}
+function mythBuildAmphibious(){
+  if (typeof state === 'undefined' || !state) return null;
+  collabEnsureDefaults();
+  if (mythAmphibBuilt() || (state.ships || []).includes(AMPH_SHIP_NAME)){ toast('수륙양용선은 세이브당 1척만 건조할 수 있습니다', 2200); return null; }
+  if (mythBlueprintCount() < AMPH_BLUEPRINT_TOTAL){ toast(`수륙양용선 도면 ${mythBlueprintCount()}/${AMPH_BLUEPRINT_TOTAL} — 전설의 섬 3곳을 모두 발견해야 한다`, 2400); return null; }
+  if ((state.silver || 0) < AMPH_COST_SILVER){ toast(`은화 부족 — 수륙양용선 건조에 ${fmt(AMPH_COST_SILVER)}냥 필요 (보유 ${fmt(state.silver || 0)}냥)`, 2600); return null; }
+  if (typeof isFleetSeparated === 'function' && isFleetSeparated()){ toast('⚓ 함대 동행 항구에서만 건조 가능', 2000); return null; }
+  state.silver -= AMPH_COST_SILVER;
+  state.ships = state.ships || []; state.ships.push(AMPH_SHIP_NAME);
+  state.player.ship = AMPH_SHIP_NAME;
+  const sh = (typeof SHIPS_MASTER !== 'undefined') ? SHIPS_MASTER.find(x => x.name === AMPH_SHIP_NAME) : null;
+  state.shipMaxHp = ((sh && sh.hp) || 200) + ((state.upgrades && state.upgrades.hull) || 0) * 25; state.shipHp = state.shipMaxHp;
+  state.amphibious = Object.assign({}, state.amphibious, { built: true, builtDay: state.dayCount || 0, name: AMPH_SHIP_NAME });
+  if (typeof addLog === 'function') addLog(`🛞 수륙양용선(${AMPH_SHIP_SUB}) 건조 완료 — ${fmt(AMPH_COST_SILVER)}냥 · 기함 편성 · 육지 이동 권한 활성`);
+  if (typeof sfx === 'function') sfx('win');
+  toast('🛞 수륙양용선 건조 완료! 기함 탑승 — 이제 땅과 바다를 가로질러 항해할 수 있다', 3800);
+  if (typeof refreshCommandLine === 'function') refreshCommandLine();
+  if (typeof renderHUD === 'function') renderHUD(true);
+  if (typeof drawMap === 'function') drawMap();
+  if (typeof renderPortBody === 'function' && document.getElementById('port-view') && document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  if (typeof mythCheckDiscovery === 'function') mythCheckDiscovery();
+  if (typeof autoSave === 'function') autoSave();
+  return { ok: true, name: AMPH_SHIP_NAME, silver: state.silver, hp: state.shipMaxHp };
+}
+
+/* ===== 📓 정화의 항해 수첩 — 페트라 보상: 전 세계 실시간 시세 힌트 + 미발견 항구/명소 위치 힌트 ===== */
+function mythDirHintOf(x, y){
+  const px = state.player.x, py = state.player.y;
+  const dx = wrapDX(x - px), dy = y - py;
+  const dirs = ['동', '남동', '남', '남서', '서', '북서', '북', '북동'];
+  const ang = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+  const dir = dirs[Math.round(ang / 45) % 8];
+  const km = Math.round(Math.hypot(dx, dy) * kmPerPxAt(x, y));
+  return dir + '쪽 ' + fmt(km) + 'km';
+}
+function openPetraNotebook(){
+  if (typeof state === 'undefined' || !state) return;
+  if (!mythPetraBuff()){ toast('📓 정화의 항해 수첩은 페트라에서 얻을 수 있다', 2200); return; }
+  const ports = (typeof realPorts === 'function') ? realPorts() : [];
+  const goods = (typeof GOODS !== 'undefined') ? GOODS : [];
+  const rows = goods.map(g => {
+    const list = ports.map(p => {
+      const prof = (typeof portTradeProfile === 'function') ? portTradeProfile(p) : null;
+      const sellable = prof ? prof.stock.includes(g.id) : (p.market && p.market[g.id] != null);
+      let sell = 0; try { sell = tradePrice(p, g.id, -1); } catch (e) {}
+      const buy = sellable ? tradePrice(p, g.id, 1) : null;
+      return { p, buy, sell };
+    });
+    const buys = list.filter(x => x.buy != null).sort((a, b) => a.buy - b.buy).slice(0, 3);
+    const sells = list.slice().sort((a, b) => b.sell - a.sell).slice(0, 3);
+    return `<div class="pn-row"><b class="pn-good">${esc(g.name)}</b><span class="tiny"><span class="pn-buy">매입↓ ${buys.map(x => esc(x.p.name) + ' ' + x.buy + '냥').join(' · ') || '—'}</span><br><span class="pn-sell">매각↑ ${sells.map(x => esc(x.p.name) + ' ' + x.sell + '냥').join(' · ')}</span></span></div>`;
+  }).join('');
+  const unvisited = ports.filter(p => !(state.visitedPorts || []).includes(p.id));
+  const portsHtml = unvisited.length
+    ? unvisited.map(p => `<span class="pn-chip">${esc(p.name)} · ${mythDirHintOf(p.x, p.y)}</span>`).join(' ')
+    : '<span class="muted">모든 항구를 방문했다</span>';
+  const undis = ((typeof DISCOVERIES !== 'undefined') ? DISCOVERIES : []).filter(d => !(state.discovered || []).includes(d.id));
+  const discHtml = undis.length
+    ? undis.map(d => `<span class="pn-chip">${esc(d.name)} · ${mythDirHintOf(d.x, d.y)}</span>`).join(' ')
+    : '<span class="muted">모든 명소를 발견했다</span>';
+  openSimpleModal('📓 정화의 항해 수첩 — 실시간 시세·위치 힌트', `<div class="pn-wrap" id="petra-notebook">
+    <p class="tiny" id="pn-note">황금 통행패와 상단 연락망으로 전 세계 시세와 아직 가 보지 못한 곳의 위치를 실시간으로 알려 준다. (현재 ${state.year}년 ${state.month}월 시세)</p>
+    <div class="sect-t">🌐 전 세계 실시간 시세 — 품목별 최저 매입 3항구 · 최고 매각 3항구</div>
+    <div class="pn-list" id="pn-market">${rows}</div>
+    <div class="sect-t">🧭 미발견 항구 위치 힌트 — ${unvisited.length}곳</div>
+    <div class="pn-chips" id="pn-ports">${portsHtml}</div>
+    <div class="sect-t">✨ 미발견 명소 위치 힌트 — ${undis.length}곳</div>
+    <div class="pn-chips" id="pn-disc">${discHtml}</div>
+  </div>`);
+}
+
+/* ===== 📖 도감 — 내륙 전설의 도시 · 발견 칭호 ===== */
+function mythCodexHtml(){
+  if (typeof state === 'undefined' || !state) return '';
+  const ids = mythCityDiscoveredIds();
+  const titles = Array.isArray(state.titles) ? state.titles : [];
+  const bp = mythBlueprintCount();
+  const built = mythAmphibBuilt();
+  if (!ids.length && !titles.length && !built && bp === 0) return '';
+  const cityCards = MYTH_CITIES.map(m => {
+    const disc = ids.includes(m.id);
+    const claimed = !!(state.mythCityClaimed && state.mythCityClaimed[m.id]);
+    return `<div class="codex-card myth-city-card ${disc ? 'found' : ''}" data-city="${m.id}" style="${disc ? '' : 'opacity:.62;'}"><div class="nm">${disc ? m.emoji + ' ' + esc(m.name) : '？？？'}</div><div class="fc">${disc ? esc(m.subtitle) + (claimed ? ' · ✅ 등록' : ' · 발견') : '내륙 전설의 도시 — 미발견'}</div></div>`;
+  }).join('');
+  return `<div class="sect-t">🏔️ 내륙 전설의 도시 — ${ids.length}/2 · 🛞 수륙양용선 도면 ${bp}/3${built ? ' · 건조 완료' : ''}</div>
+    <div class="codex-grid" id="codex-myth-cities" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));">${cityCards}</div>
+    <p class="tiny" id="codex-myth-titles">🏅 발견 칭호: ${esc(titles.join(' · ') || '없음')}${(ids.length >= 2) ? ' · 🌏 히든 진엔딩 「땅과 바다를 잇는 자」 해금' : ''}</p>`;
+}
+
+/* ===== 전사 결산 · 연대기 결산용 칭호/히든 진엔딩 표시 ===== */
+function mythDeathTitlesHtml(){
+  const titles = (typeof state !== 'undefined' && state && Array.isArray(state.titles)) ? state.titles : [];
+  const ids = (typeof state !== 'undefined' && state) ? mythCityDiscoveredIds() : [];
+  if (!titles.length && !ids.length) return '';
+  const both = ids.length >= 2;
+  return `<div class="death-myth" id="dt-myth-titles" data-titles="${esc(titles.join('|'))}"><span>🏔️ 발견 칭호</span><b>${esc(titles.join(' · ') || '없음')}</b>${both ? '<span class="death-hidden-ending" id="dt-hidden-ending">🌏 히든 진엔딩 「땅과 바다를 잇는 자」 해금 — 내륙 전설의 도시 샹그릴라 · 페트라를 모두 밟았다</span>' : ''}</div>`;
+}
+function mythChronicleHtml(){
+  if (typeof state === 'undefined' || !state) return '';
+  const titles = Array.isArray(state.titles) ? state.titles : [];
+  const ids = mythCityDiscoveredIds();
+  const built = mythAmphibBuilt();
+  const both = mythHiddenEndingUnlocked();
+  if (!built && !titles.length && !ids.length) return '';
+  const cityLine = MYTH_CITIES.map(m => `${m.emoji} ${m.name} ${ids.includes(m.id) ? '✓ 발견' : '미발견'}`).join(' · ');
+  return `<div class="chron-card ${both ? 'done' : 'locked'}" id="chron-myth-card" data-both="${both ? '1' : '0'}">
+    <div class="chron-ttl">🌏 <b>히든 진엔딩 — 땅과 바다를 잇는 자</b> <span class="tiny">${both ? '조건 충족 — 1620년 최종 결산에서 우선 해금' : '조건: 샹그릴라 · 페트라 2곳 모두 발견'}</span></div>
+    <p class="tiny" id="chron-myth-line">🛞 수륙양용선 ${built ? '건조 완료' : '미건조'} · ${cityLine}</p>
+    <p class="tiny" id="chron-myth-titles">🏔️ 발견 칭호: ${esc(titles.join(' · ') || '없음')}</p>
+  </div>`;
 }
 
 </script>
