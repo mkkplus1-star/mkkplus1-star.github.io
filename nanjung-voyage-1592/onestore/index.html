@@ -902,6 +902,10 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 
 /* ===== v3.9.3 — 외부 의뢰(주점·교역소·관청) · HUD 의뢰 요약 ===== */
 .sq-card{border-left:5px solid #c99a3e}
+/* v3.9.4 — 의뢰 없는 시설 탭: 빈 카드 대신 1줄 안내 */
+.sq-none{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border-left:5px solid #c99a3e;border-radius:6px;padding:4px 8px;margin-bottom:6px;background:#fbf5e6;font-size:11px;color:#6b5a42;line-height:1.45}
+.sq-none-ttl{font-weight:800;color:#5a4530;word-break:keep-all}
+.sq-none-sub{display:inline-flex;align-items:center;gap:4px;font-size:10px;white-space:nowrap;flex-wrap:wrap}
 .sq-card > h3{flex-wrap:nowrap}
 .sq-card > h3 span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .sq-offer,.sq-row{border:1.5px dashed var(--border);border-radius:7px;padding:5px 7px;margin-bottom:5px;background:#fff9eb;min-width:0}
@@ -9794,19 +9798,20 @@ function superiorPickFor(faction, heroId, yr){
   return HEROES_MASTER.find(x => x.id === id) || HEROES_MASTER[0];
 }
 
-/* ---------- 신분 사다리 5단계 (v3.8.3 — 공적 문턱 + 최소 복무 일수) ----------
+/* ---------- 신분 사다리 5단계 (v3.8.3 — 공적 문턱 + 최소 복무 일수 · v3.9.4 — 필요 공적 완화) ----------
    실제 해군 조직처럼 공적(merit)과 복무 일수(service days, 부하로 출발한 날부터)를 모두 채워야 승진한다.
+   v3.9.4: 복무 일수(60/240/600/1200일)는 그대로, 필요 공적만 100/300/650/1200 으로 낮춤(승진 정체 완화).
    목표 곡선: 갑판장 2~4개월 · 선장 6~12개월 · 부제독 1.5~2.5년 · 총사령관 3~5년 (BALANCE_SIM_v383.md). */
 const SUPERIOR_RANKS = [
   { min:0,    days:0,    name:'견습 항해원', call:'신참',     mult:1.0,  line:'쓸 만하구나. 배부터 익혀라.' },
-  { min:150,  days:60,   name:'갑판장',     call:'갑판장',   mult:1.20, line:'제법이군. 이제 갑판을 맡기지.' },
-  { min:450,  days:240,  name:'선장',       call:'선장',     mult:1.38, line:'배 한 척은 거뜬하군. 선장이라 불러도 되겠어.' },
-  { min:1000, days:600,  name:'부제독',     call:'부제독',   mult:1.66, line:'내 오른팔이다. 함대를 맡기마.' },
-  { min:2000, days:1200, name:'총사령관',   call:'총사령관', mult:1.95, line:'이제 네 배를 가질 때가 됐다. 독립을 허락하지.' }
+  { min:100,  days:60,   name:'갑판장',     call:'갑판장',   mult:1.20, line:'제법이군. 이제 갑판을 맡기지.' },
+  { min:300,  days:240,  name:'선장',       call:'선장',     mult:1.38, line:'배 한 척은 거뜬하군. 선장이라 불러도 되겠어.' },
+  { min:650,  days:600,  name:'부제독',     call:'부제독',   mult:1.66, line:'내 오른팔이다. 함대를 맡기마.' },
+  { min:1200, days:1200, name:'총사령관',   call:'총사령관', mult:1.95, line:'이제 네 배를 가질 때가 됐다. 독립을 허락하지.' }
 ];
-const SUPERIOR_MERIT_GOAL = 2000;        // v3.8.3 — 총사령관(공적 2000 · 복무 1200일)과 동일
+const SUPERIOR_MERIT_GOAL = 1200;        // v3.9.4 — 총사령관(공적 1200 · 복무 1200일)과 동일 (구 2000 → 1200)
 const SUPERIOR_INDEP_SILVER = 2500;      // v3.7 — 은화 루트(구 1,200은 봉급 누적만으로 닿았음)
-const SUPERIOR_INDEP_SILVER_MIN_IDX = 2; // v3.8.3 — 은화 루트도 선장(공적 450 · 복무 240일) 이상
+const SUPERIOR_INDEP_SILVER_MIN_IDX = 2; // v3.8.3 — 은화 루트도 선장(공적 300 · 복무 240일) 이상
 function superiorServiceDays(s){
   if (!s) return 0;
   const start = (s.startDay == null) ? 0 : s.startDay;
@@ -11033,7 +11038,7 @@ function superiorIndependenceReady(){
 function superiorIndependenceVia(){
   const s = state.superior; if (!s) return null;
   const idx = superiorRankIdx(s.merit || 0, superiorServiceDays(s));
-  if ((s.merit || 0) >= SUPERIOR_MERIT_GOAL && idx >= SUPERIOR_RANKS.length - 1) return 'merit';   // 총사령관(공적 2000 · 복무 1200일)
+  if ((s.merit || 0) >= SUPERIOR_MERIT_GOAL && idx >= SUPERIOR_RANKS.length - 1) return 'merit';   // 총사령관(공적 1200 · 복무 1200일)
   if (idx >= SUPERIOR_INDEP_SILVER_MIN_IDX && (state.silver || 0) >= SUPERIOR_INDEP_SILVER) return 'silver';   // 선장 이상 + 은화 2,500
   return null;
 }
@@ -11172,7 +11177,7 @@ function superiorAfterLoad(){
   if (state.superior){
     const s = state.superior;
     if (s.merit == null) s.merit = 0;
-    if (!s.meritGoal || s.meritGoal < SUPERIOR_MERIT_GOAL) s.meritGoal = SUPERIOR_MERIT_GOAL;   // v3.5 — 100→450, v3.8.3 — 450→2000 세이브 호환
+    if (!s.meritGoal || s.meritGoal !== SUPERIOR_MERIT_GOAL) s.meritGoal = SUPERIOR_MERIT_GOAL;   // v3.5 — 100→450, v3.8.3 — 450→2000, v3.9.4 — 2000→1200 세이브 호환
     if (s.startDay == null) s.startDay = 0;    // v3.8.3 — 복무 일수 기산일 (이전 세이브는 출발일=0으로 보고 지금까지 복무로 인정)
     if (s.rankIdx == null) s.rankIdx = superiorRankIdx(s.merit, superiorServiceDays(s));
     if (s.trust == null) s.trust = 50;
@@ -19721,7 +19726,7 @@ function ostRewardBattleRetry(){
 
 
 /* ============================================================================
-   part 21 (v3.9.3) — 외부 의뢰(계약·청탁·특명) 미션 시스템
+   part 21 (v3.9.4) — 외부 의뢰(계약·청탁·특명) 미션 시스템
    · 상관 임무(state.superior.mission)와 완전히 분리된 별도 슬롯 state.sideQuests (동시 최대 3개 수락)
    · 발주처 3곳 — 실제 항구 시설과 연결:
        ① 주점(게시판·의뢰인): 해적·왜구 토벌 / 밀서·소식 전달 / 실종자 수색 / 발견물 탐사
@@ -19731,9 +19736,16 @@ function ostRewardBattleRetry(){
    · 이미 보유 중인 포로·등용 부관·사망자를 의뢰 적장으로 중복 생성 금지(cpEnemyBlockSet 재사용)
    · 보상: 은화·명성·공적(소량, 상관 임무보다 작게)·세력 우호도·보급 — 초반 수익 과잉 방지
    · 수락·포기·보고·완료·만료(기한) · 세이브/로드 자동 복원 · 후계자 계승 시 안전 처리
+   --- v3.9.4 ---
+   · 항구당 표시 의뢰 축소: 시설마다 0~1건 · 항구 전체 합계 최대 2건(계획 sqPortPlan 이 3개 시설 몫을 나눔) · 5일마다 갱신
+   · 의뢰 없는 시설 탭은 1줄 안내(현재 의뢰 없음)만 표시
+   · 조달(procure)·급행 납품(deliver)·구호 물자(relief): 발주 항구가 이미 판매/수출 중인 품목(portTradeProfile stock·exports)은 제외
+   · 조달 후보가 0건이면 교역소 의뢰는 밀서·수색·탐사·토벌 등 다른 유형으로 전환
 ============================================================================ */
 const SQ_MAX_ACTIVE = 3;
 const SQ_BOARD_REFRESH_DAYS = 5;
+const SQ_PORT_OFFER_MAX = 2;        // v3.9.4 — 항구 전체 표시 의뢰 합계 상한
+const SQ_FACILITY_OFFER_MAX = 1;    // v3.9.4 — 시설(주점·교역소·관청)마다 최대 1건
 const SQ_ISSUER_LABEL = { tavern:'주점 게시판', market:'상인 조합', office:'관청 청탁' };
 const SQ_ISSUER_ICON = { tavern:'🍵', market:'⚖️', office:'🏛' };
 const SQ_OFFICE_TITLES = {
@@ -19836,17 +19848,35 @@ function sqHostileTargets(p){
   return out;
 }
 
+/* ---------- 항구가 이미 취급하는 품목 (v3.9.4) ---------- */
+// 발주 항구(p)가 수출하거나 현지 교역소에서 파는 품목 — 조달·납품 의뢰에서 제외한다
+function sqLocalSoldGoods(p){
+  const out = new Set();
+  if (!p) return out;
+  try {
+    const prof = (typeof portTradeProfile === 'function') ? portTradeProfile(p) : null;
+    if (prof){
+      (prof.exports || []).forEach(g => out.add(g));
+      (prof.stock || []).forEach(g => out.add(g));
+    }
+  } catch (e){}
+  if (typeof SPECIALTY !== 'undefined' && SPECIALTY[p.id]) out.add(SPECIALTY[p.id]);
+  if (p.specialty) out.add(p.specialty);
+  return out;
+}
+
 /* ---------- 의뢰 생성 (발주처 3곳) ---------- */
-function sqOfferHunt(p, rng, seedBase){
+function sqOfferHunt(p, rng, seedBase, issuer){
+  issuer = issuer || 'tavern';
   const mode = rng() < 0.22 ? 'land' : 'naval';
   const poolKey = mode === 'land' ? '산적' : '해적';
   const commander = sqPickCommander(poolKey, seedBase + '|hunt|' + mode);
   if (!commander) return null;
   const ea = regionOfPort(p) === 'ea';
   const enemyName = mode === 'land' ? (ea ? '왜구 약탈대' : '산적 패거리') : (ea ? '왜구 해적선' : '해적 습격대');
-  const client = sqClient('tavern', p, seedBase);
+  const client = sqClient(issuer, p, seedBase);
   return {
-    issuer:'tavern', portId:p.id, type:'hunt', huntMode:mode, enemyName,
+    issuer, portId:p.id, type:'hunt', huntMode:mode, enemyName,
     commander: { name: commander, poolKey },
     title: (mode === 'land' ? '산적 소탕' : '해적 토벌') + ' — ' + enemyName + ' 격파',
     desc: `${client.role} ${client.name}: “${p.name} 연안을 노리는 ${enemyName}. 두목 ${josa(commander, '을/를')} 쳐부숴 주시오. 출전하면 곧장 ${mode === 'land' ? '육상전' : '해전'}이 열립니다.”`,
@@ -19855,49 +19885,57 @@ function sqOfferHunt(p, rng, seedBase){
     deadlineDays: 25
   };
 }
-function sqOfferVisit(p, rng, seedBase, kind){
+function sqOfferVisit(p, rng, seedBase, kind, issuer){
+  issuer = issuer || 'tavern';
   const cands = sqNearbyEnterable(p).slice(0, 8);
   if (!cands.length) return null;
   const pick = sqPickFrom(cands, rng);
   const t = pick.p, legD = pick.d;
-  const client = sqClient('tavern', p, seedBase);
+  const client = sqClient(issuer, p, seedBase);
   const dl = Math.min(60, Math.max(12, Math.ceil(legD * 2) + 14));
   if (kind === 'letter'){
-    return { issuer:'tavern', portId:p.id, type:'letter', targetPortId:t.id,
+    return { issuer, portId:p.id, type:'letter', targetPortId:t.id,
       title:'밀서 전달 — ' + t.name,
       desc:`${client.role} ${client.name}: “${t.name}의 수령에게 전할 밀서라오. 남의 눈을 피해 조용히 전해 주시오.” — ${t.name}에 입항하면 완료.`,
       clientRole: client.role, clientName: client.name,
       reward: { silver: 16 + Math.round(legD * 1.6), rep: 2, merit: 2 }, deadlineDays: dl };
   }
-  return { issuer:'tavern', portId:p.id, type:'rescue', targetPortId:t.id,
+  return { issuer, portId:p.id, type:'rescue', targetPortId:t.id,
     title:'실종자 수색 — ' + t.name + ' 부근',
     desc:`${client.role} ${client.name}: “우리 선원 하나가 ${t.name} 부근에서 연락이 끊겼소. 찾아 오면 사례하겠소.” — ${t.name}에 입항해 수색하면 완료.`,
     clientRole: client.role, clientName: client.name,
     reward: { silver: 24 + Math.round(legD * 1.2), rep: 3, merit: 2, supplies: { rice: 40, water: 40 } }, deadlineDays: Math.min(60, dl + 4) };
 }
-function sqOfferDiscover(p, rng, seedBase){
-  const client = sqClient('tavern', p, seedBase);
-  return { issuer:'tavern', portId:p.id, type:'discover', baseCount: (state.discovered || []).length,
+function sqOfferDiscover(p, rng, seedBase, issuer){
+  issuer = issuer || 'tavern';
+  const client = sqClient(issuer, p, seedBase);
+  return { issuer, portId:p.id, type:'discover', baseCount: (state.discovered || []).length,
     title:'미지의 발견물 탐사',
     desc:`${client.role} ${client.name}: “아직 지도에도 없는 새 발견물 하나만 찾아 오시오. 소문과 관측이 단서가 될 것이오.” — 새 발견물 1곳을 발견하면 완료.`,
     clientRole: client.role, clientName: client.name,
     reward: { silver: 32, rep: 3, merit: 3 }, deadlineDays: 45 };
 }
 function sqProcureCandidates(p, excludeGoods){
+  const localSold = sqLocalSoldGoods(p);   // v3.9.4 — 발주 항구가 이미 파는/수출하는 품목은 제외
+  const collect = (pool) => {
+    const seen = new Set(excludeGoods || []);
+    const out = [];
+    pool.forEach(q => {
+      const gid = (typeof SPECIALTY !== 'undefined') ? SPECIALTY[q.id] : null;
+      if (!gid || seen.has(gid)) return;
+      seen.add(gid);
+      if (localSold.has(gid)) return;        // 현지 교역소에서 살 수 있는 품목 — 갖다 달라는 의뢰가 되지 않게
+      const base = sqGoodBase(gid);
+      const qty = base <= 60 ? 3 : 2;
+      if (sqHeld(gid) >= qty) return;          // 이미 목표 수량 이상 보유한 품목은 신규 의뢰에서 제외
+      out.push({ goodId: gid, recPortId: q.id, qty, base, held: sqHeld(gid) });
+    });
+    return out;
+  };
   let near = sqNearbyEnterable(p, { sameRegion: true });
   if (near.length < 4) near = sqNearbyEnterable(p);
-  const pool = near.slice(0, 10).map(x => x.p);
-  const seen = new Set(excludeGoods || []);
-  const out = [];
-  pool.forEach(q => {
-    const gid = (typeof SPECIALTY !== 'undefined') ? SPECIALTY[q.id] : null;
-    if (!gid || seen.has(gid)) return;
-    seen.add(gid);
-    const base = sqGoodBase(gid);
-    const qty = base <= 60 ? 3 : 2;
-    if (sqHeld(gid) >= qty) return;          // 이미 목표 수량 이상 보유한 품목은 신규 의뢰에서 제외
-    out.push({ goodId: gid, recPortId: q.id, qty, base, held: sqHeld(gid) });
-  });
+  let out = collect(near.slice(0, 10).map(x => x.p));
+  if (!out.length && near.length > 10) out = collect(near.map(x => x.p));   // 가까운 10곳에 없으면 항해 반경 안 전체로 넓힌다
   return out;
 }
 function sqOfferProcure(p, rng, seedBase, excludeGoods){
@@ -19909,12 +19947,12 @@ function sqOfferProcure(p, rng, seedBase, excludeGoods){
   const silver = Math.max(18, Math.round(cand.base * 0.55 * cand.qty)) + 12;
   return { issuer:'market', portId:p.id, type:'procure', goodId:cand.goodId, qty:cand.qty, recPortId:cand.recPortId,
     title:`특산품 조달 — ${nm} ${cand.qty}개`,
-    desc:`${client.role} ${client.name}: “${nm} ${cand.qty}개만 모아 주시오. ${sqPortName(cand.recPortId)} 등 어느 항구에서 사든 수량만 채우면 되오.” (추천 항구는 힌트) — 보유 수량이 ${cand.qty}개가 되면 완료.`,
+    desc:`${client.role} ${client.name}: “${nm} ${cand.qty}개만 모아 주시오. ${p.name}에는 없는 물건이니 ${sqPortName(cand.recPortId)} 같은 다른 항구에서 구해 오시오.” (어느 항구에서 사든 수량만 채우면 됨 · 추천 항구는 힌트) — 보유 수량이 ${cand.qty}개가 되면 완료.`,
     clientRole: client.role, clientName: client.name,
     reward: { silver, rep: 2, merit: 2 }, deadlineDays: 40 };
 }
-function sqOfferDeliver(p, rng, seedBase){
-  const cands = sqProcureCandidates(p);
+function sqOfferDeliver(p, rng, seedBase, excludeGoods){
+  const cands = sqProcureCandidates(p, excludeGoods);
   if (!cands.length) return null;
   const cand = sqShuffle(cands, rng)[0];
   const client = sqClient('market', p, seedBase);
@@ -19922,11 +19960,12 @@ function sqOfferDeliver(p, rng, seedBase){
   const silver = Math.max(24, Math.round(cand.base * 0.75 * cand.qty)) + 22;
   return { issuer:'market', portId:p.id, type:'deliver', goodId:cand.goodId, qty:cand.qty, recPortId:cand.recPortId,
     title:`급행 납품 — ${nm} ${cand.qty}개 (${p.name})`,
-    desc:`${client.role} ${client.name}: “급한 주문이오! ${nm} ${cand.qty}개를 ${p.name} 교역소로 가져오시오. 어느 항구에서 구했든 상관없소.” — ${p.name}에 ${cand.qty}개를 들고 입항하면 납품 가능(납품 시 화물 소모).`,
+    desc:`${client.role} ${client.name}: “급한 주문이오! ${p.name}에는 없는 ${nm} ${cand.qty}개를 ${p.name} 교역소로 가져오시오. 어느 항구에서 구했든 상관없소.” — ${p.name}에 ${cand.qty}개를 들고 입항하면 납품 가능(납품 시 화물 소모).`,
     clientRole: client.role, clientName: client.name,
     reward: { silver, rep: 3, merit: 3 }, deadlineDays: 24 };
 }
-function sqOfferPatrol(p, rng, seedBase){
+function sqOfferPatrol(p, rng, seedBase, issuer){
+  issuer = issuer || 'office';
   const near = sqNearbyEnterable(p, { sameRegion: true });
   const pool = (near.length >= 2) ? near : sqNearbyEnterable(p);
   if (pool.length < 2) return null;
@@ -19935,8 +19974,8 @@ function sqOfferPatrol(p, rng, seedBase){
   let days = 0, prev = p;
   stops.forEach(s => { const q = getPort(s.id); if (q){ days += sqLegDays(prev, q); prev = q; } });
   days = Math.round(days * 10) / 10;
-  const client = sqClient('office', p, seedBase);
-  return { issuer:'office', portId:p.id, type:'patrol', stops,
+  const client = sqClient(issuer, p, seedBase);
+  return { issuer, portId:p.id, type:'patrol', stops,
     title:'치안 순찰 — ' + stops.map(s => sqPortName(s.id)).join(' · '),
     desc:`${client.role} ${client.name}: “${p.name} 주변 항구들의 치안을 살펴 주게. ${stops.map(s => sqPortName(s.id)).join(' → ')} 순서로 돌면 되네.” — 순찰지를 모두 입항하면 완료.`,
     clientRole: client.role, clientName: client.name,
@@ -19944,7 +19983,8 @@ function sqOfferPatrol(p, rng, seedBase){
     deadlineDays: Math.max(20, Math.ceil(days * 2) + 15) };
 }
 function sqOfferRelief(p, rng, seedBase){
-  const goods = SQ_RELIEF_GOODS.filter(g => sqHeld(g) < (sqGoodBase(g) <= 60 ? 3 : 2));
+  const localSold = sqLocalSoldGoods(p);   // v3.9.4 — 현지에서 파는 품목은 구호 물자 의뢰로 내지 않는다
+  const goods = SQ_RELIEF_GOODS.filter(g => !localSold.has(g) && sqHeld(g) < (sqGoodBase(g) <= 60 ? 3 : 2));
   if (!goods.length) return null;
   const gid = sqPickFrom(goods, rng);
   const base = sqGoodBase(gid);
@@ -20004,26 +20044,34 @@ function sqGenMarketOffers(p, rng, seedBase){
   const out = [];
   const o1 = sqOfferProcure(p, rng, seedBase);
   if (o1) out.push(o1);
-  const o2 = sqOfferDeliver(p, rng, seedBase);
+  const ex1 = out.map(o => o.goodId);
+  const o2 = sqOfferDeliver(p, rng, seedBase, ex1);
   if (o2 && !(o1 && o1.type === o2.type && o1.goodId === o2.goodId)) out.push(o2);
   if (out.length < 2){
     const ex = out.map(o => o.goodId);
     const o3 = sqOfferProcure(p, rng, seedBase + '|b', ex);
     if (o3) out.push(o3);
     else if (out.length < 2){
-      const o4 = sqOfferDeliver(p, rng, seedBase + '|c');
+      const o4 = sqOfferDeliver(p, rng, seedBase + '|c', ex);
       if (o4 && !out.some(o => o.goodId === o4.goodId)) out.push(o4);
     }
   }
-  return out.slice(0, 2);
+  if (!out.length){
+    // v3.9.4 — 발주 항구가 팔지 않는 조달·납품 후보가 0건이면 다른 의뢰 유형(밀서·수색·탐사·토벌)으로 전환(상인 조합 발주)
+    for (const t of sqShuffle(['letter', 'rescue', 'discover', 'hunt'], rng)){
+      let o = null;
+      if (t === 'letter' || t === 'rescue') o = sqOfferVisit(p, rng, seedBase + '|fb', t, 'market');
+      else if (t === 'discover') o = sqOfferDiscover(p, rng, seedBase + '|fb', 'market');
+      else if (t === 'hunt') o = sqOfferHunt(p, rng, seedBase + '|fb', 'market');
+      if (o){ out.push(o); break; }
+    }
+  }
+  return sqShuffle(out, rng).slice(0, 2);   // v3.9.4 — 시설당 1건만 보이므로 조달·납품이 고루 먼저 오도록 순서를 섞는다
 }
 function sqGenOfficeOffers(p, rng, seedBase){
   const out = [];
-  const hostiles = sqHostileTargets(p);
-  const order = [];
-  if (hostiles.length) order.push(rng() < 0.5 ? 'spy' : 'siege');
-  sqShuffle(['patrol', 'relief', 'spy', 'siege'], rng).forEach(t => { if (!order.includes(t)) order.push(t); });
-  for (const t of order){
+  // v3.9.4 — 시설당 1건만 보이므로 첩보·공성을 앞에 고정하지 않고 네 유형을 고루 섞는다(적항 없으면 첩보·공성은 null)
+  for (const t of sqShuffle(['patrol', 'relief', 'spy', 'siege'], rng)){
     if (out.length >= 2) break;
     let o = null;
     if (t === 'patrol') o = sqOfferPatrol(p, rng, seedBase);
@@ -20047,14 +20095,40 @@ function sqGenOffers(portId, issuer, cycle){
   } catch (e){ console.error(e); }
   return [];
 }
+/* v3.9.4 — 항구 계획: 3개 시설 몫을 나눠 시설마다 최대 1건 · 항구 전체 합계 최대 2건 */
+function sqPortPlan(portId){
+  sqEnsureDefaults(state);
+  const day = state.dayCount || 0;
+  const key = portId + '|@';
+  let pl = state.sideQuestBoard[key];
+  if (!pl || !pl.offers || (day - (pl.day || 0) >= SQ_BOARD_REFRESH_DAYS)){
+    const cycle = (pl && typeof pl.cycle === 'number') ? pl.cycle + 1 : 0;
+    const rng = sqRng(portId + '|plan|' + cycle + '|' + day);
+    const issuers = sqShuffle(['tavern', 'market', 'office'], rng);
+    const want = (rng() < 0.6) ? SQ_PORT_OFFER_MAX : 1;   // 항구 전체 1~2건
+    const offers = { tavern: [], market: [], office: [] };
+    let n = 0;
+    for (const iss of issuers){
+      if (n >= want) break;
+      let offs = [];
+      try { offs = sqGenOffers(portId, iss, cycle) || []; } catch (e){ console.error(e); offs = []; }
+      const best = offs.slice(0, SQ_FACILITY_OFFER_MAX);
+      if (best.length){ offers[iss] = best; n += best.length; }
+    }
+    pl = { day, cycle, offers };
+    state.sideQuestBoard[key] = pl;
+  }
+  return pl;
+}
 function sqBoardFor(portId, issuer){
   sqEnsureDefaults(state);
   const key = portId + '|' + issuer;
   const day = state.dayCount || 0;
   let b = state.sideQuestBoard[key];
   if (!b || !Array.isArray(b.offers) || (day - (b.day || 0) >= SQ_BOARD_REFRESH_DAYS)){
-    const cycle = (b && typeof b.cycle === 'number') ? b.cycle + 1 : 0;
-    b = { day, cycle, offers: sqGenOffers(portId, issuer, cycle) };
+    const pl = sqPortPlan(portId);
+    const offs = (pl.offers && pl.offers[issuer]) ? pl.offers[issuer].slice(0, SQ_FACILITY_OFFER_MAX) : [];
+    b = { day: pl.day, cycle: pl.cycle, offers: JSON.parse(JSON.stringify(offs)) };
     state.sideQuestBoard[key] = b;
   }
   return b;
@@ -20149,7 +20223,7 @@ function sqAccept(portId, issuer, offerIdx){
   if (q.type === 'patrol') q.stops = (offer.stops || []).map(s => ({ id: s.id, visited: false }));
   state.sideQuests.push(q);
   b.offers.splice(offerIdx, 1);
-  if (!b.offers.length){ b.cycle = (b.cycle || 0) + 1; b.offers = sqGenOffers(portId, issuer, b.cycle); b.day = state.dayCount || 0; }
+  // v3.9.4 — 수락 후 즉시 새 의뢰를 다시 내지 않는다(항구 전체 1~2건 유지 · 5일마다 갱신)
   state.sideQuestStats.accepted = (state.sideQuestStats.accepted || 0) + 1;
   addLog('📜 의뢰 수락 — ' + q.title + ' (' + (SQ_ISSUER_LABEL[q.issuer] || '') + ' · 기한 ' + q.deadlineDays + '일)');
   sfx('click'); toast('📜 의뢰 수락 — ' + q.title, 2400);
@@ -20411,6 +20485,14 @@ function sqFacilityCardHtml(issuer, p){
   const offers = b.offers || [];
   const icon = SQ_ISSUER_ICON[issuer] || '📜';
   const ttl = issuer === 'tavern' ? '주점 게시판 의뢰' : issuer === 'market' ? '상인 조합 의뢰' : '관청 청탁';
+  // v3.9.4 — 새 의뢰도 없고 이 항구에서 받은 진행 중 의뢰도 없으면 빈 카드 대신 1줄 안내만
+  if (!offers.length && !mine.length){
+    const left = Math.max(0, SQ_BOARD_REFRESH_DAYS - ((state.dayCount || 0) - ((b && b.day) || 0)));
+    return `<div class="sq-none" id="sq-card-${issuer}" data-issuer="${issuer}" data-port="${esc(p.id)}" data-empty="1">
+      <span class="sq-none-ttl">${icon} ${ttl} — 현재 의뢰 없음</span>
+      <span class="sq-none-sub">${left > 0 ? 'D-' + left + '일 뒤 새 의뢰' : '곧 새 의뢰'} · 수락 중 ${(state.sideQuests || []).length}/${SQ_MAX_ACTIVE} <button class="small paper-btn" id="sq-open-all-${issuer}" onclick="sqOpenModal()">📜 진행 중 의뢰</button></span>
+    </div>`;
+  }
   const offerHtml = offers.length ? offers.map((o, i) => `<div class="sq-offer" data-offer="${i}" data-type="${esc(o.type)}">
         <div class="sq-row-head"><b class="sq-ttl">${esc(o.title)}</b><span class="sq-client">${icon} ${esc(o.clientRole || '')} ${esc(o.clientName || '')}</span></div>
         <div class="sq-desc">${esc(o.desc)}</div>
@@ -20422,7 +20504,7 @@ function sqFacilityCardHtml(issuer, p){
     ${mine.length ? `<div class="sect-t">이 항구에서 받은 진행 중 의뢰 (${mine.length})</div>${mine.map(q => sqQuestRowHtml(q)).join('')}` : ''}
     <div class="sect-t">📌 새 의뢰 (${offers.length})</div>
     ${offerHtml}
-    <p class="tiny" style="margin-top:4px;">의뢰는 최대 ${SQ_MAX_ACTIVE}개 동시 수락 · 기한 초과 시 실패 · 진행 중 의뢰는 HUD 📜 또는 이 버튼으로 확인합니다.</p>
+    <p class="tiny" style="margin-top:4px;">항구당 새 의뢰는 최대 ${SQ_PORT_OFFER_MAX}건 · ${SQ_BOARD_REFRESH_DAYS}일마다 갱신 · 최대 ${SQ_MAX_ACTIVE}개 동시 수락 · 기한 초과 시 실패 · 진행 중 의뢰는 HUD 📜 또는 이 버튼으로 확인합니다.</p>
   </div>`;
 }
 function sqHudLineText(){
@@ -20478,6 +20560,28 @@ function sqAdvanceDayCheck(){
   Object.keys(bd).forEach(k => { if (bd[k] && (day - (bd[k].day || 0) >= SQ_BOARD_REFRESH_DAYS)) delete bd[k]; });
   sqRefreshHud();
 }
+function sqNormalizeBoards(){
+  // v3.9.4 — 구버전(v3.9.3 이하) 보드 정리: 시설당 1건 · 항구 합계 2건 상한 · 항구 계획 없는 구보드는 비워 재생성
+  if (!state || !state.sideQuestBoard || typeof state.sideQuestBoard !== 'object') return;
+  const bd = state.sideQuestBoard;
+  const pids = new Set();
+  Object.keys(bd).forEach(k => { const pid = String(k).split('|')[0]; if (pid) pids.add(pid); });
+  pids.forEach(pid => {
+    const pl = bd[pid + '|@'];
+    let total = 0, over = false;
+    ['tavern', 'market', 'office'].forEach(iss => {
+      const b = bd[pid + '|' + iss];
+      if (!b) return;
+      const n = Array.isArray(b.offers) ? b.offers.length : 0;
+      total += n;
+      if (n > SQ_FACILITY_OFFER_MAX) over = true;
+    });
+    if (!pl || over || total > SQ_PORT_OFFER_MAX){
+      ['tavern', 'market', 'office'].forEach(iss => { delete bd[pid + '|' + iss]; });
+      delete bd[pid + '|@'];
+    }
+  });
+}
 function sqSanitize(silent){
   if (!state) return;
   sqEnsureDefaults(state);
@@ -20504,6 +20608,7 @@ function sqSanitize(silent){
     }
     if (q.stage === 'active') sqUpdateQuest(q, true);
   });
+  sqNormalizeBoards();
   sqRefreshHud();
 }
 function sqAfterLoad(){
