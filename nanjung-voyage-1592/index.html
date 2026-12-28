@@ -393,7 +393,9 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 /* ===== v3.4: 시작 옵션(시나리오·부하) · 포로 모달 · 상관 명령 ===== */
 .start-opt-row{display:flex;align-items:center;gap:5px;margin-bottom:5px;flex-wrap:nowrap;overflow:hidden}
 .start-opt-lbl{font-size:11px;font-weight:800;color:var(--ink2);white-space:nowrap;flex:0 0 auto;min-width:52px}
-.start-opt-row button{flex:1 1 0;min-width:0;padding:5px 4px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-color:var(--border);background:linear-gradient(180deg,#f8f0dc,#e5d4ae);color:var(--ink)}
+.start-opt-row button{flex:1 1 0;min-width:0;padding:5px 4px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-color:var(--border);background:linear-gradient(180deg,#f8f0dc,#e5d4ae);color:var(--ink);transition:none}
+.legacy-badge{background:linear-gradient(90deg,#7a1f2b,#b8860b);color:#fff6d8;border:1px solid #f0d080;font-weight:800}
+.era-note{color:#8a5a1e;font-weight:700;font-size:9.5px;line-height:1.2}
 .start-opt-row button.active{background:linear-gradient(180deg,#b83a3a,#822222);color:#fff3d4;border-color:#f0d080}
 .start-opt-note{font-size:10.5px;color:#6a4a22;background:#fff8e8;border:1px dashed var(--gold);border-radius:6px;padding:3px 8px;margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .prison-box,.sv-box{padding:10px 12px}
@@ -1971,7 +1973,13 @@ const V3910_ERA_TALENTS = [
 {"port":"newamsterdam","name":"토머스 해리엇","role":"외교관","cost":140,"rep":40,"pref":"잉글랜드","desc":"로어노크 식민지의 수학자","stats":{"nav":56,"surv":58,"gun":28,"trade":44,"med":64,"cook":46},"birth":1560,"death":1621,"activeFrom":1585,"era":true},
 {"port":"batavia","name":"세나파티","role":"장수","cost":140,"rep":40,"pref":"무소속","desc":"마타람 술탄국의 창건자","stats":{"nav":60,"surv":58,"gun":78,"trade":46,"med":52,"cook":46},"birth":null,"death":1601,"activeFrom":1584,"era":true},
 {"port":"istanbul","name":"사피예 술탄","role":"외교관","cost":140,"rep":40,"pref":"오스만","desc":"무라드 3세의 황후 · 후궁 정치의 중심","stats":{"nav":30,"surv":60,"gun":26,"trade":54,"med":78,"cook":46},"birth":1550,"death":1605,"activeFrom":null,"era":true},
-{"port":"istanbul","name":"미마르 시난","role":"행정관","cost":140,"rep":40,"pref":"오스만","desc":"오스만 최고의 궁정 건축가","stats":{"nav":34,"surv":54,"gun":30,"trade":50,"med":70,"cook":46},"birth":1489,"death":1588,"activeFrom":1538,"era":true}
+{"port":"istanbul","name":"미마르 시난","role":"행정관","cost":140,"rep":40,"pref":"오스만","desc":"오스만 최고의 궁정 건축가","stats":{"nav":34,"surv":54,"gun":30,"trade":50,"med":70,"cook":46},"birth":1489,"death":1588,"activeFrom":1538,"era":true},
+{"port":"lisbon","name":"아폰수 드 벨라르드","role":"항해사","cost":160,"rep":45,"pref":"포르투갈","desc":"몰락한 대서양 탐험가 가문의 후예 — 옛 서쪽 항로를 외우고 있다","stats":{"nav":90,"surv":64,"gun":52,"trade":56,"med":44,"cook":46},"birth":null,"death":null,"activeFrom":null,"era":true,"legacy":true},
+{"port":"venice","name":"로렌초 바르바리고","role":"상인","cost":160,"rep":45,"pref":"베네치아","desc":"지중해 대상단 3세 — 향신료 시세와 환율을 읽는다","stats":{"nav":68,"surv":62,"gun":44,"trade":90,"med":50,"cook":50},"birth":null,"death":null,"activeFrom":null,"era":true,"legacy":true},
+{"port":"seville","name":"이사벨라 드 멘도사","role":"장수","cost":160,"rep":45,"pref":"스페인","desc":"무적함대 함장 집안의 여선장 — 현수포 일제사격의 명수","stats":{"nav":84,"surv":62,"gun":90,"trade":46,"med":48,"cook":46},"birth":null,"death":null,"activeFrom":null,"era":true,"legacy":true},
+{"port":"amsterdam","name":"얀 판 데르 메르","role":"항해사","cost":160,"rep":45,"pref":"네덜란드","desc":"북해 조선공·항해사 명가의 후예 — 배의 결을 손끝으로 안다","stats":{"nav":90,"surv":66,"gun":54,"trade":52,"med":46,"cook":48},"birth":null,"death":null,"activeFrom":null,"era":true,"legacy":true},
+{"port":"aden","name":"타리크 알바흐리","role":"측량사","cost":160,"rep":45,"pref":"오스만","desc":"인도양 몬순 항법 가문의 후예 — 계절풍을 달력처럼 읽는다","stats":{"nav":82,"surv":70,"gun":40,"trade":74,"med":56,"cook":48},"birth":null,"death":null,"activeFrom":null,"era":true,"legacy":true},
+{"port":"nagasaki","name":"사쿠라기 겐지로","role":"상인","cost":160,"rep":45,"pref":"일본","desc":"남만 무역선장 집안의 자유 항해가 — 교역과 도검을 함께","stats":{"nav":80,"surv":64,"gun":72,"trade":82,"med":44,"cook":48},"birth":null,"death":null,"activeFrom":null,"era":true,"legacy":true}
 ];
 function v3910AllPortTalents(year){
   const y = Number(year) || (typeof state !== 'undefined' && state && state.year) || 1592;
@@ -1983,9 +1991,20 @@ function tavernTalentsForPort(portId, year){
   const y = Number(year) || (typeof state !== 'undefined' && state && state.year) || 1592;
   const base = (typeof TALENTS !== 'undefined' ? TALENTS : []).filter(t => t.port === portId && isTalentAliveInYear(t, y));
   const era = V3910_ERA_TALENTS.filter(t => t.port === portId && isTalentAliveInYear(t, y));
-  return base.concat(era).slice(0, 2);       // v3.9.5 rule — max 2 tavern recruits per port
+  const all = base.concat(era);
+  // v3.9.11 — ⭐ 명가 후예(legacy) 우선 노출 · 항구당 최대 2명(v3.9.5 규칙) 유지
+  return all.filter(t => t.legacy).concat(all.filter(t => !t.legacy)).slice(0, 2);
 }
 function v3910EraTalentByName(n){ return V3910_ERA_TALENTS.find(t => t.name === n) || null; }
+
+/* ==== v3.9.11_LEGACY — 오리지널 '항해 명가 후예' 6인(가상 인물 · 실존 라인업과 분리) + 1575 이순신 고증 태그 ==== */
+const V3911_LEGACY_TALENTS = V3910_ERA_TALENTS.filter(t => t.legacy);
+function v3911EraNote(h, year){
+  if (!h) return '';
+  const y = Number(year) || 1575;
+  if (h.id === 'yisunsin' && y === 1575) return '임관 전(1576 급제)';
+  return '';
+}
 
 
 </script>
@@ -2140,7 +2159,7 @@ const CABINS = [
 ];
 const CABIN_APT = {
   navigator: { '항해사':1.0, '외교관':0.4 },
-  surveyor:  { '외교관':0.9, '항해사':0.6, '행정관':0.5 },
+  surveyor:  { '측량사':1.0, '외교관':0.9, '항해사':0.6, '행정관':0.5 },
   gunner:    { '포술장':1.0, '장수':0.8 },
   merchant:  { '상인':1.0, '행정관':0.6 },
   doctor:    { '행정관':0.8, '외교관':0.6 },
@@ -5505,7 +5524,7 @@ function talentRowHtml(t, isOwnedList, cabinOfOfficer){
   const status = isOwnedList ? (cab ? `<span class="tiny cabin-at">${CABIN_BY_ID[cab].name} 배치</span>` : '<span class="tiny" style="color:#a62c2c;font-weight:700;">미배치</span>') : '';
   return `<div class="row trow" data-talent="${esc(t.name)}">
     <div class="tmain">
-      <div class="tline1">${roleIcon} <b>${esc(t.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${t.role}</span> <span class="apt-stars">${best.stars}</span> <span class="tiny">${best.cabinName} ${best.stat}</span> ${joined ? loyaltyBadge(t.name) : ''} ${status}</div>
+      <div class="tline1">${roleIcon} <b>${esc(t.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${t.role}</span>${t.legacy ? ' <span class="badge legacy-badge">⭐ 명가 후예</span>' : ''} <span class="apt-stars">${best.stars}</span> <span class="tiny">${best.cabinName} ${best.stat}</span> ${joined ? loyaltyBadge(t.name) : ''} ${status}</div>
       <div class="talent-stats">${talentStatLine(t.name, false)} <span class="tiny">고용 ${hireCost}냥${disc > 0 ? ` <b style="color:#2c6a37;">명성 할인 −${disc}%</b>` : ''}</span></div>
       <div class="tiny">${t.desc}${isOwnedList ? '' : ` · 필요 명성 ${t.rep}${okRep ? '' : ' (부족)'}`}</div>
     </div>
@@ -6019,11 +6038,11 @@ function renderStartHeroes(){
   const cards = list.map(h => {
     const img = PORTRAITS[h.id];
     return `<div class="hero-card ${selectedHeroId === h.id ? 'selected' : ''}" onclick="selectedHeroId='${h.id}';resetStartRoleOverride();renderStartHeroes();sfx('click')">
-      ${img ? `<img class="pt" src="${img}" alt="${esc(h.name)}" loading="lazy">` : `<div class="pt-fallback">${h.name[0]}</div>`}
+      ${img ? `<img class="pt" src="${img}" alt="${esc(h.name)}" decoding="sync">` : `<div class="pt-fallback">${h.name[0]}</div>`}
       <div style="min-width:0;">
         <div class="nm">${esc(h.name)}</div>
         <div><span class="badge b-${h.faction}">${h.faction}</span></div>
-        <div class="tiny">${esc(heroLifeSpanText(h))}</div>
+        <div class="tiny">${esc(heroLifeSpanText(h))}</div>${(() => { const nt = (typeof v3911EraNote === 'function') ? v3911EraNote(h, _year) : ''; return nt ? `<div class="tiny era-note">🎖 ${esc(nt)}</div>` : ''; })()}
         <div class="st">통${h.lead} 해${h.naval} 육${h.land} 지${h.wit}</div>
         <div class="sk">${esc(h.skill)}</div>
       </div>
