@@ -61,6 +61,7 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 .badge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:10.5px;font-weight:bold;vertical-align:middle}
 .b-조선{background:#1e5685;color:#fff}.b-일본{background:#a62c2c;color:#fff}.b-명나라{background:#c48d1d;color:#1b1208}
 .b-무소속{background:#356840;color:#fff}
+.b-티무르,.b-잉카{background:#5c4a72;color:#fff}   /* v3.9.20 — 내륙 도시 소속 */
 .b-포르투갈,.b-스페인,.b-네덜란드,.b-잉글랜드,.b-프랑스,.b-오스만,.b-무굴,.b-아유타야,.b-류큐,.b-여진,.b-대월,.b-페르시아,.b-베네치아,.b-제노바,.b-한자,.b-덴마크,.b-스웨덴,.b-러시아,.b-모로코,.b-보르누{background:#5c4a72;color:#fff}
 .b-모로코{background:#7a4a2a;color:#fff}.b-보르누{background:#2f6a4a;color:#fff}.b-러시아{background:#3f5a70;color:#fff}
 
@@ -3247,7 +3248,7 @@ function drawFlatMap(c, w, h){
   const portsInView = [];
   portsForMap().forEach(pt => {   // v3.8.6 — 실존 78항구 + 시공의 섬
     if (pt.dockX < wx0 - 30 || pt.dockX > wx1 + 30 || pt.dockY < wy0 - 30 || pt.dockY > wy1 + 30) return;
-    if (!pt.virtual && !isRevealed(pt.dockX, pt.dockY) && !isRevealed(pt.x, pt.y)) return;   // v3.8.6 — 시공의 섬은 안개 너머로도 황금·청록빛 포탈이 보인다
+    if ((!pt.virtual || pt.realInland) && !isRevealed(pt.dockX, pt.dockY) && !isRevealed(pt.x, pt.y)) return;   // v3.8.6 — 시공의 섬은 안개 너머로도 황금·청록빛 포탈이 보인다 · v3.9.20 내륙 도시는 밝혀진 곳만
     const col = ownerColor(pt.owner);
     const s = worldToScreen(pt.x, pt.y);
     portsInView.push({ pt, sx: s.x, sy: s.y, col });
@@ -3256,6 +3257,7 @@ function drawFlatMap(c, w, h){
 
   // ==== 화면 좌표: 항구 점 + 라벨(LOD·충돌 회피) ====
   drawPortMarkersAndLabels(c, w, h, portsInView);
+  if (typeof landNpcDrawFlat === 'function') landNpcDrawFlat(c, w, h);   // v3.9.20 — 육로 NPC 부대 아이콘
   drawAIFleetNames(c, screenPpd());   // v3.9.5 — 평면 지도에서도 확대 시 유명 함장·토벌 목표 이름 표시
   drawShipAndMarkers(c, w, h, p, true);
   if (w >= 720) drawCompass(c, w - 58, h - 78, wind);
@@ -3284,7 +3286,7 @@ function wrapShifts(pts){
 /* 항구 점 + 라벨 — 평면·지구본 공용 (portsInView: [{pt,sx,sy,col}]) */
 function drawPortMarkersAndLabels(c, w, h, portsInView){
   const ppd = screenPpd();
-  const priorityOf = pt => (pt.virtual ? 50 : 0) + (pt.type === '거대항' ? 4 : (['군항','수영','남만항','중계항','해협항','중립항','보급항'].includes(pt.type) ? 3 : 1)) + (state.visitedPorts.includes(pt.id) ? 2 : 0) + (state.player.curPort === pt.id ? 5 : 0);
+  const priorityOf = pt => pt.realInland ? 4 + (state.visitedPorts.includes(pt.id) ? 2 : 0) + (state.player.curPort === pt.id ? 5 : 0) : ((pt.virtual ? 50 : 0) + (pt.type === '거대항' ? 4 : (['군항','수영','남만항','중계항','해협항','중립항','보급항'].includes(pt.type) ? 3 : 1)) + (state.visitedPorts.includes(pt.id) ? 2 : 0) + (state.player.curPort === pt.id ? 5 : 0));
   portsInView.forEach(o => { o.prio = priorityOf(o.pt); });
   portsInView.sort((a, b) => b.prio - a.prio);
   const labels = [];
@@ -3298,7 +3300,7 @@ function drawPortMarkersAndLabels(c, w, h, portsInView){
   };
   portsInView.forEach(o => {
     const { pt, sx, sy, col } = o;
-    if (pt.virtual){
+    if (pt.virtual && !pt.realInland){
       // v3.8.7 — 전설의 섬: 섬별 문양 마커(아틀란티스 대탑 · 엘도라도 태양 · 레무리아 화산)
       if (typeof collabDrawIslandMarker === 'function') collabDrawIslandMarker(c, sx, sy, ppd, pt);
     } else {
@@ -3309,13 +3311,13 @@ function drawPortMarkersAndLabels(c, w, h, portsInView){
     if (!showLabel(pt)) return;
     c.font = ((o.prio >= 4 || pt.virtual) ? 'bold 12.5px' : 'bold 11.5px') + ' sans-serif';
     const tw = c.measureText(pt.name).width;
-    const offX = pt.virtual ? Math.max(13, 9 + Math.sqrt(Math.max(1, ppd) / 10) * 2.4) : 7;
+    const offX = (pt.virtual && !pt.realInland) ? Math.max(13, 9 + Math.sqrt(Math.max(1, ppd) / 10) * 2.4) : 7;
     const rx = sx + offX, ry = sy - 9, rw = tw + 6, rh = 16;
     if (rx < -20 || rx > w + 20 || ry < 60 || ry > h - 40) return;
     if (labels.some(r => !(rx + rw < r[0] || rx > r[0] + r[2] || ry + rh < r[1] || ry > r[1] + r[3]))) return;
     labels.push([rx, ry, rw, rh]);
     c.textAlign = 'left'; c.textBaseline = 'middle';
-    if (pt.virtual){
+    if (pt.virtual && !pt.realInland){
       const _ls = (typeof mythLabelStyle === 'function') ? mythLabelStyle(pt.id) : { text: '#ffe9a8', shadow: 'rgba(60,225,205,0.95)' };
       c.save(); c.shadowColor = _ls.shadow; c.shadowBlur = 6;
       c.fillStyle = 'rgba(8,24,28,0.85)'; c.fillText(pt.name, rx + 1, sy + 0.5);
@@ -3569,6 +3571,12 @@ function handleMapTap(cx, cy){
   const wx = wp.x, wy = wp.y;
   const pxw = Math.max(0.02, screenPxPerWorld());
   const hitR = clamp(24 / pxw, 10, 70);
+  if (typeof landNpcEnsure === 'function'){   // v3.9.20 — 육로 NPC 부대 클릭(플레이어 선공·교역·통과)
+    const _lu = landNpcEnsure();
+    const hitR2 = clamp(20 / pxw, 8, 34);
+    const hitU = _lu.find(u => isRevealed(u.x, u.y) && wDist(u.x, u.y, wx, wy) < hitR2);
+    if (hitU){ landNpcOpenModal(hitU.id); return; }
+  }
   let hitP = null, best = 1e9;
   portsForMap().forEach(p => {   // v3.8.6 — 시공의 섬 탭 가능
     const d = Math.min(wDist(p.x, p.y, wx, wy), wDist(p.dockX, p.dockY, wx, wy));
@@ -3578,6 +3586,12 @@ function handleMapTap(cx, cy){
     // v3.9.2 — 바로 옆 항구를 눌렀을 때: curPort 를 미리 바꾸지 않고 enterCurrentPort 에 맡겨
     //   해로(내 배) 입항이면 fleetPortId 를 그 항구로 동기화한다(육로처럼 분리되지 않음).
     if (wDist(hitP.dockX, hitP.dockY, state.player.x, state.player.y) < 14) { enterCurrentPort(hitP.id); return; }
+    // v3.9.20 — 실존 내륙 도시(베이징·사마르칸트·파리·모스크바·쿠스코): 일반 육로로만 진입
+    if (hitP.realInland) {
+      if (travelMode === 'land') setLandRouteTo(hitP.id);
+      else toast('🐎 내륙 도시 — 육로 모드를 켜세요', 1800);
+      return;
+    }
     // v3.8.9 — 내륙 전설의 도시(샹그릴라·페트라): 오직 수륙양용선 기함만 진입 (일반 배·일반 말 차단)
     if (hitP.inland) {
       if (typeof mythAmphibFlagship === 'function' && mythAmphibFlagship()) { setRouteTo(hitP.dockX, hitP.dockY, hitP.id); view.follow = true; return; }
@@ -4021,7 +4035,7 @@ function drawGlobeMap(c, w, h){
   // 항구 점 + 라벨
   const portsInView = [];
   portsForMap().forEach(pt => {   // v3.8.8 — 실존 92항구 + 전설의 섬
-    if (!pt.virtual && !isRevealed(pt.dockX, pt.dockY) && !isRevealed(pt.x, pt.y)) return;   // v3.8.6 — 시공의 섬은 안개 너머로도 황금·청록빛 포탈이 보인다
+    if ((!pt.virtual || pt.realInland) && !isRevealed(pt.dockX, pt.dockY) && !isRevealed(pt.x, pt.y)) return;   // v3.8.6 — 시공의 섬은 안개 너머로도 황금·청록빛 포탈이 보인다 · v3.9.20 내륙 도시는 밝혀진 곳만
     const q = globeProjectRaw(pt.x / PX_PER_DEG - 180, 90 - pt.y / PX_PER_DEG, g);
     if (q[2] < 0.025) return;
     if (q[0] < -30 || q[0] > w + 30 || q[1] < 40 || q[1] > h - 20) return;
@@ -4035,6 +4049,7 @@ function drawGlobeMap(c, w, h){
 
   // 구 밖(화면 좌표) 마커: 항구 라벨·배·정박 마커 등
   drawPortMarkersAndLabels(c, w, h, portsInView);
+  if (typeof landNpcDrawGlobe === 'function') landNpcDrawGlobe(c, w, h);   // v3.9.20 — 육로 NPC 부대(지구본)
   drawAIFleetNames(c, ppd);
   drawFleetAnchorMarker(c);
   drawShipAndMarkers(c, w, h, p, false);
@@ -4806,12 +4821,13 @@ function advanceDay(){
     if (typeof prisonShipBattleCheck === 'function'){ try { if (prisonShipBattleCheck()) return; } catch (e){} }
   }
   if (typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();   // v3.9.5 — 수감·등용·사망에 따른 유명 함장 교체
+  if (typeof landNpcDayTick === 'function') landNpcDayTick();   // v3.9.20 — 육로 NPC 부대 세이브 호환·유지
   // v3.8.7 — 교역 조달 임무: 보유 화물이 목표 수량에 도달/미달이면 단계 동기화 (사건·습득 포함)
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);
   if (state.day > 30) {
     state.day = 1; state.month++; if (state.month > 12) { state.month = 1; state.year++; }
     state.ports.forEach(p => {
-      if (p.virtual) return;   // v3.8.6 — 시공의 섬(가상 항구)은 시세 갱신 대상에서 제외
+      if (p.virtual && !p.realInland) return;   // v3.8.6 — 시공의 섬(가상 항구)은 시세 갱신 대상에서 제외 · v3.9.20 내륙 도시는 갱신
       p.prevMarket = p.market;
       // v3.8.3 — 월 시세: 새 기준 시세로 100% 덮어쓰지 않고 TRADE.monthlyRecover 만큼만 수렴(거래 충격이 천천히 회복 → 무한 핑퐁 차단)
       const nm = genMarket(p);
@@ -4891,6 +4907,7 @@ function advanceDay(){
   if (fireDueEvent()) return;
   if (!quietAdvance) {
     if (onLandLike) {
+      if (typeof inlandEventTry === 'function' && inlandEventTry()) return;   // v3.9.20 — 내륙 전용 돌발 이벤트
       if (Math.random() < 0.035 && (state.rice + state.water) > 0 && state.dayCount - (state.lastLandDay ?? -99) > 8) { state.lastLandDay = state.dayCount; landHappening(); return; }
     } else if (Math.random() < 0.02 && (state.rice + state.water) > 0 && state.dayCount - (state.lastHappenDay ?? -99) > 14) { state.lastHappenDay = state.dayCount; seaHappening(); return; }
   }
@@ -5023,11 +5040,12 @@ function discoverOne(d){
   if (state.discovered.includes(d.id)) return;
   state.discovered.push(d.id);
   state.reputation = (state.reputation || 0) + 1;   // v3.9.13 — 최초 발견 즉시 명성 +1 (중복 발견은 위 early return 으로 차단)
+  const _inlandBonus = (d.inland && typeof inlandDiscoveryBonus === 'function') ? inlandDiscoveryBonus(d) : '';   // v3.9.20 — 내륙 발견물 즉시 보상
   state.hints = (state.hints || []).filter(h => h.id !== d.id);
   state.trail = state.trail || [];
-  addLog('🧭 발견: ' + d.name + (d.desc ? ' — ' + d.desc : '') + ' · 명성 +1');
+  addLog('🧭 발견: ' + d.name + (d.desc ? ' — ' + d.desc : '') + ' · 명성 +1' + _inlandBonus);
   sfx('discover');
-  toast('🧭 발견: ' + d.name + (d.desc ? ' — ' + d.desc : '') + ' · 명성 +1', 3000);
+  toast('🧭 발견: ' + d.name + (d.desc ? ' — ' + d.desc : '') + ' · 명성 +1' + _inlandBonus, 3000);
   renderHUD(); drawMap();
   if (typeof sqOnDiscover === 'function') sqOnDiscover();   // v3.9.3 — 의뢰(발견물 탐사) 진행 동기화
 }
@@ -5223,7 +5241,7 @@ function enterCurrentPort(preferredId){
   const _cand = (near && near.d <= NEAR_PORT_PX + 6) ? near.q : p;
   if (!_cand) return;
   // v3.7 — 적대 세력 항구는 입항 거부(뇌물 밀입항 / 공성전 / 회항). v3.9.2 — curPort 를 바꾸기 전에 판정한다
-  if (typeof v37PortEntryGate === 'function' && v37PortEntryGate(_cand)) return;
+  if (!(_cand && _cand.realInland) && typeof v37PortEntryGate === 'function' && v37PortEntryGate(_cand)) return;   // v3.9.20 — 내륙 도시는 육로로 자유 입성
   if (near && near.d <= NEAR_PORT_PX + 6) state.player.curPort = near.q.id;
   p = _cand;
   // v3.9.2 — 해로(내 배)·수륙양용·중간 기항·항구 직접 클릭 입항이면 현재 항구로 fleetPortId 를 반드시 동기화.
@@ -5236,7 +5254,8 @@ function enterCurrentPort(preferredId){
   state.visitedPorts = state.visitedPorts || [];
   if (!state.visitedPorts.includes(p.id)) {
     state.visitedPorts.push(p.id);
-    if (p.virtual) { addLog(p.emoji + ' ' + p.name + ' 상륙 — 전설항'); toast(p.emoji + ' ' + p.name + ' 상륙!', 1800); }   // v3.8.7 — 전설의 섬 · 실존 항구(92) 통계 제외
+    if (p.realInland) { state.reputation += 2; addLog('🐎 내륙 도시 입성: ' + p.name); toast('🐎 내륙 도시: ' + p.name + ' (명성 +2)', 1800); }   // v3.9.20 — 내륙 도시(92항구 통계 제외)
+    else if (p.virtual) { addLog(p.emoji + ' ' + p.name + ' 상륙 — 전설항'); toast(p.emoji + ' ' + p.name + ' 상륙!', 1800); }   // v3.8.7 — 전설의 섬 · 실존 항구(92) 통계 제외
     else { state.reputation += 2; addLog('새 항구 개척: ' + p.name); toast('새 항구: ' + p.name + ' (명성 +2)', 1800); }
   }
   state.daysAtSea = 0; state.fatigue = clamp(state.fatigue - 15, 0, 100);
@@ -5249,8 +5268,8 @@ function enterCurrentPort(preferredId){
   const ow = document.getElementById('pv-owner'); ow.textContent = p.owner; ow.className = 'badge b-' + p.owner;
   document.getElementById('pv-sub').textContent = `${p.type} · 치안 ${Math.round(p.stability)}%${p.dockName ? ' · ' + p.dockName : ''}`;
   drawPortBanner(p.culture);
-  if (p.virtual && typeof collabPaintBanner === 'function') collabPaintBanner(p.id);   // v3.8.7 — 전설의 섬 전용 배너(섬별)
-  const _pf = document.getElementById('port-facilities'); if (_pf) _pf.style.display = p.virtual ? 'none' : '';   // 시공의 섬은 교역소·주점·조선소·관청 대신 전용 화면
+  if (p.virtual && !p.realInland && typeof collabPaintBanner === 'function') collabPaintBanner(p.id);   // v3.8.7 — 전설의 섬 전용 배너(섬별)
+  const _pf = document.getElementById('port-facilities'); if (_pf){ _pf.style.display = (p.virtual && !p.realInland) ? 'none' : ''; const _syB = _pf.querySelector('button[data-fac="shipyard"]'); if (_syB) _syB.style.display = p.realInland ? 'none' : ''; }   // 시공의 섬은 전용 화면 · v3.9.20 내륙 도시는 조선소 숨김
   setPortFac('market');
   if (typeof updatePortSiegeBtn === 'function') updatePortSiegeBtn(p);   // v3.5 — 적대 항구면 ⚔️ 공성전 버튼
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);   // v3.8.7 — 입항 시점에 화물이 충분해졌으면 즉시 납품·보고 단계로
@@ -5259,7 +5278,7 @@ function enterCurrentPort(preferredId){
   checkRegions(); renderHUD(true);
   setTimeout(() => checkMission(), 60);
   setTimeout(() => checkBetrayerAtPort(), 480);
-  if (p.virtual && typeof collabOnEnterIsland === 'function') collabOnEnterIsland(p);   // v3.8.6 — 시공의 섬 입항 시 7인 콜라보 모달
+  if (p.virtual && !p.realInland && typeof collabOnEnterIsland === 'function') collabOnEnterIsland(p);   // v3.8.6 — 시공의 섬 입항 시 7인 콜라보 모달
   if (typeof celebTriggerOnPortEnter === 'function') celebTriggerOnPortEnter(p.id);    // v3.9.2 — 대륙별 유명인 연계 미션 트리거
   if (typeof ostAdNotePortEntered === 'function') ostAdNotePortEntered();              // v3.9.2 — 원스토어 전면광고 훅(입항 완료 직후 · 조건 충족 시에만)
   if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons();      // v3.9.2 — 리워드 광고 버튼(지면 있을 때만 표시)
@@ -5296,7 +5315,7 @@ function doDepartPort(){
   // v3.8.1 — 접안점이 육지에 갇힌 항구(에도 등)에서는 항해 가능한 바다점으로 빼낸다
   // v3.8.9 — 내륙 전설의 도시(샹그릴라·페트라)에선 수륙양용선이 땅 위 출발 (바다로 밀어내지 않는다)
   if (dp) {
-    if (dp.inland) { state.player.x = dp.dockX; state.player.y = dp.dockY; }
+    if (dp.inland || dp.realInland) { state.player.x = dp.dockX; state.player.y = dp.dockY; }   // v3.9.20 — 내륙 도시도 땅 위 출발
     else { const ex = (typeof seaExitPoint === 'function') ? seaExitPoint(dp.dockX, dp.dockY) : dp; state.player.x = ex.x; state.player.y = ex.y; }
   }
   document.getElementById('port-view').classList.remove('show');
@@ -5342,6 +5361,8 @@ function drawPortBanner(culture){
 }
 
 function setPortFac(fac){
+  const _cp0 = (typeof getPort === 'function' && state && state.player) ? getPort(state.player.curPort) : null;
+  if (fac === 'shipyard' && _cp0 && _cp0.realInland) fac = 'market';   // v3.9.20 — 내륙 도시에는 조선소 없음
   curPortFac = fac;
   document.querySelectorAll('#port-facilities button').forEach(b => b.classList.toggle('active', b.dataset.fac === fac));
   renderPortBody();
@@ -5358,6 +5379,7 @@ function sparkline(hist){
 /* ---------- v3.8.3 교역: 관세·시장 깊이·견적·유지비 ---------- */
 const PORT_DEPTH_BY_TYPE = {
   '거대항':200, '남만항':90, '상항':80, '중계항':60, '해협항':40, '중립항':40, '보급항':40, '내륙성':40,
+  '내륙 수도':110, '실크로드 도시':90, '안데스 도시':78,
   '탐험항':36, '군항':32, '성곽':32, '수영':28, '국경':28, '북방항':28, '도서':24, '도서항':24, '개척항':24
 };
 function portMarketDepth(p){          // 항구 시장 깊이 — 거대항·상항은 대량 거래를 소화, 군항·도서항은 얇다
@@ -5508,7 +5530,7 @@ function renderPortBody(){
   if (!el || !state) return;
   const p = getPort(state.player.curPort); if (!p) return;
   if (typeof superiorDockBarRender === 'function') superiorDockBarRender();   // v3.9.18 — 동행 기착지 정박 바(브리핑·다음 기착지 출항)
-  if (p.virtual && typeof renderCollabPortBody === 'function'){ renderCollabPortBody(el, p); if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons(); return; }   // v3.8.6 — 시공의 섬 전용 화면
+  if (p.virtual && !p.realInland && typeof renderCollabPortBody === 'function'){ renderCollabPortBody(el, p); if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons(); return; }   // v3.8.6 — 시공의 섬 전용 화면 · v3.9.20 내륙 도시는 일반 항구 화면
   if (curPortFac === 'market') renderMarket(el, p);
   else if (curPortFac === 'tavern') renderTavern(el, p);
   else if (curPortFac === 'shipyard') renderShipyard(el, p);
@@ -7604,7 +7626,7 @@ function openCodex(){
   const disc = DISCOVERIES.map(d => {
     const found = state.discovered.includes(d.id);
     const rid = DISC_REGION[d.id];
-    return `<div class="codex-card" style="padding:4px;" title="${found ? esc(d.desc || '') : ''}"><div class="nm" style="${found ? '' : 'color:#9a8b76;'}">${found ? esc(d.name) : '？？？'}</div><div class="fc">${rid ? REGION_BY_ID[rid].name : ''}</div>${found && d.desc ? `<div class="ds">${esc(d.desc)}</div>` : ''}</div>`;
+    return `<div class="codex-card" style="padding:4px;" title="${found ? esc(d.desc || '') : ''}"><div class="nm" style="${found ? '' : 'color:#9a8b76;'}">${found ? esc(d.name) : '？？？'}</div><div class="fc">${(rid && REGION_BY_ID[rid]) ? REGION_BY_ID[rid].name : (rid === 'inland' ? '내륙' : '')}</div>${found && d.desc ? `<div class="ds">${esc(d.desc)}</div>` : ''}</div>`;
   }).join('');
   openSimpleModal('📖 도감', `
     <div class="sect-t" style="margin-top:0;">인물 도감 — ${HEROES_MASTER.length}인 <span class="tiny">(플레이어블 ${playableHeroes().length} · NPC ${HEROES_MASTER.length - playableHeroes().length})</span></div><div class="codex-grid">${heroes}</div>
@@ -7938,7 +7960,7 @@ function mainLoop(now){
     const mapVisible = !document.getElementById('port-view').classList.contains('show');
     const anyModal = document.querySelector('.modal-overlay.show');
     if (mapVisible) {
-      if (!anyModal) stepSailing(dt);
+      if (!anyModal) { stepSailing(dt); if (typeof landNpcStep === 'function') landNpcStep(dt); }
       // v3.8 — 모달이 떠 있는 동안(지도가 가려짐)에는 정지 상태면 다시 그리지 않는다(타이핑·전환 부드러움)
       if (!anyModal || view.target || view.vx || view.vy) drawMap();
       miniTimer -= dt; if (miniTimer <= 0) { if (!anyModal) drawMinimap(); miniTimer = 0.3; }
@@ -11614,10 +11636,13 @@ function superiorNearbyPorts(n){
 }
 
 /* ===== v3.9.18 — 상관 동행 원정 노선: 단거리 순찰 · 중거리 호송·원정 · 장거리 대양 원정 ===== */
+/* v3.9.20 — 일당 효율 재조정: 완주 보너스·봉급·신뢰를 고정값 대신 실제 소요 일수(estDays) 비례 + 장거리 위험 프리미엄(riskMult)으로 계산
+   · 공적/일 목표: 단거리 3.3 · 중거리 4.0×1.12=4.48 · 장거리 4.7×1.20=5.64 (장거리 ≥ 중거리 ≥ 단거리)
+   · 봉급/일: 4.4 · 5.0×1.12=5.6 · 5.5×1.20=6.6 · 신뢰/일: 0.12 · 0.25×1.12=0.28 · 0.33×1.20=0.40 */
 const SUPERIOR_COMPANION_ROUTE_DEFS = {
-  short:  { kind:'short',  label:'단거리 순찰',       desc:'인접 항구 2곳 — 빠른 공적·안정적',            minStops:2, maxStops:2, bonusMerit:10, risk:1, silverBase:15, silverPer:10, trustBase:2 },
-  medium: { kind:'medium', label:'중거리 호송·원정',  desc:'권역 내 원거리·인접 해역 2~3곳 — 보상·공적↑', minStops:2, maxStops:3, bonusMerit:25, risk:2, silverBase:30, silverPer:12, trustBase:3 },
-  long:   { kind:'long',   label:'장거리 대양 원정',  desc:'타 권역 항구 3곳 — 큰 완주 보너스·돌발 이벤트↑', minStops:3, maxStops:3, bonusMerit:45, risk:3, silverBase:45, silverPer:15, trustBase:4 }
+  short:  { kind:'short',  label:'단거리 순찰',       desc:'인접 항구 2곳 — 빠른 공적·안정적',            minStops:2, maxStops:2, risk:1, meritPerDay:3.3, silverPerDay:4.4, silverBase:2, trustPerDay:0.12, riskMult:1.00 },
+  medium: { kind:'medium', label:'중거리 호송·원정',  desc:'권역 내 원거리·인접 해역 2~3곳 — 보상·공적↑', minStops:2, maxStops:3, risk:2, meritPerDay:4.0, silverPerDay:5.0, silverBase:4, trustPerDay:0.30, riskMult:1.12 },
+  long:   { kind:'long',   label:'장거리 대양 원정',  desc:'타 권역 항구 3곳 — 큰 완주 보너스·돌발 이벤트↑', minStops:3, maxStops:3, risk:3, meritPerDay:4.7, silverPerDay:5.5, silverBase:6, trustPerDay:0.33, riskMult:1.20 }
 };
 function superiorCompanionRouteKinds(sup){
   const s = sup || (state && state.superior);
@@ -11714,15 +11739,20 @@ function superiorBuildCompanionRoutes(sup){
     const def = SUPERIOR_COMPANION_ROUTE_DEFS[kind]; if (!def) return;
     const stops = superiorCompanionRoutePickStops(s, kind);
     if (!stops.length) return;
-    const estDays = superiorRouteEstDays(cur.id, stops.map(p => p.id));
+    const estDays = Math.max(0.5, superiorRouteEstDays(cur.id, stops.map(p => p.id)));
     const dd = superiorDeadlineFor(estDays, 20);
+    // v3.9.20 — 실제 소요 일수(estDays) 비례 + 장거리 위험 프리미엄(riskMult)
+    const rMult = def.riskMult || 1;
+    const totalMerit = Math.max(1, Math.round(estDays * def.meritPerDay * rMult));
+    const stopUnit = Math.max(1, Math.round(totalMerit * 0.5 / stops.length));   // 기착지 몫(절반)을 균등 분배
+    const rewardMerit = stopUnit * stops.length;
+    const bonusMerit = Math.max(1, totalMerit - rewardMerit);                     // 완주 보너스 = 나머지(장거리일수록 커짐)
+    const rewardSilver = Math.max(1, Math.round(estDays * def.silverPerDay * rMult + (def.silverBase || 0)));
+    const trust = Math.max(1, Math.round(estDays * def.trustPerDay * rMult));
     out.push({ kind, kindLabel: def.label, desc: def.desc,
       stops: stops.map(p => ({ id: p.id, visited: false })),
       stopNames: stops.map(p => p.name),
-      rewardSilver: def.silverBase + stops.length * def.silverPer,
-      rewardMerit: 10 * stops.length,
-      bonusMerit: def.bonusMerit,
-      trust: def.trustBase + stops.length, risk: def.risk,
+      stopMerit: stopUnit, rewardMerit, bonusMerit, rewardSilver, trust, risk: def.risk,
       estDays, deadlineDays: dd, deadline: dd, deadlineDay: (state.dayCount || 0) + dd,
       label: '상관 동행 — ' + def.label + ': ' + stops.map(p => p.name).join(' → ') });
   });
@@ -11735,12 +11765,12 @@ function superiorVoyageRoutesHtml(){
   const cur = getPort(state.player.curPort);
   const idx = superiorRankIdx(s.merit || 0, superiorServiceDays(s));
   const rows = choices.map((c, i) => `<button class="paper-btn sv-route" id="sv-route-${i}" data-kind="${esc(c.kind)}" onclick="superiorStartCompanionRoute(${i})">
-      <span class="sv-route-head"><b>${superiorKindIcon(c.kind)} ${esc(c.kindLabel)}</b><span class="sv-route-meta">약 ${c.estDays}일 · ${c.stops.length}기착</span></span>
+      <span class="sv-route-head"><b>${superiorKindIcon(c.kind)} ${esc(c.kindLabel)}</b><span class="sv-route-meta">약 ${c.estDays}일 · ${c.stops.length}기착 · 공적 ${((c.rewardMerit + c.bonusMerit) / Math.max(0.5, c.estDays)).toFixed(1)}/일</span></span>
       <span class="sv-route-stops">${c.stopNames.map(n => esc(n)).join(' → ')}</span>
-      <span class="sv-route-rew">봉급 ${c.rewardSilver}냥 · 공적 +${c.rewardMerit + c.bonusMerit} <i>(기착지 ${c.stops.length}×10 + 완주 보너스 +${c.bonusMerit})</i> · 신뢰 +${c.trust} · 위험 ${superiorRiskStars(c.risk)}</span>
+      <span class="sv-route-rew">봉급 ${c.rewardSilver}냥 · 공적 +${c.rewardMerit + c.bonusMerit} <i>(기착지 ${c.stops.length}×${c.stopMerit} + 완주 보너스 +${c.bonusMerit})</i> · 신뢰 +${c.trust} · 위험 ${superiorRiskStars(c.risk)}</span>
       <span class="sv-route-desc">${esc(c.desc)}</span>
     </button>`).join('');
-  const lockLong = idx < 1 ? `<div class="ps-note" id="sv-route-lock-long">🔒 <b>장거리 대양 원정</b>은 <b>갑판장</b> 승진 시 해금 — 타 권역 항구 3곳 · 완주 보너스 +45</div>` : '';
+  const lockLong = idx < 1 ? `<div class="ps-note" id="sv-route-lock-long">🔒 <b>장거리 대양 원정</b>은 <b>갑판장</b> 승진 시 해금 — 타 권역 항구 3곳 · 일수 비례 큰 완주 보너스</div>` : '';
   return `<div class="ps-note" id="sv-route-intro">🧭 <b>${esc(s.name)}</b> — 어느 원정 노선으로 출항할까? 항해 중 매 구간 돌발 사건이 일어난다.<div class="tiny" style="margin-top:2px;">현재 항구: ${esc(cur ? cur.name : '-')} · 기착지마다 잠깐 정박해 보급·수리·시세·의뢰를 본 뒤 직접 다음 기착지로 출항한다.</div></div>
     <div class="sv-routes" id="sv-routes">${rows}</div>
     ${lockLong}
@@ -11754,6 +11784,7 @@ function superiorStartCompanionRoute(i){
   if (s.companionVoyage || (s.mission && s.mission.type === 'voyage')){ toast('⚓ 이미 상관 동행 항해 중이다', 2200); return; }
   const cv = JSON.parse(JSON.stringify(pick));
   cv.stage = 'go'; cv.dockedAt = null; cv.evThisLeg = false; cv.legStartDay = state.dayCount || 0;
+  cv.legFromId = state.player.curPort || null;   // v3.9.20 — 돌발 이벤트 보상 배율(구간 일수)용
   cv.selectedDay = state.dayCount || 0; cv.baseMerit = cv.rewardMerit;
   s.companionVoyage = cv;
   s.accompanied = true;
@@ -11761,7 +11792,7 @@ function superiorStartCompanionRoute(i){
   closeSuperiorModal();
   superiorSailTo(cv.stops[0].id);
   toast(`⚓ 상관 동행 출항 — ${cv.kindLabel} (${cv.stopNames.join(' → ')})`, 2800);
-  addLog(`⚓ 상관 동행 출항 — ${cv.kindLabel} · ${cv.stopNames.join(' → ')} · 공적 +${cv.rewardMerit + cv.bonusMerit} (기착지 ${cv.stops.length}×10 + 완주 보너스 +${cv.bonusMerit})`);
+  addLog(`⚓ 상관 동행 출항 — ${cv.kindLabel} · 약 ${cv.estDays}일 · 공적 +${cv.rewardMerit + cv.bonusMerit} (기착지 ${cv.stops.length}×${cv.stopMerit || 1} + 완주 보너스 +${cv.bonusMerit})`);
   refreshSuperiorLine();
   if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
 }
@@ -11781,6 +11812,7 @@ function superiorCompanionStopBrief(s, cv, p){
 }
 function superiorCompanionSailLeg(portId){
   const s = state.superior, cv = s && s.companionVoyage; if (!cv) return;
+  cv.legFromId = state.player.curPort || null;   // v3.9.20 — 이번 구간 출발지
   cv.dockedAt = null; cv.evThisLeg = false; cv.legStartDay = state.dayCount || 0;
   superiorSailTo(portId);
   if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
@@ -12151,6 +12183,7 @@ function superiorCompleteCompanionVoyage(){
   const totalMerit = (cv.rewardMerit || 0) + bonus;
   const kindLabel = cv.kindLabel || '상관 동행';
   const nStops = (cv.stops || []).length;
+  const stopMerit = cv.stopMerit != null ? cv.stopMerit : Math.max(1, Math.round((cv.rewardMerit || 0) / Math.max(1, nStops)));   // v3.9.20
   s.companionVoyage = null;
   if (!(s.mission && s.mission.type === 'voyage')) s.accompanied = false;
   state.silver = (state.silver || 0) + (cv.rewardSilver || 0);
@@ -12162,7 +12195,7 @@ function superiorCompleteCompanionVoyage(){
   const up = superiorAddMerit(totalMerit);
   const _postRankIdx = superiorRankIdx(s.merit);
   const _promoLim = (up && typeof v36PromoLimitNote === 'function') ? v36PromoLimitNote(_preRankIdx, _postRankIdx) : '';
-  addLog(`⚓ 상관 동행 완료 — ${kindLabel} · 봉급 +${cv.rewardSilver}냥 · 공적 +${totalMerit} (기착지 ${nStops}×10 + 완주 보너스 +${bonus})${up ? ' · 🎖 승진 ' + up.name : ''}`);
+  addLog(`⚓ 상관 동행 완료 — ${kindLabel} · 봉급 +${cv.rewardSilver}냥 · 공적 +${totalMerit} (기착지 ${nStops}×${stopMerit} + 완주 보너스 +${bonus})${up ? ' · 🎖 승진 ' + up.name : ''}`);
   state.history = state.history || [];
   state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type:'mission', text: `⚓ 상관 동행 완료 — ${kindLabel} (봉급 ${cv.rewardSilver}냥 · 공적 +${totalMerit})` });
   sfx('win'); toast(`⚓ 상관 동행 완료 — ${kindLabel} · 공적 +${totalMerit} (완주 보너스 +${bonus})`, 3200);
@@ -12173,13 +12206,13 @@ function superiorCompleteCompanionVoyage(){
       <div class="bt-res-grid">
         <div><span>봉급</span><b>+${cv.rewardSilver}냥</b></div>
         <div><span>공적</span><b>${s.merit}/${s.meritGoal} (+${totalMerit})</b></div>
-        <div><span>기착지 보상</span><b>${nStops}×10 = +${cv.rewardMerit || 0}</b></div>
+        <div><span>기착지 보상</span><b>${nStops}×${stopMerit} = +${cv.rewardMerit || 0}</b></div>
         <div><span>완주 보너스</span><b>+${bonus}</b></div>
         <div><span>신뢰</span><b>${Math.round(s.trust)}</b></div>
         <div><span>신분</span><b>${esc(superiorRankOf(s).name)}</b></div>
       </div>
       ${up ? `<div class="bt-res-loot" id="sv-promotion"><b>🎖 승진!</b> ${esc(up.name)} — 봉급 ${s.salary}냥${_promoLim ? ' · <b>' + esc(_promoLim) + '</b>' : ''}</div>` : ''}
-      <div class="bt-res-loot" id="sv-companion-bonus-line">기착지 ${nStops}곳 × 10 + 완주 보너스 ${bonus} = 공적 +${totalMerit}</div>
+      <div class="bt-res-loot" id="sv-companion-bonus-line">기착지 ${nStops}곳 × ${stopMerit} + 완주 보너스 ${bonus} = 공적 +${totalMerit}</div>
     </div>`);
   superiorMaybeHandPersonalMission();   // 선장 이상만: 동행 완료 후 ~25%/쿨다운 하달
   return cv;
@@ -12681,14 +12714,30 @@ function superiorCompleteVoyage(){
     </div>`);
   superiorMaybeHandPersonalMission();   // v3.9.15 — 동행 완료 후 ~25% (또는 쿨다운 경과 시) 함장 개인 임무 하달
 }
-/* ---------- 상관 동행 돌발 이벤트 (v3.9.18 — 7종 · 선택 성공 시 공적 +6~+12 · 해전 승리 +18) ---------- */
+/* ---------- 상관 동행 돌발 이벤트 (v3.9.18 — 7종 · v3.9.20 — 구간 일수 비례 보상 배율) ---------- */
 const SUPERIOR_VOYAGE_EVENT_KINDS = ['pirate', 'storm', 'wreck', 'chase', 'supply', 'rumor', 'smuggle'];
+/* v3.9.20 — 돌발 이벤트 보상 배율: 지난 구간(leg)의 실제 예상 일수에 비례(짧은 단거리 구간은 보상도 작게 → 일당 효율 균형) */
+function superiorVoyageRewardMul(){
+  const s = state && state.superior; const cv = s && s.companionVoyage; if (!cv) return 1;
+  try {
+    const nx = (cv.stops || []).find(x => !x.visited); if (!nx) return 1;
+    const fromId = cv.legFromId || (cv.stops || []).filter(x => x.visited).map(x => x.id).pop() || state.player.curPort || null;
+    if (!fromId) return 1;
+    const d = superiorLegDays(getPort(fromId), getPort(nx.id));
+    if (!d) return 1;
+    return clamp(d / 8, 0.1, 1.5);
+  } catch (e){ return 1; }
+}
 function superiorVoyageEvent(kindOverride){
   const s = state.superior; if (!s) return null;
   const kinds = SUPERIOR_VOYAGE_EVENT_KINDS;
   let k = (kindOverride && kinds.includes(kindOverride)) ? kindOverride : kinds[Math.floor(Math.random() * kinds.length)];
   if (!kindOverride && k === s.voyageEvLast) k = kinds[(kinds.indexOf(k) + 1) % kinds.length];
   s.voyageEvLast = k;
+  const __mul = superiorVoyageRewardMul();
+  const EM = n => n > 0 ? Math.max(1, Math.round(n * __mul)) : n;   // 공적(구간 일수 비례)
+  const ET = n => n > 0 ? Math.round(n * __mul) : n;                // 신뢰(짧은 구간은 0 가능)
+  const TR = n => ET(n) > 0 ? ' · 신뢰 +' + ET(n) : '';
   const push = (merit, trust, silver, rep, note) => {
     if (merit) superiorAddMerit(merit);
     if (trust) s.trust = clamp((s.trust || 0) + trust, 0, 100);
@@ -12702,45 +12751,45 @@ function superiorVoyageEvent(kindOverride){
     const spec = (typeof superiorMissionEnemySpec === 'function') ? superiorMissionEnemySpec(s.faction, 'naval') : { name:'해적 약탈선', kind:'pirate', img:'drake' };
     openSimpleModal('🏴 돌발 — 해적·왜구 조우', `<p>안개 너머 낯선 돛이 상관의 함대를 막아선다. <b>${esc(spec.name)}</b>다.</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'해적 조우 — 해전');closeGenericModal();state.superior.voyageBattle={merit:18,trust:6};startNavalBattle('${esc(spec.name)}', null, {kind:'${esc(spec.kind)}', img:'${esc(spec.img)}', withSuperior:true});">⚔ 해전으로 맞선다 (승리 시 공적 +18 · 신뢰 +6)</button>
+        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'해적 조우 — 해전');closeGenericModal();state.superior.voyageBattle={merit:${EM(18)},trust:${ET(6)}};startNavalBattle('${esc(spec.name)}', null, {kind:'${esc(spec.kind)}', img:'${esc(spec.img)}', withSuperior:true});">⚔ 해전으로 맞선다 (승리 시 공적 +${EM(18)}${TR(6)})</button>
         <button class="paper-btn" id="sv-ev-b" onclick="__svPush(-2,-1,0,0,'해적 회피 — 공적 −2 · 신뢰 −1');closeGenericModal();">🏃 피한다 (공적 −2 · 신뢰 −1)</button>
       </div>`);
   } else if (k === 'storm'){
     openSimpleModal('🌩 돌발 — 돌풍', `<p>갑자기 몰아친 돌풍에 상관의 함대가 흔들린다. 돛대가 삐걱인다.</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(8,3,0,0,'돌풍 돌파 — 공적 +8 · 신뢰 +3 · 선체 −10');state.shipHp=Math.max(20,state.shipHp-10);closeGenericModal();">⚓ 키를 꺾어 돌파 (공적 +8 · 신뢰 +3 · 선체 −10)</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(2,1,0,0,'피항 — 공적 +2 · 신뢰 +1 · 군량 −12');state.rice=Math.max(0,state.rice-12);closeGenericModal();">🌙 피항해 하루를 쉰다 (공적 +2 · 신뢰 +1 · 군량 −12)</button>
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(${EM(8)},${ET(3)},0,0,'돌풍 돌파 — 공적 +${EM(8)}${TR(3)} · 선체 −10');state.shipHp=Math.max(20,state.shipHp-10);closeGenericModal();">⚓ 키를 꺾어 돌파 (공적 +${EM(8)}${TR(3)} · 선체 −10)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(${EM(2)},${ET(1)},0,0,'피항 — 공적 +${EM(2)}${TR(1)} · 군량 −12');state.rice=Math.max(0,state.rice-12);closeGenericModal();">🌙 피항해 하루를 쉰다 (공적 +${EM(2)}${TR(1)} · 군량 −12)</button>
       </div>`);
   } else if (k === 'wreck'){
     openSimpleModal('⛵ 돌발 — 표류 난파선', `<p>표류하는 난파선에서 손짓이 보인다. 선창에는 짐이 실려 있다.</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(10,4,0,2,'난파선 구조 — 공적 +10 · 신뢰 +4 · 명성 +2');closeGenericModal();">🛟 조난자를 구조한다 (공적 +10 · 신뢰 +4 · 명성 +2)</button>
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(${EM(10)},${ET(4)},0,2,'난파선 구조 — 공적 +${EM(10)}${TR(4)} · 명성 +2');closeGenericModal();">🛟 조난자를 구조한다 (공적 +${EM(10)}${TR(4)} · 명성 +2)</button>
         <button class="paper-btn" id="sv-ev-b" onclick="__svPush(0,0,50,-3,'난파선 화물만 챙김 — 은화 +50 · 명성 −3');closeGenericModal();">📦 화물만 챙긴다 (은화 +50 · 명성 −3)</button>
       </div>`);
   } else if (k === 'chase'){
     openSimpleModal('⚓ 돌발 — 적선 추격', `<p>수평선에 낯선 적선 한 척이 상관의 본대를 살피고 도망친다. 추격할 수 있다.</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(12,4,0,1,'적선 추격·정찰 — 공적 +12 · 신뢰 +4 · 명성 +1');closeGenericModal();">⚓ 추격해 정찰 보고 (공적 +12 · 신뢰 +4 · 명성 +1)</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(4,2,0,0,'적선 동향만 보고 — 공적 +4 · 신뢰 +2');closeGenericModal();">🔭 동향만 보고한다 (공적 +4 · 신뢰 +2)</button>
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(${EM(12)},${ET(4)},0,1,'적선 추격·정찰 — 공적 +${EM(12)}${TR(4)} · 명성 +1');closeGenericModal();">⚓ 추격해 정찰 보고 (공적 +${EM(12)}${TR(4)} · 명성 +1)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(${EM(4)},${ET(2)},0,0,'적선 동향만 보고 — 공적 +${EM(4)}${TR(2)}');closeGenericModal();">🔭 동향만 보고한다 (공적 +${EM(4)}${TR(2)})</button>
       </div>`);
   } else if (k === 'supply'){
     openSimpleModal('📦 돌발 — 보급 창고 발견', `<p>외딴 섬의 버려진 보급 창고를 발견했다. 군량과 물이 넉넉히 남아 있다.</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(6,3,0,0,'보급 창고 나눔 — 공적 +6 · 신뢰 +3 · 군량·물 +40');state.rice=(state.rice||0)+40;state.water=(state.water||0)+40;closeGenericModal();">📦 함대에 보급을 나눈다 (공적 +6 · 신뢰 +3 · 군량·물 +40)</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(2,0,45,0,'보급 판매 — 공적 +2 · 은화 +45');closeGenericModal();">💰 팔아치운다 (공적 +2 · 은화 +45)</button>
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(${EM(6)},${ET(3)},0,0,'보급 창고 나눔 — 공적 +${EM(6)}${TR(3)} · 군량·물 +40');state.rice=(state.rice||0)+40;state.water=(state.water||0)+40;closeGenericModal();">📦 함대에 보급을 나눈다 (공적 +${EM(6)}${TR(3)} · 군량·물 +40)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(${EM(2)},0,45,0,'보급 판매 — 공적 +${EM(2)} · 은화 +45');closeGenericModal();">💰 팔아치운다 (공적 +${EM(2)} · 은화 +45)</button>
       </div>`);
   } else if (k === 'rumor'){
     const d = DISCOVERIES.find(x => !state.discovered.includes(x.id) && !(state.hints || []).some(h => h.id === x.id));
     openSimpleModal('🧭 돌발 — 역사 소문', `<p>상관의 측량사가 수평선 너머의 이상한 그림자를 가리킨다.${d ? ' “' + esc(d.name) + '… 소문으로만 듣던 곳입니다.”' : ''}</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(8,3,0,0,'역사 소문 기록 — 공적 +8 · 신뢰 +3 · 발견 단서 +1');${d ? `state.hints=state.hints||[];if(!state.hints.some(h=>h.id==='${d.id}'))state.hints.push({id:'${d.id}',x:${d.x},y:${d.y},name:'${esc(d.name)}'});` : ''}closeGenericModal();toast('🧭 발견 단서 +1',1800);">🔭 측량사와 기록한다 (공적 +8 · 신뢰 +3 · 발견 단서 +1)</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(4,1,30,2,'학회에 알림 — 공적 +4 · 은화 +30 · 명성 +2');closeGenericModal();">🏛 학회에 알린다 (공적 +4 · 은화 +30 · 명성 +2)</button>
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(${EM(8)},${ET(3)},0,0,'역사 소문 기록 — 공적 +${EM(8)}${TR(3)} · 발견 단서 +1');${d ? `state.hints=state.hints||[];if(!state.hints.some(h=>h.id==='${d.id}'))state.hints.push({id:'${d.id}',x:${d.x},y:${d.y},name:'${esc(d.name)}'});` : ''}closeGenericModal();toast('🧭 발견 단서 +1',1800);">🔭 측량사와 기록한다 (공적 +${EM(8)}${TR(3)} · 발견 단서 +1)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(${EM(4)},${ET(1)},30,2,'학회에 알림 — 공적 +${EM(4)} · 은화 +30 · 명성 +2');closeGenericModal();">🏛 학회에 알린다 (공적 +${EM(4)} · 은화 +30 · 명성 +2)</button>
       </div>`);
   } else {
     openSimpleModal('🚬 돌발 — 밀수단', `<p>작은 배 한 척이 상관 몰래 밀수품을 넘긴다. “조용히 넘겨주시면….”</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(8,4,20,0,'밀수품 압수 — 공적 +8 · 신뢰 +4 · 은화 +20');closeGenericModal();">⚖ 밀수품 압수 (공적 +8 · 신뢰 +4 · 은화 +20)</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(2,0,60,-2,'밀수 묵인 — 공적 +2 · 은화 +60 · 명성 −2');closeGenericModal();">💰 묵인한다 (공적 +2 · 은화 +60 · 명성 −2)</button>
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(${EM(8)},${ET(4)},20,0,'밀수품 압수 — 공적 +${EM(8)}${TR(4)} · 은화 +20');closeGenericModal();">⚖ 밀수품 압수 (공적 +${EM(8)}${TR(4)} · 은화 +20)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(${EM(2)},0,60,-2,'밀수 묵인 — 공적 +${EM(2)} · 은화 +60 · 명성 −2');closeGenericModal();">💰 묵인한다 (공적 +${EM(2)} · 은화 +60 · 명성 −2)</button>
       </div>`);
   }
   sfx('drum');
@@ -13057,6 +13106,8 @@ function superiorAfterLoad(){
       const cv = s.companionVoyage;
       if (cv.rewardMerit == null) cv.rewardMerit = 10 * ((cv.stops || []).length || 1);
       if (cv.bonusMerit == null) cv.bonusMerit = 0;   // v3.9.17 이하 세이브 — 완주 보너스 없음
+      if (cv.stopMerit == null) cv.stopMerit = Math.max(1, Math.round((cv.rewardMerit || 0) / Math.max(1, (cv.stops || []).length || 1)));   // v3.9.20 — 기착지 단가
+      if (cv.legFromId === undefined) cv.legFromId = (cv.stops || []).filter(x => x.visited).map(x => x.id).pop() || state.player.curPort || null;   // v3.9.20 — 이벤트 보상 배율용 구간 출발지
       if (cv.kindLabel == null) cv.kindLabel = '상관 동행';
       if (cv.dockedAt === undefined) cv.dockedAt = null;
       if (cv.evThisLeg === undefined) cv.evThisLeg = false;
@@ -17378,8 +17429,8 @@ function ev38HeroStatus(id){
   if (!ev38HeroAlive(id)) return '사망';
   return ev38HeroCaptive(id) ? '포로' : '생존';
 }
-function ev38OwnCount(fac){ return (state.ports || []).filter(p => p.owner === fac).length; }
-function ev38InvestOf(fac){ return (state.ports || []).filter(p => p.owner === fac).reduce((s, p) => s + (p.invested || 0), 0); }
+function ev38OwnCount(fac){ return (state.ports || []).filter(p => p.owner === fac && !p.virtual).length; }   // v3.9.20 — 내륙 도시(가상) 제외
+function ev38InvestOf(fac){ return (state.ports || []).filter(p => p.owner === fac && !p.virtual).reduce((s, p) => s + (p.invested || 0), 0); }
 function ev38GeoDist(lon1, lat1, lon2, lat2){
   const ph1 = lat1 * DEG2RAD, ph2 = lat2 * DEG2RAD, dl = (lon2 - lon1) * DEG2RAD;
   const a = Math.sin((ph2 - ph1) / 2) ** 2 + Math.cos(ph1) * Math.cos(ph2) * Math.sin(dl / 2) ** 2;
@@ -20000,11 +20051,11 @@ function mythCityChars(){ return MYTH_CHARS.filter(c => c.city); }
 function realPorts(){
   const list = (typeof state !== 'undefined' && state && Array.isArray(state.ports)) ? state.ports
     : ((typeof PORTS_DATA !== 'undefined') ? PORTS_DATA : []);
-  return list.filter(p => p && !p.virtual);
+  return list.filter(p => p && !p.virtual && !p.realInland);   // v3.9.20 — 실존 내륙 도시도 92항구 통계·풀에서 제외
 }
 function realPortTotal(){
   const list = (typeof PORTS_DATA !== 'undefined') ? PORTS_DATA : [];
-  return list.filter(p => p && !p.virtual).length || 92;
+  return list.filter(p => p && !p.virtual && !p.realInland).length || 92;
 }
 /* 지도(평면·지구본) 표시용 — 실존 항구 목록 + '발견된' 전설의 섬만 (미발견은 마커 자체가 없다) */
 function portsForMap(){
@@ -20018,7 +20069,7 @@ function portsForMap(){
 }
 function collabRealVisitedCountFor(st){
   st = st || (typeof state !== 'undefined' ? state : null); if (!st) return 0;
-  return (st.visitedPorts || []).filter(id => !mythIsMythId(id)).length;   // v3.8.7 — 전설의 섬 3곳은 실존 항구 방문 수에서 제외
+  return (st.visitedPorts || []).filter(id => !mythIsMythId(id) && !(typeof isInlandCityId === 'function' && isInlandCityId(id))).length;   // v3.8.7 — 전설의 섬 3곳은 실존 항구 방문 수에서 제외 · v3.9.20 내륙 도시도 제외
 }
 function collabRealVisitedCount(){ return collabRealVisitedCountFor(typeof state !== 'undefined' ? state : null); }
 function collabIsVisited(){
@@ -24638,6 +24689,545 @@ function fleetHail(f){
     </div>`;
   if (typeof openSimpleModal === 'function') openSimpleModal(title, html);
   return { kind, captain: cap, gains };
+}
+
+
+/* ============================================================================
+   part 24 (v3.9.20) — 육로 이동 NPC 부대 · 실존 내륙 도시 5곳 · 내륙 돌발 이벤트 · 내륙 발견물
+   ─────────────────────────────────────────────────────────────────────────────
+   ① 육로 NPC 부대 (state.landUnits) — 실제 도로(landRoads) 위를 왕복 이동
+      · bandit  🗡 산적단     — 붉은 깃발/검 · 약탈·선공 성향
+      · patrol  🛡 순찰대     — 소속 세력 색 방패/창 · 적대/전시/수배 시 추격·선공
+      · caravan 🐫 내륙 상단  — 낙타/짐수레 · 현장 교역 가능 (플레이어 병력 강하면 피함)
+      · 양방향 조우: 지도에서 NPC 클릭 → [⚔ 전투 개시]·[💰 현장 교역]·[🪙 통과/지나치기]
+                    육로 이동 중 적대 NPC 감지 반경 → 추격 → 먼저 교전 모달 [⚔ 육상전]·[🪙 은화 통과]·[💨 회피 시도]
+      · 전투는 기존 startLandBattle() 재사용 (4병종 상성·지형·일기토·포로)
+   ② 실존 내륙 도시 5곳 — 베이징(명) · 사마르칸트(티무르) · 파리(프랑스) · 모스크바(러시아) · 쿠스코(잉카)
+      · PORTS_DATA에 virtual:true + realInland:true 로 추가 → realPortTotal() 92 · 7해역 제패 · 엔딩 분기 불변
+      · 전설 내륙 도시(샹그릴라·파이티티, inland:true · 수륙양용선 전용) 규칙 불변 — realInland 는 일반 육로로 방문
+      · 교역소(고유 특산품)·주점·관청 이용 가능 · LAND_ROUTES 육로 도로로 인접 해안 항구와 연결
+   ③ 내륙 돌발 이벤트 6종 (inlandEventTry) · 내륙 발견물 6종 (DISCOVERIES 추가 · DISC_REGION 'inland' · 학회/도감)
+============================================================================ */
+
+/* ===== 1) 실존 내륙 도시 5곳 ===== */
+const INLAND_CITY_DEFS = [
+  { id:'beijing',   emoji:'🏯', name:'베이징',    owner:'명나라', culture:'ming', type:'내륙 수도',
+    x:2964.0, y:501.0, desc:'명나라의 수도 — 자금성과 황성, 북방 육로 교역의 중심',
+    stability:90, tax:18, specialty:'silk',  links:['tianjin'] },
+  { id:'samarkand', emoji:'🐫', name:'사마르칸트', owner:'티무르', culture:'ming', type:'실크로드 도시',
+    x:2469.6, y:503.5, desc:'동서 실크로드가 만나는 사마르칸트 — 레기스탄 광장과 대상단의 도시',
+    stability:82, tax:16, specialty:'jade',  links:['hormuz'] },
+  { id:'paris',     emoji:'🏰', name:'파리',      owner:'프랑스', culture:'ming', type:'내륙 수도',
+    x:1823.5, y:411.4, desc:'프랑스 왕국의 수도 파리 — 센강의 대성당과 상공업 도시',
+    stability:88, tax:19, specialty:'wine',  links:['bordeaux', 'marseille'] },
+  { id:'moscow',    emoji:'🏛️', name:'모스크바',  owner:'러시아', culture:'ming', type:'내륙 수도',
+    x:2176.2, y:342.5, desc:'러시아 차르국의 수도 모스크바 — 크렘린과 붉은 광장',
+    stability:84, tax:16, specialty:'fur',   links:['danzig', 'istanbul'] },
+  { id:'cusco',     emoji:'☀️', name:'쿠스코',    owner:'잉카',   culture:'ryukyu', type:'안데스 도시',
+    x:1080.3, y:1035.3, desc:'잉카의 옛 수도 쿠스코 — 안데스 산맥의 태양 신전',
+    stability:80, tax:15, specialty:'silver', links:['callao'] }
+];
+const INLAND_CITY_IDS = INLAND_CITY_DEFS.map(c => c.id);
+function isInlandCityId(id){ return INLAND_CITY_IDS.indexOf(id) >= 0; }
+function isRealInland(p){ return !!(p && p.realInland); }
+function realInlandCityDef(id){ return INLAND_CITY_DEFS.find(c => c.id === id) || null; }
+
+/* 내륙 도시 교역 성향 — 고유 특산품(SPECIALTY) + 수출·수요 */
+const INLAND_SPECIALTY = { beijing:'silk', samarkand:'jade', paris:'wine', moscow:'fur', cusco:'silver' };
+const INLAND_TRADE_OVERRIDE = {
+  beijing:   { exports:['silk','ceramic','tea','jade'],    demands:['silver','spice','glass','fur'] },
+  samarkand: { exports:['jade','silk','spice','cotton'],   demands:['silver','ceramic','tea','copper'] },
+  paris:     { exports:['wine','glass','silk','wool'],     demands:['spice','sugar','ivory','musket'] },
+  moscow:    { exports:['fur','timber','wool','iron'],     demands:['spice','silk','tea','wine'] },
+  cusco:     { exports:['silver','gold','cacao','wool'],   demands:['iron','glass','musket','wine'] }
+};
+const INLAND_ROAD_PAIRS = [];
+INLAND_CITY_DEFS.forEach(c => c.links.forEach(a => INLAND_ROAD_PAIRS.push([a, c.id])));
+const INLAND_PORT_OBJS = INLAND_CITY_DEFS.map(c => ({
+  id:c.id, name:c.name, emoji:c.emoji, x:c.x, y:c.y, dockX:c.x, dockY:c.y, dockName:'',
+  owner:c.owner, culture:c.culture, type:c.type, desc:c.desc, stability:c.stability, tax:c.tax,
+  virtual:true, realInland:true, inlandCity:true
+}));
+(function inlandInjectData(){
+  try {
+    if (typeof PORTS_DATA !== 'undefined' && Array.isArray(PORTS_DATA)){
+      INLAND_PORT_OBJS.forEach(o => { if (!PORTS_DATA.some(p => p.id === o.id)) PORTS_DATA.push(o); });
+    }
+    if (typeof SPECIALTY !== 'undefined') Object.assign(SPECIALTY, INLAND_SPECIALTY);
+    if (typeof PORT_TRADE_OVERRIDE !== 'undefined') Object.assign(PORT_TRADE_OVERRIDE, INLAND_TRADE_OVERRIDE);
+    if (typeof LAND_ROUTES !== 'undefined' && Array.isArray(LAND_ROUTES)){
+      INLAND_ROAD_PAIRS.forEach(pr => { if (!LAND_ROUTES.some(r => (r[0] === pr[0] && r[1] === pr[1]) || (r[0] === pr[1] && r[1] === pr[0]))) LAND_ROUTES.push(pr); });
+    }
+  } catch (e){ console.warn('inland inject', e); }
+})();
+/* 이미 만들어진 육로 그래프(landRoads·landAdj)에 내륙 도로만 추가 (기존 도로 불변) */
+function inlandBuildLandRoads(){
+  if (typeof landRoads === 'undefined' || typeof landAdj === 'undefined') return 0;
+  const byId = {}; PORTS_DATA.forEach(p => byId[p.id] = p);
+  let added = 0;
+  INLAND_ROAD_PAIRS.forEach(([aid, bid]) => {
+    if ((landAdj[aid] || []).some(e => e.to === bid) || (landAdj[bid] || []).some(e => e.to === aid)) return;
+    const a = byId[aid], b = byId[bid]; if (!a || !b) return;
+    let path = null;
+    for (const marg of [1.2, 0.4, 0]) { path = findLandPath(a.x, a.y, b.x, b.y, marg); if (path) break; }
+    if (path && path.length === 1) path = [{ x:a.x, y:a.y }, { x:b.x, y:b.y }];
+    if (!path || path.length < 2) return;
+    let px = 0; for (let i = 1; i < path.length; i++) px += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+    const road = { a:aid, b:bid, path, km: Math.round(px * kmPerPxAt((a.x + b.x) / 2, (a.y + b.y) / 2)) };
+    landRoads.push(road);
+    (landAdj[aid] = landAdj[aid] || []).push({ to:bid, road, rev:false });
+    (landAdj[bid] = landAdj[bid] || []).push({ to:aid, road, rev:true });
+    added++;
+  });
+  return added;
+}
+try { if (typeof landRoadsBuilt !== 'undefined' && landRoadsBuilt) inlandBuildLandRoads(); } catch (e){ console.warn('inland roads', e); }
+
+/* ===== 2) 내륙 발견물 6종 (학회 보고·도감 연동) ===== */
+const INLAND_DISCOVERIES = [
+  { id:'greatwall_pass', name:'만리장성 거용관', x:2959.5, y:496.5, bonus:'내륙 발견 — 명성·은화', desc:'베이징 북방, 만리장성이 산등성이를 타고 흐르는 관문', inland:true, silverBonus:70, repBonus:2 },
+  { id:'registan',       name:'레기스탄 광장',   x:2473.5, y:507.0, bonus:'내륙 발견 — 명성·은화', desc:'사마르칸트 심장부, 세 개의 마드라사가 마주한 광장', inland:true, silverBonus:70, repBonus:2 },
+  { id:'notredame',      name:'노트르담 대성당', x:1827.0, y:407.5, bonus:'내륙 발견 — 명성·은화', desc:'파리 센강의 섬에 선 고딕 대성당', inland:true, silverBonus:80, repBonus:2 },
+  { id:'kremlin',        name:'붉은 광장·크렘린', x:2180.5, y:339.0, bonus:'내륙 발견 — 명성·은화', desc:'모스크바 심장부, 붉은 벽돌 성채와 광장', inland:true, silverBonus:80, repBonus:2 },
+  { id:'qurikancha',     name:'쿠스코 태양의 신전', x:1084.0, y:1038.0, bonus:'내륙 발견 — 명성·은화', desc:'잉카 제국의 황금으로 덮였던 태양 신전', inland:true, silverBonus:95, repBonus:3 },
+  { id:'silk_oasis',     name:'실크로드 오아시스', x:2400.0, y:560.0, bonus:'내륙 발견 — 명성·은화', desc:'사막 한가운데 대상단이 쉬어 가던 샘터', inland:true, silverBonus:55, repBonus:1 }
+];
+const INLAND_DISC_TIERS = { greatwall_pass:3, registan:3, notredame:3, kremlin:3, qurikancha:4, silk_oasis:2 };
+(function inlandRegisterDiscoveries(){
+  try {
+    if (typeof DISCOVERIES !== 'undefined' && Array.isArray(DISCOVERIES)){
+      INLAND_DISCOVERIES.forEach(d => { if (!DISCOVERIES.some(x => x.id === d.id)) DISCOVERIES.push(d); });
+    }
+    if (typeof DISC_REGION !== 'undefined') INLAND_DISCOVERIES.forEach(d => { DISC_REGION[d.id] = 'inland'; });
+    if (typeof ACAD_DISC_TIER !== 'undefined') Object.assign(ACAD_DISC_TIER, INLAND_DISC_TIERS);
+  } catch (e){ console.warn('inland discoveries', e); }
+})();
+function inlandDiscoveryBonus(d){
+  if (!d) return '';
+  const s = d.silverBonus || 60, r = d.repBonus || 2;
+  state.silver = (state.silver || 0) + s;
+  state.reputation = (state.reputation || 0) + r;
+  state.stats = state.stats || {};
+  state.stats.inlandDiscoveries = (state.stats.inlandDiscoveries || 0) + 1;
+  return ` · 내륙 발견 보상 — 명성 +${r} · 은화 +${s}냥`;
+}
+
+/* ===== 3) 내륙 돌발 이벤트 6종 ===== */
+const INLAND_EVENTS = [
+  { id:'oasis', icon:'🏝', title:'실크로드 오아시스 발견',
+    text:'모래바람 끝에 야자수 그늘이 보인다. 대상단이 쉬어 가던 샘터다.',
+    choices:[
+      { label:'💧 샘물을 채운다 (식수 +45 · 사기 +4)', run(){ state.water = (state.water || 0) + 45; state.morale = clamp((state.morale || 80) + 4, 0, 100); return '식수 +45 · 사기 +4'; } },
+      { label:'🏺 모래 밑 유물을 살핀다 (은화 +45 · 명성 +3)', run(){ state.silver = (state.silver || 0) + 45; state.reputation = (state.reputation || 0) + 3; return '은화 +45 · 명성 +3'; } }
+    ] },
+  { id:'ruin', icon:'🏛', title:'고대 석조 유적 발견',
+    text:'이끼 낀 거대한 석주가 줄지어 선 유적이 길가에 드러났다.',
+    choices:[
+      { label:'📜 벽화를 베껴 기록한다 (명성 +4 · 은화 +30)', run(){ state.reputation = (state.reputation || 0) + 4; state.silver = (state.silver || 0) + 30; return '명성 +4 · 은화 +30'; } },
+      { label:'🪨 돌을 캐 팔아치운다 (은화 +70 · 명성 −2)', run(){ state.silver = (state.silver || 0) + 70; state.reputation = Math.max(0, (state.reputation || 0) - 2); return '은화 +70 · 명성 −2'; } }
+    ] },
+  { id:'pass', icon:'⛰', title:'험준한 산악 관문',
+    text:'산등성이를 가로막은 관문이 앞을 막는다. 수비대가 통행세를 요구한다.',
+    choices:[
+      { label:'🪙 관문 수비대에 통행세를 낸다 (은화 −30 · 사기 +3)', run(){ state.silver = Math.max(0, (state.silver || 0) - 30); state.morale = clamp((state.morale || 80) + 3, 0, 100); return '은화 −30 · 사기 +3'; } },
+      { label:'🥾 산길로 우회한다 (군량 −14 · 사기 −2)', run(){ state.rice = Math.max(0, (state.rice || 0) - 14); state.morale = clamp((state.morale || 80) - 2, 0, 100); return '군량 −14 · 사기 −2'; } }
+    ] },
+  { id:'caravan_deal', icon:'🐫', title:'대상단 특가 직거래',
+    text:'사막을 건너온 대상단이 창고에 남은 물건을 싸게 넘기겠다고 한다.',
+    choices:[
+      { label:'💰 특가 직거래로 차익을 남긴다 (은화 +45)', run(){ state.silver = (state.silver || 0) + 45; return '은화 +45'; } },
+      { label:'🗺 먼 길의 소식을 듣는다 (발견 단서 +1)', run(){ const d = inlandHearHint(); return d ? '발견 단서 — ' + d.name : '새 소문 없음'; } }
+    ] },
+  { id:'relay', icon:'📯', title:'역참 전령 소식',
+    text:'말발굽을 곤두세운 역참 전령이 마을 역참에 잠시 숨을 돌린다.',
+    choices:[
+      { label:'📯 전령을 쉬게 하고 소식을 듣는다 (발견 단서 +1 · 명성 +1)', run(){ const d = inlandHearHint(); state.reputation = (state.reputation || 0) + 1; return (d ? '발견 단서 — ' + d.name : '새 소문 없음') + ' · 명성 +1'; } },
+      { label:'🏃 급한 전령을 대신 달린다 (은화 +35 · 사기 −2)', run(){ state.silver = (state.silver || 0) + 35; state.morale = clamp((state.morale || 80) - 2, 0, 100); return '은화 +35 · 사기 −2'; } }
+    ] },
+  { id:'blizzard', icon:'🌨', title:'설원 조난',
+    text:'갑자기 몰아친 눈보라에 길이 보이지 않는다.',
+    choices:[
+      { label:'🔥 동굴에서 불을 피워 버틴다 (군량 −18 · 사기 −2)', run(){ state.rice = Math.max(0, (state.rice || 0) - 18); state.morale = clamp((state.morale || 80) - 2, 0, 100); return '군량 −18 · 사기 −2'; } },
+      { label:'🥾 무리해 전진한다 (병력 −6 · 은화 +25)', run(){ state.troops = Math.max(30, (state.troops || 0) - 6); state.silver = (state.silver || 0) + 25; return '병력 −6 · 은화 +25'; } }
+    ] }
+];
+const INLAND_EVENT_IDS = INLAND_EVENTS.map(e => e.id);
+function inlandHearHint(){
+  const pool = (typeof DISCOVERIES !== 'undefined' ? DISCOVERIES : []).filter(d => d.inland && !state.discovered.includes(d.id) && !(state.hints || []).some(h => h.id === d.id));
+  if (!pool.length) return null;
+  const d = pool[Math.floor(Math.random() * pool.length)];
+  state.hints = state.hints || [];
+  state.hints.push({ id:d.id, x:d.x, y:d.y, name:d.name });
+  return d;
+}
+function inlandEventFire(kindOverride){
+  if (!state) return null;
+  const def = INLAND_EVENTS.find(e => e.id === kindOverride) || INLAND_EVENTS[Math.floor(Math.random() * INLAND_EVENTS.length)];
+  if (!def) return null;
+  window.__inlandEvId = def.id;
+  state.lastInlandEventDay = state.dayCount || 0;
+  state.stats = state.stats || {};
+  state.stats.inlandEvents = (state.stats.inlandEvents || 0) + 1;
+  openSimpleModal('🏜 내륙 돌발 — ' + def.title,
+    `<p>${esc(def.text)}</p><div class="ev-choices" style="margin-top:8px;">` +
+    def.choices.map((c, i) => `<button class="${i === 0 ? 'primary' : 'paper-btn'}" id="inland-ev-${i === 0 ? 'a' : 'b'}" onclick="inlandEventChoose('${def.id}',${i})">${esc(c.label)}</button>`).join('') +
+    `</div>`);
+  if (typeof sfx === 'function') sfx('drum');
+  addLog('🏜 내륙 돌발 — ' + def.title);
+  return def.id;
+}
+function inlandEventChoose(id, idx){
+  const def = INLAND_EVENTS.find(e => e.id === id); if (!def) return '';
+  const c = def.choices[idx]; if (!c) return '';
+  const res = c.run ? String(c.run() || '') : '';
+  closeGenericModal(); renderHUD(); if (typeof saveGame === 'function') saveGame(true);
+  addLog('🏜 ' + def.title + ' — ' + res);
+  toast('🏜 ' + def.title + ' — ' + res, 2600);
+  return res;
+}
+function inlandEventTry(force){
+  if (!state || !state.player) return false;
+  const p = state.player;
+  const cp = getPort(p.curPort);
+  const onInland = p.routeMode === 'land' || !!(state.docked && cp && cp.realInland);
+  if (!onInland) return false;
+  if (!force){
+    if ((state.dayCount || 0) - (state.lastInlandEventDay ?? -999) < 4) return false;
+    if (Math.random() >= 0.055) return false;
+    if (document.querySelector('.modal-overlay.show')) return false;
+  }
+  return !!inlandEventFire();
+}
+
+/* ============================================================================
+   육로 이동 NPC 부대 (state.landUnits)
+============================================================================ */
+const LAND_NPC_KINDS = {
+  bandit:  { label:'산적단',   icon:'🗡', col:'#d8452f' },
+  patrol:  { label:'순찰대',   icon:'🛡', col:'#3f7fbf' },
+  caravan: { label:'내륙 상단', icon:'🐫', col:'#d9a441' }
+};
+const LAND_NPC_CARAVAN_GOODS = ['silk', 'tea', 'spice', 'jade', 'fur', 'wine', 'ceramic', 'glass'];
+const LAND_NPC_VER = 3920;
+const LAND_ROAD_GEO = {};
+function landRoadGeo(i){
+  if (LAND_ROAD_GEO[i]) return LAND_ROAD_GEO[i];
+  const rd = (typeof landRoads !== 'undefined') ? landRoads[i] : null; if (!rd) return null;
+  const cum = [0]; let total = 0;
+  for (let k = 1; k < rd.path.length; k++){ total += Math.hypot(rd.path[k].x - rd.path[k - 1].x, rd.path[k].y - rd.path[k - 1].y); cum.push(total); }
+  return (LAND_ROAD_GEO[i] = { cum, total: Math.max(0.5, total) });
+}
+function landRoadPosAt(i, dist){
+  const rd = landRoads[i], geo = landRoadGeo(i); if (!rd || !geo) return null;
+  const d = ((dist % geo.total) + geo.total) % geo.total;
+  let k = 1; while (k < geo.cum.length && geo.cum[k] < d) k++;
+  if (k >= rd.path.length) k = rd.path.length - 1;
+  const a = rd.path[k - 1], b = rd.path[k];
+  const seg = Math.max(1e-6, geo.cum[k] - geo.cum[k - 1]);
+  const t = clamp((d - geo.cum[k - 1]) / seg, 0, 1);
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+function landNpcSpawnAll(){
+  if (typeof landRoadsBuilt !== 'undefined' && !landRoadsBuilt && typeof initLandRoads === 'function') initLandRoads();
+  const roads = (typeof landRoads !== 'undefined') ? landRoads : [];
+  if (!roads.length) return [];
+  const used = new Set();
+  const pickRoadIdx = () => {
+    const idx = []; roads.forEach((rd, i) => { if (!used.has(i)) idx.push(i); });
+    if (!idx.length) idx.push(0);
+    const i = idx[Math.floor(Math.random() * idx.length)]; used.add(i); return i;
+  };
+  const buses = (state && state.ports) ? state.ports : ((typeof PORTS_DATA !== 'undefined') ? PORTS_DATA : []);
+  const portOf = id => buses.find(p => p.id === id) || (typeof PORTS_DATA !== 'undefined' ? PORTS_DATA.find(p => p.id === id) : null) || null;
+  const out = []; let seq = 0;
+  const addUnit = (kind) => {
+    const roadIdx = pickRoadIdx(); const geo = landRoadGeo(roadIdx); if (!geo) return;
+    const rd = roads[roadIdx];
+    const aPort = portOf(rd.a), bPort = portOf(rd.b);
+    const base = { id:'lu' + (++seq), kind, roadIdx, dir: Math.random() < 0.5 ? 1 : -1,
+      dist: Math.random() * geo.total, speed: 2.2 + Math.random() * 1.2,
+      x:0, y:0, chase:0, lastAmbushDay:-99, lastPassDay:-99, coolUntil:-1 };
+    if (kind === 'bandit'){
+      Object.assign(base, { name:'산적단', faction:'무소속', icon:LAND_NPC_KINDS.bandit.icon, col:LAND_NPC_KINDS.bandit.col });
+    } else if (kind === 'patrol'){
+      let f = (aPort && aPort.owner) || (bPort && bPort.owner) || '조선';
+      if (f === '무소속' || f === '전설' || !f) f = (bPort && bPort.owner && bPort.owner !== '무소속') ? bPort.owner : '조선';
+      const _c = (typeof ownerColor === 'function') ? ownerColor(f) : '#3f7fbf';
+      Object.assign(base, { name:f + ' 순찰대', faction:f, icon:LAND_NPC_KINDS.patrol.icon, col:_c });
+    } else {
+      Object.assign(base, { name:'내륙 상단', faction:'무소속', icon:LAND_NPC_KINDS.caravan.icon, col:LAND_NPC_KINDS.caravan.col,
+        goodId: LAND_NPC_CARAVAN_GOODS[Math.floor(Math.random() * LAND_NPC_CARAVAN_GOODS.length)], priceFactor: 0.62 + Math.random() * 0.08 });
+    }
+    const pos = landRoadPosAt(roadIdx, base.dist); if (pos){ base.x = pos.x; base.y = pos.y; }
+    out.push(base);
+  };
+  ['bandit','bandit','bandit','bandit','bandit','bandit'].forEach(k => addUnit(k));
+  ['patrol','patrol','patrol','patrol','patrol'].forEach(k => addUnit(k));
+  ['caravan','caravan','caravan','caravan'].forEach(k => addUnit(k));
+  return out;
+}
+function landNpcEnsure(){
+  if (!state) return [];
+  if (!Array.isArray(state.landUnits) || state.landUnitsVer !== LAND_NPC_VER || !state.landUnits.length){
+    state.landUnits = landNpcSpawnAll();
+    state.landUnitsVer = LAND_NPC_VER;
+  }
+  const roads = (typeof landRoads !== 'undefined') ? landRoads : [];
+  if (roads.length){
+    state.landUnits.forEach(u => {
+      if (u.roadIdx == null || !roads[u.roadIdx]){ u.roadIdx = Math.floor(Math.random() * roads.length); u.dist = 0; }
+      if (u.dist == null) u.dist = 0;
+      if (u.dir !== 1 && u.dir !== -1) u.dir = 1;
+      if (u.speed == null) u.speed = 2.6;
+    });
+  }
+  return state.landUnits;
+}
+function landNpcById(id){ return ((state && state.landUnits) || []).find(u => u.id === id) || null; }
+function landNpcIsHostile(u){
+  if (!u) return false;
+  if (u.kind === 'bandit') return true;
+  if (u.kind !== 'patrol') return false;
+  const f = u.faction; if (!f || f === '무소속') return false;
+  if (state.player && f === state.player.faction) return false;
+  try {
+    if (typeof diploRel === 'function' && diploRel(f) <= -20) return true;
+    if (typeof diploGetWanted === 'function'){ const w = diploGetWanted(f); if (w && (w.level || 0) > 0) return true; }
+  } catch (e){}
+  return false;
+}
+function landNpcSnapRoad(u){
+  const rd = landRoads[u.roadIdx], geo = landRoadGeo(u.roadIdx); if (!rd || !geo) return;
+  let best = 0, bd = 1e18;
+  for (let k = 1; k < rd.path.length; k++){
+    const a = rd.path[k - 1], b = rd.path[k];
+    const vx = b.x - a.x, vy = b.y - a.y, L2 = vx * vx + vy * vy || 1;
+    const t = clamp(((u.x - a.x) * vx + (u.y - a.y) * vy) / L2, 0, 1);
+    const qx = a.x + vx * t, qy = a.y + vy * t;
+    const d = wDist(qx, qy, u.x, u.y);
+    if (d < bd){ bd = d; best = geo.cum[k - 1] + Math.sqrt(L2) * t; }
+  }
+  u.dist = best;
+  const pos = landRoadPosAt(u.roadIdx, u.dist); if (pos){ u.x = pos.x; u.y = pos.y; }
+}
+function landNpcStep(dt){
+  if (!state || !state.player) return;
+  if (state.captivity) return;
+  if (typeof landBattle !== 'undefined' && landBattle) return;
+  if (typeof landRoadsBuilt !== 'undefined' && !landRoadsBuilt && typeof initLandRoads === 'function') initLandRoads();
+  const units = landNpcEnsure(); if (!units.length) return;
+  const p = state.player;
+  const onLand = p.routeMode === 'land';
+  const day = state.dayCount || 0;
+  const modalOpen = (typeof document !== 'undefined') && !!document.querySelector('.modal-overlay.show');
+  for (let i = 0; i < units.length; i++){
+    const u = units[i];
+    const geo = landRoadGeo(u.roadIdx); if (!geo) continue;
+    if (u.coolUntil != null && day < u.coolUntil){ if (u.chase){ u.chase = 0; landNpcSnapRoad(u); } continue; }
+    let chasing = false;
+    if (onLand && u.kind !== 'caravan' && landNpcIsHostile(u) && (day - (u.lastAmbushDay ?? -99) >= 1) && (day - (u.lastPassDay ?? -99) >= 1)){
+      const d = wDist(u.x, u.y, p.x, p.y);
+      if (d < (u.kind === 'bandit' ? 48 : 42)) chasing = true;
+    }
+    if (chasing){
+      u.chase = (u.chase || 0) + 1;
+      const dx = wrapDX(p.x - u.x), dy = p.y - u.y; const d = Math.hypot(dx, dy) || 1;
+      if (d < 8.5){ if (!modalOpen){ landNpcAmbushOpen(u); return; } continue; }
+      const cs = 12 * dt;
+      if (cs < d){ const nx = wrapX(u.x + dx / d * cs), ny = u.y + dy / d * cs; if (isLand(nx, ny)){ u.x = nx; u.y = ny; } }
+      continue;
+    }
+    if (u.chase){ u.chase = 0; landNpcSnapRoad(u); }
+    let sp = u.speed;
+    if (u.kind === 'caravan' && onLand){
+      const d = wDist(u.x, u.y, p.x, p.y);
+      if (d < 38 && (state.troops || 0) >= 60) sp *= 2.1;   // 플레이어가 강하면 피한다
+    }
+    u.dist += sp * dt * (u.dir || 1);
+    if (u.dist < 0){ u.dist = -u.dist; u.dir = 1; }
+    else if (u.dist > geo.total){ u.dist = geo.total - (u.dist - geo.total); u.dir = -1; }
+    const pos = landRoadPosAt(u.roadIdx, u.dist);
+    if (pos){ u.x = pos.x; u.y = pos.y; }
+  }
+}
+
+/* ---------- 양방향 조우: 플레이어 선공 (지도 클릭) ---------- */
+let __lnpcPending = null;
+function landNpcToll(u){ return clamp(25 + Math.round((state.troops || 0) * 0.04), 25, 70); }
+function landNpcKindTitle(u){
+  if (u.kind === 'bandit') return '🗡 산적단';
+  if (u.kind === 'patrol') return '🛡 ' + u.faction + ' 순찰대';
+  return '🐫 내륙 상단';
+}
+function landNpcOpenModal(id){
+  const u = landNpcById(id); if (!u) return;
+  __lnpcPending = id; window.__lnpcPending = id;
+  const hostile = landNpcIsHostile(u);
+  const tradeable = u.kind === 'caravan' || (u.kind === 'patrol' && !hostile);
+  const desc = u.kind === 'bandit' ? '길을 노리는 산적 무리다. 먼저 덤비거나, 통행세를 내고 지나칠 수 있다.'
+    : u.kind === 'patrol' ? (hostile ? '적대 세력의 순찰대다. 길을 막고 창을 겨눈다.' : '우호 세력의 순찰대다. 교역과 통행이 가능하다.')
+    : '특산품을 실은 내륙 상단이다. 현장에서 싸게 거래할 수 있다.';
+  openSimpleModal('🗺 육로 조우 — ' + landNpcKindTitle(u),
+    `<p>${esc(desc)}</p>
+     <div class="ev-choices" style="margin-top:8px;">
+       <button class="primary" id="lnpc-fight" onclick="landNpcChoose('fight')">⚔ 전투 개시</button>
+       ${tradeable ? `<button class="paper-btn" id="lnpc-trade" onclick="landNpcChoose('trade')">💰 현장 교역</button>` : ''}
+       <button class="paper-btn" id="lnpc-pass" onclick="landNpcChoose('pass')">🪙 통과/지나치기</button>
+     </div>`);
+  if (typeof sfx === 'function') sfx('click');
+}
+function landNpcChoose(act){
+  const u = landNpcById(__lnpcPending || window.__lnpcPending); if (!u){ closeGenericModal(); return; }
+  if (act === 'fight'){ closeGenericModal(); landNpcStartBattle(u); return; }
+  if (act === 'trade'){
+    if (!(u.kind === 'caravan' || (u.kind === 'patrol' && !landNpcIsHostile(u)))) return;
+    landNpcTradeModal(u.id); return;
+  }
+  u.lastPassDay = state.dayCount || 0;
+  closeGenericModal(); toast('🪙 지나쳤다 — ' + landNpcKindTitle(u), 1600); renderHUD();
+  __lnpcPending = null; window.__lnpcPending = null;
+}
+function landNpcStartBattle(u){
+  if (!u) return null;
+  u.lastAmbushDay = state.dayCount || 0;
+  u.coolUntil = (state.dayCount || 0) + 1;
+  u.chase = 0;
+  const kind = u.kind === 'bandit' ? 'bandit'
+    : (u.faction === '일본' ? 'japan' : u.faction === '명나라' ? 'ming' : 'pirate');
+  const b = startLandBattle(u.name, { kind, faction: u.faction, boss:false, source:'landnpc',
+    terrain: u.kind === 'bandit' ? 'forest' : 'plain' });
+  addLog('⚔ 육로 조우 — ' + landNpcKindTitle(u) + ' 육상전');
+  return b;
+}
+function landNpcTradePrice(u){ const g = GOODS.find(x => x.id === u.goodId) || GOODS[0]; return Math.max(2, Math.round(g.base * (u.priceFactor || 0.68))); }
+function landNpcTradeModal(id){
+  const u = landNpcById(id); if (!u) return;
+  __lnpcPending = id; window.__lnpcPending = id;
+  const gid = u.goodId || 'silk';
+  const g = GOODS.find(x => x.id === gid) || GOODS[0];
+  const price = landNpcTradePrice(u);
+  openSimpleModal('💰 현장 교역 — 내륙 상단',
+    `<p>낙타에 실린 <b>${esc(g.name)}</b>${josaPart(g.name, '을/를')} 시세보다 싸게 넘긴다. <b>${price}냥</b>.</p>
+     <div class="ev-choices" style="margin-top:8px;">
+       <button class="primary" id="lnpc-trade-buy" onclick="landNpcTradeBuy()">💰 ${esc(g.name)} 1개 매입 (${price}냥)</button>
+       <button class="paper-btn" id="lnpc-trade-back" onclick="landNpcOpenModal('${u.id}')">← 돌아가기</button>
+     </div>`);
+}
+function landNpcTradeBuy(){
+  const u = landNpcById(__lnpcPending || window.__lnpcPending); if (!u) return;
+  const gid = u.goodId || 'silk'; const price = landNpcTradePrice(u);
+  if ((state.silver || 0) < price){ toast('은화 부족 (' + price + '냥)', 1600); return; }
+  state.silver -= price;
+  state.cargo = state.cargo || {}; state.cargoCost = state.cargoCost || {};
+  const own = state.cargo[gid] || 0;
+  const oldAvg = state.cargoCost[gid] != null ? state.cargoCost[gid] : price;
+  state.cargoCost[gid] = (oldAvg * own + price) / (own + 1);
+  state.cargo[gid] = own + 1;
+  u.lastPassDay = state.dayCount || 0;
+  addLog('💰 현장 교역 — ' + goodName(gid) + ' 1개 매입 (' + price + '냥)');
+  closeGenericModal(); toast('💰 ' + goodName(gid) + ' 1개 매입 — ' + price + '냥', 1800); renderHUD();
+  if (typeof autoSave === 'function') autoSave();
+  __lnpcPending = null; window.__lnpcPending = null;
+}
+
+/* ---------- NPC 선공 (육로 이동 중 감지 → 추격 → 교전 모달) ---------- */
+function landNpcAmbushOpen(u){
+  if (!state || !u) return;
+  if ((typeof landBattle !== 'undefined' && landBattle)) return;
+  const day = state.dayCount || 0;
+  u.lastAmbushDay = day;
+  __lnpcPending = u.id; window.__lnpcPending = u.id;
+  const isBandit = u.kind === 'bandit';
+  const toll = landNpcToll(u);
+  openSimpleModal((isBandit ? '🗡 산적 습격 — ' : '🛡 적대 순찰대 습격 — ') + (isBandit ? '산적단' : u.name),
+    `<p>${isBandit ? '산적단이 길을 막고 먼저 달려든다.' : esc(u.name) + josaPart(u.name, '이/가') + ' 길을 막고 창을 겨눈다.'} 통과할 것인가?</p>
+     <div class="ev-choices" style="margin-top:8px;">
+       <button class="primary" id="lnpc-amb-fight" onclick="landNpcAmbushChoose('fight')">⚔ 육상전</button>
+       <button class="paper-btn" id="lnpc-amb-pay" onclick="landNpcAmbushChoose('pay')">🪙 은화 ${toll}냥 (통과)</button>
+       <button class="paper-btn" id="lnpc-amb-evade" onclick="landNpcAmbushChoose('evade')">💨 회피 시도</button>
+     </div>`);
+  if (typeof sfx === 'function') sfx('drum');
+  addLog('🗡 육로 습격 — ' + landNpcKindTitle(u) + '이(가) 먼저 교전을 걸었다');
+}
+function landNpcAmbushChoose(act){
+  const u = landNpcById(__lnpcPending || window.__lnpcPending); if (!u){ closeGenericModal(); return; }
+  if (act === 'fight'){ closeGenericModal(); landNpcStartBattle(u); return; }
+  if (act === 'pay'){
+    const toll = landNpcToll(u);
+    if ((state.silver || 0) < toll){ toast('은화가 부족하다 — ' + toll + '냥 필요', 1800); return; }
+    state.silver -= toll; u.lastPassDay = state.dayCount || 0;
+    closeGenericModal(); addLog('🪙 ' + landNpcKindTitle(u) + ' 통행세 ' + toll + '냥');
+    toast('🪙 통행세 ' + toll + '냥을 건넸다', 1800); renderHUD();
+    __lnpcPending = null; window.__lnpcPending = null; return;
+  }
+  const chance = clamp(0.35 + ((state.player.naval || 50) + (state.player.wit || 50)) / 300, 0.30, 0.85);
+  if (Math.random() < chance){
+    u.lastPassDay = state.dayCount || 0;
+    closeGenericModal(); toast('💨 회피 성공 — 길을 벗어났다', 1800);
+    state.morale = clamp((state.morale || 80) - 1, 0, 100); renderHUD();
+    __lnpcPending = null; window.__lnpcPending = null;
+  } else {
+    closeGenericModal(); toast('💨 회피 실패 — 교전!', 1800);
+    landNpcStartBattle(u);
+  }
+}
+
+/* ---------- 일일 유지 (세이브 호환·이탈 복귀) ---------- */
+function landNpcDayTick(){
+  if (!state) return;
+  if (!Array.isArray(state.landUnits) || state.landUnitsVer !== LAND_NPC_VER) landNpcEnsure();
+}
+function landNpcNearPlayer(maxD){
+  if (!state) return null; const p = state.player; let best = null, bd = maxD || 1e9;
+  (state.landUnits || []).forEach(u => { const d = wDist(u.x, u.y, p.x, p.y); if (d < bd){ bd = d; best = u; } });
+  return best;
+}
+
+/* ---------- 렌더링 (평면 지도 · 3D 지구본) ---------- */
+function landNpcDrawIcon(c, sx, sy, r, u){
+  c.beginPath(); c.arc(sx, sy, r, 0, Math.PI * 2);
+  c.fillStyle = 'rgba(18,12,8,0.84)'; c.fill();
+  c.lineWidth = 2; c.strokeStyle = u.col || '#d9a441'; c.stroke();
+  if (u.chase){ c.beginPath(); c.arc(sx, sy, r + 3.5, 0, Math.PI * 2); c.strokeStyle = 'rgba(255,80,60,0.85)'; c.lineWidth = 1.6; c.stroke(); }
+  c.font = Math.round(r * 1.22) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#fff'; c.fillText(u.icon || '•', sx, sy + 0.5);
+}
+function landNpcDrawLabel(c, sx, sy, r, u, placed){
+  const label = u.kind === 'bandit' ? '산적단' : u.kind === 'patrol' ? (u.faction + ' 순찰대') : '내륙 상단';
+  c.font = 'bold 10.5px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  const tw = c.measureText(label).width + 8, bx = sx - tw / 2, by = sy + r + 4;
+  if (placed.some(q => !(bx + tw < q[0] || bx > q[0] + q[2] || by + 14 < q[1] || by > q[1] + q[3]))) return;
+  placed.push([bx, by, tw, 14]);
+  c.fillStyle = 'rgba(14,12,10,0.78)'; c.fillText(label, sx + 1, by + 11);
+  c.fillStyle = u.kind === 'bandit' ? '#ffb3a8' : u.kind === 'patrol' ? '#bfe0ff' : '#ffe2a6'; c.fillText(label, sx, by + 10);
+}
+function landNpcDrawFlat(c, w, h){
+  if (!state || !Array.isArray(state.landUnits) || !state.landUnits.length) return;
+  const ppd = screenPpd();
+  const placed = [];
+  state.landUnits.forEach(u => {
+    if (!isRevealed(u.x, u.y)) return;
+    const s = worldToScreen(u.x, u.y);
+    if (s.vis === false || s.x < -20 || s.x > w + 20 || s.y < -10 || s.y > h + 20) return;
+    const r = clamp(8.5 + ppd * 0.10, 8.5, 12.5);
+    landNpcDrawIcon(c, s.x, s.y, r, u);
+    if (ppd >= 7.5) landNpcDrawLabel(c, s.x, s.y, r, u, placed);
+  });
+}
+function landNpcDrawGlobe(c, w, h){
+  if (!state || !Array.isArray(state.landUnits) || !state.landUnits.length) return;
+  if (typeof globeGeom !== 'function' || typeof globeProjectRaw !== 'function') return;
+  const g = globeGeom(w, h);
+  const ppd = g.R * ANG_UNIT * PX_PER_DEG;
+  const placed = [];
+  state.landUnits.forEach(u => {
+    if (!isRevealed(u.x, u.y)) return;
+    const q = globeProjectRaw(u.x / PX_PER_DEG - 180, 90 - u.y / PX_PER_DEG, g);
+    if (q[2] < 0.03) return;
+    const r = clamp(7 + ppd * 0.08, 7.5, 11.5);
+    landNpcDrawIcon(c, q[0], q[1], r, u);
+    if (ppd >= 12) landNpcDrawLabel(c, q[0], q[1], r, u, placed);
+  });
 }
 
 </script>
