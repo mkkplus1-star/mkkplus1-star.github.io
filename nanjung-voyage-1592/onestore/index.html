@@ -21665,7 +21665,15 @@ function sqClaim(id){
   const _rp = sqReportPortId(q);
   if (!sqCanClaimHere(q)){
     const rpName = sqPortName(_rp);
-    toast(rpName + '에 입항·정박해야 완료 보고할 수 있습니다', 2800);
+    // 화물형 의뢰(조달·급행·구호)는 소량 행낭 규칙 안내 — 함대를 둔 항구가 따로 있으면 함께 알린다
+    let _extra = '';
+    try {
+      if ((q.type === 'procure' || q.type === 'deliver' || q.type === 'relief') && typeof isFleetSeparated === 'function' && isFleetSeparated()){
+        const _fp = getPort(fleetPortIdNow());
+        if (_fp) _extra = ` (함대는 ${_fp.name} 정박 · 소량 화물은 행낭으로 운반)`;
+      }
+    } catch (e){}
+    toast(rpName + '에 입항·정박해야 완료 보고할 수 있습니다' + _extra, 3000);
     sqRefreshAllUi();
     if (typeof document !== 'undefined' && document.getElementById('modal-generic').classList.contains('show')) sqOpenModal();
     return null;
