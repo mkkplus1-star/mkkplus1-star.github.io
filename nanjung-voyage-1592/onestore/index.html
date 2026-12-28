@@ -1198,7 +1198,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <div style="display:flex;gap:5px;align-items:center;">
         <span class="badge b-조선" id="bt-weather">맑음</span>
         <button class="small" id="bt-speed" onclick="toggleBattleSpeed()" title="배속 전환">1×</button>
-        <button class="small" onclick="fleeBattle()">도망</button>
+        <button class="small" id="bt-flee-btn" onclick="fleeBattle()">도망</button>
       </div>
     </div>
     <canvas id="battle-canvas" width="720" height="450"></canvas>
@@ -1269,6 +1269,11 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <span class="dl-gauge-lbl">⚡ 필살 게이지</span>
       <div class="bar-wrap dl-gauge-wrap"><div class="bar-fill gold" id="dl-gauge-bar" style="width:0%"></div></div>
       <span class="dl-gauge-txt" id="dl-gauge-txt">0%</span>
+    </div>
+    <div class="duel-gauge-row" id="dl-engauge" style="opacity:0.92;">
+      <span class="dl-gauge-lbl">💥 적 반격 게이지</span>
+      <div class="bar-wrap dl-gauge-wrap"><div class="bar-fill red" id="dl-en-gauge-bar" style="width:0%"></div></div>
+      <span class="dl-gauge-txt" id="dl-en-gauge-txt">0%</span>
     </div>
     <div id="dl-tell" style="text-align:center;font-weight:700;color:#8a5a12;min-height:20px;font-size:12.5px;"></div>
     <div class="stat-line" id="dl-stat-line"></div>
@@ -1436,7 +1441,7 @@ const SHIPS_MASTER = [
   { name: '플루이트', cost: 260, hp: 105, atk: 15, spd: 1.12, range: 155, knots: 6.0, cargo: 96, windward: 1.0, ocean: 1.08, region: '네덜란드', owners: ['네덜란드','한자','덴마크'], desc: '네덜란드 화물선 · 대량 수송' },
   { name: '코그선', cost: 170, hp: 100, atk: 16, spd: 0.98, range: 140, knots: 5.2, cargo: 62, windward: 0.92, ocean: 0.92, region: '북유럽', owners: ['한자','덴마크','스웨덴','네덜란드'], desc: '한자 동맹 북해 화물선' },
   { name: '홀크선', cost: 240, hp: 122, atk: 21, spd: 1.06, range: 175, knots: 5.8, cargo: 68, windward: 0.98, ocean: 1.02, region: '북유럽', owners: ['한자','네덜란드','잉글랜드','덴마크','스웨덴'], desc: '북유럽 무장 상선' },
-  { name: '수륙양용선', cost: 30000, hp: 200, atk: 34, spd: 1.15, range: 235, knots: 6.9, cargo: 80, windward: 1.05, ocean: 1.05, region: '전설', owners: ['전설'], amphibious: true, desc: '아틀란티스·레무리아 합작선 — 땅과 바다를 가른다' }
+  { name: '수륙양용선', cost: 12000, hp: 200, atk: 34, spd: 1.15, range: 235, knots: 6.9, cargo: 80, windward: 1.05, ocean: 1.05, region: '전설', owners: ['전설'], amphibious: true, desc: '아틀란티스·레무리아 합작선 — 땅과 바다를 가른다' }
 ];
 const HEROES_MASTER = [
   { id: 'yisunsin', name: '이순신', faction: '조선', startPort: 'yeosu', lead: 98, naval: 100, land: 80, wit: 95, diplo: 78, skill: '학익진 일제포격', playable: true },
@@ -2101,13 +2106,13 @@ const REGION_OTHER_TOTAL = { ea: 18, sea: 11, in: 6, mea: 15, eu: 16, am: 20, oc
 // v3.8 — 1:1 등장방형 좌표(1°=10px) 기준 해역 중심·배율: cx=(lon+180)*10, cy=(90-lat)*10
 const REGIONS = [
   // v3.9.8 — 경쟁 투자액(rivals) 5배·점유율 혜택에 맞춰 해역 투자 목표 10배 상향(합계 13,500냥, 보상은 그대로)
-  { id:'ea',  name:'동아시아',        cx:3085, cy:555,  zoom:7.2,  need:{visit:10, disc:5, invest:3000}, reward:320, ports:[] },
-  { id:'sea', name:'동남아시아',      cx:2920, cy:820,  zoom:4.6,  need:{visit:4,  disc:3, invest:1500}, reward:260, ports:REGION_OTHER.sea },
-  { id:'in',  name:'인도양',          cx:2580, cy:770,  zoom:4.2,  need:{visit:3,  disc:3, invest:1500}, reward:260, ports:REGION_OTHER.in },
-  { id:'mea', name:'중동·아프리카',   cx:2220, cy:850,  zoom:3.4,  need:{visit:4,  disc:3, invest:1500}, reward:260, ports:REGION_OTHER.mea },
-  { id:'eu',  name:'지중해·유럽',     cx:1890, cy:490,  zoom:4.6,  need:{visit:6,  disc:3, invest:3000}, reward:320, ports:REGION_OTHER.eu },
-  { id:'am',  name:'대서양·아메리카', cx:1140, cy:760,  zoom:2.5,  need:{visit:5,  disc:3, invest:2000}, reward:280, ports:REGION_OTHER.am },
-  { id:'oc',  name:'오세아니아',      cx:3400, cy:1150, zoom:3.4,  need:{visit:2,  disc:2, invest:1000}, reward:220, ports:REGION_OTHER.oc }
+  { id:'ea',  name:'동아시아',        cx:3085, cy:555,  zoom:7.2,  need:{visit:10, disc:5, invest:3000}, reward:1000, ports:[] },
+  { id:'sea', name:'동남아시아',      cx:2920, cy:820,  zoom:4.6,  need:{visit:4,  disc:3, invest:1500}, reward:750, ports:REGION_OTHER.sea },
+  { id:'in',  name:'인도양',          cx:2580, cy:770,  zoom:4.2,  need:{visit:3,  disc:3, invest:1500}, reward:750, ports:REGION_OTHER.in },
+  { id:'mea', name:'중동·아프리카',   cx:2220, cy:850,  zoom:3.4,  need:{visit:4,  disc:3, invest:1500}, reward:750, ports:REGION_OTHER.mea },
+  { id:'eu',  name:'지중해·유럽',     cx:1890, cy:490,  zoom:4.6,  need:{visit:6,  disc:3, invest:3000}, reward:1000, ports:REGION_OTHER.eu },
+  { id:'am',  name:'대서양·아메리카', cx:1140, cy:760,  zoom:2.5,  need:{visit:5,  disc:3, invest:2000}, reward:850, ports:REGION_OTHER.am },
+  { id:'oc',  name:'오세아니아',      cx:3400, cy:1150, zoom:3.4,  need:{visit:2,  disc:2, invest:1000}, reward:700, ports:REGION_OTHER.oc }
 ];
 const DISC_REGION = {
   // 동아시아 9
@@ -4746,7 +4751,7 @@ function advanceDay(){
         const arr = (p.hist && p.hist[g.id]) || []; arr.push(Math.round(next[g.id])); if (arr.length > 7) arr.shift(); p.hist = p.hist || {}; p.hist[g.id] = arr;
       });
       p.market = next;
-      p.rivals = Math.round((p.rivals || 1600) * (1.01 + Math.random() * 0.018));   // v3.9.8 — 경쟁 투자액 기본값 5배(1,600)
+      p.rivals = Math.round((p.rivals || 1600) * (1.005 + Math.random() * 0.007));   // v3.9.8 — 경쟁 투자액 기본값 5배(1,600)
     });
     rollBooms();
     addLog('📅 ' + state.year + '년 ' + state.month + '월 — 새 시세가 열렸습니다');
@@ -4936,11 +4941,12 @@ function checkDiscoveries(){
 function discoverOne(d){
   if (state.discovered.includes(d.id)) return;
   state.discovered.push(d.id);
+  state.reputation = (state.reputation || 0) + 1;   // v3.9.13 — 최초 발견 즉시 명성 +1 (중복 발견은 위 early return 으로 차단)
   state.hints = (state.hints || []).filter(h => h.id !== d.id);
   state.trail = state.trail || [];
-  addLog('🧭 발견: ' + d.name + (d.desc ? ' — ' + d.desc : ''));
+  addLog('🧭 발견: ' + d.name + (d.desc ? ' — ' + d.desc : '') + ' · 명성 +1');
   sfx('discover');
-  toast('🧭 발견: ' + d.name + (d.desc ? ' — ' + d.desc : ''), 3000);
+  toast('🧭 발견: ' + d.name + (d.desc ? ' — ' + d.desc : '') + ' · 명성 +1', 3000);
   renderHUD(); drawMap();
   if (typeof sqOnDiscover === 'function') sqOnDiscover();   // v3.9.3 — 의뢰(발견물 탐사) 진행 동기화
 }
@@ -5277,12 +5283,12 @@ function portMarketDepth(p){          // 항구 시장 깊이 — 거대항·상
 }
 /* v3.9.8 — 항구 점유율(influencePct) 구간별 혜택: 관세 할인(%p) + 월간 상단 배당 */
 const SHARE_TIERS = [
-  { pct:75, cut:3, rate:0.008, label:'독점 상권' },
-  { pct:50, cut:2, rate:0.006, label:'과반 상권' },
-  { pct:30, cut:1, rate:0.004, label:'유력 상단' }
+  { pct:75, cut:3, rate:0.020, label:'독점 상권' },
+  { pct:50, cut:2, rate:0.012, label:'과반 상권' },
+  { pct:30, cut:1, rate:0.006, label:'유력 상단' }
 ];
-const SHARE_DIV_PER_PORT_CAP = 100;   // 항구당 월 배당 상한(냥)
-const SHARE_DIV_TOTAL_CAP = 500;      // 전체 월 배당 합계 상한(냥)
+const SHARE_DIV_PER_PORT_CAP = 200;   // v3.9.13 — 항구당 월 배당 상한(냥) 100 → 200
+const SHARE_DIV_TOTAL_CAP = 1000;     // v3.9.13 — 전체 월 배당 합계 상한(냥) 500 → 1,000
 function shareTierForPct(pct){
   pct = Math.max(0, Math.round(pct || 0));
   for (const t of SHARE_TIERS) if (pct >= t.pct) return t;
@@ -5334,7 +5340,7 @@ function dailyUpkeepSilver(){          // 선단·선원 유지비(하루) — �
   return Math.round(0.4 + ships * 0.8 + (state.troops || 0) * 0.012);
 }
 function tradePrice(port, goodId, dir){
-  const devBonus = clamp(((port.dev || 50) - 50) / 400, -0.05, 0.08);
+  const devBonus = clamp(((port.dev || 50) - 50) / 400, -0.05, 0.05);
   const merch = 0.03 * cabinPower('merchant');
   const tariff = portTariffRate(port);
   const f = dir > 0 ? (1 + TRADE.buySpread + tariff - devBonus - merch) : (1 - TRADE.sellSpread - tariff + devBonus + merch);
@@ -5777,7 +5783,7 @@ function renderOffice(el, p){
       <button class="primary small" onclick="investPort(100)">100냥 투자</button>
       <button class="small" onclick="investPort(300)">300냥</button>
       <button class="small" onclick="investPort(1000)">1000냥</button>
-      <span class="tiny">100냥 → 발전 +3 · 치안 +2 · 명성 +1</span>
+      <span class="tiny">100냥 → 발전 +1.5 · 치안 +2 · 명성 +1</span>
     </div>
     <p class="muted">발전도↑ 매입가↓ · 점유율 30%↑ 관세 할인·매달 상단 배당</p>
     ${(typeof acadOfficeHtml === 'function') ? acadOfficeHtml(p) : ((unreported.length ? `<div class="sect-t">🏛 학회 보고 — 미보고 발견물 ${unreported.length}건</div><button class="primary small" onclick="reportDiscoveries()">학회 보고</button>` : '<div class="sect-t">🏛 학회 보고</div><div class="muted">보고할 발견물 없음</div>'))}
@@ -5792,7 +5798,7 @@ function investPort(amount){
   const p = getPort(state.player.curPort); if (!p) return;
   if (state.silver < amount) { toast('은화 부족'); return; }
   state.silver -= amount; p.invested = (p.invested || 0) + amount;
-  p.dev = clamp((p.dev || 50) + amount / 100 * 3, 0, 100);
+  p.dev = clamp((p.dev || 50) + amount / 100 * 1.5, 0, 100);
   p.stability = clamp(p.stability + amount / 100 * 2, 0, 100);
   state.reputation += Math.round(amount / 100);
   state.stats.investTotal = (state.stats.investTotal || 0) + amount;
@@ -6683,9 +6689,9 @@ function beginPrologue(){
   const sh = SHIPS_MASTER.find(x => x.name === player.ship) || { hp: 120 };
   const _sy = (typeof startYear !== 'undefined') ? startYear : 1589;
   state = {
-    year:_sy, month:1, day:1, dayProgress:0, phase:(_sy >= 1592 ? 'war' : 'peace'), dayCount:0, started:true, imjinWar:(_sy >= 1592), suppressedEvents:{}, eventTiming:{},
+    year:_sy, month:1, day:1, dayProgress:0, phase:(_sy >= 1592 && _sy < 1600 ? 'war' : 'peace'), dayCount:0, started:true, imjinWar:(_sy >= 1592 && _sy < 1600), suppressedEvents:{}, eventTiming:{},
     player, ports,
-    silver: player.job === '해상상인' ? 980 : 520, rice:360, water:360, powder:150,
+    silver: player.job === '해상상인' ? 1200 : 800, rice:360, water:360, powder:150,
     shipHp:sh.hp, shipMaxHp:sh.hp, troops:180, morale:88, fatigue:10,
     reputation:45, warScore:50,
     cargo:{}, cargoCost:{}, ships:[player.ship], fleetPortId: player.curPort,
@@ -6697,7 +6703,7 @@ function beginPrologue(){
     mission:{ stage:'m1', accepted:false, mentor: mentorFor(player) },
     endingShown:false, worldVer:5, portsVer:92, captivity:null, superior:null, history:[], safePorts:[],
     captives:[], deadHeroes:[], pendingCapture:null, pendingDeath:null, recruits:{}, conqueredPorts:[], beginYear:_sy,
-    midEndingShown:false, finalEndingShown:false, endingsUnlocked:[], ancestors:[], gen:1, midEnding:null, finalEnding:null, noryangResolved:false, deathHeirPick:0
+    midEndingShown:(_sy >= 1600), finalEndingShown:false, endingsUnlocked:[], ancestors:[], gen:1, midEnding:null, finalEnding:null, noryangResolved:false, deathHeirPick:0
   };
   if (state.player && state.player.generation == null) state.player.generation = 1;
   if (typeof migrateSaveV398 === 'function') migrateSaveV398(state);   // v3.9.8 — 새 게임은 v398RivalsScaled:1 이라 변화 없음(초기화 경로에서도 멱등 호출)
@@ -7560,7 +7566,9 @@ const DUEL_MOVES = {
 };
 /* 상성 3수: ⚔️ 돌격 > 🏃 견제 > 🛡️ 방어 > ⚔️ 돌격 */
 const DUEL_BEATS = { charge:'evade', evade:'guard', guard:'charge' };
-const DUEL_GAUGE_MAX = 100;
+const DUEL_GAUGE_MAX = 140;
+const DUEL_EN_GAUGE_MAX = 100;      // v3.9.13 — 적 반격 필살 게이지
+const DUEL_EN_FINISHER_EVERY = 4;   // v3.9.13 — 적 게이지와 무관하게 4합마다 반격 필살
 function dlTauntFor(cmd, sea){
   if (typeof HEROES_MASTER !== 'undefined' && cmd){
     const h = HEROES_MASTER.find(x => x.id === (cmd.kindId || cmd.img));
@@ -7612,6 +7620,11 @@ function startDuel(enemyName, opts ={}){
   const dispName = cmd.name + (tag && tag !== cmd.name ? ' · ' + tag : '');
   const _dm = dlStatMods();
   const _maxHp = clamp(100 + _dm.leadHp, 60, 130);
+  // v3.9.13 — 적 5능력 평균 기반 HP(무명 ~100 → 명장 ~136) · 적 육전·평균 피해
+  const _es5 = (typeof cmdStat5Of === 'function') ? cmdStat5Of(cmd) : null;
+  const _eStats = _es5 || { lead:60, naval:60, land:60, wit:60, diplo:60 };
+  const _eAvg = ((_eStats.lead || 50) + (_eStats.naval || 50) + (_eStats.land || 50) + (_eStats.wit || 50) + (_eStats.diplo || 50)) / 5;
+  const _enMaxHp = clamp(100 + Math.round((_eAvg - 50) * 0.8), 80, 160);
   // v3.9.6 — 같은 전투 안 연전: 진행 중인 해전/육상전 객체(opts.duelCtx)에 저장된 일기토 잔여 체력이 있으면 그대로 이어서 시작
   //   새 전투의 첫 일기토는 저장값이 없으므로 평소대로 풀피(_maxHp)로 시작한다
   const _ctx = opts.duelCtx || null;
@@ -7624,7 +7637,7 @@ function startDuel(enemyName, opts ={}){
     }
     _ctx.playerDuelMaxHp = _maxHp;
   }
-  duel = { enemyName, displayName: dispName, commander: cmd, enemyImg: opts.img || 'konishi', kind: opts.kind || 'japan', faction: opts.faction || null, myHp:_startHp, maxHp:_maxHp, ctx:_ctx, chain:_chain, enHp:100, round:0, log:[], tell:'', enemyMove:null, after: opts.after || null, sea: !!opts.sea, boardBonus: opts.boardBonus || 1, hintPct: _dm.hintPct, mods: _dm, gauge: 0, gaugeMax: DUEL_GAUGE_MAX, finisherUsed: 0, taunt: dlTauntFor(cmd, !!opts.sea) };
+  duel = { enemyName, displayName: dispName, commander: cmd, enemyImg: opts.img || 'konishi', kind: opts.kind || 'japan', faction: opts.faction || null, myHp:_startHp, maxHp:_maxHp, ctx:_ctx, chain:_chain, enHp:_enMaxHp, enMaxHp:_enMaxHp, eLand:(_eStats.land || 50), eAvg:_eAvg, enGauge:0, enFinisherUsed:0, enLastFinRound:0, round:0, log:[], tell:'', enemyMove:null, after: opts.after || null, sea: !!opts.sea, boardBonus: opts.boardBonus || 1, hintPct: _dm.hintPct, mods: _dm, gauge: 0, gaugeMax: DUEL_GAUGE_MAX, finisherUsed: 0, taunt: dlTauntFor(cmd, !!opts.sea) };
   document.getElementById('dl-title').textContent = '🤺 일기토 — ' + dispName;
   document.getElementById('dl-my-name').textContent = state.player.name;
   document.getElementById('dl-en-name').textContent = dispName;
@@ -7672,23 +7685,41 @@ function duelPick(pick){
     const d = 5;
     duel.myHp = Math.max(0, duel.myHp - d); duel.enHp = Math.max(0, duel.enHp - d);
     duel.gauge = clamp((duel.gauge || 0) + 16, 0, DUEL_GAUGE_MAX);
+    duel.enGauge = clamp((duel.enGauge || 0) + 16, 0, 999);
     line = `⚡ 맞불! — ${DUEL_MOVES[pick].icon} ${DUEL_MOVES[pick].name}이 서로 부딪혔다. 양쪽 모두 −${d} · 게이지 +16`;
   } else if (DUEL_BEATS[pick] === em) {
-    // v3.8.4 — 육전 피해 배율(0.75+land/200) · 지략 치명타(+wit×0.2%) · 해전 일기토(+naval/500) · 접현 기습 보정 · v3.9.2 상성 승리 추가 피해 ×1.15 + 게이지 대폭 상승
+    // v3.8.4 — 육전 피해 배율(0.75+land/200) · 지략 치명타(+wit×0.2%) · 해전 일기토(+naval/500) · 접현 기습 보정 · v3.9.13 상성 승리 피해 계수 1.15 → 1.0
     const _crit = _m.witCrit * (duel.sea ? _m.navalMul : 1) * (duel.boardBonus || 1);
-    const d = Math.round((17 + state.player.naval / 14 + state.player.wit / 25) * _m.landMul * _crit * 1.15);
+    const d = Math.round((17 + state.player.naval / 14 + state.player.wit / 25) * _m.landMul * _crit * 1.0);
     duel.enHp = Math.max(0, duel.enHp - d);
     duel.gauge = clamp((duel.gauge || 0) + 28, 0, DUEL_GAUGE_MAX);
+    duel.enGauge = clamp((duel.enGauge || 0) + 10, 0, 999);
     line = `✅ 간파! — ${DUEL_MOVES[pick].icon} ${DUEL_MOVES[pick].name} > ${DUEL_MOVES[em].icon} ${DUEL_MOVES[em].name} · 적에게 ${d} 피해! · 게이지 +28`;
     sfx('sword');
   } else {
-    const d = Math.round((17 + state.player.land / 10) * _m.dmgTakenMul);
+    // v3.9.13 — 적 피해 = (17 + 적 육전/10) × (0.65 + 적 5능력 평균/250) · 아군 통솔 피해 경감
+    const _eLand = (duel.eLand != null ? duel.eLand : 50), _eAvg = (duel.eAvg != null ? duel.eAvg : 50);
+    const d = Math.round((17 + _eLand / 10) * (0.65 + _eAvg / 250) * _m.dmgTakenMul);
     duel.myHp = Math.max(0, duel.myHp - d);
     duel.gauge = clamp((duel.gauge || 0) + 10, 0, DUEL_GAUGE_MAX);
+    duel.enGauge = clamp((duel.enGauge || 0) + 28, 0, 999);
     line = `⚠️ 역공! — 적의 ${DUEL_MOVES[em].icon} ${DUEL_MOVES[em].name}에 밀렸다… 아군 ${d} 피해 · 게이지 +10`;
     sfx('lose');
   }
   duel.log.unshift(line);
+  // v3.9.13 — 적 반격 필살: 적 게이지 100% 또는 4합마다 40~50딜 (무작위 난타로도 패배할 수 있게)
+  if (duel.myHp > 0 && duel.enHp > 0){
+    const _since = duel.round - (duel.enLastFinRound || 0);
+    if ((duel.enGauge || 0) >= DUEL_EN_GAUGE_MAX || _since >= DUEL_EN_FINISHER_EVERY){
+      const _eLand2 = (duel.eLand != null ? duel.eLand : 50), _eAvg2 = (duel.eAvg != null ? duel.eAvg : 50);
+      const ed = Math.round(clamp(36 + _eLand2 * 0.06 + _eAvg2 * 0.12, 40, 50) * _m.dmgTakenMul);
+      duel.myHp = Math.max(0, duel.myHp - ed);
+      duel.enGauge = 0; duel.enLastFinRound = duel.round; duel.enFinisherUsed = (duel.enFinisherUsed || 0) + 1;
+      duel.log.unshift(`💥 적 반격 필살! — ${duel.displayName || duel.enemyName}의 일격! 아군 ${ed} 피해`);
+      duel.tell = `💥 적 반격 필살! — ${duel.displayName || duel.enemyName}의 일격! 아군 ${ed} 피해`;
+      sfx('lose');
+    }
+  }
   updateDuelUI();
   if (duel.enHp <= 0 || duel.myHp <= 0) { endDuel(); return; }
   prepDuelRound(); updateDuelUI();
@@ -7699,7 +7730,7 @@ function duelFinisher(){
   if ((duel.gauge || 0) < DUEL_GAUGE_MAX){ toast('⚡ 필살 게이지가 아직 차지 않았다'); return; }
   const _m = duel.mods || dlStatMods();
   const cry = dlFinisherCry();
-  const d = Math.round((30 + (state.player.land + state.player.naval) / 6 + state.player.wit / 8) * _m.landMul * (duel.sea ? _m.navalMul : 1) * (duel.boardBonus || 1) * 1.35);
+  const d = Math.round((30 + (state.player.land + state.player.naval) / 6 + state.player.wit / 8) * _m.landMul * (duel.sea ? _m.navalMul : 1) * (duel.boardBonus || 1) * 1.10);
   duel.enHp = Math.max(0, duel.enHp - d);
   duel.gauge = 0; duel.finisherUsed = (duel.finisherUsed || 0) + 1; duel.round++;
   duel.log.unshift(`⚡ 필살 일섬! — “${cry}” 적에게 ${d} 피해!`);
@@ -7729,7 +7760,9 @@ function updateDuelUI(){
   document.getElementById('dl-my-hp').textContent = duel.myHp;
   document.getElementById('dl-en-hp').textContent = duel.enHp;
   document.getElementById('dl-my-bar').style.width = clamp(duel.myHp / (duel.maxHp || 100) * 100, 0, 100) + '%';
-  document.getElementById('dl-en-bar').style.width = duel.enHp + '%';
+  document.getElementById('dl-en-bar').style.width = clamp(duel.enHp / (duel.enMaxHp || 100) * 100, 0, 100) + '%';
+  const _egb = document.getElementById('dl-en-gauge-bar'); if (_egb) _egb.style.width = clamp((duel.enGauge || 0) / DUEL_EN_GAUGE_MAX * 100, 0, 100) + '%';
+  const _egt = document.getElementById('dl-en-gauge-txt'); if (_egt) _egt.textContent = Math.min(100, Math.round((duel.enGauge || 0) / DUEL_EN_GAUGE_MAX * 100)) + '%';
   // v3.9.6 — 같은 전투 연전이면 남은 체력 1줄 표시
   const _cl = document.getElementById('dl-chain-line');
   if (_cl){
@@ -7850,13 +7883,19 @@ window.addEventListener('load', () => { if (state) { drawMap(); drawMinimap(); }
    part 6: 해전 v3.3 — 함선 그래픽 · 현측 전술 · 다수 편대 · 상태이상
 ============================================================================ */
 
-const BT_W = 1000, BT_H = 625;
+const BT_W = 1600, BT_H = 1000;   // v3.9.13 — 해전 무대 확장(1600×1000 · 넓은 공간은 우회·추격·탈출용)
+const BT_VW = 1000, BT_VH = 625;   // v3.9.13 — 카메라 뷰포트 논리 크기(기존 해전 화면과 같은 16:10)
+const BT_RETREAT_MARGIN = 65;      // v3.9.13 — 도주 모드: 이 거리 안으로 경계선에 닿으면 탈출 성공
+const BT_STEER_HOLD = 3.2;         // v3.9.13 — 수동 조타 유지 시간(초)
+const BT_CHASE_DIST = 520;         // v3.9.13 — 적과 이 거리보다 멀어지면 추격 보정
+const BT_CHASE_MUL = 1.15;         // v3.9.13 — 교전이 늘어지지 않게 추격 이동속도 ×1.15
 const BT_TAU = Math.PI * 2;
 const BT_RANGE = 360;          // 현측 포격 사거리(월드 단위)
 const BT_ARC_HALF = 0.78;      // 현측 부채꼴 반각(≈45°) → 45°~135°
 const BT_CRIT_R = 135;         // 근접 치명타 거리
 const BT_BOARD_R = 162;        // 접현 돌격 거리
-const BT_COST_VOLLEY = 4, BT_COST_CHAIN = 3, BT_COST_FIRE = 20;
+const BT_COST_VOLLEY = 4, BT_COST_CHAIN = 3, BT_COST_FIRE = 35;
+const BT_FIRESHIP_MAX = 2;   // v3.9.13 — 화공선 전투당 2회 제한
 
 /* ---------- 선종 스타일 (성능 + 외형 파라미터) ---------- */
 const BT_STYLES = {
@@ -7986,8 +8025,8 @@ function btScales(boss){
   const war = (typeof v37IsWarTime === 'function') ? v37IsWarTime() : (state.year >= 1592 || state.phase === 'war');
   const soft = (single && (war || boss)) ? 1 : 0;
   return {
-    hp: 1.5 * (1 + Math.min(1.0, wins * 0.06)) * (war ? 1.18 : 1) * (boss ? 1.12 : 1) * (soft ? 0.74 : 1),
-    dmg: (0.53 + Math.min(0.45, wins * 0.03) + (war ? 0.20 : 0) + (boss ? 0.10 : 0)) * (soft ? 0.80 : 1),
+    hp: 1.5 * (1 + Math.min(0.7, wins * 0.04)) * (war ? 1.18 : 1) * (boss ? 1.12 : 1) * (soft ? 0.65 : 1),
+    dmg: (0.53 + Math.min(0.30, wins * 0.02) + (war ? 0.20 : 0) + (boss ? 0.10 : 0)) * (soft ? 0.80 : 1),
     escHp: 0.68
   };
 }
@@ -8058,12 +8097,16 @@ function startNavalBattle(enemyName, portId, opts = {}){
   const pDmg = pSt.dmg * (0.5 + naval / 300) * gunPow;
   const pSpd = pSt.speed * (1 + 0.05 * cabinPower('navigator')) * (1 + 0.03 * ((state.upgrades && state.upgrades.sail) || 0));
   const pArmor = pSt.armor + ((state.upgrades && state.upgrades.hull) || 0);
-  const pShip = btMakeShip({ id:'a0', side:'ally', isFlag:true, name: shipName, style: pStyleId, x: 205, y: BT_H/2, heading: 0,
+  // v3.9.13 — 현실 해군 위계: 견습=상관 기함 탑승 / 갑판장·선장=상관 기함(AI) 별도 참전 + 내 배는 호위선(직접 조타) / 부제독·총사령관·독립=내 배가 기함
+  const _govRole = (typeof govFleetRole === 'function') ? govFleetRole() : 'own_flagship';
+  const _isEscortRole = (_govRole === 'escort');
+  const pShip = btMakeShip({ id:'a0', side:'ally', isFlag: !_isEscortRole, isPlayer: true, name: shipName, style: pStyleId, x: 520, y: BT_H/2, heading: 0,
     hp: pHp, maxHp: pMax, armor: pArmor, gunsSide: pSt.gunsSide, dmg: pDmg, reloadMax: pSt.reload * _witR, reload: pSt.reload * _witR,
     speed: pSpd, flag: pSt.flag, captain: state.player.name, img: state.player.heroId });
   pShip.ai.mode = 'player';
-  // v3.8 후속 — 견습(지휘 0척) = 상관 기함 탑승: 기함은 상관 함대의 배, 플레이어는 기함 장교(포격·화공·돌격 명령)
-  const _aboard = (typeof getCommandLimit === 'function' && state.superior && getCommandLimit(state) === 0);
+  pShip.isPlayer = true;
+  // v3.8 후속 — 견습(rankIdx 0) = 상관 기함 탑승: 기함은 상관 함대의 배, 플레이어는 기함 장교(포격·화공·돌격 명령)
+  const _aboard = (_govRole === 'aboard');
   if (_aboard){
     pShip.name = state.superior.name + ' 기함';
     pShip.captain = state.superior.name;
@@ -8071,6 +8114,24 @@ function startNavalBattle(enemyName, portId, opts = {}){
     pShip.aboard = true;
   }
   ships.push(pShip);
+  // v3.9.13 — 갑판장·선장: 상관 기함은 별도 AI 아군 기함으로 참전 (내 배는 호위선 · 직접 조타)
+  let _supFlagId = null;
+  if (_isEscortRole && state.superior){
+    const _sfac = state.superior.faction || state.player.faction;
+    const _slk = (typeof v37FactionNavalLook === 'function') ? v37FactionNavalLook(_sfac) : null;
+    const _ssid = _slk ? _slk.flagStyle : pStyleId;
+    const _sst = BT_STYLES[_ssid] || pSt;
+    const _shp = Math.round(_sst.hp * 1.1);
+    const _sf = btMakeShip({ id: 'sf0', side: 'ally', isFlag: true, name: (state.superior.name || '상관') + ' 기함', originName: (state.superior.name || '상관') + ' 기함', style: _ssid,
+      x: 450, y: BT_H/2, heading: 0,
+      hp: _shp, maxHp: _shp, armor: _sst.armor, gunsSide: _sst.gunsSide, dmg: _sst.dmg * (0.5 + naval / 300) * gunPow * 0.95,
+      reloadMax: _sst.reload * 1.05 * _witR, reload: _sst.reload * 0.5 * _witR,
+      speed: _sst.speed * (1 + 0.04 * cabinPower('navigator')), flag: _sst.flag, commandRole: 'ally',
+      npcAlly: true, allyFaction: _sfac, captain: state.superior.name || '상관 기함', img: state.superior.icon || null });
+    _sf.superiorFlagship = true;
+    _supFlagId = _sf.id;
+    ships.push(_sf);
+  }
   // 아군 호위선 (v3.6 — 보유 함선 전부 출전 · 직급 한도 안은 🎖 직접 지휘, 초과는 🤖 위임(자동 엄호))
   const escNames = (state.ships || []).slice(1);
   const aOffs = btOffsets(escNames.length);
@@ -8081,7 +8142,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     const sm = SHIPS_MASTER.find(x => x.name === n) || shMaster;
     const hp = Math.round(sm.hp * 0.9);
     const _di = _directLeft.indexOf(n); const _isDirect = _di >= 0; if (_isDirect) _directLeft.splice(_di, 1);
-    ships.push(btMakeShip({ id:'a' + (i + 1), side:'ally', name: n, originName: n, style: sid, x: 125 - i * 16 - (aOffs[i] === 0 && escNames.length > 1 ? 22 : 0), y: BT_H/2 + aOffs[i], heading: 0,
+    ships.push(btMakeShip({ id:'a' + (i + 1), side:'ally', name: n, originName: n, style: sid, x: 440 - i * 16 - (aOffs[i] === 0 && escNames.length > 1 ? 22 : 0), y: BT_H/2 + aOffs[i], heading: 0,
       hp, maxHp: hp, armor: st.armor, gunsSide: st.gunsSide, dmg: st.dmg * (0.5 + naval / 300) * gunPow * 0.9,
       reloadMax: st.reload * 1.08 * _witR, reload: st.reload * 0.55 * _witR, speed: st.speed * (1 + 0.04 * cabinPower('navigator')), flag: st.flag, commandRole: _isDirect ? 'direct' : 'delegate' }));
   });
@@ -8096,7 +8157,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
       const _ahp = Math.round(_ast.hp * 0.9);
       const _anm = (_v37AllyJoin.source === 'distress' ? (_v37Ally.faction + ' 구원 함선') : (_v37Ally.faction + ' 원군 함선')) + (_v37AllyJoin.count > 1 ? ' ' + (i + 1) : '');
       const _ay = BT_H/2 + (i === 0 ? 168 : -168);
-      ships.push(btMakeShip({ id: 'n' + i, side: 'ally', name: _anm, originName: null, style: _asid, x: 100 - i * 22, y: _ay, heading: 0,
+      ships.push(btMakeShip({ id: 'n' + i, side: 'ally', name: _anm, originName: null, style: _asid, x: 410 - i * 22, y: _ay, heading: 0,
         hp: _ahp, maxHp: _ahp, armor: _ast.armor, gunsSide: _ast.gunsSide, dmg: _ast.dmg * (0.5 + naval / 300) * gunPow * 0.85,
         reloadMax: _ast.reload * 1.08 * _witR, reload: _ast.reload * 0.5 * _witR, speed: _ast.speed * (1 + 0.04 * cabinPower('navigator')), flag: _ast.flag, commandRole: 'ally',
         npcAlly: true, allyFaction: _v37Ally.faction, captain: _anm }));
@@ -8104,16 +8165,41 @@ function startNavalBattle(enemyName, portId, opts = {}){
     }
   }
   // 적 기함 + 호위선
+  // v3.9.13 — 부하(상관 휘하) 직급별 관선 호위 함선 자동 배속 (소속 세력 관선 · 개인 소유 state.ships 아님 · npcAlly/govEscort)
+  let _govEscortN = 0;
+  {
+    const _govN = (typeof govEscortCount === 'function') ? govEscortCount() : 0;
+    if (_govN > 0){
+      const _gfac = state.player.faction;
+      const _glk = (typeof v37FactionNavalLook === 'function') ? v37FactionNavalLook(_gfac) : null;
+      const _gsid = _glk ? _glk.flagStyle : 'junk';
+      const _gst = BT_STYLES[_gsid] || BT_STYLES.junk;
+      const _gOffs = btOffsets(_govN);
+      for (let i = 0; i < _govN; i++){
+        const _ghp = Math.round(_gst.hp * 0.9 * 0.88);   // 우방 원군(×0.9) 수준 ×0.88 · 최대 4척 캡
+        const _gnm = _gfac + ' 관선 ' + (i + 1);
+        const _gs = btMakeShip({ id: 'g' + i, side: 'ally', name: _gnm, originName: _gnm, style: _gsid,
+          x: 410 - i * 24, y: BT_H/2 + _gOffs[i], heading: 0,
+          hp: _ghp, maxHp: _ghp, armor: _gst.armor, gunsSide: _gst.gunsSide, dmg: _gst.dmg * (0.5 + naval / 300) * gunPow * 0.85,
+          reloadMax: _gst.reload * 1.08 * _witR, reload: _gst.reload * 0.5 * _witR,
+          speed: _gst.speed * (1 + 0.04 * cabinPower('navigator')), flag: _gst.flag, commandRole: 'ally',
+          npcAlly: true, allyFaction: _gfac, captain: _gnm });
+        _gs.govEscort = true;
+        ships.push(_gs);
+      }
+      _govEscortN = _govN;
+    }
+  }
   const fSt = BT_STYLES[comp.flagStyle];
   const fHp = Math.round(fSt.hp * sc.hp);
-  const fShip = btMakeShip({ id:'e0', side:'enemy', isFlag:true, name: enemyName, style: comp.flagStyle, x: 800, y: BT_H/2, heading: Math.PI,
+  const fShip = btMakeShip({ id:'e0', side:'enemy', isFlag:true, name: enemyName, style: comp.flagStyle, x: 1040, y: BT_H/2, heading: Math.PI,
     hp: fHp, maxHp: fHp, armor: fSt.armor + (comp.war ? 1 : 0), gunsSide: fSt.gunsSide + (comp.boss ? 1 : 0), dmg: fSt.dmg * sc.dmg,
     reloadMax: fSt.reload, reload: fSt.reload * 0.45, speed: fSt.speed, flag: comp.flag, captain: enemyName, img: opts.img || null });
   ships.push(fShip);
   const eOffs = btOffsets(comp.escorts.length);
   comp.escorts.forEach((sid, i) => {
     const st = BT_STYLES[sid]; const hp = Math.round(st.hp * sc.hp * sc.escHp);
-    ships.push(btMakeShip({ id:'e' + (i + 1), side:'enemy', name: BT_STYLE_NAME[sid] + ' 호위선 ' + (i + 1), style: sid, x: 872 + (i % 2) * 22 + (eOffs[i] === 0 && comp.escorts.length > 1 ? 50 : 0), y: BT_H/2 + eOffs[i], heading: Math.PI,
+    ships.push(btMakeShip({ id:'e' + (i + 1), side:'enemy', name: BT_STYLE_NAME[sid] + ' 호위선 ' + (i + 1), style: sid, x: 1120 + (i % 2) * 22 + (eOffs[i] === 0 && comp.escorts.length > 1 ? 50 : 0), y: BT_H/2 + eOffs[i], heading: Math.PI,
       hp, maxHp: hp, armor: st.armor, gunsSide: st.gunsSide, dmg: st.dmg * sc.dmg, reloadMax: st.reload, reload: st.reload * (0.3 + 0.2 * Math.random()),
       speed: st.speed, flag: comp.escFlags[i] || st.flag }));
   });
@@ -8122,11 +8208,11 @@ function startNavalBattle(enemyName, portId, opts = {}){
   battle = {
     mode:'naval', paused:false, phase:'fight', t:0, speed:1, enemyName, enemyCom, portId: portId || null, kind: opts.kind || 'japan',
     img: opts.img || null, boss: comp.boss, war: comp.war, ships, playerShip: pShip, aboard: !!_aboard, source: opts.source || null,
-    faction: opts.faction || null, distress: opts.distress || null, allyJoin: _v37AllyJoin, punitive: !!opts.punitive,
+    faction: opts.faction || null, distress: opts.distress || null, allyJoin: _v37AllyJoin, punitive: !!opts.punitive, govEscorts: _govEscortN, govRole: _govRole, superiorFlagshipId: _supFlagId,
     reload: pSt.reload * _witR, reloadMax: pSt.reload * _witR, fireCd:0, boardCd:0, utilityLeft:2, mods: _mods,
     tactic: null, tacticCd: 0, moraleCollapse: false, celebArc: opts.celebArc || null,
     sideQuestId: opts.sideQuestId || null,   // v3.9.3 — 외부 의뢰(해적·왜구 토벌) 연동
-    steer: { active:false, x:0, y:0 }, steerHold: 0, orbitDir: 1,
+    steer: { active:false, x:0, y:0 }, steerHold: 0, orbitDir: 1, retreating: false, camX: null, camY: null, fireshipsUsed: 0,
     wind: { angle: w.angle, name: w.name },
     shots: [], parts: [], pops: [], fireships: [],
     stats: { dealt:0, taken:0, sunk:0, captured:0, capturedFlag:false, hits:0, boardFail:0 },
@@ -8152,6 +8238,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
   const _dl = document.getElementById('bt-diplo-line');
   if (_dl){
     const _parts = [];
+    if ((battle.govRole === 'escort' || battle.govEscorts > 0) && typeof govEscortText === 'function') _parts.push(govEscortText());
     if (_v37AllyJoin) _parts.push(`📯 ${_v37AllyJoin.faction} ${_v37AllyJoin.source === 'distress' ? '구원 함선' : '원군 함대'} ${_v37AllyJoin.count}척 합류!`);
     if (opts && opts.faction && typeof v37EncounterWarn === 'function'){ const _w = v37EncounterWarn(opts.faction, opts.kind); if (_w) _parts.push(_w.text); }
     if (_parts.length){ _dl.textContent = _parts.join(' · '); _dl.dataset.ally = _v37AllyJoin ? _v37AllyJoin.faction : ''; _dl.style.display = ''; }
@@ -8190,7 +8277,7 @@ function btShowQuoteCutin(enemyCom, kind){
 const BT_TACTICS = {
   hawk: { name:'학익진', icon:'🦅', sub:'포격 화력↑·기동↓' },
   line: { name:'일문자진', icon:'➖', sub:'돌격·접현↑' },
-  fire: { name:'화공', icon:'🔥', sub:'쿨다운·지략 비례' }
+  fire: { name:'화공', icon:'🔥', sub:'화약 35 · 전투당 2회' }
 };
 const BT_TACTIC_CD = 4;      // 진형 해산 후 재전개 쿨다운(초) · 학익진↔일문자진 직접 전환은 즉시
 function btTacticMods(){
@@ -8224,7 +8311,7 @@ function renderBattleControls(){
     t.innerHTML =
       `<button class="bt-tactic" id="bt-tactic-hawk" onclick="battleTactic('hawk')"><span class="lb">🦅 학익진</span><span class="sub">포격 화력↑·기동↓</span></button>` +
       `<button class="bt-tactic" id="bt-tactic-line" onclick="battleTactic('line')"><span class="lb">➖ 일문자진</span><span class="sub">돌격·접현↑</span></button>` +
-      `<button class="bt-tactic" id="bt-act-fire" onclick="battleTactic('fire')"><span class="lb">🔥 화공</span><span class="sub" id="bt-sub-fire">화약 20</span></button>` +
+      `<button class="bt-tactic" id="bt-act-fire" onclick="battleTactic('fire')"><span class="lb">🔥 화공</span><span class="sub" id="bt-sub-fire">화약 35</span></button>` +
       `<button class="bt-tactic bt-duel-challenge" id="bt-act-duel" onclick="battleDuelChallenge()" style="display:none"><span class="lb">⚔️ 일기토 도전</span><span class="sub" id="bt-sub-duel">적 기함 내구 65%↓ · 접현 거리</span></button>`;
   }
   const c = document.getElementById('bt-controls'); if (!c) return;
@@ -8253,8 +8340,9 @@ function btRefreshControls(){
   };
   set('bt-act-volley', !ready, 'bt-sub-volley', ready ? '준비!' : rl.toFixed(1) + 's');
   set('bt-act-chain',  !ready, 'bt-sub-chain',  ready ? '돛 손상!' : rl.toFixed(1) + 's');
-  const fireDis = battle.fireCd > 0 || state.powder < BT_COST_FIRE;
-  set('bt-act-fire', fireDis, 'bt-sub-fire', state.powder < BT_COST_FIRE ? '화약 부족' : (battle.fireCd > 0 ? Math.ceil(battle.fireCd) + 's' : '화약 ' + BT_COST_FIRE + '·지략'));
+  const fireLeft = Math.max(0, BT_FIRESHIP_MAX - (battle.fireshipsUsed || 0));
+  const fireDis = battle.fireCd > 0 || state.powder < BT_COST_FIRE || fireLeft <= 0;
+  set('bt-act-fire', fireDis, 'bt-sub-fire', fireLeft <= 0 ? '소진 (2/2)' : (state.powder < BT_COST_FIRE ? '화약 부족' : (battle.fireCd > 0 ? Math.ceil(battle.fireCd) + 's' : '화약 ' + BT_COST_FIRE + '·' + fireLeft + '회')));
   // v3.9.2 — 진형 버튼 상태(전개 중/쿨다운)
   [['hawk', 'bt-tactic-hawk'], ['line', 'bt-tactic-line']].forEach(([k, id]) => {
     const el = document.getElementById(id); if (!el) return;
@@ -8274,6 +8362,9 @@ function btRefreshControls(){
   set('bt-act-board', boardDis, 'bt-sub-board', btgt ? (battle.boardCd > 0 ? Math.ceil(battle.boardCd) + 's' : '가능!') : (binfo && binfo.blocked ? '기함 65%↓' : '근접 필요'));
   const needRepair = !!(ps && (ps.status.fire > 0 || ps.status.flood > 0 || ps.status.sail > 0));
   set('bt-act-utility', battle.utilityLeft <= 0, 'bt-sub-utility', '×' + battle.utilityLeft, 'bt-lb-utility', needRepair ? '응급수리' : '급선회', 'bt-ic-utility', needRepair ? '🛠' : '💨');
+  // v3.9.13 — 도주 모드 버튼 표시
+  const _fb = document.getElementById('bt-flee-btn');
+  if (_fb){ const _fl = battle.retreating ? '도주 중 · 경계선으로!' : '도망'; if (_fb.textContent !== _fl) _fb.textContent = _fl; _fb.classList.toggle('ready', !!battle.retreating); }
 }
 function updateBattleUI(){
   if (!battle) return;
@@ -8436,17 +8527,18 @@ function battleChain(){
 }
 function battleFireShip(){
   if (!battle || battle.phase !== 'fight' || battle.paused) return;
+  if ((battle.fireshipsUsed || 0) >= BT_FIRESHIP_MAX){ battle.logs.unshift('🔥 화공선은 전투당 2회만 쓸 수 있다'); updateBattleUI(); btRefreshControls(); return; }
   if (battle.fireCd > 0){ battle.logs.unshift('🔥 화공선 준비 중… (' + Math.ceil(battle.fireCd) + 's)'); updateBattleUI(); return; }
-  if (state.powder < BT_COST_FIRE){ battle.logs.unshift('🔥 화약이 부족하다 (20 필요)'); updateBattleUI(); return; }
+  if (state.powder < BT_COST_FIRE){ battle.logs.unshift('🔥 화약이 부족하다 (' + BT_COST_FIRE + ' 필요)'); updateBattleUI(); return; }
   const ps = battle.playerShip; if (!ps || !ps.alive) return;
   const tgt = btNearestEnemy(ps, true); if (!tgt) return;
-  state.powder -= BT_COST_FIRE; battle.fireCd = 12;
+  state.powder -= BT_COST_FIRE; battle.fireCd = 16; battle.fireshipsUsed = (battle.fireshipsUsed || 0) + 1;
   battle.stats.fireships = (battle.stats.fireships || 0) + 1;
   const _fm = btStatMods();
   const _fireOk = Math.random() < btFireSuccessChance();   // v3.8.4 — 지략: 화공선 발동 성공률 (55% + wit×0.4%)
   const ang = Math.atan2(tgt.y - ps.y, tgt.x - ps.x);
   const sx = ps.x + Math.cos(ang) * (ps.len * 0.5 + 16), sy = ps.y + Math.sin(ang) * (ps.len * 0.5 + 16);
-  battle.fireships.push({ x: sx, y: sy, heading: ang, speed: 120, t: 0, life: 9, targetId: tgt.id, tx: tgt.x, ty: tgt.y, fxT: 0, witPower: _fm.witFire, success: _fireOk });
+  battle.fireships.push({ x: sx, y: sy, heading: ang, speed: 120, t: 0, life: 14, targetId: tgt.id, tx: tgt.x, ty: tgt.y, fxT: 0, witPower: _fm.witFire, success: _fireOk });
   battle.logs.unshift('🔥 화공선 발사! ' + tgt.name + '을(를) 노린다.' + (_fireOk ? '' : ' ⚠ 점화 불안정 — 위력 절반'));
   sfx('cannon'); btPop(sx, sy - 18, '화공선!', '#ff9a3c', 20, true);
   updateBattleUI(); btRefreshControls();
@@ -8624,15 +8716,40 @@ function toggleBattleSpeed(){
   battle.speed = battle.speed === 1 ? 2 : 1;
   const b = document.getElementById('bt-speed'); if (b) b.textContent = battle.speed + '×';
 }
-function fleeBattle(){
+/* ---------- v3.9.13 — 도주(후퇴) 모드: 가장 가까운 경계선(녹색 점선)에 도달하면 탈출 성공 ---------- */
+function btRetreatEdge(){
+  const ps = battle && battle.playerShip; if (!ps || !ps.alive) return null;
+  const d = { left: ps.x, right: BT_W - ps.x, top: ps.y, bottom: BT_H - ps.y };
+  let k = 'left'; ['right', 'top', 'bottom'].forEach(x => { if (d[x] < d[k]) k = x; });
+  const tx = k === 'left' ? -120 : (k === 'right' ? BT_W + 120 : ps.x);
+  const ty = k === 'top' ? -120 : (k === 'bottom' ? BT_H + 120 : ps.y);
+  return { kind: k, dist: d[k], tx, ty };
+}
+function btFleeFinish(){
   if (!battle) return;
   const nm = battle.enemyName;
   battle.paused = true; battle = null;
   if (typeof collabConsumeHazmat === 'function') collabConsumeHazmat();   // v3.8.6 — 다음 해전 피격 경감 버프 소모(후퇴)
   document.getElementById('modal-battle').classList.remove('show');
   state.morale = clamp(state.morale - Math.round(btMoraleLoss(5)), 0, 100);
-  toast('전장에서 후퇴 (사기 -' + Math.round(btMoraleLoss(5)) + ')'); sfx('lose'); renderHUD(true);
+  toast('💨 해역 경계 돌파 — 무사히 후퇴했습니다 (사기 -' + Math.round(btMoraleLoss(5)) + ')', 2800); sfx('lose'); renderHUD(true);
   addLog('🏃 ' + nm + '과의 해전에서 후퇴');
+}
+function fleeBattle(){
+  if (!battle || battle.phase !== 'fight' || battle.paused) return;
+  if (!battle.retreating){
+    battle.retreating = true;
+    battle.banner = { text: '💨 도주 모드 — 탈출선(녹색 점선)으로!', life: 1.8, max: 1.8 };
+    battle.logs.unshift('🏃 도주 모드 — 가장 가까운 해역 경계선을 향해 자동 조타 (드래그로 방향 변경 · 다시 누르면 취소)');
+    toast('🏃 도주 모드 — 가장 가까운 경계선으로! 다시 누르면 취소', 2400);
+    sfx('drum');
+  } else {
+    battle.retreating = false;
+    battle.logs.unshift('🏃 도주 취소 — 다시 교전');
+    toast('🏃 도주 취소', 1600);
+    sfx('bell');
+  }
+  updateBattleUI(); btRefreshControls();
 }
 
 /* ---------- 진행 ---------- */
@@ -8751,12 +8868,17 @@ function btStepSinking(s, d){
   if (s.floodT <= 0 && s.sinking < 1.4){ s.floodT = 0.22; btSpawn('bubble', s.x + rand(-18, 18), s.y + rand(-12, 12), { life: 0.8, size: 4, vx: rand(-4, 4), vy: -12 }); }
 }
 function btSteerPlayer(s, d){
-  let tx, ty;
+  let tx = null, ty = null;
   if (battle && battle.aboard){ battle.steer.active = false; battle.steerHold = 0; }   // v3.8 후속 — 상관 기함은 AI 작전 항해
-  if (battle.steer.active || battle.steerHold > 0){
+  const manual = !!(battle.steer.active || battle.steerHold > 0);   // v3.9.13 — 수동 조타 우선(자동 조타·도주 자동 조타를 즉시 덮어씀)
+  if (manual){
     tx = clamp(battle.steer.x, 30, BT_W - 30); ty = clamp(battle.steer.y, 30, BT_H - 30);
     if (!battle.steer.active && Math.hypot(tx - s.x, ty - s.y) < 16) battle.steerHold = 0;
-  } else {
+  } else if (battle.retreating && battle.playerShip === s){
+    const e = btRetreatEdge();
+    if (e){ tx = e.tx; ty = e.ty; }
+  }
+  if (tx == null){
     const tgt = btNearestEnemy(s, true);
     if (!tgt){ s.sailing = 0.2; return; }
     const R = 195;
@@ -8770,7 +8892,7 @@ function btSteerPlayer(s, d){
     ty = clamp(tgt.y + Math.sin(th) * R, 50, BT_H - 50);
   }
   const ang = Math.atan2(ty - s.y, tx - s.x); const dd = Math.hypot(tx - s.x, ty - s.y);
-  const rate = s.turn * (s.status.sail > 0 ? 0.6 : 1);
+  const rate = s.turn * (s.status.sail > 0 ? 0.6 : 1) * (manual ? 1.25 : 1);   // v3.9.13 — 수동 조타 선회 응답성 ×1.25
   btTurnToward(s, ang, rate, d);
   s.sailing = clamp(dd / 70, 0.25, 1);
 }
@@ -8788,6 +8910,15 @@ function btPickAITarget(s){
   return best;
 }
 function btSteerAI(s, d, fighting){
+  if (battle && battle.retreating && s.side === 'ally'){    // v3.9.13 — 도주 모드: 아군 호위선도 가장 가까운 경계선으로
+    const de = { left: s.x, right: BT_W - s.x, top: s.y, bottom: BT_H - s.y };
+    let k = 'left'; ['right', 'top', 'bottom'].forEach(x => { if (de[x] < de[k]) k = x; });
+    const tx2 = k === 'left' ? -120 : (k === 'right' ? BT_W + 120 : s.x);
+    const ty2 = k === 'top' ? -120 : (k === 'bottom' ? BT_H + 120 : s.y);
+    btTurnToward(s, Math.atan2(ty2 - s.y, tx2 - s.x), s.turn * (s.status.sail > 0 ? 0.6 : 1), d);
+    s.sailing = 1;
+    return;
+  }
   let tgt = s.ai.targetId ? battle.ships.find(x => x.id === s.ai.targetId && x.alive) : null;
   if (!tgt){ tgt = btPickAITarget(s); if (!tgt){ s.sailing = 0.25; return; } s.ai.targetId = tgt.id; }
   s.ai.think -= d;
@@ -8925,9 +9056,9 @@ function btFireShipExplode(f){
     if (d <= R + e.len * 0.25){
       // v3.8.4 — 지략: 화공선 피해 +wit×0.4% (발동 실패 시 절반) + 기존 26+naval×0.18
       const _power = (f.witPower || 1) * (f.success === false ? 0.5 : 1);
-      const dmg = Math.max(4, Math.round((26 + (state.player.naval || 0) * 0.18) * _power * (1 - d / (R * 1.7)) * rand(0.85, 1.15)));
+      const dmg = Math.max(4, Math.round((15 + (state.player.naval || 0) * 0.10) * _power * (1 - d / (R * 1.7)) * rand(0.85, 1.15)));
       btDamage(e, dmg, { cause: 'fire', byPlayer: true });
-      if (e.alive){ e.status.fire = Math.max(e.status.fire, 5.5); btPop(e.x, e.y - 30, '화재!', '#ff9a3c', 22, true); }
+      if (e.alive){ e.status.fire = Math.max(e.status.fire, 3.0); btPop(e.x, e.y - 30, '화재!', '#ff9a3c', 22, true); }
       any = true;
     }
   });
@@ -8953,7 +9084,14 @@ function btCheckEnd(){
     battle.banner = { text: '🏆 적 함대 격파!', life: 1.6, max: 1.6 };
   } else if (!ps.alive){
     battle.phase = 'ending'; battle.endWin = false; battle.endTimer = 1.2;
-    battle.banner = { text: '🌊 기함 침몰…', life: 1.6, max: 1.6 };
+    // v3.9.13 — 갑판장·선장(호위선 직접 조타): 상관 기함이 살아 있으면 '상관 기함이 전선을 지켰습니다' (기본 패배 처리)
+    const _sfl = (battle.govRole === 'escort') ? battle.ships.find(s => s.superiorFlagship && s.alive) : null;
+    if (_sfl && state.superior){
+      battle.banner = { text: '🌊 내 배 침몰 — ' + state.superior.name + ' 기함이 전선을 지켰습니다', life: 1.8, max: 1.8 };
+      battle.logs.unshift('🌊 내 배 침몰 — ' + state.superior.name + ' 기함이 전선을 지켰습니다 (경상 · 공적 감소)');
+    } else {
+      battle.banner = { text: '🌊 기함 침몰…', life: 1.6, max: 1.6 };
+    }
   }
 }
 function stepNavalBattle(dt){
@@ -8971,13 +9109,18 @@ function stepNavalBattle(dt){
   if (battle.tacticCd > 0) battle.tacticCd = Math.max(0, battle.tacticCd - d);   // v3.9.2 — 진형 전환 쿨다운
   if (battle.steerHold > 0) battle.steerHold = Math.max(0, battle.steerHold - d);
   const fighting = battle.phase === 'fight';
+  // v3.9.13 — 넓어진 무대에서도 교전이 늘어지지 않게: 적과 520px 넘게 벌어지면 이동속도 ×1.15 추격 보정
+  const _ps0 = battle.playerShip;
+  const _ne0 = (_ps0 && _ps0.alive) ? btNearestEnemy(_ps0, false) : null;
+  const _farD = _ne0 ? Math.hypot(_ne0.x - _ps0.x, _ne0.y - _ps0.y) : 0;
+  const _chaseMul = (!battle.retreating && _farD > BT_CHASE_DIST) ? BT_CHASE_MUL : 1;
   battle.ships.forEach(s => {
     if (s.alive) btUpdateStatuses(s, d);
     if (!s.alive){ btStepSinking(s, d); return; }
     btUpdateReload(s, d);
     if (s === battle.playerShip) btSteerPlayer(s, d);
     else btSteerAI(s, d, fighting);
-    const spd = s.maxSpeed * (s.status.sail > 0 ? 0.42 : 1) * (s.evade > 0 ? 1.25 : 1) * (s.sailing == null ? 1 : s.sailing) * (s === battle.playerShip ? btTacticMods().spdMul : 1);   // v3.9.2 — 학익진 기동↓·일문자진 기동↑
+    const spd = s.maxSpeed * (s.status.sail > 0 ? 0.42 : 1) * (s.evade > 0 ? 1.25 : 1) * (s.sailing == null ? 1 : s.sailing) * (s === battle.playerShip ? btTacticMods().spdMul : 1) * _chaseMul * ((battle.retreating && s.side === 'ally') ? 1.10 : 1);   // v3.9.2 — 학익진 기동↓·일문자진 기동↑
     s.curSpeed = spd;
     s.x += Math.cos(s.heading) * spd * d;
     s.y += Math.sin(s.heading) * spd * d;
@@ -8994,6 +9137,8 @@ function stepNavalBattle(dt){
       if (s.chT <= 0){ s.chT = 0.22; const cx = s.x - Math.cos(s.heading) * s.len * 0.1, cy = s.y - Math.sin(s.heading) * s.len * 0.1; btSpawn('smoke', cx, cy, { life: 1.2, size: 7, vx: Math.cos(s.heading) * 18 + rand(-6, 6), vy: Math.sin(s.heading) * 18 - 10, col: '200,205,210' }); }
     }
   });
+  // v3.9.13 — 도주 모드: 아군 기함이 경계선(≤65px)에 닿으면 즉시 탈출 성공
+  if (fighting && battle.retreating && battle.playerShip && battle.playerShip.alive && btDistToEdge(battle.playerShip) <= BT_RETREAT_MARGIN){ btFleeFinish(); return; }
   battle.ships.forEach(s => {
     if (!s.wake.length) return;
     for (let i = s.wake.length - 1; i >= 0; i--){ s.wake[i].life -= d; if (s.wake[i].life <= 0) s.wake.splice(i, 1); }
@@ -9252,7 +9397,7 @@ function btDrawShipBar(ctx, s){
   if (s.status.sail > 0){ ctx.fillText('⛵', ix, y + 2); ix += 15; }
   if (s.status.flood > 0){ ctx.fillText('💧', ix, y + 2); ix += 15; }
   if (s.evade > 0){ ctx.fillText('💨', ix, y + 2); ix += 15; }
-  if (s.isFlag){
+  if (s.isFlag || s.isPlayer){
     btDrawText(ctx, s.side === 'ally' ? ('▲ ' + s.name) : ('▼ ' + s.name), s.x, y - 11, 'bold 15px sans-serif', s.side === 'ally' ? '#d9f2ff' : '#ffd2c2', 'rgba(4,10,14,0.85)');
   }
 }
@@ -9592,7 +9737,91 @@ function btDrawPops(ctx){
     ctx.globalAlpha = a; ctx.fillStyle = p.col; ctx.fillText(p.text, p.x, p.y); ctx.globalAlpha = 1;
   });
 }
-function btDrawHUD(ctx, t){
+/* ---------- v3.9.13 — 기함 추적 카메라 · 미니 레이더 · 조타 마커 · 도주 경계선 ---------- */
+function btCameraTarget(){
+  const ps = battle && battle.playerShip;
+  const tx = ps ? ps.x - BT_VW / 2 : (BT_W - BT_VW) / 2;
+  const ty = ps ? ps.y - BT_VH / 2 : (BT_H - BT_VH) / 2;
+  return { x: clamp(tx, 0, BT_W - BT_VW), y: clamp(ty, 0, BT_H - BT_VH) };
+}
+function btUpdateCamera(force){
+  if (!battle) return { x: 0, y: 0 };
+  const t = btCameraTarget();
+  if (force || battle.camX == null || battle.camY == null){ battle.camX = t.x; battle.camY = t.y; }
+  else {
+    battle.camX += (t.x - battle.camX) * 0.16;
+    battle.camY += (t.y - battle.camY) * 0.16;
+    if (Math.abs(t.x - battle.camX) < 0.4) battle.camX = t.x;
+    if (Math.abs(t.y - battle.camY) < 0.4) battle.camY = t.y;
+  }
+  return { x: battle.camX, y: battle.camY };
+}
+function btDrawSteerMarker(ctx, t){
+  if (!battle || battle.aboard) return;
+  if (!(battle.steer.active || battle.steerHold > 0)) return;
+  const ps = battle.playerShip; if (!ps || !ps.alive) return;
+  const tx = clamp(battle.steer.x, 30, BT_W - 30), ty = clamp(battle.steer.y, 30, BT_H - 30);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,224,138,0.55)'; ctx.lineWidth = 2.4; ctx.setLineDash([10, 9]); ctx.lineDashOffset = -(t * 40);
+  ctx.beginPath(); ctx.moveTo(ps.x, ps.y); ctx.lineTo(tx, ty); ctx.stroke();
+  ctx.setLineDash([]);
+  const rr = 15 + Math.sin(t * 6) * 2.5;
+  ctx.strokeStyle = 'rgba(255,224,138,0.95)'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.arc(tx, ty, rr, 0, BT_TAU); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(tx - 7, ty); ctx.lineTo(tx + 7, ty); ctx.moveTo(tx, ty - 7); ctx.lineTo(tx, ty + 7); ctx.stroke();
+  ctx.restore();
+}
+function btDrawRetreatEdge(ctx, t){
+  const e = btRetreatEdge(); if (!e) return;
+  const m = BT_RETREAT_MARGIN;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(100,255,150,' + (0.72 + 0.22 * Math.sin(t * 5)) + ')';
+  ctx.lineWidth = 5; ctx.setLineDash([28, 18]); ctx.lineDashOffset = -(t * 70);
+  ctx.beginPath();
+  if (e.kind === 'left'){ ctx.moveTo(m, 0); ctx.lineTo(m, BT_H); }
+  else if (e.kind === 'right'){ ctx.moveTo(BT_W - m, 0); ctx.lineTo(BT_W - m, BT_H); }
+  else if (e.kind === 'top'){ ctx.moveTo(0, m); ctx.lineTo(BT_W, m); }
+  else { ctx.moveTo(0, BT_H - m); ctx.lineTo(BT_W, BT_H - m); }
+  ctx.stroke(); ctx.setLineDash([]);
+  ctx.restore();
+}
+const BT_RADAR_W = 176, BT_RADAR_H = 110, BT_RADAR_PAD = 12;
+function btDrawRadar(ctx, cam){
+  const RW = BT_RADAR_W, RH = BT_RADAR_H;
+  const rx = BT_VW - RW - BT_RADAR_PAD, ry = BT_VH - RH - BT_RADAR_PAD;
+  ctx.save();
+  ctx.fillStyle = 'rgba(6,18,26,0.58)'; btRR(ctx, rx - 5, ry - 5, RW + 10, RH + 10, 6); ctx.fill();
+  ctx.strokeStyle = 'rgba(190,225,245,0.42)'; ctx.lineWidth = 1.2; btRR(ctx, rx - 5, ry - 5, RW + 10, RH + 10, 6); ctx.stroke();
+  const sx = RW / BT_W, sy = RH / BT_H;
+  if (battle && battle.retreating){
+    const e = btRetreatEdge();
+    if (e){
+      ctx.strokeStyle = 'rgba(96,255,150,0.95)'; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      if (e.kind === 'left'){ ctx.moveTo(rx + 1, ry); ctx.lineTo(rx + 1, ry + RH); }
+      else if (e.kind === 'right'){ ctx.moveTo(rx + RW - 1, ry); ctx.lineTo(rx + RW - 1, ry + RH); }
+      else if (e.kind === 'top'){ ctx.moveTo(rx, ry + 1); ctx.lineTo(rx + RW, ry + 1); }
+      else { ctx.moveTo(rx, ry + RH - 1); ctx.lineTo(rx + RW, ry + RH - 1); }
+      ctx.stroke();
+    }
+  }
+  if (battle && battle.ships){
+    battle.ships.forEach(s => {
+      if (!s.alive) return;
+      const x = rx + s.x * sx, y = ry + s.y * sy;
+      ctx.beginPath();
+      if (s.side === 'ally') ctx.fillStyle = s.isFlag ? '#ffe08a' : '#7fd4ff';
+      else ctx.fillStyle = s.isFlag ? '#ff6b5a' : '#e0503f';
+      ctx.arc(x, y, s.isFlag ? 2.8 : 2.0, 0, BT_TAU); ctx.fill();
+    });
+  }
+  if (cam){
+    ctx.strokeStyle = 'rgba(255,255,255,0.62)'; ctx.lineWidth = 1.2;
+    ctx.strokeRect(rx + cam.x * sx, ry + cam.y * sy, BT_VW * sx, BT_VH * sy);
+  }
+  ctx.restore();
+}
+function btDrawHUD(ctx, t, cam){
   const ps = battle.playerShip;
   const alive = battle.ships.filter(s => s.side === 'enemy' && s.alive).length;
   const tgt = btNearestEnemy(ps, true);
@@ -9601,48 +9830,59 @@ function btDrawHUD(ctx, t){
   ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffe9b0';
   ctx.fillText('적 ' + alive + '척 · ' + (tgt ? ('거리 ' + dist) : '적 없음'), 24, 26);
-  // wind arrow (top-right)
+  // wind arrow (top-right) — 화면 고정
   const wa = battle.wind.angle;
-  const wx = BT_W - 46, wy = 26;
-  btRR(ctx, BT_W - 148, 10, 138, 30, 6); ctx.fillStyle = 'rgba(6,18,26,0.62)'; ctx.fill();
+  const wx = BT_VW - 46, wy = 26;
+  btRR(ctx, BT_VW - 148, 10, 138, 30, 6); ctx.fillStyle = 'rgba(6,18,26,0.62)'; ctx.fill();
   ctx.save(); ctx.translate(wx, wy); ctx.rotate(wa);
   ctx.strokeStyle = '#bfe6ff'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(14, 0); ctx.stroke();
   ctx.fillStyle = '#bfe6ff'; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(9, -5); ctx.lineTo(9, 5); ctx.closePath(); ctx.fill();
   ctx.restore();
   ctx.font = '13px sans-serif'; ctx.fillStyle = 'rgba(210,235,250,0.85)'; ctx.textAlign = 'left';
-  ctx.fillText('풍향', BT_W - 142, 26);
-  // hint bottom-left
+  ctx.fillText('풍향', BT_VW - 142, 26);
+  // hint bottom-left — 화면 고정
   ctx.font = '14px sans-serif'; ctx.fillStyle = 'rgba(230,245,255,0.55)';
-  ctx.fillText('드래그=조타 · 자동 조타 보조', 14, BT_H - 12);
-  // reload ring around player
-  if (ps && ps.alive){
+  ctx.fillText('드래그·탭=조타(노란 마커) · 자동 조타 보조', 14, BT_VH - 12);
+  // v3.9.13 — 도주 모드 안내(화면 상단 고정)
+  if (battle.retreating){
+    btDrawText(ctx, '💨 탈출선 도달 시 도주 성공! (녹색 점선)', BT_VW / 2, 40, 'bold 21px sans-serif', '#9dffc0', 'rgba(4,16,10,0.92)');
+  }
+  // reload ring around player (월드 좌표 → 카메라 오프셋 적용)
+  if (ps && ps.alive && cam){
     const rl = clamp(ps.reload / ps.reloadMax, 0, 1);
     const r = ps.len * 0.56 + 12;
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(ps.x, ps.y, r, 0, BT_TAU); ctx.stroke();
-    ctx.strokeStyle = rl >= 1 ? '#ffd76a' : '#7fc4e6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(ps.x, ps.y, r, -Math.PI / 2, -Math.PI / 2 + BT_TAU * rl); ctx.stroke();
+    const px = ps.x - cam.x, py = ps.y - cam.y;
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(px, py, r, 0, BT_TAU); ctx.stroke();
+    ctx.strokeStyle = rl >= 1 ? '#ffd76a' : '#7fc4e6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(px, py, r, -Math.PI / 2, -Math.PI / 2 + BT_TAU * rl); ctx.stroke();
   }
-  // banner
+  // banner (화면 상단 고정)
   if (battle.banner && battle.banner.life > 0){
     const a = clamp(battle.banner.life / 0.5, 0, 1);
     ctx.globalAlpha = a;
-    btDrawText(ctx, battle.banner.text, BT_W / 2, 84, 'bold 32px sans-serif', '#ffe08a', 'rgba(8,12,16,0.9)');
+    btDrawText(ctx, battle.banner.text, BT_VW / 2, 84, 'bold 32px sans-serif', '#ffe08a', 'rgba(8,12,16,0.9)');
     ctx.globalAlpha = 1;
   }
+  btDrawRadar(ctx, cam);
 }
 function drawBattle(){
   if (!battle) return;
   btEnsureCanvas();
   if (!btCtx) return;
   const ctx = btCtx;
-  const scale = btCw / BT_W;
+  const scale = btCw / BT_VW;                       // v3.9.13 — 뷰포트(BT_VW×BT_VH) 기준 · 월드는 카메라가 기함을 추적
+  const cam = btUpdateCamera(false);
   ctx.setTransform(btDpr * scale, 0, 0, btDpr * scale, 0, 0);
-  ctx.clearRect(0, 0, BT_W, BT_H);
+  ctx.clearRect(0, 0, BT_VW, BT_VH);
   const t = battle.t;
   ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, BT_VW, BT_VH); ctx.clip();
+  ctx.translate(-cam.x, -cam.y);
   if (battle.shake > 0) ctx.translate(rand(-1, 1) * battle.shake * 22, rand(-1, 1) * battle.shake * 22);
   btDrawSea(ctx, t);
   btDrawWakes(ctx);
   btDrawGuides(ctx, t);
+  btDrawSteerMarker(ctx, t);
+  if (battle.retreating) btDrawRetreatEdge(ctx, t);
   battle.fireships.forEach(f => btDrawFireShip(ctx, f, t));
   const list = battle.ships.filter(s => !s.dead).sort((a, b) => a.y - b.y);
   list.forEach(s => btDrawShip(ctx, s, t));
@@ -9650,27 +9890,33 @@ function drawBattle(){
   btDrawParts(ctx);
   btDrawPops(ctx);
   ctx.restore();
-  btDrawHUD(ctx, t);
+  btDrawHUD(ctx, t, cam);
 }
 
 /* ---------- 입력 (조타 · 단축키) ---------- */
 (function(){
   const c = document.getElementById('battle-canvas'); if (!c) return;
-  const toWorld = e => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) / Math.max(1, r.width) * BT_W, y: (e.clientY - r.top) / Math.max(1, r.height) * BT_H }; };
+  // v3.9.13 — 카메라 오프셋(camX/camY) 반영: 화면 좌표 → 월드 좌표
+  const toWorld = e => {
+    const r = c.getBoundingClientRect();
+    const camX = (battle && battle.camX) || 0, camY = (battle && battle.camY) || 0;
+    return { x: (e.clientX - r.left) / Math.max(1, r.width) * BT_VW + camX, y: (e.clientY - r.top) / Math.max(1, r.height) * BT_VH + camY };
+  };
   let down = false;
   c.addEventListener('pointerdown', e => {
     if (!battle || battle.phase !== 'fight' || battle.paused) return;
     e.preventDefault(); down = true;
     try { c.setPointerCapture(e.pointerId); } catch (_) {}
-    battle.steer.active = true; battle.steerHold = 0;
+    battle.steer.active = true; battle.steerHold = BT_STEER_HOLD;
     const p = toWorld(e); battle.steer.x = p.x; battle.steer.y = p.y;
+    btRefreshControls();
   });
   c.addEventListener('pointermove', e => {
     if (!down || !battle) return;
     e.preventDefault();
-    const p = toWorld(e); battle.steer.x = p.x; battle.steer.y = p.y;
+    const p = toWorld(e); battle.steer.x = p.x; battle.steer.y = p.y; battle.steerHold = BT_STEER_HOLD;
   });
-  const up = () => { down = false; if (battle){ battle.steer.active = false; battle.steerHold = 2.2; } };
+  const up = () => { down = false; if (battle){ battle.steer.active = false; battle.steerHold = BT_STEER_HOLD; btRefreshControls(); } };
   c.addEventListener('pointerup', up);
   c.addEventListener('pointercancel', up);
   window.addEventListener('keydown', e => {
@@ -10476,6 +10722,7 @@ function superiorMainHtml(){
       <span class="ps-badge" id="sv-activity-radius">활동 반경: ${esc(superiorActivityRadiusLabel(s))}</span>
     </div>
     <div class="cmd-badge-line" id="sv-stat-badge">${(typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: s.name, img: s.icon, faction: s.faction }) : ''}</div>
+    <div class="tiny" id="sv-gov-escort" style="margin:2px 0 3px;font-weight:700;color:#5a4310;">${(typeof govEscortModalText === 'function') ? esc(govEscortModalText()) : ''}</div>
     ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 수행 중 — ${esc(m.label)}</b><span>봉급 ${m.rewardSilver}냥 · 공적 +${m.rewardMerit}${m.deadlineDay ? ' · 기한 ' + Math.max(0, m.deadlineDay - state.dayCount) + '일' : ''}</span></div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
     ${s.pendingReport ? `<div class="sv-mission" id="sv-pending-report"><b>✉️ ${esc(superiorPendingReportLine())}</b><span>${esc(s.pendingReport.label)} · D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}</span></div><div class="ps-note" id="sv-pending-note">✉️ 서면 보고서 이동 중 (D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}) — 정산 후 새 임무 가능</div>` : ''}
     <div class="sv-acts">
@@ -10520,6 +10767,23 @@ function superiorRouteEstDays(startId, stopIds){    // 시작 항구 → 경유�
   (stopIds || []).forEach(id => { const p = getPort(id); if (prev && p && p.id !== prev.id){ days += superiorLegDays(prev, p); prev = p; } });
   return Math.round(days * 10) / 10;
 }
+/* v3.9.13 — 보급 호송 목적지: 현재 항구에서 해로 3~5일 거리(가능하면)의 입항 가능한 항구 */
+function superiorConvoyDest(){
+  const s = state && state.superior; if (!s) return null;
+  const cur = getPort(state.player.curPort) || getPort(s.portId) || state.ports[0];
+  if (!cur) return null;
+  const range = Math.max(5, superiorRankRangeDays(s));
+  const all = realPorts().filter(p => p && !p.virtual && p.id !== cur.id && superiorPortEnterable(p, s));
+  const near = all.map(p => ({ p, a: superiorApproxLegDays(cur, p) })).filter(x => x.a > 0 && x.a <= range)
+    .sort((x, y) => x.a - y.a).slice(0, 14).map(x => x.p);
+  const cands = near.map(p => ({ p, d: superiorLegDays(cur, p) })).filter(x => x.d > 0);
+  if (!cands.length) return null;
+  const band = cands.filter(x => x.d >= 3 && x.d <= 5).sort((x, y) => Math.abs(x.d - 4) - Math.abs(y.d - 4) || (x.p.id < y.p.id ? -1 : 1));
+  if (band.length) return band[0].p;
+  const under = cands.filter(x => x.d < 3).sort((x, y) => y.d - x.d);
+  if (under.length) return under[0].p;
+  return cands.sort((x, y) => x.d - y.d)[0].p;
+}
 function superiorRankRangeDays(sup){                // v3.8 후속: 견습 20일(근거리) / 갑판장 35일(중거리) / 선장 이상 전 세계 자유
   const s = sup || (state && state.superior);
   const idx = (typeof superiorRankIdx === 'function') ? superiorRankIdx(s && s.merit, s ? superiorServiceDays(s) : 0) : 0;
@@ -10537,6 +10801,46 @@ function superiorActivityRadiusLabel(sup){           // 상관 명령 UI 1줄 �
 function superiorOnFlagship(){                       // 견습(지휘 0척) = 상관 기함 탑승 — 같은 배
   const s = state && state.superior;
   return !!(s && typeof superiorRankIdx === 'function' && superiorRankIdx(s.merit || 0, superiorServiceDays(s)) === 0);
+}
+/* v3.9.13 — 부하(상관 휘하) 직급별 관선 호위 함선 수 (소속 세력 관선 · 개인 소유 아님)
+   견습(0)·갑판장(1) 1척 · 선장(2) 2척 · 부제독(3) 3척 · 총사령관(4) 4척 정예 */
+function superiorRankIdxNow(){
+  const s = state && state.superior; if (!s) return -1;
+  return (typeof superiorRankIdx === 'function') ? superiorRankIdx(s.merit || 0, (typeof superiorServiceDays === 'function') ? superiorServiceDays(s) : 0) : (s.rankIdx || 0);
+}
+/* v3.9.13 — 부하(상관 휘하) 직급별 함대 편성 (현실 해군 위계 · 관선은 소속 세력 배 · 개인 소유 아님)
+   견습(0): 상관 기함 탑승 장교 + 관선 호위 1척
+   갑판장(1)·선장(2): 상관 기함은 별도 AI 아군 기함으로 참전 · 내 배는 호위선(직접 조타) · 추가 관선 갑판장 0 / 선장 1
+   부제독(3): 내 배가 기함 + 관선 호위 3척 · 총사령관(4): 내 배가 기함 + 관선 호위 4척 */
+function govFleetRole(){
+  const s = state && state.superior; if (!s) return 'own_flagship';
+  const idx = superiorRankIdxNow();
+  if (idx <= 0) return 'aboard';
+  if (idx <= 2) return 'escort';
+  return 'own_flagship';
+}
+function govEscortCount(){
+  const s = state && state.superior; if (!s) return 0;
+  const idx = superiorRankIdxNow();
+  if (idx <= 0) return 1;
+  if (idx === 1) return 0;
+  if (idx === 2) return 1;
+  if (idx === 3) return 3;
+  return 4;
+}
+function govEscortText(){
+  const s = state && state.superior; if (!s) return '';
+  const role = govFleetRole();
+  if (role === 'escort') return `🏛 ${s.name} 기함 (AI) · 내 배는 호위선`;
+  if (role === 'aboard') return `🏛 ${s.name} 기함 탑승 · 관선 배속 ${govEscortCount()}척`;
+  return `⚓ 내 기함 지휘 · 관선 호위 ${govEscortCount()}척`;
+}
+function govEscortModalText(){
+  const s = state && state.superior; if (!s) return '';
+  const role = govFleetRole();
+  if (role === 'escort') return `🏛 ${s.name} 기함 (AI) · 내 배는 호위선 — 관선 배속 ${govEscortCount()}척 (개인 소유 아님 · 승진 시 증편)`;
+  if (role === 'aboard') return `🏛 상관 기함 탑승 · 관선 배속 ${govEscortCount()}척 (개인 소유 아님 · 승진 시 증편)`;
+  return `⚓ 내 기함 지휘 · 관선 호위 ${govEscortCount()}척 (개인 소유 아님 · 승진 시 증편)`;
 }
 function superiorMissionTargetPortIds(sup){          // 현재 임무 목표 항구(활동 반경 예외)
   const s = sup || (state && state.superior); const m = s && s.mission; const set = new Set();
@@ -10838,8 +11142,16 @@ function superiorMakeMission(type){
     return { estDays, deadlineDays, deadline: deadlineDays, deadlineDay: day0 + deadlineDays };
   };
   if (type === 'convoy'){
-    const e = eta(now.id, []);   // 현지 해전 — 이동 없음
-    return { type:'convoy', label:'보급 호송 — 적 습격대 돌파 (해전)', rewardSilver: rw(60), rewardMerit: 12, trust: 5, risk: 3, stage:'go', ...e };
+    // v3.9.13 — 0일 무한 파밍 차단: 호송로 항구까지 이동(3~5일) 후 해전 · 봉급 배율 상한 2.0 · 공적 12 → 8
+    const cd = superiorConvoyDest();
+    const crw = Math.round(60 * Math.min(2.0, (s.salary || 30) / 30));
+    if (cd){
+      const e = eta(now.id, [cd.id]);
+      return { type:'convoy', targetPortId: cd.id, label:'보급 호송 — ' + cd.name + ' 해로 돌파 (해전)', rewardSilver: crw, rewardMerit: 8, trust: 5, risk: 3, stage:'go', ...e };
+    }
+    const est = 3 + ((day0 * 7) % 3);   // 목적지 항구가 없을 때 — 3~5일 고정
+    const dd = superiorDeadlineFor(est, 20);
+    return { type:'convoy', label:'보급 호송 — 적 습격대 돌파 (해전)', rewardSilver: crw, rewardMerit: 8, trust: 5, risk: 3, stage:'go', estDays: est, deadlineDays: dd, deadline: dd, deadlineDay: day0 + dd };
   }
   if (type === 'spy'){
     const t = superiorSpyTargetPort(s) || now;
@@ -10912,7 +11224,8 @@ function superiorMissionDesc(m){
     return `<b>${esc(goodName(m.goodId))} ${qty}개 조달 완료</b> — 보유 <b id="sv-trade-held">${held}/${qty}</b>. 이제 <b>${esc(home ? home.name : '상관 항구')}</b>의 ${esc((state.superior && state.superior.name) || '상관')}에게 납품·보고하라. (같은 함대·동행 중이면 어디서든 즉시 보고 가능)`;
   }
   if (m.type === 'patrol') return `정찰지 ${m.stops.length}곳을 차례로 순찰하라: ${m.stops.map(x => (x.visited ? '✓ ' : '· ') + esc((getPort(x.id) || {}).name || '-')).join(' ')}. 기착할 때마다 공적 일부 적립, 모두 돌면 보고.`;
-  if (m.type === 'convoy') return `적 습격대가 보급선을 노린다 — <b>해전</b>으로 돌파하라. 승리 시 공적 +${m.rewardMerit}.`;
+  if (m.type === 'convoy'){ const tp = m.targetPortId ? getPort(m.targetPortId) : null;
+    return `적 습격대가 보급선을 노린다 — ${tp ? `<b>${esc(tp.name)}</b>까지 보급선을 호송한 뒤 ` : ''}<b>해전</b>으로 돌파하라. 승리 시 공적 +${m.rewardMerit}. 호송전은 하루 1회.`; }
   if (m.type === 'spy'){
     const t = getPort(m.targetPortId);
     return `<b>${esc(t ? t.name : '-')}</b>(${esc(t ? t.owner : '-')})에 잠입해 첩보를 빼내라. 뇌물·설득·강행 일기토 중 선택.`;
@@ -10946,7 +11259,9 @@ function superiorMissionGo(m){
     if (here && here.id === nx.id) return { label:'📜 정찰 보고', sub: p ? p.name : '' };
     return { label:'▶ 출항', sub: p ? p.name : '' };
   }
-  if (m.type === 'convoy') return { label:'⚔ 해전 개시', sub:'보급선 돌파' };
+  if (m.type === 'convoy'){ const ct = m.targetPortId ? getPort(m.targetPortId) : null;
+    if (ct && state.player.curPort !== ct.id) return { label:'🧭 호송 항구로 출항', sub: ct.name };
+    return { label:'⚔ 해전 개시', sub:'보급선 돌파' }; }
   if (m.type === 'spy'){
     // v3.8.1 — 목표 항구에 있을 때만 잠입 실행 (원거리 즉시 잠입 버그 수정)
     const t = getPort(m.targetPortId);
@@ -10967,6 +11282,7 @@ function superiorMissionTargetNote(m){   // v3.8.1 — 목표 항구로 이동�
   if (state.player.curPort === t.id) return '';
   if (m.type === 'spy') return `📍 목표: ${josa(t.name, '로/으로')} 이동 후 잠입 가능`;
   if (m.type === 'assault') return `📍 목표: ${josa(t.name, '로/으로')} 이동 후 공성전 가능`;
+  if (m.type === 'convoy') return `📍 목표: ${josa(t.name, '로/으로')} 이동 후 호송 해전 가능`;
   return '';
 }
 function superiorMissionHtml(){
@@ -11034,11 +11350,24 @@ function superiorAcceptMission(){
     closeSuperiorModal(); superiorSailTo(nx.id); return;
   }
   if (m.type === 'convoy'){
+    const ct = m.targetPortId ? getPort(m.targetPortId) : null;
+    if (ct && state.player.curPort !== ct.id){     // v3.9.13 — 호송 항구로 이동(3~5일) 후 해전
+      closeSuperiorModal();
+      superiorSailTo(ct.id);
+      toast(`🧭 ${josa(ct.name, '로/으로')} 이동 — 도착하면 호송 해전을 시작할 수 있다`, 2400);
+      return;
+    }
+    if (state.lastConvoyDay != null && state.lastConvoyDay === (state.dayCount || 0)){
+      toast('⚔ 오늘은 이미 보급 호송전을 치렀다 — 내일 다시 (하루 1회)', 2600);
+      closeSuperiorModal(); openSuperiorModal('mission');
+      return;
+    }
     closeSuperiorModal();
     const supF = s.faction || state.player.faction;
     // v3.7 후속 — 자국(일본 소속인데 japan 습격대 등)·우방·자유항을 공격 대상으로 배정하던 버그 수정
     const spec = superiorMissionEnemySpec(supF, 'naval');
     s.voyageBattle = null;
+    state.lastConvoyDay = state.dayCount || 0;
     startNavalBattle(spec.name, null, { kind: spec.kind, img: spec.img, source: 'superior' });
     return;
   }
@@ -11474,6 +11803,10 @@ function superiorCheckArrival(p){
   }
   if (m.type === 'spy' && m.targetPortId === p.id && m.stage === 'go'){
     setTimeout(() => { if (state.superior === s && s.mission === m && !document.querySelector('.modal-overlay.show')) superiorSpyStart(); }, 300);
+  }
+  // v3.9.13 — 보급 호송 목적지 도착 → 임무 카드 자동 열림 (⚔ 해전 개시)
+  if (m.type === 'convoy' && m.targetPortId === p.id && m.stage === 'go'){
+    setTimeout(() => { if (state.superior === s && s.mission === m && m.stage === 'go' && !document.querySelector('.modal-overlay.show')) openSuperiorModal('mission'); }, 300);
   }
   // v3.8.1 — 공성 목표 항구 도착 → 임무 카드 자동 열림 (버튼이 ⚔ 공성전 개시로 전환)
   if (m.type === 'assault' && m.targetPortId === p.id && m.stage === 'go'){
@@ -15054,6 +15387,23 @@ function v37IsWarTime(){
   if (state.imjinWar === false) return false;
   return (state.year >= 1592 || state.phase === 'war');
 }
+/* v3.9.13 — 임진왜란 종전 전환: 1592 노량해전 정산 또는 1600년 1월 도달 시 평화기 · 전시 봉쇄 우호도를 전후 기본값(−15)으로 완화 */
+function v37EndImjinWar(){
+  if (!state) return false;
+  if (!state.imjinWar && state.phase === 'peace') return false;
+  state.imjinWar = false; state.phase = 'peace';
+  const home = state.player && state.player.faction;
+  try {
+    (DIPLO_WAR_PAIRS || []).forEach(([a, b]) => {
+      const base = DIPLO_BASE_MAP[v37PairKey(a, b)];
+      if (base == null) return;
+      if (home === a && state.relations && state.relations[b] != null && state.relations[b] < base) state.relations[b] = base;
+      else if (home === b && state.relations && state.relations[a] != null && state.relations[a] < base) state.relations[a] = base;
+    });
+  } catch (e) {}
+  if (typeof addLog === 'function') addLog('🕊 임진왜란 종전 — 평화기로 전환 (조선·명나라 ↔ 일본 우호 완화)');
+  return true;
+}
 
 function v37InitialRelation(fac){
   if (!state) return 0;
@@ -18303,6 +18653,7 @@ function endingInstallHooks(){
           endingEnsureDefaults();
           state.noryangResolved = true;
           state.noryangResolvedDate = `${state.year}.${state.month}.${state.day}`;
+          if (typeof v37EndImjinWar === 'function') v37EndImjinWar();
         }
       } catch (e) {}
       return r;
@@ -18332,6 +18683,7 @@ function endingInstallHooks(){
     advanceDay = function(){
       const r = _ad.apply(this, arguments);
       if (state){
+        if (state.year >= 1600 && (state.imjinWar === true || state.phase === 'war') && typeof v37EndImjinWar === 'function') v37EndImjinWar();
         endingDateReached = state.year >= 1600;   // 실제 날짜 진행으로 1600년/1620년 문턱 도달 (새 항해 시 초기화)
         if (!document.querySelector('.modal-overlay.show')) endingCheck();
       }
@@ -18345,7 +18697,7 @@ try { endingInstallHooks(); } catch (e) { console.warn('ending hooks', e); }
 
 /* ============================================================================
    part 18 (v3.8.9): 전설의 섬 3곳 — 🏛️ 아틀란티스 · 🏆 엘도라도 · 🌋 레무리아 + 실종·전설 인물 9인(초상화 내장)
-   + 🛞 수륙양용선(30,000냥 · 도면 3/3) + 내륙 전설의 도시 2곳(🏔️ 샹그릴라 · 🌿 파이티티 — 서로 다른 대륙 최심부) + 히든 진엔딩 「땅과 바다를 잇는 자」
+   + 🛞 수륙양용선(12,000냥 · 도면 3/3) + 내륙 전설의 도시 2곳(🏔️ 샹그릴라 · 🌿 파이티티 — 서로 다른 대륙 최심부) + 히든 진엔딩 「땅과 바다를 잇는 자」
    - v3.8.6 「시공의 섬」 1곳을 대서양·남태평양·남인도양 먼 외해 3곳으로 재배치 (MYTH_ISLANDS 별도 구조)
    - 실존 항구(state.ports·PORTS_DATA, v3.8.8 92개)와 완전히 분리 — /92 통계·해역 제패·엔딩 분기·상관 임무 풀·여객선·부관 도주지·공성전 제외
    - 처음엔 안개에 숨김(state.mythDiscovered[id] 미발견 → 평면 지도·3D 지구본·미니맵 마커 0)
@@ -18434,7 +18786,7 @@ function mythPlaceById(id){ return mythIslandById(id) || mythCityById(id); }
 /* ===== 🛞 수륙양용선 — v3.8.9 최종 엔드게임 로망 ===== */
 const AMPH_SHIP_NAME = '수륙양용선';
 const AMPH_SHIP_SUB = '아틀란티스·레무리아 합작선';
-const AMPH_COST_SILVER = 30000;      // 세이브당 1척 한정 · 후계자 계승 후에도 유지
+const AMPH_COST_SILVER = 12000;      // 세이브당 1척 한정 · 후계자 계승 후에도 유지
 const AMPH_BLUEPRINT_TOTAL = 3;      // 전설의 섬 3곳 발견 → 도면 1/3 → 2/3 → 3/3
 const AMPH_LAND_SPEED_BASE = 0.50;   // 육지에선 바다 속도의 50%
 const AMPH_LAND_SPEED_CHOE = 0.75;   // 샹그릴라 최치원 개조 후 75%
@@ -18820,7 +19172,7 @@ function mythCheckDiscovery(){
     } else {
       const bp = mythBlueprintCount();
       msg = '🌫 안개가 걷히며 전설의 섬 「' + m.name + '」가 모습을 드러냈다!'
-        + (bp >= AMPH_BLUEPRINT_TOTAL ? ' — 🛞 수륙양용선 도면 3/3 완성! (조선소·전설의 섬에서 30,000냥으로 건조)' : ' — 🛞 수륙양용선 도면 ' + bp + '/3');
+        + (bp >= AMPH_BLUEPRINT_TOTAL ? ' — 🛞 수륙양용선 도면 3/3 완성! (조선소·전설의 섬에서 12,000냥으로 건조)' : ' — 🛞 수륙양용선 도면 ' + bp + '/3');
     }
     if (typeof addLog === 'function') addLog(msg + ' — ' + m.hint);
     if (typeof sfx === 'function') sfx('discover');
@@ -18880,7 +19232,7 @@ function mythMenuRumorHtml(){
   const bp = mythBlueprintCount();
   const bpLine = mythAmphibBuilt()
     ? ('🛞 수륙양용선 보유' + (mythAmphibFlagship() ? ' · 기함 탑승 (육지 이동 가능)' : ' · 기함으로 탑승해야 육지 이동'))
-    : ('🛞 수륙양용선 도면 ' + bp + '/3' + (bp >= AMPH_BLUEPRINT_TOTAL ? ' — 조선소·전설의 섬에서 30,000냥으로 건조 가능' : ''));
+    : ('🛞 수륙양용선 도면 ' + bp + '/3' + (bp >= AMPH_BLUEPRINT_TOTAL ? ' — 조선소·전설의 섬에서 12,000냥으로 건조 가능' : ''));
   if (!parts.length) return '🌫 먼 바다 주점(대서양·남태평양·남인도양)에서 전설의 섬 소문을 들을 수 있다… · ' + bpLine;
   parts.push(bpLine);
   return parts.join(' · ');
@@ -20729,7 +21081,7 @@ function sqOfferProcure(p, rng, seedBase, excludeGoods){
   const cand = sqShuffle(cands, rng)[0];
   const client = sqClient('market', p, seedBase);
   const nm = goodName(cand.goodId);
-  const silver = Math.max(18, Math.round(cand.base * 0.55 * cand.qty)) + 12;
+  const silver = Math.max(18, Math.round(cand.base * 0.80 * cand.qty)) + 12;
   return { issuer:'market', portId:p.id, type:'procure', goodId:cand.goodId, qty:cand.qty, recPortId:cand.recPortId,
     title:`특산품 조달 — ${nm} ${cand.qty}개`,
     desc:`${client.role} ${client.name}: “${nm} ${cand.qty}개만 모아 주시오. ${p.name}에는 없는 물건이니 ${sqPortName(cand.recPortId)} 같은 다른 항구에서 구해 오시오.” (어느 항구에서 사든 수량만 채우면 됨 · 추천 항구는 힌트) — 보유 수량이 ${cand.qty}개가 되면 완료.`,
@@ -20742,7 +21094,7 @@ function sqOfferDeliver(p, rng, seedBase, excludeGoods){
   const cand = sqShuffle(cands, rng)[0];
   const client = sqClient('market', p, seedBase);
   const nm = goodName(cand.goodId);
-  const silver = Math.max(24, Math.round(cand.base * 0.75 * cand.qty)) + 22;
+  const silver = Math.max(24, Math.round(cand.base * 0.85 * cand.qty)) + 22;
   return { issuer:'market', portId:p.id, type:'deliver', goodId:cand.goodId, qty:cand.qty, recPortId:cand.recPortId,
     title:`급행 납품 — ${nm} ${cand.qty}개 (${p.name})`,
     desc:`${client.role} ${client.name}: “급한 주문이오! ${p.name}에는 없는 ${nm} ${cand.qty}개를 ${p.name} 교역소로 가져오시오. 어느 항구에서 구했든 상관없소.” — ${p.name}에 ${cand.qty}개를 들고 입항하면 납품 가능(납품 시 화물 소모).`,
@@ -20780,7 +21132,7 @@ function sqOfferRelief(p, rng, seedBase){
     title:`구호 물자 — ${nm} ${qty}개`,
     desc:`${client.role} ${client.name}: “흉작으로 백성이 곤하오. ${nm} ${qty}개만 ${p.name} 관청에 보태 주시오.” — ${nm} ${qty}개를 모아 보고하면 완료(납품 시 화물 소모 · 항구 치안 상승).`,
     clientRole: client.role, clientName: client.name,
-    reward: { silver: Math.max(10, Math.round(base * 0.45 * qty)) + 8, rep: 4, merit: 3, relation: 5, relationFaction: p.owner },
+    reward: { silver: Math.max(10, Math.round(base * 0.65 * qty)) + 8, rep: 4, merit: 3, relation: 5, relationFaction: p.owner },
     deadlineDays: 40 };
 }
 function sqOfferSpy(p, rng, seedBase){
@@ -21433,7 +21785,7 @@ SQ_TWIST_CHOOSE.wreck_clue = function(q, choice){
 };
 
 /* ---- 6. 관청 — 치안/첩보 딜레마 ---- */
-function sqJusticeBribe(q){ return Math.max(40, Math.round((q.reward.silver || 30) * 0.8) + 30); }
+function sqJusticeBribe(q){ return Math.max(60, Math.round((q.reward.silver || 30) * 1.2) + 40); }
 SQ_TWIST_OPEN.justice_dilemma = function(q){
   const ch = sqWitChancePct(0);
   const bribe = sqJusticeBribe(q), big = Math.round(bribe * 1.6);
@@ -21441,7 +21793,7 @@ SQ_TWIST_OPEN.justice_dilemma = function(q){
     `<p class="ev-text" style="margin-top:0;">${q.type === 'spy' ? '적항 잠입 중' : '순찰 중'} 밀수꾼(내통자)의 은밀한 거래 현장을 목격했다.</p>
      <div class="ps-acts">
        ${sqTwistBtn(q, 0, 'arrest', '⛓ 체포·보고', '명성 +3 · 공적 +2 · 신뢰 +1', 'ok')}
-       ${sqTwistBtn(q, 1, 'deal', '🤝 묵인·거래', `은화 +${fmt(bribe)} · 치안 −3 · 명성 −1`, 'no')}
+       ${sqTwistBtn(q, 1, 'deal', '🤝 묵인·거래', `은화 +${fmt(bribe)} · 명성 −1`, 'no')}
        ${sqTwistBtn(q, 2, 'informant', '♟ 역정보 활용', `지략 판정 ${ch}% · 성공 시 은화 +${fmt(big)}`)}
      </div>`);
 };
@@ -21462,12 +21814,10 @@ SQ_TWIST_CHOOSE.justice_dilemma = function(q, choice){
     sqTwistDone(q, 'deal', true);
     state.silver = (state.silver || 0) + bribe;
     state.reputation = Math.max(0, (state.reputation || 0) - 1);
-    const pp = getPort(state.player && state.player.curPort);
-    if (pp && !pp.virtual) pp.stability = clamp((pp.stability || 50) - 3, 0, 100);
-    addLog(`🤝 밀수 묵인 — 은화 +${fmt(bribe)} · 명성 −1 · 치안 −3`);
+    addLog(`🤝 밀수 묵인 — 은화 +${fmt(bribe)} · 명성 −1`);
     if (typeof sfx === 'function') sfx('coin');
     sqRefreshAllUi(); if (typeof saveGame === 'function') saveGame(true);
-    sqTwistResult('🤝 치안 — 묵인·거래', `<p class="ev-text" style="margin-top:0;">밀수꾼이 봉투를 건넸다. 은화 <b>+${fmt(bribe)}냥</b>을 받았지만 명성 −1 · 항구 치안 −3.</p>`);
+    sqTwistResult('🤝 치안 — 묵인·거래', `<p class="ev-text" style="margin-top:0;">밀수꾼이 봉투를 건넸다. 은화 <b>+${fmt(bribe)}냥</b>을 받았지만 명성 −1.</p>`);
     return;
   }
   if (choice === 'informant'){
@@ -21814,21 +22164,21 @@ function sqBuildLinkedOffer(p, v, act, seed){
         title: v.title + ' — ' + nm + ' ' + qty + '개',
         desc: `${client.role} ${client.name}: “${fill}” — ${p.name}에 ${nm} ${qty}개를 들고 입항하면 납품(화물 소모).`,
         clientRole: client.role, clientName: client.name,
-        reward: { silver: Math.max(40, Math.round(base * 0.7 * qty)) + 30, rep: 4, merit: 4 },
+        reward: { silver: Math.max(40, Math.round(base * 0.85 * qty)) + 30, rep: 4, merit: 4 },
         deadlineDays: 30 };
     } else if (v.type === 'procure'){
       o = { issuer: v.issuer, portId: p.id, type:'procure', goodId: gid, qty, recPortId: rec.id,
         title: v.title + ' — ' + nm + ' ' + qty + '개',
         desc: `${client.role} ${client.name}: “${fill}” — ${nm} ${qty}개를 모아 보고하면 완료.`,
         clientRole: client.role, clientName: client.name,
-        reward: { silver: Math.max(36, Math.round(base * 0.55 * qty)) + 24, rep: 4, merit: 4 },
+        reward: { silver: Math.max(36, Math.round(base * 0.80 * qty)) + 24, rep: 4, merit: 4 },
         deadlineDays: 36 };
     } else {
       o = { issuer: v.issuer, portId: p.id, type:'relief', goodId: gid, qty, recPortId: rec.id,
         title: v.title + ' — ' + nm + ' ' + qty + '개',
         desc: `${client.role} ${client.name}: “${fill}” — ${nm} ${qty}개를 모아 보고하면 완료(납품 시 화물 소모 · 항구 치안 상승).`,
         clientRole: client.role, clientName: client.name,
-        reward: { silver: Math.max(30, Math.round(base * 0.5 * qty)) + 20, rep: 5, merit: 5, relation: 2, relationFaction: p.owner },
+        reward: { silver: Math.max(30, Math.round(base * 0.65 * qty)) + 20, rep: 5, merit: 5, relation: 2, relationFaction: p.owner },
         deadlineDays: 36 };
     }
   } else if (v.type === 'spy'){
@@ -22415,10 +22765,10 @@ function sqOnFactionChange(){
    · 학회 보고 화면에 각 발견물 예상 은화·명성 + 1줄 근거(근거리 ×0.55 · ★2) 표시
 ============================================================================ */
 const ACAD_TIERS = {
-  1: { stars:'★',    label:'일반 지형·항로',     silver:14, rep:1 },
-  2: { stars:'★★',   label:'명승·문화지',        silver:24, rep:2 },
-  3: { stars:'★★★',  label:'희귀 유적·기현상',   silver:40, rep:3 },
-  4: { stars:'★★★★', label:'전설·신화',         silver:64, rep:5 }
+  1: { stars:'★',    label:'일반 지형·항로',     silver:40, rep:1 },
+  2: { stars:'★★',   label:'명승·문화지',        silver:70, rep:2 },
+  3: { stars:'★★★',  label:'희귀 유적·기현상',   silver:110, rep:3 },
+  4: { stars:'★★★★', label:'전설·신화',         silver:180, rep:5 }
 };
 const ACAD_DISC_TIER = {
   /* 동아시아 */
