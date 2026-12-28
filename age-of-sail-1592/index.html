@@ -1012,6 +1012,33 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
   #sv-act-voyage .sub{font-size:8.5px;letter-spacing:0}
 }
 
+/* v3.9.18 — Sail-with-Superior expedition route selection · stop dock bar · briefing */
+#sv-act-voyage .lb{white-space:normal;line-height:1.08}
+#sv-act-voyage .sub{white-space:normal;line-height:1.1}
+.sv-brief{margin:0 0 6px;padding:4px 8px;border:1.5px solid var(--gold);border-radius:6px;background:#fff6df;color:#4a3410;font-size:11px;font-weight:800;line-height:1.3;white-space:normal;word-break:keep-all}
+.sv-return{display:block;width:100%;margin:5px 0 0;padding:6px 8px;text-align:center;border-color:#b9862a;background:linear-gradient(180deg,#fff4cf,#f0d68d);color:#3a2a16}
+.sv-return b{display:block;font-size:12px;font-weight:900;white-space:normal;line-height:1.2}
+.sv-return .ps-sub{margin-top:2px;font-size:10px;font-weight:800}
+.sv-routes{display:flex;flex-direction:column;gap:5px;margin:5px 0}
+.sv-route{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:2px;min-height:0;padding:6px 8px;white-space:normal;line-height:1.25;background:linear-gradient(180deg,#fffaf0,#f3e6c8);border-color:#c9a04a;color:var(--ink)}
+.sv-route-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
+.sv-route-head b{font-size:12.5px;font-weight:900;color:#4a3410}
+.sv-route-meta{font-size:10px;font-weight:800;color:#7a5a22;white-space:nowrap}
+.sv-route-stops{font-size:12px;font-weight:900;color:#0b4a5c;white-space:normal}
+.sv-route-rew{font-size:10.5px;font-weight:800;color:#5a4310;white-space:normal}
+.sv-route-rew i{font-style:normal;font-weight:700;color:#7a5a22}
+.sv-route-desc{font-size:10px;color:#7a5a22;white-space:normal}
+.sv-dock-bar{flex-shrink:0;display:flex;flex-direction:column;gap:4px;margin:0 8px 5px;padding:5px 8px;border:1.5px solid var(--gold);border-radius:8px;background:linear-gradient(180deg,#fff6da,#f3e2b3);color:#4a3410}
+.sv-dock-brief{font-size:11px;font-weight:800;line-height:1.3;white-space:normal;word-break:keep-all}
+.sv-dock-row{display:flex;gap:5px;align-items:stretch}
+.sv-dock-btn{flex:1;min-height:38px;font-size:12.5px;font-weight:900;background:linear-gradient(180deg,#fff4cf,#f0d68d);border-color:#c9a04a;white-space:normal;line-height:1.15;padding:4px 6px}
+.sv-dock-cmd{flex-shrink:0;min-width:42px;min-height:38px;font-size:14px;padding:2px 6px}
+@media (max-width:420px){
+  .sv-dock-brief{font-size:10.5px}
+  .sv-dock-btn{font-size:12px}
+  .sv-route-rew{font-size:10px}
+}
+
 </style>
 </head>
 <body>
@@ -1090,6 +1117,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
         </div>
       </div>
       <div id="pv-siege-warn" class="diplo-warn siege-bar" style="display:none;"></div>
+      <div id="sv-dock-bar" class="sv-dock-bar" style="display:none;"></div>
       <nav id="port-facilities">
         <button class="paper-btn active" data-fac="market" onclick="setPortFac('market')">Market</button>
         <button class="paper-btn" data-fac="tavern" onclick="setPortFac('tavern')">Tavern</button>
@@ -4832,9 +4860,19 @@ function advanceDay(){
   if (typeof sqAdvanceDayCheck === 'function') sqAdvanceDayCheck();   
   if (!quietAdvance && typeof superiorPendingReportCheck === 'function') superiorPendingReportCheck();   
   
-  if (!quietAdvance && state.superior && state.superior.mission && state.superior.mission.type === 'voyage' && state.player.route && state.player.routeMode !== 'land'){
+  // v3.5 — surprise events while sailing with the superior
+  // v3.9.18 — companionVoyage expeditions now trigger one real incident per leg at sea
+  if (!quietAdvance && state.superior && state.player.route && state.player.routeMode !== 'land'){
     const _sv = state.superior;
-    if (state.dayCount - (_sv.voyageEvDay ?? -99) >= 2 && Math.random() < 0.22){ _sv.voyageEvDay = state.dayCount; if (typeof superiorVoyageEvent === 'function'){ superiorVoyageEvent(); return; } }
+    const _cv = _sv.companionVoyage;
+    if (_cv){
+      if (!_cv.evThisLeg && (_cv.legStartDay == null || state.dayCount - _cv.legStartDay >= 1)){
+        _cv.evThisLeg = true; _sv.voyageEvDay = state.dayCount;
+        if (typeof superiorVoyageEvent === 'function'){ superiorVoyageEvent(); return; }
+      }
+    } else if (_sv.mission && _sv.mission.type === 'voyage'){
+      if (state.dayCount - (_sv.voyageEvDay ?? -99) >= 2 && Math.random() < 0.22){ _sv.voyageEvDay = state.dayCount; if (typeof superiorVoyageEvent === 'function'){ superiorVoyageEvent(); return; } }
+    }
   }
   
   if (!quietAdvance && typeof v36AdvanceDayCheck === 'function' && v36AdvanceDayCheck()) return;
@@ -5251,6 +5289,7 @@ function doDepartPort(){
   }
   document.getElementById('port-view').classList.remove('show');
   document.body.classList.remove('in-port');
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();   // v3.9.18 — hide the companion dock bar on departure
   revealAt(state.player.x, state.player.y, sightRadius(), true);
   state.lastReveal = [state.player.x, state.player.y];
   view.follow = true;
@@ -5455,6 +5494,7 @@ function renderPortBody(){
   const el = document.getElementById('port-body');
   if (!el || !state) return;
   const p = getPort(state.player.curPort); if (!p) return;
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();   // v3.9.18 — companion dock bar (briefing · next stop departure)
   if (p.virtual && typeof renderCollabPortBody === 'function'){ renderCollabPortBody(el, p); if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons(); return; }   
   if (curPortFac === 'market') renderMarket(el, p);
   else if (curPortFac === 'tavern') renderTavern(el, p);
@@ -11043,6 +11083,7 @@ let startYear = 1589;
 let startSubordinate = true;          
 let superiorOrderFlag = false;
 let superiorView = 'main';
+let superiorVoyageChoices = [];   // v3.9.18 — companion expedition route candidates (short · medium · long)
 
 function setStartScenario(y){
   startYear = y;
@@ -11139,6 +11180,22 @@ function superiorRankIdx(merit, days){
 }
 function superiorRankOf(s){ return SUPERIOR_RANKS[superiorRankIdx(s && s.merit, superiorServiceDays(s))]; }
 function superiorRankOfIdx(s){ return superiorRankIdx(s && s.merit, superiorServiceDays(s)); }
+/* v3.9.18 — solo missions (personal missions) unlock at Commodore (rankIdx >= 2). Midshipmen & Captains sail with the superior only */
+function superiorPersonalMissionUnlocked(sup){
+  const s = sup || (state && state.superior); if (!s) return false;
+  return superiorRankIdx(s.merit || 0, superiorServiceDays(s)) >= 2;
+}
+/* v3.9.18 — superior's location: the port where the superior is docked (s.portId, else homePortId) */
+function superiorCurrentPortId(sup){
+  const s = sup || (state && state.superior); if (!s) return null;
+  return s.portId || s.homePortId || null;
+}
+function superiorCurrentPort(sup){ return getPort(superiorCurrentPortId(sup)); }
+function superiorWithPlayerPort(sup){
+  const s = sup || (state && state.superior); if (!s || !state || !state.player) return false;
+  const id = superiorCurrentPortId(s);
+  return !!id && id === state.player.curPort;
+}
 function superiorAddress(s){ const r = superiorRankOf(s); return `${s.name} — ${r.call} ${state.player.name} speaks to `; }
 
 
@@ -11251,8 +11308,11 @@ function superiorTitle(){
 function openSuperiorModal(view){
   if (!state || !state.superior) return;
   superiorView = view || 'main';
-  document.getElementById('sv-title').textContent = superiorTitle();
-  document.getElementById('sv-body').innerHTML = superiorView === 'mission' ? superiorMissionHtml() : superiorMainHtml();
+  const s = state.superior;
+  if (superiorView === 'routes' && (!superiorVoyageChoices || !superiorVoyageChoices.length)) superiorVoyageChoices = superiorBuildCompanionRoutes(s);
+  document.getElementById('sv-title').textContent = superiorView === 'routes' ? `⚓ Sail with Superior — Choose an Expedition Route · ${s.name}` : superiorTitle();
+  document.getElementById('sv-body').innerHTML = superiorView === 'mission' ? superiorMissionHtml()
+    : superiorView === 'routes' ? superiorVoyageRoutesHtml() : superiorMainHtml();
   document.getElementById('modal-superior').classList.add('show');
 }
 function closeSuperiorModal(){ document.getElementById('modal-superior').classList.remove('show'); }
@@ -11264,12 +11324,24 @@ function superiorMainHtml(){
   const port = getPort(s.portId);
   const nextRank = SUPERIOR_RANKS[superiorRankIdx(s.merit, superiorServiceDays(s)) + 1];
   const _days = superiorServiceDays(s);
+  const _rankIdx = superiorRankIdx(s.merit || 0, _days);
+  const _unlocked = _rankIdx >= 2;   // v3.9.18 — solo missions unlock at Commodore
+  const _atSupPort = (typeof superiorWithPlayerPort === 'function') ? superiorWithPlayerPort(s) : true;
+  const _supPort = (typeof superiorCurrentPort === 'function') ? superiorCurrentPort(s) : port;
+  const _supPortName = _supPort ? _supPort.name : '-';
   const _nextMeritNeed = nextRank ? Math.max(0, nextRank.min - (s.merit || 0)) : 0;
   const _nextDaysNeed = nextRank ? Math.max(0, (nextRank.days || 0) - _days) : 0;
   const _comp = s.companionVoyage || null;
+  const _compNext = _comp ? ((_comp.stops || []).find(x => !x.visited) || null) : null;
+  const _compNextName = _compNext ? ((getPort(_compNext.id) || {}).name || '-') : '';
+  const _compDocked = !!(_comp && _comp.dockedAt && _comp.dockedAt === state.player.curPort);
+  const _compBrief = _compDocked ? superiorCompanionStopBrief(s, _comp, getPort(_comp.dockedAt)) : '';
   const _handReady = (typeof superiorHandReady === 'function') ? superiorHandReady(s) : false;
   const _missionSub = s.pendingReport ? '✉️ Written report in transit' : (m ? (m.stage === 'report' ? '📜 Awaiting Report · Captain\'s Orders' : '📜 Captain\'s Orders: ' + m.label) : (_handReady ? '📜 Awaiting Orders — press to check' : '⏳ Awaiting Orders (after escort stop/battle)'));
   const _srcBadge = s.source === 'recruited' ? 'recruited officer' : (s.source === 'surrender' ? 'from surrender' : 'volunteer subordinate');
+  const _voyageLb = _comp ? (_compNext ? `⚓ Depart for Next Stop (${_compNextName})` : `⚓ Complete Expedition (bonus +${_comp.bonusMerit || 0})`) : '⚓ Sail with Superior (Expedition)';
+  const _voyageSub = !_atSupPort && !_comp ? '🔒 Superior is elsewhere' : (_comp ? `⚓ ${_comp.kindLabel || 'Sail with Superior'} · ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} stops` : `⭐ Default · Superior flagship & escorts cover${m ? ' · 📋 parallel' : ''}`);
+  const _voyageDis = s.pendingReport || (!_atSupPort && !_comp) ? 'disabled' : '';
   return `<div class="ps-head">
       ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
       <div class="ps-say"><p>${esc(superiorAddress(s))}</p><p>${esc(rank.line)}</p><p class="ps-quote" id="sv-persona-quote">“${esc(superiorPersonaLine(s, 'greet'))}”</p></div>
@@ -11288,20 +11360,23 @@ function superiorMainHtml(){
     </div>
     <div class="cmd-badge-line" id="sv-stat-badge">${(typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: s.name, img: s.icon, faction: s.faction }) : ''}</div>
     <div class="tiny" id="sv-gov-escort" style="margin:2px 0 3px;font-weight:700;color:#5a4310;">${(typeof govEscortModalText === 'function') ? esc(govEscortModalText()) : ''}</div>
-    ${_comp ? `<div class="sv-mission" id="sv-companion-now"><b>⚓ Escort Voyage — ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} calls</b><span>${_comp.stops.map(x => (x.visited ? '✓' : '·') + esc((getPort(x.id) || {}).name || '-')).join(' ')}</span></div>` : ''}
+    ${_comp ? `<div class="sv-mission" id="sv-companion-now"><b>⚓ Sailing together — ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} stops · ${esc(_comp.kindLabel || 'Sail with Superior')}</b><span>${_comp.stops.map(x => (x.visited ? '✓' : '·') + esc((getPort(x.id) || {}).name || '-')).join(' ')}</span></div>${_compBrief ? `<div class="sv-brief" id="sv-companion-brief">${esc(_compBrief)}</div>` : ''}` : ''}
     ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 In progress —  ${esc(m.label)}</b><span>Salary ${m.rewardSilver} Ducats · Merit +${m.rewardMerit}${m.deadlineDay ? ' · Deadline ' + Math.max(0, m.deadlineDay - state.dayCount) + ' days' : ''}</span></div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
     ${s.pendingReport ? `<div class="sv-mission" id="sv-pending-report"><b>✉️ ${esc(superiorPendingReportLine())}</b><span>${esc(s.pendingReport.label)} · D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}</span></div><div class="ps-note" id="sv-pending-note">✉️ Written report in transit (D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}) — new missions available after settlement</div>` : ''}
     <div class="sv-acts">
-      <button class="paper-btn sv-act" id="sv-act-voyage" onclick="superiorVoyage()"><span class="lb">⚓ Sail with Superior (Fleet Departure)</span><span class="sub ok">⭐ Default · Superior flagship & escorts cover${_comp ? ' · sailing together' : ''}${m ? ' · 📋 parallel' : ''}</span></button>
-      <button class="paper-btn sv-act" id="sv-act-mission" ${(s.pendingReport || (!m && !_handReady)) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">📋 Personal Mission</span><span class="sub">${esc(_missionSub)}</span></button>
+      <button class="paper-btn sv-act" id="sv-act-voyage" ${_voyageDis} onclick="superiorVoyage()"><span class="lb">${esc(_voyageLb)}</span><span class="sub ${_voyageDis ? 'no' : 'ok'}">${esc(_voyageSub)}</span></button>
+      ${(_unlocked || m) ? `<button class="paper-btn sv-act" id="sv-act-mission" ${(!_unlocked ? false : (s.pendingReport || (!m && !_handReady))) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">${_unlocked ? '📋 Personal Mission' : '📋 Active Mission'}</span><span class="sub">${esc(_missionSub)}</span></button>` : ''}
       <button class="paper-btn sv-act" id="sv-act-independent" ${afford ? '' : 'disabled'} onclick="superiorIndependence()"><span class="lb">🚢 Independence Granted</span><span class="sub ${afford ? 'ok' : 'no'}">${via === 'merit' ? 'Grand Admiral · Available!' : via === 'silver' ? `Ducats  ${fmt(SUPERIOR_INDEP_SILVER)} available!` : `Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days`}</span></button>
       <button class="paper-btn sv-act" id="sv-act-coup" onclick="superiorCoupDuel()"><span class="lb">⚔ Mutiny · Rebellion</span><span class="sub">Duel</span></button>
       <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 Night Desertion</span><span class="sub">Free Independence</span></button>
     </div>
-    ${!m ? `<div class="ps-note" id="sv-handdown-wait">📜 Awaiting a personal mission — sail together with <b>⚓ Sail with Superior</b>; the captain sometimes hands down a personal mission after port calls or battles.${_handReady ? ' (available now)' : ''}</div>` : `<div class="ps-note" id="sv-handdown-note">📜 Captain's Orders: <b>${esc(m.label)}</b> — progress and reporting continue while sailing with the superior.</div>`}
-    <div class="ps-note" id="sv-rule-note">Operating radius:  <b>${(function(){ const i = superiorRankIdx(s.merit || 0, _days); return i === 0 ? 'Short range (superior\'s region, about 20 days — expands on promotion to Captain)' : i === 1 ? 'Medium range (adjacent regions, about 35 days — worldwide on promotion to Commodore)' : 'Free sailing worldwide'; })()}</b>  · Flagship command:  <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>Independence conditions:  <b>Grand Admiral</b> (Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days, grant +200 Ducats) or  <b>Commodore or above</b>  + Ducats  ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` Next promotion <b>${nextRank.name}</b>more Merit ${_nextMeritNeed}  · Service  ${_nextDaysNeed} days.` : ' Highest rank — independence granted.'}</div>`;
+    ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 Return to Superior (${esc(_supPortName)})</b><div class="ps-sub ok">Set course · travel — dock there to sail together again</div></button><div class="ps-note" id="sv-sup-away-note">⚠ Your superior is docked at <b>${esc(_supPortName)}</b> — return there to launch a Sail with Superior expedition.</div>` : ''}
+    ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>Solo missions (personal missions)</b> unlock at <b>Commodore</b> rank — Merit 300 · Service 240 days. For now build merit with <b>⚓ Sail with Superior (Expedition)</b>.</div>` : ''}
+    ${!_unlocked && m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>Midshipmen and Captains</b> receive no new personal missions — only completing/reporting a mission already in progress. Solo missions unlock at <b>Commodore</b> rank.</div>` : ''}
+    ${_unlocked && !m ? `<div class="ps-note" id="sv-handdown-wait">📜 Awaiting a personal mission — sail together with <b>⚓ Sail with Superior</b>; the captain sometimes hands down a personal mission after port calls or battles.${_handReady ? ' (available now)' : ''}</div>` : ''}
+    ${m ? `<div class="ps-note" id="sv-handdown-note">📜 Captain's Orders: <b>${esc(m.label)}</b> — progress and reporting continue while sailing with the superior.</div>` : ''}
+    <div class="ps-note" id="sv-rule-note">Operating radius:  <b>${(function(){ const i = _rankIdx; return i === 0 ? 'Short range (superior\'s region, about 20 days — expands on promotion to Captain)' : i === 1 ? 'Medium range (adjacent regions, about 35 days — worldwide on promotion to Commodore)' : 'Free sailing worldwide'; })()}</b>  · Flagship command:  <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>Independence conditions:  <b>Grand Admiral</b> (Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days, grant +200 Ducats) or  <b>Commodore or above</b>  + Ducats  ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` Next promotion <b>${nextRank.name}</b>more Merit ${_nextMeritNeed}  · Service  ${_nextDaysNeed} days.` : ' Highest rank — independence granted.'}</div>`;
 }
-
 
 const SUPERIOR_LEG_CACHE = {};
 function superiorApproxLegDays(fromPort, toPort){   
@@ -11517,6 +11592,212 @@ function superiorNearbyPorts(n){
   return out.length ? out : realPorts().filter(p => p.id !== cp.id).slice(0, n || 4);
 }
 
+
+/* ===== v3.9.18 — Sail-with-Superior expedition routes: Short Coastal Patrol · Medium Escort Expedition · Long Ocean Expedition ===== */
+const SUPERIOR_COMPANION_ROUTE_DEFS = {
+  short:  { kind:'short',  label:'Short Coastal Patrol',       desc:'2 nearby ports — quick merit, steady rewards',        minStops:2, maxStops:2, bonusMerit:10, risk:1, silverBase:15, silverPer:10, trustBase:2 },
+  medium: { kind:'medium', label:'Medium Escort Expedition',   desc:'Far ports in region or nearby sea, 2–3 stops — more pay & merit', minStops:2, maxStops:3, bonusMerit:25, risk:2, silverBase:30, silverPer:12, trustBase:3 },
+  long:   { kind:'long',   label:'Long Ocean Expedition',      desc:'3 ports in other seas — big completion bonus, more incidents', minStops:3, maxStops:3, bonusMerit:45, risk:3, silverBase:45, silverPer:15, trustBase:4 }
+};
+function superiorCompanionRouteKinds(sup){
+  const s = sup || (state && state.superior);
+  const idx = s ? superiorRankIdx(s.merit || 0, superiorServiceDays(s)) : 0;
+  return idx >= 1 ? ['short', 'medium', 'long'] : ['short', 'medium'];   // v3.9.18 — Long Ocean Expeditions unlock from Captain rank
+}
+function superiorOrderRouteStops(cur, list){
+  const rem = (list || []).slice(), out = [];
+  let cx = cur.x, cy = cur.y;
+  while (rem.length){
+    rem.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+    const p = rem.shift(); out.push(p); cx = p.x; cy = p.y;
+  }
+  return out;
+}
+function superiorPickBudgetRoute(cur, pool, minN, maxN, maxTotal, maxLeg){
+  const rem = (pool || []).slice();
+  const target = minN + Math.floor(Math.random() * (maxN - minN + 1));
+  const out = [];
+  let at = cur, total = 0;
+  for (let k = 0; k < target && rem.length; k++){
+    const candidates = rem.map(p => ({ p, d: superiorLegDays(at, p) })).filter(x => x.d > 0.2 && x.d <= maxLeg && total + x.d <= maxTotal);
+    if (!candidates.length) break;
+    candidates.sort((a, b) => a.d - b.d);
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    out.push(pick.p); total += pick.d; at = pick.p;
+    rem.splice(rem.indexOf(pick.p), 1);
+  }
+  if (out.length < minN){
+    while (out.length < minN && rem.length){
+      const c = rem.map(p => ({ p, d: superiorLegDays(at, p) })).filter(x => x.d > 0).sort((a, b) => a.d - b.d)[0];
+      if (!c) break;
+      out.push(c.p); at = c.p; rem.splice(rem.indexOf(c.p), 1);
+    }
+  }
+  return out;
+}
+function superiorCompanionRoutePickStops(sup, kind){
+  const s = sup || (state && state.superior); if (!s) return [];
+  const cur = getPort(state.player.curPort) || getPort(s.portId) || getPort(s.homePortId); if (!cur) return [];
+  const idx = superiorRankIdx(s.merit || 0, superiorServiceDays(s));
+  const rid = regionOfPort(cur);
+  const range = superiorRankRangeDays(s);
+  const enter = p => p && !p.virtual && p.id !== cur.id && superiorPortEnterable(p, s);
+  const all = realPorts().filter(enter);
+  const approx = p => superiorApproxLegDays(cur, p);
+  const same = all.filter(p => regionOfPort(p) === rid).sort((a, b) => approx(a) - approx(b));
+  const other = all.filter(p => regionOfPort(p) !== rid).sort((a, b) => approx(a) - approx(b));
+  const recent = new Set(s.recentStops || []);
+  const fresh = arr => { const f = arr.filter(p => !recent.has(p.id)); return f.length ? f : arr; };
+
+  if (kind === 'short'){
+    const cand = fresh(same).slice(0, 6);
+    const withD = cand.map(p => ({ p, d: superiorLegDays(cur, p) })).filter(x => x.d > 0).sort((a, b) => a.d - b.d);
+    const picked = withD.slice(0, Math.min(2, withD.length)).map(x => x.p);
+    if (picked.length < 2){
+      other.slice(0, 4).map(p => ({ p, d: superiorLegDays(cur, p) })).sort((a, b) => a.d - b.d).forEach(x => { if (picked.length < 2 && picked.indexOf(x.p) < 0) picked.push(x.p); });
+    }
+    return superiorOrderRouteStops(cur, picked);
+  }
+
+  if (kind === 'medium'){
+    // far ports in the same region (skipping the 5 nearest for the short band) + nearby ports of an adjacent sea
+    const sameFar = same.slice(Math.min(5, Math.max(0, same.length - 2)));
+    const otherNear = other.filter(p => approx(p) <= 20);
+    const pool0 = fresh(sameFar.concat(otherNear)).slice(0, 12);
+    const withD = pool0.map(p => ({ p, d: superiorLegDays(cur, p) })).filter(x => x.d > 0);
+    const maxFirst = idx <= 0 ? 14 : 16;
+    const maxTotal = idx <= 0 ? 22 : 28;
+    const firstOk = withD.filter(x => x.d <= maxFirst).sort((a, b) => a.d - b.d).map(x => x.p);
+    const usePool = firstOk.length >= 2 ? firstOk : withD.sort((a, b) => a.d - b.d).slice(0, 6).map(x => x.p);
+    return superiorPickBudgetRoute(cur, usePool, 2, 3, maxTotal, 10);
+  }
+
+  if (kind === 'long'){
+    // ports in other seas, farther than the medium band, 3 stops (from Captain rank)
+    const firstMaxApprox = Math.min(range, idx === 1 ? 35 : 45);
+    const farPool = other.filter(p => approx(p) <= firstMaxApprox && approx(p) >= 14);
+    const pool0 = fresh(farPool.length >= 4 ? farPool : other.slice(0, 12)).slice(0, 12);
+    const withD = pool0.map(p => ({ p, d: superiorLegDays(cur, p) })).filter(x => x.d > 0).sort((a, b) => a.d - b.d);
+    const firstOkD = idx === 1 ? 24 : 38;
+    const maxTotal = idx === 1 ? 55 : 80;
+    const firstOk = withD.filter(x => x.d <= firstOkD && x.d >= 6).map(x => x.p);
+    const usePool = firstOk.length >= 3 ? firstOk : withD.slice(0, 10).map(x => x.p);
+    return superiorPickBudgetRoute(cur, usePool, 3, 3, maxTotal, 20);
+  }
+  return [];
+}
+function superiorBuildCompanionRoutes(sup){
+  const s = sup || (state && state.superior); if (!s) return [];
+  const cur = getPort(state.player.curPort) || getPort(s.portId) || getPort(s.homePortId); if (!cur) return [];
+  const out = [];
+  superiorCompanionRouteKinds(s).forEach(kind => {
+    const def = SUPERIOR_COMPANION_ROUTE_DEFS[kind]; if (!def) return;
+    const stops = superiorCompanionRoutePickStops(s, kind);
+    if (!stops.length) return;
+    const estDays = superiorRouteEstDays(cur.id, stops.map(p => p.id));
+    const dd = superiorDeadlineFor(estDays, 20);
+    out.push({ kind, kindLabel: def.label, desc: def.desc,
+      stops: stops.map(p => ({ id: p.id, visited: false })),
+      stopNames: stops.map(p => p.name),
+      rewardSilver: def.silverBase + stops.length * def.silverPer,
+      rewardMerit: 10 * stops.length,
+      bonusMerit: def.bonusMerit,
+      trust: def.trustBase + stops.length, risk: def.risk,
+      estDays, deadlineDays: dd, deadline: dd, deadlineDay: (state.dayCount || 0) + dd,
+      label: 'Sail with Superior — ' + def.label + ': ' + stops.map(p => p.name).join(' → ') });
+  });
+  return out;
+}
+function superiorKindIcon(kind){ return kind === 'long' ? '🌊' : kind === 'medium' ? '⛵' : '⚓'; }
+function superiorVoyageRoutesHtml(){
+  const s = state.superior; if (!s) return '';
+  const choices = superiorVoyageChoices || [];
+  const cur = getPort(state.player.curPort);
+  const idx = superiorRankIdx(s.merit || 0, superiorServiceDays(s));
+  const rows = choices.map((c, i) => `<button class="paper-btn sv-route" id="sv-route-${i}" data-kind="${esc(c.kind)}" onclick="superiorStartCompanionRoute(${i})">
+      <span class="sv-route-head"><b>${superiorKindIcon(c.kind)} ${esc(c.kindLabel)}</b><span class="sv-route-meta">~${c.estDays} days · ${c.stops.length} stops</span></span>
+      <span class="sv-route-stops">${c.stopNames.map(n => esc(n)).join(' → ')}</span>
+      <span class="sv-route-rew">Pay ${c.rewardSilver} Ducats · Merit +${c.rewardMerit + c.bonusMerit} <i>(${c.stops.length}×10 stops + completion bonus +${c.bonusMerit})</i> · Trust +${c.trust} · Risk ${superiorRiskStars(c.risk)}</span>
+      <span class="sv-route-desc">${esc(c.desc)}</span>
+    </button>`).join('');
+  const lockLong = idx < 1 ? `<div class="ps-note" id="sv-route-lock-long">🔒 <b>Long Ocean Expeditions</b> unlock at <b>Captain</b> rank — 3 ports in other seas · completion bonus +45</div>` : '';
+  return `<div class="ps-note" id="sv-route-intro">🧭 <b>${esc(s.name)}</b> — which expedition route shall we sail? A sudden incident can strike on every leg.<div class="tiny" style="margin-top:2px;">Current port: ${esc(cur ? cur.name : '-')} · Dock briefly at each stop to check supplies · repair · market · local quests, then set out for the next stop yourself.</div></div>
+    <div class="sv-routes" id="sv-routes">${rows}</div>
+    ${lockLong}
+    <button class="small paper-btn ps-back" id="sv-route-back" onclick="openSuperiorModal('main')">← Back</button>`;
+}
+function superiorStartCompanionRoute(i){
+  const s = state.superior; if (!s) return;
+  const pick = (superiorVoyageChoices || [])[i];
+  if (!pick){ toast('Route not found'); return; }
+  if (!superiorWithPlayerPort(s)){ toast('⚓ Your superior is at another port — 🧭 Return to Superior, then set sail', 2600); openSuperiorModal('main'); return; }
+  if (s.companionVoyage || (s.mission && s.mission.type === 'voyage')){ toast('⚓ Already sailing with superior', 2200); return; }
+  const cv = JSON.parse(JSON.stringify(pick));
+  cv.stage = 'go'; cv.dockedAt = null; cv.evThisLeg = false; cv.legStartDay = state.dayCount || 0;
+  cv.selectedDay = state.dayCount || 0; cv.baseMerit = cv.rewardMerit;
+  s.companionVoyage = cv;
+  s.accompanied = true;
+  s.recentStops = (s.recentStops || []).concat(cv.stops.map(x => x.id)).slice(-10);
+  closeSuperiorModal();
+  superiorSailTo(cv.stops[0].id);
+  toast(`⚓ Sailing with Superior — ${cv.kindLabel} (${cv.stopNames.join(' → ')})`, 2800);
+  addLog(`⚓ Sail with Superior departed — ${cv.kindLabel} · ${cv.stopNames.join(' → ')} · Merit +${cv.rewardMerit + cv.bonusMerit} (${cv.stops.length}×10 stops + completion bonus +${cv.bonusMerit})`);
+  refreshSuperiorLine();
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
+}
+
+/* ===== v3.9.18 — dock pause at each stop: no auto departure · [⚓ Depart for Next Stop] button ===== */
+function superiorCompanionStopBrief(s, cv, p){
+  const stops = (cv && cv.stops) || [];
+  const done = stops.filter(x => x.visited).length;
+  const nx = stops.find(x => !x.visited);
+  const nm = p ? p.name : '-';
+  if (!nx){
+    return `🏁 ${s.name}: “${nm} — the last stop. Sort out supplies and report the expedition complete.” (${done}/${stops.length} · completion bonus +${cv.bonusMerit || 0})`;
+  }
+  const np = getPort(nx.id);
+  let leg = 0; try { leg = superiorLegDays(p, np); } catch (e){ leg = 0; }
+  return `🧭 ${s.name}: “Docked at ${nm} — next is ${np ? np.name : '-'}${leg ? ' (about ' + leg + ' days)' : ''}. Rest a moment; check supplies and prices.” (${done}/${stops.length})`;
+}
+function superiorCompanionSailLeg(portId){
+  const s = state.superior, cv = s && s.companionVoyage; if (!cv) return;
+  cv.dockedAt = null; cv.evThisLeg = false; cv.legStartDay = state.dayCount || 0;
+  superiorSailTo(portId);
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
+}
+function superiorCompanionNextDepart(){
+  const s = state && state.superior; const cv = s && s.companionVoyage; if (!cv) return;
+  const nx = (cv.stops || []).find(x => !x.visited);
+  if (document.getElementById('modal-superior').classList.contains('show')) closeSuperiorModal();
+  if (document.getElementById('modal-generic').classList.contains('show')) closeGenericModal({ skipAutoReport: true });
+  if (!nx){ superiorCompleteCompanionVoyage(); return; }
+  superiorCompanionSailLeg(nx.id);
+  toast('⚓ Depart for Next Stop — ' + ((getPort(nx.id) || {}).name || '-'), 2400);
+}
+function superiorDockBarRender(){
+  const el = document.getElementById('sv-dock-bar'); if (!el) return;
+  const s = state && state.superior; const cv = s && s.companionVoyage;
+  const pv = document.getElementById('port-view');
+  const inPort = !!(pv && pv.classList.contains('show'));
+  if (!cv || !inPort || !cv.dockedAt || cv.dockedAt !== state.player.curPort){ el.style.display = 'none'; el.innerHTML = ''; return; }
+  const p = getPort(cv.dockedAt);
+  const nx = (cv.stops || []).find(x => !x.visited);
+  const brief = superiorCompanionStopBrief(s, cv, p);
+  const label = nx ? `⚓ Depart for Next Stop (${(getPort(nx.id) || {}).name || '-'})` : `⚓ Complete Expedition (bonus +${cv.bonusMerit || 0})`;
+  el.innerHTML = `<div class="sv-dock-brief" id="sv-dock-brief">${esc(brief)}</div>` +
+    `<div class="sv-dock-row"><button class="paper-btn sv-dock-btn" id="sv-dock-next" onclick="superiorCompanionNextDepart()">${esc(label)}</button>` +
+    `<button class="paper-btn small sv-dock-cmd" id="sv-dock-cmd" onclick="openSuperiorModal('main')">🫡</button></div>`;
+  el.style.display = '';
+}
+function superiorReturnToSuperior(){
+  const s = state && state.superior; if (!s) return;
+  const sp = superiorCurrentPort(s);
+  if (!sp) return;
+  if (state.player.curPort === sp.id){ toast("Already at your superior's port"); openSuperiorModal('main'); return; }
+  closeSuperiorModal();
+  superiorSailTo(sp.id);
+  toast(`🧭 Return to Superior — ${sp.name} (dock to sail together again)`, 2600);
+}
 
 const SUPERIOR_MISSION_TYPES = ['trade', 'patrol', 'convoy', 'spy', 'assault'];
 
@@ -11772,6 +12053,14 @@ function superiorMakeMission(type){
 }
 function superiorMissionMenu(type){
   const s = state.superior; if (!s) return;
+  // v3.9.18 — Midshipmen & Captains receive no personal missions (an in-progress legacy mission can still be completed/reported)
+  if (!superiorPersonalMissionUnlocked(s)){
+    if (type || !s.mission){
+      toast('🔒 Solo missions (personal missions) unlock at Commodore rank — build merit with ⚓ Sail with Superior first', 2800);
+      openSuperiorModal('main');
+      return;
+    }
+  }
   if (s.pendingReport){   
     const nd = Math.max(0, (s.pendingReport.dueDay || 0) - (state.dayCount || 0));
     toast(`✉️ Written report in transit (D-${nd}) — new missions available after settlement`, 2600);
@@ -11781,7 +12070,7 @@ function superiorMissionMenu(type){
   if (s.mission && s.mission.stage === 'report' && !type){ closeSuperiorModal(); superiorReportPrompt(); return; }   
   if (type){ s.mission = superiorMakeMission(type); }
   else if (!s.mission){
-    // v3.9.15 — personal missions are handed down occasionally by the captain (escort stop/battle cooldown 5~7 days or ~25%)
+    // v3.9.15 — personal missions are handed down occasionally by the captain (escort stop/battle cooldown 5~7 days or ~25%) · v3.9.18 — Commodore or above only
     if (typeof superiorHandReady === 'function' && superiorHandReady(s)) superiorMaybeHandPersonalMission({ force: true });
     if (!s.mission){
       toast('📜 No personal mission handed down yet — sail with ⚓ Sail with Superior and the captain sometimes hands one down', 2600);
@@ -11806,6 +12095,7 @@ function superiorHandReady(s){
 function superiorMaybeHandPersonalMission(opts){
   opts = opts || {};
   const s = state && state.superior; if (!s) return null;
+  if (!superiorPersonalMissionUnlocked(s)) return null;   // v3.9.18 — Midshipmen & Captains: no personal missions
   if (s.mission || s.pendingReport) return null;
   const day = state.dayCount || 0;
   if (s.lastHandDay === day) return null;
@@ -11825,28 +12115,50 @@ function superiorCompanionVoyageStopVisited(s, p){
   const cv = s && s.companionVoyage; if (!cv || !p) return;
   const st = (cv.stops || []).find(x => x.id === p.id && !x.visited);
   if (!st) return;
-  st.visited = true;
-  addLog('⚓ Escort stop — ' + p.name + ' (' + cv.stops.filter(x => x.visited).length + '/' + cv.stops.length + ')');
-  if (cv.stops.every(x => x.visited)){
-    setTimeout(() => { if (state && state.superior === s && s.companionVoyage === cv && !document.querySelector('.modal-overlay.show')) superiorCompleteCompanionVoyage(); }, 420);
-  } else {
-    const nx = cv.stops.find(x => !x.visited);
-    setTimeout(() => { if (state && state.superior === s && s.companionVoyage === cv && nx) { toast('⚓ Next Stop — ' + ((getPort(nx.id) || {}).name || '-'), 2200); superiorSailTo(nx.id); } }, 420);
-  }
+  st.visited = true; st.visitedDay = state.dayCount || 0;
+  cv.dockedAt = p.id;
+  cv.evThisLeg = false;
+  addLog('⚓ Escort stop — ' + p.name + ' (' + cv.stops.filter(x => x.visited).length + '/' + cv.stops.length + ') · docking briefly');
+  // v3.9.18 — removed the 0.42s auto departure: dock at the port, check supplies · repair · market · local quests, then leave via [⚓ Depart for Next Stop]
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
   superiorMaybeHandPersonalMission();
 }
 function superiorCompleteCompanionVoyage(){
   const s = state.superior, cv = s && s.companionVoyage; if (!cv) return null;
+  const bonus = cv.bonusMerit || 0;
+  const totalMerit = (cv.rewardMerit || 0) + bonus;
+  const kindLabel = cv.kindLabel || 'Sail with Superior';
+  const nStops = (cv.stops || []).length;
   s.companionVoyage = null;
   if (!(s.mission && s.mission.type === 'voyage')) s.accompanied = false;
   state.silver = (state.silver || 0) + (cv.rewardSilver || 0);
   s.trust = clamp((s.trust || 0) + (cv.trust || 3), 0, 100);
-  const up = superiorAddMerit(cv.rewardMerit || 0);
   state.stats = state.stats || {};
   state.stats.voyages = (state.stats.voyages || 0) + 1;
-  addLog(`⚓ Superior Escort complete — Salary +${cv.rewardSilver} Ducats · Merit +${cv.rewardMerit}${up ? ' · 🎖 Promotion ' + up.name : ''}`);
-  sfx('win'); toast(`⚓ Superior Escort complete — Salary +${cv.rewardSilver} Ducats · Merit +${cv.rewardMerit}`, 2800);
-  refreshSuperiorLine(); renderHUD(true); drawMap(); saveGame(true);
+  state.stats.companionVoyages = (state.stats.companionVoyages || 0) + 1;
+  const _preRankIdx = superiorRankIdx(s.merit);
+  const up = superiorAddMerit(totalMerit);
+  const _postRankIdx = superiorRankIdx(s.merit);
+  const _promoLim = (up && typeof v36PromoLimitNote === 'function') ? v36PromoLimitNote(_preRankIdx, _postRankIdx) : '';
+  addLog(`⚓ Sail with Superior complete — ${kindLabel} · Salary +${cv.rewardSilver} Ducats · Merit +${totalMerit} (${nStops}×10 stops + completion bonus +${bonus})${up ? ' · 🎖 Promotion ' + up.name : ''}`);
+  state.history = state.history || [];
+  state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type:'mission', text: `⚓ Sail with Superior complete — ${kindLabel} (salary ${cv.rewardSilver} Ducats · Merit +${totalMerit})` });
+  sfx('win'); toast(`⚓ Sail with Superior complete — ${kindLabel} · Merit +${totalMerit} (completion bonus +${bonus})`, 3200);
+  refreshSuperiorLine(); checkRank(true); renderHUD(true); drawMap(); saveGame(true);
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
+  openSimpleModal('⚓ Sail with Superior Complete — ' + kindLabel, `<div class="bt-res ps-result" id="sv-companion-result" data-kind="${esc(cv.kind || '')}">
+      <div class="bt-res-hero">⚓ <b>${esc(s.name)}</b>'s fleet has finished <b>${esc(kindLabel)}</b></div>
+      <div class="bt-res-grid">
+        <div><span>Salary</span><b>+${cv.rewardSilver}</b></div>
+        <div><span>Merit </span><b>${s.merit}/${s.meritGoal} (+${totalMerit})</b></div>
+        <div><span>Stop reward</span><b>${nStops}×10 = +${cv.rewardMerit || 0}</b></div>
+        <div><span>Completion bonus</span><b>+${bonus}</b></div>
+        <div><span>Trust</span><b>${Math.round(s.trust)}</b></div>
+        <div><span>Status</span><b>${esc(superiorRankOf(s).name)}</b></div>
+      </div>
+      ${up ? `<div class="bt-res-loot" id="sv-promotion"><b>🎖 Promoted!</b> ${esc(up.name)}  — salary  ${s.salary}${_promoLim ? ' · <b>' + esc(_promoLim) + '</b>' : ''}</div>` : ''}
+      <div class="bt-res-loot" id="sv-companion-bonus-line">Stops ${nStops} × 10 + completion bonus ${bonus} = Merit +${totalMerit}</div>
+    </div>`);
   superiorMaybeHandPersonalMission();
   return cv;
 }
@@ -12046,7 +12358,7 @@ function superiorSailTo(portId){
   if (document.getElementById('port-view').classList.contains('show') && typeof doDepartPort === 'function') doDepartPort();
   superiorOrderFlag = true;
   try { setRouteTo(p.dockX, p.dockY, portId); } finally { superiorOrderFlag = false; }
-  if (state.player.route) state.superior.portId = portId;
+  // v3.9.18 — s.portId moves with the player only on arrival while sailing together (superiorCheckArrival)
 }
 function superiorBlocksRoute(){
   toast('🫡 Subordinate Status — choose your destination in [Superior\'s Orders]', 2200);
@@ -12283,57 +12595,38 @@ function superiorSpyAct(kind){
 
 function superiorVoyage(){
   const s = state.superior; if (!s) return;
+  // v3.9.18 — while sailing together: leave for the next stop, or complete & report at the last stop
+  if (s.companionVoyage){
+    const cv = s.companionVoyage;
+    const nx = (cv.stops || []).find(x => !x.visited);
+    if (nx){
+      closeSuperiorModal();
+      superiorCompanionSailLeg(nx.id);
+      toast('⚓ Depart for Next Stop — ' + ((getPort(nx.id) || {}).name || '-'), 2400);
+    } else {
+      closeSuperiorModal();
+      superiorCompleteCompanionVoyage();
+    }
+    return;
+  }
   if (s.mission && s.mission.type === 'voyage'){
     toast('⚓ Already sailing with superior — ' + s.mission.label, 2600);
     openSuperiorModal('main');
     return;
   }
-  if (s.companionVoyage){
-    const cv = s.companionVoyage;
-    const nx = (cv.stops || []).find(x => !x.visited);
-    closeSuperiorModal();
-    if (nx){ superiorSailTo(nx.id); toast('⚓ Sailing with superior — next stop ' + ((getPort(nx.id) || {}).name || '-'), 2200); }
-    else openSuperiorModal('main');
-    return;
-  }
   if (s.pendingReport){ toast('✉️ Written report in transit — new missions available after settlement', 2600); openSuperiorModal('main'); return; }
-  closeSuperiorModal();
-  if (s.handStartDay == null) s.handStartDay = state.dayCount || 0;
-  // v3.9.15 — an active personal mission is never overwritten: a companionVoyage runs in parallel
-  if (s.mission){
-    const stops = superiorRouteStops(s, 2 + (Math.random() < 0.5 ? 1 : 0));
-    if (!stops.length){ toast('Superior found nowhere to go'); return; }
-    const _est = superiorRouteEstDays(state.player.curPort, stops.map(p => p.id));
-    const _dd = superiorDeadlineFor(_est, 20);
-    s.companionVoyage = { stops: stops.map(p => ({ id: p.id, visited: false })), stage: 'go',
-      label: 'Sail with Superior — ' + stops.map(p => p.name).join(' → '),
-      rewardSilver: 20 + stops.length * 10, rewardMerit: 10 * stops.length, trust: 2 + stops.length,
-      risk: 1, estDays: _est, deadlineDays: _dd, deadline: _dd, deadlineDay: (state.dayCount || 0) + _dd };
-    s.accompanied = true;
-    let firstId = stops[0].id;
-    try {
-      const _goals = [...superiorMissionTargetPortIds(s)];
-      const _g = _goals.length ? getPort(_goals[0]) : null;
-      if (_g && _g.id !== state.player.curPort && superiorPortEnterable(_g, s)) firstId = _g.id;
-    } catch (e){}
-    superiorSailTo(firstId);
-    toast(`⚓ Sailing with ${s.name}'s fleet — ${s.mission.label} in parallel`, 2800);
-    addLog('⚓ Sail with Superior — ' + s.companionVoyage.label + ' · 📋 ' + s.mission.label + ' in parallel');
-    refreshSuperiorLine();
+  // v3.9.18 — superior location check: may only sail together from the port where the superior is docked
+  if (!superiorWithPlayerPort(s)){
+    const sp = superiorCurrentPort(s);
+    toast(`⚓ Your superior is docked at ${sp ? sp.name : 'another port'} — 🧭 Return to Superior before setting sail`, 2800);
+    openSuperiorModal('main');
     return;
   }
-  const stops = superiorRouteStops(s, 2 + (Math.random() < 0.5 ? 1 : 0));
-  if (!stops.length){ toast('Superior found nowhere to go'); return; }
-  s.companionVoyage = null;
-  s.mission = { type:'voyage', stops: stops.map(p => ({ id: p.id, visited: false })), stage:'go',
-    label:'Sailing with Superior — ' + stops.map(p => p.name).join(' → '),
-    rewardSilver: 25 + stops.length * 10, rewardMerit: 10 * stops.length, trust: 2 + stops.length,
-    risk: 1, ...(function(){ const est = superiorRouteEstDays(state.player.curPort, stops.map(p => p.id)); const dd = superiorDeadlineFor(est, 20); return { estDays: est, deadlineDays: dd, deadline: dd, deadlineDay: (state.dayCount || 0) + dd }; })() };
-  s.accompanied = true;
-  superiorSailTo(stops[0].id);
-  toast(`⚓ ${s.name}'s fleet on an escort voyage  ${stops.map(p => p.name).join(' → ')}  escorted voyage`, 2600);
-  addLog('⚓ Sailing with Superior — ' + s.mission.label);
-  refreshSuperiorLine();
+  if (s.handStartDay == null) s.handStartDay = state.dayCount || 0;
+  // v3.9.18 — short · medium · long expedition route selection
+  superiorVoyageChoices = superiorBuildCompanionRoutes(s);
+  if (!superiorVoyageChoices.length){ toast('Your superior found no enterable port to visit', 2600); openSuperiorModal('main'); return; }
+  openSuperiorModal('routes');
 }
 function superiorCompleteVoyage(){
   const s = state.superior, m = s && s.mission; if (!m) return;
@@ -12366,11 +12659,13 @@ function superiorCompleteVoyage(){
     </div>`);
   superiorMaybeHandPersonalMission();   // v3.9.15 — ~25% (or cooldown elapsed) captain's personal mission after escort completion
 }
-function superiorVoyageEvent(){
-  const s = state.superior; if (!s) return;
-  const kinds = ['storm', 'smuggle', 'wreck', 'pirate', 'hint'];
-  let k = kinds[Math.floor(Math.random() * kinds.length)];
-  if (k === s.voyageEvLast) k = kinds[(kinds.indexOf(k) + 1) % kinds.length];
+/* ---------- Sail-with-Superior incidents (v3.9.18 — 7 kinds · success Merit +6~+12 · naval victory +18) ---------- */
+const SUPERIOR_VOYAGE_EVENT_KINDS = ['pirate', 'storm', 'wreck', 'chase', 'supply', 'rumor', 'smuggle'];
+function superiorVoyageEvent(kindOverride){
+  const s = state.superior; if (!s) return null;
+  const kinds = SUPERIOR_VOYAGE_EVENT_KINDS;
+  let k = (kindOverride && kinds.includes(kindOverride)) ? kindOverride : kinds[Math.floor(Math.random() * kinds.length)];
+  if (!kindOverride && k === s.voyageEvLast) k = kinds[(kinds.indexOf(k) + 1) % kinds.length];
   s.voyageEvLast = k;
   const push = (merit, trust, silver, rep, note) => {
     if (merit) superiorAddMerit(merit);
@@ -12381,47 +12676,63 @@ function superiorVoyageEvent(){
     renderHUD(true); saveGame(true); refreshSuperiorLine();
   };
   window.__svPush = push;
-  if (k === 'storm'){
-    openSimpleModal('🌩 Encounter — Squall', `<p>A sudden squall shakes your superior's fleet. The mast groans.</p>
+  if (k === 'pirate'){
+    const spec = (typeof superiorMissionEnemySpec === 'function') ? superiorMissionEnemySpec(s.faction, 'naval') : { name:'Pirate Raider', kind:'pirate', img:'drake' };
+    openSimpleModal('🏴 Incident — Pirates · Wokou', `<p>A strange sail blocks your superior's fleet in the fog. <b>${esc(spec.name)}</b>.</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(3,3,0,0,'Pushed through the squall — Merit +3 · Trust +3');state.shipHp=Math.max(20,state.shipHp-10);closeGenericModal();">⚓ Put the helm over and break through (Hull −10)</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(0,-2,0,0,'Took shelter — Trust −2 · Rations −12');state.rice=Math.max(0,state.rice-12);closeGenericModal();">🌙 Take shelter for a day (Rations −12 · Trust −2)</button>
-      </div>`);
-  } else if (k === 'smuggle'){
-    openSimpleModal('🚬 Encounter — Smugglers', `<p>A small boat passes contraband behind your superior's back. “If you look away quietly….”</p>
-      <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(4,4,20,0,'Seized the contraband — Merit +4 · Trust +4 · Ducats +20');closeGenericModal();">⚖ Seize Contraband (Merit +4 · Trust +4)</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(1,0,60,-2,'Winked at smuggling — Ducats +60 · Renown −2');closeGenericModal();">💰 Look away (Ducats +60 · Renown −2)</button>
-      </div>`);
-  } else if (k === 'wreck'){
-    openSimpleModal('⛵ Encounter — Shipwreck', `<p>Someone waves from a drifting wreck. Its hold is loaded with cargo.</p>
-      <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(3,3,0,2,'Rescued the wreck — Merit +3 · Trust +3 · Renown +2');closeGenericModal();">🛟 Rescue the castaways (Merit +3 · Trust +3)</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(0,0,50,-3,'Took only the wreck\'s cargo — Ducats +50 · Renown −3');closeGenericModal();">📦 Take only the cargo (Ducats +50 · Renown −3)</button>
-      </div>`);
-  } else if (k === 'pirate'){
-    openSimpleModal('🏴 Encounter — Pirate Ship', `<p>A single black sail follows behind your superior. A pirate raider.</p>
-      <div class="ev-choices" style="margin-top:8px;">
-        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'Pirate encounter — battle');closeGenericModal();state.superior.voyageBattle={merit:15,trust:5};startNavalBattle('Pirate Raider', null, {kind:'pirate', img:'drake', withSuperior:true});">⚔ Face them at sea (Merit +15 on victory)</button>
+        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'Pirate encounter — battle');closeGenericModal();state.superior.voyageBattle={merit:18,trust:6};startNavalBattle('${esc(spec.name)}', null, {kind:'${esc(spec.kind)}', img:'${esc(spec.img)}', withSuperior:true});">⚔ Fight them at sea (Merit +18 · Trust +6 on victory)</button>
         <button class="paper-btn" id="sv-ev-b" onclick="__svPush(-2,-1,0,0,'Pirate evaded — Merit −2 · Trust −1');closeGenericModal();">🏃 Evade (Merit −2 · Trust −1)</button>
       </div>`);
-  } else {
-    const d = DISCOVERIES.find(x => !state.discovered.includes(x.id) && !(state.hints || []).some(h => h.id === x.id));
-    openSimpleModal('🧭 Encounter — Discovery Clue', `<p>Your superior's surveyor points to a strange shadow beyond the horizon.${d ? ' “' + esc(d.name) + '… the place we only heard in rumors.”' : ''}</p>
+  } else if (k === 'storm'){
+    openSimpleModal('🌩 Incident — Squall', `<p>A sudden squall shakes your superior's fleet. The mast groans.</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(2,2,30,2,'Reported the clue — Merit +2 · Ducats +30 · Renown +2');closeGenericModal();">🔭 Tell the Academy (Ducats +30 · Merit +2 · Renown +2)</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(1,0,0,0,'Investigate alone — Discovery clue +1');${d ? `state.hints=state.hints||[];if(!state.hints.some(h=>h.id==='${d.id}'))state.hints.push({id:'${d.id}',x:${d.x},y:${d.y},name:'${esc(d.name)}'});` : ''}closeGenericModal();toast('🧭 Discovery clue +1',1800);">🧭 Investigate alone (Discovery clue +1)</button>
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(8,3,0,0,'Pushed through the squall — Merit +8 · Trust +3 · Hull −10');state.shipHp=Math.max(20,state.shipHp-10);closeGenericModal();">⚓ Put the helm over and break through (Merit +8 · Trust +3 · Hull −10)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(2,1,0,0,'Took shelter — Merit +2 · Trust +1 · Rations −12');state.rice=Math.max(0,state.rice-12);closeGenericModal();">🌙 Take shelter for a day (Merit +2 · Trust +1 · Rations −12)</button>
+      </div>`);
+  } else if (k === 'wreck'){
+    openSimpleModal('⛵ Incident — Drifting Wreck', `<p>Someone waves from a drifting wreck. Its hold is loaded with cargo.</p>
+      <div class="ev-choices" style="margin-top:8px;">
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(10,4,0,2,'Rescued the wreck — Merit +10 · Trust +4 · Renown +2');closeGenericModal();">🛟 Rescue the castaways (Merit +10 · Trust +4 · Renown +2)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(0,0,50,-3,'Took only the wreck\'s cargo — Ducats +50 · Renown −3');closeGenericModal();">📦 Take only the cargo (Ducats +50 · Renown −3)</button>
+      </div>`);
+  } else if (k === 'chase'){
+    openSimpleModal('⚓ Incident — Enemy Sail', `<p>A lone enemy ship shadows the superior's fleet and turns away. You can give chase.</p>
+      <div class="ev-choices" style="margin-top:8px;">
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(12,4,0,1,'Chased and scouted the enemy — Merit +12 · Trust +4 · Renown +1');closeGenericModal();">⚓ Pursue and report (Merit +12 · Trust +4 · Renown +1)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(4,2,0,0,'Reported the sighting only — Merit +4 · Trust +2');closeGenericModal();">🔭 Report only the sighting (Merit +4 · Trust +2)</button>
+      </div>`);
+  } else if (k === 'supply'){
+    openSimpleModal('📦 Incident — Supply Cache', `<p>A forgotten supply cache on a lonely island. Plenty of rations and water remain.</p>
+      <div class="ev-choices" style="margin-top:8px;">
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(6,3,0,0,'Shared the supply cache — Merit +6 · Trust +3 · Rations·Water +40');state.rice=(state.rice||0)+40;state.water=(state.water||0)+40;closeGenericModal();">📦 Share the supplies with the fleet (Merit +6 · Trust +3 · Rations·Water +40)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(2,0,45,0,'Sold off the supplies — Merit +2 · Ducats +45');closeGenericModal();">💰 Sell them off (Merit +2 · Ducats +45)</button>
+      </div>`);
+  } else if (k === 'rumor'){
+    const d = DISCOVERIES.find(x => !state.discovered.includes(x.id) && !(state.hints || []).some(h => h.id === x.id));
+    openSimpleModal('🧭 Incident — Old Tale', `<p>Your superior's surveyor points to a strange shadow beyond the horizon.${d ? ' “' + esc(d.name) + '… the place we only heard in rumors.”' : ''}</p>
+      <div class="ev-choices" style="margin-top:8px;">
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(8,3,0,0,'Logged the old tale — Merit +8 · Trust +3 · Discovery clue +1');${d ? `state.hints=state.hints||[];if(!state.hints.some(h=>h.id==='${d.id}'))state.hints.push({id:'${d.id}',x:${d.x},y:${d.y},name:'${esc(d.name)}'});` : ''}closeGenericModal();toast('🧭 Discovery clue +1',1800);">🔭 Record it with the surveyor (Merit +8 · Trust +3 · Discovery clue +1)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(4,1,30,2,'Told the Academy — Merit +4 · Ducats +30 · Renown +2');closeGenericModal();">🏛 Tell the Academy (Merit +4 · Ducats +30 · Renown +2)</button>
+      </div>`);
+  } else {
+    openSimpleModal('🚬 Incident — Smugglers', `<p>A small boat passes contraband behind your superior's back. “If you look away quietly….”</p>
+      <div class="ev-choices" style="margin-top:8px;">
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(8,4,20,0,'Seized the contraband — Merit +8 · Trust +4 · Ducats +20');closeGenericModal();">⚖ Seize Contraband (Merit +8 · Trust +4 · Ducats +20)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(2,0,60,-2,'Winked at smuggling — Merit +2 · Ducats +60 · Renown −2');closeGenericModal();">💰 Look away (Merit +2 · Ducats +60 · Renown −2)</button>
       </div>`);
   }
   sfx('drum');
+  return k;
 }
-
 
 function superiorCheckArrival(p){
   const s = state.superior; if (!s || !p) return;
-  s.portId = p.id;
-  // v3.9.15 — parallel escort voyage stop handling
+  // v3.9.18 — superior location: the superior moves with the player only while sailing together; on solo trips stays docked at his port
+  const _acc = !!(s.accompanied || (s.mission && s.mission.type === 'voyage') || s.companionVoyage);
+  if (_acc) s.portId = p.id;
+  // v3.9.15 — parallel escort voyage stop handling — v3.9.18: dock briefly, [⚓ Depart for Next Stop] button
   if (s.companionVoyage && typeof superiorCompanionVoyageStopVisited === 'function') superiorCompanionVoyageStopVisited(s, p);
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
   const m = s.mission;
   if (!m) return;
   
@@ -12455,7 +12766,10 @@ function superiorCheckArrival(p){
       addLog('📋 Scout Report — ' + p.name + ' (Merit +' + part + ' · ' + m.stops.filter(x => x.visited).length + '/' + m.stops.length + ')');
       sfx('bell');
       if (m.stops.every(x => x.visited)) setTimeout(() => superiorReportPrompt(), 320);
-      else { const nx = m.stops.find(x => !x.visited); setTimeout(() => { if (state.superior === s && s.mission === m) { toast('📋 Next Scout Point — ' + (getPort(nx.id) || {}).name, 2200); superiorSailTo(nx.id); } }, 320); }
+      else if (!(s.companionVoyage && s.companionVoyage.dockedAt === p.id)){
+        const nx = m.stops.find(x => !x.visited);
+        setTimeout(() => { if (state.superior === s && s.mission === m) { toast('📋 Next Scout Point — ' + (getPort(nx.id) || {}).name, 2200); superiorSailTo(nx.id); } }, 320);
+      }
     }
     return;
   }
@@ -12490,6 +12804,7 @@ function superiorDeadlineCheck(){
     s.trust = clamp((s.trust || 0) - 3, 0, 100);
     addLog('⏳ Escort voyage deadline exceeded — escort ended (Trust −3)');
     toast('⏳ Escort voyage deadline exceeded — escort ended (Trust −3)', 2400);
+    if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
     refreshSuperiorLine();
   }
   if (!s.mission) return;
@@ -12712,6 +13027,15 @@ function superiorAfterLoad(){
     if (s.pendingReport === undefined) s.pendingReport = null;
     if (!Array.isArray(s.recentStops)) s.recentStops = [];
     if (s.voyageBattle === undefined) s.voyageBattle = null;
+    // v3.9.18 — companionVoyage save compatibility: route kind, completion bonus, dock state
+    if (s.companionVoyage){
+      const cv = s.companionVoyage;
+      if (cv.rewardMerit == null) cv.rewardMerit = 10 * ((cv.stops || []).length || 1);
+      if (cv.bonusMerit == null) cv.bonusMerit = 0;   // pre-v3.9.18 saves — no completion bonus
+      if (cv.kindLabel == null) cv.kindLabel = 'Sail with Superior';
+      if (cv.dockedAt === undefined) cv.dockedAt = null;
+      if (cv.evThisLeg === undefined) cv.evThisLeg = false;
+    }
     
     
     const m = s.mission;

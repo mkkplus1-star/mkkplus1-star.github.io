@@ -1039,6 +1039,33 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
   #sv-act-voyage .sub{font-size:8.5px;letter-spacing:0}
 }
 
+/* v3.9.18 — 상관 동행 원정 노선 선택 · 기착지 정박 바 · 브리핑 */
+#sv-act-voyage .lb{white-space:normal;line-height:1.08}
+#sv-act-voyage .sub{white-space:normal;line-height:1.1}
+.sv-brief{margin:0 0 6px;padding:4px 8px;border:1.5px solid var(--gold);border-radius:6px;background:#fff6df;color:#4a3410;font-size:11px;font-weight:800;line-height:1.3;white-space:normal;word-break:keep-all}
+.sv-return{display:block;width:100%;margin:5px 0 0;padding:6px 8px;text-align:center;border-color:#b9862a;background:linear-gradient(180deg,#fff4cf,#f0d68d);color:#3a2a16}
+.sv-return b{display:block;font-size:12px;font-weight:900;white-space:normal;line-height:1.2}
+.sv-return .ps-sub{margin-top:2px;font-size:10px;font-weight:800}
+.sv-routes{display:flex;flex-direction:column;gap:5px;margin:5px 0}
+.sv-route{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:2px;min-height:0;padding:6px 8px;white-space:normal;line-height:1.25;background:linear-gradient(180deg,#fffaf0,#f3e6c8);border-color:#c9a04a;color:var(--ink)}
+.sv-route-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
+.sv-route-head b{font-size:12.5px;font-weight:900;color:#4a3410}
+.sv-route-meta{font-size:10px;font-weight:800;color:#7a5a22;white-space:nowrap}
+.sv-route-stops{font-size:12px;font-weight:900;color:#0b4a5c;white-space:normal}
+.sv-route-rew{font-size:10.5px;font-weight:800;color:#5a4310;white-space:normal}
+.sv-route-rew i{font-style:normal;font-weight:700;color:#7a5a22}
+.sv-route-desc{font-size:10px;color:#7a5a22;white-space:normal}
+.sv-dock-bar{flex-shrink:0;display:flex;flex-direction:column;gap:4px;margin:0 8px 5px;padding:5px 8px;border:1.5px solid var(--gold);border-radius:8px;background:linear-gradient(180deg,#fff6da,#f3e2b3);color:#4a3410}
+.sv-dock-brief{font-size:11px;font-weight:800;line-height:1.3;white-space:normal;word-break:keep-all}
+.sv-dock-row{display:flex;gap:5px;align-items:stretch}
+.sv-dock-btn{flex:1;min-height:38px;font-size:12.5px;font-weight:900;background:linear-gradient(180deg,#fff4cf,#f0d68d);border-color:#c9a04a;white-space:normal;line-height:1.15;padding:4px 6px}
+.sv-dock-cmd{flex-shrink:0;min-width:42px;min-height:38px;font-size:14px;padding:2px 6px}
+@media (max-width:420px){
+  .sv-dock-brief{font-size:10.5px}
+  .sv-dock-btn{font-size:12px}
+  .sv-route-rew{font-size:10px}
+}
+
 </style>
 </head>
 <body>
@@ -1117,6 +1144,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
         </div>
       </div>
       <div id="pv-siege-warn" class="diplo-warn siege-bar" style="display:none;"></div>
+      <div id="sv-dock-bar" class="sv-dock-bar" style="display:none;"></div>
       <nav id="port-facilities">
         <button class="paper-btn active" data-fac="market" onclick="setPortFac('market')">교역소</button>
         <button class="paper-btn" data-fac="tavern" onclick="setPortFac('tavern')">주점</button>
@@ -4858,9 +4886,18 @@ function advanceDay(){
   if (typeof sqAdvanceDayCheck === 'function') sqAdvanceDayCheck();   // v3.9.3 — 외부 의뢰 기한 만료·진행 동기화
   if (!quietAdvance && typeof superiorPendingReportCheck === 'function') superiorPendingReportCheck();   // v3.8 — 서면 보고 도착 정산
   // v3.5 — 상관 동행 항해 중 돌발 이벤트 (폭풍·밀수단·난파선·해적·발견 단서)
-  if (!quietAdvance && state.superior && state.superior.mission && state.superior.mission.type === 'voyage' && state.player.route && state.player.routeMode !== 'land'){
+  // v3.9.18 — companionVoyage(동행 원정)도 항해일마다 매 구간 1회 실제 돌발 이벤트 발동
+  if (!quietAdvance && state.superior && state.player.route && state.player.routeMode !== 'land'){
     const _sv = state.superior;
-    if (state.dayCount - (_sv.voyageEvDay ?? -99) >= 2 && Math.random() < 0.22){ _sv.voyageEvDay = state.dayCount; if (typeof superiorVoyageEvent === 'function'){ superiorVoyageEvent(); return; } }
+    const _cv = _sv.companionVoyage;
+    if (_cv){
+      if (!_cv.evThisLeg && (_cv.legStartDay == null || state.dayCount - _cv.legStartDay >= 1)){
+        _cv.evThisLeg = true; _sv.voyageEvDay = state.dayCount;
+        if (typeof superiorVoyageEvent === 'function'){ superiorVoyageEvent(); return; }
+      }
+    } else if (_sv.mission && _sv.mission.type === 'voyage'){
+      if (state.dayCount - (_sv.voyageEvDay ?? -99) >= 2 && Math.random() < 0.22){ _sv.voyageEvDay = state.dayCount; if (typeof superiorVoyageEvent === 'function'){ superiorVoyageEvent(); return; } }
+    }
   }
   // v3.6 — 상관 서거(역사 연도 서거 서사 · 고령/병사 6개월 주기)
   if (!quietAdvance && typeof v36AdvanceDayCheck === 'function' && v36AdvanceDayCheck()) return;
@@ -5280,6 +5317,7 @@ function doDepartPort(){
   document.getElementById('port-view').classList.remove('show');
   state.docked = false;   // v3.9.9 — 출항 = 항해 중
   document.body.classList.remove('in-port');
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();   // v3.9.18 — 출항 시 동행 정박 바 숨김
   revealAt(state.player.x, state.player.y, sightRadius(), true);
   state.lastReveal = [state.player.x, state.player.y];
   view.follow = true;
@@ -5484,6 +5522,7 @@ function renderPortBody(){
   const el = document.getElementById('port-body');
   if (!el || !state) return;
   const p = getPort(state.player.curPort); if (!p) return;
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();   // v3.9.18 — 동행 기착지 정박 바(브리핑·다음 기착지 출항)
   if (p.virtual && typeof renderCollabPortBody === 'function'){ renderCollabPortBody(el, p); if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons(); return; }   // v3.8.6 — 시공의 섬 전용 화면
   if (curPortFac === 'market') renderMarket(el, p);
   else if (curPortFac === 'tavern') renderTavern(el, p);
@@ -11070,6 +11109,7 @@ let startYear = 1575;
 let startSubordinate = true;          // v3.5 — 처음에는 무조건 부하 신분으로 시작
 let superiorOrderFlag = false;
 let superiorView = 'main';
+let superiorVoyageChoices = [];   // v3.9.18 — 상관 동행 원정 노선 후보 (단·중·장거리)
 
 function setStartScenario(y){
   startYear = y;
@@ -11168,6 +11208,22 @@ function superiorRankIdx(merit, days){
 }
 function superiorRankOf(s){ return SUPERIOR_RANKS[superiorRankIdx(s && s.merit, superiorServiceDays(s))]; }
 function superiorRankOfIdx(s){ return superiorRankIdx(s && s.merit, superiorServiceDays(s)); }
+/* v3.9.18 — 단독 파견(개인 임무) 해금: 선장(rankIdx >= 2)부터. 견습·갑판장은 상관 동행 전념 */
+function superiorPersonalMissionUnlocked(sup){
+  const s = sup || (state && state.superior); if (!s) return false;
+  return superiorRankIdx(s.merit || 0, superiorServiceDays(s)) >= 2;
+}
+/* v3.9.18 — 상관 위치: 상관이 정박 중인 항구(s.portId · 없으면 본거지 homePortId) */
+function superiorCurrentPortId(sup){
+  const s = sup || (state && state.superior); if (!s) return null;
+  return s.portId || s.homePortId || null;
+}
+function superiorCurrentPort(sup){ return getPort(superiorCurrentPortId(sup)); }
+function superiorWithPlayerPort(sup){
+  const s = sup || (state && state.superior); if (!s || !state || !state.player) return false;
+  const id = superiorCurrentPortId(s);
+  return !!id && id === state.player.curPort;
+}
 function superiorAddress(s){ const r = superiorRankOf(s); return `${s.name} — ${r.call} ${state.player.name}에게 말을 건다.`; }
 
 /* ---------- v3.8 후속: 인물별 페르소나 연결 (p14_persona.js) ---------- */
@@ -11280,8 +11336,11 @@ function superiorTitle(){
 function openSuperiorModal(view){
   if (!state || !state.superior) return;
   superiorView = view || 'main';
-  document.getElementById('sv-title').textContent = superiorTitle();
-  document.getElementById('sv-body').innerHTML = superiorView === 'mission' ? superiorMissionHtml() : superiorMainHtml();
+  const s = state.superior;
+  if (superiorView === 'routes' && (!superiorVoyageChoices || !superiorVoyageChoices.length)) superiorVoyageChoices = superiorBuildCompanionRoutes(s);
+  document.getElementById('sv-title').textContent = superiorView === 'routes' ? `⚓ 상관 동행 — 원정 노선 선택 · ${s.name}` : superiorTitle();
+  document.getElementById('sv-body').innerHTML = superiorView === 'mission' ? superiorMissionHtml()
+    : superiorView === 'routes' ? superiorVoyageRoutesHtml() : superiorMainHtml();
   document.getElementById('modal-superior').classList.add('show');
 }
 function closeSuperiorModal(){ document.getElementById('modal-superior').classList.remove('show'); }
@@ -11293,12 +11352,24 @@ function superiorMainHtml(){
   const port = getPort(s.portId);
   const nextRank = SUPERIOR_RANKS[superiorRankIdx(s.merit, superiorServiceDays(s)) + 1];
   const _days = superiorServiceDays(s);
+  const _rankIdx = superiorRankIdx(s.merit || 0, _days);
+  const _unlocked = _rankIdx >= 2;   // v3.9.18 — 선장부터 단독 파견(개인 임무) 해금
+  const _atSupPort = (typeof superiorWithPlayerPort === 'function') ? superiorWithPlayerPort(s) : true;
+  const _supPort = (typeof superiorCurrentPort === 'function') ? superiorCurrentPort(s) : port;
+  const _supPortName = _supPort ? _supPort.name : '-';
   const _nextMeritNeed = nextRank ? Math.max(0, nextRank.min - (s.merit || 0)) : 0;
   const _nextDaysNeed = nextRank ? Math.max(0, (nextRank.days || 0) - _days) : 0;
   const _comp = s.companionVoyage || null;
+  const _compNext = _comp ? ((_comp.stops || []).find(x => !x.visited) || null) : null;
+  const _compNextName = _compNext ? ((getPort(_compNext.id) || {}).name || '-') : '';
+  const _compDocked = !!(_comp && _comp.dockedAt && _comp.dockedAt === state.player.curPort);
+  const _compBrief = _compDocked ? superiorCompanionStopBrief(s, _comp, getPort(_comp.dockedAt)) : '';
   const _handReady = (typeof superiorHandReady === 'function') ? superiorHandReady(s) : false;
   const _missionSub = s.pendingReport ? '✉️ 서면 이동 중' : (m ? (m.stage === 'report' ? '📜 보고 대기 · 함장 하달' : '📜 함장 하달: ' + m.label) : (_handReady ? '📜 하달 대기 — 눌러 확인' : '⏳ 하달 대기 (동행 기착·전투 후)'));
   const _srcBadge = s.source === 'recruited' ? '등용 수락 출신' : (s.source === 'surrender' ? '항복 출신' : '자원 부하');
+  const _voyageLb = _comp ? (_compNext ? `⚓ 다음 기착지 출항 (${_compNextName})` : `⚓ 원정 완료·보고 (보너스 +${_comp.bonusMerit || 0})`) : '⚓ 상관 동행 (원정 출항)';
+  const _voyageSub = !_atSupPort && !_comp ? '🔒 다른 항구에 있음' : (_comp ? `⚓ ${_comp.kindLabel || '상관 동행'} · ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} 기착` : `⭐ 기본 · 상관 기함·관선 엄호${m ? ' · 📋 병행' : ''}`);
+  const _voyageDis = s.pendingReport || (!_atSupPort && !_comp) ? 'disabled' : '';
   return `<div class="ps-head">
       ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
       <div class="ps-say"><p>${esc(superiorAddress(s))}</p><p>${esc(rank.line)}</p><p class="ps-quote" id="sv-persona-quote">“${esc(superiorPersonaLine(s, 'greet'))}”</p></div>
@@ -11317,18 +11388,22 @@ function superiorMainHtml(){
     </div>
     <div class="cmd-badge-line" id="sv-stat-badge">${(typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: s.name, img: s.icon, faction: s.faction }) : ''}</div>
     <div class="tiny" id="sv-gov-escort" style="margin:2px 0 3px;font-weight:700;color:#5a4310;">${(typeof govEscortModalText === 'function') ? esc(govEscortModalText()) : ''}</div>
-    ${_comp ? `<div class="sv-mission" id="sv-companion-now"><b>⚓ 동행 항해 중 — ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} 기착</b><span>${_comp.stops.map(x => (x.visited ? '✓' : '·') + esc((getPort(x.id) || {}).name || '-')).join(' ')}</span></div>` : ''}
+    ${_comp ? `<div class="sv-mission" id="sv-companion-now"><b>⚓ 동행 중 — ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} 기착 · ${esc(_comp.kindLabel || '상관 동행')}</b><span>${_comp.stops.map(x => (x.visited ? '✓' : '·') + esc((getPort(x.id) || {}).name || '-')).join(' ')}</span></div>${_compBrief ? `<div class="sv-brief" id="sv-companion-brief">${esc(_compBrief)}</div>` : ''}` : ''}
     ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 수행 중 — ${esc(m.label)}</b><span>봉급 ${m.rewardSilver}냥 · 공적 +${m.rewardMerit}${m.deadlineDay ? ' · 기한 ' + Math.max(0, m.deadlineDay - state.dayCount) + '일' : ''}</span></div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
     ${s.pendingReport ? `<div class="sv-mission" id="sv-pending-report"><b>✉️ ${esc(superiorPendingReportLine())}</b><span>${esc(s.pendingReport.label)} · D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}</span></div><div class="ps-note" id="sv-pending-note">✉️ 서면 보고서 이동 중 (D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}) — 정산 후 새 임무 가능</div>` : ''}
     <div class="sv-acts">
-      <button class="paper-btn sv-act" id="sv-act-voyage" onclick="superiorVoyage()"><span class="lb">⚓ 상관 동행 (함대 출항)</span><span class="sub ok">⭐ 기본 · 상관 기함·관선 엄호${_comp ? ' · 동행 중' : ''}${m ? ' · 📋 병행' : ''}</span></button>
-      <button class="paper-btn sv-act" id="sv-act-mission" ${(s.pendingReport || (!m && !_handReady)) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">📋 개인 임무</span><span class="sub">${esc(_missionSub)}</span></button>
+      <button class="paper-btn sv-act" id="sv-act-voyage" ${_voyageDis} onclick="superiorVoyage()"><span class="lb">${esc(_voyageLb)}</span><span class="sub ${_voyageDis ? 'no' : 'ok'}">${esc(_voyageSub)}</span></button>
+      ${(_unlocked || m) ? `<button class="paper-btn sv-act" id="sv-act-mission" ${(!_unlocked ? false : (s.pendingReport || (!m && !_handReady))) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">${_unlocked ? '📋 개인 임무' : '📋 진행 중 임무'}</span><span class="sub">${esc(_missionSub)}</span></button>` : ''}
       <button class="paper-btn sv-act" id="sv-act-independent" ${afford ? '' : 'disabled'} onclick="superiorIndependence()"><span class="lb">🚢 독립 허가</span><span class="sub ${afford ? 'ok' : 'no'}">${via === 'merit' ? '총사령관 · 가능!' : via === 'silver' ? `은화 ${fmt(SUPERIOR_INDEP_SILVER)} 가능!` : `공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일`}</span></button>
       <button class="paper-btn sv-act" id="sv-act-coup" onclick="superiorCoupDuel()"><span class="lb">⚔ 하극상·반란</span><span class="sub">일기토</span></button>
       <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 야간 이탈</span><span class="sub">자유 독립</span></button>
     </div>
-    ${!m ? `<div class="ps-note" id="sv-handdown-wait">📜 개인 임무 하달 대기 — <b>⚓ 상관 동행</b>으로 항구 기착·전투를 함께하면 함장이 가끔 개인 임무를 하달한다.${_handReady ? ' (지금 하달 가능)' : ''}</div>` : `<div class="ps-note" id="sv-handdown-note">📜 함장 하달: <b>${esc(m.label)}</b> — ⚓ 상관 동행 중에도 기착·보고가 그대로 진행된다.</div>`}
-    <div class="ps-note" id="sv-rule-note">활동 반경: <b>${(function(){ const i = superiorRankIdx(s.merit || 0, _days); return i === 0 ? '근거리 (상관 권역 약 20일 — 갑판장 승진 시 확장)' : i === 1 ? '중거리 (인접 권역 약 35일 — 선장 승진 시 전 세계 해금)' : '전 세계 자유 항해'; })()}</b> · 기함 지휘: <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>독립 조건: <b>총사령관</b>(공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일, 지원금 +200냥) 또는 <b>선장 이상</b> + 은화 ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` 다음 승진 <b>${nextRank.name}</b>까지 공적 ${_nextMeritNeed} · 복무 ${_nextDaysNeed}일.` : ' 최고 직급 — 독립 허가 가능.'}</div>`;
+    ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 상관에게 복귀 (${esc(_supPortName)})</b><div class="ps-sub ok">항로 설정 · 이동 — 입항하면 ⚓ 상관 동행 출항 가능</div></button><div class="ps-note" id="sv-sup-away-note">⚠ 상관은 지금 <b>${esc(_supPortName)}</b>에 정박 중 — 그 항구로 돌아가야 상관 동행 원정을 출항할 수 있다.</div>` : ''}
+    ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>단독 파견(개인 임무)</b>은 <b>선장</b> 승진 시 해금 — 공적 300 · 복무 240일. 지금은 <b>⚓ 상관 동행 (원정 출항)</b>으로 공적을 쌓으세요.</div>` : ''}
+    ${!_unlocked && m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>견습·갑판장</b>은 새 개인 임무가 하달되지 않는다 — 진행 중인 임무의 완료·보고만 가능. <b>선장</b> 승진 시 단독 파견 해금.</div>` : ''}
+    ${_unlocked && !m ? `<div class="ps-note" id="sv-handdown-wait">📜 개인 임무 하달 대기 — <b>⚓ 상관 동행</b>으로 항구 기착·전투를 함께하면 함장이 가끔 개인 임무를 하달한다.${_handReady ? ' (지금 하달 가능)' : ''}</div>` : ''}
+    ${m ? `<div class="ps-note" id="sv-handdown-note">📜 함장 하달: <b>${esc(m.label)}</b> — ⚓ 상관 동행 중에도 기착·보고가 그대로 진행된다.</div>` : ''}
+    <div class="ps-note" id="sv-rule-note">활동 반경: <b>${(function(){ const i = _rankIdx; return i === 0 ? '근거리 (상관 권역 약 20일 — 갑판장 승진 시 확장)' : i === 1 ? '중거리 (인접 권역 약 35일 — 선장 승진 시 전 세계 해금)' : '전 세계 자유 항해'; })()}</b> · 기함 지휘: <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>독립 조건: <b>총사령관</b>(공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일, 지원금 +200냥) 또는 <b>선장 이상</b> + 은화 ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` 다음 승진 <b>${nextRank.name}</b>까지 공적 ${_nextMeritNeed} · 복무 ${_nextDaysNeed}일.` : ' 최고 직급 — 독립 허가 가능.'}</div>`;
 }
 
 /* ---------- 항해 루트 (권역별 2~3곳 순찰·원정) — v3.8 후속: 직급별 반경 제한 ---------- */
@@ -11551,6 +11626,212 @@ function superiorNearbyPorts(n){
   const same = list.filter(x => x.p.owner === state.player.faction);
   const out = (same.length ? same : list).slice(0, n || 4).map(x => x.p);
   return out.length ? out : realPorts().filter(p => p.id !== cp.id).slice(0, n || 4);
+}
+
+/* ===== v3.9.18 — 상관 동행 원정 노선: 단거리 순찰 · 중거리 호송·원정 · 장거리 대양 원정 ===== */
+const SUPERIOR_COMPANION_ROUTE_DEFS = {
+  short:  { kind:'short',  label:'단거리 순찰',       desc:'인접 항구 2곳 — 빠른 공적·안정적',            minStops:2, maxStops:2, bonusMerit:10, risk:1, silverBase:15, silverPer:10, trustBase:2 },
+  medium: { kind:'medium', label:'중거리 호송·원정',  desc:'권역 내 원거리·인접 해역 2~3곳 — 보상·공적↑', minStops:2, maxStops:3, bonusMerit:25, risk:2, silverBase:30, silverPer:12, trustBase:3 },
+  long:   { kind:'long',   label:'장거리 대양 원정',  desc:'타 권역 항구 3곳 — 큰 완주 보너스·돌발 이벤트↑', minStops:3, maxStops:3, bonusMerit:45, risk:3, silverBase:45, silverPer:15, trustBase:4 }
+};
+function superiorCompanionRouteKinds(sup){
+  const s = sup || (state && state.superior);
+  const idx = s ? superiorRankIdx(s.merit || 0, superiorServiceDays(s)) : 0;
+  return idx >= 1 ? ['short', 'medium', 'long'] : ['short', 'medium'];   // v3.9.18 — 갑판장부터 타 권역(장거리) 원정 해금
+}
+function superiorOrderRouteStops(cur, list){
+  const rem = (list || []).slice(), out = [];
+  let cx = cur.x, cy = cur.y;
+  while (rem.length){
+    rem.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+    const p = rem.shift(); out.push(p); cx = p.x; cy = p.y;
+  }
+  return out;
+}
+function superiorPickBudgetRoute(cur, pool, minN, maxN, maxTotal, maxLeg){
+  const rem = (pool || []).slice();
+  const target = minN + Math.floor(Math.random() * (maxN - minN + 1));
+  const out = [];
+  let at = cur, total = 0;
+  for (let k = 0; k < target && rem.length; k++){
+    const candidates = rem.map(p => ({ p, d: superiorLegDays(at, p) })).filter(x => x.d > 0.2 && x.d <= maxLeg && total + x.d <= maxTotal);
+    if (!candidates.length) break;
+    candidates.sort((a, b) => a.d - b.d);
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    out.push(pick.p); total += pick.d; at = pick.p;
+    rem.splice(rem.indexOf(pick.p), 1);
+  }
+  if (out.length < minN){
+    while (out.length < minN && rem.length){
+      const c = rem.map(p => ({ p, d: superiorLegDays(at, p) })).filter(x => x.d > 0).sort((a, b) => a.d - b.d)[0];
+      if (!c) break;
+      out.push(c.p); at = c.p; rem.splice(rem.indexOf(c.p), 1);
+    }
+  }
+  return out;
+}
+function superiorCompanionRoutePickStops(sup, kind){
+  const s = sup || (state && state.superior); if (!s) return [];
+  const cur = getPort(state.player.curPort) || getPort(s.portId) || getPort(s.homePortId); if (!cur) return [];
+  const idx = superiorRankIdx(s.merit || 0, superiorServiceDays(s));
+  const rid = regionOfPort(cur);
+  const range = superiorRankRangeDays(s);
+  const enter = p => p && !p.virtual && p.id !== cur.id && superiorPortEnterable(p, s);
+  const all = realPorts().filter(enter);
+  const approx = p => superiorApproxLegDays(cur, p);
+  const same = all.filter(p => regionOfPort(p) === rid).sort((a, b) => approx(a) - approx(b));
+  const other = all.filter(p => regionOfPort(p) !== rid).sort((a, b) => approx(a) - approx(b));
+  const recent = new Set(s.recentStops || []);
+  const fresh = arr => { const f = arr.filter(p => !recent.has(p.id)); return f.length ? f : arr; };
+
+  if (kind === 'short'){
+    const cand = fresh(same).slice(0, 6);
+    const withD = cand.map(p => ({ p, d: superiorLegDays(cur, p) })).filter(x => x.d > 0).sort((a, b) => a.d - b.d);
+    const picked = withD.slice(0, Math.min(2, withD.length)).map(x => x.p);
+    if (picked.length < 2){
+      other.slice(0, 4).map(p => ({ p, d: superiorLegDays(cur, p) })).sort((a, b) => a.d - b.d).forEach(x => { if (picked.length < 2 && picked.indexOf(x.p) < 0) picked.push(x.p); });
+    }
+    return superiorOrderRouteStops(cur, picked);
+  }
+
+  if (kind === 'medium'){
+    // 같은 권역의 가까운 5곳(단거리 대역)을 뺀 원거리 + 인접 타 해역(근거리) — 견습도 바로 열림
+    const sameFar = same.slice(Math.min(5, Math.max(0, same.length - 2)));
+    const otherNear = other.filter(p => approx(p) <= 20);
+    const pool0 = fresh(sameFar.concat(otherNear)).slice(0, 12);
+    const withD = pool0.map(p => ({ p, d: superiorLegDays(cur, p) })).filter(x => x.d > 0);
+    const maxFirst = idx <= 0 ? 14 : 16;
+    const maxTotal = idx <= 0 ? 22 : 28;
+    const firstOk = withD.filter(x => x.d <= maxFirst).sort((a, b) => a.d - b.d).map(x => x.p);
+    const usePool = firstOk.length >= 2 ? firstOk : withD.sort((a, b) => a.d - b.d).slice(0, 6).map(x => x.p);
+    return superiorPickBudgetRoute(cur, usePool, 2, 3, maxTotal, 10);
+  }
+
+  if (kind === 'long'){
+    // 타 권역 대양 원정 (갑판장부터). 중거리 대역보다 먼 타 권역 항구 3곳
+    const firstMaxApprox = Math.min(range, idx === 1 ? 35 : 45);
+    const farPool = other.filter(p => approx(p) <= firstMaxApprox && approx(p) >= 14);
+    const pool0 = fresh(farPool.length >= 4 ? farPool : other.slice(0, 12)).slice(0, 12);
+    const withD = pool0.map(p => ({ p, d: superiorLegDays(cur, p) })).filter(x => x.d > 0).sort((a, b) => a.d - b.d);
+    const firstOkD = idx === 1 ? 24 : 38;
+    const maxTotal = idx === 1 ? 55 : 80;
+    const firstOk = withD.filter(x => x.d <= firstOkD && x.d >= 6).map(x => x.p);
+    const usePool = firstOk.length >= 3 ? firstOk : withD.slice(0, 10).map(x => x.p);
+    return superiorPickBudgetRoute(cur, usePool, 3, 3, maxTotal, 20);
+  }
+  return [];
+}
+function superiorBuildCompanionRoutes(sup){
+  const s = sup || (state && state.superior); if (!s) return [];
+  const cur = getPort(state.player.curPort) || getPort(s.portId) || getPort(s.homePortId); if (!cur) return [];
+  const out = [];
+  superiorCompanionRouteKinds(s).forEach(kind => {
+    const def = SUPERIOR_COMPANION_ROUTE_DEFS[kind]; if (!def) return;
+    const stops = superiorCompanionRoutePickStops(s, kind);
+    if (!stops.length) return;
+    const estDays = superiorRouteEstDays(cur.id, stops.map(p => p.id));
+    const dd = superiorDeadlineFor(estDays, 20);
+    out.push({ kind, kindLabel: def.label, desc: def.desc,
+      stops: stops.map(p => ({ id: p.id, visited: false })),
+      stopNames: stops.map(p => p.name),
+      rewardSilver: def.silverBase + stops.length * def.silverPer,
+      rewardMerit: 10 * stops.length,
+      bonusMerit: def.bonusMerit,
+      trust: def.trustBase + stops.length, risk: def.risk,
+      estDays, deadlineDays: dd, deadline: dd, deadlineDay: (state.dayCount || 0) + dd,
+      label: '상관 동행 — ' + def.label + ': ' + stops.map(p => p.name).join(' → ') });
+  });
+  return out;
+}
+function superiorKindIcon(kind){ return kind === 'long' ? '🌊' : kind === 'medium' ? '⛵' : '⚓'; }
+function superiorVoyageRoutesHtml(){
+  const s = state.superior; if (!s) return '';
+  const choices = superiorVoyageChoices || [];
+  const cur = getPort(state.player.curPort);
+  const idx = superiorRankIdx(s.merit || 0, superiorServiceDays(s));
+  const rows = choices.map((c, i) => `<button class="paper-btn sv-route" id="sv-route-${i}" data-kind="${esc(c.kind)}" onclick="superiorStartCompanionRoute(${i})">
+      <span class="sv-route-head"><b>${superiorKindIcon(c.kind)} ${esc(c.kindLabel)}</b><span class="sv-route-meta">약 ${c.estDays}일 · ${c.stops.length}기착</span></span>
+      <span class="sv-route-stops">${c.stopNames.map(n => esc(n)).join(' → ')}</span>
+      <span class="sv-route-rew">봉급 ${c.rewardSilver}냥 · 공적 +${c.rewardMerit + c.bonusMerit} <i>(기착지 ${c.stops.length}×10 + 완주 보너스 +${c.bonusMerit})</i> · 신뢰 +${c.trust} · 위험 ${superiorRiskStars(c.risk)}</span>
+      <span class="sv-route-desc">${esc(c.desc)}</span>
+    </button>`).join('');
+  const lockLong = idx < 1 ? `<div class="ps-note" id="sv-route-lock-long">🔒 <b>장거리 대양 원정</b>은 <b>갑판장</b> 승진 시 해금 — 타 권역 항구 3곳 · 완주 보너스 +45</div>` : '';
+  return `<div class="ps-note" id="sv-route-intro">🧭 <b>${esc(s.name)}</b> — 어느 원정 노선으로 출항할까? 항해 중 매 구간 돌발 사건이 일어난다.<div class="tiny" style="margin-top:2px;">현재 항구: ${esc(cur ? cur.name : '-')} · 기착지마다 잠깐 정박해 보급·수리·시세·의뢰를 본 뒤 직접 다음 기착지로 출항한다.</div></div>
+    <div class="sv-routes" id="sv-routes">${rows}</div>
+    ${lockLong}
+    <button class="small paper-btn ps-back" id="sv-route-back" onclick="openSuperiorModal('main')">← 돌아가기</button>`;
+}
+function superiorStartCompanionRoute(i){
+  const s = state.superior; if (!s) return;
+  const pick = (superiorVoyageChoices || [])[i];
+  if (!pick){ toast('노선을 찾지 못했다'); return; }
+  if (!superiorWithPlayerPort(s)){ toast('⚓ 상관이 다른 항구에 있다 — 🧭 상관에게 복귀 후 출항', 2600); openSuperiorModal('main'); return; }
+  if (s.companionVoyage || (s.mission && s.mission.type === 'voyage')){ toast('⚓ 이미 상관 동행 항해 중이다', 2200); return; }
+  const cv = JSON.parse(JSON.stringify(pick));
+  cv.stage = 'go'; cv.dockedAt = null; cv.evThisLeg = false; cv.legStartDay = state.dayCount || 0;
+  cv.selectedDay = state.dayCount || 0; cv.baseMerit = cv.rewardMerit;
+  s.companionVoyage = cv;
+  s.accompanied = true;
+  s.recentStops = (s.recentStops || []).concat(cv.stops.map(x => x.id)).slice(-10);
+  closeSuperiorModal();
+  superiorSailTo(cv.stops[0].id);
+  toast(`⚓ 상관 동행 출항 — ${cv.kindLabel} (${cv.stopNames.join(' → ')})`, 2800);
+  addLog(`⚓ 상관 동행 출항 — ${cv.kindLabel} · ${cv.stopNames.join(' → ')} · 공적 +${cv.rewardMerit + cv.bonusMerit} (기착지 ${cv.stops.length}×10 + 완주 보너스 +${cv.bonusMerit})`);
+  refreshSuperiorLine();
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
+}
+
+/* ===== v3.9.18 — 기착지 잠깐 정박 호흡: 자동 출발 제거 · [⚓ 다음 기착지 출항] 버튼 ===== */
+function superiorCompanionStopBrief(s, cv, p){
+  const stops = (cv && cv.stops) || [];
+  const done = stops.filter(x => x.visited).length;
+  const nx = stops.find(x => !x.visited);
+  const nm = p ? p.name : '-';
+  if (!nx){
+    return `🏁 ${s.name} 함장: “${nm} — 마지막 기착지다. 보급을 정리하고 원정 완료를 보고하라.” (${done}/${stops.length} · 완주 보너스 +${cv.bonusMerit || 0})`;
+  }
+  const np = getPort(nx.id);
+  let leg = 0; try { leg = superiorLegDays(p, np); } catch (e){ leg = 0; }
+  return `🧭 ${s.name} 함장: “${nm} 정박 — 다음은 ${np ? np.name : '-'}${leg ? ' (약 ' + leg + '일)' : ''}. 잠깐 쉬며 보급·시세를 보라.” (${done}/${stops.length})`;
+}
+function superiorCompanionSailLeg(portId){
+  const s = state.superior, cv = s && s.companionVoyage; if (!cv) return;
+  cv.dockedAt = null; cv.evThisLeg = false; cv.legStartDay = state.dayCount || 0;
+  superiorSailTo(portId);
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
+}
+function superiorCompanionNextDepart(){
+  const s = state && state.superior; const cv = s && s.companionVoyage; if (!cv) return;
+  const nx = (cv.stops || []).find(x => !x.visited);
+  if (document.getElementById('modal-superior').classList.contains('show')) closeSuperiorModal();
+  if (document.getElementById('modal-generic').classList.contains('show')) closeGenericModal({ skipAutoReport: true });
+  if (!nx){ superiorCompleteCompanionVoyage(); return; }
+  superiorCompanionSailLeg(nx.id);
+  toast('⚓ 다음 기착지 출항 — ' + ((getPort(nx.id) || {}).name || '-'), 2400);
+}
+function superiorDockBarRender(){
+  const el = document.getElementById('sv-dock-bar'); if (!el) return;
+  const s = state && state.superior; const cv = s && s.companionVoyage;
+  const pv = document.getElementById('port-view');
+  const inPort = !!(pv && pv.classList.contains('show'));
+  if (!cv || !inPort || !cv.dockedAt || cv.dockedAt !== state.player.curPort){ el.style.display = 'none'; el.innerHTML = ''; return; }
+  const p = getPort(cv.dockedAt);
+  const nx = (cv.stops || []).find(x => !x.visited);
+  const brief = superiorCompanionStopBrief(s, cv, p);
+  const label = nx ? `⚓ 다음 기착지 출항 (${(getPort(nx.id) || {}).name || '-'})` : `⚓ 원정 완료·보고 (완주 보너스 +${cv.bonusMerit || 0})`;
+  el.innerHTML = `<div class="sv-dock-brief" id="sv-dock-brief">${esc(brief)}</div>` +
+    `<div class="sv-dock-row"><button class="paper-btn sv-dock-btn" id="sv-dock-next" onclick="superiorCompanionNextDepart()">${esc(label)}</button>` +
+    `<button class="paper-btn small sv-dock-cmd" id="sv-dock-cmd" onclick="openSuperiorModal('main')">🫡</button></div>`;
+  el.style.display = '';
+}
+function superiorReturnToSuperior(){
+  const s = state && state.superior; if (!s) return;
+  const sp = superiorCurrentPort(s);
+  if (!sp) return;
+  if (state.player.curPort === sp.id){ toast('이미 상관이 있는 항구다'); openSuperiorModal('main'); return; }
+  closeSuperiorModal();
+  superiorSailTo(sp.id);
+  toast(`🧭 상관에게 복귀 — ${sp.name} (입항하면 ⚓ 상관 동행 출항 가능)`, 2600);
 }
 
 /* ---------- 5종 심화 임무 ---------- */
@@ -11809,6 +12090,14 @@ function superiorMakeMission(type){
 }
 function superiorMissionMenu(type){
   const s = state.superior; if (!s) return;
+  // v3.9.18 — 견습·갑판장은 개인 임무 하달 없음 (기존 세이브의 진행 중 임무는 완료·보고만 가능)
+  if (!superiorPersonalMissionUnlocked(s)){
+    if (type || !s.mission){
+      toast('🔒 단독 파견(개인 임무)은 선장 승진 시 해금 — 지금은 ⚓ 상관 동행으로 공적을 쌓으세요', 2800);
+      openSuperiorModal('main');
+      return;
+    }
+  }
   if (s.pendingReport){   // v3.8 후속 — 서면 보고서 이동 중엔 새 임무 배정 차단 (정산 후 해제)
     const nd = Math.max(0, (s.pendingReport.dueDay || 0) - (state.dayCount || 0));
     toast(`✉️ 서면 보고서 이동 중 (D-${nd}) — 정산 후 새 임무 가능`, 2600);
@@ -11818,7 +12107,7 @@ function superiorMissionMenu(type){
   if (s.mission && s.mission.stage === 'report' && !type){ closeSuperiorModal(); superiorReportPrompt(); return; }   // v3.8 후속 — 해전·육전 승리 후 결과창을 닫아도 상관 명령에서 바로 보고
   if (type){ s.mission = superiorMakeMission(type); }
   else if (!s.mission){
-    // v3.9.15 — 개인 임무는 함장이 가끔 하달한다 (동행 기착·전투 후 쿨다운 5~7일 경과 또는 ~25%)
+    // v3.9.15 — 개인 임무는 함장이 가끔 하달한다 (동행 기착·전투 후 쿨다운 5~7일 경과 또는 ~25%) · v3.9.18 — 선장 이상만
     if (typeof superiorHandReady === 'function' && superiorHandReady(s)) superiorMaybeHandPersonalMission({ force: true });
     if (!s.mission){
       toast('📜 아직 하달된 개인 임무가 없다 — ⚓ 상관 동행으로 항해하면 함장이 가끔 하달한다', 2600);
@@ -11843,6 +12132,7 @@ function superiorHandReady(s){
 function superiorMaybeHandPersonalMission(opts){
   opts = opts || {};
   const s = state && state.superior; if (!s) return null;
+  if (!superiorPersonalMissionUnlocked(s)) return null;   // v3.9.18 — 견습·갑판장은 개인 임무 하달 없음
   if (s.mission || s.pendingReport) return null;
   const day = state.dayCount || 0;
   if (s.lastHandDay === day) return null;
@@ -11862,29 +12152,51 @@ function superiorCompanionVoyageStopVisited(s, p){
   const cv = s && s.companionVoyage; if (!cv || !p) return;
   const st = (cv.stops || []).find(x => x.id === p.id && !x.visited);
   if (!st) return;
-  st.visited = true;
-  addLog('⚓ 동행 기착 — ' + p.name + ' (' + cv.stops.filter(x => x.visited).length + '/' + cv.stops.length + ')');
-  if (cv.stops.every(x => x.visited)){
-    setTimeout(() => { if (state && state.superior === s && s.companionVoyage === cv && !document.querySelector('.modal-overlay.show')) superiorCompleteCompanionVoyage(); }, 420);
-  } else {
-    const nx = cv.stops.find(x => !x.visited);
-    setTimeout(() => { if (state && state.superior === s && s.companionVoyage === cv && nx) { toast('⚓ 다음 기착지 — ' + ((getPort(nx.id) || {}).name || '-'), 2200); superiorSailTo(nx.id); } }, 420);
-  }
-  superiorMaybeHandPersonalMission();   // 동행 기착 후 ~25% (또는 쿨다운 경과 시) 함장 개인 임무 하달
+  st.visited = true; st.visitedDay = state.dayCount || 0;
+  cv.dockedAt = p.id;
+  cv.evThisLeg = false;
+  addLog('⚓ 동행 기착 — ' + p.name + ' (' + cv.stops.filter(x => x.visited).length + '/' + cv.stops.length + ') · 잠깐 정박');
+  // v3.9.18 — 자동 0.42초 출발 제거: 항구에 정박해 보급·수리·시세·현지 의뢰를 본 뒤 [⚓ 다음 기착지 출항] 버튼으로 직접 출발
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
+  superiorMaybeHandPersonalMission();   // 선장 이상만: 동행 기착 후 ~25% (또는 쿨다운 경과 시) 함장 개인 임무 하달
 }
 function superiorCompleteCompanionVoyage(){
   const s = state.superior, cv = s && s.companionVoyage; if (!cv) return null;
+  const bonus = cv.bonusMerit || 0;
+  const totalMerit = (cv.rewardMerit || 0) + bonus;
+  const kindLabel = cv.kindLabel || '상관 동행';
+  const nStops = (cv.stops || []).length;
   s.companionVoyage = null;
   if (!(s.mission && s.mission.type === 'voyage')) s.accompanied = false;
   state.silver = (state.silver || 0) + (cv.rewardSilver || 0);
   s.trust = clamp((s.trust || 0) + (cv.trust || 3), 0, 100);
-  const up = superiorAddMerit(cv.rewardMerit || 0);
   state.stats = state.stats || {};
   state.stats.voyages = (state.stats.voyages || 0) + 1;
-  addLog(`⚓ 상관 동행 완료 — 봉급 +${cv.rewardSilver}냥 · 공적 +${cv.rewardMerit}${up ? ' · 🎖 승진 ' + up.name : ''}`);
-  sfx('win'); toast(`⚓ 상관 동행 완료 — 봉급 +${cv.rewardSilver}냥 · 공적 +${cv.rewardMerit}`, 2800);
-  refreshSuperiorLine(); renderHUD(true); drawMap(); saveGame(true);
-  superiorMaybeHandPersonalMission();   // 동행 완료 후 ~25%/쿨다운 하달
+  state.stats.companionVoyages = (state.stats.companionVoyages || 0) + 1;
+  const _preRankIdx = superiorRankIdx(s.merit);
+  const up = superiorAddMerit(totalMerit);
+  const _postRankIdx = superiorRankIdx(s.merit);
+  const _promoLim = (up && typeof v36PromoLimitNote === 'function') ? v36PromoLimitNote(_preRankIdx, _postRankIdx) : '';
+  addLog(`⚓ 상관 동행 완료 — ${kindLabel} · 봉급 +${cv.rewardSilver}냥 · 공적 +${totalMerit} (기착지 ${nStops}×10 + 완주 보너스 +${bonus})${up ? ' · 🎖 승진 ' + up.name : ''}`);
+  state.history = state.history || [];
+  state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type:'mission', text: `⚓ 상관 동행 완료 — ${kindLabel} (봉급 ${cv.rewardSilver}냥 · 공적 +${totalMerit})` });
+  sfx('win'); toast(`⚓ 상관 동행 완료 — ${kindLabel} · 공적 +${totalMerit} (완주 보너스 +${bonus})`, 3200);
+  refreshSuperiorLine(); checkRank(true); renderHUD(true); drawMap(); saveGame(true);
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
+  openSimpleModal('⚓ 상관 동행 완료 — ' + kindLabel, `<div class="bt-res ps-result" id="sv-companion-result" data-kind="${esc(cv.kind || '')}">
+      <div class="bt-res-hero">⚓ <b>${esc(s.name)}</b>의 함대와 <b>${esc(kindLabel)}</b>${josaPart(kindLabel, '을/를')} 마쳤다</div>
+      <div class="bt-res-grid">
+        <div><span>봉급</span><b>+${cv.rewardSilver}냥</b></div>
+        <div><span>공적</span><b>${s.merit}/${s.meritGoal} (+${totalMerit})</b></div>
+        <div><span>기착지 보상</span><b>${nStops}×10 = +${cv.rewardMerit || 0}</b></div>
+        <div><span>완주 보너스</span><b>+${bonus}</b></div>
+        <div><span>신뢰</span><b>${Math.round(s.trust)}</b></div>
+        <div><span>신분</span><b>${esc(superiorRankOf(s).name)}</b></div>
+      </div>
+      ${up ? `<div class="bt-res-loot" id="sv-promotion"><b>🎖 승진!</b> ${esc(up.name)} — 봉급 ${s.salary}냥${_promoLim ? ' · <b>' + esc(_promoLim) + '</b>' : ''}</div>` : ''}
+      <div class="bt-res-loot" id="sv-companion-bonus-line">기착지 ${nStops}곳 × 10 + 완주 보너스 ${bonus} = 공적 +${totalMerit}</div>
+    </div>`);
+  superiorMaybeHandPersonalMission();   // 선장 이상만: 동행 완료 후 ~25%/쿨다운 하달
   return cv;
 }
 function superiorRiskStars(r){ return '★'.repeat(Math.max(1, Math.min(3, r || 1))) + '☆'.repeat(3 - Math.max(1, Math.min(3, r || 1))); }
@@ -12083,7 +12395,7 @@ function superiorSailTo(portId){
   if (document.getElementById('port-view').classList.contains('show') && typeof doDepartPort === 'function') doDepartPort();
   superiorOrderFlag = true;
   try { setRouteTo(p.dockX, p.dockY, portId); } finally { superiorOrderFlag = false; }
-  if (state.player.route) state.superior.portId = portId;
+  // v3.9.18 — 상관 위치(s.portId)는 도착 처리(superiorCheckArrival)에서 동행 중일 때만 함께 이동한다
 }
 function superiorBlocksRoute(){
   toast('🫡 부하 신분 — [상관 명령]에서 행선을 정하라', 2200);
@@ -12320,58 +12632,38 @@ function superiorSpyAct(kind){
 /* ---------- 상관 동행 항해 + 돌발 이벤트 ---------- */
 function superiorVoyage(){
   const s = state.superior; if (!s) return;
+  // v3.9.18 — 동행 중: 정박 기착지에서 다음 기착지 출항 / 마지막 기착지면 완료·보고
+  if (s.companionVoyage){
+    const cv = s.companionVoyage;
+    const nx = (cv.stops || []).find(x => !x.visited);
+    if (nx){
+      closeSuperiorModal();
+      superiorCompanionSailLeg(nx.id);
+      toast('⚓ 다음 기착지 출항 — ' + ((getPort(nx.id) || {}).name || '-'), 2400);
+    } else {
+      closeSuperiorModal();
+      superiorCompleteCompanionVoyage();
+    }
+    return;
+  }
   if (s.mission && s.mission.type === 'voyage'){
     toast('⚓ 이미 상관 동행 항해 중 — ' + s.mission.label, 2600);
     openSuperiorModal('main');
     return;
   }
-  if (s.companionVoyage){
-    const cv = s.companionVoyage;
-    const nx = (cv.stops || []).find(x => !x.visited);
-    closeSuperiorModal();
-    if (nx){ superiorSailTo(nx.id); toast('⚓ 상관 동행 중 — 다음 기착지 ' + ((getPort(nx.id) || {}).name || '-'), 2200); }
-    else openSuperiorModal('main');
-    return;
-  }
   if (s.pendingReport){ toast('✉️ 서면 보고서 이동 중 — 정산 후 새 임무 가능', 2600); openSuperiorModal('main'); return; }
-  closeSuperiorModal();
-  if (s.handStartDay == null) s.handStartDay = state.dayCount || 0;
-  // v3.9.15 — 진행 중인 개인 임무가 있어도 상관 동행 가능(덮어쓰지 않음): companionVoyage 로 병행
-  if (s.mission){
-    const stops = superiorRouteStops(s, 2 + (Math.random() < 0.5 ? 1 : 0));
-    if (!stops.length){ toast('상관이 갈 곳을 찾지 못했다'); return; }
-    const _est = superiorRouteEstDays(state.player.curPort, stops.map(p => p.id));
-    const _dd = superiorDeadlineFor(_est, 20);
-    s.companionVoyage = { stops: stops.map(p => ({ id: p.id, visited: false })), stage: 'go',
-      label: '상관 동행 — ' + stops.map(p => p.name).join(' → '),
-      rewardSilver: 20 + stops.length * 10, rewardMerit: 10 * stops.length, trust: 2 + stops.length,
-      risk: 1, estDays: _est, deadlineDays: _dd, deadline: _dd, deadlineDay: (state.dayCount || 0) + _dd };
-    s.accompanied = true;
-    // 진행 중 개인 임무의 목표 항구가 입항 가능하면 그곳을 우선 기항지로
-    let firstId = stops[0].id;
-    try {
-      const _goals = [...superiorMissionTargetPortIds(s)];
-      const _g = _goals.length ? getPort(_goals[0]) : null;
-      if (_g && _g.id !== state.player.curPort && superiorPortEnterable(_g, s)) firstId = _g.id;
-    } catch (e){}
-    superiorSailTo(firstId);
-    toast(`⚓ ${s.name}의 함대와 동행 — ${s.mission.label} 병행`, 2800);
-    addLog('⚓ 상관 동행 — ' + s.companionVoyage.label + ' · 📋 ' + s.mission.label + ' 병행');
-    refreshSuperiorLine();
+  // v3.9.18 — 상관 위치 체크: 상관이 정박 중인 항구(s.portId / homePortId)에 있을 때만 동행 출항 가능
+  if (!superiorWithPlayerPort(s)){
+    const sp = superiorCurrentPort(s);
+    toast(`⚓ 상관은 지금 ${sp ? sp.name : '다른 항구'}에 정박 중 — 🧭 상관에게 복귀 후 출항하라`, 2800);
+    openSuperiorModal('main');
     return;
   }
-  const stops = superiorRouteStops(s, 2 + (Math.random() < 0.5 ? 1 : 0));
-  if (!stops.length){ toast('상관이 갈 곳을 찾지 못했다'); return; }
-  s.companionVoyage = null;
-  s.mission = { type:'voyage', stops: stops.map(p => ({ id: p.id, visited: false })), stage:'go',
-    label:'상관 동행 항해 — ' + stops.map(p => p.name).join(' → '),
-    rewardSilver: 25 + stops.length * 10, rewardMerit: 10 * stops.length, trust: 2 + stops.length,
-    risk: 1, ...(function(){ const est = superiorRouteEstDays(state.player.curPort, stops.map(p => p.id)); const dd = superiorDeadlineFor(est, 20); return { estDays: est, deadlineDays: dd, deadline: dd, deadlineDay: (state.dayCount || 0) + dd }; })() };
-  s.accompanied = true;
-  superiorSailTo(stops[0].id);
-  toast(`⚓ ${s.name}의 함대를 따라 ${stops.map(p => p.name).join(' → ')} 동행 항해`, 2600);
-  addLog('⚓ 상관 동행 항해 — ' + s.mission.label);
-  refreshSuperiorLine();
+  if (s.handStartDay == null) s.handStartDay = state.dayCount || 0;
+  // v3.9.18 — 단거리 · 중거리 · 장거리 원정 노선 선택 모달
+  superiorVoyageChoices = superiorBuildCompanionRoutes(s);
+  if (!superiorVoyageChoices.length){ toast('상관이 갈 만한 입항 가능 항구를 찾지 못했다', 2600); openSuperiorModal('main'); return; }
+  openSuperiorModal('routes');
 }
 function superiorCompleteVoyage(){
   const s = state.superior, m = s && s.mission; if (!m) return;
@@ -12404,11 +12696,13 @@ function superiorCompleteVoyage(){
     </div>`);
   superiorMaybeHandPersonalMission();   // v3.9.15 — 동행 완료 후 ~25% (또는 쿨다운 경과 시) 함장 개인 임무 하달
 }
-function superiorVoyageEvent(){
-  const s = state.superior; if (!s) return;
-  const kinds = ['storm', 'smuggle', 'wreck', 'pirate', 'hint'];
-  let k = kinds[Math.floor(Math.random() * kinds.length)];
-  if (k === s.voyageEvLast) k = kinds[(kinds.indexOf(k) + 1) % kinds.length];
+/* ---------- 상관 동행 돌발 이벤트 (v3.9.18 — 7종 · 선택 성공 시 공적 +6~+12 · 해전 승리 +18) ---------- */
+const SUPERIOR_VOYAGE_EVENT_KINDS = ['pirate', 'storm', 'wreck', 'chase', 'supply', 'rumor', 'smuggle'];
+function superiorVoyageEvent(kindOverride){
+  const s = state.superior; if (!s) return null;
+  const kinds = SUPERIOR_VOYAGE_EVENT_KINDS;
+  let k = (kindOverride && kinds.includes(kindOverride)) ? kindOverride : kinds[Math.floor(Math.random() * kinds.length)];
+  if (!kindOverride && k === s.voyageEvLast) k = kinds[(kinds.indexOf(k) + 1) % kinds.length];
   s.voyageEvLast = k;
   const push = (merit, trust, silver, rep, note) => {
     if (merit) superiorAddMerit(merit);
@@ -12419,47 +12713,65 @@ function superiorVoyageEvent(){
     renderHUD(true); saveGame(true); refreshSuperiorLine();
   };
   window.__svPush = push;
-  if (k === 'storm'){
-    openSimpleModal('🌩 돌발 — 돌풍', `<p>갑자기 몰아친 돌풍에 상관의 함대가 흔들린다. 돛대가 삐걱인다.</p>
+  if (k === 'pirate'){
+    const spec = (typeof superiorMissionEnemySpec === 'function') ? superiorMissionEnemySpec(s.faction, 'naval') : { name:'해적 약탈선', kind:'pirate', img:'drake' };
+    openSimpleModal('🏴 돌발 — 해적·왜구 조우', `<p>안개 너머 낯선 돛이 상관의 함대를 막아선다. <b>${esc(spec.name)}</b>다.</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(3,3,0,0,'돌풍 돌파 — 공적 +3 · 신뢰 +3');state.shipHp=Math.max(20,state.shipHp-10);closeGenericModal();">⚓ 키를 꺾어 돌파 (선체 −10)</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(0,-2,0,0,'피항 — 신뢰 −2 · 군량 −12');state.rice=Math.max(0,state.rice-12);closeGenericModal();">🌙 피항해 하루를 쉰다 (군량 −12 · 신뢰 −2)</button>
-      </div>`);
-  } else if (k === 'smuggle'){
-    openSimpleModal('🚬 돌발 — 밀수단', `<p>작은 배 한 척이 상관 몰래 밀수품을 넘긴다. “조용히 넘겨주시면….”</p>
-      <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(4,4,20,0,'밀수품 압수 — 공적 +4 · 신뢰 +4 · 은화 +20');closeGenericModal();">⚖ 밀수품 압수 (공적 +4 · 신뢰 +4)</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(1,0,60,-2,'밀수 묵인 — 은화 +60 · 명성 −2');closeGenericModal();">💰 묵인한다 (은화 +60 · 명성 −2)</button>
-      </div>`);
-  } else if (k === 'wreck'){
-    openSimpleModal('⛵ 돌발 — 난파선', `<p>표류하는 난파선에서 손짓이 보인다. 선창에는 짐이 실려 있다.</p>
-      <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(3,3,0,2,'난파선 구조 — 공적 +3 · 신뢰 +3 · 명성 +2');closeGenericModal();">🛟 조난자를 구조한다 (공적 +3 · 신뢰 +3)</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(0,0,50,-3,'난파선 화물만 챙김 — 은화 +50 · 명성 −3');closeGenericModal();">📦 화물만 챙긴다 (은화 +50 · 명성 −3)</button>
-      </div>`);
-  } else if (k === 'pirate'){
-    openSimpleModal('🏴 돌발 — 해적선', `<p>검은 돛 한 척이 상관의 뒤따라온다. 해적 약탈선이다.</p>
-      <div class="ev-choices" style="margin-top:8px;">
-        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'해적 조우 — 전투');closeGenericModal();state.superior.voyageBattle={merit:15,trust:5};startNavalBattle('해적 약탈선', null, {kind:'pirate', img:'drake', withSuperior:true});">⚔ 해전으로 맞선다 (승리 시 공적 +15)</button>
+        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'해적 조우 — 해전');closeGenericModal();state.superior.voyageBattle={merit:18,trust:6};startNavalBattle('${esc(spec.name)}', null, {kind:'${esc(spec.kind)}', img:'${esc(spec.img)}', withSuperior:true});">⚔ 해전으로 맞선다 (승리 시 공적 +18 · 신뢰 +6)</button>
         <button class="paper-btn" id="sv-ev-b" onclick="__svPush(-2,-1,0,0,'해적 회피 — 공적 −2 · 신뢰 −1');closeGenericModal();">🏃 피한다 (공적 −2 · 신뢰 −1)</button>
       </div>`);
-  } else {
-    const d = DISCOVERIES.find(x => !state.discovered.includes(x.id) && !(state.hints || []).some(h => h.id === x.id));
-    openSimpleModal('🧭 돌발 — 발견 단서', `<p>상관의 측량사가 수평선 너머의 이상한 그림자를 가리킨다.${d ? ' “' + esc(d.name) + '… 소문으로만 듣던 곳입니다.”' : ''}</p>
+  } else if (k === 'storm'){
+    openSimpleModal('🌩 돌발 — 돌풍', `<p>갑자기 몰아친 돌풍에 상관의 함대가 흔들린다. 돛대가 삐걱인다.</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(2,2,30,2,'발견 단서 보고 — 공적 +2 · 은화 +30 · 명성 +2');closeGenericModal();">🔭 학회에 알린다 (은화 +30 · 공적 +2 · 명성 +2)</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(1,0,0,0,'혼자 조사 — 발견 단서 +1');${d ? `state.hints=state.hints||[];if(!state.hints.some(h=>h.id==='${d.id}'))state.hints.push({id:'${d.id}',x:${d.x},y:${d.y},name:'${esc(d.name)}'});` : ''}closeGenericModal();toast('🧭 발견 단서 +1',1800);">🧭 혼자 조사한다 (발견 단서 +1)</button>
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(8,3,0,0,'돌풍 돌파 — 공적 +8 · 신뢰 +3 · 선체 −10');state.shipHp=Math.max(20,state.shipHp-10);closeGenericModal();">⚓ 키를 꺾어 돌파 (공적 +8 · 신뢰 +3 · 선체 −10)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(2,1,0,0,'피항 — 공적 +2 · 신뢰 +1 · 군량 −12');state.rice=Math.max(0,state.rice-12);closeGenericModal();">🌙 피항해 하루를 쉰다 (공적 +2 · 신뢰 +1 · 군량 −12)</button>
+      </div>`);
+  } else if (k === 'wreck'){
+    openSimpleModal('⛵ 돌발 — 표류 난파선', `<p>표류하는 난파선에서 손짓이 보인다. 선창에는 짐이 실려 있다.</p>
+      <div class="ev-choices" style="margin-top:8px;">
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(10,4,0,2,'난파선 구조 — 공적 +10 · 신뢰 +4 · 명성 +2');closeGenericModal();">🛟 조난자를 구조한다 (공적 +10 · 신뢰 +4 · 명성 +2)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(0,0,50,-3,'난파선 화물만 챙김 — 은화 +50 · 명성 −3');closeGenericModal();">📦 화물만 챙긴다 (은화 +50 · 명성 −3)</button>
+      </div>`);
+  } else if (k === 'chase'){
+    openSimpleModal('⚓ 돌발 — 적선 추격', `<p>수평선에 낯선 적선 한 척이 상관의 본대를 살피고 도망친다. 추격할 수 있다.</p>
+      <div class="ev-choices" style="margin-top:8px;">
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(12,4,0,1,'적선 추격·정찰 — 공적 +12 · 신뢰 +4 · 명성 +1');closeGenericModal();">⚓ 추격해 정찰 보고 (공적 +12 · 신뢰 +4 · 명성 +1)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(4,2,0,0,'적선 동향만 보고 — 공적 +4 · 신뢰 +2');closeGenericModal();">🔭 동향만 보고한다 (공적 +4 · 신뢰 +2)</button>
+      </div>`);
+  } else if (k === 'supply'){
+    openSimpleModal('📦 돌발 — 보급 창고 발견', `<p>외딴 섬의 버려진 보급 창고를 발견했다. 군량과 물이 넉넉히 남아 있다.</p>
+      <div class="ev-choices" style="margin-top:8px;">
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(6,3,0,0,'보급 창고 나눔 — 공적 +6 · 신뢰 +3 · 군량·물 +40');state.rice=(state.rice||0)+40;state.water=(state.water||0)+40;closeGenericModal();">📦 함대에 보급을 나눈다 (공적 +6 · 신뢰 +3 · 군량·물 +40)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(2,0,45,0,'보급 판매 — 공적 +2 · 은화 +45');closeGenericModal();">💰 팔아치운다 (공적 +2 · 은화 +45)</button>
+      </div>`);
+  } else if (k === 'rumor'){
+    const d = DISCOVERIES.find(x => !state.discovered.includes(x.id) && !(state.hints || []).some(h => h.id === x.id));
+    openSimpleModal('🧭 돌발 — 역사 소문', `<p>상관의 측량사가 수평선 너머의 이상한 그림자를 가리킨다.${d ? ' “' + esc(d.name) + '… 소문으로만 듣던 곳입니다.”' : ''}</p>
+      <div class="ev-choices" style="margin-top:8px;">
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(8,3,0,0,'역사 소문 기록 — 공적 +8 · 신뢰 +3 · 발견 단서 +1');${d ? `state.hints=state.hints||[];if(!state.hints.some(h=>h.id==='${d.id}'))state.hints.push({id:'${d.id}',x:${d.x},y:${d.y},name:'${esc(d.name)}'});` : ''}closeGenericModal();toast('🧭 발견 단서 +1',1800);">🔭 측량사와 기록한다 (공적 +8 · 신뢰 +3 · 발견 단서 +1)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(4,1,30,2,'학회에 알림 — 공적 +4 · 은화 +30 · 명성 +2');closeGenericModal();">🏛 학회에 알린다 (공적 +4 · 은화 +30 · 명성 +2)</button>
+      </div>`);
+  } else {
+    openSimpleModal('🚬 돌발 — 밀수단', `<p>작은 배 한 척이 상관 몰래 밀수품을 넘긴다. “조용히 넘겨주시면….”</p>
+      <div class="ev-choices" style="margin-top:8px;">
+        <button class="paper-btn" id="sv-ev-a" onclick="__svPush(8,4,20,0,'밀수품 압수 — 공적 +8 · 신뢰 +4 · 은화 +20');closeGenericModal();">⚖ 밀수품 압수 (공적 +8 · 신뢰 +4 · 은화 +20)</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(2,0,60,-2,'밀수 묵인 — 공적 +2 · 은화 +60 · 명성 −2');closeGenericModal();">💰 묵인한다 (공적 +2 · 은화 +60 · 명성 −2)</button>
       </div>`);
   }
   sfx('drum');
+  return k;
 }
 
 /* ---------- 도착 처리 ---------- */
 function superiorCheckArrival(p){
   const s = state.superior; if (!s || !p) return;
-  s.portId = p.id;
-  // v3.9.15 — 동행 항해(개인 임무 병행) 기착 처리
+  // v3.9.18 — 상관 위치: 동행(동행 출항·동행 항해·병행 원정) 중일 때만 함께 기착지로 이동해 항상 위치 일치 유지
+  //   단독 이동(개인 임무·여객선 등)에는 상관이 정박한 항구에 머문다 → 🧭 상관에게 복귀 필요
+  const _acc = !!(s.accompanied || (s.mission && s.mission.type === 'voyage') || s.companionVoyage);
+  if (_acc) s.portId = p.id;
+  // v3.9.15 — 동행 항해(개인 임무 병행) 기착 처리 — v3.9.18: 자동 출발 제거 · 정박 후 [⚓ 다음 기착지 출항] 버튼
   if (s.companionVoyage && typeof superiorCompanionVoyageStopVisited === 'function') superiorCompanionVoyageStopVisited(s, p);
+  if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
   const m = s.mission;
   if (!m) return;
   // v3.8 후속 — 보고 대기 중 상관 항구(또는 동행 중)에 입항하면 보고 창을 자동으로 연다
@@ -12493,7 +12805,10 @@ function superiorCheckArrival(p){
       addLog('📋 정찰 보고 — ' + p.name + ' (공적 +' + part + ' · ' + m.stops.filter(x => x.visited).length + '/' + m.stops.length + ')');
       sfx('bell');
       if (m.stops.every(x => x.visited)) setTimeout(() => superiorReportPrompt(), 320);
-      else { const nx = m.stops.find(x => !x.visited); setTimeout(() => { if (state.superior === s && s.mission === m) { toast('📋 다음 정찰지 — ' + (getPort(nx.id) || {}).name, 2200); superiorSailTo(nx.id); } }, 320); }
+      else if (!(s.companionVoyage && s.companionVoyage.dockedAt === p.id)){
+        const nx = m.stops.find(x => !x.visited);
+        setTimeout(() => { if (state.superior === s && s.mission === m) { toast('📋 다음 정찰지 — ' + (getPort(nx.id) || {}).name, 2200); superiorSailTo(nx.id); } }, 320);
+      }
     }
     return;
   }
@@ -12529,6 +12844,7 @@ function superiorDeadlineCheck(){
     s.trust = clamp((s.trust || 0) - 3, 0, 100);
     addLog('⏳ 상관 동행 기한 초과 — 동행 종료 (신뢰 −3)');
     toast('⏳ 상관 동행 기한 초과 — 동행 종료 (신뢰 −3)', 2400);
+    if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
     refreshSuperiorLine();
   }
   if (!s.mission) return;
@@ -12751,6 +13067,15 @@ function superiorAfterLoad(){
     if (s.pendingReport === undefined) s.pendingReport = null;
     if (!Array.isArray(s.recentStops)) s.recentStops = [];
     if (s.voyageBattle === undefined) s.voyageBattle = null;
+    // v3.9.18 — 동행 원정(companionVoyage) 세이브 호환: 유형·완주 보너스·정박 상태 기본값
+    if (s.companionVoyage){
+      const cv = s.companionVoyage;
+      if (cv.rewardMerit == null) cv.rewardMerit = 10 * ((cv.stops || []).length || 1);
+      if (cv.bonusMerit == null) cv.bonusMerit = 0;   // v3.9.17 이하 세이브 — 완주 보너스 없음
+      if (cv.kindLabel == null) cv.kindLabel = '상관 동행';
+      if (cv.dockedAt === undefined) cv.dockedAt = null;
+      if (cv.evThisLeg === undefined) cv.evThisLeg = false;
+    }
     // v3.8 후속 — 기한 개편 전 세이브의 짧은 기한을 실측 기준으로 보정 (남은 기한이 없거나 모자라면 연장)
     // v3.8.7 — 교역 조달 임무 호환: 수량(qty)·추천 항구(recPortId) 기본값 + 이미 수량을 채웠으면 납품 단계로
     const m = s.mission;
