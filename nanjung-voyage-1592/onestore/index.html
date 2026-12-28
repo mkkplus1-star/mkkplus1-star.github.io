@@ -937,6 +937,9 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 .sq-twist-head{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:5px}
 .sq-twist .ev-text{font-size:12px}
 .sq-hist-lore{background:#f6eed7;border-left:3px solid #c9a04a;border-radius:4px;padding:3px 6px;margin-top:4px}
+/* v3.9.17 — 부하 신분 현재 항구 내 의뢰 제한 (잠금 안내 · 항구 내 배지) */
+.sq-lock{font-size:10px;font-weight:800;color:#8a3a1a;background:#f7e4d6;border:1px solid #c8867a;border-radius:5px;padding:0 5px;line-height:1.5;white-space:normal;word-break:keep-all;overflow-wrap:break-word;min-width:0}
+.sq-local-badge.sq-linked{background:#e6efe0;color:#2f5a2a;border-color:#8aa878}
 @media (max-width:700px){
   .sq-line{font-size:9.5px}
   .sq-line .sq-cmd{font-size:9px}
@@ -7589,7 +7592,7 @@ function openMenu(){
       <button onclick="openStartModal(true)">🌅 새 게임</button>
       <button id="menu-chronicle" onclick="openChronicle()">📜 연대기 결산</button>
       ${typeof celebArcListHtml === 'function' ? `<button id="menu-celeb-arcs" onclick="openCelebArcList()">🌍 세계 인연 연계 (${celebArcDoneCount()}/${celebArcOrder().length})</button>` : ''}
-      ${typeof sqOpenModal === 'function' ? `<button id="menu-side-quests" onclick="sqOpenModal()">📜 외부 의뢰 (${sqActiveCount()}/${SQ_MAX_ACTIVE})</button>` : ''}
+      ${typeof sqOpenModal === 'function' ? `<button id="menu-side-quests" onclick="sqOpenModal()">📜 외부 의뢰 (${sqActiveCount()}/${(typeof sqActiveCap === 'function' ? sqActiveCap() : SQ_MAX_ACTIVE)})</button>` : ''}
       <button onclick="openCaptivesModal()">⛓ 포로 관리 (${(state.captives || []).length})</button>
       <button id="menu-diplomacy" onclick="openDiplomacyPanel()">📜 외교·수배 (${typeof diploWantedCount === 'function' ? diploWantedCount() : 0})</button>
       <button onclick="openCommandModal()">⚓ 함대 지휘 (${commandDirectList().length}/${getCommandLimit(state) === Infinity ? '전체' : getCommandLimit(state)})</button>
@@ -8262,6 +8265,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     tactic: null, tacticCd: 0, moraleCollapse: false, celebArc: opts.celebArc || null,
     sideQuestId: opts.sideQuestId || null,   // v3.9.3 — 외부 의뢰(해적·왜구 토벌) 연동
     steer: { active:false, x:0, y:0 }, steerHold: 0, orbitDir: 1, retreating: false, camX: null, camY: null, fireshipsUsed: 0,
+    enemyRetreating: false, enemyFled: false, escaped: 0, enemyRetreatEdges: null, enemyRetreatAt: 0,   // v3.9.17 — 적 함대 도주(후퇴)
     wind: { angle: w.angle, name: w.name },
     shots: [], parts: [], pops: [], fireships: [],
     stats: { dealt:0, taken:0, sunk:0, captured:0, capturedFlag:false, hits:0, boardFail:0 },
@@ -8762,6 +8766,71 @@ function fleeBattle(){
   updateBattleUI(); btRefreshControls();
 }
 
+/* ---------- v3.9.17 — 적 함대 도주(후퇴) AI: 불리해지면 가장 가까운 경계선으로 스스로 달아난다 ---------- */
+function btEnemyExitPoint(s){
+  const de = { left: s.x, right: BT_W - s.x, top: s.y, bottom: BT_H - s.y };
+  let k = 'left'; ['right', 'top', 'bottom'].forEach(x => { if (de[x] < de[k]) k = x; });
+  const tx = k === 'left' ? -140 : (k === 'right' ? BT_W + 140 : s.x);
+  const ty = k === 'top' ? -140 : (k === 'bottom' ? BT_H + 140 : s.y);
+  return { kind: k, tx, ty };
+}
+function btEnemyRetreatAllowed(){
+  if (!battle || battle.phase !== 'fight') return false;
+  if (battle.enemyRetreating || battle.enemyFled) return false;
+  if (battle.boss || battle.punitive) return false;   // 노량·한산도·명량·결전 등 보스 결전 · 토벌 함대는 도주하지 않는다
+  return true;
+}
+function btStartEnemyRetreat(){
+  if (!battle || battle.enemyRetreating) return false;
+  battle.enemyRetreating = true;
+  const edges = new Set();
+  battle.ships.forEach(s => {
+    if (s.side !== 'enemy' || !s.alive) return;
+    s.retreating = true;
+    if (s.ai){ s.ai.mode = 'broadside'; s.ai.ramT = 0; }
+    const e = btEnemyExitPoint(s);
+    s.retreatEdge = e.kind; s.retreatTx = e.tx; s.retreatTy = e.ty;
+    edges.add(e.kind);
+  });
+  battle.enemyRetreatEdges = Array.from(edges);
+  battle.enemyRetreatAt = battle.t;
+  battle.banner = { text: '🏳 적 함대 후퇴 시도! 경계선 도달 전 차단하세요', life: 2.2, max: 2.2 };
+  battle.logs.unshift('🏳 적 함대 후퇴 시도! 경계선 도달 전 차단하세요 — 도달 전 격침하면 정상 승리');
+  toast('🏳 적 함대 후퇴 시도! 경계선 도달 전 차단하세요', 2800);
+  sfx('drum');
+  return true;
+}
+/* 발동 조건 — 불리할 때만: (적 평균 HP ≤ 30% 또는 적 기함 HP ≤ 25%) + 아군이 확실히 우세(칩수 우세 또는 총 HP ×1.8), 또는 적 사기 붕괴 */
+function btMaybeEnemyRetreat(){
+  if (!battle || battle.phase !== 'fight') return false;
+  if (!btEnemyRetreatAllowed()) return false;
+  const en = battle.ships.filter(s => s.side === 'enemy' && s.alive);
+  const al = battle.ships.filter(s => s.side === 'ally' && s.alive);
+  if (!en.length || !al.length) return false;
+  const enHp = en.reduce((a, s) => a + s.hp, 0), enMax = en.reduce((a, s) => a + s.maxHp, 0);
+  const alHp = al.reduce((a, s) => a + s.hp, 0);
+  const ef = en.find(s => s.isFlag) || null;
+  const avgPct = enMax > 0 ? enHp / enMax : 0;
+  const flagPct = ef ? (ef.hp / ef.maxHp) : avgPct;
+  const weaker = (al.length > en.length) || (alHp > enHp * 1.8);
+  const lowHp = (avgPct <= 0.30) || (flagPct <= 0.25);
+  const collapsed = !!battle.moraleCollapse;
+  if (!((lowHp && weaker) || collapsed)) return false;
+  return btStartEnemyRetreat();
+}
+function btEnemyRetreatTick(d){
+  if (!battle || !battle.enemyRetreating) return;
+  battle.ships.forEach(s => {
+    if (s.side !== 'enemy' || !s.alive || !s.retreating) return;
+    if (btAtEscapeEdge(s)){
+      s.alive = false; s.fled = true; s.dead = true; s.hp = 0;
+      battle.escaped = (battle.escaped || 0) + 1;
+      battle.logs.unshift('🏳 ' + s.name + ' 해역 경계 밖으로 도주!');
+      btPop(s.x, s.y - s.len * 0.5, '도주!', '#ffb04a', 22, true);
+    }
+  });
+}
+
 /* ---------- 진행 ---------- */
 function btSpawn(type, x, y, o){
   if (!battle) return;
@@ -8871,6 +8940,10 @@ function btClampShip(s){
   if (s.y < my) s.y = my; if (s.y > BT_H - my) s.y = BT_H - my;
 }
 function btDistToEdge(s){ return Math.min(s.x, BT_W - s.x, s.y, BT_H - s.y); }
+function btAtEscapeEdge(s){   // v3.9.17 — 경계 65px 안이거나, 클램프 한계(선체 반폭)에 닿아 더 못 나가면 탈출 (큰 배는 65px 안까지 못 가던 문제 수정)
+  const mx = s.len * 0.55, my = s.beam * 0.7 + 8;
+  return s.x <= mx + 1.5 || s.x >= BT_W - mx - 1.5 || s.y <= my + 1.5 || s.y >= BT_H - my - 1.5 || btDistToEdge(s) <= BT_RETREAT_MARGIN;
+}
 function btStepSinking(s, d){
   s.sinking += d; s.curSpeed = 0;
   if (s.sinking > 1.7) s.dead = true;
@@ -8929,6 +9002,13 @@ function btSteerAI(s, d, fighting){
     s.sailing = 1;
     return;
   }
+  if (battle && battle.enemyRetreating && s.side === 'enemy' && s.retreating){   // v3.9.17 — 적 도주: 가장 가까운 경계선 밖으로 자동 조타
+    let tx2 = s.retreatTx, ty2 = s.retreatTy;
+    if (tx2 == null || ty2 == null){ const e = btEnemyExitPoint(s); tx2 = e.tx; ty2 = e.ty; s.retreatEdge = e.kind; s.retreatTx = e.tx; s.retreatTy = e.ty; }
+    btTurnToward(s, Math.atan2(ty2 - s.y, tx2 - s.x), s.turn * (s.status.sail > 0 ? 0.6 : 1), d);
+    s.sailing = 1;
+    return;
+  }
   let tgt = s.ai.targetId ? battle.ships.find(x => x.id === s.ai.targetId && x.alive) : null;
   if (!tgt){ tgt = btPickAITarget(s); if (!tgt){ s.sailing = 0.25; return; } s.ai.targetId = tgt.id; }
   s.ai.think -= d;
@@ -8971,6 +9051,7 @@ function btSteerAI(s, d, fighting){
 }
 function btTryShipFire(s){
   if (!s.alive || s.reload < s.reloadMax) return;
+  if (s.retreating) return;   // v3.9.17 — 도주 중인 적선은 포격하지 않는다
   let tgt = s.ai.targetId ? battle.ships.find(x => x.id === s.ai.targetId && x.alive) : null;
   if (!tgt) return;
   const dist = Math.hypot(tgt.x - s.x, tgt.y - s.y);
@@ -9091,7 +9172,12 @@ function btCheckEnd(){
   const ps = battle.playerShip;
   if (enemies === 0){
     battle.phase = 'ending'; battle.endWin = true; battle.endTimer = 1.0;
-    battle.banner = { text: '🏆 적 함대 격파!', life: 1.6, max: 1.6 };
+    if (battle.enemyRetreating && (battle.escaped || 0) > 0){   // v3.9.17 — 적 함대 전원 도주 → 전선 확보 판정 승리
+      battle.enemyFled = true;
+      battle.banner = { text: '🏳 적 함대 도주 — 전선 확보!', life: 1.8, max: 1.8 };
+    } else {
+      battle.banner = { text: '🏆 적 함대 격파!', life: 1.6, max: 1.6 };
+    }
   } else if (!ps.alive){
     battle.phase = 'ending'; battle.endWin = false; battle.endTimer = 1.2;
     // v3.9.13 — 갑판장·선장(호위선 직접 조타): 상관 기함이 살아 있으면 '상관 기함이 전선을 지켰습니다' (기본 패배 처리)
@@ -9130,7 +9216,7 @@ function stepNavalBattle(dt){
     btUpdateReload(s, d);
     if (s === battle.playerShip) btSteerPlayer(s, d);
     else btSteerAI(s, d, fighting);
-    const spd = s.maxSpeed * (s.status.sail > 0 ? 0.42 : 1) * (s.evade > 0 ? 1.25 : 1) * (s.sailing == null ? 1 : s.sailing) * (s === battle.playerShip ? btTacticMods().spdMul : 1) * _chaseMul * ((battle.retreating && s.side === 'ally') ? 1.10 : 1);   // v3.9.2 — 학익진 기동↓·일문자진 기동↑
+    const spd = s.maxSpeed * (s.status.sail > 0 ? 0.42 : 1) * (s.evade > 0 ? 1.25 : 1) * (s.sailing == null ? 1 : s.sailing) * (s === battle.playerShip ? btTacticMods().spdMul : 1) * _chaseMul * ((battle.retreating && s.side === 'ally') ? 1.10 : 1) * ((battle.enemyRetreating && s.side === 'enemy' && s.retreating) ? 1.08 : 1);   // v3.9.2 — 학익진 기동↓·일문자진 기동↑ / v3.9.17 — 적 도주 ×1.08
     s.curSpeed = spd;
     s.x += Math.cos(s.heading) * spd * d;
     s.y += Math.sin(s.heading) * spd * d;
@@ -9148,7 +9234,8 @@ function stepNavalBattle(dt){
     }
   });
   // v3.9.13 — 도주 모드: 아군 기함이 경계선(≤65px)에 닿으면 즉시 탈출 성공
-  if (fighting && battle.retreating && battle.playerShip && battle.playerShip.alive && btDistToEdge(battle.playerShip) <= BT_RETREAT_MARGIN){ btFleeFinish(); return; }
+  if (fighting && battle.retreating && battle.playerShip && battle.playerShip.alive && btAtEscapeEdge(battle.playerShip)){ btFleeFinish(); return; }
+  if (fighting && battle.enemyRetreating) btEnemyRetreatTick(d);   // v3.9.17 — 적 도주: 경계선(≤65px) 도달 시 탈출
   battle.ships.forEach(s => {
     if (!s.wake.length) return;
     for (let i = s.wake.length - 1; i >= 0; i--){ s.wake[i].life -= d; if (s.wake[i].life <= 0) s.wake.splice(i, 1); }
@@ -9164,6 +9251,7 @@ function stepNavalBattle(dt){
   battle.pops = battle.pops.filter(p => p.life > 0);
   const ps = battle.playerShip;
   battle.reload = ps.reload; battle.reloadMax = ps.reloadMax;
+  if (fighting) btMaybeEnemyRetreat();   // v3.9.17 — 불리해진 적 함대 도주 판정
   if (fighting) btCheckEnd();
   battle.uiT -= dt;
   if (battle.uiT <= 0){ battle.uiT = 0.1; updateBattleUI(); btRefreshControls(); }
@@ -9203,15 +9291,18 @@ function finishBattle(win){
   if (win){
     if (typeof window !== 'undefined') window.__ostLastNavalDefeat = null;
     state.shipHp = Math.max(12, Math.min(maxHp, Math.round(ps.hp)));
+    const fled = !!b.enemyFled;   // v3.9.17 — 적이 도주해 끝난 승리 (전선 확보 · 나포·전리품 없음 · 보상 일부)
     const sunk = b.stats.sunk || 0, cap = b.stats.captured || 0, capFlag = !!b.stats.capturedFlag;
-    const silver = 90 + sunk * 55 + (capFlag ? 90 : 0) + (b.boss ? 60 : 0) + randInt(0, 30);
-    const powder = 6 + sunk * 3 + (capFlag ? 6 : 0);
+    const silverBase = 90 + sunk * 55 + (capFlag ? 90 : 0) + (b.boss ? 60 : 0) + randInt(0, 30);
+    const silver = fled ? Math.round(silverBase * 0.55) : silverBase;
+    const powder = fled ? Math.max(2, Math.round((6 + sunk * 3) * 0.5)) : (6 + sunk * 3 + (capFlag ? 6 : 0));
     const rep = 4 + sunk * 2 + (capFlag ? 4 : 0);
     const warPt = clamp(5 + sunk * 2 + (capFlag ? 3 : 0), 0, 100);
     state.silver += silver; state.powder += powder; state.reputation += rep; state.warScore = clamp(state.warScore + warPt, 0, 100);
     state.stats.wins = (state.stats.wins || 0) + 1;
     state.stats.sunkTotal = (state.stats.sunkTotal || 0) + sunk;
-    const loot = btRollLoot(b, sunk + cap);
+    if (fled) state.stats.enemyFledWins = (state.stats.enemyFledWins || 0) + 1;
+    const loot = fled ? [] : btRollLoot(b, sunk + cap);
     let lootSilver = 0; const taken = [];
     loot.forEach(g => {
       const room = Math.max(0, cargoCapNow() - cargoUsed());
@@ -9231,10 +9322,12 @@ function finishBattle(win){
     const rankNote = (state.rankIdx || 0) > preRank ? `<p class="muted" style="margin-top:5px;">🎖 승급 — ${RANKS[state.rankIdx].name}</p>` : '';
     const goodsTxt = taken.length ? taken.map(g => goodName(g.id) + ' ' + g.qty).join(' · ') : '';
     const lootParts = ['은화 +' + fmt(silver), '화약 +' + powder].concat(goodsTxt ? [goodsTxt] : []).concat(lootSilver ? ['화물 초과분 +' + fmt(lootSilver) + '냥'] : []);
-    addLog('⚔ ' + b.enemyName + ' 격파 — 격침 ' + sunk + ' · 나포 ' + cap + ' · 은화 +' + silver);
+    addLog(fled ? ('🏳 ' + b.enemyName + ' 도주 — 전선 확보 · 격침 ' + sunk + ' · 은화 +' + silver + ' (도주 승리 · 전리품 일부)')
+                 : ('⚔ ' + b.enemyName + ' 격파 — 격침 ' + sunk + ' · 나포 ' + cap + ' · 은화 +' + silver));
     sfx('win');
-    openSimpleModal('🏆 해전 승리 — ' + b.enemyName, `<div class="bt-res" id="bt-result" data-win="1">
-      <div class="bt-res-hero">⚓ <b>${esc(b.enemyName)}</b> 격파!${b.enemyCom && b.enemyCom.name ? ` <span class="tiny" id="bt-res-com">— 적장 ${esc(b.enemyCom.name)} (${esc(b.enemyCom.faction || '')} 장수)</span>` : ''}</div>
+    openSimpleModal(fled ? '🏳 적 함대 도주 — 전선 확보' : ('🏆 해전 승리 — ' + b.enemyName), `<div class="bt-res" id="bt-result" data-win="1"${fled ? ' data-enemy-fled="1"' : ''}>
+      <div class="bt-res-hero">${fled ? `🏳 <b>${esc(b.enemyName)}</b> 도주 — 전선 확보!` : `⚓ <b>${esc(b.enemyName)}</b> 격파!`}${b.enemyCom && b.enemyCom.name ? ` <span class="tiny" id="bt-res-com">— 적장 ${esc(b.enemyCom.name)} (${esc(b.enemyCom.faction || '')} 장수)</span>` : ''}</div>
+      ${fled ? `<div class="bt-res-loot" id="bt-res-fled">🏳 적이 해역 경계 밖으로 도주했다 — 격침·나포·전리품은 일부만 인정 (전선 확보 승리 · 명성·전황은 지급)</div>` : ''}
       <div class="bt-res-grid">
         <div><span>격침</span><b id="bt-res-sunk">${sunk}척</b></div>
         <div><span>나포</span><b id="bt-res-captured">${cap}척</b></div>
@@ -9415,8 +9508,12 @@ function btDrawShipBar(ctx, s){
   if (s.status.sail > 0){ ctx.fillText('⛵', ix, y + 2); ix += 15; }
   if (s.status.flood > 0){ ctx.fillText('💧', ix, y + 2); ix += 15; }
   if (s.evade > 0){ ctx.fillText('💨', ix, y + 2); ix += 15; }
+  if (s.retreating){ ctx.fillText('🏳', ix, y + 2); ix += 15; }   // v3.9.17 — 도주 중인 적선
   if (s.isFlag || s.isPlayer){
     btDrawText(ctx, s.side === 'ally' ? ('▲ ' + s.name) : ('▼ ' + s.name), s.x, y - 11, 'bold 15px sans-serif', s.side === 'ally' ? '#d9f2ff' : '#ffd2c2', 'rgba(4,10,14,0.85)');
+  }
+  if (s.retreating){
+    btDrawText(ctx, '🏳 도주', s.x, (s.isFlag || s.isPlayer) ? y - 28 : y - 11, 'bold 16px sans-serif', '#ffb04a', 'rgba(10,6,2,0.9)');
   }
 }
 function btDrawFireShip(ctx, f, t){
@@ -9803,6 +9900,32 @@ function btDrawRetreatEdge(ctx, t){
   ctx.stroke(); ctx.setLineDash([]);
   ctx.restore();
 }
+function btDrawEnemyRetreatEdge(ctx, t){   // v3.9.17 — 적 함대 도주 경계선(주황 점선) + 도주선 경로 점선
+  if (!battle || !battle.enemyRetreating) return;
+  const m = BT_RETREAT_MARGIN;
+  const edges = battle.enemyRetreatEdges || [];
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,176,74,' + (0.72 + 0.22 * Math.sin(t * 5)) + ')';
+  ctx.lineWidth = 5; ctx.setLineDash([22, 16]); ctx.lineDashOffset = -(t * 70);
+  edges.forEach(k => {
+    ctx.beginPath();
+    if (k === 'left'){ ctx.moveTo(m, 0); ctx.lineTo(m, BT_H); }
+    else if (k === 'right'){ ctx.moveTo(BT_W - m, 0); ctx.lineTo(BT_W - m, BT_H); }
+    else if (k === 'top'){ ctx.moveTo(0, m); ctx.lineTo(BT_W, m); }
+    else { ctx.moveTo(0, BT_H - m); ctx.lineTo(BT_W, BT_H - m); }
+    ctx.stroke();
+  });
+  ctx.lineWidth = 2.2; ctx.setLineDash([9, 8]); ctx.lineDashOffset = -(t * 50);
+  battle.ships.forEach(s => {
+    if (s.side !== 'enemy' || !s.alive || !s.retreating) return;
+    const ex = s.retreatEdge === 'left' ? 0 : (s.retreatEdge === 'right' ? BT_W : s.x);
+    const ey = s.retreatEdge === 'top' ? 0 : (s.retreatEdge === 'bottom' ? BT_H : s.y);
+    ctx.strokeStyle = 'rgba(255,196,90,0.55)';
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(ex, ey); ctx.stroke();
+  });
+  ctx.setLineDash([]);
+  ctx.restore();
+}
 const BT_RADAR_W = 176, BT_RADAR_H = 110, BT_RADAR_PAD = 12;
 function btDrawRadar(ctx, cam){
   const RW = BT_RADAR_W, RH = BT_RADAR_H;
@@ -9823,10 +9946,30 @@ function btDrawRadar(ctx, cam){
       ctx.stroke();
     }
   }
+  if (battle && battle.enemyRetreating){   // v3.9.17 — 적 도주 경계선(주황)
+    ctx.strokeStyle = 'rgba(255,176,74,0.95)'; ctx.lineWidth = 2.4;
+    (battle.enemyRetreatEdges || []).forEach(k => {
+      ctx.beginPath();
+      if (k === 'left'){ ctx.moveTo(rx + 1, ry); ctx.lineTo(rx + 1, ry + RH); }
+      else if (k === 'right'){ ctx.moveTo(rx + RW - 1, ry); ctx.lineTo(rx + RW - 1, ry + RH); }
+      else if (k === 'top'){ ctx.moveTo(rx, ry + 1); ctx.lineTo(rx + RW, ry + 1); }
+      else { ctx.moveTo(rx, ry + RH - 1); ctx.lineTo(rx + RW, ry + RH - 1); }
+      ctx.stroke();
+    });
+  }
   if (battle && battle.ships){
     battle.ships.forEach(s => {
       if (!s.alive) return;
       const x = rx + s.x * sx, y = ry + s.y * sy;
+      if (s.side === 'enemy' && s.retreating){   // v3.9.17 — 도주 중인 적선: 주황·노랑 점멸
+        const blink = 0.5 + 0.5 * Math.abs(Math.sin((battle.t || 0) * 6));
+        ctx.globalAlpha = blink; ctx.fillStyle = '#ffb04a';
+        ctx.beginPath(); ctx.arc(x, y, s.isFlag ? 3.8 : 3.0, 0, BT_TAU); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(255,224,138,0.9)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(x, y, (s.isFlag ? 3.8 : 3.0) + 2.6, 0, BT_TAU); ctx.stroke();
+        return;
+      }
       ctx.beginPath();
       if (s.side === 'ally') ctx.fillStyle = s.isFlag ? '#ffe08a' : '#7fd4ff';
       else ctx.fillStyle = s.isFlag ? '#ff6b5a' : '#e0503f';
@@ -9865,6 +10008,9 @@ function btDrawHUD(ctx, t, cam){
   if (battle.retreating){
     btDrawText(ctx, '💨 탈출선 도달 시 도주 성공! (녹색 점선)', BT_VW / 2, 40, 'bold 21px sans-serif', '#9dffc0', 'rgba(4,16,10,0.92)');
   }
+  if (battle.enemyRetreating && !battle.retreating){   // v3.9.17 — 적 함대 도주 안내
+    btDrawText(ctx, '🏳 적 함대 도주 중 — 경계선 도달 전 차단! (주황 점선)', BT_VW / 2, 40, 'bold 21px sans-serif', '#ffc46a', 'rgba(22,12,2,0.92)');
+  }
   // reload ring around player (월드 좌표 → 카메라 오프셋 적용)
   if (ps && ps.alive && cam){
     const rl = clamp(ps.reload / ps.reloadMax, 0, 1);
@@ -9901,6 +10047,7 @@ function drawBattle(){
   btDrawGuides(ctx, t);
   btDrawSteerMarker(ctx, t);
   if (battle.retreating) btDrawRetreatEdge(ctx, t);
+  if (battle.enemyRetreating) btDrawEnemyRetreatEdge(ctx, t);   // v3.9.17 — 적 도주 경계선 · 경로
   battle.fireships.forEach(f => btDrawFireShip(ctx, f, t));
   const list = battle.ships.filter(s => !s.dead).sort((a, b) => a.y - b.y);
   list.forEach(s => btDrawShip(ctx, s, t));
@@ -11591,25 +11738,25 @@ function superiorMakeMission(type){
     const crw = Math.round(60 * Math.min(2.0, (s.salary || 30) / 30));
     if (cd){
       const e = eta(now.id, [cd.id]);
-      return { type:'convoy', targetPortId: cd.id, label:'보급 호송 — ' + cd.name + ' 해로 돌파 (해전)', rewardSilver: crw, rewardMerit: 8, trust: 5, risk: 3, stage:'go', ...e };
+      return { type:'convoy', targetPortId: cd.id, label:'보급 호송 — ' + cd.name + ' 해로 돌파 (해전)', rewardSilver: crw, rewardMerit: 10, trust: 5, risk: 3, stage:'go', ...e };
     }
     const est = 3 + ((day0 * 7) % 3);   // 목적지 항구가 없을 때 — 3~5일 고정
     const dd = superiorDeadlineFor(est, 20);
-    return { type:'convoy', label:'보급 호송 — 적 습격대 돌파 (해전)', rewardSilver: crw, rewardMerit: 8, trust: 5, risk: 3, stage:'go', estDays: est, deadlineDays: dd, deadline: dd, deadlineDay: day0 + dd };
+    return { type:'convoy', label:'보급 호송 — 적 습격대 돌파 (해전)', rewardSilver: crw, rewardMerit: 10, trust: 5, risk: 3, stage:'go', estDays: est, deadlineDays: dd, deadline: dd, deadlineDay: day0 + dd };
   }
   if (type === 'spy'){
     const t = superiorSpyTargetPort(s) || now;
     const e = eta(now.id, t.id !== now.id ? [t.id, home.id] : []);
-    return { type:'spy', targetPortId: t.id, label:`첩보·접촉 — ${t.name} 잠입`, rewardSilver: rw(55), rewardMerit: 14, trust: 5, risk: 2, stage:'go', ...e, tries: 0 };
+    return { type:'spy', targetPortId: t.id, label:`첩보·접촉 — ${t.name} 잠입`, rewardSilver: rw(55), rewardMerit: 18, trust: 5, risk: 2, stage:'go', ...e, tries: 0 };
   }
   if (type === 'assault'){
     const hp = superiorHostilePortNear(s);
     if (hp){
       const e = eta(now.id, [hp.id, home.id]);
-      return { type:'assault', targetPortId: hp.id, label:`공성 참전 — ${hp.name}(${hp.owner}) 함락`, rewardSilver: rw(85), rewardMerit: 22, trust: 6, risk: 3, stage:'go', ...e };
+      return { type:'assault', targetPortId: hp.id, label:`공성 참전 — ${hp.name}(${hp.owner}) 함락`, rewardSilver: rw(85), rewardMerit: 28, trust: 6, risk: 3, stage:'go', ...e };
     }
     const e = eta(now.id, []);
-    return { type:'assault', targetPortId: null, label:'토벌 참전 — 적 보급대 격파 (육상전)', rewardSilver: rw(85), rewardMerit: 10, trust: 6, risk: 3, stage:'go', ...e };
+    return { type:'assault', targetPortId: null, label:'토벌 참전 — 적 보급대 격파 (육상전)', rewardSilver: rw(85), rewardMerit: 13, trust: 6, risk: 3, stage:'go', ...e };
   }
   if (type === 'patrol'){
     const stops = superiorRouteStops(s, 2 + (Math.random() < 0.35 ? 1 : 0));
@@ -11624,7 +11771,7 @@ function superiorMakeMission(type){
       if (next) return superiorMakeMission(next);
     }
     const e = eta(now.id, stops.map(p => p.id).concat([home.id]));
-    return { type:'patrol', stops: stops.map(p => ({ id: p.id, visited: false })), label:'다중 정찰 — ' + stops.map(p => p.name).join(' · ') + ' 순찰 보고', rewardSilver: rw(50), rewardMerit: 14, trust: 4, risk: 1, stage:'go', partialGiven: 0, ...e };
+    return { type:'patrol', stops: stops.map(p => ({ id: p.id, visited: false })), label:'다중 정찰 — ' + stops.map(p => p.name).join(' · ') + ' 순찰 보고', rewardSilver: rw(50), rewardMerit: 18, trust: 4, risk: 1, stage:'go', partialGiven: 0, ...e };
   }
   // trade (교역 조달) — v3.8.7: 추천 항구는 참고 힌트일 뿐 '어느 항구든 가능' · 이미 목표 수량 이상 보유한 품목은 후보에서 제외
   let qty = superiorTradeQtyFor(s);
@@ -11643,7 +11790,7 @@ function superiorMakeMission(type){
   const e = eta(now.id, buy.id !== now.id ? [buy.id, now.id] : []);
   return { type:'trade', goodId, qty, buyPortId: buy.id, recPortId: buy.id, returnPortId: now.id, buyCost,
     label:`교역 조달 — ${goodName(goodId)} ${qty}개 조달 (추천: ${buy.name} 등 · 어느 항구든 가능)`,
-    rewardSilver: rw(70), rewardMerit: 10, trust: 5, risk: 1, stage:'buy', ...e, bought: false };
+    rewardSilver: rw(70), rewardMerit: 13, trust: 5, risk: 1, stage:'buy', ...e, bought: false };
 }
 function superiorMissionMenu(type){
   const s = state.superior; if (!s) return;
@@ -12182,7 +12329,7 @@ function superiorVoyage(){
     const _dd = superiorDeadlineFor(_est, 20);
     s.companionVoyage = { stops: stops.map(p => ({ id: p.id, visited: false })), stage: 'go',
       label: '상관 동행 — ' + stops.map(p => p.name).join(' → '),
-      rewardSilver: 20 + stops.length * 10, rewardMerit: 6 * stops.length, trust: 2 + stops.length,
+      rewardSilver: 20 + stops.length * 10, rewardMerit: 10 * stops.length, trust: 2 + stops.length,
       risk: 1, estDays: _est, deadlineDays: _dd, deadline: _dd, deadlineDay: (state.dayCount || 0) + _dd };
     s.accompanied = true;
     // 진행 중 개인 임무의 목표 항구가 입항 가능하면 그곳을 우선 기항지로
@@ -12203,7 +12350,7 @@ function superiorVoyage(){
   s.companionVoyage = null;
   s.mission = { type:'voyage', stops: stops.map(p => ({ id: p.id, visited: false })), stage:'go',
     label:'상관 동행 항해 — ' + stops.map(p => p.name).join(' → '),
-    rewardSilver: 25 + stops.length * 10, rewardMerit: 6 * stops.length, trust: 2 + stops.length,
+    rewardSilver: 25 + stops.length * 10, rewardMerit: 10 * stops.length, trust: 2 + stops.length,
     risk: 1, ...(function(){ const est = superiorRouteEstDays(state.player.curPort, stops.map(p => p.id)); const dd = superiorDeadlineFor(est, 20); return { estDays: est, deadlineDays: dd, deadline: dd, deadlineDay: (state.dayCount || 0) + dd }; })() };
   s.accompanied = true;
   superiorSailTo(stops[0].id);
@@ -12278,7 +12425,7 @@ function superiorVoyageEvent(){
   } else if (k === 'pirate'){
     openSimpleModal('🏴 돌발 — 해적선', `<p>검은 돛 한 척이 상관의 뒤따라온다. 해적 약탈선이다.</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'해적 조우 — 전투');closeGenericModal();state.superior.voyageBattle={merit:10,trust:5};startNavalBattle('해적 약탈선', null, {kind:'pirate', img:'drake', withSuperior:true});">⚔ 해전으로 맞선다 (승리 시 공적 +10)</button>
+        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'해적 조우 — 전투');closeGenericModal();state.superior.voyageBattle={merit:15,trust:5};startNavalBattle('해적 약탈선', null, {kind:'pirate', img:'drake', withSuperior:true});">⚔ 해전으로 맞선다 (승리 시 공적 +15)</button>
         <button class="paper-btn" id="sv-ev-b" onclick="__svPush(-2,-1,0,0,'해적 회피 — 공적 −2 · 신뢰 −1');closeGenericModal();">🏃 피한다 (공적 −2 · 신뢰 −1)</button>
       </div>`);
   } else {
@@ -14664,6 +14811,7 @@ function v35NavalWinCapture(b){
   if (!state || !b) return null;
   const flag = (b.ships || []).find(s => s.side === 'enemy' && s.isFlag);
   if (!flag) return null;
+  if (flag.fled) return null;   // v3.9.17 — 적 기함이 도주로 빠져나가면 생포·전사 판정 없음
   const kind = b.kind || 'japan';
   const hostile = ['japan', 'ming', 'pirate'].includes(kind) || !!b.boss || kind === 'trade';
   if (!hostile) return null;
@@ -16793,7 +16941,7 @@ function v37OnNavalFinish(b, win){
       if (b.source === 'superior') { /* mission rewards only */ }
       else {
       state.reputation = Math.max(0, (state.reputation || 0) + 3);
-      // 상관 동행 '해적 조우' 돌발 해전(voyageBattle)은 기존 공적(+18)이 따로 들어가므로 중복 가산하지 않는다
+      // 상관 동행 '해적 조우' 돌발 해전(voyageBattle)은 별도 공적(+15, v3.9.17)이 따로 들어가므로 중복 가산하지 않는다
       if (state.superior && !state.superior.voyageBattle && typeof superiorAddMerit === 'function') superiorAddMerit(2);
       lines.push('<span id="bt-res-pirate" class="diplo-line good">🏴 해적 격파 — 페널티 없음 · 명성 +3 · 공적 +2</span>');
       }
@@ -21322,6 +21470,8 @@ function ostRewardBattleRetry(){
    · 조달 후보가 0건이면 교역소 의뢰는 밀서·수색·탐사·토벌 등 다른 유형으로 전환
 ============================================================================ */
 const SQ_MAX_ACTIVE = 3;
+const SQ_SUB_MAX_ACTIVE = 1;        // v3.9.17 — 부하 신분(상관 동행 중) 현재 항구 내 의뢰 최대 1건
+const SQ_SUB_MERIT_BONUS = { 1: 2, 2: 3, 3: 4 };   // v3.9.17 — 부하 신분 의뢰 완료 공적 보정 (★+2 / ★★+3 / ★★★+4)
 const SQ_BOARD_REFRESH_DAYS = 5;
 const SQ_PORT_OFFER_MAX = 2;        // v3.9.4 — 항구 전체 표시 의뢰 합계 상한
 const SQ_FACILITY_OFFER_MAX = 1;    // v3.9.4 — 시설(주점·교역소·관청)마다 최대 1건
@@ -21385,6 +21535,29 @@ function sqEnsureDefaults(st){
 function sqFind(id){ return state && Array.isArray(state.sideQuests) ? (state.sideQuests.find(q => q.id === id) || null) : null; }
 function sqActiveCount(){ return (state && Array.isArray(state.sideQuests)) ? state.sideQuests.length : 0; }
 function sqReadyCount(){ return (state && Array.isArray(state.sideQuests)) ? state.sideQuests.filter(q => q.stage === 'report').length : 0; }
+
+/* ---------- v3.9.17 — 부하 신분 외부 의뢰 제한 ----------
+   state.superior 가 있으면(독립 전) 상관 동행이 메인 — 다른 항구·바다로 떠나는 원정 의뢰를 막고,
+   현재 항구 안에서 사서 보고하면 끝나는 의뢰만 최대 1건 허용한다.
+   독립(state.superior = null) 후에는 기존대로 최대 3건 + 모든 원정 의뢰. */
+function sqIsSubordinateLimited(){ return !!(state && state.superior); }
+function sqActiveCap(){ return sqIsSubordinateLimited() ? SQ_SUB_MAX_ACTIVE : SQ_MAX_ACTIVE; }
+function sqSubLimitNote(){ return '상관 동행 중 · 현재 항구 내 의뢰만 가능'; }
+function sqSubCapNote(){ return `부하 신분 최대 ${SQ_SUB_MAX_ACTIVE}건 (현재 ${sqActiveCount()}/${SQ_SUB_MAX_ACTIVE})`; }
+function sqSubMeritBonus(q){ if (!sqIsSubordinateLimited()) return 0; return SQ_SUB_MERIT_BONUS[sqTierOf(q)] || 2; }
+// 현재 항구(portId) 안에서 완료·보고까지 끝낼 수 있는 의뢰인가 — 이 항구 교역소에서 살 수 있는 물자를 사서 이 항구에 보고하는 화물형만 로컬
+function sqIsLocalOnlyOffer(offer, portId){
+  if (!offer) return false;
+  const pid = portId || (state && state.player && state.player.curPort);
+  if (!pid) return false;
+  if (offer.local === true) return true;      // 현지 구호·현지 납품으로 이 항구 전용 발주
+  if (offer.type !== 'procure' && offer.type !== 'deliver' && offer.type !== 'relief') return false;   // 토벌·밀서·수색·탐사·순찰·첩보·공성은 다른 항구·바다로 나가야 함
+  if (offer.portId && offer.portId !== pid) return false;
+  if (offer.targetPortId && offer.targetPortId !== pid) return false;
+  if ((offer.stops || []).some(s => s && s.id && s.id !== pid)) return false;
+  const p = sqRealPort(pid); if (!p) return false;
+  return !!(offer.goodId && sqLocalSoldGoods(p).has(offer.goodId));   // 이 항구 교역소에서 파는 품목만 (다른 항구로 사 오라는 의뢰는 로컬 아님)
+}
 function sqHeld(id){ return Math.max(0, Math.floor(((state && state.cargo) || {})[id] || 0)); }
 function sqGoodBase(id){ const g = (typeof GOODS !== 'undefined') ? GOODS.find(x => x.id === id) : null; return g ? g.base : 40; }
 function sqRealPort(id){ const p = (typeof getPort === 'function') ? getPort(id) : null; return (p && !p.virtual) ? p : null; }
@@ -21516,6 +21689,16 @@ function sqFinishOffer(o, portId, issuer, seed){
   const tier = sqRollTier(portId, issuer, sqRng('sqfin|' + seed + '|' + (o.type || '')));
   o.tier = tier;
   o.trustKey = sqTrustKey(portId, issuer);
+  if (o.local){
+    // v3.9.17 — 현지 의뢰: 은화 보상은 고정(현지 매입가보다 낮게 유지 — 되팔기 이득 차단) · 명성·공적만 등급·신뢰 배율
+    const tm = SQ_TIERS[tier] || SQ_TIERS[1];
+    const mult = 1 + (sqTrustBonus(portId, issuer) || 0);
+    const r = o.reward || (o.reward = {});
+    if (r.rep) r.rep = Math.max(r.rep, Math.round(r.rep * tm.rep * mult));
+    if (r.merit) r.merit = Math.max(r.merit, Math.round(r.merit * tm.rep * mult));
+    if (r.relation) r.relation = Math.max(r.relation, Math.round(r.relation * mult));
+    return o;
+  }
   sqScaleReward(o, tier, sqTrustBonus(portId, issuer));
   if (o.type === 'deliver' && tier >= 2){ o.rush = true; o.reward.silver = Math.round(o.reward.silver * SQ_RUSH_BONUS); }
   return o;
@@ -21800,6 +21983,34 @@ function sqOfferRelief(p, rng, seedBase){
     reward: { silver: Math.max(10, Math.round(base * 0.65 * qty)) + 8, rep: 4, merit: 3, relation: 5, relationFaction: p.owner },
     deadlineDays: 40 };
 }
+/* v3.9.17 — 현재 항구 내 의뢰(부하 신분용): 이 항구 교역소에서 파는 물자를 사서 같은 항구 시설에 보고하면 끝난다.
+   항구를 떠나지 않아 상관 동행을 깨지 않는다. 은화 보상은 현지 매입가보다 낮게(되팔기 이득 0) · 공적·명성 위주. */
+function sqOfferLocal(p, rng, seedBase, issuer){
+  issuer = (issuer === 'market') ? 'market' : 'office';
+  let prof = null; try { prof = portTradeProfile(p); } catch (e){ prof = null; }
+  const soldAll = ((prof && prof.stock) || []).filter(g => GOODS.some(x => x.id === g));
+  const sold = soldAll.filter(g => sqHeld(g) < (sqGoodBase(g) <= 60 ? 2 : 1));   // 이미 목표 수량 이상 보유한 품목은 제외(v3.9.4 규칙)
+  if (!sold.length) return null;
+  const spec = (typeof SPECIALTY !== 'undefined') ? SPECIALTY[p.id] : null;
+  const gid = (spec && sold.indexOf(spec) >= 0) ? spec : sqPickFrom(sold, rng);   // 특산품 우선 — 현지에서 가장 싸다
+  const base = sqGoodBase(gid);
+  const qty = base <= 60 ? 2 : 1;
+  const client = sqClient(issuer, p, seedBase);
+  const nm = goodName(gid);
+  const silver = Math.max(6, Math.round(base * 0.40 * qty)) + 5;   // 현지 최저 매입가(≈0.58×base)보다 낮게 고정
+  if (issuer === 'market'){
+    return { issuer, portId:p.id, type:'deliver', local:true, goodId:gid, qty, recPortId:p.id,
+      title:`현지 납품 — ${nm} ${qty}개`,
+      desc:`${client.role} ${client.name}: “급한 주문이오! ${p.name} 교역소에서 파는 ${nm} ${qty}개를 여기 ${p.name} 교역소로 바로 들여오시오.” — ${p.name} 교역소에서 ${nm} ${qty}개를 사서 보고하면 완료(화물 소모).`,
+      clientRole: client.role, clientName: client.name,
+      reward: { silver, rep: 2, merit: 3 }, deadlineDays: 12 };
+  }
+  return { issuer:'office', portId:p.id, type:'relief', local:true, goodId:gid, qty, recPortId:p.id,
+    title:`현지 구호 물자 — ${nm} ${qty}개`,
+    desc:`${client.role} ${client.name}: “흉작으로 백성이 곤하오. ${p.name} 교역소에서 파는 ${nm} ${qty}개를 사서 ${p.name} 관청에 보태 주시오.” — ${p.name} 교역소에서 사서 보고하면 완료(화물 소모 · 항구 치안 상승).`,
+    clientRole: client.role, clientName: client.name,
+    reward: { silver, rep: 4, merit: 3, relation: 5, relationFaction: p.owner }, deadlineDays: 12 };
+}
 function sqOfferSpy(p, rng, seedBase){
   const hostiles = sqHostileTargets(p);
   if (!hostiles.length) return null;
@@ -21901,36 +22112,59 @@ function sqGenOffers(portId, issuer, cycle){
   return [];
 }
 /* v3.9.4 — 항구 계획: 3개 시설 몫을 나눠 시설마다 최대 1건 · 항구 전체 합계 최대 2건
-   v3.9.9 — 활성·최근 역사 이벤트와 맞는 항구는 📜 역사 연동 ★★★ 특급 의뢰를 우선 1칸 배정 (합계 2건 상한 유지) */
+   v3.9.9 — 활성·최근 역사 이벤트와 맞는 항구는 📜 역사 연동 ★★★ 특급 의뢰를 우선 1칸 배정 (합계 2건 상한 유지)
+   v3.9.17 — 부하 신분(상관 동행 중)이면 현재 항구 내 의뢰(현지 구호·현지 납품) 최소 1건 보장 + 원정 의뢰 1건은 잠금 안내용으로 함께 배치 */
+function sqPlanHasLocalOffer(pl, portId){
+  if (!pl || !pl.offers) return false;
+  for (const iss of ['tavern', 'market', 'office']){
+    if ((pl.offers[iss] || []).some(o => sqIsLocalOnlyOffer(o, portId))) return true;
+  }
+  return false;
+}
 function sqPortPlan(portId){
   sqEnsureDefaults(state);
   const day = state.dayCount || 0;
   const key = portId + '|@';
   let pl = state.sideQuestBoard[key];
-  if (!pl || !pl.offers || (day - (pl.day || 0) >= SQ_BOARD_REFRESH_DAYS)){
+  const refresh = !pl || !pl.offers || (day - (pl.day || 0) >= SQ_BOARD_REFRESH_DAYS);
+  // v3.9.17 — v3.9.16 이하 세이브 보드 보정: 부하 신분인데 항구 내 의뢰가 하나도 없으면 새로 계획(1회)
+  const localFix = !refresh && sqIsSubordinateLimited() && pl.limited !== true && !sqPlanHasLocalOffer(pl, portId);
+  if (refresh || localFix){
     const cycle = (pl && typeof pl.cycle === 'number') ? pl.cycle + 1 : 0;
     const rng = sqRng(portId + '|plan|' + cycle + '|' + day);
     const issuers = sqShuffle(['tavern', 'market', 'office'], rng);
     let want = (rng() < 0.6) ? SQ_PORT_OFFER_MAX : 1;   // 항구 전체 1~2건
     const offers = { tavern: [], market: [], office: [] };
     let n = 0;
-    // v3.9.9 — 역사 이벤트 연동 특급 의뢰 우선 1칸
+    const limited = sqIsSubordinateLimited();
+    // v3.9.17 — 부하 신분: 현재 항구 내 의뢰(현지 구호/현지 납품) 1건 먼저 배정
+    if (limited){
+      const p = sqRealPort(portId);
+      if (p){
+        for (const li of sqShuffle(['office', 'market'], rng)){
+          let lo = null;
+          try { lo = sqOfferLocal(p, rng, portId + '|local|' + cycle + '|' + day + '|' + li, li); } catch (e){ console.error(e); lo = null; }
+          if (lo){ offers[li] = [sqFinishOffer(lo, portId, li, portId + '|local|' + cycle + '|' + day + '|' + li)]; n = 1; want = SQ_PORT_OFFER_MAX; break; }
+        }
+      }
+    }
+    // v3.9.9 — 역사 이벤트 연동 특급 의뢰 우선 1칸 (부하 신분이면 일반 원정 의뢰처럼 잠금 표시)
     let linked = null;
     try { linked = sqLinkedOfferForPort(portId, cycle, day); } catch (e){ console.error(e); linked = null; }
-    if (linked && offers[linked.issuer]){
+    if (linked && offers[linked.issuer] && !offers[linked.issuer].length){
       offers[linked.issuer] = [linked];
-      n = 1;
+      n += 1;
       want = SQ_PORT_OFFER_MAX;   // 역사 연동 1칸 + 일반 1칸 (상한 2건 유지)
     }
     for (const iss of issuers){
       if (n >= want) break;
-      if (offers[iss].length) continue;   // 이미 역사 연동 의뢰가 들어간 시설은 건너뜄다(시설당 1건)
+      if (offers[iss].length) continue;   // 이미 의뢰가 들어간 시설은 건너뛴다(시설당 1건)
       let offs = [];
       try { offs = sqGenOffers(portId, iss, cycle) || []; } catch (e){ console.error(e); offs = []; }
       const best = offs.slice(0, SQ_FACILITY_OFFER_MAX);
       if (best.length){ offers[iss] = best; n += best.length; }
     }
-    pl = { day, cycle, offers };
+    pl = { day, cycle, offers, limited };
     state.sideQuestBoard[key] = pl;
   }
   return pl;
@@ -22899,10 +23133,20 @@ function sqLinkedOfferForPort(portId, cycle, day){
 function sqAccept(portId, issuer, offerIdx){
   if (!state) return null;
   sqEnsureDefaults(state);
-  if ((state.sideQuests || []).length >= SQ_MAX_ACTIVE){ toast(`📜 의뢰는 최대 ${SQ_MAX_ACTIVE}개까지 동시에 받을 수 있습니다`, 2400); return null; }
+  const cap = sqActiveCap();
+  const subLim = sqIsSubordinateLimited();
+  if ((state.sideQuests || []).length >= cap){
+    if (subLim) toast(`📜 부하 신분 — 현재 항구 내 의뢰는 최대 ${cap}건까지 받을 수 있습니다`, 2600);
+    else toast(`📜 의뢰는 최대 ${cap}개까지 동시에 받을 수 있습니다`, 2400);
+    return null;
+  }
   const b = sqBoardFor(portId, issuer);
   const offer = (b.offers || [])[offerIdx];
   if (!offer){ toast('이미 수락한 의뢰입니다'); return null; }
+  if (subLim && !sqIsLocalOnlyOffer(offer, portId)){   // v3.9.17 — 부하 신분: 현재 항구 내 의뢰만 수락
+    toast('🫡 상관 동행 중 — 현재 항구 내 의뢰만 수락할 수 있습니다', 2600);
+    return null;
+  }
   if (offer.goodId && state.sideQuests.some(q => q.goodId === offer.goodId && (q.type === 'procure' || q.type === 'deliver' || q.type === 'relief') && q.stage === 'active')){
     toast('같은 품목 의뢰가 이미 진행 중입니다'); return null;
   }
@@ -22991,7 +23235,11 @@ function sqClaim(id){
   if (r.silver){ state.silver = (state.silver || 0) + r.silver; lines.push('은화 +' + fmt(r.silver) + '냥'); }
   if (r.rep){ state.reputation = Math.max(0, (state.reputation || 0) + r.rep); lines.push('명성 +' + r.rep); }
   if (r.merit){
-    if (state.superior && typeof superiorAddMerit === 'function'){ superiorAddMerit(r.merit); lines.push('공적 +' + r.merit); }
+    if (state.superior && typeof superiorAddMerit === 'function'){
+      const _mb = sqSubMeritBonus(q);               // v3.9.17 — 부하 신분 의뢰 완료 공적 보정(★+2/★★+3/★★★+4)
+      const _mg = r.merit + _mb;
+      superiorAddMerit(_mg); lines.push('공적 +' + _mg + (_mb ? ` (부하 보정 +${_mb})` : ''));
+    }
     else {
       state.reputation = (state.reputation || 0) + r.merit;
       const i = lines.findIndex(l => l.indexOf('명성 +') === 0);
@@ -23148,15 +23396,13 @@ function sqSpyAct(id, kind){
     sfx('lose'); saveGame(true); sqOpenModal();
   }
 }
+/* v3.9.17 — 의뢰 화면의 즉시 출항·이동(🧭) 버튼 제거: 여기서는 지금 이 항구·바다에서 바로 하는 행동만 연다.
+   다른 항구로 가는 항해는 지도에서 항구를 눌러 사용자가 직접 출항한다(항구 → 출항). */
 function sqGoLabel(q){
-  if (!q) return null;
-  if (q.type === 'hunt') return '🧭 출항하여 추적';   // v3.9.5 — 즉시 출전 버튼 제거 · 바다 위 목표 함대로 추적 출항
-  if (q.type === 'spy') return sqNearPort(q.targetPortId) ? '🕵️ 첩보 잠입' : '🧭 ' + sqPortName(q.targetPortId) + '로 출항';
-  if (q.type === 'siege') return sqAtPortVicinity(q.targetPortId) ? '⚔ 공성전 개시' : '🧭 ' + sqPortName(q.targetPortId) + '로 출항';
-  if (q.type === 'patrol'){ const nx = (q.stops || []).find(s => !s.visited); if (!nx) return null; return state.player.curPort === nx.id ? '✅ 순찰 기착' : '🧭 ' + sqPortName(nx.id) + '로 출항'; }
-  if (q.type === 'letter' || q.type === 'rescue') return '🧭 ' + sqPortName(q.targetPortId) + '로 출항';
-  if (q.type === 'procure') return '🧭 추천 항구로 출항';
-  if (q.type === 'deliver' || q.type === 'relief') return '🧭 ' + sqPortName(q.portId) + '로 출항';
+  if (!q || !state) return null;
+  if (q.type === 'spy') return sqNearPort(q.targetPortId) ? '🕵️ 첩보 잠입' : null;
+  if (q.type === 'siege') return sqAtPortVicinity(q.targetPortId) ? '⚔ 공성전 개시' : null;
+  if (q.type === 'patrol'){ const nx = (q.stops || []).find(s => !s.visited); if (!nx) return null; return state.player.curPort === nx.id ? '✅ 순찰 기착' : null; }
   if (q.type === 'discover') return '🔭 탐사 안내';
   return null;
 }
@@ -23178,42 +23424,42 @@ function sqGo(id){
   const q = sqFind(id); if (!q) return;
   if (q.stage === 'report'){
     if (sqCanClaimHere(q)){ sqClaim(id); return; }
-    // v3.9.9 — 보고 대기 중이지만 정박지가 다르거나 항해 중 → 보고 항구로 출항
-    const rp = sqReportPortId(q);
-    if (rp) sqSailTo(rp);
+    toast(sqPortName(sqReportPortId(q)) + '에 입항·정박해야 완료 보고할 수 있습니다', 2600);
     return;
   }
   if (state.captivity){ if (typeof prisonBlocksAction === 'function') prisonBlocksAction(); return; }
-  if (q.type === 'hunt'){ sqSailToHunt(q); return; }   // v3.9.5 — 실제 바다 위 목표 함대로 추적 출항
   if (q.type === 'spy'){
     if (sqNearPort(q.targetPortId)){ closeGenericModal({ skipAutoReport: true }); sqOpenSpyModal(q); return; }
-    sqSailTo(q.targetPortId); return;
+    return;
   }
   if (q.type === 'siege'){
     const t = getPort(q.targetPortId); if (!t) return;
     if (sqAtPortVicinity(t.id)){ closeGenericModal({ skipAutoReport: true }); if (typeof startSiegeBattle === 'function') startSiegeBattle(t.id, { sideQuestId: q.id }); return; }
-    sqSailTo(t.id); return;
+    return;
   }
   if (q.type === 'patrol'){
     const nx = (q.stops || []).find(s => !s.visited); if (!nx) return;
     if (state.player.curPort === nx.id){ nx.visited = true; sqUpdateQuest(q, false); renderHUD(true); if (document.getElementById('port-view').classList.contains('show')) renderPortBody(); if (document.getElementById('modal-generic').classList.contains('show')) sqOpenModal(); return; }
-    sqSailTo(nx.id); return;
+    return;
   }
-  if (q.type === 'letter' || q.type === 'rescue'){ sqSailTo(q.targetPortId); return; }
-  if (q.type === 'procure'){ sqSailTo(q.recPortId || q.portId); return; }
-  if (q.type === 'deliver' || q.type === 'relief'){ sqSailTo(q.portId); return; }
   if (q.type === 'discover'){ closeGenericModal({ skipAutoReport: true }); toast('🔭 미발견 발견물 1곳을 찾아 항해하라 — 주점 소문·🔭 망원경 관측이 단서', 3000); return; }
+  // v3.9.17 — 출항·이동(🧭) 계열 즉시 행동 제거: 다른 항구·바다로 가는 항해는 지도에서 직접
+  closeGenericModal({ skipAutoReport: true });
+  toast('🧭 지도에서 항구를 눌러 직접 항해하세요 — ' + q.title, 2600);
 }
 
 /* ---------- UI ---------- */
-function sqRewardText(r){
+function sqRewardText(r, tier){
   r = r || {};
   const parts = [];
   if (r.silver) parts.push('💰 ' + r.silver + '냥');
   const hasSup = !!(state && state.superior);
   const repAll = (r.rep || 0) + (hasSup ? 0 : (r.merit || 0));
   if (repAll) parts.push('⭐ 명성 +' + repAll + ((!hasSup && r.merit) ? ' (공적 대신)' : ''));
-  if (hasSup && r.merit) parts.push('🏅 공적 +' + r.merit);
+  if (hasSup && r.merit){
+    const subB = SQ_SUB_MERIT_BONUS[tier || 1] || 2;   // v3.9.17 — 부하 신분 보정 포함 표시(표시값 = 지급값)
+    parts.push('🏅 공적 +' + (r.merit + subB));
+  }
   if (r.relation && r.relationFaction && r.relationFaction !== '무소속') parts.push('🤝 ' + r.relationFaction + ' 우호 +' + r.relation);
   if (r.supplies) Object.keys(r.supplies).forEach(k => { const lab = ({ rice:'군량', water:'식수', powder:'화약', troops:'병력' })[k] || k; parts.push(lab + ' +' + r.supplies[k]); });
   return parts.join(' · ');
@@ -23237,14 +23483,13 @@ function sqQuestRowHtml(q){
   const left = sqLeftDays(q);
   const tm = sqTierMeta(q);
   const tier = sqTierOf(q);
-  const meta = [sqProgressText(q), left != null ? '⏳ D-' + left : '', sqRewardText(q.reward)].filter(Boolean).join(' · ');
+  const meta = [sqProgressText(q), left != null ? '⏳ D-' + left : '', sqRewardText(q.reward, tier)].filter(Boolean).join(' · ');
   const badge = rep ? (canClaim ? '✅ 보고 대기' : `보고 대기 · ${rpName} 귀항 필요`) : '진행 중';
   let actBtn = '';
   if (rep && canClaim){
     actBtn = `<button class="primary small" id="sq-claim-${q.id}" onclick="sqClaim('${q.id}')">📜 보고·보상 수령</button>`;
-  } else if (rep){
-    actBtn = `<button class="primary small sq-move-btn" id="sq-move-${q.id}" onclick="sqGo('${q.id}')">🧭 ${esc(josa(rpName, '로/으로'))} 이동 (보고)</button>`;
-  } else if (sqGoLabel(q)){
+  } else if (!rep && sqGoLabel(q)){
+    // v3.9.17 — 출항·이동(🧭) 버튼 제거 · 지금 이 자리에서 바로 하는 행동(첩보 잠입·공성전 개시·순찰 기착·탐사 안내)만 연다
     actBtn = `<button class="primary small" id="sq-go-${q.id}" onclick="sqGo('${q.id}')">${esc(sqGoLabel(q))}</button>`;
   }
   return `<div class="sq-row ${rep ? (canClaim ? 'ready' : 'waitmove') : 'active'}" id="sq-row-${q.id}" data-quest="${q.id}" data-type="${esc(q.type)}" data-issuer="${esc(q.issuer)}" data-stage="${esc(q.stage)}" data-tier="${tier}" data-can-claim="${canClaim ? 1 : 0}"${q.linkedEventId ? ` data-linked="${esc(q.linkedEventId)}"` : ''}>
@@ -23260,6 +23505,9 @@ function sqQuestRowHtml(q){
 function sqFacilityCardHtml(issuer, p){
   if (!state || !p || p.virtual) return '';
   sqEnsureDefaults(state);
+  const limited = sqIsSubordinateLimited();
+  const cap = sqActiveCap();
+  const curN = (state.sideQuests || []).length;
   const mine = (state.sideQuests || []).filter(q => q.issuer === issuer && q.portId === p.id);
   let b; try { b = sqBoardFor(p.id, issuer); } catch (e){ console.error(e); b = { offers: [] }; }
   const offers = b.offers || [];
@@ -23270,32 +23518,46 @@ function sqFacilityCardHtml(issuer, p){
     const left = Math.max(0, SQ_BOARD_REFRESH_DAYS - ((state.dayCount || 0) - ((b && b.day) || 0)));
     return `<div class="sq-none" id="sq-card-${issuer}" data-issuer="${issuer}" data-port="${esc(p.id)}" data-empty="1">
       <span class="sq-none-ttl">${icon} ${ttl} — 현재 의뢰 없음</span>
-      <span class="sq-none-sub">${left > 0 ? 'D-' + left + '일 뒤 새 의뢰' : '곧 새 의뢰'} · 수락 중 ${(state.sideQuests || []).length}/${SQ_MAX_ACTIVE} <button class="small paper-btn" id="sq-open-all-${issuer}" onclick="sqOpenModal()">📜 진행 중 의뢰</button></span>
+      <span class="sq-none-sub">${left > 0 ? 'D-' + left + '일 뒤 새 의뢰' : '곧 새 의뢰'} · 수락 중 ${curN}/${cap} <button class="small paper-btn" id="sq-open-all-${issuer}" onclick="sqOpenModal()">📜 진행 중 의뢰</button></span>
     </div>`;
   }
   const offerHtml = offers.length ? offers.map((o, i) => {
     const tm = SQ_TIERS[sqTierOf(o)] || SQ_TIERS[1];
     const tier = sqTierOf(o);
-    return `<div class="sq-offer" data-offer="${i}" data-type="${esc(o.type)}" data-tier="${tier}"${o.linkedEventId ? ` data-linked="${esc(o.linkedEventId)}"` : ''}>
-        <div class="sq-row-head"><span class="sq-tier t${tier}" id="sq-offer-tier-${i}">${tm.stars} ${esc(tm.label)}</span>${o.linkedEventId ? `<span class="sq-linked" id="sq-offer-linked-${i}">📜 역사 연동</span>` : ''}<b class="sq-ttl">${esc(o.title)}</b><span class="sq-client">${icon} ${esc(o.clientRole || '')} ${esc(o.clientName || '')}</span></div>
+    const isLocal = sqIsLocalOnlyOffer(o, p.id);
+    const atCap = curN >= cap;
+    const lockedBySub = limited && !isLocal;                      // v3.9.17 — 부하 신분: 원정 의뢰 잠금
+    const lockedByCap = !lockedBySub && limited && atCap;          // 부하 신분: 이미 1건 수락 중
+    let acceptBtn;
+    if (lockedBySub){
+      const lk = atCap ? (sqSubLimitNote() + ' · ' + sqSubCapNote()) : sqSubLimitNote();
+      acceptBtn = `<button class="primary small sq-accept-btn" id="sq-accept-${i}" disabled aria-disabled="true" title="${esc(lk)}">📜 수락</button><span class="sq-lock" id="sq-lock-${i}">🔒 ${esc(lk)}</span>`;
+    } else if (lockedByCap){
+      acceptBtn = `<button class="primary small sq-accept-btn" id="sq-accept-${i}" disabled aria-disabled="true" title="${esc(sqSubCapNote())}">📜 수락</button><span class="sq-lock" id="sq-lock-${i}">🔒 ${esc(sqSubCapNote())}</span>`;
+    } else {
+      acceptBtn = `<button class="primary small sq-accept-btn" id="sq-accept-${i}" onclick="sqAccept('${esc(p.id)}','${issuer}',${i})">📜 수락</button>`;
+    }
+    return `<div class="sq-offer" data-offer="${i}" data-type="${esc(o.type)}" data-tier="${tier}" data-local="${isLocal ? 1 : 0}" data-locked="${(lockedBySub || lockedByCap) ? 1 : 0}"${o.linkedEventId ? ` data-linked="${esc(o.linkedEventId)}"` : ''}>
+        <div class="sq-row-head"><span class="sq-tier t${tier}" id="sq-offer-tier-${i}">${tm.stars} ${esc(tm.label)}</span>${o.local ? `<span class="sq-linked sq-local-badge" id="sq-offer-local-${i}">🏘 항구 내</span>` : ''}${o.linkedEventId ? `<span class="sq-linked" id="sq-offer-linked-${i}">📜 역사 연동</span>` : ''}<b class="sq-ttl">${esc(o.title)}</b><span class="sq-client">${icon} ${esc(o.clientRole || '')} ${esc(o.clientName || '')}</span></div>
         <div class="sq-desc">${esc(o.desc)}</div>
-        <div class="sq-meta">${esc(sqRewardText(o.reward))}${o.rush ? ' · ⚡급행 +50% 포함' : ''}${o.linkedEventId ? ' · 📜 역사 보너스 별도' : ''} · ⏳ ${o.deadlineDays || 0}일</div>
-        <div class="sq-acts"><button class="primary small sq-accept-btn" id="sq-accept-${i}" onclick="sqAccept('${esc(p.id)}','${issuer}',${i})">📜 수락</button></div>
+        <div class="sq-meta">${esc(sqRewardText(o.reward, tier))}${o.rush ? ' · ⚡급행 +50% 포함' : ''}${o.linkedEventId ? ' · 📜 역사 보너스 별도' : ''} · ⏳ ${o.deadlineDays || 0}일</div>
+        <div class="sq-acts">${acceptBtn}</div>
       </div>`;
   }).join('') : '<div class="muted">새 의뢰가 없습니다 — 며칠 뒤 다시 오세요.</div>';
-  return `<div class="card sq-card" id="sq-card-${issuer}" data-issuer="${issuer}" data-port="${esc(p.id)}">
-    <h3>${icon} ${ttl} ${sqTrustBadgeHtml(p.id, issuer)} <span>수락 중 ${(state.sideQuests || []).length}/${SQ_MAX_ACTIVE} · 상관 임무와 별개 · <button class="small paper-btn" id="sq-open-all-${issuer}" onclick="sqOpenModal()">📜 진행 중 의뢰</button></span></h3>
+  return `<div class="card sq-card" id="sq-card-${issuer}" data-issuer="${issuer}" data-port="${esc(p.id)}" data-cap="${cap}" data-limited="${limited ? 1 : 0}">
+    <h3>${icon} ${ttl} ${sqTrustBadgeHtml(p.id, issuer)} <span>수락 중 ${curN}/${cap} · 상관 임무와 별개 · <button class="small paper-btn" id="sq-open-all-${issuer}" onclick="sqOpenModal()">📜 진행 중 의뢰</button></span></h3>
     ${mine.length ? `<div class="sect-t">이 항구에서 받은 진행 중 의뢰 (${mine.length})</div>${mine.map(q => sqQuestRowHtml(q)).join('')}` : ''}
     <div class="sect-t">📌 새 의뢰 (${offers.length})</div>
     ${offerHtml}
-    <p class="tiny" style="margin-top:4px;">항구당 새 의뢰는 최대 ${SQ_PORT_OFFER_MAX}건 · ${SQ_BOARD_REFRESH_DAYS}일마다 갱신 · 최대 ${SQ_MAX_ACTIVE}개 동시 수락 · ★ 보통 / ★★ 위험 / ★★★ 특급 · 단골 신뢰 단계별 보상 +10/20/30% · 기한 초과 시 실패 · 진행 중 의뢰는 HUD 📜 또는 이 버튼으로 확인합니다.</p>
+    ${limited ? `<p class="tiny sq-subnote" id="sq-subnote-${issuer}" style="margin-top:4px;color:#8a3a1a;font-weight:800;">🫡 부하 신분(상관 동행 중) — 현재 항구 내 의뢰만 최대 ${SQ_SUB_MAX_ACTIVE}건 · 독립 후 최대 ${SQ_MAX_ACTIVE}건 · 항해는 지도에서 항구를 눌러 직접 출항합니다.</p>` : ''}
+    <p class="tiny" style="margin-top:4px;">항구당 새 의뢰는 최대 ${SQ_PORT_OFFER_MAX}건 · ${SQ_BOARD_REFRESH_DAYS}일마다 갱신 · 최대 ${cap}개 동시 수락 · ★ 보통 / ★★ 위험 / ★★★ 특급 · 단골 신뢰 단계별 보상 +10/20/30% · 기한 초과 시 실패 · 진행 중 의뢰는 HUD 📜 또는 이 버튼으로 확인합니다.</p>
   </div>`;
 }
 function sqHudLineText(){
   const n = sqActiveCount(), ready = sqReadyCount();
   const sup = state && state.superior;
   const supN = sup ? (sup.mission ? 1 : 0) : 0;
-  let t = `📜 의뢰 ${n}/${SQ_MAX_ACTIVE}`;
+  let t = `📜 의뢰 ${n}/${sqActiveCap()}`;
   if (sup) t += ` · 상관 ${supN}`;
   if (ready) t += ` · ✅${ready}`;
   return t;
@@ -23307,20 +23569,21 @@ function sqHudLineHtml(){
 }
 function sqRefreshHud(){
   const el = document.getElementById('sq-line'); if (el) el.outerHTML = sqHudLineHtml() || '';
-  const m = document.getElementById('menu-side-quests'); if (m) m.textContent = `📜 외부 의뢰 (${sqActiveCount()}/${SQ_MAX_ACTIVE})`;
+  const m = document.getElementById('menu-side-quests'); if (m) m.textContent = `📜 외부 의뢰 (${sqActiveCount()}/${sqActiveCap()})`;
 }
 function sqOpenModal(){
   if (!state) return;
   sqEnsureDefaults(state);
+  const cap = sqActiveCap(), limited = sqIsSubordinateLimited();
   const list = state.sideQuests || [];
   if (!list.length){
-    openSimpleModal('📜 외부 의뢰 — 진행 중 0/' + SQ_MAX_ACTIVE, `<div class="ps-note">진행 중인 의뢰가 없습니다. 항구의 <b>주점</b>(해적·왜구 토벌 · 밀서 전달 · 실종자 수색 · 발견물 탐사) · <b>교역소</b>(특산품 조달 · 급행 납품) · <b>관청</b>(치안 순찰 · 구호 물자 · 첩보 · 공성)에서 📜 의뢰를 받으세요.</div>`);
+    openSimpleModal('📜 외부 의뢰 — 진행 중 0/' + cap, `<div class="ps-note">진행 중인 의뢰가 없습니다. 항구의 <b>주점</b>(해적·왜구 토벌 · 밀서 전달 · 실종자 수색 · 발견물 탐사) · <b>교역소</b>(특산품 조달 · 급행 납품) · <b>관청</b>(치안 순찰 · 구호 물자 · 첩보 · 공성)에서 📜 의뢰를 받으세요.</div>${limited ? `<div class="ps-note" id="sq-modal-subnote">🫡 부하 신분(상관 동행 중) — 현재 항구 내 의뢰(현지 구호 물자·현지 납품)만 최대 ${SQ_SUB_MAX_ACTIVE}건 수락할 수 있습니다. 독립 후 최대 ${SQ_MAX_ACTIVE}건.</div>` : ''}`);
     return;
   }
   const ready = sqReadyCount();
   const html = list.map(q => sqQuestRowHtml(q)).join('') +
-    `<p class="tiny" style="margin-top:4px;">🫡 상관 임무와 별개 — 최대 ${SQ_MAX_ACTIVE}개 동시 수락 · 기한을 넘기면 실패합니다.</p>`;
-  openSimpleModal('📜 외부 의뢰 — 진행 중 ' + list.length + '/' + SQ_MAX_ACTIVE + (ready ? ` · 보고 대기 ${ready}` : ''), html);
+    `<p class="tiny" style="margin-top:4px;">🫡 상관 임무와 별개 — 최대 ${cap}개 동시 수락 · 기한을 넘기면 실패합니다.${limited ? ' · 부하 신분: 현재 항구 내 의뢰만 1건' : ''}</p>`;
+  openSimpleModal('📜 외부 의뢰 — 진행 중 ' + list.length + '/' + cap + (ready ? ` · 보고 대기 ${ready}` : ''), html);
 }
 
 /* ---------- 하루 경과 · 만료 · 세이브/로드 ---------- */
