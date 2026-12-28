@@ -11717,6 +11717,8 @@ function superiorAfterLoad(){
 
 /* v3.5 초기화 훅 — 시작 화면 옵션(연도) 버튼 상태 반영 (부하 시작 고정) */
 (function initV35StartOptions(){
+  // v3.9.11 — p5 init() 은 startYear(let, TDZ) 보다 먼저 실행돼 1575 로 폴백 렌더된다 → startYear 확정 후 기본 연도 라인업으로 다시 렌더
+  try { if (typeof renderStartHeroes === 'function') renderStartHeroes(); } catch (e) {}
   try { if (typeof refreshStartOptions === 'function') refreshStartOptions(); } catch (e) {}
 })();
 

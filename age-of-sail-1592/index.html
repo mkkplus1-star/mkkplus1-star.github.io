@@ -11740,6 +11740,8 @@ function superiorAfterLoad(){
 
 
 (function initV35StartOptions(){
+  // v3.9.11 — p5 init() runs before startYear (let, TDZ) and falls back to 1575 → re-render with the real default year after startYear is set
+  try { if (typeof renderStartHeroes === 'function') renderStartHeroes(); } catch (e) {}
   try { if (typeof refreshStartOptions === 'function') refreshStartOptions(); } catch (e) {}
 })();
 
