@@ -1113,7 +1113,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <button id="btn-load-file" onclick="pickSaveFile()">📥 Load from File</button>
       <input type="file" id="save-file-input" accept=".json,application/json" style="display:none" onchange="loadSaveFromFileInput(this)">
     </div>
-    <div id="start-real-wrap"><div class="hero-grid" id="real-hero-grid"></div></div>
+    <div id="start-real-wrap"><div class="tiny" id="start-era-alive-note" style="margin:2px 0 5px;color:#b9a887;"></div><div class="hero-grid" id="real-hero-grid"></div></div>
     <div id="start-custom-wrap" style="display:none;">
       <div class="card">
         <div style="margin-bottom:6px;">
@@ -1812,6 +1812,196 @@ const HEROES_V390 = [
 function heroPlayable(h){ return !!(h && h.playable !== false); }
 function playableHeroes(){ return (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(heroPlayable) : []; }
 
+
+/* ==== v3.9.10_ERA_BLOCK ==== */
+/* v3.9.10 — verified lifespans · year-based alive filter (isHeroAliveInYear) · elite start lineup · era tavern recruits */
+const V3910_HERO_LIFESPAN = {"yisunsin":[1545,1598,null],"kwonyul":[1537,1599,null],"kwakjaeu":[1552,1617,null],"konishi":[1558,1600,null],"kato":[1562,1611,null],"lirusong":[1549,1598,null],"ryuseongryong":[1542,1607,null],"leeeokgi":[1561,1597,null],"kimsimin":[1554,1592,null],"jeonggiryeong":[1562,1622,null],"hideyoshi":[1537,1598,null],"ieyasu":[1543,1616,null],"chenlin":[1543,1607,null],"dengzilong":[1528,1598,null],"nurhaci":[1559,1626,null],"shonei":[1564,1620,null],"naresuan":[1555,1605,null],"akbar":[1542,1605,null],"murad":[1546,1595,null],"matteoricci":[1552,1610,null],"drake":[1540,1596,null],"ralegh":[1552,1618,null],"maurits":[1567,1625,null],"henri":[1553,1610,null],"felipe":[1527,1598,null],"adams":[1564,1620,null],"won_gyun":[1540,1597,null],"song_sanghyeon":[1551,1592,null],"jeong_bal":[1553,1592,null],"bae_seol":[1551,1599,null],"sin_rip":[1546,1592,null],"hwang_jin":[1550,1593,null],"kim_deongnyeong":[1567,1596,null],"na_daeyong":[1556,1612,null],"oda":[1534,1582,null],"akechi":[1528,1582,null],"mori":[1553,1625,null],"date":[1567,1636,null],"shimazu":[1533,1611,null],"wakizaka":[1554,1615,null],"kuki":[1542,1600,null],"ukita":[1572,1655,null],"qi_jiguang":[1528,1588,null],"li_chengliang":[1526,1618,null],"shen_weijing":[1537,1597,null],"yang_hao":[null,1629,1580],"elizabeth":[1533,1603,null],"hawkins":[1532,1595,null],"barentsz":[1550,1597,null],"coen":[1587,1629,null],"alvaro_bazan":[1526,1588,null],"cervantes":[1547,1616,null],"mendes_pinto":[1511,1583,null],"joao_rodrigues":[1561,1633,null],"champlain":[1567,1635,null],"galileo":[1564,1642,null],"venier":[1518,1578,null],"uluch_ali":[1519,1587,null],"sokollu":[1505,1579,null],"abbas_i":[1571,1629,null],"birbal":[1528,1586,null],"malik_ambar":[1548,1626,null],"sulayman":[1558,1575,null],"al_mansur":[1549,1601,null],"idris_alooma":[null,1602,1571],"yermak":[1532,1585,null],"tycho_brahe":[1546,1601,null],"william_orange":[1533,1584,null],"juan_austria":[1547,1578,null],"seonjo":[1552,1608,null],"yi_hangbok":[1556,1618,null],"wanli":[1563,1620,null],"ishida":[1560,1600,null],"hudson":[1565,1611,null],"felipe3":[1578,1621,null],"van_neck":[1564,1627,null],"mehmed3":[1566,1603,null],"boris_godunov":[1552,1605,null]};
+function v3910ApplyLifespan(){
+  if (typeof HEROES_MASTER === 'undefined') return;
+  HEROES_MASTER.forEach(h => {
+    const l = V3910_HERO_LIFESPAN[h.id];
+    if (!l) return;
+    if (l[0] != null) h.birth = l[0];
+    if (l[1] != null) h.death = l[1];
+    if (l[2] != null) h.activeFrom = l[2];
+  });
+}
+function isHeroAliveInYear(h, year){
+  if (!h) return false;
+  let y = Number(year);
+  if (!y) y = (typeof state !== 'undefined' && state && state.year) ? Number(state.year) : 1575;
+  if (h.death != null && y > h.death) return false;
+  if (h.birth != null && y < h.birth + 16) return false;
+  if (h.birth == null && h.activeFrom != null && y < h.activeFrom) return false;
+  return true;
+}
+function heroLifeSpanText(h){
+  if (!h) return '';
+  const b = (h.birth != null) ? String(h.birth) : '?';
+  const d = (h.death != null) ? String(h.death) : '';
+  return d ? (b + '–' + d) : (b + '–');
+}
+function heroExcludeReason(h, year){
+  if (!h) return '';
+  const y = Number(year) || 1575;
+  if (h.death != null && y > h.death) return 'deceased';
+  if (h.birth != null && y < h.birth + 16) return 'under 16';
+  if (h.birth == null && h.activeFrom != null && y < h.activeFrom) return 'not yet active';
+  return '';
+}
+const HEROES_V3910 = [
+  { id:'william_orange', name:'William of Orange', faction:'Netherlands', startPort:'amsterdam', lead:88, naval:66, land:84, wit:92, diplo:88, skill:'Dutch Revolt', desc:'Prince of Orange who led the Dutch Revolt against Spain — Father of the Netherlands', playable:false, birth:1533, death:1584 },
+  { id:'juan_austria', name:'Juan de Austria', faction:'Spain', startPort:'barcelona', lead:88, naval:92, land:80, wit:82, diplo:78, skill:'Hero of Lepanto', desc:'Spanish commander who led the Holy League fleet to victory at Lepanto', playable:false, birth:1547, death:1578 },
+  { id:'seonjo', name:'King Seonjo', faction:'Joseon', startPort:'incheon', lead:70, naval:52, land:60, wit:78, diplo:84, skill:'Wartime Court', desc:'14th king of Joseon who led the kingdom through the Imjin War', playable:false, birth:1552, death:1608 },
+  { id:'yi_hangbok', name:'Yi Hang-bok', faction:'Joseon', startPort:'incheon', lead:78, naval:58, land:68, wit:94, diplo:92, skill:'Wise Counsel', desc:'Chief state councillor of Joseon during the Imjin War — legendary strategist', playable:false, birth:1556, death:1618 },
+  { id:'wanli', name:'Wanli Emperor', faction:'Ming', startPort:'tianjin', lead:84, naval:58, land:76, wit:86, diplo:88, skill:'Three Campaigns', desc:'13th Ming emperor who sent the empire into the Imjin War', playable:false, birth:1563, death:1620 },
+  { id:'ishida', name:'Ishida Mitsunari', faction:'Japan', startPort:'osaka', lead:80, naval:56, land:76, wit:92, diplo:86, skill:'Five Commissioners', desc:'Administrator of the Toyotomi regime who commanded the Western Army at Sekigahara', playable:false, birth:1560, death:1600 },
+  { id:'hudson', name:'Henry Hudson', faction:'England', startPort:'london', lead:78, naval:94, land:58, wit:84, diplo:74, skill:'Northwest Passage', desc:'English navigator who charted the Hudson River and Hudson Bay', playable:false, birth:1565, death:1611 },
+  { id:'felipe3', name:'Philip III', faction:'Spain', startPort:'seville', lead:76, naval:64, land:70, wit:76, diplo:82, skill:'Iberian Union', desc:'King of Spain from 1598, son of Philip II', playable:false, birth:1578, death:1621 },
+  { id:'van_neck', name:'Jacob van Neck', faction:'Netherlands', startPort:'amsterdam', lead:80, naval:92, land:56, wit:82, diplo:76, skill:'Spice Route', desc:'Dutch admiral whose 1598 fleet opened the spice route to the East Indies', playable:false, birth:1564, death:1627 },
+  { id:'mehmed3', name:'Mehmed III', faction:'Ottoman', startPort:'istanbul', lead:80, naval:64, land:82, wit:76, diplo:78, skill:'Ottoman Succession', desc:'Ottoman sultan who succeeded Murad III in 1595', playable:false, birth:1566, death:1603 },
+  { id:'boris_godunov', name:'Boris Godunov', faction:'Russia', startPort:'danzig', lead:84, naval:52, land:76, wit:92, diplo:90, skill:'Regent of Russia', desc:'Regent and later Tsar of Russia who ruled after Ivan the Terrible', playable:false, birth:1552, death:1605 }
+];
+(function initHeroesV3910(){
+  if (typeof HEROES_MASTER === 'undefined') return;
+  const COL = { 'Joseon':'#1e5685', 'Japan':'#a62c2c', 'Ming':'#c48d1d', 'Jurchen':'#7a4a9a', 'England':'#5c4a72', 'Netherlands':'#2a7a6a', 'Spain':'#8a3a3a', 'Portugal':'#2a6a3a', 'France':'#5c4a72', 'Ottoman':'#8a5a2a', 'Mughal':'#2f7a48', 'Russia':'#4a5a8a', 'Persia':'#8a6a2a', 'Venice':'#8a3a2a' };
+  function svgCard(h){
+    const c = COL[h.faction] || '#5c4a72';
+    const ini = String(h.name).replace(/[^A-Za-z0-9]/g, '').slice(0, 1) || '?';
+    const shortName = (h.name.length > 8 ? h.name.slice(0, 8) : h.name).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">' +
+      '<defs><radialGradient id="g" cx="50%" cy="32%" r="80%"><stop offset="0" stop-color="' + c + '"/><stop offset="0.7" stop-color="#2a1d12"/><stop offset="1" stop-color="#140d08"/></radialGradient></defs>' +
+      '<rect width="96" height="96" fill="url(#g)"/><circle cx="48" cy="33" r="21" fill="rgba(255,240,210,0.16)"/>' +
+      '<text x="48" y="43" font-size="31" font-family="Malgun Gothic,Apple SD Gothic Neo,sans-serif" font-weight="bold" text-anchor="middle" fill="#ffe9b0">' + ini + '</text>' +
+      '<rect x="0" y="68" width="96" height="28" fill="rgba(10,8,6,0.6)"/>' +
+      '<text x="48" y="86" font-size="11" font-family="Malgun Gothic,Apple SD Gothic Neo,sans-serif" text-anchor="middle" fill="#fff3d4">' + shortName + '</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  HEROES_V3910.forEach(h => {
+    if (!HEROES_MASTER.some(x => x.id === h.id)) HEROES_MASTER.push(h);
+    if (typeof PORTRAITS !== 'undefined' && !PORTRAITS[h.id]) PORTRAITS[h.id] = svgCard(h);
+  });
+  v3910ApplyLifespan();
+})();
+
+/* elite start lineup per year (1575 / 1589 / 1592 / 1600) — 20-26 famous figures each; startHeroesForYear applies the alive filter */
+const V3910_ELITE_BY_YEAR = {"1575":["yisunsin","kwonyul","kwakjaeu","hideyoshi","ieyasu","konishi","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","oda","qi_jiguang","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","cervantes","alvaro_bazan","william_orange","juan_austria"],"1589":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1592":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1600":["ieyasu","konishi","kato","ryuseongryong","chenlin","nurhaci","shonei","naresuan","date","seonjo","yi_hangbok","wanli","ishida","ralegh","elizabeth","henri","maurits","adams","cervantes","champlain","galileo","abbas_i","hudson","felipe3","akbar"]};
+function v3910YearKey(year){ const y = Number(year) || 1575; return y >= 1600 ? 1600 : (y <= 1575 ? 1575 : (y <= 1589 ? 1589 : 1592)); }
+function v3910EliteUnion(){
+  const s = [];
+  Object.keys(V3910_ELITE_BY_YEAR).forEach(k => V3910_ELITE_BY_YEAR[k].forEach(id => { if (!s.includes(id)) s.push(id); }));
+  return s;
+}
+function startHeroesForYear(year){
+  if (typeof HEROES_MASTER === 'undefined') return [];
+  const key = v3910YearKey(year);
+  const ids = V3910_ELITE_BY_YEAR[key] || [];
+  return ids.map(id => HEROES_MASTER.find(h => h.id === id)).filter(h => h && isHeroAliveInYear(h, key));
+}
+function startHeroExcluded(year){
+  const key = v3910YearKey(year);
+  const union = v3910EliteUnion();
+  const alive = startHeroesForYear(key);
+  return Math.max(0, union.length - alive.length);
+}
+
+const V3910_TALENT_LIFESPAN = {"Na Dae-yong":[1556,1612],"Yi Un-ryong":[1560,1615],"Kim Cheon-il":[1537,1593],"Jeong Bal":[1553,1592],"Sō Yoshitoshi":[1568,1615],"Luís Fróis":[1532,1597],"Ishida Mitsunari":[1560,1600],"Honda Tadakatsu":[1548,1610],"Shimazu Yoshihiro":[1533,1611],"Date Masamune":[1567,1636],"Alessandro Valignano":[1539,1606],"Jan Huygen van Linschoten":[1563,1611],"Todar Mal":[null,1589,1530],"Sinan Pasha":[null,1553,1550],"Cornelis de Houtman":[1565,1599],"Thomas Cavendish":[1560,1592],"Pedro Menéndez":[1519,1574],"Won Gyun":[1540,1597],"Song Sang-hyeon":[1551,1592],"Bae Seol":[1551,1599],"Sin Rip":[1546,1592],"Hwang Jin":[1550,1593],"Kim Deongnyeong":[1567,1596],"Jeong Gi-ryeong":[1562,1622],"Akechi Mitsuhide":[1528,1582],"Mōri Terumoto":[1553,1625],"Wakisaka Yasuharu":[1554,1615],"Kuki Yoshitaka":[1542,1600],"Ukita Hideie":[1572,1655],"Li Chengliang":[1526,1618],"Shen Weijing":[1537,1597],"Yang Hao":[null,1629,1580]};
+function v3910TalentLife(t){
+  const l = V3910_TALENT_LIFESPAN[t && t.name];
+  if (l) return { birth: l[0], death: l[1], activeFrom: l[2] };
+  if (t && t.birth != null) return { birth: t.birth, death: t.death != null ? t.death : null, activeFrom: t.activeFrom != null ? t.activeFrom : null };
+  return null;
+}
+function isTalentAliveInYear(t, year){
+  if (!t) return false;
+  let y = Number(year);
+  if (!y) y = (typeof state !== 'undefined' && state && state.year) ? Number(state.year) : 1592;
+  const l = v3910TalentLife(t);
+  if (!l) return true;                       // no documented dates — treated as alive (never guess-excluded)
+  if (l.death != null && y > l.death) return false;
+  if (l.birth != null && y < l.birth + 16) return false;
+  if (l.birth == null && l.activeFrom != null && y < l.activeFrom) return false;
+  return true;
+}
+const V3910_ERA_TALENTS = [
+{"port":"pyongyang","name":"Yi Gwang","role":"General","cost":140,"rep":40,"pref":"Joseon","desc":"Governor of Jeolla who rallied militia","stats":{"nav":52,"surv":70,"gun":78,"trade":48,"med":45,"cook":48},"birth":1541,"death":1607,"activeFrom":null,"era":true},
+{"port":"osaka","name":"Tōdō Takatora","role":"General","cost":140,"rep":40,"pref":"Japan","desc":"Castle-builder and admiral of the Toyotomi and Tokugawa","stats":{"nav":84,"surv":66,"gun":78,"trade":50,"med":44,"cook":46},"birth":1556,"death":1630,"activeFrom":null,"era":true},
+{"port":"shanghai","name":"Ma Gui","role":"General","cost":140,"rep":40,"pref":"Ming","desc":"Ming general in the Imjin War","stats":{"nav":50,"surv":68,"gun":82,"trade":44,"med":42,"cook":44},"birth":1543,"death":1610,"activeFrom":null,"era":true},
+{"port":"haiphong","name":"Nguyễn Hoàng","role":"General","cost":140,"rep":40,"pref":"Annam","desc":"Founder of the Nguyễn lords of Đại Việt","stats":{"nav":60,"surv":64,"gun":72,"trade":56,"med":52,"cook":48},"birth":1525,"death":1613,"activeFrom":null,"era":true},
+{"port":"kolkata","name":"Abu'l-Fazl","role":"Diplomat","cost":140,"rep":40,"pref":"Mughal","desc":"Akbar's chronicler and minister","stats":{"nav":54,"surv":78,"gun":38,"trade":60,"med":72,"cook":52},"birth":1551,"death":1602,"activeFrom":null,"era":true},
+{"port":"surat","name":"Raja Man Singh","role":"General","cost":140,"rep":40,"pref":"Mughal","desc":"Akbar's foremost general","stats":{"nav":62,"surv":62,"gun":80,"trade":50,"med":46,"cook":48},"birth":1550,"death":1614,"activeFrom":null,"era":true},
+{"port":"surat","name":"Mirza Aziz Koka","role":"Steward","cost":140,"rep":40,"pref":"Mughal","desc":"Close administrator of Akbar's court","stats":{"nav":50,"surv":60,"gun":42,"trade":66,"med":82,"cook":54},"birth":1542,"death":1624,"activeFrom":null,"era":true},
+{"port":"istanbul","name":"Koca Sinan Pasha","role":"Steward","cost":140,"rep":40,"pref":"Ottoman","desc":"Ottoman grand vizier and commander","stats":{"nav":66,"surv":60,"gun":52,"trade":66,"med":84,"cook":56},"birth":1516,"death":1596,"activeFrom":null,"era":true},
+{"port":"london","name":"James Lancaster","role":"Navigator","cost":140,"rep":40,"pref":"England","desc":"Commander of the East India Company’s first voyage","stats":{"nav":92,"surv":64,"gun":56,"trade":54,"med":44,"cook":48},"birth":1554,"death":1618,"activeFrom":null,"era":true},
+{"port":"london","name":"Martin Frobisher","role":"Navigator","cost":140,"rep":40,"pref":"England","desc":"Northwest Passage explorer and Armada veteran","stats":{"nav":90,"surv":62,"gun":62,"trade":46,"med":42,"cook":46},"birth":1535,"death":1594,"activeFrom":null,"era":true},
+{"port":"bordeaux","name":"Michel de Montaigne","role":"Diplomat","cost":140,"rep":40,"pref":"France","desc":"Author of the Essays","stats":{"nav":44,"surv":76,"gun":30,"trade":52,"med":70,"cook":50},"birth":1533,"death":1592,"activeFrom":null,"era":true},
+{"port":"naples","name":"Alessandro Farnese","role":"General","cost":140,"rep":40,"pref":"Spain","desc":"Duke of Parma and governor of the Netherlands","stats":{"nav":60,"surv":64,"gun":84,"trade":46,"med":54,"cook":48},"birth":1545,"death":1592,"activeFrom":null,"era":true},
+{"port":"genoa","name":"Ambrogio Spinola","role":"General","cost":140,"rep":40,"pref":"Spain","desc":"Genoese commander in Spanish service","stats":{"nav":56,"surv":62,"gun":86,"trade":48,"med":52,"cook":46},"birth":1569,"death":1630,"activeFrom":1589,"era":true},
+{"port":"batavia","name":"Frederik de Houtman","role":"Navigator","cost":140,"rep":40,"pref":"Netherlands","desc":"East Indies navigator and Malay lexicographer","stats":{"nav":88,"surv":64,"gun":50,"trade":52,"med":46,"cook":48},"birth":1571,"death":1627,"activeFrom":1589,"era":true},
+{"port":"acapulco","name":"Sebastián Vizcaíno","role":"Navigator","cost":140,"rep":40,"pref":"Spain","desc":"Explorer of the California coast","stats":{"nav":88,"surv":64,"gun":52,"trade":50,"med":44,"cook":48},"birth":1548,"death":1624,"activeFrom":null,"era":true},
+{"port":"buenos","name":"Juan de Garay","role":"Steward","cost":140,"rep":40,"pref":"Spain","desc":"Refounder of Buenos Aires","stats":{"nav":54,"surv":60,"gun":58,"trade":60,"med":76,"cook":52},"birth":1528,"death":1583,"activeFrom":null,"era":true},
+{"port":"callao","name":"Pedro Sarmiento de Gamboa","role":"Navigator","cost":140,"rep":40,"pref":"Spain","desc":"Navigator of the Strait of Magellan and historian","stats":{"nav":88,"surv":66,"gun":48,"trade":44,"med":52,"cook":46},"birth":1532,"death":1592,"activeFrom":null,"era":true},
+{"port":"newamsterdam","name":"John Davis","role":"Navigator","cost":140,"rep":40,"pref":"England","desc":"Discoverer of Davis Strait","stats":{"nav":90,"surv":62,"gun":54,"trade":46,"med":42,"cook":46},"birth":1550,"death":1605,"activeFrom":null,"era":true},
+{"port":"luanda","name":"Paulo Dias de Novais","role":"Steward","cost":140,"rep":40,"pref":"Portugal","desc":"Founder of Luanda in Angola","stats":{"nav":56,"surv":56,"gun":60,"trade":64,"med":78,"cook":52},"birth":1510,"death":1589,"activeFrom":null,"era":true},
+{"port":"luanda","name":"Nzinga Mbande","role":"Diplomat","cost":140,"rep":40,"pref":"Independent","desc":"Queen of Ndongo and Matamba","stats":{"nav":52,"surv":74,"gun":46,"trade":58,"med":84,"cook":54},"birth":1583,"death":1663,"activeFrom":null,"era":true},
+{"port":"lagos","name":"Ahmad Baba","role":"Steward","cost":140,"rep":40,"pref":"Morocco","desc":"Great scholar of Timbuktu","stats":{"nav":40,"surv":70,"gun":28,"trade":58,"med":86,"cook":48},"birth":1556,"death":1627,"activeFrom":null,"era":true},
+{"port":"sydney","name":"Álvaro de Mendaña","role":"Navigator","cost":140,"rep":40,"pref":"Spain","desc":"Discoverer of the Solomon Islands","stats":{"nav":88,"surv":60,"gun":52,"trade":46,"med":42,"cook":46},"birth":1542,"death":1595,"activeFrom":null,"era":true},
+{"port":"sydney","name":"Pedro Fernandes de Queirós","role":"Navigator","cost":140,"rep":40,"pref":"Spain","desc":"Explorer of the South Pacific","stats":{"nav":86,"surv":60,"gun":48,"trade":44,"med":44,"cook":46},"birth":1565,"death":1614,"activeFrom":1595,"era":true},
+{"port":"aceh","name":"Keumalahayati","role":"General","cost":140,"rep":40,"pref":"Independent","desc":"Female admiral of Aceh","stats":{"nav":82,"surv":62,"gun":70,"trade":46,"med":50,"cook":46},"birth":null,"death":null,"activeFrom":1599,"era":true},
+{"port":"london","name":"Charles Howard","role":"General","cost":140,"rep":40,"pref":"England","desc":"Lord High Admiral who defeated the Armada","stats":{"nav":88,"surv":64,"gun":72,"trade":46,"med":56,"cook":48},"birth":1536,"death":1624,"activeFrom":null,"era":true},
+{"port":"london","name":"William Cecil","role":"Diplomat","cost":140,"rep":40,"pref":"England","desc":"Chief minister of Elizabeth I","stats":{"nav":42,"surv":64,"gun":30,"trade":62,"med":80,"cook":52},"birth":1520,"death":1598,"activeFrom":null,"era":true},
+{"port":"london","name":"Francis Walsingham","role":"Diplomat","cost":140,"rep":40,"pref":"England","desc":"Spymaster of Elizabeth I","stats":{"nav":46,"surv":66,"gun":34,"trade":48,"med":74,"cook":50},"birth":1532,"death":1590,"activeFrom":null,"era":true},
+{"port":"london","name":"John Dee","role":"Diplomat","cost":140,"rep":40,"pref":"England","desc":"Royal scholar and navigational adviser","stats":{"nav":70,"surv":60,"gun":28,"trade":46,"med":66,"cook":50},"birth":1527,"death":1608,"activeFrom":null,"era":true},
+{"port":"london","name":"Richard Hakluyt","role":"Diplomat","cost":140,"rep":40,"pref":"England","desc":"Editor of the Principal Navigations","stats":{"nav":66,"surv":62,"gun":30,"trade":54,"med":68,"cook":50},"birth":1552,"death":1616,"activeFrom":null,"era":true},
+{"port":"london","name":"Robert Cecil","role":"Steward","cost":140,"rep":40,"pref":"England","desc":"Earl of Salisbury and secretary of state","stats":{"nav":42,"surv":60,"gun":32,"trade":64,"med":84,"cook":54},"birth":1563,"death":1612,"activeFrom":1590,"era":true},
+{"port":"seville","name":"Duke of Medina Sidonia","role":"General","cost":140,"rep":40,"pref":"Spain","desc":"Commander of the Spanish Armada","stats":{"nav":74,"surv":60,"gun":68,"trade":56,"med":60,"cook":50},"birth":1550,"death":1615,"activeFrom":null,"era":true},
+{"port":"naples","name":"Duke of Alba","role":"General","cost":140,"rep":40,"pref":"Spain","desc":"Governor of the Netherlands in the Dutch Revolt","stats":{"nav":58,"surv":62,"gun":86,"trade":44,"med":58,"cook":48},"birth":1507,"death":1582,"activeFrom":null,"era":true},
+{"port":"marseille","name":"Catherine de' Medici","role":"Diplomat","cost":140,"rep":40,"pref":"France","desc":"Queen mother and regent of France","stats":{"nav":40,"surv":68,"gun":28,"trade":56,"med":82,"cook":54},"birth":1519,"death":1589,"activeFrom":null,"era":true},
+{"port":"marseille","name":"Duke of Mayenne","role":"General","cost":140,"rep":40,"pref":"France","desc":"Leader of the Catholic League","stats":{"nav":54,"surv":62,"gun":82,"trade":46,"med":56,"cook":48},"birth":1554,"death":1611,"activeFrom":null,"era":true},
+{"port":"amsterdam","name":"Johan van Oldenbarnevelt","role":"Steward","cost":140,"rep":40,"pref":"Netherlands","desc":"Statesman behind the Dutch East India Company","stats":{"nav":50,"surv":60,"gun":34,"trade":72,"med":86,"cook":52},"birth":1547,"death":1619,"activeFrom":null,"era":true},
+{"port":"genoa","name":"Federico Spinola","role":"General","cost":140,"rep":40,"pref":"Spain","desc":"Commander of the Flemish galley squadron","stats":{"nav":82,"surv":60,"gun":68,"trade":44,"med":46,"cook":46},"birth":1571,"death":1603,"activeFrom":1589,"era":true},
+{"port":"newamsterdam","name":"Humphrey Gilbert","role":"Navigator","cost":140,"rep":40,"pref":"England","desc":"Proclaimed Newfoundland for England","stats":{"nav":86,"surv":58,"gun":52,"trade":44,"med":44,"cook":46},"birth":1539,"death":1583,"activeFrom":null,"era":true},
+{"port":"havana","name":"Richard Hawkins","role":"Navigator","cost":140,"rep":40,"pref":"England","desc":"Author of the Observations on the South Sea","stats":{"nav":88,"surv":62,"gun":58,"trade":48,"med":44,"cook":46},"birth":1562,"death":1622,"activeFrom":null,"era":true},
+{"port":"newamsterdam","name":"Samuel Argall","role":"Navigator","cost":140,"rep":40,"pref":"England","desc":"Navigator of colonial Virginia","stats":{"nav":84,"surv":60,"gun":56,"trade":48,"med":42,"cook":46},"birth":1580,"death":1626,"activeFrom":null,"era":true},
+{"port":"callao","name":"Francisco de Toledo","role":"Steward","cost":140,"rep":40,"pref":"Spain","desc":"Viceroy of Peru who reorganized Potosí","stats":{"nav":48,"surv":58,"gun":52,"trade":66,"med":80,"cook":50},"birth":1515,"death":1584,"activeFrom":null,"era":true},
+{"port":"acapulco","name":"Juan de Oñate","role":"Steward","cost":140,"rep":40,"pref":"Spain","desc":"Colonizer and governor of New Mexico","stats":{"nav":56,"surv":62,"gun":64,"trade":52,"med":74,"cook":50},"birth":1550,"death":1626,"activeFrom":null,"era":true},
+{"port":"valparaiso","name":"Juan Fernández","role":"Navigator","cost":140,"rep":40,"pref":"Spain","desc":"Discoverer of the Juan Fernández Islands","stats":{"nav":86,"surv":62,"gun":48,"trade":44,"med":42,"cook":46},"birth":1565,"death":1602,"activeFrom":1590,"era":true},
+{"port":"cartagena","name":"Alonso de Ercilla","role":"Diplomat","cost":140,"rep":40,"pref":"Spain","desc":"Author of the epic La Araucana","stats":{"nav":56,"surv":64,"gun":54,"trade":46,"med":62,"cook":46},"birth":1533,"death":1594,"activeFrom":null,"era":true},
+{"port":"alexandria","name":"Lala Mustafa Pasha","role":"General","cost":140,"rep":40,"pref":"Ottoman","desc":"Conqueror of Cyprus","stats":{"nav":76,"surv":60,"gun":76,"trade":46,"med":54,"cook":48},"birth":null,"death":1580,"activeFrom":1550,"era":true},
+{"port":"alexandria","name":"Özdemiroğlu Osman Pasha","role":"General","cost":140,"rep":40,"pref":"Ottoman","desc":"Ottoman grand vizier and Caucasian campaigner","stats":{"nav":68,"surv":60,"gun":82,"trade":44,"med":58,"cook":48},"birth":1526,"death":1585,"activeFrom":null,"era":true},
+{"port":"algiers","name":"Kılıç Ali Pasha","role":"General","cost":140,"rep":40,"pref":"Ottoman","desc":"Successor of Uluch Ali as grand admiral","stats":{"nav":88,"surv":60,"gun":72,"trade":44,"med":48,"cook":46},"birth":null,"death":1587,"activeFrom":1550,"era":true},
+{"port":"kolkata","name":"Faizi","role":"Diplomat","cost":140,"rep":40,"pref":"Mughal","desc":"Court poet of Akbar","stats":{"nav":42,"surv":68,"gun":28,"trade":54,"med":74,"cook":50},"birth":1547,"death":1595,"activeFrom":null,"era":true},
+{"port":"kolkata","name":"Nizamuddin Ahmad","role":"Steward","cost":140,"rep":40,"pref":"Mughal","desc":"Author of the Tabaqat-i Akbari","stats":{"nav":44,"surv":62,"gun":32,"trade":60,"med":80,"cook":52},"birth":1551,"death":1621,"activeFrom":null,"era":true},
+{"port":"goa","name":"Ibrahim Adil Shah II","role":"Diplomat","cost":140,"rep":40,"pref":"Independent","desc":"Sultan of Bijapur and patron of the arts","stats":{"nav":50,"surv":64,"gun":56,"trade":60,"med":72,"cook":52},"birth":1571,"death":1627,"activeFrom":null,"era":true},
+{"port":"chennai","name":"Muhammad Quli Qutb Shah","role":"Steward","cost":140,"rep":40,"pref":"Independent","desc":"Founder of Hyderabad","stats":{"nav":46,"surv":60,"gun":52,"trade":62,"med":78,"cook":50},"birth":1565,"death":1612,"activeFrom":null,"era":true},
+{"port":"calicut","name":"Abdul Qadir Badauni","role":"Diplomat","cost":140,"rep":40,"pref":"Mughal","desc":"Historian of Akbar's reign","stats":{"nav":40,"surv":64,"gun":28,"trade":50,"med":76,"cook":48},"birth":1540,"death":1615,"activeFrom":null,"era":true},
+{"port":"bangkok","name":"Ekathotsarot","role":"General","cost":140,"rep":40,"pref":"Ayutthaya","desc":"Brother of Naresuan and king of Siam","stats":{"nav":70,"surv":62,"gun":74,"trade":50,"med":56,"cook":48},"birth":1555,"death":1611,"activeFrom":null,"era":true},
+{"port":"haiphong","name":"Trịnh Tùng","role":"Steward","cost":140,"rep":40,"pref":"Annam","desc":"De facto ruler of the Lê dynasty","stats":{"nav":52,"surv":60,"gun":66,"trade":54,"med":74,"cook":48},"birth":1550,"death":1623,"activeFrom":null,"era":true},
+{"port":"saigon","name":"Lê Thế Tông","role":"Diplomat","cost":140,"rep":40,"pref":"Annam","desc":"Emperor of the Lê dynasty of Đại Việt","stats":{"nav":46,"surv":62,"gun":40,"trade":54,"med":70,"cook":48},"birth":1567,"death":1599,"activeFrom":null,"era":true},
+{"port":"ternate","name":"Sultan Baabullah","role":"General","cost":140,"rep":40,"pref":"Independent","desc":"Sultan of Ternate who expelled the Portuguese","stats":{"nav":82,"surv":60,"gun":66,"trade":50,"med":56,"cook":46},"birth":null,"death":1583,"activeFrom":1550,"era":true},
+{"port":"venice","name":"Paolo Sarpi","role":"Diplomat","cost":140,"rep":40,"pref":"Venice","desc":"Theological adviser to the Venetian Republic","stats":{"nav":44,"surv":64,"gun":26,"trade":52,"med":78,"cook":48},"birth":1552,"death":1623,"activeFrom":1580,"era":true},
+{"port":"london","name":"Thomas Bodley","role":"Diplomat","cost":140,"rep":40,"pref":"England","desc":"Founder of the Bodleian Library","stats":{"nav":42,"surv":62,"gun":28,"trade":50,"med":76,"cook":48},"birth":1545,"death":1613,"activeFrom":null,"era":true},
+{"port":"barcelona","name":"Antonio Pérez","role":"Diplomat","cost":140,"rep":40,"pref":"Spain","desc":"Secretary of state to Philip II","stats":{"nav":44,"surv":62,"gun":30,"trade":54,"med":80,"cook":48},"birth":1547,"death":1611,"activeFrom":null,"era":true},
+{"port":"newamsterdam","name":"Thomas Hariot","role":"Diplomat","cost":140,"rep":40,"pref":"England","desc":"Mathematician of the Roanoke colony","stats":{"nav":56,"surv":58,"gun":28,"trade":44,"med":64,"cook":46},"birth":1560,"death":1621,"activeFrom":1585,"era":true},
+{"port":"batavia","name":"Senapati","role":"General","cost":140,"rep":40,"pref":"Independent","desc":"Founder of the Mataram Sultanate","stats":{"nav":60,"surv":58,"gun":78,"trade":46,"med":52,"cook":46},"birth":null,"death":1601,"activeFrom":1584,"era":true},
+{"port":"istanbul","name":"Safiye Sultan","role":"Diplomat","cost":140,"rep":40,"pref":"Ottoman","desc":"Haseki Sultan of Murad III and powerful court figure","stats":{"nav":30,"surv":60,"gun":26,"trade":54,"med":78,"cook":46},"birth":1550,"death":1605,"activeFrom":null,"era":true},
+{"port":"istanbul","name":"Mimar Sinan","role":"Steward","cost":140,"rep":40,"pref":"Ottoman","desc":"Greatest architect of the Ottoman court","stats":{"nav":34,"surv":54,"gun":30,"trade":50,"med":70,"cook":46},"birth":1489,"death":1588,"activeFrom":1538,"era":true}
+];
+function v3910AllPortTalents(year){
+  const y = Number(year) || (typeof state !== 'undefined' && state && state.year) || 1592;
+  const base = (typeof TALENTS !== 'undefined' ? TALENTS : []).filter(t => t.port && isTalentAliveInYear(t, y));
+  const era = V3910_ERA_TALENTS.filter(t => t.port && isTalentAliveInYear(t, y));
+  return base.concat(era);
+}
+function tavernTalentsForPort(portId, year){
+  const y = Number(year) || (typeof state !== 'undefined' && state && state.year) || 1592;
+  const base = (typeof TALENTS !== 'undefined' ? TALENTS : []).filter(t => t.port === portId && isTalentAliveInYear(t, y));
+  const era = V3910_ERA_TALENTS.filter(t => t.port === portId && isTalentAliveInYear(t, y));
+  return base.concat(era).slice(0, 2);       // v3.9.5 rule — max 2 tavern recruits per port
+}
+function v3910EraTalentByName(n){ return V3910_ERA_TALENTS.find(t => t.name === n) || null; }
+
+
 </script>
 <script>
 
@@ -1975,7 +2165,7 @@ const CABIN_BY_ID = {}; CABINS.forEach(c=>CABIN_BY_ID[c.id]=c);
 const CABIN_STAT = { navigator:'nav', surveyor:'surv', gunner:'gun', merchant:'trade', doctor:'med', cook:'cook' };
 const STAT_ORDER = ['nav','surv','gun','trade','med','cook'];
 const STAT_LABEL = { nav:'Navigation', surv:'Surveying', gun:'Gunnery', trade:'Trade', med:'Medicine', cook:'Cooking' };
-function talentByName(n){ return TALENTS.find(t => t.name === n) || null; }
+function talentByName(n){ return TALENTS.find(t => t.name === n) || ((typeof V3910_ERA_TALENTS !== 'undefined') ? (V3910_ERA_TALENTS.find(t => t.name === n) || null) : null); }
 function talentStats(name){ const t = talentByName(name); return (t && t.stats) ? t.stats : { nav:50, surv:50, gun:50, trade:50, med:50, cook:50 }; }
 function cabinApt(cabinId, role){ return (CABIN_APT[cabinId] && CABIN_APT[cabinId][role]) || 0.3; }
 function aptStars(apt){ if (apt >= 0.85) return '★★★'; if (apt >= 0.6) return '★★'; if (apt >= 0.45) return '★'; return '☆'; }
@@ -5335,7 +5525,7 @@ function talentRowHtml(t, isOwnedList, cabinOfOfficer){
   </div>`;
 }
 function renderTavern(el, p){
-  const talents = TALENTS.filter(t => t.port === p.id);
+  const talents = (typeof tavernTalentsForPort === 'function') ? tavernTalentsForPort(p.id, state.year) : TALENTS.filter(t => t.port === p.id);
   const hints = state.hints || [];
   const ownTalents = state.officers.map(n => talentByName(n)).filter(Boolean);
   const cabinOfOfficer = {}; Object.entries(state.cabins || {}).forEach(([cid, nm]) => { if (nm) cabinOfOfficer[nm] = cid; });
@@ -5426,7 +5616,7 @@ function autoAssignCabins(){
   renderHUD(); renderPortBody();
 }
 function recruitTalent(name){
-  const t = TALENTS.find(x => x.name === name); if (!t) return;
+  const t = (typeof talentByName === 'function') ? talentByName(name) : TALENTS.find(x => x.name === name); if (!t) return;
   if (state.officers.includes(name)) return;
   if (state.reputation < t.rep) { toast('Not enough Renown (need ' + t.rep + ')'); return; }
   const _cost = (typeof talentHireCost === 'function') ? talentHireCost(t) : t.cost;
@@ -5830,7 +6020,17 @@ function heroIsWest(h){ return EAST_HERO_FACTIONS.indexOf(h.faction) < 0; }
 function heroWestRank(h){ const i = WEST_HERO_ORDER.indexOf(h.id); return i < 0 ? 100 : i; }
 function setHeroFilter(f){ heroRegionFilter = f; renderStartHeroes(); if (typeof sfx === 'function') sfx('click'); }
 function renderStartHeroes(){
-  let list = playableHeroes();
+  // v3.9.10 — elite lineup + true lifespan filter per start year (dead / too young / not yet active excluded)
+  let _year = 1575;
+  try { if (typeof startYear === 'number') _year = startYear; } catch (e) { _year = 1575; }
+  let list = (typeof startHeroesForYear === 'function') ? startHeroesForYear(_year) : playableHeroes();
+  if (selectedHeroId !== '__random' && !list.some(h => h.id === selectedHeroId)){
+    selectedHeroId = list.length ? list[0].id : '__random';
+    if (typeof resetStartRoleOverride === 'function') resetStartRoleOverride();
+  }
+  const _excl = (typeof startHeroExcluded === 'function') ? startHeroExcluded(_year) : 0;
+  const _noteEl = document.getElementById('start-era-alive-note');
+  if (_noteEl) _noteEl.textContent = `Active ${list.length} · Excluded ${_excl} (dead / too young / not yet active)`;
   list = list.filter(h => heroRegionFilter === 'all' ? true : (heroRegionFilter === 'west' ? heroIsWest(h) : !heroIsWest(h)));
   list = list.slice().sort((a, b) => heroWestRank(a) - heroWestRank(b));
   const cards = list.map(h => {
@@ -5840,13 +6040,14 @@ function renderStartHeroes(){
       <div style="min-width:0;">
         <div class="nm">${esc(h.name)}</div>
         <div><span class="badge b-${h.faction}">${h.faction}</span></div>
+        <div class="tiny">${esc(heroLifeSpanText(h))}</div>
         <div class="st"><span>LDR${h.lead}</span><span>NAV${h.naval}</span><span>LND${h.land}</span><span>INT${h.wit}</span><span>DIP${h.diplo}</span></div>
         <div class="sk">${esc(h.skill)}</div>
       </div>
     </div>`;
   }).join('');
   const filterRow = `<div style="grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-bottom:2px;">
-      <button class="small ${heroRegionFilter === 'all' ? 'primary' : ''}" onclick="setHeroFilter('all')">All (${playableHeroes().length})</button>
+      <button class="small ${heroRegionFilter === 'all' ? 'primary' : ''}" onclick="setHeroFilter('all')">All (${list.length})</button>
       <button class="small ${heroRegionFilter === 'west' ? 'primary' : ''}" onclick="setHeroFilter('west')">Europe · Atlantic · World</button>
       <button class="small ${heroRegionFilter === 'east' ? 'primary' : ''}" onclick="setHeroFilter('east')">East Asia</button>
     </div>`;
@@ -6455,7 +6656,10 @@ function beginPrologue(){
   });
   let player = null;
   if (startMode === 'real') {
-    const h = selectedHeroId === '__random' ? pick(playableHeroes()) : (HEROES_MASTER.find(x => x.id === selectedHeroId) || playableHeroes()[0]);
+    const _pool = (typeof startHeroesForYear === 'function') ? startHeroesForYear(startYear) : playableHeroes();
+    const _safePool = _pool.length ? _pool : playableHeroes();
+    const _sel = HEROES_MASTER.find(x => x.id === selectedHeroId);
+    const h = (selectedHeroId === '__random' || !_sel || !_safePool.some(x => x.id === selectedHeroId)) ? pick(_safePool) : _sel;
     const sp = getPortIn(ports, h.startPort);
     player = { name:h.name, faction:h.faction, job:'Historic Captain', heroId:h.id, lead:h.lead, naval:h.naval, land:h.land, wit:h.wit, diplo:h.diplo, skill:h.skill,
       curPort:h.startPort, x:sp.dockX, y:sp.dockY, heading:-Math.PI / 2, route:null, target:null, ship:startShipFor(h.faction) };
@@ -10032,7 +10236,7 @@ let superiorView = 'main';
 function setStartScenario(y){
   startYear = y;
   if (typeof resetStartRoleOverride === 'function') resetStartRoleOverride();
-  refreshStartOptions();
+  if (typeof renderStartHeroes === 'function') renderStartHeroes(); else refreshStartOptions();
   sfx('click');
 }
 function setStartSubordinate(v){ startSubordinate = true; refreshStartOptions(); sfx('click'); }
@@ -10054,40 +10258,47 @@ function refreshStartOptions(){
 
 
 const SUPERIOR_BY_FACTION_YEAR = {
-  'Joseon':   { 1575:['ryuseongryong','kwonyul','won_gyun'], 1589:['ryuseongryong','yisunsin','won_gyun'], 1592:['yisunsin','kwonyul','ryuseongryong'] },
-  'Japan':   { 1575:['oda','hideyoshi','kato'], 1589:['hideyoshi','konishi','kato'], 1592:['hideyoshi','konishi','kato','wakizaka'] },
-  'Ming': { 1575:['qi_jiguang','li_chengliang','chenlin'], 1589:['chenlin','lirusong','dengzilong'], 1592:['chenlin','lirusong','dengzilong'] },
-  'Independent': { 1575:['drake','hawkins','felipe'], 1589:['drake','ralegh','felipe'], 1592:['drake','ralegh','felipe'] },
-  'Portugal':{ 1575:['matteoricci','felipe','drake'], 1589:['matteoricci','felipe','drake'], 1592:['matteoricci','felipe','drake'] },
-  'Spain': { 1575:['felipe','drake','hawkins'], 1589:['felipe','drake','hawkins'], 1592:['felipe','drake','hawkins'] },
-  'Netherlands':{ 1575:['barentsz','coen','maurits'], 1589:['maurits','coen','barentsz'], 1592:['maurits','coen','barentsz'] },
-  'England':{ 1575:['elizabeth','hawkins','drake'], 1589:['elizabeth','drake','ralegh'], 1592:['elizabeth','drake','ralegh'] },
-  'France': { 1575:['henri','felipe','drake'], 1589:['henri','felipe','drake'], 1592:['henri','felipe','drake'] },
-  'Ottoman': { 1575:['murad','henri','drake'], 1589:['murad','henri','drake'], 1592:['murad','henri','drake'] },
-  'Mughal':   { 1575:['akbar','murad','drake'], 1589:['akbar','murad','drake'], 1592:['akbar','murad','drake'] },
-  'Ayutthaya':{ 1575:['naresuan','akbar','murad'], 1589:['naresuan','akbar','murad'], 1592:['naresuan','akbar','murad'] },
-  'Ryukyu':   { 1575:['shonei','naresuan','akbar'], 1589:['shonei','naresuan','akbar'], 1592:['shonei','naresuan','akbar'] },
-  'Jurchen':   { 1575:['nurhaci','hideyoshi','ieyasu'], 1589:['nurhaci','hideyoshi','ieyasu'], 1592:['nurhaci','hideyoshi','ieyasu'] },
+  'Joseon':   { 1575:['ryuseongryong','kwonyul','won_gyun'], 1589:['ryuseongryong','yisunsin','won_gyun'], 1592:['yisunsin','kwonyul','ryuseongryong'], 1600:['seonjo','ryuseongryong','yi_hangbok'] },
+  'Japan':   { 1575:['oda','hideyoshi','akechi'], 1589:['hideyoshi','konishi','kato'], 1592:['hideyoshi','konishi','kato','wakizaka'], 1600:['ieyasu','ishida','kato','date'] },
+  'Ming': { 1575:['qi_jiguang','li_chengliang','chenlin'], 1589:['chenlin','lirusong','dengzilong'], 1592:['chenlin','lirusong','dengzilong'], 1600:['wanli','chenlin'] },
+  'Independent': { 1575:['drake','hawkins','felipe'], 1589:['drake','ralegh','felipe'], 1592:['drake','ralegh','felipe'], 1600:['ralegh','maurits','elizabeth'] },
+  'Portugal':{ 1575:['matteoricci','mendes_pinto','felipe'], 1589:['matteoricci','felipe','drake'], 1592:['matteoricci','felipe','drake'], 1600:['felipe3','joao_rodrigues','matteoricci'] },
+  'Spain': { 1575:['felipe','alvaro_bazan','juan_austria'], 1589:['felipe','cervantes'], 1592:['felipe','cervantes'], 1600:['felipe3','cervantes'] },
+  'Netherlands':{ 1575:['william_orange','barentsz'], 1589:['maurits','barentsz'], 1592:['maurits','barentsz'], 1600:['maurits','van_neck'] },
+  'England':{ 1575:['elizabeth','hawkins','drake'], 1589:['elizabeth','drake','ralegh'], 1592:['elizabeth','drake','ralegh'], 1600:['elizabeth','ralegh','adams'] },
+  'France': { 1575:['henri'], 1589:['henri'], 1592:['henri'], 1600:['henri','champlain'] },
+  'Ottoman': { 1575:['murad'], 1589:['murad'], 1592:['murad'], 1600:['mehmed3'] },
+  'Mughal':   { 1575:['akbar'], 1589:['akbar'], 1592:['akbar'], 1600:['akbar'] },
+  'Ayutthaya':{ 1575:['naresuan'], 1589:['naresuan'], 1592:['naresuan'], 1600:['naresuan'] },
+  'Ryukyu':   { 1575:[], 1589:['shonei'], 1592:['shonei'], 1600:['shonei'] },
+  'Jurchen':   { 1575:['nurhaci'], 1589:['nurhaci'], 1592:['nurhaci'], 1600:['nurhaci'] },
   
-  'Venice':{ 1575:['venier','galileo'], 1589:['venier','galileo'], 1592:['venier','galileo'] },
-  'Persia':{ 1575:['abbas_i','akbar'], 1589:['abbas_i','akbar'], 1592:['abbas_i','akbar'] },
-  'Denmark': { 1575:['tycho_brahe'], 1589:['tycho_brahe'], 1592:['tycho_brahe'] },
-  'Russia': { 1575:['yermak'], 1589:['yermak'], 1592:['yermak'] },
-  'Morocco': { 1575:['al_mansur','felipe'], 1589:['al_mansur','felipe'], 1592:['al_mansur','felipe'] },
-  'Bornu': { 1575:['idris_alooma'], 1589:['idris_alooma'], 1592:['idris_alooma'] }
+  'Venice':{ 1575:['venier'], 1589:['galileo'], 1592:['galileo'], 1600:['galileo'] },
+  'Persia':{ 1575:[], 1589:['abbas_i'], 1592:['abbas_i'], 1600:['abbas_i'] },
+  'Denmark': { 1575:['tycho_brahe'], 1589:['tycho_brahe'], 1592:['tycho_brahe'], 1600:['tycho_brahe'] },
+  'Russia': { 1575:['yermak'], 1589:['boris_godunov'], 1592:['boris_godunov'], 1600:['boris_godunov'] },
+  'Morocco': { 1575:['al_mansur','felipe'], 1589:['al_mansur','felipe'], 1592:['al_mansur','felipe'], 1600:['al_mansur'] },
+  'Bornu': { 1575:['idris_alooma'], 1589:['idris_alooma'], 1592:['idris_alooma'], 1600:['idris_alooma'] }
 };
 function superiorPickFor(faction, heroId, yr){
   const yb = SUPERIOR_BY_FACTION_YEAR[faction] || SUPERIOR_BY_FACTION_YEAR['Joseon'];
   const yv = yr || startYear;
-  const key = yv <= 1575 ? 1575 : yv <= 1589 ? 1589 : 1592;
-  let pool = (yb[key] || yb[1589] || []).filter(id => id !== heroId);
-  if (!pool.length) pool = (yb[1589] || yb[1575] || []).filter(id => id !== heroId);
+  const key = yv >= 1600 ? 1600 : (yv <= 1575 ? 1575 : yv <= 1589 ? 1589 : 1592);
+  const aliveOk = id => {
+    if (!id || id === heroId) return false;
+    const h = HEROES_MASTER.find(x => x.id === id);
+    if (!h) return false;
+    return (typeof isHeroAliveInYear === 'function') ? isHeroAliveInYear(h, yv) : true;
+  };
+  let pool = ((yb[key] || yb[1589] || yb[1592] || [])).filter(aliveOk);
+  if (!pool.length) pool = (yb[1592] || yb[1589] || yb[1575] || []).filter(aliveOk);
   if (!pool.length && SUPERIOR_BY_FACTION_YEAR[faction]){
-    const fh = HEROES_MASTER.find(x => x.faction === faction && x.id !== heroId);
+    const fh = HEROES_MASTER.find(x => x.faction === faction && aliveOk(x.id));
     if (fh) pool = [fh.id];
   }
-  const id = pool[0] || 'ryuseongryong';
-  return HEROES_MASTER.find(x => x.id === id) || HEROES_MASTER[0];
+  if (!pool.length){ const any = HEROES_MASTER.find(x => aliveOk(x.id)); if (any) pool = [any.id]; }
+  const id = pool[0];
+  return id ? (HEROES_MASTER.find(x => x.id === id) || null) : null;
 }
 
 
@@ -10145,6 +10356,7 @@ function superiorStartNew(forceSuperiorId){
   if (!state) return null;
   let h = forceSuperiorId ? HEROES_MASTER.find(x => x.id === forceSuperiorId) : null;
   if (!h) h = superiorPickFor(state.player.faction, state.player.heroId || null);
+  if (!h){ state.superior = null; addLog('⚓ No living superior in this era — setting out as an independent captain'); return null; }
   state.superior = superiorBuildFromHero(h, 'start');
   addLog(`🫡 ${h.name}'s subordinate — Midshipman (Merit 0/${SUPERIOR_MERIT_GOAL})`);
   return state.superior;
@@ -12770,7 +12982,8 @@ const CP_NAME_POOL = {
   'Annam': ['Lê Hoàng','Nguyễn Hữu','Trần Văn','Hồ Quảng','Đinh Khắc','Ngô Nôn','Lê Bảo','Mậu Tân','Phạm Ngô','Nguyễn Hương','Trần Trung','Hồ Tông','Đinh Văn','Lê Trụ','Nguyễn Ngọc','Phạm Đình'],
   'Ayutthaya': ['Maha Thammaracha','Nakhon Nai','Phraya Ram','Chao Surin','Surin Thammarat','Chakri Phet','Phra Sina','Ramesuan','Phrom Surin','Chai Rat','Pit Sanu','Rung Sawat','Sa Rat','Anan Thamma','Wira Chom','Phra Ket'],
   'Independent': ['Kang Dong-ho','Ryu Jae-pung','Martín Sosa','Eduardo Pinto','Abdul Rahim','Samir','José Márquez','Miguel Tavares','Antonio','Basak','Rahim','Tun Mizia','Chen Li','Yao Min'],
-  'Pirate': ['Black Tiger Jo Deuk-ryong','Sakai Genji','Araki Heita','Red-Flame Wang Shi','Great White Shark Im Dae-bok','Castaway Marco','Finney','Red-Beard Hasan','Yagami','Watanabe','Blue Dragon','Kim Su-cheol','Long-Haired Lee Taek','Yong\'an','Kushan','Barbarossa Uluch','Kadir','Temur'],
+  'Pirate': ['Black Jack Talbot','One-Eyed Morgan','Red-Beard Hansen','Barnaby Cole','Pierre le Rouge','Diego el Tuerto','Hasan the Cruel','Silas Rackham','Nicolas Bonnet','Rowland Sharpe','Jan Blauwe','Lope de Aguirre','Kadir Reis','Temur Bey','Yusuf the Bastard','Finney','Castaway Marco','Red-Beard Hasan'],
+  'PirateEA': ['Black Tiger Jo Deuk-ryong','Sakai Genji','Araki Heita','Red-Flame Wang Shi','Great White Shark Im Dae-bok','Blue Dragon','Kim Su-cheol','Long-Haired Lee Taek','Yagami','Watanabe','Yong\'an','Kushan'],
   'Bandit': ['Park Chil-seong','Jang Dol','Im Chu-pung','Ma Du-sik','Gang Ho','Son Mak-dong','Kim Seol-san','Baekdu','Lee Pung','Choi Am','Yoon Pyo','Seol Mok'],
   'Portugal': ['Nuno da Cunha','Fernão de Loronha','João de Castro','Martim Afonso','Bartolomeu','Fernão Mendes','Luis Mendes','Gaspar Pinto','Duarte Lopes','Tomé Pires','João Ourique','António Pinto','Diogo Mendes','Nuno Pérez','Jorge Vas','Pedro Sousa'],
   'Spain': ['Álvaro de Sande','Agustín de las','Martín de Córdoba','Luis de Carlos','Juan de Aguilar','García de Hernán','Lope de Castro','Lombardo','Beltrán de la Cueva','Niño de Tenerife','Alonso de Vasa','Hernán Benítez','Cristóbal de Villa','Lope de Cardona','Juan de Aguirre','Pedro de la Venta'],
@@ -12801,7 +13014,7 @@ function cpPoolHas(key){ return !!(key && CP_NAME_POOL[key]); }
 function cpFactionKeyFromText(txt){
   const t = String(txt || '');
   if (!t) return null;
-  const keys = Object.keys(CP_NAME_POOL).filter(k => k !== 'Independent' && k !== 'Pirate' && k !== 'Bandit');
+  const keys = Object.keys(CP_NAME_POOL).filter(k => k !== 'Independent' && k !== 'Pirate' && k !== 'PirateEA' && k !== 'Bandit');
   
   for (const k of ['Joseon','Japan','Japanese Army','Japanese Ship','Ming','Ming Army','Ming Transport','Ryukyu','Jurchen','Annam','Ayutthaya','Siam','Portugal','Spain','Netherlands','England','France','Venice','Genoa','Hanseatic','Denmark','Sweden','Ottoman','Mughal','Persia','Safavid','Russia','Barbary','North Africa']){
     if (t.includes(k)) return CP_POOL_ALIAS[k] || k;
@@ -12810,7 +13023,15 @@ function cpFactionKeyFromText(txt){
   return null;
 }
 function cpEnemyFaction(kind, faction, enemyName){
-  if (kind === 'pirate') return 'Pirate';
+  if (kind === 'pirate'){
+    // v3.9.10 — Western seas use Western pirate names; East Asian waters keep East Asian pirate names
+    try {
+      const p = (typeof state !== 'undefined' && state && state.player) ? ((typeof getPort === 'function' ? getPort(state.player.curPort) : null)) : null;
+      const rg = p && (typeof regionOfPort === 'function') ? regionOfPort(p) : null;
+      if (rg === 'ea') return 'PirateEA';
+    } catch (e){}
+    return 'Pirate';
+  }
   if (kind === 'bandit') return 'Bandit';
   if (faction && cpPoolHas(faction)) return faction;
   if (faction && CP_POOL_ALIAS[faction]) return CP_POOL_ALIAS[faction];
@@ -12859,8 +13080,15 @@ function isUnavailableAsEnemy(id, name){
   if (hid && b.ids.has(hid)) return true;
   if (nm && b.names.has(nm)) return true;
   if (typeof HEROES_MASTER !== 'undefined'){
-    if (hid && !nm){ const h = HEROES_MASTER.find(x => x.id === hid); if (h && b.names.has(h.name)) return true; }
-    else if (nm && !hid){ const h = HEROES_MASTER.find(x => x.name === nm); if (h && b.ids.has(h.id)) return true; }
+    let h = null;
+    if (hid && !nm){ h = HEROES_MASTER.find(x => x.id === hid); if (h && b.names.has(h.name)) return true; }
+    else if (nm && !hid){ h = HEROES_MASTER.find(x => x.name === nm); if (h && b.ids.has(h.id)) return true; }
+    else if (hid && nm){ h = HEROES_MASTER.find(x => x.id === hid) || HEROES_MASTER.find(x => x.name === nm); }
+    if (h && typeof isHeroAliveInYear === 'function' && !isHeroAliveInYear(h, state.year)) return true;
+  }
+  if (nm && typeof v3910EraTalentByName === 'function'){
+    const t = (typeof talentByName === 'function' ? talentByName(nm) : null) || v3910EraTalentByName(nm);
+    if (t && typeof isTalentAliveInYear === 'function' && !isTalentAliveInYear(t, state.year)) return true;
   }
   return false;
 }
@@ -14091,9 +14319,9 @@ const V36_DEATH_INFO = {
   kato:          { y:1611, m:1,  born:1562, cause:'Illness', note:'The fierce general who loved raising walls, laid low on his sickbed.', words:'“Did you finish… the walls?”' },
   lirusong:      { y:1598, m:4,  born:1549, cause:'Killed in Action', note:'The general who guarded Liaodong falls on the frontier.', words:'“The Liaodong wind… is cold.”' },
   ryuseongryong: { y:1607, m:5,  born:1542, cause:'Illness', note:'The author of the Jingbirok, withdrawn from court, quietly closes his eyes.', words:'“Someone will read this record someday.”' },
-  leeeokgi:      { y:1592, m:7,  born:1540, cause:'Killed in Action', note:'Off Hansando, with the fleet of Jeolla Right Naval Station.', words:'“Not one ship turns back — close in!”' },
+  leeeokgi:      { y:1597, m:7,  born:1561, cause:'Killed in Action', note:'Off Hansando, with the fleet of Jeolla Right Naval Station.', words:'“Not one ship turns back — close in!”' },
   kimsimin:      { y:1592, m:12, born:1554, cause:'Killed in Action', note:'Jinju Fortress — held nearly to the moment of its fall.', words:'“Bar the gates. We can still hold.”' },
-  jeonggiryeong: { y:1620, m:1,  born:1562, cause:'Illness', note:'The general who retook Sangju, overcome by long years of fatigue.', words:'“You\'ve… not let me rest my horse yet.”' },
+  jeonggiryeong: { y:1622, m:1,  born:1562, cause:'Illness', note:'The general who retook Sangju, overcome by long years of fatigue.', words:'“You\'ve… not let me rest my horse yet.”' },
   hideyoshi:     { y:1598, m:9,  born:1537, cause:'Illness', note:'The one who held the realm, yet could not cross the sea of Joseon.', words:'“The seas of Joseon… have no end in sight.”' },
   ieyasu:        { y:1616, m:6,  born:1543, cause:'Illness', note:'Leaving behind the peaceful reign of Edo.', words:'“Patience… wins in the end.”' },
   chenlin:       { y:1607, m:1,  born:1543, cause:'Illness', note:'The Ming Navy\'s admiral, at the end of a long voyage.', words:'“The flames of Noryang still burn in my eyes.”' },
@@ -14116,12 +14344,12 @@ const V36_DEATH_INFO = {
   sin_rip:       { y:1592, m:4,  born:1546, cause:'Killed in Action', note:'Tangeumdae — the last stand breaks.', words:'“We fight with our backs to the river — no road back.”' },
   oda:           { y:1582, m:6,  born:1534, cause:'Passed Away', note:'Honnō-ji — on the eve of unifying the realm.', words:'“Is the realm… still far off?”' },
   akechi:        { y:1582, m:7,  born:1528, cause:'Killed in Action', note:'Yamazaki — the traitor who overturned the realm in a single night.', words:'“History will judge… my intent.”' },
-  mori:          { y:1623, m:6,  born:1553, cause:'Illness', note:'Guarding his domain after Sekigahara.', words:'“The Mōri house… does not fall.”' },
+  mori:          { y:1625, m:6,  born:1553, cause:'Illness', note:'Guarding his domain after Sekigahara.', words:'“The Mōri house… does not fall.”' },
   date:          { y:1636, m:6,  born:1567, cause:'Illness', note:'The One-Eyed Dragon rules Ōshū for many years.', words:'“Who will inherit… this snowfield?”' },
   shimazu:       { y:1611, m:7,  born:1533, cause:'Illness', note:'The old general of Satsuma, returning home.', words:'“Satsuma\'s matchlocks… are still hot.”' },
   wakizaka:      { y:1615, m:3,  born:1554, cause:'Illness', note:'The finest admiral of the navy, on Awaji.', words:'“So many dreams… aboard this ship.”' },
-  kuki:          { y:1600, m:11, born:1540, cause:'Illness', note:'The Pirate Admiral, overtaken by the age of the matchlock.', words:'“The sea… is my sunset.”' },
-  ukita:         { y:1602, m:1,  born:1573, cause:'Illness', note:'On Hachijō Island in exile.', words:'“I miss… the lights of Osaka.”' },
+  kuki:          { y:1600, m:11, born:1542, cause:'Illness', note:'The Pirate Admiral, overtaken by the age of the matchlock.', words:'“The sea… is my sunset.”' },
+  ukita:         { y:1655, m:1,  born:1572, cause:'Illness', note:'On Hachijō Island in exile.', words:'“I miss… the lights of Osaka.”' },
   qi_jiguang:    { y:1588, m:1,  born:1528, cause:'Illness', note:'Master of the Mandarin Duck Formation, at Dengzhou.', words:'“The only formation that endures… is the hearts of men.”' },
   li_chengliang: { y:1618, m:9,  born:1526, cause:'Illness', note:'The old general of Liaodong, gazing at his last frontier.', words:'“The frontier wind… is still cold.”' },
   elizabeth:     { y:1603, m:3,  born:1533, cause:'Illness', note:'The Invincible Queen of the Sea, at Richmond.', words:'“I… had a fine ship.”' },
@@ -14145,7 +14373,14 @@ const V36_DEATH_INFO = {
   idris_alooma:  { y:1602, m:10, born:1545, cause:'Illness', note:'Leaving behind Bornu\'s musketeer corps.', words:'“All desert roads… lead to one.”' },
   malik_ambar:   { y:1626, m:5,  born:1548, cause:'Illness', note:'Leaving behind a Deccan guerrilla campaign.', words:'“Guerrilla war… always begins again.”' },
   yermak:        { y:1585, m:8,  born:1532, cause:'Killed in Action', note:'On the Irtysh River, leaving Siberia behind.', words:'“Beyond this river… Asia appears.”' },
-  tycho_brahe:   { y:1601, m:10, born:1546, cause:'Illness', note:'In Prague, measuring his last stars.', words:'“Do not forget… my observations.”' }
+  tycho_brahe:   { y:1601, m:10, born:1546, cause:'Illness', note:'In Prague, measuring his last stars.', words:'“Do not forget… my observations.”' },
+  /* v3.9.10 additions (verified) */
+  hwang_jin:     { y:1593, m:6,  born:1550, cause:'Killed in Action', note:'Second Siege of Jinju — struck by a bullet on the wall.', words:'“Rebuild the wall… once more.”' },
+  bae_seol:      { y:1599, m:3,  born:1551, cause:'Executed', note:'Held to account for Chilcheonryang, in Hanseong.', words:'“My ships… waited on no one’s order.”' },
+  kim_deongnyeong:{ y:1596, m:8, born:1567, cause:'Died in Prison', note:'The militia general of Damyang, in prison.', words:'“The red banner… was never broken.”' },
+  na_daeyong:    { y:1612, m:1,  born:1556, cause:'Illness', note:'Old wounds from the war returned; the turtle ships remain.', words:'“The sea… will remember these ships.”' },
+  shen_weijing:  { y:1597, m:9,  born:1537, cause:'Executed', note:'His false peace exposed, he met the Ming axe.', words:'“This too… was a lie of the sea.”' },
+  yang_hao:      { y:1629, m:1,  born:null, cause:'Executed', note:'He bore the defeat at Sarhu to the end.', words:'“The wind of Liaodong… turns cold again.”' }
 };
 function v36DeathInfo(sup){
   if (!sup) return null;
@@ -14173,7 +14408,7 @@ function v36PickRival(sup){
   const exName = sup && sup.name;
   const pName = state && state.player ? state.player.name : '';
   
-  let pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== exName && h.name !== pName && !isDeadHero(h.name) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
+  let pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== exName && h.name !== pName && !isDeadHero(h.name) && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year)) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
   if (pool.length){
     const h = pool[Math.floor(Math.random() * pool.length)];
     return { name: h.name, img: h.id, role: 'Chief', skill: h.skill || '', real: true };
@@ -14185,7 +14420,7 @@ function v36PickRival(sup){
 function v36PickFreeOfficer(sup){
   const fac = (sup && sup.faction) || state.player.faction;
   const have = new Set(state.officers || []);
-  let pool = (typeof TALENTS !== 'undefined') ? TALENTS.filter(t => !have.has(t.name) && !isDeadHero(t.name)) : [];
+  let pool = (typeof TALENTS !== 'undefined') ? TALENTS.filter(t => !have.has(t.name) && !isDeadHero(t.name) && (typeof isTalentAliveInYear !== 'function' || isTalentAliveInYear(t, state.year))) : [];
   const same = pool.filter(t => t.pref === fac);
   if (same.length) pool = same;
   if (pool.length){
@@ -14499,7 +14734,7 @@ function v36NextSuperiorCandidate(pd){
   const fac = pd ? pd.faction : (state.superior && state.superior.faction);
   const pName = state.player ? state.player.name : '';
   
-  const pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== (pd ? pd.name : '') && h.name !== pName && !isDeadHero(h.name) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
+  const pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== (pd ? pd.name : '') && h.name !== pName && !isDeadHero(h.name) && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year)) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
   if (!pool.length) return null;
   const h = pool[0];
   return { h: h.name, hero: h };
@@ -17146,7 +17381,19 @@ const START_ROLE_TABLE = {
   idris_alooma:   { 1575:['independent','Prince of Bornu'], 1589:['independent','Mai of Bornu'], 1592:['independent','Mai of Bornu'], 1600:['independent','Mai of Bornu'] },
   malik_ambar:    { 1575:['independent','Deccan Cavalryman'], 1589:['independent','Ahmadnagar Commander'], 1592:['independent','Deccan Guerrilla Captain'], 1600:['independent','Vizier of Ahmadnagar'] },
   yermak:         { 1575:['independent','Volga Cossack Ataman'], 1589:['independent','Conqueror of Siberia'], 1592:['independent','Siberian Pioneer'], 1600:['independent','Siberian Pioneer'] },
-  tycho_brahe:    { 1575:['independent','Master of Uraniborg Observatory'], 1589:['independent','Astronomer of Uraniborg'], 1592:['independent','Astronomer of Uraniborg'], 1600:['independent','Imperial Astronomer'] }
+  tycho_brahe:    { 1575:['independent','Master of Uraniborg Observatory'], 1589:['independent','Astronomer of Uraniborg'], 1592:['independent','Astronomer of Uraniborg'], 1600:['independent','Imperial Astronomer'] },
+  /* v3.9.10 elite newcomers */
+  william_orange: { 1575:['independent','Stadtholder of Orange'] },
+  juan_austria:   { 1575:['independent','Governor of the Netherlands'] },
+  seonjo:         { all:['independent','King of Joseon'] },
+  yi_hangbok:     { all:['subordinate','Senior Court Minister'] },
+  wanli:          { all:['independent','Ming Emperor'] },
+  ishida:         { 1592:['subordinate','Toyotomi Commissioner'], 1600:['independent','Chief Commissioner'] },
+  hudson:         { 1600:['independent','English Navigator'] },
+  felipe3:        { 1600:['independent','King of Spain'] },
+  van_neck:       { 1600:['subordinate','East Indies Fleet Admiral'] },
+  mehmed3:        { all:['independent','Ottoman Sultan'] },
+  boris_godunov:  { all:['independent','Ruler of Russia'] }
 };
 
 function startRoleYearKey(year){
@@ -21264,6 +21511,46 @@ const NAMED_FLEET_CAPTAINS = {
   sinan_pasha: { name:'Sinan Pasha', heroId:null, faction:'Ottoman', title:'Ottoman Galley Fleet',
     stats5:{ lead:86, naval:82, land:84, wit:80, diplo:74 } }
 };
+
+/* ==== v3.9.10 — era captains · year-aware captain sync ==== */
+const V3910_CAPTAIN_LIFESPAN = {"jeonggiryeong":[1562,1622,null],"bae_seol":[1551,1599,null],"kim_deongnyeong":[1567,1596,null],"wakizaka":[1554,1615,null],"mori":[1553,1625,null],"kuki":[1542,1600,null],"yang_hao":[null,1629,1580],"antonio_mota":[null,null,1543],"pedro_menendez":[1519,1574,null],"cornelis_houtman":[1565,1599,null],"thomas_cavendish":[1560,1592,null],"sinan_pasha":[null,1553,1550],"li_chengliang":[1526,1618,null],"uluch_ali":[1519,1587,null],"won_gyun":[1540,1597,null],"cigalazade":[1544,1605,null],"richard_grenville":[1542,1591,null],"george_clifford":[1558,1605,null],"juan_de_garay":[1528,1583,null],"pedro_sarmiento":[1532,1592,null],"sebastian_vizcaino":[1548,1624,null],"jacob_van_neck":[1564,1627,null],"luis_vaz_torres":[1565,1610,1596]};
+const V3910_EXTRA_CAPTAINS = {
+  li_chengliang: {"name":"Li Chengliang","heroId":"li_chengliang","faction":"Ming","title":"Ming Patrol Squadron","stats5":{"lead":82,"naval":58,"land":86,"wit":74,"diplo":72}},
+  uluch_ali: {"name":"Uluch Ali","heroId":"uluch_ali","faction":"Ottoman","title":"Ottoman Galley Fleet","stats5":{"lead":88,"naval":95,"land":74,"wit":84,"diplo":70}},
+  won_gyun: {"name":"Won Gyun","heroId":"won_gyun","faction":"Joseon","title":"Yellow Sea Patrol","stats5":{"lead":82,"naval":80,"land":66,"wit":60,"diplo":55}},
+  cigalazade: {"name":"Cığalazade Yusuf Pasha","heroId":null,"faction":"Ottoman","title":"Ottoman Galley Fleet","stats5":{"lead":84,"naval":88,"land":82,"wit":80,"diplo":74}},
+  richard_grenville: {"name":"Richard Grenville","heroId":null,"faction":"England","title":"English Privateer Fleet","stats5":{"lead":82,"naval":88,"land":62,"wit":74,"diplo":62}},
+  george_clifford: {"name":"George Clifford","heroId":null,"faction":"England","title":"English Privateer Fleet","stats5":{"lead":82,"naval":86,"land":60,"wit":76,"diplo":64}},
+  juan_de_garay: {"name":"Juan de Garay","heroId":null,"faction":"Spain","title":"Spanish Treasure Fleet","stats5":{"lead":84,"naval":64,"land":86,"wit":76,"diplo":80}},
+  pedro_sarmiento: {"name":"Pedro Sarmiento","heroId":null,"faction":"Spain","title":"Spanish Treasure Fleet","stats5":{"lead":80,"naval":88,"land":70,"wit":80,"diplo":70}},
+  sebastian_vizcaino: {"name":"Sebastián Vizcaíno","heroId":null,"faction":"Spain","title":"Spanish Treasure Fleet","stats5":{"lead":82,"naval":88,"land":66,"wit":78,"diplo":72}},
+  jacob_van_neck: {"name":"Jacob van Neck","heroId":null,"faction":"Netherlands","title":"Dutch East India Fleet","stats5":{"lead":80,"naval":92,"land":58,"wit":82,"diplo":76}},
+  luis_vaz_torres: {"name":"Luis Váez de Torres","heroId":null,"faction":"Spain","title":"South Pacific Expedition","stats5":{"lead":78,"naval":90,"land":58,"wit":78,"diplo":66}}
+};
+const V3910_FLEET_ERA_CAPTAINS = {"f1":{"1575":"wakizaka","1589":"wakizaka","1592":"wakizaka","1600":"wakizaka"},"f2":{"1575":"antonio_mota","1589":"antonio_mota","1592":"antonio_mota","1600":"antonio_mota"},"f3":{"1575":"li_chengliang","1589":"li_chengliang","1592":"yang_hao","1600":"yang_hao"},"f5":{"1575":"juan_de_garay","1589":"pedro_sarmiento","1592":"pedro_sarmiento","1600":"sebastian_vizcaino"},"f6":{"1575":null,"1589":"cornelis_houtman","1592":"cornelis_houtman","1600":"jacob_van_neck"},"f7":{"1575":"uluch_ali","1589":"cigalazade","1592":"cigalazade","1600":"cigalazade"},"f9":{"1575":"bae_seol","1589":"jeonggiryeong","1592":"jeonggiryeong","1600":"jeonggiryeong"},"f10":{"1575":"won_gyun","1589":"kim_deongnyeong","1592":"kim_deongnyeong","1600":null},"f11":{"1575":null,"1589":"bae_seol","1592":"bae_seol","1600":null},"f12":{"1575":"mori","1589":"mori","1592":"mori","1600":"mori"},"f13":{"1575":"kuki","1589":"kuki","1592":"kuki","1600":"kuki"},"f14":{"1575":"richard_grenville","1589":"thomas_cavendish","1592":"thomas_cavendish","1600":"george_clifford"},"f18":{"1575":null,"1589":null,"1592":null,"1600":"luis_vaz_torres"}};
+Object.keys(V3910_EXTRA_CAPTAINS).forEach(k => { if (!NAMED_FLEET_CAPTAINS[k]) NAMED_FLEET_CAPTAINS[k] = V3910_EXTRA_CAPTAINS[k]; });
+function v3910CaptainAlive(capId, year){
+  if (!capId || !NAMED_FLEET_CAPTAINS[capId]) return false;
+  const y = Number(year) || 1592;
+  const l = V3910_CAPTAIN_LIFESPAN[capId];
+  if (l){
+    if (l[1] != null && y > l[1]) return false;
+    if (l[0] != null && y < l[0] + 16) return false;
+    if (l[0] == null && l[2] != null && y < l[2]) return false;
+  }
+  const c = NAMED_FLEET_CAPTAINS[capId];
+  if (c.heroId && typeof HEROES_MASTER !== 'undefined'){
+    const h = HEROES_MASTER.find(x => x.id === c.heroId);
+    if (h && typeof isHeroAliveInYear === 'function' && !isHeroAliveInYear(h, y)) return false;
+  }
+  return true;
+}
+function aiFleetEraCaptainFor(slotId, year){
+  const m = V3910_FLEET_ERA_CAPTAINS[slotId];
+  if (!m) return undefined;
+  const key = String((typeof v3910YearKey === 'function') ? v3910YearKey(year) : (year >= 1600 ? 1600 : year <= 1575 ? 1575 : year <= 1589 ? 1589 : 1592));
+  return (key in m) ? m[key] : (m['1592'] != null ? m['1592'] : null);
+}
 const NAMED_FLEET_BY_NAME = {};
 Object.keys(NAMED_FLEET_CAPTAINS).forEach(k => { NAMED_FLEET_BY_NAME[NAMED_FLEET_CAPTAINS[k].name] = Object.assign({ id:k }, NAMED_FLEET_CAPTAINS[k]); });
 const AI_FLEET_CAPTAIN_POOLS = {
@@ -21394,7 +21681,9 @@ function aiFleetMakeFromSlot(s, sp){
     area:s.area || null, region:s.region || null, anchor:s.anchor || null, patrolR:s.patrolR || 55,
     x:sp.x, y:sp.y, hx:sp.x, hy:sp.y, dx:s.dx || 0, dy:s.dy || 0, lastDay:null, patrolT:null, patrolW:null, patrolDir:null, patrolSpeed:null };
   aiFleetInitPatrol(f, s);
-  if (s.captainId) aiFleetApplyCaptain(f, s.captainId);
+  let capId = (typeof aiFleetEraCaptainFor === 'function' && state) ? aiFleetEraCaptainFor(s.id, state.year) : undefined;
+  if (capId === undefined) capId = s.captainId;
+  if (capId) aiFleetApplyCaptain(f, capId);
   return f;
 }
 function aiFleetSpawnList(){
@@ -21524,6 +21813,7 @@ function aiFleetAreaSummary(){
 function aiFleetBlockedCap(capId, b){
   const c = NAMED_FLEET_CAPTAINS[capId];
   if (!c) return true;
+  if (typeof v3910CaptainAlive === 'function' && state && !v3910CaptainAlive(capId, state.year)) return true;
   if (b && ((b.names && b.names.has(c.name)) || (c.heroId && b.ids && b.ids.has(c.heroId)))) return true;
   if (typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(c.heroId || null, c.name)) return true;
   if (typeof c.name === 'string' && state && state.player && state.player.name === c.name) return true;
@@ -21534,9 +21824,15 @@ function aiFleetSyncCaptains(){
   const b = (typeof cpEnemyBlockSet === 'function') ? cpEnemyBlockSet() : { names: new Set(), ids: new Set() };
   const used = new Set();
   const need = [];
+  const yr = state.year || 1592;
   state.aiFleets.forEach(f => {
     if (!f || f.sideQuestId) return;                 
-    if (f.captainId && NAMED_FLEET_CAPTAINS[f.captainId] && !aiFleetBlockedCap(f.captainId, b) && !used.has(f.captainId)){
+    const eraId = (typeof aiFleetEraCaptainFor === 'function') ? aiFleetEraCaptainFor(f.id, yr) : undefined;
+    const wantId = (eraId !== undefined) ? eraId : (f.captainId || null);
+    if (wantId && NAMED_FLEET_CAPTAINS[wantId] && !aiFleetBlockedCap(wantId, b) && !used.has(wantId)){
+      used.add(wantId);
+      aiFleetApplyCaptain(f, wantId);
+    } else if (eraId === undefined && f.captainId && NAMED_FLEET_CAPTAINS[f.captainId] && !aiFleetBlockedCap(f.captainId, b) && !used.has(f.captainId)){
       used.add(f.captainId);
       aiFleetApplyCaptain(f, f.captainId);
     } else need.push(f);

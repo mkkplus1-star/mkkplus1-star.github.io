@@ -1080,7 +1080,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
   <div class="modal-box" style="max-width:740px;">
     <div class="start-hero">
       <h1 style="font-size:21px;color:#f0cb72;letter-spacing:1px;">《대항해 1592 : 난중항해일기》</h1>
-      <p style="font-size:12px;margin-top:4px;color:#e8d9be;">92항구 · 7해역 · 교역·탐험·투자 · 실존 영웅 50인</p>
+      <p style="font-size:12px;margin-top:4px;color:#e8d9be;">92항구 · 7해역 · 교역·탐험·투자 · 실존 영웅 70여 인</p>
     </div>
     <div class="start-opt-row" id="start-scenario-row">
       <span class="start-opt-lbl">시작 연도</span>
@@ -1099,7 +1099,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <button id="btn-load-file" onclick="pickSaveFile()">📥 파일 불러오기</button>
       <input type="file" id="save-file-input" accept=".json,application/json" style="display:none" onchange="loadSaveFromFileInput(this)">
     </div>
-    <div id="start-real-wrap"><div class="hero-grid" id="real-hero-grid"></div></div>
+    <div id="start-real-wrap"><div class="tiny" id="start-era-alive-note" style="margin:2px 0 5px;color:#b9a887;"></div><div class="hero-grid" id="real-hero-grid"></div></div>
     <div id="start-custom-wrap" style="display:none;">
       <div class="card">
         <div style="margin-bottom:6px;">
@@ -1798,6 +1798,196 @@ const HEROES_V390 = [
 function heroPlayable(h){ return !!(h && h.playable !== false); }
 function playableHeroes(){ return (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(heroPlayable) : []; }
 
+
+/* ==== v3.9.10_ERA_BLOCK ==== */
+/* v3.9.10 — verified lifespans · year-based alive filter (isHeroAliveInYear) · elite start lineup · era tavern recruits */
+const V3910_HERO_LIFESPAN = {"yisunsin":[1545,1598,null],"kwonyul":[1537,1599,null],"kwakjaeu":[1552,1617,null],"konishi":[1558,1600,null],"kato":[1562,1611,null],"lirusong":[1549,1598,null],"ryuseongryong":[1542,1607,null],"leeeokgi":[1561,1597,null],"kimsimin":[1554,1592,null],"jeonggiryeong":[1562,1622,null],"hideyoshi":[1537,1598,null],"ieyasu":[1543,1616,null],"chenlin":[1543,1607,null],"dengzilong":[1528,1598,null],"nurhaci":[1559,1626,null],"shonei":[1564,1620,null],"naresuan":[1555,1605,null],"akbar":[1542,1605,null],"murad":[1546,1595,null],"matteoricci":[1552,1610,null],"drake":[1540,1596,null],"ralegh":[1552,1618,null],"maurits":[1567,1625,null],"henri":[1553,1610,null],"felipe":[1527,1598,null],"adams":[1564,1620,null],"won_gyun":[1540,1597,null],"song_sanghyeon":[1551,1592,null],"jeong_bal":[1553,1592,null],"bae_seol":[1551,1599,null],"sin_rip":[1546,1592,null],"hwang_jin":[1550,1593,null],"kim_deongnyeong":[1567,1596,null],"na_daeyong":[1556,1612,null],"oda":[1534,1582,null],"akechi":[1528,1582,null],"mori":[1553,1625,null],"date":[1567,1636,null],"shimazu":[1533,1611,null],"wakizaka":[1554,1615,null],"kuki":[1542,1600,null],"ukita":[1572,1655,null],"qi_jiguang":[1528,1588,null],"li_chengliang":[1526,1618,null],"shen_weijing":[1537,1597,null],"yang_hao":[null,1629,1580],"elizabeth":[1533,1603,null],"hawkins":[1532,1595,null],"barentsz":[1550,1597,null],"coen":[1587,1629,null],"alvaro_bazan":[1526,1588,null],"cervantes":[1547,1616,null],"mendes_pinto":[1511,1583,null],"joao_rodrigues":[1561,1633,null],"champlain":[1567,1635,null],"galileo":[1564,1642,null],"venier":[1518,1578,null],"uluch_ali":[1519,1587,null],"sokollu":[1505,1579,null],"abbas_i":[1571,1629,null],"birbal":[1528,1586,null],"malik_ambar":[1548,1626,null],"sulayman":[1558,1575,null],"al_mansur":[1549,1601,null],"idris_alooma":[null,1602,1571],"yermak":[1532,1585,null],"tycho_brahe":[1546,1601,null],"william_orange":[1533,1584,null],"juan_austria":[1547,1578,null],"seonjo":[1552,1608,null],"yi_hangbok":[1556,1618,null],"wanli":[1563,1620,null],"ishida":[1560,1600,null],"hudson":[1565,1611,null],"felipe3":[1578,1621,null],"van_neck":[1564,1627,null],"mehmed3":[1566,1603,null],"boris_godunov":[1552,1605,null]};
+function v3910ApplyLifespan(){
+  if (typeof HEROES_MASTER === 'undefined') return;
+  HEROES_MASTER.forEach(h => {
+    const l = V3910_HERO_LIFESPAN[h.id];
+    if (!l) return;
+    if (l[0] != null) h.birth = l[0];
+    if (l[1] != null) h.death = l[1];
+    if (l[2] != null) h.activeFrom = l[2];
+  });
+}
+function isHeroAliveInYear(h, year){
+  if (!h) return false;
+  let y = Number(year);
+  if (!y) y = (typeof state !== 'undefined' && state && state.year) ? Number(state.year) : 1575;
+  if (h.death != null && y > h.death) return false;
+  if (h.birth != null && y < h.birth + 16) return false;
+  if (h.birth == null && h.activeFrom != null && y < h.activeFrom) return false;
+  return true;
+}
+function heroLifeSpanText(h){
+  if (!h) return '';
+  const b = (h.birth != null) ? String(h.birth) : '?';
+  const d = (h.death != null) ? String(h.death) : '';
+  return d ? (b + '–' + d) : (b + '–');
+}
+function heroExcludeReason(h, year){
+  if (!h) return '';
+  const y = Number(year) || 1575;
+  if (h.death != null && y > h.death) return '사망';
+  if (h.birth != null && y < h.birth + 16) return '미성년';
+  if (h.birth == null && h.activeFrom != null && y < h.activeFrom) return '미활동';
+  return '';
+}
+const HEROES_V3910 = [
+  { id:'william_orange', name:'윌리엄 오브 오렌지', faction:'네덜란드', startPort:'amsterdam', lead:88, naval:66, land:84, wit:92, diplo:88, skill:'오라녜의 독립 선언', desc:'스페인 지배에 맞서 네덜란드 독립전쟁을 이끈 오라녜 공 — 네덜란드의 아버지', playable:false, birth:1533, death:1584 },
+  { id:'juan_austria', name:'후안 데 아우스트리아', faction:'스페인', startPort:'barcelona', lead:88, naval:92, land:80, wit:82, diplo:78, skill:'레판토의 사령장', desc:'레판토 해전에서 신성동맹 함대를 이끌어 오스만을 꺾은 스페인 총사령관', playable:false, birth:1547, death:1578 },
+  { id:'seonjo', name:'선조', faction:'조선', startPort:'incheon', lead:70, naval:52, land:60, wit:78, diplo:84, skill:'난중의 조정', desc:'임진왜란을 치른 조선 제14대 왕 — 의주 피난과 전쟁 수습', playable:false, birth:1552, death:1608 },
+  { id:'yi_hangbok', name:'이항복', faction:'조선', startPort:'incheon', lead:78, naval:58, land:68, wit:94, diplo:92, skill:'오성의 지략', desc:'임진왜란 때 영의정을 지낸 문신 — 다섯 별의 전설을 남긴 재상', playable:false, birth:1556, death:1618 },
+  { id:'wanli', name:'만력제', faction:'명나라', startPort:'tianjin', lead:84, naval:58, land:76, wit:86, diplo:88, skill:'만력 삼대정', desc:'임진왜란 파병을 결정한 명 제13대 황제', playable:false, birth:1563, death:1620 },
+  { id:'ishida', name:'이시다 미쓰나리', faction:'일본', startPort:'osaka', lead:80, naval:56, land:76, wit:92, diplo:86, skill:'오봉행의 행정', desc:'도요토미 정권의 행정가 — 세키가하라에서 서군을 지휘', playable:false, birth:1560, death:1600 },
+  { id:'hudson', name:'헨리 허드슨', faction:'잉글랜드', startPort:'london', lead:78, naval:94, land:58, wit:84, diplo:74, skill:'북서항로 탐험', desc:'허드슨강과 허드슨만을 찾아낸 잉글랜드 항해가', playable:false, birth:1565, death:1611 },
+  { id:'felipe3', name:'펠리페 3세', faction:'스페인', startPort:'seville', lead:76, naval:64, land:70, wit:76, diplo:82, skill:'이베리아 동군연합', desc:'펠리페 2세의 아들 — 1598년 즉위한 스페인 국왕', playable:false, birth:1578, death:1621 },
+  { id:'van_neck', name:'야코프 반 네크', faction:'네덜란드', startPort:'amsterdam', lead:80, naval:92, land:56, wit:82, diplo:76, skill:'동인도 향료 항로', desc:'1598년 네덜란드 함대를 이끌고 향신료 제도를 다녀온 항해가', playable:false, birth:1564, death:1627 },
+  { id:'mehmed3', name:'메흐메드 3세', faction:'오스만', startPort:'istanbul', lead:80, naval:64, land:82, wit:76, diplo:78, skill:'오스만의 계승', desc:'무라드 3세의 아들 — 1595년 즉위한 오스만 술탄', playable:false, birth:1566, death:1603 },
+  { id:'boris_godunov', name:'보리스 고두노프', faction:'러시아', startPort:'danzig', lead:84, naval:52, land:76, wit:92, diplo:90, skill:'러시아의 섭정', desc:'이반 뇌제의 뒤를 이어 러시아를 다스린 실권자 — 1598년 즉위', playable:false, birth:1552, death:1605 }
+];
+(function initHeroesV3910(){
+  if (typeof HEROES_MASTER === 'undefined') return;
+  const COL = { '조선':'#1e5685', '일본':'#a62c2c', '명나라':'#c48d1d', '여진':'#7a4a9a', '잉글랜드':'#5c4a72', '네덜란드':'#2a7a6a', '스페인':'#8a3a3a', '포르투갈':'#2a6a3a', '프랑스':'#5c4a72', '오스만':'#8a5a2a', '무굴':'#2f7a48', '러시아':'#4a5a8a', '페르시아':'#8a6a2a', '베네치아':'#8a3a2a' };
+  function svgCard(h){
+    const c = COL[h.faction] || '#5c4a72';
+    const ini = String(h.name).replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 1) || '?';
+    const shortName = (h.name.length > 8 ? h.name.slice(0, 8) : h.name).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">' +
+      '<defs><radialGradient id="g" cx="50%" cy="32%" r="80%"><stop offset="0" stop-color="' + c + '"/><stop offset="0.7" stop-color="#2a1d12"/><stop offset="1" stop-color="#140d08"/></radialGradient></defs>' +
+      '<rect width="96" height="96" fill="url(#g)"/><circle cx="48" cy="33" r="21" fill="rgba(255,240,210,0.16)"/>' +
+      '<text x="48" y="43" font-size="31" font-family="Malgun Gothic,Apple SD Gothic Neo,sans-serif" font-weight="bold" text-anchor="middle" fill="#ffe9b0">' + ini + '</text>' +
+      '<rect x="0" y="68" width="96" height="28" fill="rgba(10,8,6,0.6)"/>' +
+      '<text x="48" y="86" font-size="11" font-family="Malgun Gothic,Apple SD Gothic Neo,sans-serif" text-anchor="middle" fill="#fff3d4">' + shortName + '</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  HEROES_V3910.forEach(h => {
+    if (!HEROES_MASTER.some(x => x.id === h.id)) HEROES_MASTER.push(h);
+    if (typeof PORTRAITS !== 'undefined' && !PORTRAITS[h.id]) PORTRAITS[h.id] = svgCard(h);
+  });
+  v3910ApplyLifespan();
+})();
+
+/* elite start lineup per year (1575 / 1589 / 1592 / 1600) — 20-26 famous figures each; startHeroesForYear applies the alive filter */
+const V3910_ELITE_BY_YEAR = {"1575":["yisunsin","kwonyul","kwakjaeu","hideyoshi","ieyasu","konishi","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","oda","qi_jiguang","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","cervantes","alvaro_bazan","william_orange","juan_austria"],"1589":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1592":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1600":["ieyasu","konishi","kato","ryuseongryong","chenlin","nurhaci","shonei","naresuan","date","seonjo","yi_hangbok","wanli","ishida","ralegh","elizabeth","henri","maurits","adams","cervantes","champlain","galileo","abbas_i","hudson","felipe3","akbar"]};
+function v3910YearKey(year){ const y = Number(year) || 1575; return y >= 1600 ? 1600 : (y <= 1575 ? 1575 : (y <= 1589 ? 1589 : 1592)); }
+function v3910EliteUnion(){
+  const s = [];
+  Object.keys(V3910_ELITE_BY_YEAR).forEach(k => V3910_ELITE_BY_YEAR[k].forEach(id => { if (!s.includes(id)) s.push(id); }));
+  return s;
+}
+function startHeroesForYear(year){
+  if (typeof HEROES_MASTER === 'undefined') return [];
+  const key = v3910YearKey(year);
+  const ids = V3910_ELITE_BY_YEAR[key] || [];
+  return ids.map(id => HEROES_MASTER.find(h => h.id === id)).filter(h => h && isHeroAliveInYear(h, key));
+}
+function startHeroExcluded(year){
+  const key = v3910YearKey(year);
+  const union = v3910EliteUnion();
+  const alive = startHeroesForYear(key);
+  return Math.max(0, union.length - alive.length);
+}
+
+const V3910_TALENT_LIFESPAN = {"나대용":[1556,1612],"이운룡":[1560,1615],"김천일":[1537,1593],"정발":[1553,1592],"소 요시토시":[1568,1615],"루이스 프로이스":[1532,1597],"이시다 미쓰나리":[1560,1600],"혼다 다다카쓰":[1548,1610],"시마즈 요시히로":[1533,1611],"다테 마사무네":[1567,1636],"알레산드로 발리냐노":[1539,1606],"얀 하위헌 판 린스호턴":[1563,1611],"토다르 말":[null,1589,1530],"시난 파샤":[null,1553,1550],"코르넬리스 하우트만":[1565,1599],"토머스 캐번디시":[1560,1592],"페드로 메넨데스":[1519,1574],"원균":[1540,1597],"송상현":[1551,1592],"배설":[1551,1599],"신립":[1546,1592],"황진":[1550,1593],"김덕령":[1567,1596],"정기룡":[1562,1622],"아케치 미쓰히데":[1528,1582],"모리 데루모토":[1553,1625],"와키자카 야스하루":[1554,1615],"구키 요시타카":[1542,1600],"우키타 히데이에":[1572,1655],"이성량":[1526,1618],"심유경":[1537,1597],"양호":[null,1629,1580]};
+function v3910TalentLife(t){
+  const l = V3910_TALENT_LIFESPAN[t && t.name];
+  if (l) return { birth: l[0], death: l[1], activeFrom: l[2] };
+  if (t && t.birth != null) return { birth: t.birth, death: t.death != null ? t.death : null, activeFrom: t.activeFrom != null ? t.activeFrom : null };
+  return null;
+}
+function isTalentAliveInYear(t, year){
+  if (!t) return false;
+  let y = Number(year);
+  if (!y) y = (typeof state !== 'undefined' && state && state.year) ? Number(state.year) : 1592;
+  const l = v3910TalentLife(t);
+  if (!l) return true;                       // no documented dates — treated as alive (never guess-excluded)
+  if (l.death != null && y > l.death) return false;
+  if (l.birth != null && y < l.birth + 16) return false;
+  if (l.birth == null && l.activeFrom != null && y < l.activeFrom) return false;
+  return true;
+}
+const V3910_ERA_TALENTS = [
+{"port":"pyongyang","name":"이광","role":"장수","cost":140,"rep":40,"pref":"조선","desc":"전라도관찰사 · 의병 지휘","stats":{"nav":52,"surv":70,"gun":78,"trade":48,"med":45,"cook":48},"birth":1541,"death":1607,"activeFrom":null,"era":true},
+{"port":"osaka","name":"도도 다카토라","role":"장수","cost":140,"rep":40,"pref":"일본","desc":"도요토미·도쿠가와의 성곽 설계자","stats":{"nav":84,"surv":66,"gun":78,"trade":50,"med":44,"cook":46},"birth":1556,"death":1630,"activeFrom":null,"era":true},
+{"port":"shanghai","name":"마귀","role":"장수","cost":140,"rep":40,"pref":"명나라","desc":"임진왜란 명군 대장","stats":{"nav":50,"surv":68,"gun":82,"trade":44,"med":42,"cook":44},"birth":1543,"death":1610,"activeFrom":null,"era":true},
+{"port":"haiphong","name":"응우옌호앙","role":"장수","cost":140,"rep":40,"pref":"대월","desc":"대월 응우옌 가문의 시조","stats":{"nav":60,"surv":64,"gun":72,"trade":56,"med":52,"cook":48},"birth":1525,"death":1613,"activeFrom":null,"era":true},
+{"port":"kolkata","name":"아불 파즐","role":"외교관","cost":140,"rep":40,"pref":"무굴","desc":"아크바르의 재상 · 《아크바르나마》","stats":{"nav":54,"surv":78,"gun":38,"trade":60,"med":72,"cook":52},"birth":1551,"death":1602,"activeFrom":null,"era":true},
+{"port":"surat","name":"라자 만 싱","role":"장수","cost":140,"rep":40,"pref":"무굴","desc":"아크바르의 최고 장군","stats":{"nav":62,"surv":62,"gun":80,"trade":50,"med":46,"cook":48},"birth":1550,"death":1614,"activeFrom":null,"era":true},
+{"port":"surat","name":"미르자 아지즈 코카","role":"행정관","cost":140,"rep":40,"pref":"무굴","desc":"아크바르의 최측근 행정가","stats":{"nav":50,"surv":60,"gun":42,"trade":66,"med":82,"cook":54},"birth":1542,"death":1624,"activeFrom":null,"era":true},
+{"port":"istanbul","name":"코자 시난 파샤","role":"행정관","cost":140,"rep":40,"pref":"오스만","desc":"오스만 대재상 · 1594년 대원수","stats":{"nav":66,"surv":60,"gun":52,"trade":66,"med":84,"cook":56},"birth":1516,"death":1596,"activeFrom":null,"era":true},
+{"port":"london","name":"제임스 랭커스터","role":"항해사","cost":140,"rep":40,"pref":"잉글랜드","desc":"동인도회사 첫 항해 지휘","stats":{"nav":92,"surv":64,"gun":56,"trade":54,"med":44,"cook":48},"birth":1554,"death":1618,"activeFrom":null,"era":true},
+{"port":"london","name":"마틴 프로비셔","role":"항해사","cost":140,"rep":40,"pref":"잉글랜드","desc":"북서항로 탐험 · 무적함대 격퇴","stats":{"nav":90,"surv":62,"gun":62,"trade":46,"med":42,"cook":46},"birth":1535,"death":1594,"activeFrom":null,"era":true},
+{"port":"bordeaux","name":"미셸 드 몽테뉴","role":"외교관","cost":140,"rep":40,"pref":"프랑스","desc":"《수상록》의 저자","stats":{"nav":44,"surv":76,"gun":30,"trade":52,"med":70,"cook":50},"birth":1533,"death":1592,"activeFrom":null,"era":true},
+{"port":"naples","name":"알레산드로 파르네세","role":"장수","cost":140,"rep":40,"pref":"스페인","desc":"파르마 공 · 네덜란드 총독","stats":{"nav":60,"surv":64,"gun":84,"trade":46,"med":54,"cook":48},"birth":1545,"death":1592,"activeFrom":null,"era":true},
+{"port":"genoa","name":"암브로조 스피놀라","role":"장수","cost":140,"rep":40,"pref":"스페인","desc":"제노바 출신 스페인 명장","stats":{"nav":56,"surv":62,"gun":86,"trade":48,"med":52,"cook":46},"birth":1569,"death":1630,"activeFrom":1589,"era":true},
+{"port":"batavia","name":"프레데리크 더 하우트만","role":"항해사","cost":140,"rep":40,"pref":"네덜란드","desc":"동인도 항해 · 말레이어 사전","stats":{"nav":88,"surv":64,"gun":50,"trade":52,"med":46,"cook":48},"birth":1571,"death":1627,"activeFrom":1589,"era":true},
+{"port":"acapulco","name":"세바스티안 비스카이노","role":"항해사","cost":140,"rep":40,"pref":"스페인","desc":"캘리포니아 해안 탐험","stats":{"nav":88,"surv":64,"gun":52,"trade":50,"med":44,"cook":48},"birth":1548,"death":1624,"activeFrom":null,"era":true},
+{"port":"buenos","name":"후안 데 가라이","role":"행정관","cost":140,"rep":40,"pref":"스페인","desc":"부에노스아이레스 재건","stats":{"nav":54,"surv":60,"gun":58,"trade":60,"med":76,"cook":52},"birth":1528,"death":1583,"activeFrom":null,"era":true},
+{"port":"callao","name":"페드로 사르미엔토 데 감보아","role":"항해사","cost":140,"rep":40,"pref":"스페인","desc":"마젤란 해협 항해 · 역사가","stats":{"nav":88,"surv":66,"gun":48,"trade":44,"med":52,"cook":46},"birth":1532,"death":1592,"activeFrom":null,"era":true},
+{"port":"newamsterdam","name":"존 데이비스","role":"항해사","cost":140,"rep":40,"pref":"잉글랜드","desc":"데이비스 해협 발견","stats":{"nav":90,"surv":62,"gun":54,"trade":46,"med":42,"cook":46},"birth":1550,"death":1605,"activeFrom":null,"era":true},
+{"port":"luanda","name":"파울루 디아스 데 노바이스","role":"행정관","cost":140,"rep":40,"pref":"포르투갈","desc":"앙골라 루안다 건설","stats":{"nav":56,"surv":56,"gun":60,"trade":64,"med":78,"cook":52},"birth":1510,"death":1589,"activeFrom":null,"era":true},
+{"port":"luanda","name":"은징가 은반데","role":"외교관","cost":140,"rep":40,"pref":"무소속","desc":"은동고와 마탐바의 여왕","stats":{"nav":52,"surv":74,"gun":46,"trade":58,"med":84,"cook":54},"birth":1583,"death":1663,"activeFrom":null,"era":true},
+{"port":"lagos","name":"아마드 바바","role":"행정관","cost":140,"rep":40,"pref":"모로코","desc":"팀북투의 대학자","stats":{"nav":40,"surv":70,"gun":28,"trade":58,"med":86,"cook":48},"birth":1556,"death":1627,"activeFrom":null,"era":true},
+{"port":"sydney","name":"알바로 데 멘다냐","role":"항해사","cost":140,"rep":40,"pref":"스페인","desc":"솔로몬 제도 발견","stats":{"nav":88,"surv":60,"gun":52,"trade":46,"med":42,"cook":46},"birth":1542,"death":1595,"activeFrom":null,"era":true},
+{"port":"sydney","name":"페드루 페르난데스 데 케이로스","role":"항해사","cost":140,"rep":40,"pref":"스페인","desc":"남대양 탐험 · 오스트랄리아","stats":{"nav":86,"surv":60,"gun":48,"trade":44,"med":44,"cook":46},"birth":1565,"death":1614,"activeFrom":1595,"era":true},
+{"port":"aceh","name":"쿠마라하야티","role":"장수","cost":140,"rep":40,"pref":"무소속","desc":"아체의 여성 제독","stats":{"nav":82,"surv":62,"gun":70,"trade":46,"med":50,"cook":46},"birth":null,"death":null,"activeFrom":1599,"era":true},
+{"port":"london","name":"찰스 하워드","role":"장수","cost":140,"rep":40,"pref":"잉글랜드","desc":"무적함대를 격퇴한 잉글랜드 해군 사령관","stats":{"nav":88,"surv":64,"gun":72,"trade":46,"med":56,"cook":48},"birth":1536,"death":1624,"activeFrom":null,"era":true},
+{"port":"london","name":"윌리엄 세실","role":"외교관","cost":140,"rep":40,"pref":"잉글랜드","desc":"엘리자베스 1세의 수석 장관","stats":{"nav":42,"surv":64,"gun":30,"trade":62,"med":80,"cook":52},"birth":1520,"death":1598,"activeFrom":null,"era":true},
+{"port":"london","name":"프랜시스 월싱엄","role":"외교관","cost":140,"rep":40,"pref":"잉글랜드","desc":"엘리자베스의 정보기관 수장","stats":{"nav":46,"surv":66,"gun":34,"trade":48,"med":74,"cook":50},"birth":1532,"death":1590,"activeFrom":null,"era":true},
+{"port":"london","name":"존 디","role":"외교관","cost":140,"rep":40,"pref":"잉글랜드","desc":"왕실 학자 · 항해술 자문","stats":{"nav":70,"surv":60,"gun":28,"trade":46,"med":66,"cook":50},"birth":1527,"death":1608,"activeFrom":null,"era":true},
+{"port":"london","name":"리처드 학클루이트","role":"외교관","cost":140,"rep":40,"pref":"잉글랜드","desc":"《잉글랜드의 주요 항해》 편저자","stats":{"nav":66,"surv":62,"gun":30,"trade":54,"med":68,"cook":50},"birth":1552,"death":1616,"activeFrom":null,"era":true},
+{"port":"london","name":"로버트 세실","role":"행정관","cost":140,"rep":40,"pref":"잉글랜드","desc":"솔즈베리 백작 · 국무장관","stats":{"nav":42,"surv":60,"gun":32,"trade":64,"med":84,"cook":54},"birth":1563,"death":1612,"activeFrom":1590,"era":true},
+{"port":"seville","name":"메디나 시도니아 공","role":"장수","cost":140,"rep":40,"pref":"스페인","desc":"무적함대 총사령관","stats":{"nav":74,"surv":60,"gun":68,"trade":56,"med":60,"cook":50},"birth":1550,"death":1615,"activeFrom":null,"era":true},
+{"port":"naples","name":"알바 공작","role":"장수","cost":140,"rep":40,"pref":"스페인","desc":"네덜란드 총독 · 80년전쟁","stats":{"nav":58,"surv":62,"gun":86,"trade":44,"med":58,"cook":48},"birth":1507,"death":1582,"activeFrom":null,"era":true},
+{"port":"marseille","name":"카트린 드 메디시스","role":"외교관","cost":140,"rep":40,"pref":"프랑스","desc":"프랑스의 섭정 태후","stats":{"nav":40,"surv":68,"gun":28,"trade":56,"med":82,"cook":54},"birth":1519,"death":1589,"activeFrom":null,"era":true},
+{"port":"marseille","name":"마이엔 공작","role":"장수","cost":140,"rep":40,"pref":"프랑스","desc":"가톨릭 동맹의 지도자","stats":{"nav":54,"surv":62,"gun":82,"trade":46,"med":56,"cook":48},"birth":1554,"death":1611,"activeFrom":null,"era":true},
+{"port":"amsterdam","name":"요한 판 올덴바르네펠트","role":"행정관","cost":140,"rep":40,"pref":"네덜란드","desc":"네덜란드 동인도회사 설립자","stats":{"nav":50,"surv":60,"gun":34,"trade":72,"med":86,"cook":52},"birth":1547,"death":1619,"activeFrom":null,"era":true},
+{"port":"genoa","name":"페데리코 스피놀라","role":"장수","cost":140,"rep":40,"pref":"스페인","desc":"플랑드르 갤리 함대 사령관","stats":{"nav":82,"surv":60,"gun":68,"trade":44,"med":46,"cook":46},"birth":1571,"death":1603,"activeFrom":1589,"era":true},
+{"port":"newamsterdam","name":"험프리 길버트","role":"항해사","cost":140,"rep":40,"pref":"잉글랜드","desc":"뉴펀들랜드 영유 선언","stats":{"nav":86,"surv":58,"gun":52,"trade":44,"med":44,"cook":46},"birth":1539,"death":1583,"activeFrom":null,"era":true},
+{"port":"havana","name":"리처드 호킨스","role":"항해사","cost":140,"rep":40,"pref":"잉글랜드","desc":"《남해 항해기》의 저자","stats":{"nav":88,"surv":62,"gun":58,"trade":48,"med":44,"cook":46},"birth":1562,"death":1622,"activeFrom":null,"era":true},
+{"port":"newamsterdam","name":"새뮤얼 아걸","role":"항해사","cost":140,"rep":40,"pref":"잉글랜드","desc":"버지니아 식민지 항해자","stats":{"nav":84,"surv":60,"gun":56,"trade":48,"med":42,"cook":46},"birth":1580,"death":1626,"activeFrom":null,"era":true},
+{"port":"callao","name":"프란시스코 데 톨레도","role":"행정관","cost":140,"rep":40,"pref":"스페인","desc":"페루 부왕 · 포토시 은광 정비","stats":{"nav":48,"surv":58,"gun":52,"trade":66,"med":80,"cook":50},"birth":1515,"death":1584,"activeFrom":null,"era":true},
+{"port":"acapulco","name":"후안 데 오냐테","role":"행정관","cost":140,"rep":40,"pref":"스페인","desc":"뉴멕시코 개척 총독","stats":{"nav":56,"surv":62,"gun":64,"trade":52,"med":74,"cook":50},"birth":1550,"death":1626,"activeFrom":null,"era":true},
+{"port":"valparaiso","name":"후안 페르난데스","role":"항해사","cost":140,"rep":40,"pref":"스페인","desc":"후안 페르난데스 제도 발견","stats":{"nav":86,"surv":62,"gun":48,"trade":44,"med":42,"cook":46},"birth":1565,"death":1602,"activeFrom":1590,"era":true},
+{"port":"cartagena","name":"알론소 데 에르시야","role":"외교관","cost":140,"rep":40,"pref":"스페인","desc":"서사시 《아라우카나》의 저자","stats":{"nav":56,"surv":64,"gun":54,"trade":46,"med":62,"cook":46},"birth":1533,"death":1594,"activeFrom":null,"era":true},
+{"port":"alexandria","name":"랄라 무스타파 파샤","role":"장수","cost":140,"rep":40,"pref":"오스만","desc":"키프로스 정복자","stats":{"nav":76,"surv":60,"gun":76,"trade":46,"med":54,"cook":48},"birth":null,"death":1580,"activeFrom":1550,"era":true},
+{"port":"alexandria","name":"외즈데미로을루 오스만 파샤","role":"장수","cost":140,"rep":40,"pref":"오스만","desc":"카스피 원정 · 오스만 대재상","stats":{"nav":68,"surv":60,"gun":82,"trade":44,"med":58,"cook":48},"birth":1526,"death":1585,"activeFrom":null,"era":true},
+{"port":"algiers","name":"킬리치 알리 파샤","role":"장수","cost":140,"rep":40,"pref":"오스만","desc":"울루치 알리의 후계 대제독","stats":{"nav":88,"surv":60,"gun":72,"trade":44,"med":48,"cook":46},"birth":null,"death":1587,"activeFrom":1550,"era":true},
+{"port":"kolkata","name":"파이지","role":"외교관","cost":140,"rep":40,"pref":"무굴","desc":"아크바르의 궁정 시인","stats":{"nav":42,"surv":68,"gun":28,"trade":54,"med":74,"cook":50},"birth":1547,"death":1595,"activeFrom":null,"era":true},
+{"port":"kolkata","name":"니잠웃딘 아흐마드","role":"행정관","cost":140,"rep":40,"pref":"무굴","desc":"《타바카트-이 아크바리》 저자","stats":{"nav":44,"surv":62,"gun":32,"trade":60,"med":80,"cook":52},"birth":1551,"death":1621,"activeFrom":null,"era":true},
+{"port":"goa","name":"이브라힘 아딜 샤 2세","role":"외교관","cost":140,"rep":40,"pref":"무소속","desc":"비자푸르의 술탄 · 예술 후원자","stats":{"nav":50,"surv":64,"gun":56,"trade":60,"med":72,"cook":52},"birth":1571,"death":1627,"activeFrom":null,"era":true},
+{"port":"chennai","name":"무함마드 쿨리 쿠트브 샤","role":"행정관","cost":140,"rep":40,"pref":"무소속","desc":"하이데라바드의 창건자","stats":{"nav":46,"surv":60,"gun":52,"trade":62,"med":78,"cook":50},"birth":1565,"death":1612,"activeFrom":null,"era":true},
+{"port":"calicut","name":"압둘 카디르 바다우니","role":"외교관","cost":140,"rep":40,"pref":"무굴","desc":"아크바르 시대의 역사가","stats":{"nav":40,"surv":64,"gun":28,"trade":50,"med":76,"cook":48},"birth":1540,"death":1615,"activeFrom":null,"era":true},
+{"port":"bangkok","name":"에카토차로트","role":"장수","cost":140,"rep":40,"pref":"아유타야","desc":"나레수안의 동생 · 시암의 왕","stats":{"nav":70,"surv":62,"gun":74,"trade":50,"med":56,"cook":48},"birth":1555,"death":1611,"activeFrom":null,"era":true},
+{"port":"haiphong","name":"찐뚱","role":"행정관","cost":140,"rep":40,"pref":"대월","desc":"레 왕조의 실권자","stats":{"nav":52,"surv":60,"gun":66,"trade":54,"med":74,"cook":48},"birth":1550,"death":1623,"activeFrom":null,"era":true},
+{"port":"saigon","name":"레 테 똥","role":"외교관","cost":140,"rep":40,"pref":"대월","desc":"대월 레 왕조의 황제","stats":{"nav":46,"surv":62,"gun":40,"trade":54,"med":70,"cook":48},"birth":1567,"death":1599,"activeFrom":null,"era":true},
+{"port":"ternate","name":"바아불라 술탄","role":"장수","cost":140,"rep":40,"pref":"무소속","desc":"포르투갈을 몰아낸 테르나테 술탄","stats":{"nav":82,"surv":60,"gun":66,"trade":50,"med":56,"cook":46},"birth":null,"death":1583,"activeFrom":1550,"era":true},
+{"port":"venice","name":"파올로 사르피","role":"외교관","cost":140,"rep":40,"pref":"베네치아","desc":"베네치아 공화국의 신학 고문","stats":{"nav":44,"surv":64,"gun":26,"trade":52,"med":78,"cook":48},"birth":1552,"death":1623,"activeFrom":1580,"era":true},
+{"port":"london","name":"토머스 보들리","role":"외교관","cost":140,"rep":40,"pref":"잉글랜드","desc":"보들리 도서관의 창립자","stats":{"nav":42,"surv":62,"gun":28,"trade":50,"med":76,"cook":48},"birth":1545,"death":1613,"activeFrom":null,"era":true},
+{"port":"barcelona","name":"안토니오 페레스","role":"외교관","cost":140,"rep":40,"pref":"스페인","desc":"펠리페 2세의 비서관","stats":{"nav":44,"surv":62,"gun":30,"trade":54,"med":80,"cook":48},"birth":1547,"death":1611,"activeFrom":null,"era":true},
+{"port":"newamsterdam","name":"토머스 해리엇","role":"외교관","cost":140,"rep":40,"pref":"잉글랜드","desc":"로어노크 식민지의 수학자","stats":{"nav":56,"surv":58,"gun":28,"trade":44,"med":64,"cook":46},"birth":1560,"death":1621,"activeFrom":1585,"era":true},
+{"port":"batavia","name":"세나파티","role":"장수","cost":140,"rep":40,"pref":"무소속","desc":"마타람 술탄국의 창건자","stats":{"nav":60,"surv":58,"gun":78,"trade":46,"med":52,"cook":46},"birth":null,"death":1601,"activeFrom":1584,"era":true},
+{"port":"istanbul","name":"사피예 술탄","role":"외교관","cost":140,"rep":40,"pref":"오스만","desc":"무라드 3세의 황후 · 후궁 정치의 중심","stats":{"nav":30,"surv":60,"gun":26,"trade":54,"med":78,"cook":46},"birth":1550,"death":1605,"activeFrom":null,"era":true},
+{"port":"istanbul","name":"미마르 시난","role":"행정관","cost":140,"rep":40,"pref":"오스만","desc":"오스만 최고의 궁정 건축가","stats":{"nav":34,"surv":54,"gun":30,"trade":50,"med":70,"cook":46},"birth":1489,"death":1588,"activeFrom":1538,"era":true}
+];
+function v3910AllPortTalents(year){
+  const y = Number(year) || (typeof state !== 'undefined' && state && state.year) || 1592;
+  const base = (typeof TALENTS !== 'undefined' ? TALENTS : []).filter(t => t.port && isTalentAliveInYear(t, y));
+  const era = V3910_ERA_TALENTS.filter(t => t.port && isTalentAliveInYear(t, y));
+  return base.concat(era);
+}
+function tavernTalentsForPort(portId, year){
+  const y = Number(year) || (typeof state !== 'undefined' && state && state.year) || 1592;
+  const base = (typeof TALENTS !== 'undefined' ? TALENTS : []).filter(t => t.port === portId && isTalentAliveInYear(t, y));
+  const era = V3910_ERA_TALENTS.filter(t => t.port === portId && isTalentAliveInYear(t, y));
+  return base.concat(era).slice(0, 2);       // v3.9.5 rule — max 2 tavern recruits per port
+}
+function v3910EraTalentByName(n){ return V3910_ERA_TALENTS.find(t => t.name === n) || null; }
+
+
 </script>
 <script>
 /* ============================================================================
@@ -1961,7 +2151,7 @@ const CABIN_BY_ID = {}; CABINS.forEach(c=>CABIN_BY_ID[c.id]=c);
 const CABIN_STAT = { navigator:'nav', surveyor:'surv', gunner:'gun', merchant:'trade', doctor:'med', cook:'cook' };
 const STAT_ORDER = ['nav','surv','gun','trade','med','cook'];
 const STAT_LABEL = { nav:'항해', surv:'측량', gun:'포격', trade:'상업', med:'의술', cook:'조리' };
-function talentByName(n){ return TALENTS.find(t => t.name === n) || null; }
+function talentByName(n){ return TALENTS.find(t => t.name === n) || ((typeof V3910_ERA_TALENTS !== 'undefined') ? (V3910_ERA_TALENTS.find(t => t.name === n) || null) : null); }
 function talentStats(name){ const t = talentByName(name); return (t && t.stats) ? t.stats : { nav:50, surv:50, gun:50, trade:50, med:50, cook:50 }; }
 function cabinApt(cabinId, role){ return (CABIN_APT[cabinId] && CABIN_APT[cabinId][role]) || 0.3; }
 function aptStars(apt){ if (apt >= 0.85) return '★★★'; if (apt >= 0.6) return '★★'; if (apt >= 0.45) return '★'; return '☆'; }
@@ -5323,7 +5513,8 @@ function talentRowHtml(t, isOwnedList, cabinOfOfficer){
   </div>`;
 }
 function renderTavern(el, p){
-  const talents = TALENTS.filter(t => t.port === p.id);
+  // v3.9.10 — 연도별 생존 인재만 (기존 TALENTS + 시대별 보충 V3910_ERA_TALENTS · 항구당 최대 2명)
+  const talents = (typeof tavernTalentsForPort === 'function') ? tavernTalentsForPort(p.id, state.year) : TALENTS.filter(t => t.port === p.id);
   const hints = state.hints || [];
   const ownTalents = state.officers.map(n => talentByName(n)).filter(Boolean);
   const cabinOfOfficer = {}; Object.entries(state.cabins || {}).forEach(([cid, nm]) => { if (nm) cabinOfOfficer[nm] = cid; });
@@ -5414,7 +5605,7 @@ function autoAssignCabins(){
   renderHUD(); renderPortBody();
 }
 function recruitTalent(name){
-  const t = TALENTS.find(x => x.name === name); if (!t) return;
+  const t = (typeof talentByName === 'function') ? talentByName(name) : TALENTS.find(x => x.name === name); if (!t) return;
   if (state.officers.includes(name)) return;
   if (state.reputation < t.rep) { toast('명성 부족 (필요 ' + t.rep + ')'); return; }
   const _cost = (typeof talentHireCost === 'function') ? talentHireCost(t) : t.cost;
@@ -5814,7 +6005,17 @@ function switchStartMode(m){
   if (typeof refreshStartOptions === 'function') refreshStartOptions();
 }
 function renderStartHeroes(){
-  const list = playableHeroes();   // v3.9.0 — 시작 선택 화면은 플레이어블 50인만 (playable:false 17인은 NPC)
+  // v3.9.10 — 시점(startYear)별 정예 유명인 라인업 + 실제 생몰년 생존자만 (사망·미성년·미활동 자동 제외)
+  let _year = 1575;
+  try { if (typeof startYear === 'number') _year = startYear; } catch (e) { _year = 1575; }
+  const list = (typeof startHeroesForYear === 'function') ? startHeroesForYear(_year) : playableHeroes();
+  if (selectedHeroId !== '__random' && !list.some(h => h.id === selectedHeroId)){
+    selectedHeroId = list.length ? list[0].id : '__random';   // 새 시점에서 제외된 인물 → 첫 번째 생존 인물로 자동 전환
+    if (typeof resetStartRoleOverride === 'function') resetStartRoleOverride();
+  }
+  const _excl = (typeof startHeroExcluded === 'function') ? startHeroExcluded(_year) : 0;
+  const _noteEl = document.getElementById('start-era-alive-note');
+  if (_noteEl) _noteEl.textContent = `${_year}년 생존 ${list.length}명 · 사망/미성년/미활동 ${_excl}명 제외`;
   const cards = list.map(h => {
     const img = PORTRAITS[h.id];
     return `<div class="hero-card ${selectedHeroId === h.id ? 'selected' : ''}" onclick="selectedHeroId='${h.id}';resetStartRoleOverride();renderStartHeroes();sfx('click')">
@@ -5822,6 +6023,7 @@ function renderStartHeroes(){
       <div style="min-width:0;">
         <div class="nm">${esc(h.name)}</div>
         <div><span class="badge b-${h.faction}">${h.faction}</span></div>
+        <div class="tiny">${esc(heroLifeSpanText(h))}</div>
         <div class="st">통${h.lead} 해${h.naval} 육${h.land} 지${h.wit}</div>
         <div class="sk">${esc(h.skill)}</div>
       </div>
@@ -6429,7 +6631,10 @@ function beginPrologue(){
   });
   let player = null;
   if (startMode === 'real') {
-    const h = selectedHeroId === '__random' ? pick(playableHeroes()) : (HEROES_MASTER.find(x => x.id === selectedHeroId) || playableHeroes()[0]);
+    const _pool = (typeof startHeroesForYear === 'function') ? startHeroesForYear(startYear) : playableHeroes();
+    const _safePool = _pool.length ? _pool : playableHeroes();
+    const _sel = HEROES_MASTER.find(x => x.id === selectedHeroId);
+    const h = (selectedHeroId === '__random' || !_sel || !_safePool.some(x => x.id === selectedHeroId)) ? pick(_safePool) : _sel;
     const sp = getPortIn(ports, h.startPort);
     player = { name:h.name, faction:h.faction, job:'실존 장수', heroId:h.id, lead:h.lead, naval:h.naval, land:h.land, wit:h.wit, diplo:h.diplo, skill:h.skill,
       curPort:h.startPort, x:sp.dockX, y:sp.dockY, heading:-Math.PI / 2, route:null, target:null, ship:startShipFor(h.faction) };
@@ -10006,7 +10211,8 @@ let superiorView = 'main';
 function setStartScenario(y){
   startYear = y;
   if (typeof resetStartRoleOverride === 'function') resetStartRoleOverride();
-  refreshStartOptions();
+  // v3.9.10 — 연도 버튼을 바꾸면 그 해 생존·활동 가능한 정예 인물만 즉시 필터링 (제외된 선택은 첫 생존자로 자동 전환)
+  if (typeof renderStartHeroes === 'function') renderStartHeroes(); else refreshStartOptions();
   sfx('click');
 }
 function setStartSubordinate(v){ startSubordinate = true; refreshStartOptions(); sfx('click'); }
@@ -10027,41 +10233,49 @@ function refreshStartOptions(){
 }
 
 /* ---------- 상관 자동 매칭 (연도·세력별) ---------- */
+/* v3.9.10 — 시점별 실제 통치자·상관 (1575 / 1589 / 1592 / 1600). 사망자·미성년은 superiorPickFor 가 isHeroAliveInYear 로 다시 거른다 */
 const SUPERIOR_BY_FACTION_YEAR = {
-  '조선':   { 1575:['ryuseongryong','kwonyul','won_gyun'], 1589:['ryuseongryong','yisunsin','won_gyun'], 1592:['yisunsin','kwonyul','ryuseongryong'] },
-  '일본':   { 1575:['oda','hideyoshi','kato'], 1589:['hideyoshi','konishi','kato'], 1592:['hideyoshi','konishi','kato','wakizaka'] },
-  '명나라': { 1575:['qi_jiguang','li_chengliang','chenlin'], 1589:['chenlin','lirusong','dengzilong'], 1592:['chenlin','lirusong','dengzilong'] },
-  '무소속': { 1575:['drake','hawkins','felipe'], 1589:['drake','ralegh','felipe'], 1592:['drake','ralegh','felipe'] },
-  '포르투갈':{ 1575:['matteoricci','felipe','drake'], 1589:['matteoricci','felipe','drake'], 1592:['matteoricci','felipe','drake'] },
-  '스페인': { 1575:['felipe','drake','hawkins'], 1589:['felipe','drake','hawkins'], 1592:['felipe','drake','hawkins'] },
-  '네덜란드':{ 1575:['barentsz','coen','maurits'], 1589:['maurits','coen','barentsz'], 1592:['maurits','coen','barentsz'] },
-  '잉글랜드':{ 1575:['elizabeth','hawkins','drake'], 1589:['elizabeth','drake','ralegh'], 1592:['elizabeth','drake','ralegh'] },
-  '프랑스': { 1575:['henri','felipe','drake'], 1589:['henri','felipe','drake'], 1592:['henri','felipe','drake'] },
-  '오스만': { 1575:['murad','henri','drake'], 1589:['murad','henri','drake'], 1592:['murad','henri','drake'] },
-  '무굴':   { 1575:['akbar','murad','drake'], 1589:['akbar','murad','drake'], 1592:['akbar','murad','drake'] },
-  '아유타야':{ 1575:['naresuan','akbar','murad'], 1589:['naresuan','akbar','murad'], 1592:['naresuan','akbar','murad'] },
-  '류큐':   { 1575:['shonei','naresuan','akbar'], 1589:['shonei','naresuan','akbar'], 1592:['shonei','naresuan','akbar'] },
-  '여진':   { 1575:['nurhaci','hideyoshi','ieyasu'], 1589:['nurhaci','hideyoshi','ieyasu'], 1592:['nurhaci','hideyoshi','ieyasu'] },
+  '조선':   { 1575:['ryuseongryong','kwonyul','won_gyun'], 1589:['ryuseongryong','yisunsin','won_gyun'], 1592:['yisunsin','kwonyul','ryuseongryong'], 1600:['seonjo','ryuseongryong','yi_hangbok'] },
+  '일본':   { 1575:['oda','hideyoshi','akechi'], 1589:['hideyoshi','konishi','kato'], 1592:['hideyoshi','konishi','kato','wakizaka'], 1600:['ieyasu','ishida','kato','date'] },
+  '명나라': { 1575:['qi_jiguang','li_chengliang','chenlin'], 1589:['chenlin','lirusong','dengzilong'], 1592:['chenlin','lirusong','dengzilong'], 1600:['wanli','chenlin'] },
+  '무소속': { 1575:['drake','hawkins','felipe'], 1589:['drake','ralegh','felipe'], 1592:['drake','ralegh','felipe'], 1600:['ralegh','maurits','elizabeth'] },
+  '포르투갈':{ 1575:['matteoricci','mendes_pinto','felipe'], 1589:['matteoricci','felipe','drake'], 1592:['matteoricci','felipe','drake'], 1600:['felipe3','joao_rodrigues','matteoricci'] },
+  '스페인': { 1575:['felipe','alvaro_bazan','juan_austria'], 1589:['felipe','cervantes'], 1592:['felipe','cervantes'], 1600:['felipe3','cervantes'] },
+  '네덜란드':{ 1575:['william_orange','barentsz'], 1589:['maurits','barentsz'], 1592:['maurits','barentsz'], 1600:['maurits','van_neck'] },
+  '잉글랜드':{ 1575:['elizabeth','hawkins','drake'], 1589:['elizabeth','drake','ralegh'], 1592:['elizabeth','drake','ralegh'], 1600:['elizabeth','ralegh','adams'] },
+  '프랑스': { 1575:['henri'], 1589:['henri'], 1592:['henri'], 1600:['henri','champlain'] },
+  '오스만': { 1575:['murad'], 1589:['murad'], 1592:['murad'], 1600:['mehmed3'] },
+  '무굴':   { 1575:['akbar'], 1589:['akbar'], 1592:['akbar'], 1600:['akbar'] },
+  '아유타야':{ 1575:['naresuan'], 1589:['naresuan'], 1592:['naresuan'], 1600:['naresuan'] },
+  '류큐':   { 1575:[], 1589:['shonei'], 1592:['shonei'], 1600:['shonei'] },
+  '여진':   { 1575:['nurhaci'], 1589:['nurhaci'], 1592:['nurhaci'], 1600:['nurhaci'] },
   /* v3.9.0 신규 세력 — 베네치아·페르시아·덴마크·러시아·모로코·보르누 */
-  '베네치아':{ 1575:['venier','galileo'], 1589:['venier','galileo'], 1592:['venier','galileo'] },
-  '페르시아':{ 1575:['abbas_i','akbar'], 1589:['abbas_i','akbar'], 1592:['abbas_i','akbar'] },
-  '덴마크': { 1575:['tycho_brahe'], 1589:['tycho_brahe'], 1592:['tycho_brahe'] },
-  '러시아': { 1575:['yermak'], 1589:['yermak'], 1592:['yermak'] },
-  '모로코': { 1575:['al_mansur','felipe'], 1589:['al_mansur','felipe'], 1592:['al_mansur','felipe'] },
-  '보르누': { 1575:['idris_alooma'], 1589:['idris_alooma'], 1592:['idris_alooma'] }
+  '베네치아':{ 1575:['venier'], 1589:['galileo'], 1592:['galileo'], 1600:['galileo'] },
+  '페르시아':{ 1575:[], 1589:['abbas_i'], 1592:['abbas_i'], 1600:['abbas_i'] },
+  '덴마크': { 1575:['tycho_brahe'], 1589:['tycho_brahe'], 1592:['tycho_brahe'], 1600:['tycho_brahe'] },
+  '러시아': { 1575:['yermak'], 1589:['boris_godunov'], 1592:['boris_godunov'], 1600:['boris_godunov'] },
+  '모로코': { 1575:['al_mansur','felipe'], 1589:['al_mansur','felipe'], 1592:['al_mansur','felipe'], 1600:['al_mansur'] },
+  '보르누': { 1575:['idris_alooma'], 1589:['idris_alooma'], 1592:['idris_alooma'], 1600:['idris_alooma'] }
 };
 function superiorPickFor(faction, heroId, yr){
   const yb = SUPERIOR_BY_FACTION_YEAR[faction] || SUPERIOR_BY_FACTION_YEAR['조선'];
   const yv = yr || startYear;
-  const key = yv <= 1575 ? 1575 : yv <= 1589 ? 1589 : 1592;
-  let pool = (yb[key] || yb[1589] || []).filter(id => id !== heroId);
-  if (!pool.length) pool = (yb[1589] || yb[1575] || []).filter(id => id !== heroId);
+  const key = yv >= 1600 ? 1600 : (yv <= 1575 ? 1575 : yv <= 1589 ? 1589 : 1592);
+  const aliveOk = id => {
+    if (!id || id === heroId) return false;
+    const h = HEROES_MASTER.find(x => x.id === id);
+    if (!h) return false;
+    return (typeof isHeroAliveInYear === 'function') ? isHeroAliveInYear(h, yv) : true;
+  };
+  let pool = ((yb[key] || yb[1589] || yb[1592] || [])).filter(aliveOk);
+  if (!pool.length) pool = (yb[1592] || yb[1589] || yb[1575] || []).filter(aliveOk);
   if (!pool.length && SUPERIOR_BY_FACTION_YEAR[faction]){
-    const fh = HEROES_MASTER.find(x => x.faction === faction && x.id !== heroId);
+    const fh = HEROES_MASTER.find(x => x.faction === faction && aliveOk(x.id));
     if (fh) pool = [fh.id];
   }
-  const id = pool[0] || 'ryuseongryong';
-  return HEROES_MASTER.find(x => x.id === id) || HEROES_MASTER[0];
+  if (!pool.length){ const any = HEROES_MASTER.find(x => aliveOk(x.id)); if (any) pool = [any.id]; }
+  const id = pool[0];
+  return id ? (HEROES_MASTER.find(x => x.id === id) || null) : null;
 }
 
 /* ---------- 신분 사다리 5단계 (v3.8.3 — 공적 문턱 + 최소 복무 일수 · v3.9.4 — 필요 공적 완화) ----------
@@ -10119,6 +10333,7 @@ function superiorStartNew(forceSuperiorId){
   if (!state) return null;
   let h = forceSuperiorId ? HEROES_MASTER.find(x => x.id === forceSuperiorId) : null;
   if (!h) h = superiorPickFor(state.player.faction, state.player.heroId || null);
+  if (!h){ state.superior = null; addLog('⚓ 마땅한 상관이 없는 시대 — 독립 항해자로 출항'); return null; }   // v3.9.10 — 해당 시점 생존 상관이 없으면 독립 출항
   state.superior = superiorBuildFromHero(h, 'start');
   addLog(`🫡 ${h.name}의 부하로 출항 — 견습 항해원 (공적 0/${SUPERIOR_MERIT_GOAL})`);
   return state.superior;
@@ -12833,8 +13048,16 @@ function isUnavailableAsEnemy(id, name){
   if (hid && b.ids.has(hid)) return true;
   if (nm && b.names.has(nm)) return true;
   if (typeof HEROES_MASTER !== 'undefined'){
-    if (hid && !nm){ const h = HEROES_MASTER.find(x => x.id === hid); if (h && b.names.has(h.name)) return true; }
-    else if (nm && !hid){ const h = HEROES_MASTER.find(x => x.name === nm); if (h && b.ids.has(h.id)) return true; }
+    let h = null;
+    if (hid && !nm){ h = HEROES_MASTER.find(x => x.id === hid); if (h && b.names.has(h.name)) return true; }
+    else if (nm && !hid){ h = HEROES_MASTER.find(x => x.name === nm); if (h && b.ids.has(h.id)) return true; }
+    else if (hid && nm){ h = HEROES_MASTER.find(x => x.id === hid) || HEROES_MASTER.find(x => x.name === nm); }
+    // v3.9.10 — 역사 고증: state.year 시점에 아직 태어나지 않았거나 이미 사망한 인물은 적장·포로 후보에서 제외
+    if (h && typeof isHeroAliveInYear === 'function' && !isHeroAliveInYear(h, state.year)) return true;
+  }
+  if (nm && typeof v3910EraTalentByName === 'function'){
+    const t = (typeof talentByName === 'function' ? talentByName(nm) : null) || v3910EraTalentByName(nm);
+    if (t && typeof isTalentAliveInYear === 'function' && !isTalentAliveInYear(t, state.year)) return true;
   }
   return false;
 }
@@ -14066,9 +14289,9 @@ const V36_DEATH_INFO = {
   kato:          { y:1611, m:1,  born:1562, cause:'병사', note:'성벽 쌓기를 좋아한 맹장, 병석에 눕다.', words:'“성은… 끝까지 쌓아 두었나?”' },
   lirusong:      { y:1598, m:4,  born:1549, cause:'전사', note:'요동을 지키던 대장, 변경에서 쓰러지다.', words:'“요동의 바람이… 차군.”' },
   ryuseongryong: { y:1607, m:5,  born:1542, cause:'병사', note:'징비록의 저자, 조정에서 물러나 조용히 눈을 감다.', words:'“뒷날 이 기록을 읽는 자가 있으리.”' },
-  leeeokgi:      { y:1592, m:7,  born:1540, cause:'전사', note:'한산도 앞바다, 전라우수영의 함대와 함께.', words:'“한 척도 돌아가지 않는다 — 붙어라!”' },
+  leeeokgi:      { y:1597, m:7,  born:1561, cause:'전사', note:'칠천량 — 전라우수영의 함대와 함께.', words:'“한 척도 돌아가지 않는다 — 붙어라!”' },
   kimsimin:      { y:1592, m:12, born:1554, cause:'전사', note:'진주성 — 함락 직전까지 성을 지키다.', words:'“성문을 걸어 잠가라. 아직 버틸 수 있다.”' },
-  jeonggiryeong: { y:1620, m:1,  born:1562, cause:'병사', note:'상주를 되찾은 장수, 오랜 세월의 피로가 몰려오다.', words:'“말을… 아직 못 쉬게 했군.”' },
+  jeonggiryeong: { y:1622, m:1,  born:1562, cause:'병사', note:'상주를 되찾은 장수, 오랜 세월의 피로가 몰려오다.', words:'“말을… 아직 못 쉬게 했군.”' },
   hideyoshi:     { y:1598, m:9,  born:1537, cause:'병사', note:'천하를 손에 넣은 자, 조선의 바다를 넘지 못한 채.', words:'“조선의 바다는… 끝이 보이지 않는군.”' },
   ieyasu:        { y:1616, m:6,  born:1543, cause:'병사', note:'에도의 태평성대를 남기고.', words:'“인내는… 끝내 이기더군.”' },
   chenlin:       { y:1607, m:1,  born:1543, cause:'병사', note:'명 수군의 제독, 오랜 항해 끝에.', words:'“노량의 불길이 아직 눈에 선하구나.”' },
@@ -14091,12 +14314,12 @@ const V36_DEATH_INFO = {
   sin_rip:       { y:1592, m:4,  born:1546, cause:'전사', note:'탄금대 — 배수진이 무너지다.', words:'“강을 등지고 싸운다 — 돌아갈 길은 없다.”' },
   oda:           { y:1582, m:6,  born:1534, cause:'서거', note:'혼노지 — 천하통일을 눈앞에 두고.', words:'“천하는… 아직 멀었는가.”' },
   akechi:        { y:1582, m:7,  born:1528, cause:'전사', note:'야마자키 — 하룻밤 천하를 뒤집은 반역자.', words:'“내 뜻은… 역사가 판하리라.”' },
-  mori:          { y:1623, m:6,  born:1553, cause:'병사', note:'세키가하라 이후 수령을 지키며.', words:'“모리 집안… 무너지지 않는다.”' },
+  mori:          { y:1625, m:6,  born:1553, cause:'병사', note:'세키가하라 이후 수령을 지키며.', words:'“모리 집안… 무너지지 않는다.”' },
   date:          { y:1636, m:6,  born:1567, cause:'병사', note:'독안룡, 오랫동안 오슈를 다스리다.', words:'“이 눈밭을… 누가 이어받을꼬.”' },
   shimazu:       { y:1611, m:7,  born:1533, cause:'병사', note:'사쓰마의 노장, 귀향하며.', words:'“사쓰마의 철포는… 아직 뜨겁다.”' },
   wakizaka:      { y:1615, m:3,  born:1554, cause:'병사', note:'수군 제일의 장수, 아와지에서.', words:'“배 위의 꿈이… 많았지.”' },
-  kuki:          { y:1600, m:11, born:1540, cause:'병사', note:'해적 제독, 조총의 시대에 밀려.', words:'“바다가… 나를 저물게 하는군.”' },
-  ukita:         { y:1602, m:1,  born:1573, cause:'병사', note:'유배지 하치조섬에서.', words:'“오사카의 불빛이… 그립군.”' },
+  kuki:          { y:1600, m:11, born:1542, cause:'병사', note:'해적 제독, 조총의 시대에 밀려.', words:'“바다가… 나를 저물게 하는군.”' },
+  ukita:         { y:1655, m:1,  born:1572, cause:'병사', note:'유배지 하치조섬에서.', words:'“오사카의 불빛이… 그립군.”' },
   qi_jiguang:    { y:1588, m:1,  born:1528, cause:'병사', note:'원앙진의 명장, 등주에서.', words:'“영원히 지킬 진형은… 사람의 마음이었다.”' },
   li_chengliang: { y:1618, m:9,  born:1526, cause:'병사', note:'요동의 노장, 마지막 변경을 보며.', words:'“변방의 바람은… 여전히 차구나.”' },
   elizabeth:     { y:1603, m:3,  born:1533, cause:'병사', note:'해상 무적의 여왕, 리치먼드에서.', words:'“나는… 좋은 배 한 척을 가졌다.”' },
@@ -14120,7 +14343,14 @@ const V36_DEATH_INFO = {
   idris_alooma:  { y:1602, m:10, born:1545, cause:'병사', note:'보르누의 화승총대를 남기고.', words:'“사막의 길은… 하나로 통한다.”' },
   malik_ambar:   { y:1626, m:5,  born:1548, cause:'병사', note:'데칸의 유격전을 남기고.', words:'“유격은… 언제나 다시 시작된다.”' },
   yermak:        { y:1585, m:8,  born:1532, cause:'전사', note:'이르티시강에서, 시베리아를 남기고.', words:'“이 강 너머… 아시아가 보인다.”' },
-  tycho_brahe:   { y:1601, m:10, born:1546, cause:'병사', note:'프라하에서, 마지막 별을 측정한 채.', words:'“내 관측을… 잊지 말아 주게.”' }
+  tycho_brahe:   { y:1601, m:10, born:1546, cause:'병사', note:'프라하에서, 마지막 별을 측정한 채.', words:'“내 관측을… 잊지 말아 주게.”' },
+  /* v3.9.10 — 사료 확인 추가 */
+  hwang_jin:     { y:1593, m:6,  born:1550, cause:'전사', note:'제2차 진주성 — 성 위에서 총탄을 맞다.', words:'“성벽을… 다시 쌓아라.”' },
+  bae_seol:      { y:1599, m:3,  born:1551, cause:'처형', note:'칠천량의 책임을 묻혀 한양에서.', words:'“내 배는… 누구의 명도 기다리지 않았다.”' },
+  kim_deongnyeong:{ y:1596, m:8, born:1567, cause:'옥사', note:'담양의 의병장, 옥중에서.', words:'“붉은 깃발은… 꺾이지 않았다.”' },
+  na_daeyong:    { y:1612, m:1,  born:1556, cause:'병사', note:'거북선을 남기고, 전상이 도지다.', words:'“이 배는… 바다가 기억하리.”' },
+  shen_weijing:  { y:1597, m:9,  born:1537, cause:'처형', note:'화의의 거짓이 드러나 명 조정의 칼을 받다.', words:'“이 또한… 바다의 거짓이었지.”' },
+  yang_hao:      { y:1629, m:1,  born:null, cause:'처형', note:'사르후의 패배를 안고.', words:'“요동의 바람이… 다시 차구나.”' }
 };
 function v36DeathInfo(sup){
   if (!sup) return null;
@@ -14148,7 +14378,7 @@ function v36PickRival(sup){
   const exName = sup && sup.name;
   const pName = state && state.player ? state.player.name : '';
   // v3.9.1 — 현재 수감 중인 포로·등용한 부관·사망자·플레이어 본인은 라이벌/새 상관 후보에서 제외
-  let pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== exName && h.name !== pName && !isDeadHero(h.name) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
+  let pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== exName && h.name !== pName && !isDeadHero(h.name) && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year)) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
   if (pool.length){
     const h = pool[Math.floor(Math.random() * pool.length)];
     return { name: h.name, img: h.id, role: '부장', skill: h.skill || '', real: true };
@@ -14160,7 +14390,7 @@ function v36PickRival(sup){
 function v36PickFreeOfficer(sup){
   const fac = (sup && sup.faction) || state.player.faction;
   const have = new Set(state.officers || []);
-  let pool = (typeof TALENTS !== 'undefined') ? TALENTS.filter(t => !have.has(t.name) && !isDeadHero(t.name)) : [];
+  let pool = (typeof TALENTS !== 'undefined') ? TALENTS.filter(t => !have.has(t.name) && !isDeadHero(t.name) && (typeof isTalentAliveInYear !== 'function' || isTalentAliveInYear(t, state.year))) : [];
   const same = pool.filter(t => t.pref === fac);
   if (same.length) pool = same;
   if (pool.length){
@@ -14474,7 +14704,7 @@ function v36NextSuperiorCandidate(pd){
   const fac = pd ? pd.faction : (state.superior && state.superior.faction);
   const pName = state.player ? state.player.name : '';
   // v3.9.1 — 수감·등용·사망·본인인 장수는 새 상관 후보에서 제외
-  const pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== (pd ? pd.name : '') && h.name !== pName && !isDeadHero(h.name) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
+  const pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== (pd ? pd.name : '') && h.name !== pName && !isDeadHero(h.name) && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year)) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
   if (!pool.length) return null;
   const h = pool[0];
   return { h: h.name, hero: h };
@@ -17123,7 +17353,19 @@ const START_ROLE_TABLE = {
   idris_alooma:   { 1575:['independent','보르누의 왕자'], 1589:['independent','보르누의 마이'], 1592:['independent','보르누의 마이'], 1600:['independent','보르누의 마이'] },
   malik_ambar:    { 1575:['independent','데칸의 기병'], 1589:['independent','아흐마드나가르 장수'], 1592:['independent','데칸의 유격대장'], 1600:['independent','아흐마드나가르 재상'] },
   yermak:         { 1575:['independent','볼가 코사크 아타만'], 1589:['independent','시베리아 정복자'], 1592:['independent','시베리아 개척자'], 1600:['independent','시베리아 개척자'] },
-  tycho_brahe:    { 1575:['independent','우라니보르 천문대 주인'], 1589:['independent','우라니보르의 천문학자'], 1592:['independent','우라니보르의 천문학자'], 1600:['independent','제국 천문관'] }
+  tycho_brahe:    { 1575:['independent','우라니보르 천문대 주인'], 1589:['independent','우라니보르의 천문학자'], 1592:['independent','우라니보르의 천문학자'], 1600:['independent','제국 천문관'] },
+  /* ---- v3.9.10 정예 신규 — 시대별 유명인 ---- */
+  william_orange: { 1575:['independent','오라녜의 총독'] },
+  juan_austria:   { 1575:['independent','네덜란드 총독'] },
+  seonjo:         { all:['independent','조선의 왕'] },
+  yi_hangbok:     { all:['subordinate','조정 중신'] },
+  wanli:          { all:['independent','명 황제'] },
+  ishida:         { 1592:['subordinate','도요토미의 봉행'], 1600:['independent','오봉행 수석'] },
+  hudson:         { 1600:['independent','잉글랜드 항해사'] },
+  felipe3:        { 1600:['independent','스페인 국왕'] },
+  van_neck:       { 1600:['subordinate','동인도 함대 사령'] },
+  mehmed3:        { all:['independent','오스만 술탄'] },
+  boris_godunov:  { all:['independent','러시아의 통치자'] }
 };
 
 function startRoleYearKey(year){
@@ -22327,6 +22569,46 @@ const NAMED_FLEET_CAPTAINS = {
   sinan_pasha: { name:'시난 파샤', heroId:null, faction:'오스만', title:'오스만 갤리 함대',
     stats5:{ lead:86, naval:82, land:84, wit:80, diplo:74 } }
 };
+
+/* ==== v3.9.10 — 시대별 보충 함장 · 시점(state.year)별 생존 함장 자동 교체 ==== */
+const V3910_CAPTAIN_LIFESPAN = {"jeonggiryeong":[1562,1622,null],"bae_seol":[1551,1599,null],"kim_deongnyeong":[1567,1596,null],"wakizaka":[1554,1615,null],"mori":[1553,1625,null],"kuki":[1542,1600,null],"yang_hao":[null,1629,1580],"antonio_mota":[null,null,1543],"pedro_menendez":[1519,1574,null],"cornelis_houtman":[1565,1599,null],"thomas_cavendish":[1560,1592,null],"sinan_pasha":[null,1553,1550],"li_chengliang":[1526,1618,null],"uluch_ali":[1519,1587,null],"won_gyun":[1540,1597,null],"cigalazade":[1544,1605,null],"richard_grenville":[1542,1591,null],"george_clifford":[1558,1605,null],"juan_de_garay":[1528,1583,null],"pedro_sarmiento":[1532,1592,null],"sebastian_vizcaino":[1548,1624,null],"jacob_van_neck":[1564,1627,null],"luis_vaz_torres":[1565,1610,1596]};
+const V3910_EXTRA_CAPTAINS = {
+  li_chengliang: {"name":"이성량","heroId":"li_chengliang","faction":"명나라","title":"명 수군 순찰대","stats5":{"lead":82,"naval":58,"land":86,"wit":74,"diplo":72}},
+  uluch_ali: {"name":"울루치 알리","heroId":"uluch_ali","faction":"오스만","title":"오스만 갤리 함대","stats5":{"lead":88,"naval":95,"land":74,"wit":84,"diplo":70}},
+  won_gyun: {"name":"원균","heroId":"won_gyun","faction":"조선","title":"황해 순찰대","stats5":{"lead":82,"naval":80,"land":66,"wit":60,"diplo":55}},
+  cigalazade: {"name":"지갈라자데 유수프 파샤","heroId":null,"faction":"오스만","title":"오스만 갤리 함대","stats5":{"lead":84,"naval":88,"land":82,"wit":80,"diplo":74}},
+  richard_grenville: {"name":"리처드 그렌빌","heroId":null,"faction":"잉글랜드","title":"잉글랜드 사략 함대","stats5":{"lead":82,"naval":88,"land":62,"wit":74,"diplo":62}},
+  george_clifford: {"name":"조지 클리퍼드","heroId":null,"faction":"잉글랜드","title":"잉글랜드 사략 함대","stats5":{"lead":82,"naval":86,"land":60,"wit":76,"diplo":64}},
+  juan_de_garay: {"name":"후안 데 가라이","heroId":null,"faction":"스페인","title":"스페인 보물선단","stats5":{"lead":84,"naval":64,"land":86,"wit":76,"diplo":80}},
+  pedro_sarmiento: {"name":"페드로 사르미엔토","heroId":null,"faction":"스페인","title":"스페인 보물선단","stats5":{"lead":80,"naval":88,"land":70,"wit":80,"diplo":70}},
+  sebastian_vizcaino: {"name":"세바스티안 비스카이노","heroId":null,"faction":"스페인","title":"스페인 보물선단","stats5":{"lead":82,"naval":88,"land":66,"wit":78,"diplo":72}},
+  jacob_van_neck: {"name":"야코프 반 네크","heroId":null,"faction":"네덜란드","title":"네덜란드 동인도선단","stats5":{"lead":80,"naval":92,"land":58,"wit":82,"diplo":76}},
+  luis_vaz_torres: {"name":"루이스 바에스 데 토레스","heroId":null,"faction":"스페인","title":"남태평양 탐험대","stats5":{"lead":78,"naval":90,"land":58,"wit":78,"diplo":66}}
+};
+const V3910_FLEET_ERA_CAPTAINS = {"f1":{"1575":"wakizaka","1589":"wakizaka","1592":"wakizaka","1600":"wakizaka"},"f2":{"1575":"antonio_mota","1589":"antonio_mota","1592":"antonio_mota","1600":"antonio_mota"},"f3":{"1575":"li_chengliang","1589":"li_chengliang","1592":"yang_hao","1600":"yang_hao"},"f5":{"1575":"juan_de_garay","1589":"pedro_sarmiento","1592":"pedro_sarmiento","1600":"sebastian_vizcaino"},"f6":{"1575":null,"1589":"cornelis_houtman","1592":"cornelis_houtman","1600":"jacob_van_neck"},"f7":{"1575":"uluch_ali","1589":"cigalazade","1592":"cigalazade","1600":"cigalazade"},"f9":{"1575":"bae_seol","1589":"jeonggiryeong","1592":"jeonggiryeong","1600":"jeonggiryeong"},"f10":{"1575":"won_gyun","1589":"kim_deongnyeong","1592":"kim_deongnyeong","1600":null},"f11":{"1575":null,"1589":"bae_seol","1592":"bae_seol","1600":null},"f12":{"1575":"mori","1589":"mori","1592":"mori","1600":"mori"},"f13":{"1575":"kuki","1589":"kuki","1592":"kuki","1600":"kuki"},"f14":{"1575":"richard_grenville","1589":"thomas_cavendish","1592":"thomas_cavendish","1600":"george_clifford"},"f18":{"1575":null,"1589":null,"1592":null,"1600":"luis_vaz_torres"}};
+Object.keys(V3910_EXTRA_CAPTAINS).forEach(k => { if (!NAMED_FLEET_CAPTAINS[k]) NAMED_FLEET_CAPTAINS[k] = V3910_EXTRA_CAPTAINS[k]; });
+function v3910CaptainAlive(capId, year){
+  if (!capId || !NAMED_FLEET_CAPTAINS[capId]) return false;
+  const y = Number(year) || 1592;
+  const l = V3910_CAPTAIN_LIFESPAN[capId];
+  if (l){
+    if (l[1] != null && y > l[1]) return false;
+    if (l[0] != null && y < l[0] + 16) return false;
+    if (l[0] == null && l[2] != null && y < l[2]) return false;
+  }
+  const c = NAMED_FLEET_CAPTAINS[capId];
+  if (c.heroId && typeof HEROES_MASTER !== 'undefined'){
+    const h = HEROES_MASTER.find(x => x.id === c.heroId);
+    if (h && typeof isHeroAliveInYear === 'function' && !isHeroAliveInYear(h, y)) return false;
+  }
+  return true;
+}
+function aiFleetEraCaptainFor(slotId, year){
+  const m = V3910_FLEET_ERA_CAPTAINS[slotId];
+  if (!m) return undefined;
+  const key = String((typeof v3910YearKey === 'function') ? v3910YearKey(year) : (year >= 1600 ? 1600 : year <= 1575 ? 1575 : year <= 1589 ? 1589 : 1592));
+  return (key in m) ? m[key] : (m['1592'] != null ? m['1592'] : null);
+}
 const NAMED_FLEET_BY_NAME = {};
 Object.keys(NAMED_FLEET_CAPTAINS).forEach(k => { NAMED_FLEET_BY_NAME[NAMED_FLEET_CAPTAINS[k].name] = Object.assign({ id:k }, NAMED_FLEET_CAPTAINS[k]); });
 const AI_FLEET_CAPTAIN_POOLS = {
@@ -22457,7 +22739,9 @@ function aiFleetMakeFromSlot(s, sp){
     area:s.area || null, region:s.region || null, anchor:s.anchor || null, patrolR:s.patrolR || 55,
     x:sp.x, y:sp.y, hx:sp.x, hy:sp.y, dx:s.dx || 0, dy:s.dy || 0, lastDay:null, patrolT:null, patrolW:null, patrolDir:null, patrolSpeed:null };
   aiFleetInitPatrol(f, s);
-  if (s.captainId) aiFleetApplyCaptain(f, s.captainId);
+  let capId = (typeof aiFleetEraCaptainFor === 'function' && state) ? aiFleetEraCaptainFor(s.id, state.year) : undefined;
+  if (capId === undefined) capId = s.captainId;
+  if (capId) aiFleetApplyCaptain(f, capId);
   return f;
 }
 function aiFleetSpawnList(){
@@ -22587,6 +22871,7 @@ function aiFleetAreaSummary(){
 function aiFleetBlockedCap(capId, b){
   const c = NAMED_FLEET_CAPTAINS[capId];
   if (!c) return true;
+  if (typeof v3910CaptainAlive === 'function' && state && !v3910CaptainAlive(capId, state.year)) return true;   // v3.9.10 — 그 시점 사망·미성년·미활동 함장 제외
   if (b && ((b.names && b.names.has(c.name)) || (c.heroId && b.ids && b.ids.has(c.heroId)))) return true;
   if (typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(c.heroId || null, c.name)) return true;
   if (typeof c.name === 'string' && state && state.player && state.player.name === c.name) return true;
@@ -22597,9 +22882,16 @@ function aiFleetSyncCaptains(){
   const b = (typeof cpEnemyBlockSet === 'function') ? cpEnemyBlockSet() : { names: new Set(), ids: new Set() };
   const used = new Set();
   const need = [];
+  const yr = state.year || 1592;
   state.aiFleets.forEach(f => {
     if (!f || f.sideQuestId) return;                 // 토벌 목표 함대는 별도 관리
-    if (f.captainId && NAMED_FLEET_CAPTAINS[f.captainId] && !aiFleetBlockedCap(f.captainId, b) && !used.has(f.captainId)){
+    // v3.9.10 — 슬롯별 '그 시대 함장'표가 있으면 우선 적용 (1575 배설, 1600 조지 클리퍼드 등)
+    const eraId = (typeof aiFleetEraCaptainFor === 'function') ? aiFleetEraCaptainFor(f.id, yr) : undefined;
+    const wantId = (eraId !== undefined) ? eraId : (f.captainId || null);
+    if (wantId && NAMED_FLEET_CAPTAINS[wantId] && !aiFleetBlockedCap(wantId, b) && !used.has(wantId)){
+      used.add(wantId);
+      aiFleetApplyCaptain(f, wantId);
+    } else if (eraId === undefined && f.captainId && NAMED_FLEET_CAPTAINS[f.captainId] && !aiFleetBlockedCap(f.captainId, b) && !used.has(f.captainId)){
       used.add(f.captainId);
       aiFleetApplyCaptain(f, f.captainId);
     } else need.push(f);
