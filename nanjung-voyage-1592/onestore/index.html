@@ -1006,6 +1006,21 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
   .start-hero h1{font-size:20px !important;letter-spacing:.4px !important;line-height:1.2}
 }
 
+/* v3.9.15 — 선상 포로 재등용 제안 카드 */
+.ps-offer{margin:6px 0;padding:7px 9px;border:1.5px solid var(--gold);border-radius:8px;background:#fff6df}
+.ps-offer-head{font-size:12px;font-weight:900;color:#5a3b0e;margin-bottom:3px}
+.ps-offer-say p{font-size:11.5px;line-height:1.45;margin:0 0 3px;color:#3a2a14}
+.ps-offer-basis{font-size:10.5px;color:#6a4a22;margin:2px 0 4px}
+.ps-offer-warn{font-size:11px;font-weight:800;color:#8a2a1a;background:#f6dfd6;border:1px solid #c8867a;border-radius:5px;padding:2px 6px;margin:4px 0 6px}
+/* v3.9.15 — 상관 동행(기본) 버튼 강조 + 모바일 3열 배치 */
+#sv-act-voyage{background:linear-gradient(180deg,#fff4cf,#f0d68d);border-color:#c9a04a}
+@media (max-width:700px){
+  .sv-acts{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #sv-act-voyage{grid-column:span 2}
+  #sv-act-voyage .lb{font-size:11px}
+  #sv-act-voyage .sub{font-size:8.5px;letter-spacing:0}
+}
+
 </style>
 </head>
 <body>
@@ -2608,6 +2623,9 @@ function cargoUsed(){ return Object.values(state.cargo).reduce((a, b) => a + b, 
 const SATCHEL_CAP = 13;
 function fleetPortIdNow(){ return state ? (state.fleetPortId || state.player.curPort) : null; }
 function isFleetSeparated(){ return !!(state && fleetPortIdNow() !== state.player.curPort); }
+/* v3.9.15 — 내가 지휘하는 배가 1척뿐이면 내 배만 보급·수리하면 된다 (분리 체크 예외) */
+function fleetSoloOnly(){ return !!(state && (state.ships || []).length <= 1); }
+function fleetSepBlocksRepair(){ return isFleetSeparated() && !fleetSoloOnly(); }
 function fleetHolder(){ return (state && state.betrayers) ? (state.betrayers.find(b => b.holdsFleet) || null) : null; }
 function isFleetStolen(){ return !!fleetHolder(); }
 function cargoCapNow(){ return isFleetSeparated() ? Math.max(SATCHEL_CAP, cargoUsed()) : cargoCapacity(); }
@@ -3375,6 +3393,24 @@ function drawShipAndMarkers(c, w, h, p, flat){
       c.fillStyle = 'rgba(15,20,26,0.85)'; c.fillText(tag, sx2 + 1, sy2 - 15);
       c.fillStyle = '#ffe9b0'; c.fillText(tag, sx2, sy2 - 16);
     }
+  }
+  // ⛓ v3.9.15 — 선상 포로: 적 호송선 마커(붉은 사슬 테두리 + 이름)
+  if (state.captivity && (typeof prisonMode === 'function' ? prisonMode(state.captivity) : state.captivity.mode) === 'ship') {
+    const cc = state.captivity;
+    c.save();
+    c.beginPath(); c.arc(ps.x, ps.y, 20, 0, Math.PI * 2);
+    c.strokeStyle = (typeof prisonCanEscapeNow === 'function' && prisonCanEscapeNow(cc).ok) ? 'rgba(142,240,154,0.9)' : 'rgba(255,107,94,0.9)';
+    c.lineWidth = 2.4; c.setLineDash([5, 4]); c.stroke(); c.setLineDash([]);
+    c.beginPath(); c.arc(ps.x + 22, ps.y - 20, 10, 0, Math.PI * 2); c.fillStyle = 'rgba(30,12,10,0.92)'; c.fill();
+    c.strokeStyle = '#ff8a7a'; c.lineWidth = 1.8; c.stroke();
+    c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffd0c8'; c.fillText('⛓', ps.x + 22, ps.y - 19);
+    if (screenPpd() > 8) {
+      c.font = 'bold 10.5px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      const tg = '호송선 ' + (cc.captorName || '');
+      c.fillStyle = 'rgba(20,10,8,0.85)'; c.fillText(tg, ps.x + 23, ps.y - 34);
+      c.fillStyle = '#ffd0c8'; c.fillText(tg, ps.x + 22, ps.y - 35);
+    }
+    c.restore();
   }
 }
 
@@ -4733,6 +4769,11 @@ let quietAdvance = false;
 function advanceDay(){
   state.dayCount = (state.dayCount || 0) + 1;
   state.day++;
+  // v3.9.15 — 선상 포로: 호송선 항해(날마다 이동) + 선상 해전 이벤트
+  if (state.captivity && typeof prisonMode === 'function' && prisonMode(state.captivity) === 'ship' && typeof prisonShipAdvanceDay === 'function'){
+    try { prisonShipAdvanceDay(); } catch (e){}
+    if (typeof prisonShipBattleCheck === 'function'){ try { if (prisonShipBattleCheck()) return; } catch (e){} }
+  }
   if (typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();   // v3.9.5 — 수감·등용·사망에 따른 유명 함장 교체
   // v3.8.7 — 교역 조달 임무: 보유 화물이 목표 수량에 도달/미달이면 단계 동기화 (사건·습득 포함)
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);
@@ -5188,16 +5229,18 @@ function quickSupply(){
   if (!state) return;
   if (state.silver < 25) { toast('은화 부족 (25냥)'); return; }
   state.silver -= 25; state.rice += 150; state.water += 150; addLoyaltyAll(1, false); sfx('bell'); renderHUD(); renderPortBody();
-  toast('보급 +150');
+  // v3.9.15 — 배 1척 지휘면 '내 배 보급'으로 표기
+  toast(fleetSoloOnly() ? '내 배 보급 +150' : '보급 +150');
   autoSave();
 }
 function quickRepair(){
   if (!state) return;
-  if (isFleetSeparated()) { toast('⚓ 함대 동행 항구에서만 수리 가능', 2000); return; }
+  // v3.9.15 — 내 배가 1척뿐이면 분리 체크 없이 즉시 수리 가능 (다척 함대가 다른 항구에 떨어져 있을 때만 제한)
+  if (fleetSepBlocksRepair()) { toast('⚓ 함대 동행 항구에서만 수리 가능', 2000); return; }
   if (state.shipHp >= state.shipMaxHp) { toast('선체 양호'); return; }
   if (state.silver < 40) { toast('은화 부족 (40냥)'); return; }
   state.silver -= 40; state.shipHp = state.shipMaxHp; addLoyaltyAll(0.5, false); sfx('bell'); renderHUD(); renderPortBody();
-  toast('선체 수리 완료');
+  toast(fleetSoloOnly() ? '내 배 수리 완료' : '선체 수리 완료');
   autoSave();
 }
 function departPort(){
@@ -5681,6 +5724,8 @@ function tavernRest(){
 
 function renderShipyard(el, p){
   const sep = isFleetSeparated();
+  const _solo = fleetSoloOnly();
+  const _repairBlock = sep && !_solo;   // v3.9.15 — 내 배 1척뿐이면 수리 허용
   const fName = sep ? ((getPort(fleetPortIdNow()) || {}).name || '-') : '';
   const trainee = (typeof getCommandLimit === 'function' && state.superior && getCommandLimit(state) === 0);   // v3.8 후속 — 견습: 건조·편성 잠금
   const dis = (sep || trainee) ? 'disabled' : '';
@@ -5702,9 +5747,9 @@ function renderShipyard(el, p){
   el.innerHTML = `<div class="card">
     <h3>${p.name} 조선소 <span>기함 ${state.player.ship} · 내구 ${state.shipHp}/${state.shipMaxHp}</span></h3>
     ${trainee ? `<div class="fleet-lock" id="shipyard-trainee-lock">⚠ 견습 항해원은 상관 기함 탑승 중 — 함선 건조·함대 편성은 갑판장 승진 시 해금</div>` : ''}
-    ${sep ? `<div class="fleet-lock">🚶 배를 ${esc(fName)}에 두고 왔습니다 — 조선소 정비·건조·개조는 함대 동행 항구에서만 <button class="paper-btn call-fleet-btn" id="shipyard-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button></div>` : ''}
+    ${sep ? `<div class="fleet-lock">🚶 배를 ${esc(fName)}에 두고 왔습니다 — ${_solo ? '내 배 보급·수리는 가능 · 건조·개조만 함대 동행 항구에서' : '조선소 정비·건조·개조는 함대 동행 항구에서만'} <button class="paper-btn call-fleet-btn" id="shipyard-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button></div>` : ''}
     <div class="wrap">
-      <button class="small" ${dis} onclick="quickRepair()">수리 40냥</button>
+      <button class="small" ${(trainee || _repairBlock) ? 'disabled' : ''} onclick="quickRepair()">수리 40냥</button>
       <button class="small" onclick="state.silver>=30&&(state.silver-=30,state.powder+=40,sfx('coin'),renderHUD(),renderPortBody())">화약 30냥</button>
       <button class="small" onclick="quickSupply()">보급 25냥</button>
     </div>
@@ -7022,8 +7067,9 @@ function renderHUD(force){
   if (p.route) { const landMode = p.routeMode === 'land'; const amphMode = p.routeMode === 'amphib'; const est = landMode ? landRouteKmAndDays(p.route, p.routeIdx) : amphMode ? amphibRouteKmDays(p.route, p.routeIdx) : routeKmAndDays(p.route, p.routeIdx); const dest = p.target && p.target.portId ? getPort(p.target.portId) : null;
     status = `${p.passenger ? '🚢 여객선' : landMode ? '🐎 육로' : amphMode ? '🛞 수륙양용 항해' : '⛵ 항해'}${dest ? ' → ' + dest.name : ''} · ${fmt(est.km)}km · ${est.days}일`; }
   else if (curSpeedKnot > 0) status = '항해 중';
-  if (state.captivity){ const cc = state.captivity; const cp = getPort(cc.portId); status = `⛓ 감금 — ${cc.captorName} (${cp ? cp.name : '-'})`; }
+  if (state.captivity){ const cc = state.captivity; if ((typeof prisonMode === 'function' ? prisonMode(cc) : cc.mode) === 'ship'){ status = (typeof prisonShipLine === 'function') ? prisonShipLine(cc) : `⛓ 선상 포로 — ${cc.captorName} 호송선`; } else { const cp = getPort(cc.portId); status = `⛓ 감금 — ${cc.captorName} (${cp ? cp.name : '-'})`; } }
   const sepNow = isFleetSeparated();
+  const _repairBlock = (typeof fleetSepBlocksRepair === 'function') ? fleetSepBlocksRepair() : sepNow;
   const fPortNow = getPort(fleetPortIdNow());
   const fStolen = isFleetStolen();
   const _fNameNow = esc(fPortNow ? fPortNow.name : '-');
@@ -7039,7 +7085,7 @@ function renderHUD(force){
     ${(state.superior && typeof superiorHudLineHtml === 'function') ? superiorHudLineHtml() : ''}
     ${(typeof commandHudLineHtml === 'function') ? commandHudLineHtml() : ''}
     ${(typeof sqHudLineHtml === 'function') ? sqHudLineHtml() : ''}</div>`;
-  const pqb = document.getElementById('pq-repair'); if (pqb) pqb.disabled = sepNow; const qrb = document.getElementById('qr-repair'); if (qrb) qrb.disabled = sepNow;
+  const pqb = document.getElementById('pq-repair'); if (pqb) pqb.disabled = _repairBlock; const qrb = document.getElementById('qr-repair'); if (qrb) qrb.disabled = _repairBlock;
   // HUD TR
   const isMob = isMobileLayout();
   const dot = state.curWindDot || 0;
@@ -8097,8 +8143,12 @@ function startNavalBattle(enemyName, portId, opts = {}){
   const pDmg = pSt.dmg * (0.5 + naval / 300) * gunPow;
   const pSpd = pSt.speed * (1 + 0.05 * cabinPower('navigator')) * (1 + 0.03 * ((state.upgrades && state.upgrades.sail) || 0));
   const pArmor = pSt.armor + ((state.upgrades && state.upgrades.hull) || 0);
+  // v3.9.15 — 상관 함대(상관 기함·관선 호위)는 동행·보급 호송·아군 원군/상관 동반 이벤트 때만 출격.
+  //   단독 항해·정찰·조달·의뢰 토벌 등 단독 출항 해전에서는 상관 함대 0척 — 내 배(+보유 함선)만 참전
+  const _v37Ally = (typeof v37NavalAllySpec === 'function') ? v37NavalAllySpec(opts) : null;
+  const _govAccomp = (typeof govFleetAccompaniedForBattle === 'function') ? govFleetAccompaniedForBattle(Object.assign({}, opts, { allyJoin: !!(opts.allyJoin || (_v37Ally && _v37Ally.faction)) })) : false;
   // v3.9.13 — 현실 해군 위계: 견습=상관 기함 탑승 / 갑판장·선장=상관 기함(AI) 별도 참전 + 내 배는 호위선(직접 조타) / 부제독·총사령관·독립=내 배가 기함
-  const _govRole = (typeof govFleetRole === 'function') ? govFleetRole() : 'own_flagship';
+  const _govRole = _govAccomp ? ((typeof govFleetRole === 'function') ? govFleetRole() : 'own_flagship') : 'own_flagship';
   const _isEscortRole = (_govRole === 'escort');
   const pShip = btMakeShip({ id:'a0', side:'ally', isFlag: !_isEscortRole, isPlayer: true, name: shipName, style: pStyleId, x: 520, y: BT_H/2, heading: 0,
     hp: pHp, maxHp: pMax, armor: pArmor, gunsSide: pSt.gunsSide, dmg: pDmg, reloadMax: pSt.reload * _witR, reload: pSt.reload * _witR,
@@ -8147,7 +8197,6 @@ function startNavalBattle(enemyName, portId, opts = {}){
       reloadMax: st.reload * 1.08 * _witR, reload: st.reload * 0.55 * _witR, speed: st.speed * (1 + 0.04 * cabinPower('navigator')), flag: st.flag, commandRole: _isDirect ? 'direct' : 'delegate' }));
   });
   // v3.7 — 우방 원군 함선 합류 (남이 나를 도움) · 구원 참전 시 우방 함선 1척 동행
-  const _v37Ally = (typeof v37NavalAllySpec === 'function') ? v37NavalAllySpec(opts) : null;
   const _v37AllyJoin = (_v37Ally && _v37Ally.faction) ? { faction: _v37Ally.faction, count: _v37Ally.count, source: _v37Ally.source, names: [] } : null;
   if (_v37AllyJoin){
     const _al = (typeof v37FactionNavalLook === 'function') ? v37FactionNavalLook(_v37Ally.faction) : null;
@@ -8168,7 +8217,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
   // v3.9.13 — 부하(상관 휘하) 직급별 관선 호위 함선 자동 배속 (소속 세력 관선 · 개인 소유 state.ships 아님 · npcAlly/govEscort)
   let _govEscortN = 0;
   {
-    const _govN = (typeof govEscortCount === 'function') ? govEscortCount() : 0;
+    const _govN = (_govAccomp && typeof govEscortCount === 'function') ? govEscortCount() : 0;
     if (_govN > 0){
       const _gfac = state.player.faction;
       const _glk = (typeof v37FactionNavalLook === 'function') ? v37FactionNavalLook(_gfac) : null;
@@ -8208,7 +8257,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
   battle = {
     mode:'naval', paused:false, phase:'fight', t:0, speed:1, enemyName, enemyCom, portId: portId || null, kind: opts.kind || 'japan',
     img: opts.img || null, boss: comp.boss, war: comp.war, ships, playerShip: pShip, aboard: !!_aboard, source: opts.source || null,
-    faction: opts.faction || null, distress: opts.distress || null, allyJoin: _v37AllyJoin, punitive: !!opts.punitive, govEscorts: _govEscortN, govRole: _govRole, superiorFlagshipId: _supFlagId,
+    faction: opts.faction || null, distress: opts.distress || null, allyJoin: _v37AllyJoin, punitive: !!opts.punitive, govEscorts: _govEscortN, govRole: _govRole, govAccomp: _govAccomp, superiorFlagshipId: _supFlagId,
     reload: pSt.reload * _witR, reloadMax: pSt.reload * _witR, fireCd:0, boardCd:0, utilityLeft:2, mods: _mods,
     tactic: null, tacticCd: 0, moraleCollapse: false, celebArc: opts.celebArc || null,
     sideQuestId: opts.sideQuestId || null,   // v3.9.3 — 외부 의뢰(해적·왜구 토벌) 연동
@@ -8238,7 +8287,9 @@ function startNavalBattle(enemyName, portId, opts = {}){
   const _dl = document.getElementById('bt-diplo-line');
   if (_dl){
     const _parts = [];
-    if ((battle.govRole === 'escort' || battle.govEscorts > 0) && typeof govEscortText === 'function') _parts.push(govEscortText());
+    const _allyN = battle.ships.filter(s => s.side === 'ally').length;
+    if (_govAccomp && (battle.govRole === 'escort' || battle.govRole === 'aboard' || battle.govEscorts > 0) && typeof govEscortText === 'function') _parts.push(govEscortText());
+    else if (!_govAccomp) _parts.push(`⚓ 단독 교전 — 내 함선 ${_allyN}척 참전`);
     if (_v37AllyJoin) _parts.push(`📯 ${_v37AllyJoin.faction} ${_v37AllyJoin.source === 'distress' ? '구원 함선' : '원군 함대'} ${_v37AllyJoin.count}척 합류!`);
     if (opts && opts.faction && typeof v37EncounterWarn === 'function'){ const _w = v37EncounterWarn(opts.faction, opts.kind); if (_w) _parts.push(_w.text); }
     if (_parts.length){ _dl.textContent = _parts.join(' · '); _dl.dataset.ally = _v37AllyJoin ? _v37AllyJoin.faction : ''; _dl.style.display = ''; }
@@ -8311,8 +8362,7 @@ function renderBattleControls(){
     t.innerHTML =
       `<button class="bt-tactic" id="bt-tactic-hawk" onclick="battleTactic('hawk')"><span class="lb">🦅 학익진</span><span class="sub">포격 화력↑·기동↓</span></button>` +
       `<button class="bt-tactic" id="bt-tactic-line" onclick="battleTactic('line')"><span class="lb">➖ 일문자진</span><span class="sub">돌격·접현↑</span></button>` +
-      `<button class="bt-tactic" id="bt-act-fire" onclick="battleTactic('fire')"><span class="lb">🔥 화공</span><span class="sub" id="bt-sub-fire">화약 35</span></button>` +
-      `<button class="bt-tactic bt-duel-challenge" id="bt-act-duel" onclick="battleDuelChallenge()" style="display:none"><span class="lb">⚔️ 일기토 도전</span><span class="sub" id="bt-sub-duel">적 기함 내구 65%↓ · 접현 거리</span></button>`;
+      `<button class="bt-tactic" id="bt-act-fire" onclick="battleTactic('fire')"><span class="lb">🔥 화공</span><span class="sub" id="bt-sub-fire">화약 35</span></button>`;
   }
   const c = document.getElementById('bt-controls'); if (!c) return;
   c.style.gridTemplateColumns = 'repeat(4,minmax(0,1fr))';
@@ -8353,9 +8403,7 @@ function btRefreshControls(){
     const sub = el.querySelector('.sub');
     if (sub) sub.textContent = on ? '전개 중 · 해산' : (battle.tacticCd > 0 ? '전환 ' + Math.ceil(battle.tacticCd) + 's' : (k === 'hawk' ? '포격 화력↑·기동↓' : '돌격·접현↑'));
   });
-  // v3.9.2 — 적 기함 접현 조건 충족 시 ⚔️ 일기토 도전 버튼 노출
-  const dc = document.getElementById('bt-act-duel');
-  if (dc){ const di = btDuelChallengeInfo(); const show = !!di.ok && fight; dc.style.display = show ? '' : 'none'; dc.disabled = !show; }
+  // v3.9.15 — 별도 ⚔️ 일기토 도전 버튼 제거(접현 돌격으로 통합). 적 기함 일기토 승리 보상은 접현 돌격에서 발동
   const btgt = btBoardTarget();
   const boardDis = !btgt || battle.boardCd > 0;
   const binfo = btgt ? null : btBoardRangeInfo();
@@ -8591,50 +8639,7 @@ function battleBoard(){
   else if (typeof cpResolveEnemyCommander === 'function') bcmd = cpResolveEnemyCommander({ enemyName: tgt.name, name: tgt.name, kind: battle.kind, faction: battle.faction, img: tgt.img || null, heroFromImg: false, remember: true, seed: 'board|' + tgt.id + '|' + (battle.enemyName || '') + '|' + ((state && state.dayCount) || 0) });
   startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul, duelCtx: battle, after: win => btAfterBoard(tgt.id, win) });
 }
-/* ---------- v3.9.2 — 기함 접현 시 ⚔️ 일기토 도전 (적 기함 내구 65%↓ · 접현 거리) ---------- */
-function btDuelChallengeInfo(){
-  if (!battle || battle.phase !== 'fight' || battle.paused) return { ok:false };
-  const ps = battle.playerShip; const ef = battle.ships.find(s => s.side === 'enemy' && s.isFlag && s.alive);
-  if (!ps || !ps.alive || !ef) return { ok:false };
-  const dist = Math.hypot(ef.x - ps.x, ef.y - ps.y);
-  const hpOk = ef.hp <= ef.maxHp * 0.65;
-  const near = dist <= (BT_BOARD_R + 40) * btTacticMods().boardRangeMul;
-  return { ok: !!(hpOk && near), hpOk, near, ef, ps, dist };
-}
-function battleDuelChallenge(){
-  if (!battle || battle.phase !== 'fight' || battle.paused) return;
-  const info = btDuelChallengeInfo();
-  if (!info.ok){ battle.logs.unshift('⚔ 일기토 도전 조건 미충족 — 적 기함 내구 65%↓ · 접현 거리 필요'); updateBattleUI(); btRefreshControls(); return; }
-  battle.paused = true;
-  document.getElementById('modal-battle').classList.remove('show');
-  const tgt = info.ef;
-  const bcmd = battle.enemyCom ? Object.assign({}, battle.enemyCom) : null;
-  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul, duelCtx: battle, after: win => btAfterDuelChallenge(win) });
-}
-function btAfterDuelChallenge(win){
-  if (!battle) return;
-  battle.paused = false;
-  const ps = battle.playerShip;
-  const ef = battle.ships.find(s => s.side === 'enemy' && s.isFlag && s.alive);
-  document.getElementById('modal-battle').classList.add('show');
-  if (win){
-    battle.moraleCollapse = true;   // 적 사기 대폭 붕괴 — 적 포격 위력 −25%
-    if (ef){ const d = Math.round(ef.maxHp * 0.35); ef.hp = Math.max(1, ef.hp - d); btBoomFx(ef.x, ef.y, 60); btPop(ef.x, ef.y - 34, '일기토 승리!', '#ffd76a', 24, true); }
-    battle.ships.forEach(e => { if (e.side === 'enemy' && e.alive){ e.status.fire = Math.max(e.status.fire, 3); e.reload = 0; } });
-    battle.logs.unshift('⚔ 일기토 승리! 적장을 꺾어 적 사기가 무너졌다 — 전선 우세! (적 포격 −25% · 기함 내구 추가 타격) · 내 체력 ' + battle.playerDuelHp + '/' + battle.playerDuelMaxHp + ' — 같은 전투 연전에도 이 체력으로');
-    battle.banner = { text: '⚔ 일기토 승리 — 적 사기 붕괴!', life: 2.2, max: 2.2 };
-    battle.shake = Math.max(battle.shake, 0.5); sfx('win');
-    state.warScore = clamp(state.warScore + 4, 0, 100); state.reputation += 2;
-  } else {
-    state.morale = clamp(state.morale - Math.round(btMoraleLoss(6)), 0, 100);
-    if (ps && ps.alive) ps.hp = Math.max(1, ps.hp - 12);
-    battle.logs.unshift('⚠ 일기토 패배 — 아군 사기↓ (사기 −' + Math.round(btMoraleLoss(6)) + ' · 기함 내구 −12) · 응급처치 체력 ' + battle.playerDuelHp + '/' + battle.playerDuelMaxHp + ' — 같은 전투 연전 시 이 체력으로');
-    battle.banner = { text: '⚠ 일기토 패배 — 아군 사기↓', life: 2, max: 2 };
-    sfx('lose');
-  }
-  updateBattleUI(); btRefreshControls();
-  if (battle && battle.phase === 'fight') btCheckEnd();
-}
+/* ---------- v3.9.15 — ⚔️ 일기토 도전 버튼은 접현 돌격(battleBoard)으로 통합 — 기함 접현 승리 시 적 사기 붕괴 보상 발동 ---------- */
 function boardingFromBattle(){ battleBoard(); }
 function btAfterBoard(tgtId, win){
   if (!battle) return;
@@ -8649,9 +8654,14 @@ function btAfterBoard(tgtId, win){
     if (tgt.isFlag){
       battle.stats.capturedFlag = true;
       battle.ships.forEach(e => { if (e.side === 'enemy' && e.alive){ e.alive = false; e.sinking = 0.5; e.surrendered = true; e.hp = 0; } });
-      battle.logs.unshift('⚔ 적 기함 나포! 남은 적선이 항복했다!');
-      battle.banner = { text: '⚔ 적 기함 나포!', life: 2.2, max: 2.2 };
-      battle.shake = 0.5; sfx('win');
+      // v3.9.15 — 구 ⚔️ 일기토 도전 통합: 접현 돌격에서 적 기함 일기토 승리 → 적 사기 붕괴 보상 발동
+      battle.moraleCollapse = true;   // 적 포격 위력 −25%
+      const _extra = Math.round(tgt.maxHp * 0.35); tgt.hp = Math.max(0, tgt.hp - _extra);
+      battle.ships.forEach(e => { if (e.side === 'enemy' && e.alive){ e.status.fire = Math.max(e.status.fire, 3); e.reload = 0; } });
+      battle.logs.unshift('⚔ 적 기함 나포! 남은 적선이 항복했다! · 일기토 승리 — 적 사기 붕괴 (적 포격 −25% · 기함 내구 추가 타격 −' + _extra + ')');
+      battle.banner = { text: '⚔ 적 기함 나포 — 적 사기 붕괴!', life: 2.2, max: 2.2 };
+      battle.shake = Math.max(battle.shake, 0.5); sfx('win');
+      state.warScore = clamp((state.warScore || 0) + 4, 0, 100); state.reputation = (state.reputation || 0) + 2;
     } else {
       battle.logs.unshift('⚔ ' + tgt.name + ' 나포 성공!');
       sfx('win');
@@ -10016,6 +10026,171 @@ const PRISON_SMALL_SHIP = { '조선':'맹선', '일본':'세키부네', '명나�
 let prisonView = 'main';
 
 function prisonHas(){ return !!(state && state.captivity); }
+/* ============================================================================
+   v3.9.15 — 선상 포로 · 조건부 탈출 · 적장 재등용(대칭) · 선상 해전 · 반복 거절 처형 위험
+   · 해전 패배 포로는 mode 'ship' — 적 호송선 위에서 실제 바다를 항해(날마다 이동)
+   · 탈출은 항구 정박 중이거나 인근(<=60px)에 다른 배가 있을 때만
+   · 적장은 5~7일 주기로 등용(귀순)을 재제안 · 거절 누적 3회부터 처형 위험(15/30/45%)
+============================================================================ */
+function prisonMode(c){ return (c && c.mode) || 'port'; }
+function prisonShipStatusText(c){
+  if (!c) return '';
+  if (c.dockedPortId){ const dp = getPort(c.dockedPortId); return (dp ? dp.name : '항구') + '항 정박 중'; }
+  return '항해 중';
+}
+function prisonShipLine(c){ return `⛓ 선상 포로 — ${c.captorName} 호송선 (${prisonShipStatusText(c)})`; }
+function prisonNearbyFleets(c, maxDist){
+  const lim = maxDist != null ? maxDist : 60;
+  const out = [];
+  if (!state || !c) return out;
+  const sx = c.shipX != null ? c.shipX : state.player.x, sy = c.shipY != null ? c.shipY : state.player.y;
+  (state.aiFleets || []).forEach(f => {
+    if (!f || f.x == null || f.sideQuestId) return;
+    const d = wDist(f.x, f.y, sx, sy);
+    if (d <= lim) out.push({ fleet: f, fleetId: f.id || null, name: f.captain || f.name || '함대', faction: f.faction || null, kind: f.kind || null, dist: d, x: f.x, y: f.y });
+  });
+  out.sort((a, b) => a.dist - b.dist);
+  return out;
+}
+function prisonFleetIsFriendly(fac){
+  if (!fac || !state) return false;
+  if (fac === state.player.faction) return true;
+  try { if (typeof diploRel === 'function' && diploRel(fac) >= 40) return true; } catch (e){}
+  return false;
+}
+function prisonCanEscapeNow(c){
+  c = c || (state && state.captivity);
+  if (!c) return { ok: false, reason: 'blocked', text: '탈출 불가' };
+  if (prisonMode(c) !== 'ship') return { ok: true, reason: 'port', text: '항구 포로막 — 탈출 가능' };
+  if (c.dockedPortId){ const dp = getPort(c.dockedPortId); return { ok: true, reason: 'docked', text: '⛓ 호송선 정박 중 (' + (dp ? dp.name : '항구') + ') — 탈출 가능' }; }
+  const near = prisonNearbyFleets(c, 60);
+  if (near.length) return { ok: true, reason: 'nearby', text: '⛵ 인근 선박 접근 — ' + near[0].name + ' (' + Math.round(near[0].dist) + 'px) · 탈출 가능', ship: near[0] };
+  return { ok: false, reason: 'opensea', text: '🌊 망망대해 — 항구 정박 또는 인근 선박 접근 시 탈출 가능' };
+}
+/* 호송선 항해 — 해로 A*로 다음 항구까지 이동(하루 예산만큼 전진) */
+function prisonShipSeaRouteTo(c, portId){
+  const p = getPort(portId); if (!p || !c) return false;
+  const sx = c.shipX != null ? c.shipX : state.player.x, sy = c.shipY != null ? c.shipY : state.player.y;
+  const tx = p.dockX != null ? p.dockX : p.x, ty = p.dockY != null ? p.dockY : p.y;
+  let route = null;
+  try { route = (typeof findSeaRoute === 'function') ? findSeaRoute(sx, sy, tx, ty) : null; } catch (e){ route = null; }
+  if (!route || route.length < 2) route = [{ x: sx, y: sy }, { x: tx, y: ty }];
+  let px = 0; for (let i = 1; i < route.length; i++) px += Math.hypot(wrapDX(route[i].x - route[i - 1].x), route[i].y - route[i - 1].y);
+  let days = 1;
+  try { const est = (typeof seaRouteKmDays === 'function') ? seaRouteKmDays(route) : null; if (est && est.days > 0) days = Math.max(1, Math.ceil(est.days)); } catch (e){ days = Math.max(1, Math.ceil(px / 20)); }
+  c.route = route.map(q => ({ x: q.x, y: q.y }));
+  c.routeIdx = 1; c.legPxPerDay = px / Math.max(1, days); c.legDays = days; c.legDay = 0;
+  c.targetPortId = portId; c.dockedPortId = null;
+  return true;
+}
+function prisonShipPickNextPort(c, excludeId){
+  const owners = PRISON_OWNERS[c.captorKind] || PRISON_OWNERS.japan;
+  let list = realPorts().filter(p => p.id !== excludeId && (owners.includes(p.owner) || p.owner === c.captorFaction));
+  if (!list.length) list = realPorts().filter(p => p.id !== excludeId);
+  if (!list.length) return null;
+  const sx = c.shipX, sy = c.shipY;
+  list.sort((a, b) => wDist(a.dockX != null ? a.dockX : a.x, a.dockY != null ? a.dockY : a.y, sx, sy) - wDist(b.dockX != null ? b.dockX : b.x, b.dockY != null ? b.dockY : b.y, sx, sy));
+  const top = list.slice(0, Math.min(5, list.length));
+  const i = Math.floor(hash01('pship|' + (c.captorName || '') + '|' + (state.dayCount || 0) + '|' + top.length) * top.length) % top.length;
+  return top[i];
+}
+function prisonShipStart(c){
+  if (!c) return;
+  if (c.shipX == null || c.shipY == null){ c.shipX = state.player.x; c.shipY = state.player.y; }
+  if (c.heading == null) c.heading = state.player.heading || 0;
+  c.dockedPortId = null;
+  let tp = c.targetPortId ? getPort(c.targetPortId) : null;
+  if (!tp){
+    const owners = PRISON_OWNERS[c.captorKind] || PRISON_OWNERS.japan;
+    let best = null, bd = 1e9;
+    realPorts().forEach(p => {
+      const own = owners.includes(p.owner);
+      const d = wDist(p.dockX != null ? p.dockX : p.x, p.dockY != null ? p.dockY : p.y, c.shipX, c.shipY) + (own ? 0 : 100000);
+      if (d < bd){ bd = d; best = p; }
+    });
+    if (!best) best = prisonNearestPort(owners);
+    tp = best || null;
+  }
+  if (tp){ c.portId = tp.id; prisonShipSeaRouteTo(c, tp.id); }
+  state.player.x = c.shipX; state.player.y = c.shipY; state.player.heading = c.heading || state.player.heading;
+  state.player.route = null; state.player.target = null; state.player.routeMode = null; state.player.passenger = false; state.docked = false;
+  if (typeof view !== 'undefined' && view) view.follow = true;
+}
+function prisonShipAdvanceDay(){
+  const c = state && state.captivity; if (!c || prisonMode(c) !== 'ship') return;
+  if (c.dockedPortId){
+    c.dockedDays = (c.dockedDays || 0) + 1;
+    if (c.dockedDays >= 1){
+      const cur = c.dockedPortId, nx = prisonShipPickNextPort(c, cur);
+      if (nx){ c.dockedDays = 0; prisonShipSeaRouteTo(c, nx.id); addLog('⛓ 호송선 출항 — ' + ((getPort(cur) || {}).name || '-') + ' → ' + nx.name); }
+    }
+    if (c.dockedPortId){ const dp = getPort(c.dockedPortId); if (dp){ c.shipX = wrapX(dp.dockX != null ? dp.dockX : dp.x); c.shipY = dp.dockY != null ? dp.dockY : dp.y; state.player.x = c.shipX; state.player.y = c.shipY; } }
+    if (typeof view !== 'undefined' && view) view.follow = true;
+    return;
+  }
+  if (!c.route || c.routeIdx == null || c.routeIdx >= c.route.length) prisonShipStart(c);
+  if (!c.route) return;
+  let budget = c.legPxPerDay || 18, guard = 0;
+  while (budget > 1e-6 && c.route && c.routeIdx < c.route.length && guard++ < 400){
+    const wp = c.route[c.routeIdx];
+    const dx = wrapDX(wp.x - c.shipX), dy = wp.y - c.shipY;
+    const d = Math.hypot(dx, dy);
+    if (d <= budget + 1e-6){
+      if (d > 0.001) c.heading = Math.atan2(dy, dx);
+      c.shipX = wrapX(c.shipX + dx); c.shipY = c.shipY + dy; budget -= d; c.routeIdx++;
+    } else {
+      c.shipX = wrapX(c.shipX + dx / d * budget); c.shipY = c.shipY + dy / d * budget; c.heading = Math.atan2(dy, dx); budget = 0;
+    }
+  }
+  state.player.x = c.shipX; state.player.y = c.shipY; state.player.heading = c.heading || state.player.heading;
+  if (typeof view !== 'undefined' && view) view.follow = true;
+  if (c.route && c.routeIdx >= c.route.length){
+    const tp = getPort(c.targetPortId);
+    c.dockedPortId = c.targetPortId; c.route = null; c.routeIdx = 0; c.dockedDays = 0; c.portId = c.targetPortId;
+    if (tp){ c.shipX = wrapX(tp.dockX != null ? tp.dockX : tp.x); c.shipY = tp.dockY != null ? tp.dockY : tp.y; state.player.x = c.shipX; state.player.y = c.shipY; }
+    addLog('⛓ 호송선 정박 — ' + (tp ? tp.name : '항구') + ' · 탈출 가능');
+  }
+}
+/* 적장 재등용 제안 — 플레이어가 적장을 등용하는 시스템(p10_capture)과 대칭 */
+function prisonOfferCooldown(name, refusals){ return 5 + (Math.floor(hash01('prec|' + (name || 'captor') + '|' + (refusals || 0)) * 3) % 3); }   // 5~7일
+function prisonExecMood(c){
+  if (!c) return 0;
+  if (c.captorFaction === 'pirate' || c.captorKind === 'pirate') return 1;
+  try {
+    if (typeof personaFor === 'function' && c.captorIcon){
+      const arch = personaFor(c.captorIcon).arch;
+      if (arch === 'corsair' || arch === 'conqueror') return 1;
+      if (arch === 'statesman' || arch === 'scholar' || arch === 'merchant') return -1;
+    }
+  } catch (e){}
+  return 0;
+}
+function prisonExecutionRiskPct(c){
+  const n = (c && c.recruitRefusals) || 0;
+  if (n <= 2) return 0;
+  let p = n === 3 ? 15 : (n === 4 ? 30 : 45);
+  const mood = prisonExecMood(c);
+  p += mood > 0 ? 10 : (mood < 0 ? -10 : 0);
+  return clamp(p, 0, 60);
+}
+function prisonRecruitOfferReady(c){
+  if (!c || !c.canDefect) return false;
+  if (c.nextRecruitDay == null) return false;
+  return (state.dayCount || 0) >= c.nextRecruitDay;
+}
+function prisonRecruitOfferDialogue(c){
+  const dip = Math.round(state.player.diplo || 50), rep = Math.round(state.reputation || 0), n = c.recruitRefusals || 0;
+  const nm = state.player.name || '그대';
+  let l1;
+  if (n <= 0) l1 = `“${nm}, 자네 솜씨가 아까워. 내 휘하로 들어오지 않겠나?”`;
+  else if (n <= 2) l1 = `“또 묻겠네, ${nm}. 바다는 강한 자 편일세 — 내 함대라면 더 크게 쓸 수 있어.”`;
+  else l1 = `“이번이 마지막 회유다, ${nm}. 고개를 숙이든가, 아니면… 각오해라.”`;
+  let l2;
+  if (dip >= 65 || rep >= 60) l2 = `“${nm}의 이름은 이미 바다에 알려져 있지. 내 곁이면 그 이름이 더 빛나겠군.”`;
+  else if (dip < 45) l2 = `“항복해도 목숨은 보장한다. 다만 더 거절하면 내 인내심도 끝이지.”`;
+  else l2 = `“나는 등용한 자를 아낀다. 자네가 적장을 다루듯 — 나도 자네를 정성껏 모시겠네.”`;
+  return [l1, l2];
+}
 function prisonPortOf(c){ return getPort(c.portId); }
 function prisonNearestPort(owners){
   let best = null, bd = 1e9;
@@ -10064,7 +10239,8 @@ function prisonGuardName(c){
 }
 function prisonDialogue(c, port){
   const pn = port ? port.name : '적 항구';
-  const l1 = `쇠사슬이 손목을 파고든다. ${pn}의 포로막이다.`;
+  const ship = prisonMode(c) === 'ship';
+  const l1 = ship ? `쇠사슬이 손목을 파고든다. ${c.captorName}의 호송선 선창이다.` : `쇠사슬이 손목을 파고든다. ${pn}의 포로막이다.`;
   const repUp = (state.reputation || 0) >= 50;
   let l2;
   if (repUp) l2 = `“그 이름, 들어 보았다. 몸값은 깎아 주지.”`;
@@ -10115,11 +10291,14 @@ function prisonBeginFromBattle(b, maxHp, reasons){
   const captorIcon = b.img || ({ japan:'konishi', ming:'lirusong', pirate:'drake', trade:'felipe' }[kind] || 'konishi');
   const captorName = b.enemyName || '적 함대';
   const c = {
+    mode: 'ship',   // v3.9.15 — 해전 패배 포로 = 적 호송선 선상 포로 (적 배를 타고 바다를 이동)
     captorName, captorFaction: kind, captorKind: kind, captorIcon, portId, ransomCost,
     daysHeld: 1, attemptCount: 0,
     canDefect: ['japan', 'ming', 'pirate'].includes(kind) || (!!b.boss && kind === 'trade'),
     reason: reasons.join(' · '),
-    seizedSilver, seizedShip, lastResult: null
+    seizedSilver, seizedShip, lastResult: null,
+    shipX: null, shipY: null, heading: state.player.heading || 0, route: null, routeIdx: 1, targetPortId: null, dockedPortId: null, captorFleetId: null,
+    recruitRefusals: 0, nextRecruitDay: (state.dayCount || 0) + prisonOfferCooldown(captorName || 'captor', 0), lastShipBattleDay: null
   };
   state.captivity = c;
   state.shipHp = Math.max(10, Math.round((maxHp || 120) * 0.12));
@@ -10128,9 +10307,12 @@ function prisonBeginFromBattle(b, maxHp, reasons){
   state.stats = state.stats || {};
   state.stats.losses = (state.stats.losses || 0) + 1;
   state.stats.captured = (state.stats.captured || 0) + 1;
-  prisonMoveTo(portId);
+  // v3.9.15 — 해전이 벌어진 바다 위에서 호송선 항해 개시 (항구로 끌고 가지 않고 선상에서 이동)
+  c.shipX = state.player.x; c.shipY = state.player.y;
+  try { const _nf = prisonNearbyFleets(c, 90); if (_nf.length) c.captorFleetId = _nf[0].fleetId || null; } catch (e){}
+  prisonShipStart(c);
   const pn = port ? port.name : '적 항구';
-  prisonHistory('capture', `⛓ ${captorName}에 패배해 ${pn}에서 포로가 되었다 (몸값 ${ransomCost}냥 · 사유: ${c.reason})`);
+  prisonHistory('capture', `⛓ ${captorName}에 패배해 ${pn}행 호송선 선상 포로가 되었다 (몸값 ${ransomCost}냥 · 사유: ${c.reason})`);
   if (typeof superiorOnCapture === 'function') superiorOnCapture();
   return c;
 }
@@ -10144,9 +10326,11 @@ function prisonBeginFromSuperior(sup, portId){
   let seizedShip = null;
   if ((state.ships || []).length > 1) seizedShip = state.ships.pop();
   state.captivity = {
+    mode: 'port',   // v3.9.15 — 육상·상관 배신 감금은 항구 포로막 유지
     captorName: sup.name, captorFaction: 'superior', captorKind: 'superior', captorIcon: sup.icon, portId: pid,
     ransomCost, daysHeld: 1, attemptCount: 0, canDefect: true,
     reason: '하극상 실패 · 반란 미수', seizedSilver, seizedShip, lastResult: null,
+    recruitRefusals: 0, nextRecruitDay: (state.dayCount || 0) + prisonOfferCooldown(sup.name || 'superior', 0), lastShipBattleDay: null,
     captorInfo: { name: sup.name, faction: sup.faction, icon: sup.icon, source: sup.source || 'start' }
   };
   state.shipHp = Math.max(10, Math.round((state.shipMaxHp || 120) * 0.15));
@@ -10173,6 +10357,7 @@ function prisonEscapeChance(){
   let pct = 30 + (wit - 50) * 0.35 + (naval - 50) * 0.15 + (c.attemptCount || 0) * 10;
   const helper = prisonLoyalHelper();
   if (helper) pct += 25;
+  pct -= (c.guardLevel || 0) * 5;   // v3.9.15 — 반복 거절로 감시 강화
   pct = clamp(pct, 5, 95);
   return { pct: Math.round(pct), helper };
 }
@@ -10180,6 +10365,7 @@ function prisonEscapeChance(){
 /* ---------- 모달 ---------- */
 function prisonTitle(){
   const c = state.captivity; if (!c) return '⛓ 감금';
+  if (prisonMode(c) === 'ship') return `⛓ 선상 포로 — ${c.captorName} 호송선 (${prisonShipStatusText(c)})`;
   const port = prisonPortOf(c);
   return `⛓ 감금 — ${c.captorName} (${port ? port.name : '-'})`;
 }
@@ -10195,37 +10381,71 @@ function closePrisonModal(){ document.getElementById('modal-prison').classList.r
 function prisonMainHtml(){
   const c = state.captivity;
   const port = prisonPortOf(c);
+  const shipMode = prisonMode(c) === 'ship';
   const ch = prisonEscapeChance();
   const afford = (state.silver || 0) >= c.ransomCost;
   const icon = PORTRAITS[c.captorIcon] || '';
   const lines = prisonDialogue(c, port);
   const msg = c.lastResult ? `<div class="ps-msg ${c.lastResult.ok ? 'ok' : 'fail'}" id="ps-msg">${esc(c.lastResult.text)}</div>` : '';
   const defLabel = prisonDefectLabel(c);
+  const escNow = prisonCanEscapeNow(c);
+  const offerReady = prisonRecruitOfferReady(c);
+  const refusals = c.recruitRefusals || 0;
+  const execPct = prisonExecutionRiskPct(c);
+  const waitDays = Math.max(0, (c.nextRecruitDay != null ? c.nextRecruitDay : 0) - (state.dayCount || 0));
+  const placeBadge = shipMode
+    ? `<span class="ps-badge dark" id="ps-ship-line">${esc(prisonShipLine(c))}</span>`
+    : `<span class="ps-badge dark">⛓ ${esc(port ? port.name : '적 항구')} 포로막</span>`;
+  const offerHtml = offerReady ? (function(){
+    const dl = prisonRecruitOfferDialogue(c);
+    const cdNext = prisonOfferCooldown(c.captorName || 'captor', refusals + 1);
+    return `<div class="ps-offer" id="ps-recruit-offer" data-refusals="${refusals}" data-exec="${execPct}">
+      <div class="ps-offer-head">🤝 ${esc(c.captorName)}의 재등용 제안</div>
+      <div class="ps-offer-say"><p>${esc(dl[0])}</p><p>${esc(dl[1])}</p></div>
+      <div class="ps-offer-basis" id="ps-offer-basis">🔎 설득 근거 — 외교 ${Math.round(state.player.diplo || 50)} · 명성 ${Math.round(state.reputation || 0)} · 누적 거절 ${refusals}회</div>
+      <div class="ps-offer-warn" id="ps-exec-warn">⚠ 누적 거절 ${refusals}회 · 처형 위험 ${execPct}%</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn" id="ps-recruit-accept" onclick="prisonAcceptRecruitOffer()"><b>🤝 등용 수락</b><div class="ps-sub ok">${esc(c.captorName)} 휘하로 편입 · 즉시 석방</div></button>
+        <button class="paper-btn ps-btn" id="ps-recruit-refuse" onclick="prisonRefuseRecruitOffer()"><b>✊ 거절 (충성 유지)</b><div class="ps-sub no">처형 위험 ${execPct}% · 다음 제안 D-${cdNext}</div></button>
+      </div>
+    </div>`;
+  })() : '';
+  const offerWait = (!offerReady && c.canDefect) ? `<div class="ps-note" id="ps-offer-wait">🤝 ${esc(c.captorName)}의 재등용 제안 D-${waitDays}일${refusals ? ` · 누적 거절 ${refusals}회 · 처형 위험 ${execPct}%` : ''}</div>` : '';
   return `${msg}
     <div class="ps-head">
       ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">⛓</div>`}
       <div class="ps-say"><p>${esc(lines[0])}</p><p>${esc(lines[1])}</p></div>
     </div>
     <div class="ps-badges">
-      <span class="ps-badge dark">⛓ ${esc(port ? port.name : '적 항구')} 포로막</span>
+      ${placeBadge}
       <span class="ps-badge">📅 감금 ${c.daysHeld}일</span>
       <span class="ps-badge">🪙 몸값 ${fmt(c.ransomCost)}냥</span>
       <span class="ps-badge">🏃 탈출 ${ch.pct}%</span>
       <span class="ps-badge warn">⚠ ${esc(c.reason)}</span>
     </div>
+    ${offerHtml}
+    ${offerWait}
     <div class="ps-acts">
-      <button class="paper-btn ps-btn" id="ps-escape" onclick="openPrisonModal('escape')"><b>🏃 탈출 시도</b><div class="ps-sub ok">언제든 가능</div></button>
+      <button class="paper-btn ps-btn" id="ps-escape" ${escNow.ok ? '' : 'disabled'} onclick="openPrisonModal('escape')"><b>🏃 탈출 시도</b><div class="ps-sub ${escNow.ok ? 'ok' : 'no'}">${escNow.ok ? (shipMode ? '정박·인근 선박 — 탈출 가능' : '언제든 가능') : '조건 미충족'}</div></button>
       <button class="paper-btn ps-btn" id="ps-defect" ${c.canDefect ? '' : 'disabled'} onclick="openPrisonModal('defect')"><b>🏳 항복·귀순</b><div class="ps-sub ${c.canDefect ? 'ok' : 'no'}">${c.canDefect ? esc(defLabel) + ' 전향' : '귀순 불가'}</div></button>
       <button class="paper-btn ps-btn" id="ps-ransom" ${afford ? '' : 'disabled'} onclick="prisonRansomPay()"><b>🪙 몸값 석방</b><div class="ps-sub ${afford ? 'ok' : 'no'}">${afford ? fmt(c.ransomCost) + '냥 지불' : '은화 ' + fmt(c.ransomCost) + '냥 필요'}</div></button>
     </div>
+    ${shipMode ? `<div class="ps-acts one" style="margin-top:6px;"><button class="paper-btn ps-btn" id="ps-wait-day" onclick="prisonWaitDay()"><b>⏳ 다음 날 대기</b><div class="ps-sub">호송선 항해 — 항구 정박·인근 선박 대기</div></button></div>` : ''}
+    ${escNow.ok ? '' : `<div class="ps-note" id="ps-escape-hint">${esc(escNow.text)}</div>`}
     <div class="ps-note">감금 중에는 항해·출항이 잠긴다. 창을 닫아도 상단 <b>⛓ 감금 중 — 대응</b> 배지로 다시 열 수 있다.</div>`;
 }
 function prisonEscapeHtml(){
   const c = state.captivity;
   const ch = prisonEscapeChance();
+  const escNow = prisonCanEscapeNow(c);
+  if (!escNow.ok){
+    return `<div class="ps-note" id="ps-escape-blocked">${esc(escNow.text)}</div>
+    <button class="small paper-btn ps-back" id="ps-back" onclick="openPrisonModal('main')">← 돌아가기</button>`;
+  }
   const helperTxt = ch.helper ? `👥 부관 ${ch.helper.name} (충성 ${ch.helper.loyalty}) +25%` : '👥 충성 65+ 부관 없음';
   const tries = c.attemptCount || 0;
-  return `<div class="ps-badges">
+  const escNote = prisonMode(c) === 'ship' ? `<div class="ps-note" id="ps-escape-cond">${esc(escNow.text)}</div>` : '';
+  return `${escNote}<div class="ps-badges">
       <span class="ps-badge dark">🌙 야간 탈출 ${ch.pct}%</span>
       <span class="ps-badge">🧠 지략 ${state.player.wit || 50}</span>
       <span class="ps-badge">⛵ 항해 ${state.player.naval || 50}</span>
@@ -10279,12 +10499,16 @@ function prisonBlocksAction(){
 /* ---------- 탈출 시도 ---------- */
 function prisonTryNightEscape(){
   if (!state || !state.captivity) return;
+  const now = prisonCanEscapeNow(state.captivity);
+  if (!now.ok){ toast(now.text, 2400); return; }
   const ch = prisonEscapeChance();
   if (Math.random() * 100 < ch.pct) prisonRelease('escape', { helper: ch.helper, pct: ch.pct });
   else prisonFailAttempt('야간 탈출 실패 — 감시병에게 붙잡혔다.');
 }
 function prisonGuardDuel(){
   const c = state.captivity; if (!c) return;
+  const now = prisonCanEscapeNow(c);
+  if (!now.ok){ toast(now.text, 2400); return; }
   document.getElementById('modal-prison').classList.remove('show');
   c.lastResult = null;
   // v3.8.4 — '왜군 감시대장' 같은 generic 대신 세력별 고유 이름의 감시병
@@ -10324,8 +10548,63 @@ function prisonFailAttempt(msg){
   state.captivity = null;                 // 날짜 진행 중 이벤트 모달이 재오픈하지 않게 잠시 해제
   passDays(days);
   state.captivity = c;
+  if (prisonMode(c) === 'ship'){ for (let i = 0; i < days; i++) prisonShipAdvanceDay(); }   // v3.9.15 — 실패로 흐른 날만큼 호송선도 항해
   renderHUD(true); drawMap(); saveGame(true);
   if (state.captivity) openPrisonModal('main');
+}
+/* v3.9.15 — 선상 포로: 하루 대기(호송선 항해 · 조건부 탈출 · 선상 해전 대기) */
+function prisonWaitDay(){
+  if (!state || !state.captivity) return;
+  const c = state.captivity;
+  if (prisonMode(c) !== 'ship') return;
+  closePrisonModal();
+  passDays(1);
+  renderHUD(true); drawMap(); saveGame(true);
+  if (state.captivity && !document.querySelector('.modal-overlay.show')) openPrisonModal('main');
+}
+/* ---------- v3.9.15 — 적장 재등용 수락·거절·처형 판정 ---------- */
+function prisonAcceptRecruitOffer(){
+  const c = state.captivity; if (!c || !c.canDefect) return;
+  c.recruitAccepted = true;
+  prisonDoDefect({ source: 'recruited' });
+}
+function prisonRefuseRecruitOffer(forceRoll){
+  const c = state.captivity; if (!c) return;
+  c.recruitRefusals = (c.recruitRefusals || 0) + 1;
+  const n = c.recruitRefusals;
+  const execPct = prisonExecutionRiskPct(c);
+  const roll = (typeof forceRoll === 'number') ? forceRoll : (Math.random() * 100);
+  if (execPct > 0 && roll < execPct){ prisonExecutedByCaptor(c); return; }
+  const nextCd = prisonOfferCooldown(c.captorName || 'captor', n);
+  c.nextRecruitDay = (state.dayCount || 0) + nextCd;
+  let reaction;
+  if (n === 1){
+    const oldR = c.ransomCost;
+    c.ransomCost = Math.max(60, Math.round(c.ransomCost * 0.9));   // 첫 거절 — 충성에 대한 예우(몸값 10% 할인)
+    reaction = `몸값 ${oldR}→${c.ransomCost}냥 (예우)`;
+  } else {
+    c.guardLevel = (c.guardLevel || 0) + 1;                         // 반복 거절 — 감시 강화(탈출 −5%)
+    reaction = `감시 강화 (탈출 −5%)`;
+  }
+  const warn = execPct > 0 ? ` · ⚠ 처형 위험 ${execPct}%` : (n === 2 ? ' · 다음 거절부터 처형 위험' : '');
+  c.lastResult = { ok: false, text: `✊ 재등용 거절 (누적 ${n}회) — ${reaction} · 다음 제안 D-${nextCd}${warn}` };
+  addLog(`✊ ${c.captorName}의 재등용 거절 — 누적 ${n}회 · ${reaction} · 다음 제안 D-${nextCd}${warn}`);
+  sfx('lose');
+  renderHUD(true); drawMap(); saveGame(true);
+  openPrisonModal('main');
+}
+function prisonExecutedByCaptor(c){
+  const nm = c.captorName;
+  state.captivity = null;
+  state.stats = state.stats || {};
+  state.stats.executedByCaptor = (state.stats.executedByCaptor || 0) + 1;
+  addLog(`⚔ 처형 선고 — ${nm}의 끝없는 회유를 거부했다`);
+  state.history = state.history || [];
+  state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type: 'execution', text: `⚔ 처형 선고 — ${nm}의 끝없는 회유를 거부했다 (누적 거절 ${c.recruitRefusals || 0}회)` });
+  closePrisonModal();
+  if (typeof killPlayer === 'function') killPlayer(`처형 선고 — ${nm}의 끝없는 회유를 거부했다`);
+  else { state.pendingDeath = { cause: `처형 선고 — ${nm}의 끝없는 회유를 거부했다`, day: state.dayCount || 0 }; if (typeof openDeathModal === 'function') openDeathModal(); }
+  renderHUD(true); saveGame(true);
 }
 
 /* ---------- 석방(탈출·귀순·몸값) 공통 ---------- */
@@ -10336,9 +10615,10 @@ function prisonRelease(kind, opts){
   const days = Math.max(0, Math.min(30, c.daysHeld || 0));
   const port = prisonPortOf(c);
   let targetId = null, healPct = 0.3, gainedShip = null, recovered = null, target = null;
-  if (kind === 'defect'){ targetId = c.portId; healPct = 0.4; target = opts.target || prisonDefectLabel(c); }
-  else if (kind === 'ransom'){ targetId = prisonFriendlyPortId(c.portId); healPct = 0.35; }
-  else { targetId = prisonFriendlyPortId(c.portId); healPct = 0.3; }
+  const homePortId = (prisonMode(c) === 'ship' && c.dockedPortId) ? c.dockedPortId : c.portId;   // v3.9.15 — 선상 포로는 정박 항구/호송 목적지 기준
+  if (kind === 'defect'){ targetId = homePortId; healPct = 0.4; target = opts.target || prisonDefectLabel(c); }
+  else if (kind === 'ransom'){ targetId = prisonFriendlyPortId(homePortId); healPct = 0.35; }
+  else { targetId = prisonFriendlyPortId(homePortId); healPct = 0.3; }
   state.captivity = null;
   // 부관 충성 소폭 변동 (감금 기간만큼 소홀)
   const drift = -Math.min(8, Math.round(days * 0.5 * 10) / 10);
@@ -10360,13 +10640,17 @@ function prisonRelease(kind, opts){
     state.ships = state.ships || []; state.ships.push(smallName); gainedShip = smallName;
   }
   state.stats = state.stats || {};
-  if (kind === 'escape' || kind === 'duel-escape') state.stats.escapes = (state.stats.escapes || 0) + 1;
+  if (kind === 'escape' || kind === 'duel-escape' || kind === 'rescue') state.stats.escapes = (state.stats.escapes || 0) + 1;
   if (kind === 'ransom') state.stats.ransoms = (state.stats.ransoms || 0) + 1;
   if (kind === 'defect') state.stats.defects = (state.stats.defects || 0) + 1;
-  const info = { kind, days, targetId, targetName: tgtName, healPct, gainedShip, recovered, helper: opts.helper || null, drift, target, captorName: c.captorName, captorFaction: c.captorFaction, captivity: c };
+  const _src = opts.source || 'surrender';
+  const info = { kind, days, targetId, targetName: tgtName, healPct, gainedShip, recovered, helper: opts.helper || null, drift, target, source: _src, rescued: !!opts.rescued, opponent: opts.opponent || null, captorName: c.captorName, captorFaction: c.captorFaction, captivity: c };
   let txt = '';
   if (kind === 'escape') txt = `🏃 야간 탈출 성공 — ${c.captorName}의 감금을 벗어나 ${tgtName}에 상륙 (감금 ${days}일)`;
   else if (kind === 'duel-escape') txt = `⚔ 감시병 제압 성공 — ${c.captorName}의 감금을 깨고 ${tgtName}로 탈출` + (recovered && recovered.silver ? ` · 빼앗긴 은화 ${recovered.silver}냥 회수` : '') + (recovered && recovered.ship ? ` · ${recovered.ship} 회수` : '');
+  else if (kind === 'rescue') txt = opts.rescued
+    ? `⚓ 선상 해전 혼전 — ${opts.opponent ? opts.opponent.name : '아군 함선'}의 구출로 ${c.captorName}의 호송선을 벗어나 ${tgtName}에 상륙`
+    : `⚓ 선상 해전 혼전 탈출 — ${c.captorName}의 호송선을 벗어나 ${tgtName}에 상륙 (조각배)`;
   else if (kind === 'ransom') txt = `🪙 몸값 ${c.ransomCost}냥 지불 — ${c.captorName}에게서 석방되어 ${tgtName}로 복귀`;
   else if (kind === 'defect') txt = `🏳 항복·귀순 — ${c.captorName}에 항복해 ${state.player.faction} 소속 ${target} 부하로 전향`;
   prisonHistory(kind, txt);
@@ -10380,10 +10664,11 @@ function prisonRelease(kind, opts){
 function prisonShowReleaseResult(info){
   const c = info.captivity;
   const isDuel = info.kind === 'duel-escape';
-  const title = info.kind === 'ransom' ? ('🪙 몸값 석방 — ' + info.captorName) : (isDuel ? '⚔ 감시병 제압 — 탈출 성공!' : '🏃 탈출 성공 — ' + info.captorName);
+  const isRescue = info.kind === 'rescue';
+  const title = info.kind === 'ransom' ? ('🪙 몸값 석방 — ' + info.captorName) : (isRescue ? (info.rescued ? '⚓ 선상 해전 — 아군 구출 성공!' : '⚓ 선상 해전 — 혼전 탈출 성공!') : (isDuel ? '⚔ 감시병 제압 — 탈출 성공!' : '🏃 탈출 성공 — ' + info.captorName));
   const rec = info.recovered || {};
   const rows = [
-    `<div><span>탈출 방식</span><b>${info.kind === 'ransom' ? '몸값 지불' : isDuel ? '감시병 제압' : '야간 탈출'}</b></div>`,
+    `<div><span>탈출 방식</span><b>${info.kind === 'ransom' ? '몸값 지불' : isRescue ? (info.rescued ? '아군 구출' : '혼전 조각배 탈출') : isDuel ? '감시병 제압' : '야간 탈출'}</b></div>`,
     `<div><span>복귀 항구</span><b>${esc(info.targetName)}</b></div>`,
     `<div><span>감금 일수</span><b>${info.days}일 경과</b></div>`,
     `<div><span>선체 수리</span><b>${Math.round(info.healPct * 100)}%</b></div>`,
@@ -10396,7 +10681,7 @@ function prisonShowReleaseResult(info){
   if (info.gainedShip) extra.push('🚤 소형선 <b>' + esc(info.gainedShip) + '</b> 지급');
   if (info.helper) extra.push('👥 부관 <b>' + esc(info.helper.name) + '</b> 구출 도움 — 충성 +10');
   const html = `<div class="bt-res ps-result" id="escape-result" data-kind="${esc(info.kind)}" data-ok="1">
-      <div class="bt-res-hero">${isDuel ? '⚔' : info.kind === 'ransom' ? '🪙' : '🏃'} <b>${esc(info.captorName)}</b>에게서 벗어났다!</div>
+      <div class="bt-res-hero">${isDuel ? '⚔' : info.kind === 'ransom' ? '🪙' : isRescue ? '⚓' : '🏃'} <b>${esc(info.captorName)}</b>에게서 벗어났다!</div>
       <div class="bt-res-grid">${rows}</div>
       <div class="bt-res-loot"><b>결과</b> — ${extra.length ? extra.join(' · ') : '무사히 풀려났다'}${info.kind === 'ransom' ? ' · 은화 −' + fmt(c.ransomCost) + '냥' : ''}</div>
     </div>`;
@@ -10415,7 +10700,8 @@ function prisonRansomPay(){
 }
 
 /* ---------- 항복·귀순 ---------- */
-function prisonDoDefect(){
+function prisonDoDefect(opts){
+  opts = opts || {};
   const c = state.captivity; if (!c || !c.canDefect) return;
   const target = prisonDefectLabel(c);
   const oldF = state.player.faction || '무소속';
@@ -10435,8 +10721,14 @@ function prisonDoDefect(){
   state.player.faction = target;
   state.safePorts = state.safePorts || [];
   if (!state.safePorts.includes(c.portId)) state.safePorts.push(c.portId);
+  const src = opts.source || 'surrender';
+  if (src === 'recruited'){
+    // v3.9.15 — 적장의 재등용 제안을 수락: 해당 세력과 관계 개선 + 부하 편입(source 'recruited')
+    if (typeof v37FactionChanged === 'function') v37FactionChanged(target);
+    if (typeof diploAdjust === 'function') diploAdjust(target, 10);
+  }
   closePrisonModal();
-  const info = prisonRelease('defect', { target });
+  const info = prisonRelease('defect', { target, source: src });
   prisonShowDefectResult({ target, oldF, repLoss, silverLost, cargoLost, upset, info });
 }
 function prisonShowDefectResult(r){
@@ -10444,6 +10736,7 @@ function prisonShowDefectResult(r){
   const c = info.captivity;
   const port = getPort(c.portId);
   const sup = state.superior;
+  const recruited = (info.source === 'recruited');
   const rows = [
     `<div><span>소속</span><b>${esc(r.oldF)} → ${esc(r.target)}</b></div>`,
     `<div><span>명성</span><b>−${r.repLoss}</b></div>`,
@@ -10452,8 +10745,8 @@ function prisonShowDefectResult(r){
     `<div><span>부관 불만</span><b>${r.upset.length ? esc(r.upset.join(', ')) + ' −10' : '없음'}</b></div>`,
     `<div><span>석방·출입</span><b>${esc(port ? port.name : '-')} 안전 출입</b></div>`
   ].join('');
-  const html = `<div class="bt-res ps-result" id="defect-result" data-faction="${esc(r.target)}" data-source="surrender">
-      <div class="bt-res-hero">🏳 ${esc(r.oldF)} → <b>${esc(r.target)}</b> 전향 · 🫡 부하 모드</div>
+  const html = `<div class="bt-res ps-result" id="defect-result" data-faction="${esc(r.target)}" data-source="${recruited ? 'recruited' : 'surrender'}">
+      <div class="bt-res-hero">${recruited ? '🤝' : '🏳'} ${esc(r.oldF)} → <b>${esc(r.target)}</b> ${recruited ? '등용 수락 · 편입' : '전향'} · 🫡 부하 모드</div>
       <div class="bt-res-grid">${rows}</div>
       <div class="bt-res-loot"><b>귀순 보상</b> — 즉시 석방 · ${esc(port ? port.name : '-')} 안전 출입 · 선체 ${Math.round(info.healPct * 100)}% 긴급 수리${info.gainedShip ? ' · 소형선 <b>' + esc(info.gainedShip) + '</b> 지급' : ''}${info.days ? ' · 감금 ' + info.days + '일 경과' : ''}</div>
       ${sup ? `<div class="bt-res-loot" id="defect-superior" style="margin-top:6px;"><b>🫡 새 상관 — ${esc(sup.name)}</b> (${esc(sup.faction)} · ${esc(sup.icon ? '초상' : '')}) — 상관 함대를 따라다니며 임무를 수행하라. 좌상단 <b>[상관 명령]</b> 배지.</div>` : ''}
@@ -10465,11 +10758,137 @@ function prisonShowDefectResult(r){
 /* ---------- 저장/불러오기 훅 ---------- */
 function prisonAfterLoad(){
   if (state && state.captivity){
+    const c = state.captivity;
+    // v3.9.15 — 구 세이브 보정
+    if (!c.mode) c.mode = 'port';
+    if (c.recruitRefusals == null) c.recruitRefusals = 0;
+    if (c.nextRecruitDay == null) c.nextRecruitDay = (state.dayCount || 0) + prisonOfferCooldown(c.captorName || 'captor', 0);
+    if (c.mode === 'ship' && c.shipX == null){ c.shipX = state.player.x; c.shipY = state.player.y; }
     renderHUD(true); drawMap();
     if (!document.querySelector('.modal-overlay.show')) openPrisonModal('main');
     return true;
   }
   return false;
+}
+
+/* ============================================================================
+   v3.9.15 — 선상 해전 발생! (선상 포로 중 다른 함대 조우/교전)
+   결과 3갈래: ① 혼전 탈출·아군 구출(~45%, 우호 함대면 ↑) ② 새 승자에게 재포로(~40%) ③ 난전 중 전사(~15%)
+============================================================================ */
+function prisonShipBattleOpponent(c, near){
+  if (near && near.length){
+    const ally = near.find(n => prisonFleetIsFriendly(n.faction));
+    const pick = ally || near[0];
+    return { name: pick.name, faction: pick.faction || null, kind: (pick.fleet && pick.fleet.kind) || c.captorKind || 'japan', friendly: prisonFleetIsFriendly(pick.faction), fleetId: pick.fleetId || null };
+  }
+  return { name: '지나가던 해적선', faction: '무소속', kind: 'pirate', friendly: false, fleetId: null };
+}
+function prisonShipBattleOdds(c, opponent){
+  let esc = 45;
+  if (opponent && opponent.friendly) esc += 20;   // 아군·우호 세력이면 구출 확률 ↑
+  esc = clamp(esc, 25, 80);
+  const death = 15;
+  const recapture = 100 - esc - death;
+  return { escape: esc, recapture, death };
+}
+function prisonShipBattleCheck(opts){
+  opts = opts || {};
+  const c = state && state.captivity; if (!c || prisonMode(c) !== 'ship') return null;
+  const day = state.dayCount || 0;
+  if (!opts.force){
+    if (c.dockedPortId) return null;
+    if (c.lastShipBattleDay != null && day - c.lastShipBattleDay < 4) return null;
+    const near0 = prisonNearbyFleets(c, 65);
+    const r = Math.random();
+    const trig = (near0.length > 0 && r < 0.5) || (r < 0.08);
+    if (!trig) return null;
+  }
+  const near = opts.near || prisonNearbyFleets(c, 65);
+  const opponent = opts.opponent || prisonShipBattleOpponent(c, near);
+  return prisonShipBattleResolve({ roll: opts.roll, near, opponent, odds: opts.odds });
+}
+function prisonShipBattleResolve(opts){
+  opts = opts || {};
+  const c = state && state.captivity; if (!c || prisonMode(c) !== 'ship') return null;
+  const day = state.dayCount || 0;
+  c.lastShipBattleDay = day;
+  const near = opts.near || prisonNearbyFleets(c, 65);
+  const opponent = opts.opponent || prisonShipBattleOpponent(c, near);
+  const odds = opts.odds || prisonShipBattleOdds(c, opponent);
+  const roll = (opts.roll != null) ? Number(opts.roll) : (Math.random() * 100);
+  let outcome;
+  if (roll < odds.escape) outcome = 'escape';
+  else if (roll < odds.escape + odds.recapture) outcome = 'recapture';
+  else outcome = 'death';
+  const prevCaptor = c.captorName;
+  if (outcome === 'escape'){
+    const rescued = !!opponent.friendly;
+    addLog(`⚔ 선상 해전 발생! — ${opponent.name}과 교전 · ${rescued ? '아군 구출' : '혼전 탈출'}`);
+    const info = prisonRelease('rescue', { rescued, opponent });
+    return { outcome, odds, roll, opponent, info };
+  }
+  if (outcome === 'recapture'){
+    const nc = prisonRecaptureBy(c, opponent);
+    addLog(`⚔ 선상 해전 발생! — ${opponent.name}에 호송선 피격 · 해전 패배로 ${nc.captorName} 함선에 재포로!`);
+    const oddsTxt = `탈출 ${Math.round(odds.escape)}% · 재포로 ${Math.round(odds.recapture)}% · 사망 ${Math.round(odds.death)}%`;
+    const html = `<div class="bt-res ps-result" id="ship-battle-result" data-outcome="recapture" data-captor="${esc(nc.captorName)}">
+        <div class="bt-res-hero">⚔ <b>${esc(opponent.name)}</b>의 습격 — ${esc(prevCaptor)}의 호송선이 무너졌다</div>
+        <div class="bt-res-grid">
+          <div><span>교전 상대</span><b>${esc(opponent.name)}${opponent.faction ? ' (' + esc(opponent.faction) + ')' : ''}</b></div>
+          <div><span>결과</span><b>⚔ 해전 패배로 재포로</b></div>
+          <div><span>새 적장</span><b>${esc(nc.captorName)}</b></div>
+          <div><span>새 세력</span><b>${esc(nc.captorFaction)}</b></div>
+          <div><span>확률</span><b>${oddsTxt}</b></div>
+          <div><span>수송</span><b>${esc(prisonShipStatusText(nc))}</b></div>
+        </div>
+        <div class="bt-res-loot" id="ship-battle-note"><b>재포로</b> — ${esc(prevCaptor)}의 선창에서 ${esc(opponent.name)}의 배로 옮겨졌다. 해전 패배로 <b>${esc(nc.captorName)}</b> 함선에 재포로! (재등용 거절 누적 초기화)</div>
+        <div style="margin-top:8px;text-align:center;"><button class="primary" id="ship-battle-ok" onclick="closeGenericModal()">계속</button></div>
+      </div>`;
+    openSimpleModal('⚔ 선상 해전 발생!', html);
+    renderHUD(true); drawMap(); saveGame(true);
+    return { outcome, odds, roll, opponent, captor: nc };
+  }
+  // death — 난전·침몰로 선창에 갇힌 채 전사 (v35 전사/승계 흐름 연결)
+  addLog(`⚔ 선상 해전 발생! — ${opponent.name}의 포격으로 선창이 무너졌다 (난전 중 전사)`);
+  const oddsTxt = `탈출 ${Math.round(odds.escape)}% · 재포로 ${Math.round(odds.recapture)}% · 사망 ${Math.round(odds.death)}%`;
+  state.stats = state.stats || {};
+  state.stats.shipBattleDeaths = (state.stats.shipBattleDeaths || 0) + 1;
+  if (typeof killPlayer === 'function') killPlayer(`선상 해전 난전 중 전사 — ${opponent.name}의 포격`);
+  else { state.captivity = null; state.pendingDeath = { cause: `선상 해전 난전 중 전사 — ${opponent.name}`, day };
+    if (typeof openDeathModal === 'function') openDeathModal(); }
+  renderHUD(true); saveGame(true);
+  return { outcome, odds, roll, opponent, oddsTxt };
+}
+function prisonRecaptureBy(c, opponent){
+  const oppKind = (opponent && opponent.kind) || c.captorKind || 'japan';
+  let newName = (opponent && opponent.name) || '적 함대';
+  let newKind = oppKind;
+  let newIcon = null;
+  if (opponent && opponent.fleetId){
+    const f = (state.aiFleets || []).find(x => x && x.id === opponent.fleetId);
+    if (f){ newName = f.captain || f.name || newName; newIcon = f.captainHeroId || null; }
+  }
+  if (!newIcon && typeof cpResolveEnemyCommander === 'function'){
+    try {
+      const rc = cpResolveEnemyCommander({ name: newName, enemyName: newName, kind: newKind, faction: (opponent && opponent.faction) || null, img: null, heroFromImg: false, remember: true, seed: 'recap|' + newName + '|' + (state.dayCount || 0) });
+      if (rc && rc.name){ newName = rc.name; newIcon = rc.img || null; }
+    } catch (e){}
+  }
+  const sx = c.shipX != null ? c.shipX : state.player.x, sy = c.shipY != null ? c.shipY : state.player.y;
+  c.captorName = newName;
+  c.captorFaction = newKind;
+  c.captorKind = newKind;
+  c.captorIcon = newIcon || ({ japan: 'konishi', ming: 'lirusong', pirate: 'drake', trade: 'felipe' }[newKind] || c.captorIcon);
+  c.canDefect = ['japan', 'ming', 'pirate'].includes(newKind) || c.canDefect;
+  c.shipX = sx; c.shipY = sy; c.route = null; c.routeIdx = 1; c.dockedPortId = null; c.targetPortId = null; c.dockedDays = 0;
+  c.recruitRefusals = 0;
+  c.nextRecruitDay = (state.dayCount || 0) + prisonOfferCooldown(c.captorName || 'captor', 0);   // 재포로 — 새 적장에게 처음부터
+  c.attemptCount = 0; c.daysHeld = 1; c.guardLevel = 0;
+  c.ransomCost = clamp(Math.round(100 + (state.reputation || 0) * 0.6), 100, 280);
+  c.reason = '선상 해전 패배 — 재포로';
+  c.lastResult = null;
+  prisonShipStart(c);
+  return c;
 }
 
 
@@ -10608,7 +11027,7 @@ function superiorBuildFromHero(h, source){
     trust: source === 'surrender' ? 38 : 55,
     salary: source === 'surrender' ? 24 : 30,
     source: source || 'start', mission: null, promoCount: 0, recentStops: [], skims: 0, voyageBattle: null,
-    startDay: state.dayCount || 0, rankIdx: 0   // v3.8.3 — 복무 일수 기산일·현재 직급
+    startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null   // v3.8.3 — 복무 일수 기산일·현재 직급 / v3.9.15 — 동행 병행·개인 임무 하달
   };
 }
 function superiorStartNew(forceSuperiorId){
@@ -10625,13 +11044,14 @@ function superiorBeginFromCaptor(c, target, info){
   const name = h ? h.name : c.captorName;
   const icon = h ? h.id : (c.captorIcon || 'konishi');
   const faction = (h && h.faction) || target;
+  const _src = (info && info.source === 'recruited') ? 'recruited' : 'surrender';   // v3.9.15 — 적장의 재등용 제안 수락은 'recruited'
   state.superior = {
     name, faction, icon, portId: state.player.curPort, homePortId: state.player.curPort, accompanied: false,
-    merit: 0, meritGoal: SUPERIOR_MERIT_GOAL, trust: 38, salary: 24, source: 'surrender', mission: null, promoCount: 0, recentStops: [], skims: 0, voyageBattle: null,
-    startDay: state.dayCount || 0, rankIdx: 0
+    merit: 0, meritGoal: SUPERIOR_MERIT_GOAL, trust: _src === 'recruited' ? 42 : 38, salary: 24, source: _src, mission: null, promoCount: 0, recentStops: [], skims: 0, voyageBattle: null,
+    startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null
   };
   state.history = state.history || [];
-  state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type: 'superior', text: `🫡 ${name}의 부하가 되었다 (항복·귀순)` });
+  state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type: 'superior', text: `🫡 ${name}의 부하가 되었다 (${_src === 'recruited' ? '재등용 수락' : '항복·귀순'})` });
   addLog(`🫡 ${name}의 부하로 편입 — 상관 함대 동행 (공적 0/${SUPERIOR_MERIT_GOAL})`);
   refreshSuperiorLine();
   return state.superior;
@@ -10713,6 +11133,10 @@ function superiorMainHtml(){
   const _days = superiorServiceDays(s);
   const _nextMeritNeed = nextRank ? Math.max(0, nextRank.min - (s.merit || 0)) : 0;
   const _nextDaysNeed = nextRank ? Math.max(0, (nextRank.days || 0) - _days) : 0;
+  const _comp = s.companionVoyage || null;
+  const _handReady = (typeof superiorHandReady === 'function') ? superiorHandReady(s) : false;
+  const _missionSub = s.pendingReport ? '✉️ 서면 이동 중' : (m ? (m.stage === 'report' ? '📜 보고 대기 · 함장 하달' : '📜 함장 하달: ' + m.label) : (_handReady ? '📜 하달 대기 — 눌러 확인' : '⏳ 하달 대기 (동행 기착·전투 후)'));
+  const _srcBadge = s.source === 'recruited' ? '등용 수락 출신' : (s.source === 'surrender' ? '항복 출신' : '자원 부하');
   return `<div class="ps-head">
       ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
       <div class="ps-say"><p>${esc(superiorAddress(s))}</p><p>${esc(rank.line)}</p><p class="ps-quote" id="sv-persona-quote">“${esc(superiorPersonaLine(s, 'greet'))}”</p></div>
@@ -10726,20 +11150,22 @@ function superiorMainHtml(){
       <span class="ps-badge">🤝 신뢰 ${Math.round(s.trust)}</span>
       <span class="ps-badge">💰 봉급 ${s.salary}냥</span>
       <span class="ps-badge">📍 ${esc(port ? port.name : '-')}</span>
-      <span class="ps-badge ${s.source === 'surrender' ? 'warn' : ''}">${s.source === 'surrender' ? '항복 출신' : '자원 부하'}</span>
+      <span class="ps-badge ${(s.source === 'surrender' || s.source === 'recruited') ? 'warn' : ''}">${_srcBadge}</span>
       <span class="ps-badge" id="sv-activity-radius">활동 반경: ${esc(superiorActivityRadiusLabel(s))}</span>
     </div>
     <div class="cmd-badge-line" id="sv-stat-badge">${(typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: s.name, img: s.icon, faction: s.faction }) : ''}</div>
     <div class="tiny" id="sv-gov-escort" style="margin:2px 0 3px;font-weight:700;color:#5a4310;">${(typeof govEscortModalText === 'function') ? esc(govEscortModalText()) : ''}</div>
+    ${_comp ? `<div class="sv-mission" id="sv-companion-now"><b>⚓ 동행 항해 중 — ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} 기착</b><span>${_comp.stops.map(x => (x.visited ? '✓' : '·') + esc((getPort(x.id) || {}).name || '-')).join(' ')}</span></div>` : ''}
     ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 수행 중 — ${esc(m.label)}</b><span>봉급 ${m.rewardSilver}냥 · 공적 +${m.rewardMerit}${m.deadlineDay ? ' · 기한 ' + Math.max(0, m.deadlineDay - state.dayCount) + '일' : ''}</span></div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
     ${s.pendingReport ? `<div class="sv-mission" id="sv-pending-report"><b>✉️ ${esc(superiorPendingReportLine())}</b><span>${esc(s.pendingReport.label)} · D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}</span></div><div class="ps-note" id="sv-pending-note">✉️ 서면 보고서 이동 중 (D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}) — 정산 후 새 임무 가능</div>` : ''}
     <div class="sv-acts">
-      <button class="paper-btn sv-act" id="sv-act-mission" ${s.pendingReport ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">📋 임무 수행</span><span class="sub">${s.pendingReport ? '✉️ 서면 이동 중' : (m ? (m.stage === 'report' ? '📜 보고 대기' : '진행 중') : '5종 임무')}</span></button>
-      <button class="paper-btn sv-act" id="sv-act-voyage" onclick="superiorVoyage()"><span class="lb">⚓ 상관 동행</span><span class="sub">${m ? '📋 임무 진행 중' : '순찰·원정 루트'}</span></button>
+      <button class="paper-btn sv-act" id="sv-act-voyage" onclick="superiorVoyage()"><span class="lb">⚓ 상관 동행 (함대 출항)</span><span class="sub ok">⭐ 기본 · 상관 기함·관선 엄호${_comp ? ' · 동행 중' : ''}${m ? ' · 📋 병행' : ''}</span></button>
+      <button class="paper-btn sv-act" id="sv-act-mission" ${(s.pendingReport || (!m && !_handReady)) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">📋 개인 임무</span><span class="sub">${esc(_missionSub)}</span></button>
       <button class="paper-btn sv-act" id="sv-act-independent" ${afford ? '' : 'disabled'} onclick="superiorIndependence()"><span class="lb">🚢 독립 허가</span><span class="sub ${afford ? 'ok' : 'no'}">${via === 'merit' ? '총사령관 · 가능!' : via === 'silver' ? `은화 ${fmt(SUPERIOR_INDEP_SILVER)} 가능!` : `공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일`}</span></button>
       <button class="paper-btn sv-act" id="sv-act-coup" onclick="superiorCoupDuel()"><span class="lb">⚔ 하극상·반란</span><span class="sub">일기토</span></button>
       <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 야간 이탈</span><span class="sub">자유 독립</span></button>
     </div>
+    ${!m ? `<div class="ps-note" id="sv-handdown-wait">📜 개인 임무 하달 대기 — <b>⚓ 상관 동행</b>으로 항구 기착·전투를 함께하면 함장이 가끔 개인 임무를 하달한다.${_handReady ? ' (지금 하달 가능)' : ''}</div>` : `<div class="ps-note" id="sv-handdown-note">📜 함장 하달: <b>${esc(m.label)}</b> — ⚓ 상관 동행 중에도 기착·보고가 그대로 진행된다.</div>`}
     <div class="ps-note" id="sv-rule-note">활동 반경: <b>${(function(){ const i = superiorRankIdx(s.merit || 0, _days); return i === 0 ? '근거리 (상관 권역 약 20일 — 갑판장 승진 시 확장)' : i === 1 ? '중거리 (인접 권역 약 35일 — 선장 승진 시 전 세계 해금)' : '전 세계 자유 항해'; })()}</b> · 기함 지휘: <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>독립 조건: <b>총사령관</b>(공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일, 지원금 +200냥) 또는 <b>선장 이상</b> + 은화 ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` 다음 승진 <b>${nextRank.name}</b>까지 공적 ${_nextMeritNeed} · 복무 ${_nextDaysNeed}일.` : ' 최고 직급 — 독립 허가 가능.'}</div>`;
 }
 
@@ -10843,12 +11269,22 @@ function govEscortText(){
   if (role === 'aboard') return `🏛 ${s.name} 기함 탑승 · 관선 배속 ${govEscortCount()}척`;
   return `⚓ 내 기함 지휘 · 관선 호위 ${govEscortCount()}척`;
 }
+/* v3.9.15 — 상관 함대(상관 기함·관선 호위) 출격 조건: 동행(⭐ 상관 동행·동행 항해) · 보급 호송 임무 · 아군 원군/상관 동반 이벤트 때만.
+   단독 항해·단독 정찰·단독 조달·단독 의뢰 토벌 등 단독 출항 해전에서는 상관 함대 0척 — 내 배(+보유 함선)만 참전 */
+function govFleetAccompaniedForBattle(opts){
+  const s = state && state.superior; if (!s) return false;
+  if (typeof superiorAccompanied === 'function' && superiorAccompanied()) return true;
+  if (s.companionVoyage) return true;
+  if (s.mission && s.mission.type === 'convoy') return true;
+  if (opts && (opts.allyJoin || opts.withSuperior)) return true;
+  return false;
+}
 function govEscortModalText(){
   const s = state && state.superior; if (!s) return '';
   const role = govFleetRole();
-  if (role === 'escort') return `🏛 ${s.name} 기함 (AI) · 내 배는 호위선 — 관선 배속 ${govEscortCount()}척 (개인 소유 아님 · 승진 시 증편)`;
-  if (role === 'aboard') return `🏛 상관 기함 탑승 · 관선 배속 ${govEscortCount()}척 (개인 소유 아님 · 승진 시 증편)`;
-  return `⚓ 내 기함 지휘 · 관선 호위 ${govEscortCount()}척 (개인 소유 아님 · 승진 시 증편)`;
+  if (role === 'escort') return `🏛 ${s.name} 기함 (AI) · 내 배는 호위선 — 관선 배속 ${govEscortCount()}척 (동행·호송 해전 출격 · 승진 시 증편)`;
+  if (role === 'aboard') return `🏛 상관 기함 탑승 · 관선 배속 ${govEscortCount()}척 (동행·호송 해전 출격 · 승진 시 증편)`;
+  return `⚓ 내 기함 지휘 · 관선 호위 ${govEscortCount()}척 (동행·호송 해전 출격 · 승진 시 증편)`;
 }
 function superiorMissionTargetPortIds(sup){          // 현재 임무 목표 항구(활동 반경 예외)
   const s = sup || (state && state.superior); const m = s && s.mission; const set = new Set();
@@ -11217,10 +11653,77 @@ function superiorMissionMenu(type){
     if (!type) openSuperiorModal('main');
     return;
   }
-  if (type) s.mission = superiorMakeMission(type);
-  else if (s.mission && s.mission.stage === 'report'){ closeSuperiorModal(); superiorReportPrompt(); return; }   // v3.8 후속 — 해전·육전 승리 후 결과창을 닫아도 상관 명령에서 바로 보고
-  else if (!s.mission) s.mission = superiorMakeMission(superiorPickMissionType());
+  if (s.mission && s.mission.stage === 'report' && !type){ closeSuperiorModal(); superiorReportPrompt(); return; }   // v3.8 후속 — 해전·육전 승리 후 결과창을 닫아도 상관 명령에서 바로 보고
+  if (type){ s.mission = superiorMakeMission(type); }
+  else if (!s.mission){
+    // v3.9.15 — 개인 임무는 함장이 가끔 하달한다 (동행 기착·전투 후 쿨다운 5~7일 경과 또는 ~25%)
+    if (typeof superiorHandReady === 'function' && superiorHandReady(s)) superiorMaybeHandPersonalMission({ force: true });
+    if (!s.mission){
+      toast('📜 아직 하달된 개인 임무가 없다 — ⚓ 상관 동행으로 항해하면 함장이 가끔 하달한다', 2600);
+      openSuperiorModal('main');
+      return;
+    }
+  }
   openSuperiorModal('mission');
+}
+/* ===== v3.9.15 — 개인 임무 하달(쿨다운 5~7일 또는 ~25%) · 동행 항해 병행 ===== */
+function superiorHandCooldown(s){ return 5 + (Math.floor(hash01('hand|' + ((s && s.name) || 'sup') + '|' + ((s && s.lastHandDay) || 0)) * 3) % 3); }
+function superiorHandReady(s){
+  s = s || (state && state.superior); if (!s) return false;
+  if (s.mission || s.pendingReport) return false;
+  const day = state.dayCount || 0;
+  if (s.lastHandDay == null){
+    const from = (s.handStartDay != null) ? s.handStartDay : 0;
+    return day >= from + superiorHandCooldown(s);
+  }
+  return day >= s.lastHandDay + superiorHandCooldown(s);
+}
+function superiorMaybeHandPersonalMission(opts){
+  opts = opts || {};
+  const s = state && state.superior; if (!s) return null;
+  if (s.mission || s.pendingReport) return null;
+  const day = state.dayCount || 0;
+  if (s.lastHandDay === day) return null;
+  const ready = superiorHandReady(s);
+  const roll = opts.force ? true : (Math.random() < 0.25);
+  if (!ready && !roll) return null;
+  const type = (typeof superiorPickMissionType === 'function') ? superiorPickMissionType() : 'patrol';
+  const m = superiorMakeMission(type);
+  s.mission = m;
+  s.lastHandDay = day;
+  addLog('📜 함장 하달 — ' + m.label + ' · [상관 명령] > 📋 개인 임무');
+  toast('📜 함장 하달 — ' + m.label, 2800);
+  refreshSuperiorLine();
+  return m;
+}
+function superiorCompanionVoyageStopVisited(s, p){
+  const cv = s && s.companionVoyage; if (!cv || !p) return;
+  const st = (cv.stops || []).find(x => x.id === p.id && !x.visited);
+  if (!st) return;
+  st.visited = true;
+  addLog('⚓ 동행 기착 — ' + p.name + ' (' + cv.stops.filter(x => x.visited).length + '/' + cv.stops.length + ')');
+  if (cv.stops.every(x => x.visited)){
+    setTimeout(() => { if (state && state.superior === s && s.companionVoyage === cv && !document.querySelector('.modal-overlay.show')) superiorCompleteCompanionVoyage(); }, 420);
+  } else {
+    const nx = cv.stops.find(x => !x.visited);
+    setTimeout(() => { if (state && state.superior === s && s.companionVoyage === cv && nx) { toast('⚓ 다음 기착지 — ' + ((getPort(nx.id) || {}).name || '-'), 2200); superiorSailTo(nx.id); } }, 420);
+  }
+  superiorMaybeHandPersonalMission();   // 동행 기착 후 ~25% (또는 쿨다운 경과 시) 함장 개인 임무 하달
+}
+function superiorCompleteCompanionVoyage(){
+  const s = state.superior, cv = s && s.companionVoyage; if (!cv) return null;
+  s.companionVoyage = null;
+  if (!(s.mission && s.mission.type === 'voyage')) s.accompanied = false;
+  state.silver = (state.silver || 0) + (cv.rewardSilver || 0);
+  s.trust = clamp((s.trust || 0) + (cv.trust || 3), 0, 100);
+  const up = superiorAddMerit(cv.rewardMerit || 0);
+  state.stats = state.stats || {};
+  state.stats.voyages = (state.stats.voyages || 0) + 1;
+  addLog(`⚓ 상관 동행 완료 — 봉급 +${cv.rewardSilver}냥 · 공적 +${cv.rewardMerit}${up ? ' · 🎖 승진 ' + up.name : ''}`);
+  sfx('win'); toast(`⚓ 상관 동행 완료 — 봉급 +${cv.rewardSilver}냥 · 공적 +${cv.rewardMerit}`, 2800);
+  refreshSuperiorLine(); renderHUD(true); drawMap(); saveGame(true);
+  superiorMaybeHandPersonalMission();   // 동행 완료 후 ~25%/쿨다운 하달
+  return cv;
 }
 function superiorRiskStars(r){ return '★'.repeat(Math.max(1, Math.min(3, r || 1))) + '☆'.repeat(3 - Math.max(1, Math.min(3, r || 1))); }
 function superiorMissionDesc(m){
@@ -11314,6 +11817,7 @@ function superiorMissionHtml(){
     ${superiorMissionEta(m) ? `<div class="ps-eta" id="sv-mission-eta">🧭 ${esc(superiorMissionEta(m))}${dl != null ? ` (남은 ${dl}일)` : ''}</div>` : ''}
     <div class="ps-note" id="sv-mission-desc">${superiorMissionDesc(m)}</div>
     ${superiorMissionTargetNote(m) ? `<div class="ps-note" id="sv-mission-target">${esc(superiorMissionTargetNote(m))}</div>` : ''}
+    <div class="ps-note" id="sv-mission-solo-note">${m.type === 'convoy' ? '🏛 관선 동행 — 상관 기함·관선 호위대가 함께 출격한다' : '⚠ 단독 출항 시 해전에 내 배만 참전'}</div>
     <div class="ps-acts two">
       <button class="paper-btn ps-btn" id="sv-go" onclick="superiorAcceptMission()"><b>${esc(go.label)}</b><div class="ps-sub ok">${esc(go.sub)}</div></button>
       <button class="paper-btn ps-btn" id="sv-back" onclick="openSuperiorModal('main')"><b>← 돌아가기</b><div class="ps-sub">${m.stage === 'go' ? '나중에' : '임무 유지'}</div></button>
@@ -11654,23 +12158,52 @@ function superiorSpyAct(kind){
 /* ---------- 상관 동행 항해 + 돌발 이벤트 ---------- */
 function superiorVoyage(){
   const s = state.superior; if (!s) return;
-  // v3.8.2 — 수락·진행·보고 대기 중인 임무는 [상관 동행]을 눌러도 절대 바뀌지 않는다(구: s.mission을 voyage로 통째로 덮어씀).
-  //   완료 보고·서면 정산·기한 만료·실패로 mission이 비워진 뒤에만 새 동행 항해를 시작할 수 있다.
-  if (s.mission){
-    const m = s.mission;
-    const stTxt = m.stage === 'report' ? '보고 대기' : '진행 중';
-    toast(`📋 ${stTxt} 임무 유지 — ${m.label} (완료·보고 후 상관 동행 가능)`, 2800);
-    addLog(`📋 임무 유지 — [상관 동행] 차단 (${m.label})`);
+  if (s.mission && s.mission.type === 'voyage'){
+    toast('⚓ 이미 상관 동행 항해 중 — ' + s.mission.label, 2600);
     openSuperiorModal('main');
+    return;
+  }
+  if (s.companionVoyage){
+    const cv = s.companionVoyage;
+    const nx = (cv.stops || []).find(x => !x.visited);
+    closeSuperiorModal();
+    if (nx){ superiorSailTo(nx.id); toast('⚓ 상관 동행 중 — 다음 기착지 ' + ((getPort(nx.id) || {}).name || '-'), 2200); }
+    else openSuperiorModal('main');
     return;
   }
   if (s.pendingReport){ toast('✉️ 서면 보고서 이동 중 — 정산 후 새 임무 가능', 2600); openSuperiorModal('main'); return; }
   closeSuperiorModal();
+  if (s.handStartDay == null) s.handStartDay = state.dayCount || 0;
+  // v3.9.15 — 진행 중인 개인 임무가 있어도 상관 동행 가능(덮어쓰지 않음): companionVoyage 로 병행
+  if (s.mission){
+    const stops = superiorRouteStops(s, 2 + (Math.random() < 0.5 ? 1 : 0));
+    if (!stops.length){ toast('상관이 갈 곳을 찾지 못했다'); return; }
+    const _est = superiorRouteEstDays(state.player.curPort, stops.map(p => p.id));
+    const _dd = superiorDeadlineFor(_est, 20);
+    s.companionVoyage = { stops: stops.map(p => ({ id: p.id, visited: false })), stage: 'go',
+      label: '상관 동행 — ' + stops.map(p => p.name).join(' → '),
+      rewardSilver: 20 + stops.length * 10, rewardMerit: 6 * stops.length, trust: 2 + stops.length,
+      risk: 1, estDays: _est, deadlineDays: _dd, deadline: _dd, deadlineDay: (state.dayCount || 0) + _dd };
+    s.accompanied = true;
+    // 진행 중 개인 임무의 목표 항구가 입항 가능하면 그곳을 우선 기항지로
+    let firstId = stops[0].id;
+    try {
+      const _goals = [...superiorMissionTargetPortIds(s)];
+      const _g = _goals.length ? getPort(_goals[0]) : null;
+      if (_g && _g.id !== state.player.curPort && superiorPortEnterable(_g, s)) firstId = _g.id;
+    } catch (e){}
+    superiorSailTo(firstId);
+    toast(`⚓ ${s.name}의 함대와 동행 — ${s.mission.label} 병행`, 2800);
+    addLog('⚓ 상관 동행 — ' + s.companionVoyage.label + ' · 📋 ' + s.mission.label + ' 병행');
+    refreshSuperiorLine();
+    return;
+  }
   const stops = superiorRouteStops(s, 2 + (Math.random() < 0.5 ? 1 : 0));
   if (!stops.length){ toast('상관이 갈 곳을 찾지 못했다'); return; }
+  s.companionVoyage = null;
   s.mission = { type:'voyage', stops: stops.map(p => ({ id: p.id, visited: false })), stage:'go',
     label:'상관 동행 항해 — ' + stops.map(p => p.name).join(' → '),
-    rewardSilver: 25 + stops.length * 10, rewardMerit: 3 * stops.length, trust: 2 + stops.length,
+    rewardSilver: 25 + stops.length * 10, rewardMerit: 6 * stops.length, trust: 2 + stops.length,
     risk: 1, ...(function(){ const est = superiorRouteEstDays(state.player.curPort, stops.map(p => p.id)); const dd = superiorDeadlineFor(est, 20); return { estDays: est, deadlineDays: dd, deadline: dd, deadlineDay: (state.dayCount || 0) + dd }; })() };
   s.accompanied = true;
   superiorSailTo(stops[0].id);
@@ -11707,6 +12240,7 @@ function superiorCompleteVoyage(){
       </div>
       ${up ? `<div class="bt-res-loot" id="sv-promotion"><b>🎖 승진!</b> ${esc(up.name)} — 봉급 ${s.salary}냥${_promoLim ? ' · <b>' + esc(_promoLim) + '</b>' : ''}</div>` : ''}
     </div>`);
+  superiorMaybeHandPersonalMission();   // v3.9.15 — 동행 완료 후 ~25% (또는 쿨다운 경과 시) 함장 개인 임무 하달
 }
 function superiorVoyageEvent(){
   const s = state.superior; if (!s) return;
@@ -11744,7 +12278,7 @@ function superiorVoyageEvent(){
   } else if (k === 'pirate'){
     openSimpleModal('🏴 돌발 — 해적선', `<p>검은 돛 한 척이 상관의 뒤따라온다. 해적 약탈선이다.</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'해적 조우 — 전투');closeGenericModal();state.superior.voyageBattle={merit:6,trust:4};startNavalBattle('해적 약탈선', null, {kind:'pirate', img:'drake'});">⚔ 해전으로 맞선다 (승리 시 공적 +6)</button>
+        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'해적 조우 — 전투');closeGenericModal();state.superior.voyageBattle={merit:10,trust:5};startNavalBattle('해적 약탈선', null, {kind:'pirate', img:'drake', withSuperior:true});">⚔ 해전으로 맞선다 (승리 시 공적 +10)</button>
         <button class="paper-btn" id="sv-ev-b" onclick="__svPush(-2,-1,0,0,'해적 회피 — 공적 −2 · 신뢰 −1');closeGenericModal();">🏃 피한다 (공적 −2 · 신뢰 −1)</button>
       </div>`);
   } else {
@@ -11762,6 +12296,8 @@ function superiorVoyageEvent(){
 function superiorCheckArrival(p){
   const s = state.superior; if (!s || !p) return;
   s.portId = p.id;
+  // v3.9.15 — 동행 항해(개인 임무 병행) 기착 처리
+  if (s.companionVoyage && typeof superiorCompanionVoyageStopVisited === 'function') superiorCompanionVoyageStopVisited(s, p);
   const m = s.mission;
   if (!m) return;
   // v3.8 후속 — 보고 대기 중 상관 항구(또는 동행 중)에 입항하면 보고 창을 자동으로 연다
@@ -11822,7 +12358,18 @@ function superiorCheckArrival(p){
   }
 }
 function superiorDeadlineCheck(){
-  const s = state.superior; if (!s || !s.mission) return;
+  const s = state.superior; if (!s) return;
+  // v3.9.15 — 동행 항해(병행) 기한 초과 → 동행 종료 (개인 임무는 유지)
+  const cv = s.companionVoyage;
+  if (cv && cv.deadlineDay && state.dayCount > cv.deadlineDay){
+    s.companionVoyage = null;
+    if (!(s.mission && s.mission.type === 'voyage')) s.accompanied = false;
+    s.trust = clamp((s.trust || 0) - 3, 0, 100);
+    addLog('⏳ 상관 동행 기한 초과 — 동행 종료 (신뢰 −3)');
+    toast('⏳ 상관 동행 기한 초과 — 동행 종료 (신뢰 −3)', 2400);
+    refreshSuperiorLine();
+  }
+  if (!s.mission) return;
   const m = s.mission;
   if (m.deadlineDay && state.dayCount > m.deadlineDay){
     s.trust = clamp((s.trust || 0) - 6, 0, 100);
@@ -11847,6 +12394,7 @@ function superiorBattleVictory(){
     const body = document.getElementById('mg-body');
     if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="sv-voyage-battle" style="margin-top:6px;"><b>⚓ 돌발 해전 승리</b> — 해적 약탈선 격퇴 · 공적 +${vb.merit} · 신뢰 +${vb.trust}${up ? ` · 🎖 승진 ${esc(up.name)}!` : ''}</div>`);
     refreshSuperiorLine();
+    if (typeof superiorMaybeHandPersonalMission === 'function') superiorMaybeHandPersonalMission();   // v3.9.15 — 전투 후 함장 개인 임무 하달 기회
     return true;
   }
   if (!s.mission || s.mission.type !== 'convoy') return false;
@@ -13609,7 +14157,7 @@ function makeCaptiveInfo(o){
     id: 'cp' + v35Seq() + '_' + (state.dayCount || 0),
     name: nm || '적장', faction: fac, img: img || null, kind: o.kind || 'japan',
     role, stats, ransom, loyalty, size, moraleLow: !!o.moraleLow, source: o.source || 'naval',
-    day: state.dayCount || 0, date: v35DayLabel(), desc: o.desc || ''
+    day: state.dayCount || 0, date: v35DayLabel(), desc: o.desc || '', recruitRefusals: o.recruitRefusals || 0
   };
 }
 function cpPortraitHtml(c, cls){
@@ -13752,6 +14300,7 @@ function captureMainHtml(){
       <span class="ps-badge">🪙 몸값 ${fmt(c.ransom)}냥</span>
       <span class="ps-badge">${c.source === 'naval' ? '⚓ 해전' : c.source === 'siege' ? '🏰 공성전' : c.source === 'duel' ? '🤺 일기토' : '🐎 육상전'} 생포</span>
       ${c.moraleLow ? '<span class="ps-badge">😖 적군 사기 붕괴</span>' : ''}
+      ${(c.recruitRefusals || 0) > 0 ? `<span class="ps-badge ${(c.recruitRefusals || 0) >= 3 ? 'warn' : ''}" id="cp-refusal-warn">⚠ 누적 거절 ${c.recruitRefusals}회${(c.recruitRefusals || 0) >= 3 ? ' · 처형 명분 성립 (명성 −4)' : ''}</span>` : ''}
     </div>
     <div class="cmd-badge-line" id="cp-stat-badge">${cmdStatBadgeHtml({ name: c.name, img: c.img, faction: c.faction })}</div>
     <div class="cp-stats">${cpStatLine(c)}</div>
@@ -13852,6 +14401,7 @@ function captureRecruit(c, coerce){
 /* v3.8.3 — 설득·압박 실패: 경계↑ · 재시도 쿨다운 · 사기/명성 대가 · 탈출·자결 위험 */
 function captureRecruitFail(c, coerce, pct){
   c.fails = (c.fails || 0) + 1;
+  c.recruitRefusals = (c.recruitRefusals || 0) + 1;   // v3.9.15 — 적장 재등용 거절(p7_prison)과 대칭 · 누적 거절 추적
   c.defiance = (c.defiance || 0) + (coerce ? 2 : 1);
   c.nextTryDay = (state.dayCount || 0) + (coerce ? 4 : 3);
   state.morale = clamp((state.morale || 0) - (coerce ? 2 : 1), 0, 100);
@@ -13865,7 +14415,7 @@ function captureRecruitFail(c, coerce, pct){
     if (state.pendingCapture && state.pendingCapture.name === c.name) state.pendingCapture = null;
   }
   const nextPct = fate ? 0 : cpRecruitChance(c);
-  v35History('recruit-fail', `😤 ${coerce ? '압박' : '설득'} 실패 — ${c.name} 거부 (${Math.round(pct)}% → ${Math.round(nextPct)}% · 경계 +${coerce ? 2 : 1} · 재시도 D-${coerce ? 4 : 3})${fate === 'self' ? ' · 자결 🪦' : fate === 'escape' ? ' · 탈출' : ''}`);
+  v35History('recruit-fail', `😤 ${coerce ? '압박' : '설득'} 실패 — ${c.name} 거부 (${Math.round(pct)}% → ${Math.round(nextPct)}% · 누적 거절 ${c.recruitRefusals}회 · 경계 +${coerce ? 2 : 1} · 재시도 D-${coerce ? 4 : 3})${fate === 'self' ? ' · 자결 🪦' : fate === 'escape' ? ' · 탈출' : ''}`);
   sfx('lose');
   if (fate){
     closeCaptureModal();
@@ -13885,7 +14435,7 @@ function captureRecruitFail(c, coerce, pct){
     return;
   }
   state._cpFailName = c.name;
-  state._cpFailNote = `😤 ${coerce ? '압박' : '설득'} 실패 — ${c.name}의 마음이 닫혔다. 다음 성공률 ${Math.round(nextPct)}% · ${coerce ? '4' : '3'}일 후 재시도 가능 (사기 −${coerce ? 2 : 1}${coerce ? ' · 명성 −1' : ''}).`;
+  state._cpFailNote = `😤 ${coerce ? '압박' : '설득'} 실패 — ${c.name}의 마음이 닫혔다. 누적 거절 ${c.recruitRefusals}회${c.recruitRefusals >= 3 ? ' · ⚔ 처형 명분 성립 (회유 불응 처형 시 명성 −4)' : ''}. 다음 성공률 ${Math.round(nextPct)}% · ${coerce ? '4' : '3'}일 후 재시도 가능 (사기 −${coerce ? 2 : 1}${coerce ? ' · 명성 −1' : ''}).`;
   toast(`😤 ${coerce ? '압박' : '설득'} 실패 — 다음 성공률 ${Math.round(nextPct)}% · ${coerce ? '4' : '3'}일 후 재시도`, 2600);
   if (state.pendingCapture && state.pendingCapture.name === c.name){ openCaptureModal('main'); }
   else { openCaptivesModal(); }
@@ -13948,25 +14498,32 @@ function captureDispose(how){
   state.pendingCapture = null;
   closeCaptureModal();
   if (how === 'execute'){
+    // v3.9.15 — 적장 재등용 거절과 대칭: 1~2회 거절 = 냉혹한 처형(명성 −8) · 3회+ 거절 = 회유 불응 처형(명성 −4 완화)
+    const refusals = c.recruitRefusals || 0;
+    const refused = refusals >= 3;
     const gain = 80 + randInt(0, 40);
+    const repLoss = refused ? 4 : 8;
     state.silver = (state.silver || 0) + gain;
-    state.reputation = Math.max(0, (state.reputation || 0) - 8);
+    state.reputation = Math.max(0, (state.reputation || 0) - repLoss);
     state.fear = (state.fear || 0) + 1;
     state.stats.executed = (state.stats.executed || 0) + 1;
-    const rec = registerDeadHero({ id: c.img || undefined, name: c.name, faction: c.faction }, '처형');
-    v35History('execute', `⚔️ 적장 ${c.name} 처형 — 공포 +1 · 전리품 +${gain}냥 · 명성 −8 · 🪦 이 바다에 다시 서지 못한다`);
+    if (refused) state.stats.refusalExecutions = (state.stats.refusalExecutions || 0) + 1;
+    const rec = registerDeadHero({ id: c.img || undefined, name: c.name, faction: c.faction }, refused ? '회유 불응 처형' : '처형');
+    v35History('execute', refused
+      ? `⚔️ 회유 불응 처형 — ${c.name} (누적 거절 ${refusals}회 · 공포 +1 · 전리품 +${gain}냥 · 명성 −${repLoss} · 🪦 이 바다에 다시 서지 못한다)`
+      : `⚔️ 적장 ${c.name} 처형 — 공포 +1 · 전리품 +${gain}냥 · 명성 −${repLoss} · 🪦 이 바다에 다시 서지 못한다`);
     sfx('boom');
-    openSimpleModal('⚔️ 처형 — ' + c.name, `<div class="bt-res cp-res" id="cp-result" data-act="execute">
-        <div class="bt-res-hero">⚔️ <b>${esc(c.name)}</b> 처형 — 공포가 퍼졌다</div>
+    openSimpleModal('⚔️ 처형 — ' + c.name, `<div class="bt-res cp-res" id="cp-result" data-act="execute" data-basis="${refused ? 'refusal' : 'cold'}" data-rep="${repLoss}">
+        <div class="bt-res-hero">⚔️ <b>${esc(c.name)}</b> ${refused ? '회유 불응 처형' : '처형'} — 공포가 퍼졌다</div>
         <div class="bt-res-grid">
           <div><span>전리품</span><b>+${gain}냥</b></div>
-          <div><span>명성</span><b>−8</b></div>
+          <div><span>명성</span><b>−${repLoss}</b></div>
           <div><span>공포</span><b>${state.fear}</b></div>
           <div><span>기록</span><b>🪦 전사</b></div>
-          <div><span>사유</span><b>처형</b></div>
+          <div><span>사유</span><b>${refused ? '회유 불응 처형 (누적 거절 ' + refusals + '회)' : '처형'}</b></div>
           <div><span>날짜</span><b>${esc(rec.dayLabel)}</b></div>
         </div>
-        <div class="bt-res-loot" id="cp-dead-note"><b>🪦 ${esc(c.name)}</b>${josaPart(c.name, '은/는')} 이제 이 바다에 다시 서지 못한다. 전사자 명부에 이름이 오르고, 도감에 <b>🪦 전사</b> 배지가 붙는다.</div>
+        <div class="bt-res-loot" id="cp-dead-note"><b>🪦 ${esc(c.name)}</b>${josaPart(c.name, '은/는')} 이제 이 바다에 다시 서지 못한다. 전사자 명부에 이름이 오르고, 도감에 <b>🪦 전사</b> 배지가 붙는다.${refused ? ' <b>누적 거절 ' + refusals + '회</b>의 끝없는 회유를 뿌리쳤다 — 명성 페널티 완화(−' + repLoss + ').' : ' <b>냉혹한 처형</b> — 명성 −' + repLoss + '.'}</div>
       </div>`);
   } else {
     const gain = 20 + randInt(0, 25);
@@ -13994,7 +14551,7 @@ function openCaptivesModal(){
     const can = captureCanRecruit(c);
     return `<div class="cp-row" data-cp="${esc(c.id)}">
       <div class="cp-row-head">${cpPortraitHtml(c, 'pt-sm')}
-        <div style="min-width:0;flex:1;"><div class="tline1">${cpRoleIcon(c.role)} <b>${esc(c.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(c.role)}</span> <span class="loy lt-mid">충성 잠재 ${c.loyalty}</span> <span class="tiny">${esc(c.faction)} · ${esc(c.date)} 포획</span></div>
+        <div style="min-width:0;flex:1;"><div class="tline1">${cpRoleIcon(c.role)} <b>${esc(c.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(c.role)}</span> <span class="loy lt-mid">충성 잠재 ${c.loyalty}</span> ${(c.recruitRefusals || 0) > 0 ? `<span class="loy ${(c.recruitRefusals || 0) >= 3 ? 'lt-lo' : 'lt-mid'}">⚠ 누적 거절 ${c.recruitRefusals}회</span>` : ''} <span class="tiny">${esc(c.faction)} · ${esc(c.date)} 포획</span></div>
         <div class="cmd-badge-line">${cmdStatBadgeHtml({ name: c.name, img: c.img, faction: c.faction })} <span class="talent-stats">${cpStatLine(c)} · 몸값 ${fmt(c.ransom)}냥</span></div></div>
       </div>
       <div class="cp-acts four">

@@ -993,6 +993,21 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
   .start-hero h1{font-size:20px !important;letter-spacing:.4px !important;line-height:1.2}
 }
 
+/* v3.9.15 — ship-captivity recruitment offer card */
+.ps-offer{margin:6px 0;padding:7px 9px;border:1.5px solid var(--gold);border-radius:8px;background:#fff6df}
+.ps-offer-head{font-size:12px;font-weight:900;color:#5a3b0e;margin-bottom:3px}
+.ps-offer-say p{font-size:11.5px;line-height:1.45;margin:0 0 3px;color:#3a2a14}
+.ps-offer-basis{font-size:10.5px;color:#6a4a22;margin:2px 0 4px}
+.ps-offer-warn{font-size:11px;font-weight:800;color:#8a2a1a;background:#f6dfd6;border:1px solid #c8867a;border-radius:5px;padding:2px 6px;margin:4px 0 6px}
+/* v3.9.15 — highlight the default Sail-with-Superior button + 3-column mobile grid */
+#sv-act-voyage{background:linear-gradient(180deg,#fff4cf,#f0d68d);border-color:#c9a04a}
+@media (max-width:700px){
+  .sv-acts{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #sv-act-voyage{grid-column:span 2}
+  #sv-act-voyage .lb{font-size:11px}
+  #sv-act-voyage .sub{font-size:8.5px;letter-spacing:0}
+}
+
 </style>
 </head>
 <body>
@@ -2596,6 +2611,9 @@ function cargoUsed(){ return Object.values(state.cargo).reduce((a, b) => a + b, 
 const SATCHEL_CAP = 13;
 function fleetPortIdNow(){ return state ? (state.fleetPortId || state.player.curPort) : null; }
 function isFleetSeparated(){ return !!(state && fleetPortIdNow() !== state.player.curPort); }
+/* v3.9.15 — commanding a single ship: only your own ship to supply and repair (no fleet-separation block) */
+function fleetSoloOnly(){ return !!(state && (state.ships || []).length <= 1); }
+function fleetSepBlocksRepair(){ return isFleetSeparated() && !fleetSoloOnly(); }
 function fleetHolder(){ return (state && state.betrayers) ? (state.betrayers.find(b => b.holdsFleet) || null) : null; }
 function isFleetStolen(){ return !!fleetHolder(); }
 function cargoCapNow(){ return isFleetSeparated() ? Math.max(SATCHEL_CAP, cargoUsed()) : cargoCapacity(); }
@@ -3363,6 +3381,24 @@ function drawShipAndMarkers(c, w, h, p, flat){
       c.fillStyle = 'rgba(15,20,26,0.85)'; c.fillText(tag, sx2 + 1, sy2 - 15);
       c.fillStyle = '#ffe9b0'; c.fillText(tag, sx2, sy2 - 16);
     }
+  }
+  // ⛓ v3.9.15 — shipboard prisoner: captor transport marker (red chain ring + name)
+  if (state.captivity && (typeof prisonMode === 'function' ? prisonMode(state.captivity) : state.captivity.mode) === 'ship') {
+    const cc = state.captivity;
+    c.save();
+    c.beginPath(); c.arc(ps.x, ps.y, 20, 0, Math.PI * 2);
+    c.strokeStyle = (typeof prisonCanEscapeNow === 'function' && prisonCanEscapeNow(cc).ok) ? 'rgba(142,240,154,0.9)' : 'rgba(255,107,94,0.9)';
+    c.lineWidth = 2.4; c.setLineDash([5, 4]); c.stroke(); c.setLineDash([]);
+    c.beginPath(); c.arc(ps.x + 22, ps.y - 20, 10, 0, Math.PI * 2); c.fillStyle = 'rgba(30,12,10,0.92)'; c.fill();
+    c.strokeStyle = '#ff8a7a'; c.lineWidth = 1.8; c.stroke();
+    c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffd0c8'; c.fillText('⛓', ps.x + 22, ps.y - 19);
+    if (screenPpd() > 8) {
+      c.font = 'bold 10.5px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      const tg = 'Transport ' + (cc.captorName || '');
+      c.fillStyle = 'rgba(20,10,8,0.85)'; c.fillText(tg, ps.x + 23, ps.y - 34);
+      c.fillStyle = '#ffd0c8'; c.fillText(tg, ps.x + 22, ps.y - 35);
+    }
+    c.restore();
   }
 }
 
@@ -4721,6 +4757,11 @@ let quietAdvance = false;
 function advanceDay(){
   state.dayCount = (state.dayCount || 0) + 1;
   state.day++;
+  // v3.9.15 — shipboard prisoner: captor transport sails each day + shipboard battle event
+  if (state.captivity && typeof prisonMode === 'function' && prisonMode(state.captivity) === 'ship' && typeof prisonShipAdvanceDay === 'function'){
+    try { prisonShipAdvanceDay(); } catch (e){}
+    if (typeof prisonShipBattleCheck === 'function'){ try { if (prisonShipBattleCheck()) return; } catch (e){} }
+  }
   if (typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();   
   
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);
@@ -5175,16 +5216,17 @@ function quickSupply(){
   if (!state) return;
   if (state.silver < 25) { toast('Not enough Ducats (25)'); return; }
   state.silver -= 25; state.rice += 150; state.water += 150; addLoyaltyAll(1, false); sfx('bell'); renderHUD(); renderPortBody();
-  toast('Supplies +150');
+  toast(fleetSoloOnly() ? 'Own ship supplies +150' : 'Supplies +150');
   autoSave();
 }
 function quickRepair(){
   if (!state) return;
-  if (isFleetSeparated()) { toast('⚓ Repair only available in the port where the fleet is stationed', 2000); return; }
+  // v3.9.15 — a single commanded ship repairs immediately without the fleet-separation block
+  if (fleetSepBlocksRepair()) { toast('⚓ Repair only available in the port where the fleet is stationed', 2000); return; }
   if (state.shipHp >= state.shipMaxHp) { toast('Hull Intact'); return; }
   if (state.silver < 40) { toast('Not enough Ducats (40)'); return; }
   state.silver -= 40; state.shipHp = state.shipMaxHp; addLoyaltyAll(0.5, false); sfx('bell'); renderHUD(); renderPortBody();
-  toast('Hull Repaired');
+  toast(fleetSoloOnly() ? 'Own ship repaired' : 'Hull Repaired');
   autoSave();
 }
 function departPort(){
@@ -5666,6 +5708,8 @@ function tavernRest(){
 
 function renderShipyard(el, p){
   const sep = isFleetSeparated();
+  const _solo = fleetSoloOnly();
+  const _repairBlock = sep && !_solo;
   const fName = sep ? ((getPort(fleetPortIdNow()) || {}).name || '-') : '';
   const trainee = (typeof getCommandLimit === 'function' && state.superior && getCommandLimit(state) === 0);   
   const dis = (sep || trainee) ? 'disabled' : '';
@@ -5687,9 +5731,9 @@ function renderShipyard(el, p){
   el.innerHTML = `<div class="card">
     <h3>${p.name} Shipyard <span>Flagship ${state.player.ship}  · Hull  ${state.shipHp}/${state.shipMaxHp}</span></h3>
     ${trainee ? `<div class="fleet-lock" id="shipyard-trainee-lock">⚠ Midshipmen sail aboard the superior's flagship — shipbuilding and fleet formation unlock on promotion to Captain</div>` : ''}
-    ${sep ? `<div class="fleet-lock">🚶 You left your ship at  ${esc(fName)} — shipyard repair, building and refit only at your fleet's port <button class="paper-btn call-fleet-btn" id="shipyard-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ Call Ship</button></div>` : ''}
+    ${sep ? `<div class="fleet-lock">🚶 You left your ship at  ${esc(fName)} — ${_solo ? 'own ship supply and repair available · only building and refit need the fleet port' : 'shipyard repair, building and refit only at your fleet\'s port'} <button class="paper-btn call-fleet-btn" id="shipyard-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ Call Ship</button></div>` : ''}
     <div class="wrap">
-      <button class="small" ${dis} onclick="quickRepair()">Repair 40 Ducats</button>
+      <button class="small" ${(trainee || _repairBlock) ? 'disabled' : ''} onclick="quickRepair()">Repair 40 Ducats</button>
       <button class="small" onclick="state.silver>=30&&(state.silver-=30,state.powder+=40,sfx('coin'),renderHUD(),renderPortBody())">Gunpowder 30 Ducats</button>
       <button class="small" onclick="quickSupply()">Resupply 25 Ducats</button>
     </div>
@@ -7021,8 +7065,9 @@ function renderHUD(force){
   if (p.route) { const landMode = p.routeMode === 'land'; const amphMode = p.routeMode === 'amphib'; const est = landMode ? landRouteKmAndDays(p.route, p.routeIdx) : amphMode ? amphibRouteKmDays(p.route, p.routeIdx) : routeKmAndDays(p.route, p.routeIdx); const dest = p.target && p.target.portId ? getPort(p.target.portId) : null;
     status = `${p.passenger ? '🚢 Ferry' : landMode ? '🐎 Land Route' : amphMode ? '🛞 Amphibious Voyage' : '⛵ Voyage'}${dest ? ' → ' + dest.name : ''} · ${fmt(est.km)}km · ${est.days} days`; }
   else if (curSpeedKnot > 0) status = 'Under Way';
-  if (state.captivity){ const cc = state.captivity; const cp = getPort(cc.portId); status = `⛓ Imprisoned —  ${cc.captorName} (${cp ? cp.name : '-'})`; }
+  if (state.captivity){ const cc = state.captivity; if ((typeof prisonMode === 'function' ? prisonMode(cc) : cc.mode) === 'ship'){ status = (typeof prisonShipLine === 'function') ? prisonShipLine(cc) : `⛓ Shipboard Prisoner — ${cc.captorName}'s transport`; } else { const cp = getPort(cc.portId); status = `⛓ Imprisoned —  ${cc.captorName} (${cp ? cp.name : '-'})`; } }
   const sepNow = isFleetSeparated();
+  const _repairBlock = (typeof fleetSepBlocksRepair === 'function') ? fleetSepBlocksRepair() : sepNow;
   const fPortNow = getPort(fleetPortIdNow());
   const fStolen = isFleetStolen();
   const _fNameNow = esc(fPortNow ? fPortNow.name : '-');
@@ -7038,7 +7083,7 @@ function renderHUD(force){
     ${(state.superior && typeof superiorHudLineHtml === 'function') ? superiorHudLineHtml() : ''}
     ${(typeof commandHudLineHtml === 'function') ? commandHudLineHtml() : ''}
     ${(typeof sqHudLineHtml === 'function') ? sqHudLineHtml() : ''}</div>`;
-  const pqb = document.getElementById('pq-repair'); if (pqb) pqb.disabled = sepNow; const qrb = document.getElementById('qr-repair'); if (qrb) qrb.disabled = sepNow;
+  const pqb = document.getElementById('pq-repair'); if (pqb) pqb.disabled = _repairBlock; const qrb = document.getElementById('qr-repair'); if (qrb) qrb.disabled = _repairBlock;
   // HUD TR
   const isMob = isMobileLayout();
   const dot = state.curWindDot || 0;
@@ -8094,7 +8139,11 @@ function startNavalBattle(enemyName, portId, opts = {}){
   const pDmg = pSt.dmg * (0.5 + naval / 300) * gunPow;
   const pSpd = pSt.speed * (1 + 0.05 * cabinPower('navigator')) * (1 + 0.03 * ((state.upgrades && state.upgrades.sail) || 0));
   const pArmor = pSt.armor + ((state.upgrades && state.upgrades.hull) || 0);
-  const _govRole = (typeof govFleetRole === 'function') ? govFleetRole() : 'own_flagship';
+  // v3.9.15 — the superior's fleet (flagship + official escorts) sorties only when accompanied / convoy mission / ally-join event.
+  //   On a solo sortie the superior fleet is 0 ships — only your own ship (+ owned ships) fights
+  const _v37Ally = (typeof v37NavalAllySpec === 'function') ? v37NavalAllySpec(opts) : null;
+  const _govAccomp = (typeof govFleetAccompaniedForBattle === 'function') ? govFleetAccompaniedForBattle(Object.assign({}, opts, { allyJoin: !!(opts.allyJoin || (_v37Ally && _v37Ally.faction)) })) : false;
+  const _govRole = _govAccomp ? ((typeof govFleetRole === 'function') ? govFleetRole() : 'own_flagship') : 'own_flagship';
   const _isEscortRole = (_govRole === 'escort');
   const pShip = btMakeShip({ id:'a0', side:'ally', isFlag: !_isEscortRole, isPlayer: true, name: shipName, style: pStyleId, x: 520, y: BT_H/2, heading: 0,
     hp: pHp, maxHp: pMax, armor: pArmor, gunsSide: pSt.gunsSide, dmg: pDmg, reloadMax: pSt.reload * _witR, reload: pSt.reload * _witR,
@@ -8141,7 +8190,6 @@ function startNavalBattle(enemyName, portId, opts = {}){
       reloadMax: st.reload * 1.08 * _witR, reload: st.reload * 0.55 * _witR, speed: st.speed * (1 + 0.04 * cabinPower('navigator')), flag: st.flag, commandRole: _isDirect ? 'direct' : 'delegate' }));
   });
   
-  const _v37Ally = (typeof v37NavalAllySpec === 'function') ? v37NavalAllySpec(opts) : null;
   const _v37AllyJoin = (_v37Ally && _v37Ally.faction) ? { faction: _v37Ally.faction, count: _v37Ally.count, source: _v37Ally.source, names: [] } : null;
   if (_v37AllyJoin){
     const _al = (typeof v37FactionNavalLook === 'function') ? v37FactionNavalLook(_v37Ally.faction) : null;
@@ -8161,7 +8209,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
   
   let _govEscortN = 0;
   {
-    const _govN = (typeof govEscortCount === 'function') ? govEscortCount() : 0;
+    const _govN = (_govAccomp && typeof govEscortCount === 'function') ? govEscortCount() : 0;
     if (_govN > 0){
       const _gfac = state.player.faction;
       const _glk = (typeof v37FactionNavalLook === 'function') ? v37FactionNavalLook(_gfac) : null;
@@ -8201,7 +8249,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
   battle = {
     mode:'naval', paused:false, phase:'fight', t:0, speed:1, enemyName, enemyCom, portId: portId || null, kind: opts.kind || 'japan',
     img: opts.img || null, boss: comp.boss, war: comp.war, ships, playerShip: pShip, aboard: !!_aboard, source: opts.source || null,
-    faction: opts.faction || null, distress: opts.distress || null, allyJoin: _v37AllyJoin, punitive: !!opts.punitive, govEscorts: _govEscortN, govRole: _govRole, superiorFlagshipId: _supFlagId,
+    faction: opts.faction || null, distress: opts.distress || null, allyJoin: _v37AllyJoin, punitive: !!opts.punitive, govEscorts: _govEscortN, govRole: _govRole, govAccomp: _govAccomp, superiorFlagshipId: _supFlagId,
     reload: pSt.reload * _witR, reloadMax: pSt.reload * _witR, fireCd:0, boardCd:0, utilityLeft:2, mods: _mods,
     tactic: null, tacticCd: 0, moraleCollapse: false, celebArc: opts.celebArc || null,
     sideQuestId: opts.sideQuestId || null,   
@@ -8231,7 +8279,9 @@ function startNavalBattle(enemyName, portId, opts = {}){
   const _dl = document.getElementById('bt-diplo-line');
   if (_dl){
     const _parts = [];
-    if ((battle.govRole === 'escort' || battle.govEscorts > 0) && typeof govEscortText === 'function') _parts.push(govEscortText());
+    const _allyN = battle.ships.filter(s => s.side === 'ally').length;
+    if (_govAccomp && (battle.govRole === 'escort' || battle.govRole === 'aboard' || battle.govEscorts > 0) && typeof govEscortText === 'function') _parts.push(govEscortText());
+    else if (!_govAccomp) _parts.push(`⚓ Solo engagement — ${_allyN} friendly ship${_allyN === 1 ? '' : 's'} engaged`);
     if (_v37AllyJoin) _parts.push(`📯 ${_v37AllyJoin.faction} ${_v37AllyJoin.source === 'distress' ? 'relief ships' : 'reinforcement fleet'} ${_v37AllyJoin.count} ships joined!`);
     if (opts && opts.faction && typeof v37EncounterWarn === 'function'){ const _w = v37EncounterWarn(opts.faction, opts.kind); if (_w) _parts.push(_w.text); }
     if (_parts.length){ _dl.textContent = _parts.join(' · '); _dl.dataset.ally = _v37AllyJoin ? _v37AllyJoin.faction : ''; _dl.style.display = ''; }
@@ -8304,8 +8354,7 @@ function renderBattleControls(){
     t.innerHTML =
       `<button class="bt-tactic" id="bt-tactic-hawk" onclick="battleTactic('hawk')"><span class="lb">🦅 Crane Wing</span><span class="sub">Firepower↑ · Mobility↓</span></button>` +
       `<button class="bt-tactic" id="bt-tactic-line" onclick="battleTactic('line')"><span class="lb">➖ Line Ahead</span><span class="sub">Charge · Boarding ↑</span></button>` +
-      `<button class="bt-tactic" id="bt-act-fire" onclick="battleTactic('fire')"><span class="lb">🔥 Fire Attack</span><span class="sub" id="bt-sub-fire">Gunpowder 35</span></button>` +
-      `<button class="bt-tactic bt-duel-challenge" id="bt-act-duel" onclick="battleDuelChallenge()" style="display:none"><span class="lb">⚔️ Challenge to Duel</span><span class="sub" id="bt-sub-duel">Enemy flagship hull below 65% · boarding range</span></button>`;
+      `<button class="bt-tactic" id="bt-act-fire" onclick="battleTactic('fire')"><span class="lb">🔥 Fire Attack</span><span class="sub" id="bt-sub-fire">Gunpowder 35</span></button>`;
   }
   const c = document.getElementById('bt-controls'); if (!c) return;
   c.style.gridTemplateColumns = 'repeat(4,minmax(0,1fr))';
@@ -8347,8 +8396,7 @@ function btRefreshControls(){
     if (sub) sub.textContent = on ? 'Deployed · Dismiss' : (battle.tacticCd > 0 ? 'Switch ' + Math.ceil(battle.tacticCd) + 's' : (k === 'hawk' ? 'Cannon Fire ↑ · Mobility ↓' : 'Charge · Boarding ↑'));
   });
   
-  const dc = document.getElementById('bt-act-duel');
-  if (dc){ const di = btDuelChallengeInfo(); const show = !!di.ok && fight; dc.style.display = show ? '' : 'none'; dc.disabled = !show; }
+  // v3.9.15 — standalone Challenge-to-Duel button removed (merged into Boarding Assault)
   const btgt = btBoardTarget();
   const boardDis = !btgt || battle.boardCd > 0;
   const binfo = btgt ? null : btBoardRangeInfo();
@@ -8585,49 +8633,7 @@ function battleBoard(){
   startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul, duelCtx: battle, after: win => btAfterBoard(tgt.id, win) });
 }
 
-function btDuelChallengeInfo(){
-  if (!battle || battle.phase !== 'fight' || battle.paused) return { ok:false };
-  const ps = battle.playerShip; const ef = battle.ships.find(s => s.side === 'enemy' && s.isFlag && s.alive);
-  if (!ps || !ps.alive || !ef) return { ok:false };
-  const dist = Math.hypot(ef.x - ps.x, ef.y - ps.y);
-  const hpOk = ef.hp <= ef.maxHp * 0.65;
-  const near = dist <= (BT_BOARD_R + 40) * btTacticMods().boardRangeMul;
-  return { ok: !!(hpOk && near), hpOk, near, ef, ps, dist };
-}
-function battleDuelChallenge(){
-  if (!battle || battle.phase !== 'fight' || battle.paused) return;
-  const info = btDuelChallengeInfo();
-  if (!info.ok){ battle.logs.unshift('⚔ Duel conditions not met — enemy flagship hull below 65% · boarding range required'); updateBattleUI(); btRefreshControls(); return; }
-  battle.paused = true;
-  document.getElementById('modal-battle').classList.remove('show');
-  const tgt = info.ef;
-  const bcmd = battle.enemyCom ? Object.assign({}, battle.enemyCom) : null;
-  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul, duelCtx: battle, after: win => btAfterDuelChallenge(win) });
-}
-function btAfterDuelChallenge(win){
-  if (!battle) return;
-  battle.paused = false;
-  const ps = battle.playerShip;
-  const ef = battle.ships.find(s => s.side === 'enemy' && s.isFlag && s.alive);
-  document.getElementById('modal-battle').classList.add('show');
-  if (win){
-    battle.moraleCollapse = true;   
-    if (ef){ const d = Math.round(ef.maxHp * 0.35); ef.hp = Math.max(1, ef.hp - d); btBoomFx(ef.x, ef.y, 60); btPop(ef.x, ef.y - 34, 'Duel Victorious!', '#ffd76a', 24, true); }
-    battle.ships.forEach(e => { if (e.side === 'enemy' && e.alive){ e.status.fire = Math.max(e.status.fire, 3); e.reload = 0; } });
-    battle.logs.unshift('⚔ Duel won! With the enemy captain beaten their morale breaks — you hold the line! (Enemy fire −25% · extra flagship hull damage) · Your HP ' + battle.playerDuelHp + '/' + battle.playerDuelMaxHp + ' — this HP also carries into chained duels in the same battle');
-    battle.banner = { text: '⚔ Duel won — enemy morale collapses!', life: 2.2, max: 2.2 };
-    battle.shake = Math.max(battle.shake, 0.5); sfx('win');
-    state.warScore = clamp(state.warScore + 4, 0, 100); state.reputation += 2;
-  } else {
-    state.morale = clamp(state.morale - Math.round(btMoraleLoss(6)), 0, 100);
-    if (ps && ps.alive) ps.hp = Math.max(1, ps.hp - 12);
-    battle.logs.unshift('⚠ Duel lost — ally morale ↓ (Morale −' + Math.round(btMoraleLoss(6)) + ' · flagship hull −12) · emergency HP ' + battle.playerDuelHp + '/' + battle.playerDuelMaxHp + ' — carried into the next duel in this battle');
-    battle.banner = { text: '⚠ Duel lost — ally morale ↓', life: 2, max: 2 };
-    sfx('lose');
-  }
-  updateBattleUI(); btRefreshControls();
-  if (battle && battle.phase === 'fight') btCheckEnd();
-}
+/* ---------- v3.9.15 — Challenge-to-Duel merged into Boarding Assault: winning a flagship boarding duel triggers enemy morale collapse ---------- */
 function boardingFromBattle(){ battleBoard(); }
 function btAfterBoard(tgtId, win){
   if (!battle) return;
@@ -8642,9 +8648,14 @@ function btAfterBoard(tgtId, win){
     if (tgt.isFlag){
       battle.stats.capturedFlag = true;
       battle.ships.forEach(e => { if (e.side === 'enemy' && e.alive){ e.alive = false; e.sinking = 0.5; e.surrendered = true; e.hp = 0; } });
-      battle.logs.unshift('⚔ Enemy flagship boarded! The remaining enemy ships surrender!');
-      battle.banner = { text: '⚔ Enemy flagship boarded!', life: 2.2, max: 2.2 };
-      battle.shake = 0.5; sfx('win');
+      // v3.9.15 — old Challenge-to-Duel reward merged: flagship boarding duel win triggers enemy morale collapse
+      battle.moraleCollapse = true;   
+      const _extra = Math.round(tgt.maxHp * 0.35); tgt.hp = Math.max(0, tgt.hp - _extra);
+      battle.ships.forEach(e => { if (e.side === 'enemy' && e.alive){ e.status.fire = Math.max(e.status.fire, 3); e.reload = 0; } });
+      battle.logs.unshift('⚔ Enemy flagship boarded! The remaining enemy ships surrender! · Duel won — enemy morale collapse (enemy fire −25% · extra flagship hull damage −' + _extra + ')');
+      battle.banner = { text: '⚔ Enemy flagship boarded — enemy morale collapses!', life: 2.2, max: 2.2 };
+      battle.shake = Math.max(battle.shake, 0.5); sfx('win');
+      state.warScore = clamp((state.warScore || 0) + 4, 0, 100); state.reputation = (state.reputation || 0) + 2;
     } else {
       battle.logs.unshift('⚔ ' + tgt.name + 'Boarding successful!');
       sfx('win');
@@ -10003,6 +10014,171 @@ const PRISON_SMALL_SHIP = { 'Joseon':'Swift Scout', 'Japan':'Sekibune', 'Ming':'
 let prisonView = 'main';
 
 function prisonHas(){ return !!(state && state.captivity); }
+/* ============================================================================
+   v3.9.15 — shipboard prisoner · conditional escape · captor's recruitment offers (symmetric) · shipboard battle · execution risk on repeated refusal
+   · naval-battle capture => mode 'ship' — held aboard the enemy transport that actually sails the sea each day
+   · escape only while the transport is docked, or another ship is nearby (<=60px)
+   · the captor re-offers recruitment every 5~7 days · refusal count 3+ brings execution risk (15/30/45%)
+============================================================================ */
+function prisonMode(c){ return (c && c.mode) || 'port'; }
+function prisonShipStatusText(c){
+  if (!c) return '';
+  if (c.dockedPortId){ const dp = getPort(c.dockedPortId); return 'docked at ' + (dp ? dp.name : 'port'); }
+  return 'under sail';
+}
+function prisonShipLine(c){ return `⛓ Shipboard Prisoner — ${c.captorName}'s transport (${prisonShipStatusText(c)})`; }
+function prisonNearbyFleets(c, maxDist){
+  const lim = maxDist != null ? maxDist : 60;
+  const out = [];
+  if (!state || !c) return out;
+  const sx = c.shipX != null ? c.shipX : state.player.x, sy = c.shipY != null ? c.shipY : state.player.y;
+  (state.aiFleets || []).forEach(f => {
+    if (!f || f.x == null || f.sideQuestId) return;
+    const d = wDist(f.x, f.y, sx, sy);
+    if (d <= lim) out.push({ fleet: f, fleetId: f.id || null, name: f.captain || f.name || 'Fleet', faction: f.faction || null, kind: f.kind || null, dist: d, x: f.x, y: f.y });
+  });
+  out.sort((a, b) => a.dist - b.dist);
+  return out;
+}
+function prisonFleetIsFriendly(fac){
+  if (!fac || !state) return false;
+  if (fac === state.player.faction) return true;
+  try { if (typeof diploRel === 'function' && diploRel(fac) >= 40) return true; } catch (e){}
+  return false;
+}
+function prisonCanEscapeNow(c){
+  c = c || (state && state.captivity);
+  if (!c) return { ok: false, reason: 'blocked', text: 'Escape unavailable' };
+  if (prisonMode(c) !== 'ship') return { ok: true, reason: 'port', text: 'Port prison pen — escape possible' };
+  if (c.dockedPortId){ const dp = getPort(c.dockedPortId); return { ok: true, reason: 'docked', text: '⛓ Transport docked at ' + (dp ? dp.name : 'port') + ' — escape possible' }; }
+  const near = prisonNearbyFleets(c, 60);
+  if (near.length) return { ok: true, reason: 'nearby', text: '⛵ Nearby ship approaching — ' + near[0].name + ' (' + Math.round(near[0].dist) + 'px) · escape possible', ship: near[0] };
+  return { ok: false, reason: 'opensea', text: '🌊 Open sea — escape possible only when docked at a port or another ship comes near' };
+}
+/* Transport voyage — sail along the sea route (A*) toward the next port, advancing one day's budget per day */
+function prisonShipSeaRouteTo(c, portId){
+  const p = getPort(portId); if (!p || !c) return false;
+  const sx = c.shipX != null ? c.shipX : state.player.x, sy = c.shipY != null ? c.shipY : state.player.y;
+  const tx = p.dockX != null ? p.dockX : p.x, ty = p.dockY != null ? p.dockY : p.y;
+  let route = null;
+  try { route = (typeof findSeaRoute === 'function') ? findSeaRoute(sx, sy, tx, ty) : null; } catch (e){ route = null; }
+  if (!route || route.length < 2) route = [{ x: sx, y: sy }, { x: tx, y: ty }];
+  let px = 0; for (let i = 1; i < route.length; i++) px += Math.hypot(wrapDX(route[i].x - route[i - 1].x), route[i].y - route[i - 1].y);
+  let days = 1;
+  try { const est = (typeof seaRouteKmDays === 'function') ? seaRouteKmDays(route) : null; if (est && est.days > 0) days = Math.max(1, Math.ceil(est.days)); } catch (e){ days = Math.max(1, Math.ceil(px / 20)); }
+  c.route = route.map(q => ({ x: q.x, y: q.y }));
+  c.routeIdx = 1; c.legPxPerDay = px / Math.max(1, days); c.legDays = days; c.legDay = 0;
+  c.targetPortId = portId; c.dockedPortId = null;
+  return true;
+}
+function prisonShipPickNextPort(c, excludeId){
+  const owners = PRISON_OWNERS[c.captorKind] || PRISON_OWNERS.japan;
+  let list = realPorts().filter(p => p.id !== excludeId && (owners.includes(p.owner) || p.owner === c.captorFaction));
+  if (!list.length) list = realPorts().filter(p => p.id !== excludeId);
+  if (!list.length) return null;
+  const sx = c.shipX, sy = c.shipY;
+  list.sort((a, b) => wDist(a.dockX != null ? a.dockX : a.x, a.dockY != null ? a.dockY : a.y, sx, sy) - wDist(b.dockX != null ? b.dockX : b.x, b.dockY != null ? b.dockY : b.y, sx, sy));
+  const top = list.slice(0, Math.min(5, list.length));
+  const i = Math.floor(hash01('pship|' + (c.captorName || '') + '|' + (state.dayCount || 0) + '|' + top.length) * top.length) % top.length;
+  return top[i];
+}
+function prisonShipStart(c){
+  if (!c) return;
+  if (c.shipX == null || c.shipY == null){ c.shipX = state.player.x; c.shipY = state.player.y; }
+  if (c.heading == null) c.heading = state.player.heading || 0;
+  c.dockedPortId = null;
+  let tp = c.targetPortId ? getPort(c.targetPortId) : null;
+  if (!tp){
+    const owners = PRISON_OWNERS[c.captorKind] || PRISON_OWNERS.japan;
+    let best = null, bd = 1e9;
+    realPorts().forEach(p => {
+      const own = owners.includes(p.owner);
+      const d = wDist(p.dockX != null ? p.dockX : p.x, p.dockY != null ? p.dockY : p.y, c.shipX, c.shipY) + (own ? 0 : 100000);
+      if (d < bd){ bd = d; best = p; }
+    });
+    if (!best) best = prisonNearestPort(owners);
+    tp = best || null;
+  }
+  if (tp){ c.portId = tp.id; prisonShipSeaRouteTo(c, tp.id); }
+  state.player.x = c.shipX; state.player.y = c.shipY; state.player.heading = c.heading || state.player.heading;
+  state.player.route = null; state.player.target = null; state.player.routeMode = null; state.player.passenger = false; state.docked = false;
+  if (typeof view !== 'undefined' && view) view.follow = true;
+}
+function prisonShipAdvanceDay(){
+  const c = state && state.captivity; if (!c || prisonMode(c) !== 'ship') return;
+  if (c.dockedPortId){
+    c.dockedDays = (c.dockedDays || 0) + 1;
+    if (c.dockedDays >= 1){
+      const cur = c.dockedPortId, nx = prisonShipPickNextPort(c, cur);
+      if (nx){ c.dockedDays = 0; prisonShipSeaRouteTo(c, nx.id); addLog('⛓ Transport departs — ' + ((getPort(cur) || {}).name || '-') + ' → ' + nx.name); }
+    }
+    if (c.dockedPortId){ const dp = getPort(c.dockedPortId); if (dp){ c.shipX = wrapX(dp.dockX != null ? dp.dockX : dp.x); c.shipY = dp.dockY != null ? dp.dockY : dp.y; state.player.x = c.shipX; state.player.y = c.shipY; } }
+    if (typeof view !== 'undefined' && view) view.follow = true;
+    return;
+  }
+  if (!c.route || c.routeIdx == null || c.routeIdx >= c.route.length) prisonShipStart(c);
+  if (!c.route) return;
+  let budget = c.legPxPerDay || 18, guard = 0;
+  while (budget > 1e-6 && c.route && c.routeIdx < c.route.length && guard++ < 400){
+    const wp = c.route[c.routeIdx];
+    const dx = wrapDX(wp.x - c.shipX), dy = wp.y - c.shipY;
+    const d = Math.hypot(dx, dy);
+    if (d <= budget + 1e-6){
+      if (d > 0.001) c.heading = Math.atan2(dy, dx);
+      c.shipX = wrapX(c.shipX + dx); c.shipY = c.shipY + dy; budget -= d; c.routeIdx++;
+    } else {
+      c.shipX = wrapX(c.shipX + dx / d * budget); c.shipY = c.shipY + dy / d * budget; c.heading = Math.atan2(dy, dx); budget = 0;
+    }
+  }
+  state.player.x = c.shipX; state.player.y = c.shipY; state.player.heading = c.heading || state.player.heading;
+  if (typeof view !== 'undefined' && view) view.follow = true;
+  if (c.route && c.routeIdx >= c.route.length){
+    const tp = getPort(c.targetPortId);
+    c.dockedPortId = c.targetPortId; c.route = null; c.routeIdx = 0; c.dockedDays = 0; c.portId = c.targetPortId;
+    if (tp){ c.shipX = wrapX(tp.dockX != null ? tp.dockX : tp.x); c.shipY = tp.dockY != null ? tp.dockY : tp.y; state.player.x = c.shipX; state.player.y = c.shipY; }
+    addLog('⛓ Transport docked — ' + (tp ? tp.name : 'port') + ' · escape possible');
+  }
+}
+/* Captor's recruitment offer — symmetric with the player recruiting a captured enemy commander (p10_capture) */
+function prisonOfferCooldown(name, refusals){ return 5 + (Math.floor(hash01('prec|' + (name || 'captor') + '|' + (refusals || 0)) * 3) % 3); }   // 5~7 days
+function prisonExecMood(c){
+  if (!c) return 0;
+  if (c.captorFaction === 'pirate' || c.captorKind === 'pirate') return 1;
+  try {
+    if (typeof personaFor === 'function' && c.captorIcon){
+      const arch = personaFor(c.captorIcon).arch;
+      if (arch === 'corsair' || arch === 'conqueror') return 1;
+      if (arch === 'statesman' || arch === 'scholar' || arch === 'merchant') return -1;
+    }
+  } catch (e){}
+  return 0;
+}
+function prisonExecutionRiskPct(c){
+  const n = (c && c.recruitRefusals) || 0;
+  if (n <= 2) return 0;
+  let p = n === 3 ? 15 : (n === 4 ? 30 : 45);
+  const mood = prisonExecMood(c);
+  p += mood > 0 ? 10 : (mood < 0 ? -10 : 0);
+  return clamp(p, 0, 60);
+}
+function prisonRecruitOfferReady(c){
+  if (!c || !c.canDefect) return false;
+  if (c.nextRecruitDay == null) return false;
+  return (state.dayCount || 0) >= c.nextRecruitDay;
+}
+function prisonRecruitOfferDialogue(c){
+  const dip = Math.round(state.player.diplo || 50), rep = Math.round(state.reputation || 0), n = c.recruitRefusals || 0;
+  const nm = state.player.name || 'Captain';
+  let l1;
+  if (n <= 0) l1 = `“${nm}, your skill is wasted over there. Will you not join my fleet?”`;
+  else if (n <= 2) l1 = `“I ask again, ${nm}. The sea favours the strong — under my banner you could do far more.”`;
+  else l1 = `“This is my final offer, ${nm}. Bow your head, or… brace yourself.”`;
+  let l2;
+  if (dip >= 65 || rep >= 60) l2 = `“Your name is already known at sea. Beside me it would shine even brighter.”`;
+  else if (dip < 45) l2 = `“Surrender and your life is spared. But refuse again and my patience ends.”`;
+  else l2 = `“I treasure those I recruit. As you treat captured commanders — I would treat you with care.”`;
+  return [l1, l2];
+}
 function prisonPortOf(c){ return getPort(c.portId); }
 function prisonNearestPort(owners){
   let best = null, bd = 1e9;
@@ -10051,7 +10227,8 @@ function prisonGuardName(c){
 }
 function prisonDialogue(c, port){
   const pn = port ? port.name : 'Enemy Port';
-  const l1 = `Chains bite into your wrists. ${pn}'s prison pen.`;
+  const ship = prisonMode(c) === 'ship';
+  const l1 = ship ? `Chains bite into your wrists. The hold of ${c.captorName}'s transport.` : `Chains bite into your wrists. ${pn}'s prison pen.`;
   const repUp = (state.reputation || 0) >= 50;
   let l2;
   if (repUp) l2 = `“I have heard that name. No discount on the ransom.”`;
@@ -10102,11 +10279,14 @@ function prisonBeginFromBattle(b, maxHp, reasons){
   const captorIcon = b.img || ({ japan:'konishi', ming:'lirusong', pirate:'drake', trade:'felipe' }[kind] || 'konishi');
   const captorName = b.enemyName || 'Enemy Fleet';
   const c = {
+    mode: 'ship',   // v3.9.15 — naval-battle capture = shipboard prisoner aboard the enemy transport
     captorName, captorFaction: kind, captorKind: kind, captorIcon, portId, ransomCost,
     daysHeld: 1, attemptCount: 0,
     canDefect: ['japan', 'ming', 'pirate'].includes(kind) || (!!b.boss && kind === 'trade'),
     reason: reasons.join(' · '),
-    seizedSilver, seizedShip, lastResult: null
+    seizedSilver, seizedShip, lastResult: null,
+    shipX: null, shipY: null, heading: state.player.heading || 0, route: null, routeIdx: 1, targetPortId: null, dockedPortId: null, captorFleetId: null,
+    recruitRefusals: 0, nextRecruitDay: (state.dayCount || 0) + prisonOfferCooldown(captorName || 'captor', 0), lastShipBattleDay: null
   };
   state.captivity = c;
   state.shipHp = Math.max(10, Math.round((maxHp || 120) * 0.12));
@@ -10115,9 +10295,12 @@ function prisonBeginFromBattle(b, maxHp, reasons){
   state.stats = state.stats || {};
   state.stats.losses = (state.stats.losses || 0) + 1;
   state.stats.captured = (state.stats.captured || 0) + 1;
-  prisonMoveTo(portId);
+  // v3.9.15 — the transport sets sail from the spot on the sea where the battle happened
+  c.shipX = state.player.x; c.shipY = state.player.y;
+  try { const _nf = prisonNearbyFleets(c, 90); if (_nf.length) c.captorFleetId = _nf[0].fleetId || null; } catch (e){}
+  prisonShipStart(c);
   const pn = port ? port.name : 'Enemy Port';
-  prisonHistory('capture', `⛓ ${captorName} — defeated by  ${pn} — taken prisoner (ransom  ${ransomCost} Ducats · Reason:  ${c.reason})`);
+  prisonHistory('capture', `⛓ ${captorName} — defeated — taken aboard the transport bound for ${pn} (ransom ${ransomCost} Ducats · Reason: ${c.reason})`);
   if (typeof superiorOnCapture === 'function') superiorOnCapture();
   return c;
 }
@@ -10131,9 +10314,11 @@ function prisonBeginFromSuperior(sup, portId){
   let seizedShip = null;
   if ((state.ships || []).length > 1) seizedShip = state.ships.pop();
   state.captivity = {
+    mode: 'port',   // v3.9.15 — land capture / superior's betrayal stays in the port pen
     captorName: sup.name, captorFaction: 'superior', captorKind: 'superior', captorIcon: sup.icon, portId: pid,
     ransomCost, daysHeld: 1, attemptCount: 0, canDefect: true,
     reason: 'Mutiny Failed · Attempted Rebellion', seizedSilver, seizedShip, lastResult: null,
+    recruitRefusals: 0, nextRecruitDay: (state.dayCount || 0) + prisonOfferCooldown(sup.name || 'superior', 0), lastShipBattleDay: null,
     captorInfo: { name: sup.name, faction: sup.faction, icon: sup.icon, source: sup.source || 'start' }
   };
   state.shipHp = Math.max(10, Math.round((state.shipMaxHp || 120) * 0.15));
@@ -10160,6 +10345,7 @@ function prisonEscapeChance(){
   let pct = 30 + (wit - 50) * 0.35 + (naval - 50) * 0.15 + (c.attemptCount || 0) * 10;
   const helper = prisonLoyalHelper();
   if (helper) pct += 25;
+  pct -= (c.guardLevel || 0) * 5;   // v3.9.15 — repeated refusals tighten the guard
   pct = clamp(pct, 5, 95);
   return { pct: Math.round(pct), helper };
 }
@@ -10167,6 +10353,7 @@ function prisonEscapeChance(){
 
 function prisonTitle(){
   const c = state.captivity; if (!c) return '⛓ Imprisoned';
+  if (prisonMode(c) === 'ship') return `⛓ Shipboard Prisoner — ${c.captorName}'s transport (${prisonShipStatusText(c)})`;
   const port = prisonPortOf(c);
   return `⛓ Imprisoned —  ${c.captorName} (${port ? port.name : '-'})`;
 }
@@ -10182,48 +10369,82 @@ function closePrisonModal(){ document.getElementById('modal-prison').classList.r
 function prisonMainHtml(){
   const c = state.captivity;
   const port = prisonPortOf(c);
+  const shipMode = prisonMode(c) === 'ship';
   const ch = prisonEscapeChance();
   const afford = (state.silver || 0) >= c.ransomCost;
   const icon = PORTRAITS[c.captorIcon] || '';
   const lines = prisonDialogue(c, port);
   const msg = c.lastResult ? `<div class="ps-msg ${c.lastResult.ok ? 'ok' : 'fail'}" id="ps-msg">${esc(c.lastResult.text)}</div>` : '';
   const defLabel = prisonDefectLabel(c);
+  const escNow = prisonCanEscapeNow(c);
+  const offerReady = prisonRecruitOfferReady(c);
+  const refusals = c.recruitRefusals || 0;
+  const execPct = prisonExecutionRiskPct(c);
+  const waitDays = Math.max(0, (c.nextRecruitDay != null ? c.nextRecruitDay : 0) - (state.dayCount || 0));
+  const placeBadge = shipMode
+    ? `<span class="ps-badge dark" id="ps-ship-line">${esc(prisonShipLine(c))}</span>`
+    : `<span class="ps-badge dark">⛓ ${esc(port ? port.name : 'Enemy Port')} Prison pen</span>`;
+  const offerHtml = offerReady ? (function(){
+    const dl = prisonRecruitOfferDialogue(c);
+    const cdNext = prisonOfferCooldown(c.captorName || 'captor', refusals + 1);
+    return `<div class="ps-offer" id="ps-recruit-offer" data-refusals="${refusals}" data-exec="${execPct}">
+      <div class="ps-offer-head">🤝 ${esc(c.captorName)}'s recruitment offer</div>
+      <div class="ps-offer-say"><p>${esc(dl[0])}</p><p>${esc(dl[1])}</p></div>
+      <div class="ps-offer-basis" id="ps-offer-basis">🔎 Basis — Diplomacy ${Math.round(state.player.diplo || 50)} · Renown ${Math.round(state.reputation || 0)} · Prior refusals ${refusals}</div>
+      <div class="ps-offer-warn" id="ps-exec-warn">⚠ Prior refusals ${refusals} · Execution risk ${execPct}%</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn" id="ps-recruit-accept" onclick="prisonAcceptRecruitOffer()"><b>🤝 Accept Recruitment</b><div class="ps-sub ok">Join ${esc(c.captorName)}'s fleet · immediate release</div></button>
+        <button class="paper-btn ps-btn" id="ps-recruit-refuse" onclick="prisonRefuseRecruitOffer()"><b>✊ Refuse (stay loyal)</b><div class="ps-sub no">Execution risk ${execPct}% · next offer D-${cdNext}</div></button>
+      </div>
+    </div>`;
+  })() : '';
+  const offerWait = (!offerReady && c.canDefect) ? `<div class="ps-note" id="ps-offer-wait">🤝 ${esc(c.captorName)}'s next recruitment offer D-${waitDays} days${refusals ? ` · prior refusals ${refusals} · execution risk ${execPct}%` : ''}</div>` : '';
   return `${msg}
     <div class="ps-head">
       ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">⛓</div>`}
       <div class="ps-say"><p>${esc(lines[0])}</p><p>${esc(lines[1])}</p></div>
     </div>
     <div class="ps-badges">
-      <span class="ps-badge dark">⛓ ${esc(port ? port.name : 'Enemy Port')} Prison pen</span>
+      ${placeBadge}
       <span class="ps-badge">📅 Confinement ${c.daysHeld} days</span>
-      <span class="ps-badge">🪙 Ransom  ${fmt(c.ransomCost)}</span>
+      <span class="ps-badge">🪙 Ransom ${fmt(c.ransomCost)}</span>
       <span class="ps-badge">🏃 Escape ${ch.pct}%</span>
       <span class="ps-badge warn">⚠ ${esc(c.reason)}</span>
     </div>
+    ${offerHtml}
+    ${offerWait}
     <div class="ps-acts">
-      <button class="paper-btn ps-btn" id="ps-escape" onclick="openPrisonModal('escape')"><b>🏃 Attempt Escape</b><div class="ps-sub ok">Available anytime</div></button>
+      <button class="paper-btn ps-btn" id="ps-escape" ${escNow.ok ? '' : 'disabled'} onclick="openPrisonModal('escape')"><b>🏃 Attempt Escape</b><div class="ps-sub ${escNow.ok ? 'ok' : 'no'}">${escNow.ok ? (shipMode ? 'Docked / nearby ship — escape possible' : 'Available anytime') : 'Conditions not met'}</div></button>
       <button class="paper-btn ps-btn" id="ps-defect" ${c.canDefect ? '' : 'disabled'} onclick="openPrisonModal('defect')"><b>🏳 Surrender · Defection</b><div class="ps-sub ${c.canDefect ? 'ok' : 'no'}">${c.canDefect ? esc(defLabel) + ' Defection' : 'Defection unavailable'}</div></button>
-      <button class="paper-btn ps-btn" id="ps-ransom" ${afford ? '' : 'disabled'} onclick="prisonRansomPay()"><b>🪙 Ransom Release </b><div class="ps-sub ${afford ? 'ok' : 'no'}">${afford ? fmt(c.ransomCost) + ' Ducats paid' : 'Ducats ' + fmt(c.ransomCost) + ' Ducats required'}</div></button>
+      <button class="paper-btn ps-btn" id="ps-ransom" ${afford ? '' : 'disabled'} onclick="prisonRansomPay()"><b>🪙 Ransom Release</b><div class="ps-sub ${afford ? 'ok' : 'no'}">${afford ? fmt(c.ransomCost) + ' Ducats paid' : 'Ducats ' + fmt(c.ransomCost) + ' required'}</div></button>
     </div>
-    <div class="ps-note"> Sailing and departure are locked while confined. Even if you close the window, the house  <b>⛓ Imprisoned — Options</b>  can be reopened with the badge.</div>`;
+    ${shipMode ? `<div class="ps-acts one" style="margin-top:6px;"><button class="paper-btn ps-btn" id="ps-wait-day" onclick="prisonWaitDay()"><b>⏳ Wait One Day</b><div class="ps-sub">Transport sails — wait for a port or a passing ship</div></button></div>` : ''}
+    ${escNow.ok ? '' : `<div class="ps-note" id="ps-escape-hint">${esc(escNow.text)}</div>`}
+    <div class="ps-note"> Sailing and departure are locked while confined. Even if you close the window, the <b>⛓ Imprisoned — Options</b> badge reopens it.</div>`;
 }
 function prisonEscapeHtml(){
   const c = state.captivity;
   const ch = prisonEscapeChance();
-  const helperTxt = ch.helper ? `👥 Officer  ${ch.helper.name}  (Loyalty  ${ch.helper.loyalty}) +25%` : '👥 No officer with Loyalty 65+';
+  const escNow = prisonCanEscapeNow(c);
+  if (!escNow.ok){
+    return `<div class="ps-note" id="ps-escape-blocked">${esc(escNow.text)}</div>
+    <button class="small paper-btn ps-back" id="ps-back" onclick="openPrisonModal('main')">← Go Back</button>`;
+  }
+  const helperTxt = ch.helper ? `👥 Officer ${ch.helper.name} (Loyalty ${ch.helper.loyalty}) +25%` : '👥 No officer with Loyalty 65+';
   const tries = c.attemptCount || 0;
-  return `<div class="ps-badges">
+  const escNote = prisonMode(c) === 'ship' ? `<div class="ps-note" id="ps-escape-cond">${esc(escNow.text)}</div>` : '';
+  return `${escNote}<div class="ps-badges">
       <span class="ps-badge dark">🌙 Night Escape ${ch.pct}%</span>
-      <span class="ps-badge">🧠 Intellect  ${state.player.wit || 50}</span>
+      <span class="ps-badge">🧠 Intellect ${state.player.wit || 50}</span>
       <span class="ps-badge">⛵ Voyage ${state.player.naval || 50}</span>
-      <span class="ps-badge">🔁 Attempt ${tries} times (+${tries * 10}%)</span>
+      <span class="ps-badge">🔁 Attempts ${tries} (+${tries * 10}%)</span>
       <span class="ps-badge ${ch.helper ? 'dark' : ''}">${esc(helperTxt)}</span>
     </div>
     <div class="ps-acts two">
       <button class="paper-btn ps-btn" id="ps-escape-night" onclick="prisonTryNightEscape()"><b>🌙 Night Escape</b><div class="ps-sub ok">Success ${ch.pct}%${ch.helper ? ' · Officer +25%' : ''}</div></button>
       <button class="paper-btn ps-btn" id="ps-escape-duel" onclick="prisonGuardDuel()"><b>⚔ Overpower Guards</b><div class="ps-sub ok">Duel · Instant Escape</div></button>
     </div>
-    <div class="ps-note">On a successful night escape you reach a nearby friendly port and your assistant officer  <b>Loyalty +10</b>. Even on failure you lose only 3 days' confinement, Morale −8 and a little silver, and may try again (+10% success per attempt).</div>
+    <div class="ps-note">On a successful night escape you reach a nearby friendly port and your assistant officer <b>Loyalty +10</b>. Even on failure you lose only 3 days' confinement, Morale −8 and a little silver, and may try again (+10% success per attempt).</div>
     <button class="small paper-btn ps-back" id="ps-back" onclick="openPrisonModal('main')">← Go Back</button>`;
 }
 function prisonDefectHtml(){
@@ -10266,15 +10487,18 @@ function prisonBlocksAction(){
 
 function prisonTryNightEscape(){
   if (!state || !state.captivity) return;
+  const now = prisonCanEscapeNow(state.captivity);
+  if (!now.ok){ toast(now.text, 2400); return; }
   const ch = prisonEscapeChance();
   if (Math.random() * 100 < ch.pct) prisonRelease('escape', { helper: ch.helper, pct: ch.pct });
   else prisonFailAttempt('Night escape failed — caught by the guards.');
 }
 function prisonGuardDuel(){
   const c = state.captivity; if (!c) return;
+  const now = prisonCanEscapeNow(c);
+  if (!now.ok){ toast(now.text, 2400); return; }
   document.getElementById('modal-prison').classList.remove('show');
   c.lastResult = null;
-  
   const hf = c.captorIcon ? HEROES_MASTER.find(h => h.id === c.captorIcon) : null;
   const guardFac = (c.captorFaction === 'trade' && hf) ? hf.faction : null;
   startDuel(prisonGuardName(c), { img: c.captorIcon, kind: c.captorFaction, faction: guardFac, heroFromImg: false, after: (win, cancelled) => prisonAfterGuardDuel(win, cancelled) });
@@ -10311,8 +10535,63 @@ function prisonFailAttempt(msg){
   state.captivity = null;                 
   passDays(days);
   state.captivity = c;
+  if (prisonMode(c) === 'ship'){ for (let i = 0; i < days; i++) prisonShipAdvanceDay(); }   // v3.9.15 — the transport also sails the days that passed
   renderHUD(true); drawMap(); saveGame(true);
   if (state.captivity) openPrisonModal('main');
+}
+/* v3.9.15 — shipboard prisoner: wait a day (transport sails · conditional escape · shipboard battle) */
+function prisonWaitDay(){
+  if (!state || !state.captivity) return;
+  const c = state.captivity;
+  if (prisonMode(c) !== 'ship') return;
+  closePrisonModal();
+  passDays(1);
+  renderHUD(true); drawMap(); saveGame(true);
+  if (state.captivity && !document.querySelector('.modal-overlay.show')) openPrisonModal('main');
+}
+/* ---------- v3.9.15 — captor's recruitment offer: accept / refuse / execution verdict ---------- */
+function prisonAcceptRecruitOffer(){
+  const c = state.captivity; if (!c || !c.canDefect) return;
+  c.recruitAccepted = true;
+  prisonDoDefect({ source: 'recruited' });
+}
+function prisonRefuseRecruitOffer(forceRoll){
+  const c = state.captivity; if (!c) return;
+  c.recruitRefusals = (c.recruitRefusals || 0) + 1;
+  const n = c.recruitRefusals;
+  const execPct = prisonExecutionRiskPct(c);
+  const roll = (typeof forceRoll === 'number') ? forceRoll : (Math.random() * 100);
+  if (execPct > 0 && roll < execPct){ prisonExecutedByCaptor(c); return; }
+  const nextCd = prisonOfferCooldown(c.captorName || 'captor', n);
+  c.nextRecruitDay = (state.dayCount || 0) + nextCd;
+  let reaction;
+  if (n === 1){
+    const oldR = c.ransomCost;
+    c.ransomCost = Math.max(60, Math.round(c.ransomCost * 0.9));   // first refusal — respect for loyalty (ransom −10%)
+    reaction = `ransom ${oldR}→${c.ransomCost} (courtesy)`;
+  } else {
+    c.guardLevel = (c.guardLevel || 0) + 1;                         // repeated refusals — tighter guard (escape −5%)
+    reaction = `tighter guard (escape −5%)`;
+  }
+  const warn = execPct > 0 ? ` · ⚠ execution risk ${execPct}%` : (n === 2 ? ' · next refusal brings execution risk' : '');
+  c.lastResult = { ok: false, text: `✊ Recruitment refused (total ${n}) — ${reaction} · next offer D-${nextCd}${warn}` };
+  addLog(`✊ Refused ${c.captorName}'s recruitment offer — total ${n} · ${reaction} · next offer D-${nextCd}${warn}`);
+  sfx('lose');
+  renderHUD(true); drawMap(); saveGame(true);
+  openPrisonModal('main');
+}
+function prisonExecutedByCaptor(c){
+  const nm = c.captorName;
+  state.captivity = null;
+  state.stats = state.stats || {};
+  state.stats.executedByCaptor = (state.stats.executedByCaptor || 0) + 1;
+  addLog(`⚔ Execution ordered — refused ${nm}'s endless persuasion once too often`);
+  state.history = state.history || [];
+  state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type: 'execution', text: `⚔ Execution ordered — refused ${nm}'s endless persuasion (total refusals ${c.recruitRefusals || 0})` });
+  closePrisonModal();
+  if (typeof killPlayer === 'function') killPlayer(`execution ordered — refused ${nm}'s endless recruitment offers`);
+  else { state.pendingDeath = { cause: `execution ordered — refused ${nm}'s endless recruitment offers`, day: state.dayCount || 0 }; if (typeof openDeathModal === 'function') openDeathModal(); }
+  renderHUD(true); saveGame(true);
 }
 
 
@@ -10323,9 +10602,10 @@ function prisonRelease(kind, opts){
   const days = Math.max(0, Math.min(30, c.daysHeld || 0));
   const port = prisonPortOf(c);
   let targetId = null, healPct = 0.3, gainedShip = null, recovered = null, target = null;
-  if (kind === 'defect'){ targetId = c.portId; healPct = 0.4; target = opts.target || prisonDefectLabel(c); }
-  else if (kind === 'ransom'){ targetId = prisonFriendlyPortId(c.portId); healPct = 0.35; }
-  else { targetId = prisonFriendlyPortId(c.portId); healPct = 0.3; }
+  const homePortId = (prisonMode(c) === 'ship' && c.dockedPortId) ? c.dockedPortId : c.portId;   // v3.9.15 — shipboard prisoner: docked port / transport destination
+  if (kind === 'defect'){ targetId = homePortId; healPct = 0.4; target = opts.target || prisonDefectLabel(c); }
+  else if (kind === 'ransom'){ targetId = prisonFriendlyPortId(homePortId); healPct = 0.35; }
+  else { targetId = prisonFriendlyPortId(homePortId); healPct = 0.3; }
   state.captivity = null;
   
   const drift = -Math.min(8, Math.round(days * 0.5 * 10) / 10);
@@ -10347,15 +10627,19 @@ function prisonRelease(kind, opts){
     state.ships = state.ships || []; state.ships.push(smallName); gainedShip = smallName;
   }
   state.stats = state.stats || {};
-  if (kind === 'escape' || kind === 'duel-escape') state.stats.escapes = (state.stats.escapes || 0) + 1;
+  if (kind === 'escape' || kind === 'duel-escape' || kind === 'rescue') state.stats.escapes = (state.stats.escapes || 0) + 1;
   if (kind === 'ransom') state.stats.ransoms = (state.stats.ransoms || 0) + 1;
   if (kind === 'defect') state.stats.defects = (state.stats.defects || 0) + 1;
-  const info = { kind, days, targetId, targetName: tgtName, healPct, gainedShip, recovered, helper: opts.helper || null, drift, target, captorName: c.captorName, captorFaction: c.captorFaction, captivity: c };
+  const _src = opts.source || 'surrender';
+  const info = { kind, days, targetId, targetName: tgtName, healPct, gainedShip, recovered, helper: opts.helper || null, drift, target, source: _src, rescued: !!opts.rescued, opponent: opts.opponent || null, captorName: c.captorName, captorFaction: c.captorFaction, captivity: c };
   let txt = '';
-  if (kind === 'escape') txt = `🏃 Night Escape Success —  ${c.captorName}'s cells and landed at  ${tgtName} — escaped capture and landed at  ${days} days)`;
-  else if (kind === 'duel-escape') txt = `⚔ Overpowered the guards —  ${c.captorName}'s cells and escaped to  ${tgtName} escape` + (recovered && recovered.silver ? `  · Stolen Ducats  ${recovered.silver} Ducats recovered` : '') + (recovered && recovered.ship ? ` · ${recovered.ship}  recovered` : '');
-  else if (kind === 'ransom') txt = `🪙 Ransom  ${c.ransomCost} Ducats paid —  ${c.captorName} — released and returned to  ${tgtName} return`;
-  else if (kind === 'defect') txt = `🏳 Surrender · Defection —  ${c.captorName} — surrendered to  ${state.player.faction}  — serving  ${target}  under `;
+  if (kind === 'escape') txt = `🏃 Night Escape Success — slipped out of ${c.captorName}'s cells and landed at ${tgtName} (confined ${days} days)`;
+  else if (kind === 'duel-escape') txt = `⚔ Overpowered the guards — broke out of ${c.captorName}'s cells and escaped to ${tgtName}` + (recovered && recovered.silver ? ` · Stolen Ducats ${recovered.silver} recovered` : '') + (recovered && recovered.ship ? ` · ${recovered.ship} recovered` : '');
+  else if (kind === 'rescue') txt = opts.rescued
+    ? `⚓ Shipboard battle — rescued by ${opts.opponent ? opts.opponent.name : 'allied ships'}, escaped ${c.captorName}'s transport and landed at ${tgtName}`
+    : `⚓ Shipboard battle — broke away from ${c.captorName}'s transport in the chaos and landed at ${tgtName} (small boat)`;
+  else if (kind === 'ransom') txt = `🪙 Ransom ${c.ransomCost} Ducats paid — released by ${c.captorName} and returned to ${tgtName}`;
+  else if (kind === 'defect') txt = `🏳 Surrender · Defection — surrendered to ${c.captorName} and joined ${state.player.faction} as ${target}'s subordinate`;
   prisonHistory(kind, txt);
   if (kind === 'defect' && typeof superiorBeginFromCaptor === 'function') superiorBeginFromCaptor(c, target, info);
   sfx(kind === 'ransom' ? 'coin' : 'win');
@@ -10367,10 +10651,11 @@ function prisonRelease(kind, opts){
 function prisonShowReleaseResult(info){
   const c = info.captivity;
   const isDuel = info.kind === 'duel-escape';
-  const title = info.kind === 'ransom' ? ('🪙 Ransom Release — ' + info.captorName) : (isDuel ? '⚔ Guard subdued — escape successful!' : '🏃 Escaped — ' + info.captorName);
+  const isRescue = info.kind === 'rescue';
+  const title = info.kind === 'ransom' ? ('🪙 Ransom Release — ' + info.captorName) : (isRescue ? (info.rescued ? '⚓ Shipboard Battle — Rescue Successful!' : '⚓ Shipboard Battle — Escaped in the Chaos!') : (isDuel ? '⚔ Guard subdued — escape successful!' : '🏃 Escaped — ' + info.captorName));
   const rec = info.recovered || {};
   const rows = [
-    `<div><span>Escape method</span><b>${info.kind === 'ransom' ? 'Pay Ransom' : isDuel ? 'Overpower the Guards' : 'Night Escape'}</b></div>`,
+    `<div><span>Escape method</span><b>${info.kind === 'ransom' ? 'Pay Ransom' : isRescue ? (info.rescued ? 'Allied rescue' : 'Chaos escape in a small boat') : isDuel ? 'Overpower the Guards' : 'Night Escape'}</b></div>`,
     `<div><span>Return Port</span><b>${esc(info.targetName)}</b></div>`,
     `<div><span>Days confined</span><b>${info.days} days passed</b></div>`,
     `<div><span>Hull Repair</span><b>${Math.round(info.healPct * 100)}%</b></div>`,
@@ -10383,7 +10668,7 @@ function prisonShowReleaseResult(info){
   if (info.gainedShip) extra.push('🚤 Small ship <b>' + esc(info.gainedShip) + '</b> granted');
   if (info.helper) extra.push('👥 Officer <b>' + esc(info.helper.name) + '</b> rescue help — Loyalty +10');
   const html = `<div class="bt-res ps-result" id="escape-result" data-kind="${esc(info.kind)}" data-ok="1">
-      <div class="bt-res-hero">${isDuel ? '⚔' : info.kind === 'ransom' ? '🪙' : '🏃'} <b>${esc(info.captorName)}</b> — broke free!</div>
+      <div class="bt-res-hero">${isDuel ? '⚔' : info.kind === 'ransom' ? '🪙' : isRescue ? '⚓' : '🏃'} <b>${esc(info.captorName)}</b> — broke free!</div>
       <div class="bt-res-grid">${rows}</div>
       <div class="bt-res-loot"><b>Result </b> — ${extra.length ? extra.join(' · ') : 'released safely'}${info.kind === 'ransom' ? ' · Ducats − ' + fmt(c.ransomCost) + ' Ducats' : ''}</div>
     </div>`;
@@ -10402,7 +10687,8 @@ function prisonRansomPay(){
 }
 
 
-function prisonDoDefect(){
+function prisonDoDefect(opts){
+  opts = opts || {};
   const c = state.captivity; if (!c || !c.canDefect) return;
   const target = prisonDefectLabel(c);
   const oldF = state.player.faction || 'Independent';
@@ -10422,8 +10708,14 @@ function prisonDoDefect(){
   state.player.faction = target;
   state.safePorts = state.safePorts || [];
   if (!state.safePorts.includes(c.portId)) state.safePorts.push(c.portId);
+  const src = opts.source || 'surrender';
+  if (src === 'recruited'){
+    // v3.9.15 — accepting the captor's recruitment offer: better relations with that faction + join as subordinate (source 'recruited')
+    if (typeof v37FactionChanged === 'function') v37FactionChanged(target);
+    if (typeof diploAdjust === 'function') diploAdjust(target, 10);
+  }
   closePrisonModal();
-  const info = prisonRelease('defect', { target });
+  const info = prisonRelease('defect', { target, source: src });
   prisonShowDefectResult({ target, oldF, repLoss, silverLost, cargoLost, upset, info });
 }
 function prisonShowDefectResult(r){
@@ -10431,6 +10723,7 @@ function prisonShowDefectResult(r){
   const c = info.captivity;
   const port = getPort(c.portId);
   const sup = state.superior;
+  const recruited = (info.source === 'recruited');
   const rows = [
     `<div><span> — serving </span><b>${esc(r.oldF)} → ${esc(r.target)}</b></div>`,
     `<div><span>Renown </span><b>−${r.repLoss}</b></div>`,
@@ -10439,8 +10732,8 @@ function prisonShowDefectResult(r){
     `<div><span>Officer Discontent</span><b>${r.upset.length ? esc(r.upset.join(', ')) + ' −10' : 'None'}</b></div>`,
     `<div><span>Release · Access</span><b>${esc(port ? port.name : '-')} safe entry</b></div>`
   ].join('');
-  const html = `<div class="bt-res ps-result" id="defect-result" data-faction="${esc(r.target)}" data-source="surrender">
-      <div class="bt-res-hero">🏳 ${esc(r.oldF)} → <b>${esc(r.target)}</b> Defection · 🫡 Subordinate Mode</div>
+  const html = `<div class="bt-res ps-result" id="defect-result" data-faction="${esc(r.target)}" data-source="${recruited ? 'recruited' : 'surrender'}">
+      <div class="bt-res-hero">${recruited ? '🤝' : '🏳'} ${esc(r.oldF)} → <b>${esc(r.target)}</b> ${recruited ? 'accepted recruitment · joined' : 'Defection'} · 🫡 Subordinate Mode</div>
       <div class="bt-res-grid">${rows}</div>
       <div class="bt-res-loot"><b>Defection Reward </b>  — immediate release ·  ${esc(port ? port.name : '-')}  safe entry · Hull  ${Math.round(info.healPct * 100)}% emergency repair${info.gainedShip ? ' · Small ship <b>' + esc(info.gainedShip) + '</b> granted' : ''}${info.days ? ' · Imprisoned ' + info.days + ' days passed' : ''}</div>
       ${sup ? `<div class="bt-res-loot" id="defect-superior" style="margin-top:6px;"><b>🫡 New Superior —  ${esc(sup.name)}</b> (${esc(sup.faction)} · ${esc(sup.icon ? 'Portrait' : '')}) — follow the superior's fleet and carry out missions. Top-left  <b>[Superior's Orders]</b>  badge.</div>` : ''}
@@ -10452,11 +10745,137 @@ function prisonShowDefectResult(r){
 
 function prisonAfterLoad(){
   if (state && state.captivity){
+    const c = state.captivity;
+    // v3.9.15 — old-save backfill
+    if (!c.mode) c.mode = 'port';
+    if (c.recruitRefusals == null) c.recruitRefusals = 0;
+    if (c.nextRecruitDay == null) c.nextRecruitDay = (state.dayCount || 0) + prisonOfferCooldown(c.captorName || 'captor', 0);
+    if (c.mode === 'ship' && c.shipX == null){ c.shipX = state.player.x; c.shipY = state.player.y; }
     renderHUD(true); drawMap();
     if (!document.querySelector('.modal-overlay.show')) openPrisonModal('main');
     return true;
   }
   return false;
+}
+
+/* ============================================================================
+   v3.9.15 — SHIPBOARD BATTLE! (another fleet meets/clashes with the transport while you are a shipboard prisoner)
+   Three outcomes: (1) chaos escape / allied rescue (~45%, higher for friendly fleets) (2) recaptured by the new victor (~40%) (3) killed in the chaos (~15%)
+============================================================================ */
+function prisonShipBattleOpponent(c, near){
+  if (near && near.length){
+    const ally = near.find(n => prisonFleetIsFriendly(n.faction));
+    const pick = ally || near[0];
+    return { name: pick.name, faction: pick.faction || null, kind: (pick.fleet && pick.fleet.kind) || c.captorKind || 'japan', friendly: prisonFleetIsFriendly(pick.faction), fleetId: pick.fleetId || null };
+  }
+  return { name: 'passing pirate ship', faction: 'Independent', kind: 'pirate', friendly: false, fleetId: null };
+}
+function prisonShipBattleOdds(c, opponent){
+  let esc = 45;
+  if (opponent && opponent.friendly) esc += 20;   // allied / friendly fleet => higher rescue chance
+  esc = clamp(esc, 25, 80);
+  const death = 15;
+  const recapture = 100 - esc - death;
+  return { escape: esc, recapture, death };
+}
+function prisonShipBattleCheck(opts){
+  opts = opts || {};
+  const c = state && state.captivity; if (!c || prisonMode(c) !== 'ship') return null;
+  const day = state.dayCount || 0;
+  if (!opts.force){
+    if (c.dockedPortId) return null;
+    if (c.lastShipBattleDay != null && day - c.lastShipBattleDay < 4) return null;
+    const near0 = prisonNearbyFleets(c, 65);
+    const r = Math.random();
+    const trig = (near0.length > 0 && r < 0.5) || (r < 0.08);
+    if (!trig) return null;
+  }
+  const near = opts.near || prisonNearbyFleets(c, 65);
+  const opponent = opts.opponent || prisonShipBattleOpponent(c, near);
+  return prisonShipBattleResolve({ roll: opts.roll, near, opponent, odds: opts.odds });
+}
+function prisonShipBattleResolve(opts){
+  opts = opts || {};
+  const c = state && state.captivity; if (!c || prisonMode(c) !== 'ship') return null;
+  const day = state.dayCount || 0;
+  c.lastShipBattleDay = day;
+  const near = opts.near || prisonNearbyFleets(c, 65);
+  const opponent = opts.opponent || prisonShipBattleOpponent(c, near);
+  const odds = opts.odds || prisonShipBattleOdds(c, opponent);
+  const roll = (opts.roll != null) ? Number(opts.roll) : (Math.random() * 100);
+  let outcome;
+  if (roll < odds.escape) outcome = 'escape';
+  else if (roll < odds.escape + odds.recapture) outcome = 'recapture';
+  else outcome = 'death';
+  const prevCaptor = c.captorName;
+  if (outcome === 'escape'){
+    const rescued = !!opponent.friendly;
+    addLog(`⚔ Shipboard battle! — clash with ${opponent.name} · ${rescued ? 'allied rescue' : 'escape in the chaos'}`);
+    const info = prisonRelease('rescue', { rescued, opponent });
+    return { outcome, odds, roll, opponent, info };
+  }
+  if (outcome === 'recapture'){
+    const nc = prisonRecaptureBy(c, opponent);
+    addLog(`⚔ Shipboard battle! — ${opponent.name} crippled the transport · recaptured aboard ${nc.captorName}'s ship!`);
+    const oddsTxt = `escape ${Math.round(odds.escape)}% · recapture ${Math.round(odds.recapture)}% · death ${Math.round(odds.death)}%`;
+    const html = `<div class="bt-res ps-result" id="ship-battle-result" data-outcome="recapture" data-captor="${esc(nc.captorName)}">
+        <div class="bt-res-hero">⚔ <b>${esc(opponent.name)}</b> attacks — ${esc(prevCaptor)}'s transport is broken</div>
+        <div class="bt-res-grid">
+          <div><span>Attacker</span><b>${esc(opponent.name)}${opponent.faction ? ' (' + esc(opponent.faction) + ')' : ''}</b></div>
+          <div><span>Result</span><b>⚔ Recaptured after naval defeat</b></div>
+          <div><span>New Captor</span><b>${esc(nc.captorName)}</b></div>
+          <div><span>New Faction</span><b>${esc(nc.captorFaction)}</b></div>
+          <div><span>Odds</span><b>${oddsTxt}</b></div>
+          <div><span>Transport</span><b>${esc(prisonShipStatusText(nc))}</b></div>
+        </div>
+        <div class="bt-res-loot" id="ship-battle-note"><b>Recaptured</b> — moved from ${esc(prevCaptor)}'s hold to ${esc(opponent.name)}'s ship. Recaptured aboard <b>${esc(nc.captorName)}</b>'s ship after naval defeat! (recruitment refusal count reset)</div>
+        <div style="margin-top:8px;text-align:center;"><button class="primary" id="ship-battle-ok" onclick="closeGenericModal()">Continue</button></div>
+      </div>`;
+    openSimpleModal('⚔ Shipboard Battle!', html);
+    renderHUD(true); drawMap(); saveGame(true);
+    return { outcome, odds, roll, opponent, captor: nc };
+  }
+  // death — trapped in the hold by cannon fire / sinking (linked to the v35 death/succession flow)
+  addLog(`⚔ Shipboard battle! — ${opponent.name}'s broadside collapses the hold (killed in the chaos)`);
+  const oddsTxt = `escape ${Math.round(odds.escape)}% · recapture ${Math.round(odds.recapture)}% · death ${Math.round(odds.death)}%`;
+  state.stats = state.stats || {};
+  state.stats.shipBattleDeaths = (state.stats.shipBattleDeaths || 0) + 1;
+  if (typeof killPlayer === 'function') killPlayer(`killed in the chaos of a shipboard battle — ${opponent.name}'s broadside`);
+  else { state.captivity = null; state.pendingDeath = { cause: `killed in the chaos of a shipboard battle — ${opponent.name}`, day };
+    if (typeof openDeathModal === 'function') openDeathModal(); }
+  renderHUD(true); saveGame(true);
+  return { outcome, odds, roll, opponent, oddsTxt };
+}
+function prisonRecaptureBy(c, opponent){
+  const oppKind = (opponent && opponent.kind) || c.captorKind || 'japan';
+  let newName = (opponent && opponent.name) || 'Enemy Fleet';
+  let newKind = oppKind;
+  let newIcon = null;
+  if (opponent && opponent.fleetId){
+    const f = (state.aiFleets || []).find(x => x && x.id === opponent.fleetId);
+    if (f){ newName = f.captain || f.name || newName; newIcon = f.captainHeroId || null; }
+  }
+  if (!newIcon && typeof cpResolveEnemyCommander === 'function'){
+    try {
+      const rc = cpResolveEnemyCommander({ name: newName, enemyName: newName, kind: newKind, faction: (opponent && opponent.faction) || null, img: null, heroFromImg: false, remember: true, seed: 'recap|' + newName + '|' + (state.dayCount || 0) });
+      if (rc && rc.name){ newName = rc.name; newIcon = rc.img || null; }
+    } catch (e){}
+  }
+  const sx = c.shipX != null ? c.shipX : state.player.x, sy = c.shipY != null ? c.shipY : state.player.y;
+  c.captorName = newName;
+  c.captorFaction = newKind;
+  c.captorKind = newKind;
+  c.captorIcon = newIcon || ({ japan: 'konishi', ming: 'lirusong', pirate: 'drake', trade: 'felipe' }[newKind] || c.captorIcon);
+  c.canDefect = ['japan', 'ming', 'pirate'].includes(newKind) || c.canDefect;
+  c.shipX = sx; c.shipY = sy; c.route = null; c.routeIdx = 1; c.dockedPortId = null; c.targetPortId = null; c.dockedDays = 0;
+  c.recruitRefusals = 0;
+  c.nextRecruitDay = (state.dayCount || 0) + prisonOfferCooldown(c.captorName || 'captor', 0);
+  c.attemptCount = 0; c.daysHeld = 1; c.guardLevel = 0;
+  c.ransomCost = clamp(Math.round(100 + (state.reputation || 0) * 0.6), 100, 280);
+  c.reason = 'Naval defeat — recaptured';
+  c.lastResult = null;
+  prisonShipStart(c);
+  return c;
 }
 
 
@@ -10593,7 +11012,7 @@ function superiorBuildFromHero(h, source){
     trust: source === 'surrender' ? 38 : 55,
     salary: source === 'surrender' ? 24 : 30,
     source: source || 'start', mission: null, promoCount: 0, recentStops: [], skims: 0, voyageBattle: null,
-    startDay: state.dayCount || 0, rankIdx: 0   
+    startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null   
   };
 }
 function superiorStartNew(forceSuperiorId){
@@ -10610,13 +11029,14 @@ function superiorBeginFromCaptor(c, target, info){
   const name = h ? h.name : c.captorName;
   const icon = h ? h.id : (c.captorIcon || 'konishi');
   const faction = (h && h.faction) || target;
+  const _src = (info && info.source === 'recruited') ? 'recruited' : 'surrender';   // v3.9.15 — accepting the enemy admiral's recruitment offer = 'recruited'
   state.superior = {
     name, faction, icon, portId: state.player.curPort, homePortId: state.player.curPort, accompanied: false,
-    merit: 0, meritGoal: SUPERIOR_MERIT_GOAL, trust: 38, salary: 24, source: 'surrender', mission: null, promoCount: 0, recentStops: [], skims: 0, voyageBattle: null,
-    startDay: state.dayCount || 0, rankIdx: 0
+    merit: 0, meritGoal: SUPERIOR_MERIT_GOAL, trust: _src === 'recruited' ? 42 : 38, salary: 24, source: _src, mission: null, promoCount: 0, recentStops: [], skims: 0, voyageBattle: null,
+    startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null
   };
   state.history = state.history || [];
-  state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type: 'superior', text: `🫡 ${name}'s subordinate (surrender · defection)` });
+  state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type: 'superior', text: `🫡 ${name}'s subordinate (${_src === 'recruited' ? 'accepted recruitment offer' : 'surrender · defection'})` });
   addLog(`🫡 ${name}'s subordinate — sailing with superior's fleet (Merit 0/${SUPERIOR_MERIT_GOAL})`);
   refreshSuperiorLine();
   return state.superior;
@@ -10698,6 +11118,10 @@ function superiorMainHtml(){
   const _days = superiorServiceDays(s);
   const _nextMeritNeed = nextRank ? Math.max(0, nextRank.min - (s.merit || 0)) : 0;
   const _nextDaysNeed = nextRank ? Math.max(0, (nextRank.days || 0) - _days) : 0;
+  const _comp = s.companionVoyage || null;
+  const _handReady = (typeof superiorHandReady === 'function') ? superiorHandReady(s) : false;
+  const _missionSub = s.pendingReport ? '✉️ Written report in transit' : (m ? (m.stage === 'report' ? '📜 Awaiting Report · Captain\'s Orders' : '📜 Captain\'s Orders: ' + m.label) : (_handReady ? '📜 Awaiting Orders — press to check' : '⏳ Awaiting Orders (after escort stop/battle)'));
+  const _srcBadge = s.source === 'recruited' ? 'recruited officer' : (s.source === 'surrender' ? 'from surrender' : 'volunteer subordinate');
   return `<div class="ps-head">
       ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
       <div class="ps-say"><p>${esc(superiorAddress(s))}</p><p>${esc(rank.line)}</p><p class="ps-quote" id="sv-persona-quote">“${esc(superiorPersonaLine(s, 'greet'))}”</p></div>
@@ -10711,20 +11135,22 @@ function superiorMainHtml(){
       <span class="ps-badge">🤝 Trust  ${Math.round(s.trust)}</span>
       <span class="ps-badge">💰 Salary  ${s.salary}</span>
       <span class="ps-badge">📍 ${esc(port ? port.name : '-')}</span>
-      <span class="ps-badge ${s.source === 'surrender' ? 'warn' : ''}">${s.source === 'surrender' ? 'from surrender' : 'volunteer subordinate'}</span>
+      <span class="ps-badge ${(s.source === 'surrender' || s.source === 'recruited') ? 'warn' : ''}">${_srcBadge}</span>
       <span class="ps-badge" id="sv-activity-radius">Operating radius:  ${esc(superiorActivityRadiusLabel(s))}</span>
     </div>
     <div class="cmd-badge-line" id="sv-stat-badge">${(typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: s.name, img: s.icon, faction: s.faction }) : ''}</div>
     <div class="tiny" id="sv-gov-escort" style="margin:2px 0 3px;font-weight:700;color:#5a4310;">${(typeof govEscortModalText === 'function') ? esc(govEscortModalText()) : ''}</div>
+    ${_comp ? `<div class="sv-mission" id="sv-companion-now"><b>⚓ Escort Voyage — ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} calls</b><span>${_comp.stops.map(x => (x.visited ? '✓' : '·') + esc((getPort(x.id) || {}).name || '-')).join(' ')}</span></div>` : ''}
     ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 In progress —  ${esc(m.label)}</b><span>Salary ${m.rewardSilver} Ducats · Merit +${m.rewardMerit}${m.deadlineDay ? ' · Deadline ' + Math.max(0, m.deadlineDay - state.dayCount) + ' days' : ''}</span></div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
     ${s.pendingReport ? `<div class="sv-mission" id="sv-pending-report"><b>✉️ ${esc(superiorPendingReportLine())}</b><span>${esc(s.pendingReport.label)} · D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}</span></div><div class="ps-note" id="sv-pending-note">✉️ Written report in transit (D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}) — new missions available after settlement</div>` : ''}
     <div class="sv-acts">
-      <button class="paper-btn sv-act" id="sv-act-mission" ${s.pendingReport ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">📋 Carry Out Mission</span><span class="sub">${s.pendingReport ? '✉️ Written report in transit' : (m ? (m.stage === 'report' ? '📜 Awaiting Report' : 'In Progress') : '5 mission types')}</span></button>
-      <button class="paper-btn sv-act" id="sv-act-voyage" onclick="superiorVoyage()"><span class="lb">⚓ Superior Escort </span><span class="sub">${m ? '📋 Mission in Progress' : 'Patrol · expedition route'}</span></button>
+      <button class="paper-btn sv-act" id="sv-act-voyage" onclick="superiorVoyage()"><span class="lb">⚓ Sail with Superior (Fleet Departure)</span><span class="sub ok">⭐ Default · Superior flagship & escorts cover${_comp ? ' · sailing together' : ''}${m ? ' · 📋 parallel' : ''}</span></button>
+      <button class="paper-btn sv-act" id="sv-act-mission" ${(s.pendingReport || (!m && !_handReady)) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">📋 Personal Mission</span><span class="sub">${esc(_missionSub)}</span></button>
       <button class="paper-btn sv-act" id="sv-act-independent" ${afford ? '' : 'disabled'} onclick="superiorIndependence()"><span class="lb">🚢 Independence Granted</span><span class="sub ${afford ? 'ok' : 'no'}">${via === 'merit' ? 'Grand Admiral · Available!' : via === 'silver' ? `Ducats  ${fmt(SUPERIOR_INDEP_SILVER)} available!` : `Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days`}</span></button>
       <button class="paper-btn sv-act" id="sv-act-coup" onclick="superiorCoupDuel()"><span class="lb">⚔ Mutiny · Rebellion</span><span class="sub">Duel</span></button>
       <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 Night Desertion</span><span class="sub">Free Independence</span></button>
     </div>
+    ${!m ? `<div class="ps-note" id="sv-handdown-wait">📜 Awaiting a personal mission — sail together with <b>⚓ Sail with Superior</b>; the captain sometimes hands down a personal mission after port calls or battles.${_handReady ? ' (available now)' : ''}</div>` : `<div class="ps-note" id="sv-handdown-note">📜 Captain's Orders: <b>${esc(m.label)}</b> — progress and reporting continue while sailing with the superior.</div>`}
     <div class="ps-note" id="sv-rule-note">Operating radius:  <b>${(function(){ const i = superiorRankIdx(s.merit || 0, _days); return i === 0 ? 'Short range (superior\'s region, about 20 days — expands on promotion to Captain)' : i === 1 ? 'Medium range (adjacent regions, about 35 days — worldwide on promotion to Commodore)' : 'Free sailing worldwide'; })()}</b>  · Flagship command:  <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>Independence conditions:  <b>Grand Admiral</b> (Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days, grant +200 Ducats) or  <b>Commodore or above</b>  + Ducats  ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` Next promotion <b>${nextRank.name}</b>more Merit ${_nextMeritNeed}  · Service  ${_nextDaysNeed} days.` : ' Highest rank — independence granted.'}</div>`;
 }
 
@@ -10821,12 +11247,22 @@ function govEscortText(){
   if (role === 'aboard') return `🏛 Aboard ${s.name}'s flagship · ${govEscortCount()} government escort(s)`;
   return `⚓ Commanding your own flagship · ${govEscortCount()} government escort(s)`;
 }
+/* v3.9.15 — superior fleet (flagship · official escorts) sorties only when accompanied (Sail with Superior / voyage) · convoy mission · ally-join event.
+   On any solo sortie the superior fleet contributes 0 ships — only your own ship fights */
+function govFleetAccompaniedForBattle(opts){
+  const s = state && state.superior; if (!s) return false;
+  if (typeof superiorAccompanied === 'function' && superiorAccompanied()) return true;
+  if (s.companionVoyage) return true;
+  if (s.mission && s.mission.type === 'convoy') return true;
+  if (opts && (opts.allyJoin || opts.withSuperior)) return true;
+  return false;
+}
 function govEscortModalText(){
   const s = state && state.superior; if (!s) return '';
   const role = govFleetRole();
-  if (role === 'escort') return `🏛 ${s.name} Flagship (AI) · your ship is an escort — ${govEscortCount()} government escort(s) (not your property · grows on promotion)`;
-  if (role === 'aboard') return `🏛 Aboard the superior's flagship · ${govEscortCount()} government escort(s) (not your property · grows on promotion)`;
-  return `⚓ Commanding your own flagship · ${govEscortCount()} government escort(s) (not your property · grows on promotion)`;
+  if (role === 'escort') return `🏛 ${s.name} Flagship (AI) · your ship is an escort — ${govEscortCount()} government escort(s) (sorties on escort/convoy battles · grows on promotion)`;
+  if (role === 'aboard') return `🏛 Aboard the superior's flagship · ${govEscortCount()} government escort(s) (sorties on escort/convoy battles · grows on promotion)`;
+  return `⚓ Commanding your own flagship · ${govEscortCount()} government escort(s) (sorties on escort/convoy battles · grows on promotion)`;
 }
 function superiorMissionTargetPortIds(sup){          
   const s = sup || (state && state.superior); const m = s && s.mission; const set = new Set();
@@ -11194,10 +11630,77 @@ function superiorMissionMenu(type){
     if (!type) openSuperiorModal('main');
     return;
   }
-  if (type) s.mission = superiorMakeMission(type);
-  else if (s.mission && s.mission.stage === 'report'){ closeSuperiorModal(); superiorReportPrompt(); return; }   
-  else if (!s.mission) s.mission = superiorMakeMission(superiorPickMissionType());
+  if (s.mission && s.mission.stage === 'report' && !type){ closeSuperiorModal(); superiorReportPrompt(); return; }   
+  if (type){ s.mission = superiorMakeMission(type); }
+  else if (!s.mission){
+    // v3.9.15 — personal missions are handed down occasionally by the captain (escort stop/battle cooldown 5~7 days or ~25%)
+    if (typeof superiorHandReady === 'function' && superiorHandReady(s)) superiorMaybeHandPersonalMission({ force: true });
+    if (!s.mission){
+      toast('📜 No personal mission handed down yet — sail with ⚓ Sail with Superior and the captain sometimes hands one down', 2600);
+      openSuperiorModal('main');
+      return;
+    }
+  }
   openSuperiorModal('mission');
+}
+/* ===== v3.9.15 — personal mission hand-down (cooldown 5~7 days or ~25%) · parallel escort voyage ===== */
+function superiorHandCooldown(s){ return 5 + (Math.floor(hash01('hand|' + ((s && s.name) || 'sup') + '|' + ((s && s.lastHandDay) || 0)) * 3) % 3); }
+function superiorHandReady(s){
+  s = s || (state && state.superior); if (!s) return false;
+  if (s.mission || s.pendingReport) return false;
+  const day = state.dayCount || 0;
+  if (s.lastHandDay == null){
+    const from = (s.handStartDay != null) ? s.handStartDay : 0;
+    return day >= from + superiorHandCooldown(s);
+  }
+  return day >= s.lastHandDay + superiorHandCooldown(s);
+}
+function superiorMaybeHandPersonalMission(opts){
+  opts = opts || {};
+  const s = state && state.superior; if (!s) return null;
+  if (s.mission || s.pendingReport) return null;
+  const day = state.dayCount || 0;
+  if (s.lastHandDay === day) return null;
+  const ready = superiorHandReady(s);
+  const roll = opts.force ? true : (Math.random() < 0.25);
+  if (!ready && !roll) return null;
+  const type = (typeof superiorPickMissionType === 'function') ? superiorPickMissionType() : 'patrol';
+  const m = superiorMakeMission(type);
+  s.mission = m;
+  s.lastHandDay = day;
+  addLog('📜 Captain\'s Orders handed down — ' + m.label + ' · [Superior\'s Orders] > 📋 Personal Mission');
+  toast('📜 Captain\'s Orders — ' + m.label, 2800);
+  refreshSuperiorLine();
+  return m;
+}
+function superiorCompanionVoyageStopVisited(s, p){
+  const cv = s && s.companionVoyage; if (!cv || !p) return;
+  const st = (cv.stops || []).find(x => x.id === p.id && !x.visited);
+  if (!st) return;
+  st.visited = true;
+  addLog('⚓ Escort stop — ' + p.name + ' (' + cv.stops.filter(x => x.visited).length + '/' + cv.stops.length + ')');
+  if (cv.stops.every(x => x.visited)){
+    setTimeout(() => { if (state && state.superior === s && s.companionVoyage === cv && !document.querySelector('.modal-overlay.show')) superiorCompleteCompanionVoyage(); }, 420);
+  } else {
+    const nx = cv.stops.find(x => !x.visited);
+    setTimeout(() => { if (state && state.superior === s && s.companionVoyage === cv && nx) { toast('⚓ Next Stop — ' + ((getPort(nx.id) || {}).name || '-'), 2200); superiorSailTo(nx.id); } }, 420);
+  }
+  superiorMaybeHandPersonalMission();
+}
+function superiorCompleteCompanionVoyage(){
+  const s = state.superior, cv = s && s.companionVoyage; if (!cv) return null;
+  s.companionVoyage = null;
+  if (!(s.mission && s.mission.type === 'voyage')) s.accompanied = false;
+  state.silver = (state.silver || 0) + (cv.rewardSilver || 0);
+  s.trust = clamp((s.trust || 0) + (cv.trust || 3), 0, 100);
+  const up = superiorAddMerit(cv.rewardMerit || 0);
+  state.stats = state.stats || {};
+  state.stats.voyages = (state.stats.voyages || 0) + 1;
+  addLog(`⚓ Superior Escort complete — Salary +${cv.rewardSilver} Ducats · Merit +${cv.rewardMerit}${up ? ' · 🎖 Promotion ' + up.name : ''}`);
+  sfx('win'); toast(`⚓ Superior Escort complete — Salary +${cv.rewardSilver} Ducats · Merit +${cv.rewardMerit}`, 2800);
+  refreshSuperiorLine(); renderHUD(true); drawMap(); saveGame(true);
+  superiorMaybeHandPersonalMission();
+  return cv;
 }
 function superiorRiskStars(r){ return '★'.repeat(Math.max(1, Math.min(3, r || 1))) + '☆'.repeat(3 - Math.max(1, Math.min(3, r || 1))); }
 function superiorMissionDesc(m){
@@ -11272,7 +11775,7 @@ function superiorMissionTargetNote(m){
 }
 function superiorMissionHtml(){
   const s = state.superior, m = s.mission;
-  if (!m) return `<div class="ps-note">Your superior has not yet given orders —  <b>[Carry Out Mission]</b> to receive a new mission.</div><button class="small paper-btn ps-back" onclick="openSuperiorModal('main')">← Go Back</button>`;
+  if (!m) return `<div class="ps-note" id="sv-handdown-empty">No personal mission has been handed down yet — sail with <b>⚓ Sail with Superior</b>; the captain sometimes hands one down after port calls or battles.</div><button class="small paper-btn ps-back" onclick="openSuperiorModal('main')">← Go Back</button>`;
   const t = m.targetPortId ? getPort(m.targetPortId) : null;
   const go = superiorMissionGo(m);
   const dl = m.deadlineDay ? Math.max(0, m.deadlineDay - state.dayCount) : null;
@@ -11291,6 +11794,7 @@ function superiorMissionHtml(){
     ${superiorMissionEta(m) ? `<div class="ps-eta" id="sv-mission-eta">🧭 ${esc(superiorMissionEta(m))}${dl != null ? `  (remaining  ${dl} days)` : ''}</div>` : ''}
     <div class="ps-note" id="sv-mission-desc">${superiorMissionDesc(m)}</div>
     ${superiorMissionTargetNote(m) ? `<div class="ps-note" id="sv-mission-target">${esc(superiorMissionTargetNote(m))}</div>` : ''}
+    <div class="ps-note" id="sv-mission-solo-note">${m.type === 'convoy' ? '🏛 Official escorts sail alongside — superior flagship and government escorts join the battle' : '⚠ On a solo sortie only your own ship joins the naval battle'}</div>
     <div class="ps-acts two">
       <button class="paper-btn ps-btn" id="sv-go" onclick="superiorAcceptMission()"><b>${esc(go.label)}</b><div class="ps-sub ok">${esc(go.sub)}</div></button>
       <button class="paper-btn ps-btn" id="sv-back" onclick="openSuperiorModal('main')"><b>← Go Back</b><div class="ps-sub">${m.stage === 'go' ? 'Later' : 'Mission active'}</div></button>
@@ -11631,23 +12135,51 @@ function superiorSpyAct(kind){
 
 function superiorVoyage(){
   const s = state.superior; if (!s) return;
-  
-  
-  if (s.mission){
-    const m = s.mission;
-    const stTxt = m.stage === 'report' ? 'Awaiting Report' : 'In Progress';
-    toast(`📋 ${stTxt} Mission active —  ${m.label}  (superior escort available after completion & report)`, 2800);
-    addLog(`📋 Mission active — [Superior Escort] blocked (${m.label})`);
+  if (s.mission && s.mission.type === 'voyage'){
+    toast('⚓ Already sailing with superior — ' + s.mission.label, 2600);
     openSuperiorModal('main');
+    return;
+  }
+  if (s.companionVoyage){
+    const cv = s.companionVoyage;
+    const nx = (cv.stops || []).find(x => !x.visited);
+    closeSuperiorModal();
+    if (nx){ superiorSailTo(nx.id); toast('⚓ Sailing with superior — next stop ' + ((getPort(nx.id) || {}).name || '-'), 2200); }
+    else openSuperiorModal('main');
     return;
   }
   if (s.pendingReport){ toast('✉️ Written report in transit — new missions available after settlement', 2600); openSuperiorModal('main'); return; }
   closeSuperiorModal();
+  if (s.handStartDay == null) s.handStartDay = state.dayCount || 0;
+  // v3.9.15 — an active personal mission is never overwritten: a companionVoyage runs in parallel
+  if (s.mission){
+    const stops = superiorRouteStops(s, 2 + (Math.random() < 0.5 ? 1 : 0));
+    if (!stops.length){ toast('Superior found nowhere to go'); return; }
+    const _est = superiorRouteEstDays(state.player.curPort, stops.map(p => p.id));
+    const _dd = superiorDeadlineFor(_est, 20);
+    s.companionVoyage = { stops: stops.map(p => ({ id: p.id, visited: false })), stage: 'go',
+      label: 'Sail with Superior — ' + stops.map(p => p.name).join(' → '),
+      rewardSilver: 20 + stops.length * 10, rewardMerit: 6 * stops.length, trust: 2 + stops.length,
+      risk: 1, estDays: _est, deadlineDays: _dd, deadline: _dd, deadlineDay: (state.dayCount || 0) + _dd };
+    s.accompanied = true;
+    let firstId = stops[0].id;
+    try {
+      const _goals = [...superiorMissionTargetPortIds(s)];
+      const _g = _goals.length ? getPort(_goals[0]) : null;
+      if (_g && _g.id !== state.player.curPort && superiorPortEnterable(_g, s)) firstId = _g.id;
+    } catch (e){}
+    superiorSailTo(firstId);
+    toast(`⚓ Sailing with ${s.name}'s fleet — ${s.mission.label} in parallel`, 2800);
+    addLog('⚓ Sail with Superior — ' + s.companionVoyage.label + ' · 📋 ' + s.mission.label + ' in parallel');
+    refreshSuperiorLine();
+    return;
+  }
   const stops = superiorRouteStops(s, 2 + (Math.random() < 0.5 ? 1 : 0));
   if (!stops.length){ toast('Superior found nowhere to go'); return; }
+  s.companionVoyage = null;
   s.mission = { type:'voyage', stops: stops.map(p => ({ id: p.id, visited: false })), stage:'go',
     label:'Sailing with Superior — ' + stops.map(p => p.name).join(' → '),
-    rewardSilver: 25 + stops.length * 10, rewardMerit: 3 * stops.length, trust: 2 + stops.length,
+    rewardSilver: 25 + stops.length * 10, rewardMerit: 6 * stops.length, trust: 2 + stops.length,
     risk: 1, ...(function(){ const est = superiorRouteEstDays(state.player.curPort, stops.map(p => p.id)); const dd = superiorDeadlineFor(est, 20); return { estDays: est, deadlineDays: dd, deadline: dd, deadlineDay: (state.dayCount || 0) + dd }; })() };
   s.accompanied = true;
   superiorSailTo(stops[0].id);
@@ -11684,6 +12216,7 @@ function superiorCompleteVoyage(){
       </div>
       ${up ? `<div class="bt-res-loot" id="sv-promotion"><b>🎖 Promoted!</b> ${esc(up.name)}  — salary  ${s.salary}${_promoLim ? ' · <b>' + esc(_promoLim) + '</b>' : ''}</div>` : ''}
     </div>`);
+  superiorMaybeHandPersonalMission();   // v3.9.15 — ~25% (or cooldown elapsed) captain's personal mission after escort completion
 }
 function superiorVoyageEvent(){
   const s = state.superior; if (!s) return;
@@ -11721,7 +12254,7 @@ function superiorVoyageEvent(){
   } else if (k === 'pirate'){
     openSimpleModal('🏴 Encounter — Pirate Ship', `<p>A single black sail follows behind your superior. A pirate raider.</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'Pirate encounter — battle');closeGenericModal();state.superior.voyageBattle={merit:6,trust:4};startNavalBattle('Pirate Raider', null, {kind:'pirate', img:'drake'});">⚔ Face them at sea (Merit +6 on victory)</button>
+        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'Pirate encounter — battle');closeGenericModal();state.superior.voyageBattle={merit:10,trust:5};startNavalBattle('Pirate Raider', null, {kind:'pirate', img:'drake', withSuperior:true});">⚔ Face them at sea (Merit +10 on victory)</button>
         <button class="paper-btn" id="sv-ev-b" onclick="__svPush(-2,-1,0,0,'Pirate evaded — Merit −2 · Trust −1');closeGenericModal();">🏃 Evade (Merit −2 · Trust −1)</button>
       </div>`);
   } else {
@@ -11739,6 +12272,8 @@ function superiorVoyageEvent(){
 function superiorCheckArrival(p){
   const s = state.superior; if (!s || !p) return;
   s.portId = p.id;
+  // v3.9.15 — parallel escort voyage stop handling
+  if (s.companionVoyage && typeof superiorCompanionVoyageStopVisited === 'function') superiorCompanionVoyageStopVisited(s, p);
   const m = s.mission;
   if (!m) return;
   
@@ -11798,7 +12333,18 @@ function superiorCheckArrival(p){
   }
 }
 function superiorDeadlineCheck(){
-  const s = state.superior; if (!s || !s.mission) return;
+  const s = state.superior; if (!s) return;
+  // v3.9.15 — parallel escort voyage deadline: escort ends (personal mission stays)
+  const cv = s.companionVoyage;
+  if (cv && cv.deadlineDay && state.dayCount > cv.deadlineDay){
+    s.companionVoyage = null;
+    if (!(s.mission && s.mission.type === 'voyage')) s.accompanied = false;
+    s.trust = clamp((s.trust || 0) - 3, 0, 100);
+    addLog('⏳ Escort voyage deadline exceeded — escort ended (Trust −3)');
+    toast('⏳ Escort voyage deadline exceeded — escort ended (Trust −3)', 2400);
+    refreshSuperiorLine();
+  }
+  if (!s.mission) return;
   const m = s.mission;
   if (m.deadlineDay && state.dayCount > m.deadlineDay){
     s.trust = clamp((s.trust || 0) - 6, 0, 100);
@@ -11823,6 +12369,7 @@ function superiorBattleVictory(){
     const body = document.getElementById('mg-body');
     if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="sv-voyage-battle" style="margin-top:6px;"><b>⚓ Surprise Naval Victory</b>  — pirate raider repelled · Merit +${vb.merit}  · Trust +${vb.trust}${up ? ` · 🎖 Promotion  ${esc(up.name)}!` : ''}</div>`);
     refreshSuperiorLine();
+    if (typeof superiorMaybeHandPersonalMission === 'function') superiorMaybeHandPersonalMission();   // v3.9.15 — chance of captain's personal mission after battle
     return true;
   }
   if (!s.mission || s.mission.type !== 'convoy') return false;
@@ -13593,7 +14140,7 @@ function makeCaptiveInfo(o){
     id: 'cp' + v35Seq() + '_' + (state.dayCount || 0),
     name: nm || 'Enemy Captain', faction: fac, img: img || null, kind: o.kind || 'japan',
     role, stats, ransom, loyalty, size, moraleLow: !!o.moraleLow, source: o.source || 'naval',
-    day: state.dayCount || 0, date: v35DayLabel(), desc: o.desc || ''
+    day: state.dayCount || 0, date: v35DayLabel(), desc: o.desc || '', recruitRefusals: o.recruitRefusals || 0
   };
 }
 function cpPortraitHtml(c, cls){
@@ -13736,6 +14283,7 @@ function captureMainHtml(){
       <span class="ps-badge">🪙 Ransom  ${fmt(c.ransom)}</span>
       <span class="ps-badge">${c.source === 'naval' ? '⚓ Naval Battle' : c.source === 'siege' ? '🏰 Siege' : c.source === 'duel' ? '🤺 Duel' : '🐎 Land Battle'} Captured </span>
       ${c.moraleLow ? '<span class="ps-badge">😖 Enemy morale collapses</span>' : ''}
+      ${(c.recruitRefusals || 0) > 0 ? `<span class="ps-badge ${(c.recruitRefusals || 0) >= 3 ? 'warn' : ''}" id="cp-refusal-warn">⚠ Prior refusals ${c.recruitRefusals}${(c.recruitRefusals || 0) >= 3 ? ' · execution justified (Renown −4)' : ''}</span>` : ''}
     </div>
     <div class="cmd-badge-line" id="cp-stat-badge">${cmdStatBadgeHtml({ name: c.name, img: c.img, faction: c.faction })}</div>
     <div class="cp-stats">${cpStatLine(c)}</div>
@@ -13836,6 +14384,7 @@ function captureRecruit(c, coerce){
 
 function captureRecruitFail(c, coerce, pct){
   c.fails = (c.fails || 0) + 1;
+  c.recruitRefusals = (c.recruitRefusals || 0) + 1;   // v3.9.15 — symmetric with the captor's recruitment offers in p7_prison
   c.defiance = (c.defiance || 0) + (coerce ? 2 : 1);
   c.nextTryDay = (state.dayCount || 0) + (coerce ? 4 : 3);
   state.morale = clamp((state.morale || 0) - (coerce ? 2 : 1), 0, 100);
@@ -13849,7 +14398,7 @@ function captureRecruitFail(c, coerce, pct){
     if (state.pendingCapture && state.pendingCapture.name === c.name) state.pendingCapture = null;
   }
   const nextPct = fate ? 0 : cpRecruitChance(c);
-  v35History('recruit-fail', `😤 ${coerce ? 'Coerce' : 'Persuade'}  failed —  ${c.name}  refused (${Math.round(pct)}% → ${Math.round(nextPct)}% · Suspicion +${coerce ? 2 : 1}  · Retry D-${coerce ? 4 : 3})${fate === 'self' ? ' · took his own life 🪦' : fate === 'escape' ? ' · Escape' : ''}`);
+  v35History('recruit-fail', `😤 ${coerce ? 'Coerce' : 'Persuade'}  failed —  ${c.name}  refused (${Math.round(pct)}% → ${Math.round(nextPct)}% · prior refusals ${c.recruitRefusals} · Suspicion +${coerce ? 2 : 1}  · Retry D-${coerce ? 4 : 3})${fate === 'self' ? ' · took his own life 🪦' : fate === 'escape' ? ' · Escape' : ''}`);
   sfx('lose');
   if (fate){
     closeCaptureModal();
@@ -13869,7 +14418,7 @@ function captureRecruitFail(c, coerce, pct){
     return;
   }
   state._cpFailName = c.name;
-  state._cpFailNote = `😤 ${coerce ? 'Coerce' : 'Persuade'}  failed —  ${c.name}'s heart has closed. Next success rate  ${Math.round(nextPct)}% · ${coerce ? '4' : '3'} days until retry (Morale −${coerce ? 2 : 1}${coerce ? ' · Renown −1' : ''}).`;
+  state._cpFailNote = `😤 ${coerce ? 'Coerce' : 'Persuade'}  failed —  ${c.name}'s heart has closed. Prior refusals ${c.recruitRefusals}${c.recruitRefusals >= 3 ? ' · ⚔ execution justified (Renown −4 for refusal execution)' : ''}. Next success rate  ${Math.round(nextPct)}% · ${coerce ? '4' : '3'} days until retry (Morale −${coerce ? 2 : 1}${coerce ? ' · Renown −1' : ''}).`;
   toast(`😤 ${coerce ? 'Coerce' : 'Persuade'}  failed — next success rate  ${Math.round(nextPct)}% · ${coerce ? '4' : '3'} days until retry`, 2600);
   if (state.pendingCapture && state.pendingCapture.name === c.name){ openCaptureModal('main'); }
   else { openCaptivesModal(); }
@@ -13932,25 +14481,32 @@ function captureDispose(how){
   state.pendingCapture = null;
   closeCaptureModal();
   if (how === 'execute'){
+    // v3.9.15 — symmetric with the captor's refusal rule: 1~2 refusals = cold execution (Renown −8) · 3+ refusals = refusal execution (Renown −4)
+    const refusals = c.recruitRefusals || 0;
+    const refused = refusals >= 3;
     const gain = 80 + randInt(0, 40);
+    const repLoss = refused ? 4 : 8;
     state.silver = (state.silver || 0) + gain;
-    state.reputation = Math.max(0, (state.reputation || 0) - 8);
+    state.reputation = Math.max(0, (state.reputation || 0) - repLoss);
     state.fear = (state.fear || 0) + 1;
     state.stats.executed = (state.stats.executed || 0) + 1;
-    const rec = registerDeadHero({ id: c.img || undefined, name: c.name, faction: c.faction }, 'Executed');
-    v35History('execute', `⚔️ Enemy captain  ${c.name}  executed — Fear +1 · loot +${gain} Ducats · Renown −8 · 🪦 will never rise on this sea again`);
+    if (refused) state.stats.refusalExecutions = (state.stats.refusalExecutions || 0) + 1;
+    const rec = registerDeadHero({ id: c.img || undefined, name: c.name, faction: c.faction }, refused ? 'Executed after Refusing Recruitment' : 'Executed');
+    v35History('execute', refused
+      ? `⚔️ Refusal Execution — ${c.name} (prior refusals ${refusals} · Fear +1 · loot +${gain} Ducats · Renown −${repLoss} · 🪦 will never rise on this sea again)`
+      : `⚔️ Enemy captain  ${c.name}  executed — Fear +1 · loot +${gain} Ducats · Renown −${repLoss} · 🪦 will never rise on this sea again`);
     sfx('boom');
-    openSimpleModal('⚔️ Execute — ' + c.name, `<div class="bt-res cp-res" id="cp-result" data-act="execute">
-        <div class="bt-res-hero">⚔️ <b>${esc(c.name)}</b>  executed — fear spread</div>
+    openSimpleModal('⚔️ Execute — ' + c.name, `<div class="bt-res cp-res" id="cp-result" data-act="execute" data-basis="${refused ? 'refusal' : 'cold'}" data-rep="${repLoss}">
+        <div class="bt-res-hero">⚔️ <b>${esc(c.name)}</b> ${refused ? 'Refusal Execution' : 'executed'} — fear spread</div>
         <div class="bt-res-grid">
           <div><span>Loot </span><b>+${gain}</b></div>
-          <div><span>Renown </span><b>−8</b></div>
+          <div><span>Renown </span><b>−${repLoss}</b></div>
           <div><span>Fear </span><b>${state.fear}</b></div>
           <div><span>Records </span><b>🪦 Killed in Action </b></div>
-          <div><span>Reason</span><b>Execute</b></div>
+          <div><span>Reason</span><b>${refused ? 'Refusal execution (prior refusals ' + refusals + ')' : 'Execute'}</b></div>
           <div><span>Date</span><b>${esc(rec.dayLabel)}</b></div>
         </div>
-        <div class="bt-res-loot" id="cp-dead-note"><b>🪦 ${esc(c.name)}</b>${josaPart(c.name, 'is')}  will never rise on this sea again. His name enters the Roll of the Dead and  <b>🪦 Killed in Action </b>  badge is attached.</div>
+        <div class="bt-res-loot" id="cp-dead-note"><b>🪦 ${esc(c.name)}</b>${josaPart(c.name, 'is')}  will never rise on this sea again. His name enters the Roll of the Dead and  <b>🪦 Killed in Action </b>  badge is attached.${refused ? ' <b>Prior refusals ' + refusals + '</b> ended the endless persuasion — reduced Renown penalty (−' + repLoss + ').' : ' <b>Cold-blooded execution</b> — Renown −' + repLoss + '.'}</div>
       </div>`);
   } else {
     const gain = 20 + randInt(0, 25);
@@ -13978,7 +14534,7 @@ function openCaptivesModal(){
     const can = captureCanRecruit(c);
     return `<div class="cp-row" data-cp="${esc(c.id)}">
       <div class="cp-row-head">${cpPortraitHtml(c, 'pt-sm')}
-        <div style="min-width:0;flex:1;"><div class="tline1">${cpRoleIcon(c.role)} <b>${esc(c.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(c.role)}</span> <span class="loy lt-mid">Loyalty Potential  ${c.loyalty}</span> <span class="tiny">${esc(c.faction)} · ${esc(c.date)} Captured</span></div>
+        <div style="min-width:0;flex:1;"><div class="tline1">${cpRoleIcon(c.role)} <b>${esc(c.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(c.role)}</span> <span class="loy lt-mid">Loyalty Potential  ${c.loyalty}</span> ${(c.recruitRefusals || 0) > 0 ? `<span class="loy ${(c.recruitRefusals || 0) >= 3 ? 'lt-lo' : 'lt-mid'}">⚠ prior refusals ${c.recruitRefusals}</span>` : ''} <span class="tiny">${esc(c.faction)} · ${esc(c.date)} Captured</span></div>
         <div class="cmd-badge-line">${cmdStatBadgeHtml({ name: c.name, img: c.img, faction: c.faction })} <span class="talent-stats">${cpStatLine(c)}  · Ransom  ${fmt(c.ransom)}</span></div></div>
       </div>
       <div class="cp-acts four">
