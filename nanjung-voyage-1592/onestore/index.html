@@ -1052,6 +1052,27 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
   .sv-route-rew{font-size:10px}
 }
 
+/* v3.9.21 — 어느 항구든 신조 · 항구별 배 보관(계류소) · 정박 배 합류 */
+.pv-dock-bar{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:0 8px 5px;padding:4px 8px;border:1.5px solid var(--gold);border-radius:8px;background:linear-gradient(180deg,#fff6da,#f3e2b3);color:#4a3410}
+.pv-dock-txt{font-size:11px;font-weight:800;line-height:1.3;white-space:normal;word-break:keep-all;flex:1 1 100%}
+.pv-dock-bar .primary{flex:0 0 auto;margin-left:auto}
+.dock-merge-bar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11.5px;font-weight:800;color:#4a3410;background:#fff6da;border:1.5px solid var(--gold);border-radius:6px;padding:5px 8px;margin-bottom:6px;line-height:1.35}
+.dock-merge-bar .tiny{font-weight:600;white-space:normal}
+.dock-box{border:1.5px solid var(--border);border-radius:7px;background:#fff9eb;padding:5px 8px;margin-bottom:6px}
+.dock-sub{font-size:11.5px;font-weight:800;color:#5a4310;margin:3px 0 2px;white-space:normal}
+.dock-sub .tiny{font-weight:600;color:#7a5a22}
+.dock-row{display:flex;align-items:center;gap:4px 6px;flex-wrap:wrap;padding:4px 0;border-bottom:1px dashed #d9c7a3;font-size:12px;line-height:1.3}
+.dock-row:last-child{border-bottom:none}
+.dock-row.away{opacity:.9}
+.dock-nm{font-weight:800}
+.dock-row .tiny{white-space:normal}
+.dock-acts{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.dock-acts .small{font-size:11px;min-height:30px;padding:2px 7px}
+.dock-elsewhere{color:#8a5a12;font-weight:700}
+.dock-box .dock-store-btn{font-size:11px;min-height:30px;padding:2px 7px;margin-left:auto}
+.dock-mini{color:#8a5a12;font-weight:800}
+.dock-box .muted.tiny{white-space:normal}
+
 </style>
 </head>
 <body>
@@ -1131,6 +1152,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       </div>
       <div id="pv-siege-warn" class="diplo-warn siege-bar" style="display:none;"></div>
       <div id="sv-dock-bar" class="sv-dock-bar" style="display:none;"></div>
+      <div id="pv-dock-bar" class="pv-dock-bar" style="display:none;"></div>
       <nav id="port-facilities">
         <button class="paper-btn active" data-fac="market" onclick="setPortFac('market')">교역소</button>
         <button class="paper-btn" data-fac="tavern" onclick="setPortFac('tavern')">주점</button>
@@ -5282,6 +5304,7 @@ function enterCurrentPort(preferredId){
   if (typeof celebTriggerOnPortEnter === 'function') celebTriggerOnPortEnter(p.id);    // v3.9.2 — 대륙별 유명인 연계 미션 트리거
   if (typeof ostAdNotePortEntered === 'function') ostAdNotePortEntered();              // v3.9.2 — 원스토어 전면광고 훅(입항 완료 직후 · 조건 충족 시에만)
   if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons();      // v3.9.2 — 리워드 광고 버튼(지면 있을 때만 표시)
+  if (typeof dockedPortNotice === 'function') dockedPortNotice(p);                      // v3.9.21 — 이 항구 계류 배 알림
   autoSave();
 }
 function quickSupply(){
@@ -5529,6 +5552,7 @@ function renderPortBody(){
   const el = document.getElementById('port-body');
   if (!el || !state) return;
   const p = getPort(state.player.curPort); if (!p) return;
+  if (typeof portDockBarRender === 'function') portDockBarRender(p);   // v3.9.21 — 이 항구 계류 배 알림 바·조선소 탭 배지
   if (typeof superiorDockBarRender === 'function') superiorDockBarRender();   // v3.9.18 — 동행 기착지 정박 바(브리핑·다음 기착지 출항)
   if (p.virtual && !p.realInland && typeof renderCollabPortBody === 'function'){ renderCollabPortBody(el, p); if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons(); return; }   // v3.8.6 — 시공의 섬 전용 화면 · v3.9.20 내륙 도시는 일반 항구 화면
   if (curPortFac === 'market') renderMarket(el, p);
@@ -5792,7 +5816,9 @@ function renderShipyard(el, p){
   const _repairBlock = sep && !_solo;   // v3.9.15 — 내 배 1척뿐이면 수리 허용
   const fName = sep ? ((getPort(fleetPortIdNow()) || {}).name || '-') : '';
   const trainee = (typeof getCommandLimit === 'function' && state.superior && getCommandLimit(state) === 0);   // v3.8 후속 — 견습: 건조·편성 잠금
-  const dis = (sep || trainee) ? 'disabled' : '';
+  // v3.9.21 — 신조(buyShip)는 어느 해안 항구에서든 가능 · 기존 배 개조(buyUpgrade)만 기함이 정박한 항구에서
+  const disBuild = trainee ? 'disabled' : '';
+  const disRefit = (sep || trainee) ? 'disabled' : '';
   const buildable = SHIPS_MASTER.filter(sh => !sh.amphibious && shipBuildInfo(p, sh).ok);   // v3.8.9 — 수륙양용선은 전설의 특별 건조 카드에서만
   // v3.9.0 — 설계도(도면) 3/3 완성 + 미보유 시에만 일반 조선소에 특별 건조 카드를 노출 (스포일러 방지 · 도면 획득 토스트·☰ 메뉴 진행도는 그대로)
   const _amphBp = (typeof mythBlueprintCount === 'function') ? mythBlueprintCount() : 0;
@@ -5805,17 +5831,51 @@ function renderShipyard(el, p){
       <div class="row"><span class="nm">${sh.name}</span><span class="badge" style="background:#5c4a72;color:#fff;">${sh.region}</span></div>
       <div class="tiny" style="margin:2px 0;">내구 ${sh.hp} · 화력 ${sh.atk} · 사거리 ${sh.range} · 선속 ${sh.knots}노트 · 적재 ${sh.cargo}</div>
       <div class="tiny" style="margin-bottom:4px;">${sh.desc}</div>
-      <div class="row">${cur ? '<span class="tiny" style="color:#8a5a12;font-weight:800;">현재 기함</span>' : `<span style="font-weight:800;color:#a62c2c;">${info.price}냥</span><button class="small" ${dis} onclick="buyShip('${sh.name}')">${info.label}</button>`}</div>
+      <div class="row">${cur ? '<span class="tiny" style="color:#8a5a12;font-weight:800;">현재 기함</span>' : `<span style="font-weight:800;color:#a62c2c;">${info.price}냥</span><button class="small" ${disBuild} onclick="buyShip('${sh.name}')">${info.label}</button>`}</div>
     </div>`;
+  }).join('');
+  // v3.9.21 — 항구별 배 보관(계류소): 이 항해 함대(state.ships) · 계류 보관함(state.dockedShips)
+  const _hereDock = dockedAt(p.id);
+  const _allDock = state.dockedShips || [];
+  const _ships = state.ships || [];
+  const _flagIdx = _ships.indexOf(state.player.ship);
+  const _dockActive = _ships.map((nm, i) => {
+    const isFlag = (i === _flagIdx);
+    const sh = SHIPS_MASTER.find(x => x.name === nm) || {};
+    let act;
+    if (sep) act = `<span class="tiny">${esc(fName)}에 계류 중</span>`;
+    else if (isFlag) act = `<span class="tiny">🚩 기함 — 먼저 다른 배를 기함으로 변경</span>`;
+    else if (_ships.length <= 1) act = `<span class="tiny">마지막 1척은 보관 불가</span>`;
+    else act = `<button class="small paper-btn dock-store-btn" id="dock-store-${i}" onclick="dockStoreShip(${i})">📦 이 항구에 보관</button>`;
+    return `<div class="dock-row" data-dock="active" data-idx="${i}"><span class="dock-nm">${isFlag ? '🚩 ' : ''}${esc(nm)}</span><span class="tiny">내구 ${sh.hp != null ? sh.hp : '-'} · 화력 ${sh.atk != null ? sh.atk : '-'} · 적재 ${sh.cargo != null ? sh.cargo : '-'}</span>${act}</div>`;
+  }).join('');
+  const _dockStored = _allDock.map((d, i) => {
+    const dp = getPort(d.portId);
+    const isHere = d.portId === p.id;
+    const sh = SHIPS_MASTER.find(x => x.name === d.name) || {};
+    let act;
+    if (isHere) act = `<span class="dock-acts"><button class="small paper-btn dock-join-btn" id="dock-join-${i}" ${sep ? 'disabled' : ''} onclick="dockJoinFleet(${i})">⚓ 출격 합류</button><button class="small paper-btn dock-flag-btn" id="dock-flag-${i}" onclick="dockTakeFlagship(${i})">⛵ 기함으로 교체 출항</button></span>`;
+    else act = `<span class="tiny dock-elsewhere" id="dock-elsewhere-${i}">⚓ ${esc(dp ? dp.name : '-')} 계류 중 — 그 항구에서만 꺼낼 수 있음</span>`;
+    return `<div class="dock-row ${isHere ? 'here' : 'away'}" data-dock="stored" data-idx="${i}" data-port="${esc(d.portId)}"><span class="dock-nm">📦 ${esc(d.name)}</span><span class="tiny">내구 ${sh.hp != null ? sh.hp : '-'} · 화력 ${sh.atk != null ? sh.atk : '-'} · 적재 ${sh.cargo != null ? sh.cargo : '-'}</span>${act}</div>`;
   }).join('');
   el.innerHTML = `<div class="card">
     <h3>${p.name} 조선소 <span>기함 ${state.player.ship} · 내구 ${state.shipHp}/${state.shipMaxHp}</span></h3>
     ${trainee ? `<div class="fleet-lock" id="shipyard-trainee-lock">⚠ 견습 항해원은 상관 기함 탑승 중 — 함선 건조·함대 편성은 갑판장 승진 시 해금</div>` : ''}
-    ${sep ? `<div class="fleet-lock">🚶 배를 ${esc(fName)}에 두고 왔습니다 — ${_solo ? '내 배 보급·수리는 가능 · 건조·개조만 함대 동행 항구에서' : '조선소 정비·건조·개조는 함대 동행 항구에서만'} <button class="paper-btn call-fleet-btn" id="shipyard-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button></div>` : ''}
+    ${sep ? `<div class="fleet-lock" id="shipyard-sep-lock">🚶 배를 ${esc(fName)}에 두고 왔습니다 — ${_solo ? `내 배 보급·수리는 가능 · 이 항구에서 <b>새 배 건조</b>도 가능 (기존 함대는 ${esc(fName)} 계류 보관)` : `이 항구에서 <b>새 배 건조</b>는 가능 · 기존 함대 개조·수리는 ${esc(fName)}에서`} <button class="paper-btn call-fleet-btn" id="shipyard-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button></div>` : ''}
+    ${_hereDock.length ? `<div class="dock-merge-bar" id="dock-merge-bar">${sep
+      ? `⚓ 이 항구 계류 배 <b>${_hereDock.length}척</b> — 🚶 함대는 ${esc(fName)}에 있어 합류 불가 · 아래 <b>[⛵ 기함으로 교체 출항]</b> 가능`
+      : `<button class="primary small" id="dock-merge-btn" onclick="dockMergeHere()">⚓ 정박 배 합류 (${_hereDock.length}척)</button><span class="tiny">계류 중: ${_hereDock.map(d => esc(d.name)).join(' · ')}</span>`}</div>` : ''}
     <div class="wrap">
       <button class="small" ${(trainee || _repairBlock) ? 'disabled' : ''} onclick="quickRepair()">수리 40냥</button>
       <button class="small" onclick="state.silver>=30&&(state.silver-=30,state.powder+=40,sfx('coin'),renderHUD(),renderPortBody())">화약 30냥</button>
       <button class="small" onclick="quickSupply()">보급 25냥</button>
+    </div>
+    <div class="sect-t">⚓ 배 보관 · 계류소 <span class="tiny">이 항구 ${_hereDock.length}척 · 전체 ${_allDock.length}척</span></div>
+    <div class="dock-box" id="dock-box">
+      <div class="dock-sub">이 항해 함대 ${_ships.length}척${sep ? ` · ${esc(fName)} 계류 중` : ''}</div>
+      ${_dockActive || '<div class="muted tiny">함대 없음</div>'}
+      <div class="dock-sub">계류 보관함 ${_allDock.length}척 <span class="tiny">— 항해 선원·유지비 부담 없음</span></div>
+      ${_dockStored || '<div class="muted tiny">보관 중인 배 없음 — 기함이 아닌 배를 [📦 이 항구에 보관]으로 맡길 수 있습니다</div>'}
     </div>
     ${_amphCardShow ? `<div class="sect-t">🛞 전설의 특별 건조 — 수륙양용선 (수륙양용선 도면 ${_amphBp}/3)</div>
     ${typeof mythAmphibiousCardHtml === 'function' ? mythAmphibiousCardHtml() : ''}` : ''}
@@ -5827,7 +5887,7 @@ function renderShipyard(el, p){
     <div class="sect-t">함선 개조</div>
     ${UPGRADES.map(u => { const lv = (state.upgrades && state.upgrades[u.id]) || 0; const cost = u.base * (lv + 1);
       return `<div class="upg-row"><span><b>${u.name}</b> Lv.${lv}/3 <span class="tiny">${u.desc}</span></span>
-        ${lv >= 3 ? '<span class="tiny">개조 완료</span>' : `<button class="small" ${dis} onclick="buyUpgrade('${u.id}')">개조 (${cost}냥)</button>`}</div>`; }).join('')}
+        ${lv >= 3 ? '<span class="tiny">개조 완료</span>' : `<button class="small" ${disRefit} onclick="buyUpgrade('${u.id}')">개조 (${cost}냥)</button>`}</div>`; }).join('')}
   </div>`;
 }
 const UPGRADES = [
@@ -5836,23 +5896,223 @@ const UPGRADES = [
   { id:'sail', name:'돛 개량', base:110, desc:'항해 속도 +7%/단계' },
   { id:'cargo', name:'화물칸 확장', base:100, desc:'적재량 +18/단계' }
 ];
+/* ===== v3.9.21 — 어느 해안 항구든 신조 · 항구별 배 보관(계류소) · 정박 배 합류 ===== */
+function dockedEnsureDefaults(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  if (!st) return;
+  if (!Array.isArray(st.dockedShips)) st.dockedShips = [];
+  st.dockedShips = st.dockedShips.filter(d => d && typeof d.name === 'string' && d.name);
+  const curPid = (st.player && st.player.curPort) || null;
+  st.dockedShips.forEach(d => {
+    if (!d.portId) d.portId = curPid;
+    if (d.day == null) d.day = st.dayCount || 0;
+  });
+  st.dockedShips = st.dockedShips.filter(d => d.portId && (typeof getPort === 'function' ? !!getPort(d.portId) : true));
+}
+function dockedAt(portId){ return ((state && state.dockedShips) || []).filter(d => d.portId === portId); }
+function dockedTotal(){ return ((state && state.dockedShips) || []).length; }
+function fleetSetFlagshipStats(name){
+  const sh = SHIPS_MASTER.find(x => x.name === name);
+  const hp = (sh && sh.hp) || 120;
+  state.shipMaxHp = hp + ((state.upgrades && state.upgrades.hull) || 0) * 25;
+  state.shipHp = state.shipMaxHp;
+}
+/* 현재 함대(state.ships) 전부를 portId 계류소로 옮겨 보관 */
+function dockedParkActiveFleet(portId){
+  state.dockedShips = state.dockedShips || [];
+  const ships = (state.ships || []).slice();
+  ships.forEach(nm => state.dockedShips.push({ name: nm, portId: portId, day: state.dayCount || 0 }));
+  state.ships = [];
+  state.commandDirect = null;
+  return ships;
+}
+/* 함대 분리 중 새 배 건조 — 기존 함대는 원래 정박 항구에 계류 보관, 새 배를 기함으로 탄다 */
+function fleetHandOverForNewShip(newName){
+  const oldPid = fleetPortIdNow();
+  const oldPort = getPort(oldPid);
+  const parked = dockedParkActiveFleet(oldPid);
+  state.ships = [newName];
+  state.player.ship = newName;
+  fleetSetFlagshipStats(newName);
+  state.fleetPortId = state.player.curPort;
+  if (typeof resetTravelModeSea === 'function') resetTravelModeSea();
+  return { parked: parked.length, oldPortId: oldPid, oldPortName: oldPort ? oldPort.name : '-' };
+}
 function buyShip(name){
   const sh = SHIPS_MASTER.find(x => x.name === name); if (!sh) return;
   if (typeof getCommandLimit === 'function' && state.superior && getCommandLimit(state) === 0){ toast('⚠ 견습 항해원은 함선 건조 불가 — 갑판장 승진 시 해금', 2400); return; }
-  if (isFleetSeparated()) { toast('⚓ 함대 동행 항구에서만 건조 가능', 2000); return; }
+  if (isFleetStolen()) { toast('🏴 도주한 배를 먼저 되찾으세요', 2200); return; }
   const p = getPort(state.player.curPort);
   const info = shipBuildInfo(p, sh);
   if (!info.ok) { toast('건조 불가 항구'); return; }
   if (state.silver < info.price) { toast('은화 부족 (' + info.price + '냥)'); return; }
+  // v3.9.21 — 어느 해안 항구 조선소에서든 신조 가능. 함대를 다른 항구에 두고 왔으면 → 확인 후 기존 함대는 그 항구에 계류 보관
+  if (isFleetSeparated()){ openDockBuildConfirm(name); return; }
   state.silver -= info.price; state.ships.push(name); state.player.ship = name;
-  state.shipMaxHp = sh.hp + ((state.upgrades && state.upgrades.hull) || 0) * 25; state.shipHp = state.shipMaxHp;
+  fleetSetFlagshipStats(name);
   addLog('새 함선 ' + name + ' 건조 (' + info.price + '냥)');
   sfx('win'); toast('⛵ 새 기함: ' + name); if (typeof refreshCommandLine === 'function') refreshCommandLine(); renderHUD(true); renderPortBody(); checkRegions();
   autoSave();
 }
+/* 함대 분리 중 신조 확인 모달 — 기존 함대는 원래 항구 계류소로 */
+function openDockBuildConfirm(name, opts){
+  if (!state) return;
+  opts = opts || {};
+  const sh = SHIPS_MASTER.find(x => x.name === name); if (!sh) return;
+  const p = getPort(state.player.curPort);
+  const info = shipBuildInfo(p, sh);
+  const amphib = !!opts.amphib;
+  const price = amphib ? ((typeof AMPH_COST_SILVER !== 'undefined') ? AMPH_COST_SILVER : sh.cost) : info.price;
+  const fp = getPort(fleetPortIdNow());
+  const fpName = fp ? fp.name : '-';
+  const n = (state.ships || []).length;
+  const okCall = amphib ? 'mythBuildAmphibious(true)' : `buyShipConfirm('${name}')`;
+  const html = `<div class="sc-dest">현재 함대 <b>${n}척</b> → <b>${esc(fpName)}</b> 계류소 보관</div>` +
+    `<div class="sc-note">새로 건조한 <b>${esc(name)}</b>을 기함으로 타고 <b>${esc(p.name)}</b>에서 바로 출항합니다. 계류한 배는 ${esc(fpName)} 조선소에서 <b>⚓ 정박 배 합류</b>로 되찾거나 <b>⛵ 기함으로 교체 출항</b>으로 꺼낼 수 있습니다.</div>` +
+    `<div class="sc-btns">` +
+      `<button class="primary sc-btn" id="dock-build-ok" onclick="${okCall}"><b>⛵ ${esc(name)} 건조</b><div class="sc-sub">${fmt(price)}냥 · 기함 탑승</div></button>` +
+      `<button class="paper-btn sc-btn" id="dock-build-cancel" onclick="closeGenericModal()"><b>취소</b><div class="sc-sub">건조하지 않음</div></button>` +
+    `</div>`;
+  openSimpleModal('⛵ 함대를 두고 새 배 건조 — ' + name, html);
+}
+function buyShipConfirm(name){
+  if (!state) return;
+  const sh = SHIPS_MASTER.find(x => x.name === name); if (!sh) return;
+  if (!isFleetSeparated()){ closeGenericModal(); buyShip(name); return; }
+  const p = getPort(state.player.curPort);
+  const info = shipBuildInfo(p, sh);
+  if (!info.ok){ toast('건조 불가 항구'); closeGenericModal(); return; }
+  if (state.silver < info.price){ toast('은화 부족 (' + info.price + '냥)'); closeGenericModal(); return; }
+  closeGenericModal();
+  state.silver -= info.price;
+  const ho = fleetHandOverForNewShip(name);
+  addLog(`⛵ 새 함선 ${name} 건조 (${info.price}냥) — 기존 함대 ${ho.parked}척은 ${ho.oldPortName} 계류소 보관`);
+  sfx('win');
+  toast(`⛵ 새 기함 ${name} — 기존 함대 ${ho.parked}척은 ${ho.oldPortName}에 계류 보관`, 3200);
+  if (typeof refreshCommandLine === 'function') refreshCommandLine();
+  renderHUD(true); renderPortBody(); if (typeof drawMap === 'function') drawMap(); checkRegions();
+  autoSave();
+}
+/* [📦 이 항구에 보관] — 활성 함대의 기함이 아닌 배를 현재 항구 계류소로 */
+function dockStoreShip(idx){
+  if (!state) return;
+  if (isFleetStolen()){ toast('🏴 도주한 배를 먼저 되찾으세요', 2200); return; }
+  if (isFleetSeparated()){ toast('🚶 함대가 ' + ((getPort(fleetPortIdNow()) || {}).name || '-') + '에 있습니다 — 보관은 함대가 함께 있는 항구에서만', 2600); return; }
+  const ships = state.ships || [];
+  const nm = ships[idx]; if (!nm) return;
+  if (ships.length <= 1){ toast('⚠ 마지막 1척은 보관할 수 없습니다 — 기함이 하나는 있어야 합니다', 2600); return; }
+  if (idx === ships.indexOf(state.player.ship)){ toast('🚩 기함은 보관할 수 없습니다 — 먼저 다른 배를 기함으로 바꾸세요', 2600); return; }
+  const p = getPort(state.player.curPort);
+  ships.splice(idx, 1);
+  state.dockedShips = state.dockedShips || [];
+  state.dockedShips.push({ name: nm, portId: p.id, day: state.dayCount || 0 });
+  if (Array.isArray(state.commandDirect)) state.commandDirect = state.commandDirect.filter(n => ships.includes(n));
+  addLog(`📦 ${nm} 보관 — ${p.name} 계류소 (유지비 부담 없음)`);
+  sfx('click'); toast(`📦 ${nm} 보관 — ${p.name} 계류소 · 유지비 부담 없음`, 2400);
+  if (typeof refreshCommandLine === 'function') refreshCommandLine();
+  renderHUD(true); renderPortBody(); if (typeof drawMap === 'function') drawMap(); autoSave();
+}
+/* [⚓ 출격 합류] — 이 항구에 계류된 배를 현재 함대에 합류 */
+function dockJoinFleet(i){
+  if (!state) return;
+  if (isFleetStolen()){ toast('🏴 도주한 배를 먼저 되찾으세요', 2200); return; }
+  const list = state.dockedShips || [];
+  const rec = list[i]; if (!rec) return;
+  const dp = getPort(rec.portId);
+  if (rec.portId !== state.player.curPort){ toast('⚓ ' + (dp ? dp.name : '-') + '에 계류 중인 배입니다 — 그 항구에서만 꺼낼 수 있습니다', 2600); return; }
+  if (isFleetSeparated()){ toast('🚶 함대는 ' + ((getPort(fleetPortIdNow()) || {}).name || '-') + '에 있습니다 — [⛵ 기함으로 교체 출항]을 누르세요', 2800); return; }
+  list.splice(i, 1);
+  state.ships = state.ships || []; state.ships.push(rec.name);
+  state.commandDirect = null;
+  const excess = (typeof commandExcessCount === 'function') ? commandExcessCount() : 0;
+  const p = getPort(state.player.curPort);
+  addLog(`⚓ ${rec.name} 출격 합류 — ${p.name} · 함대 ${state.ships.length}척`);
+  sfx('win'); toast(`⚓ ${rec.name} 합류 — 함대 ${state.ships.length}척${excess ? ' · 지휘 초과 ' + excess + '척 자동 엄호' : ''}`, 2600);
+  if (typeof refreshCommandLine === 'function') refreshCommandLine();
+  renderHUD(true); renderPortBody(); if (typeof drawMap === 'function') drawMap(); autoSave();
+}
+/* [⛵ 기함으로 교체 출항] — 이 항구에 계류된 배를 기함으로 (분리 중이면 현재 함대는 원래 항구에 계류) */
+function dockTakeFlagship(i){
+  if (!state) return;
+  if (isFleetStolen()){ toast('🏴 도주한 배를 먼저 되찾으세요', 2200); return; }
+  const list = state.dockedShips || [];
+  const rec = list[i]; if (!rec) return;
+  const dp = getPort(rec.portId);
+  if (rec.portId !== state.player.curPort){ toast('⚓ ' + (dp ? dp.name : '-') + '에 계류 중인 배입니다 — 그 항구에서만 꺼낼 수 있습니다', 2600); return; }
+  const nm = rec.name;
+  // 수륙양용선 기함 내리기 차단(육지 위) — 기존 규칙 보존
+  if (typeof mythAmphibFlagship === 'function' && mythAmphibFlagship() && isLand(state.player.x, state.player.y)){
+    toast('🛞 육지 위에서는 수륙양용선 기함을 바꿀 수 없습니다 — 항구·바다로 나온 뒤 변경하세요', 2600); return;
+  }
+  list.splice(i, 1);
+  let parkedN = 0, oldName = '';
+  if (isFleetSeparated()){
+    const fp = fleetPortIdNow();
+    const fpo = getPort(fp); oldName = fpo ? fpo.name : '-';
+    parkedN = dockedParkActiveFleet(fp).length;
+  }
+  state.ships = state.ships || []; state.ships.unshift(nm);
+  state.commandDirect = null;
+  state.player.ship = nm;
+  fleetSetFlagshipStats(nm);
+  state.fleetPortId = state.player.curPort;
+  if (typeof resetTravelModeSea === 'function') resetTravelModeSea();
+  const p = getPort(state.player.curPort);
+  if (parkedN){
+    addLog(`⛵ 기함 교체 출항 — ${nm} (${p.name}) · 기존 함대 ${parkedN}척은 ${oldName} 계류 보관`);
+    toast(`⛵ ${nm} 기함 교체 출항 — 기존 함대 ${parkedN}척은 ${oldName}에 계류 보관`, 3200);
+  } else {
+    addLog(`⛵ ${nm} 기함 교체 출항 — ${p.name}`);
+    toast(`⛵ ${nm} 기함으로 교체 출항`, 2600);
+  }
+  sfx('win');
+  if (typeof refreshCommandLine === 'function') refreshCommandLine();
+  renderHUD(true); renderPortBody(); if (typeof drawMap === 'function') drawMap(); autoSave();
+}
+/* [⚓ 정박 배 합류 (N척)] — 이 항구에 계류된 배 전부를 현재 함대에 한 번에 합류 */
+function dockMergeHere(){
+  if (!state) return;
+  if (isFleetStolen()){ toast('🏴 도주한 배를 먼저 되찾으세요', 2200); return; }
+  const pid = state.player.curPort;
+  const here = dockedAt(pid);
+  if (!here.length){ toast('⚓ 이 항구에 계류된 배가 없습니다', 1800); return; }
+  if (isFleetSeparated()){ toast('🚶 함대는 ' + ((getPort(fleetPortIdNow()) || {}).name || '-') + '에 있습니다 — [⛵ 기함으로 교체 출항]을 누르세요', 2800); return; }
+  const names = here.map(d => d.name);
+  state.dockedShips = (state.dockedShips || []).filter(d => d.portId !== pid);
+  state.ships = (state.ships || []).concat(names);
+  state.commandDirect = null;
+  const excess = (typeof commandExcessCount === 'function') ? commandExcessCount() : 0;
+  const p = getPort(pid);
+  addLog(`⚓ 정박 배 ${names.length}척 합류 — ${names.join('·')} (${p.name} · 함대 ${state.ships.length}척)`);
+  sfx('win'); toast(`⚓ 정박 배 ${names.length}척 합류 — 함대 ${state.ships.length}척${excess ? ' · 지휘 초과 ' + excess + '척 자동 엄호' : ''}`, 2800);
+  if (typeof refreshCommandLine === 'function') refreshCommandLine();
+  renderHUD(true); renderPortBody(); if (typeof drawMap === 'function') drawMap(); autoSave();
+}
+/* 항구 화면 알림 바 + 조선소 탭 배지 — 이 항구에 계류된 배가 있을 때 */
+function portDockBarRender(p){
+  const el = document.getElementById('pv-dock-bar');
+  const btn = document.querySelector('#port-facilities button[data-fac="shipyard"]');
+  const here = (p && typeof dockedAt === 'function') ? dockedAt(p.id) : [];
+  if (btn) btn.textContent = here.length ? ('조선소 ⚓' + here.length) : '조선소';
+  if (!el) return;
+  if (!here.length){ el.style.display = 'none'; el.innerHTML = ''; return; }
+  const sep = isFleetSeparated();
+  const namesTxt = here.map(d => esc(d.name)).join(' · ');
+  el.style.display = '';
+  el.innerHTML = sep
+    ? `<span class="pv-dock-txt">⚓ 이 항구 계류 배 <b>${here.length}척</b> (${namesTxt}) — 🚶 함대는 ${esc((getPort(fleetPortIdNow()) || {}).name || '-')} 정박 · 조선소에서 [⛵ 기함으로 교체 출항]</span>`
+    : `<span class="pv-dock-txt">⚓ 이 항구 계류 배 <b>${here.length}척</b> (${namesTxt})</span><button class="primary small" id="pv-dock-merge" onclick="dockMergeHere()">⚓ 정박 배 합류 (${here.length}척)</button>`;
+}
+function dockedPortNotice(p){
+  if (!state || !p) return;
+  const here = dockedAt(p.id);
+  if (!here.length) return;
+  const sep = isFleetSeparated();
+  toast(sep ? `⚓ 이 항구 계류 배 ${here.length}척 — 조선소에서 [⛵ 기함으로 교체 출항]` : `⚓ 이 항구 계류 배 ${here.length}척 — 조선소·항구 상단 [⚓ 정박 배 합류]`, 2800);
+}
 function buyUpgrade(id){
   const u = UPGRADES.find(x => x.id === id); if (!u) return;
-  if (isFleetSeparated()) { toast('⚓ 함대 동행 항구에서만 개조 가능', 2000); return; }
+  if (isFleetSeparated()) { toast('⚓ 기함이 정박한 항구에서만 개조 가능', 2000); return; }
   state.upgrades = state.upgrades || { cannon:0, hull:0, sail:0, cargo:0 };
   const lv = state.upgrades[id] || 0; if (lv >= 3) return;
   const cost = u.base * (lv + 1);
@@ -6069,6 +6329,7 @@ function loadStateFromJsonText(rawText, fromFile){
     state.officers = state.officers || []; state.cabins = state.cabins || {};
     state.officerLoyalty = state.officerLoyalty || {}; state.betrayers = state.betrayers || [];
     if (!state.fleetPortId) state.fleetPortId = state.player.curPort;
+    if (typeof dockedEnsureDefaults === 'function') dockedEnsureDefaults(state);   // v3.9.21 — 항구별 배 보관(계류소) 기본값
     state.player.passenger = false;
     state.fogPoints = state.fogPoints || []; state.trail = []; state.logs = state.logs || [];
     if (typeof superiorAfterLoad === 'function') superiorAfterLoad();
@@ -6803,7 +7064,7 @@ function beginPrologue(){
     silver: player.job === '해상상인' ? 1200 : 800, rice:360, water:360, powder:150,
     shipHp:sh.hp, shipMaxHp:sh.hp, troops:180, morale:88, fatigue:10,
     reputation:45, warScore:50,
-    cargo:{}, cargoCost:{}, ships:[player.ship], fleetPortId: player.curPort,
+    cargo:{}, cargoCost:{}, ships:[player.ship], fleetPortId: player.curPort, dockedShips:[],
     officers:[], cabins:{}, officerLoyalty:{}, betrayers:[], discovered:[], reported:[], hints:[],
     visitedPorts:[player.curPort], conquered:{}, firedEvents:EVENTS.filter(ev => ev.y < _sy || (ev.y === _sy && ev.m < 1)).map(ev => ev.id), mods:[], perks:[],
     stats:{ wins:0, duels:0, tradeProfit:0, reported:0, investTotal:0, trades:0, rumors:0, distanceKm:0 },
@@ -7137,9 +7398,10 @@ function renderHUD(force){
   const fPortNow = getPort(fleetPortIdNow());
   const fStolen = isFleetStolen();
   const _fNameNow = esc(fPortNow ? fPortNow.name : '-');
+  const _dockAll = (state.dockedShips || []).length;
   const fleetTxt = sepNow
-    ? (fStolen ? `🏴 도주한 배: ${_fNameNow}` : `🚶 배를 ${_fNameNow}에 두고 왔습니다<button class="small paper-btn call-fleet-btn" id="hud-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button>`)
-    : '⚓ 함대: 동행';
+    ? (fStolen ? `🏴 도주한 배: ${_fNameNow}` : `🚶 배를 ${_fNameNow}에 두고 왔습니다<button class="small paper-btn call-fleet-btn" id="hud-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button>`) + (_dockAll ? ` <span class="dock-mini">📦 계류 ${_dockAll}척</span>` : '')
+    : '⚓ 함대: 동행' + (_dockAll ? ` <span class="dock-mini">📦 계류 ${_dockAll}척</span>` : '');
   document.getElementById('hud-tl').innerHTML = `${pt}<div class="who" style="min-width:0;">
     <div class="nm">${esc(p.name)} <span class="badge b-${p.faction}">${p.faction}</span></div>
     <div class="tiny">${rankTitleName()} · 기함 ${p.ship}</div>
@@ -7250,7 +7512,7 @@ function openShipChoiceModal(){
       `<button class="paper-btn sc-btn" ${destPort && !pq ? 'disabled' : ''} onclick="shipChoice('ferry')"><b>🚢 여객선</b><div class="sc-sub">${ferrySub}</div></button>` +
       `<button class="paper-btn sc-btn" onclick="shipChoice('land')"><b>🐎 육로 복귀</b><div class="sc-sub">${esc(fp ? fp.name : '-')}로 걷기</div></button>` +
     `</div>` +
-    `<div class="sc-note">🔧 조선소 수리·건조·개조는 함대 동행 항구에서만</div>`;
+    `<div class="sc-note">🔧 조선소 수리·개조는 함대 동행 항구에서만 · 새 배 건조는 어느 해안 항구에서도 가능 (기존 함대는 계류 보관)</div>`;
   openSimpleModal(`🚶 배를 ${fp ? fp.name : '-'}에 두고 왔습니다`, html);
 }
 function shipChoice(kind){
@@ -20123,6 +20385,7 @@ function collabAfterLoad(st){
   st = st || (typeof state !== 'undefined' ? state : null); if (!st) return;
   collabEnsureDefaults(st);
   if (Array.isArray(st.ships) && st.ships.includes(AMPH_SHIP_NAME)) st.amphibious.built = true;   // v3.8.9 — 함대에 수륙양용선이 있으면 건조 완료로 보정
+  if (Array.isArray(st.dockedShips) && st.dockedShips.some(d => d && d.name === AMPH_SHIP_NAME)) st.amphibious.built = true;   // v3.9.21 — 계류소에 보관 중인 수륙양용선도 보유로 보정
   try {
     if (Array.isArray(st.visitedPorts)) st.visitedPorts = st.visitedPorts.filter(id => id !== MYTH_LEGACY_PORT_ID);
     const nearReal = (x, y) => {
@@ -20251,6 +20514,7 @@ function migrateSaveV388(st){
     if (st.player.target && st.player.target.portId) st.player.target.portId = remap(st.player.target.portId);
   }
   if (st.fleetPortId) st.fleetPortId = remap(st.fleetPortId);
+  if (Array.isArray(st.dockedShips)) st.dockedShips.forEach(d => { if (d && d.portId) d.portId = remap(d.portId); });   // v3.9.21 — 계류소 항구 id 보정
   const fixIdArr = (arr) => {
     if (!Array.isArray(arr)) return arr;
     const out = [];
@@ -21084,29 +21348,38 @@ function mythAmphibiousCardHtml(){
     <div class="row" style="margin-top:3px;">${btn}</div>
   </div>`;
 }
-function mythBuildAmphibious(){
+function mythBuildAmphibious(force){
   if (typeof state === 'undefined' || !state) return null;
   collabEnsureDefaults();
-  if (mythAmphibBuilt() || (state.ships || []).includes(AMPH_SHIP_NAME)){ toast('수륙양용선은 세이브당 1척만 건조할 수 있습니다', 2200); return null; }
+  if (mythAmphibBuilt() || (state.ships || []).includes(AMPH_SHIP_NAME) || (state.dockedShips || []).some(d => d && d.name === AMPH_SHIP_NAME)){ toast('수륙양용선은 세이브당 1척만 건조할 수 있습니다', 2200); return null; }
   if (mythBlueprintCount() < AMPH_BLUEPRINT_TOTAL){ toast(`수륙양용선 도면 ${mythBlueprintCount()}/${AMPH_BLUEPRINT_TOTAL} — 전설의 섬 3곳을 모두 발견해야 한다`, 2400); return null; }
   if ((state.silver || 0) < AMPH_COST_SILVER){ toast(`은화 부족 — 수륙양용선 건조에 ${fmt(AMPH_COST_SILVER)}냥 필요 (보유 ${fmt(state.silver || 0)}냥)`, 2600); return null; }
-  if (typeof isFleetSeparated === 'function' && isFleetSeparated()){ toast('⚓ 함대 동행 항구에서만 건조 가능', 2000); return null; }
+  // v3.9.21 — 어느 해안 항구에서든 신조 가능. 함대를 다른 항구에 두고 왔으면 확인 모달 → 기존 함대는 원래 항구 계류 보관
+  if (typeof isFleetStolen === 'function' && isFleetStolen()){ toast('🏴 도주한 배를 먼저 되찾으세요', 2200); return null; }
+  if (typeof isFleetSeparated === 'function' && isFleetSeparated() && !force){
+    if (typeof openDockBuildConfirm === 'function'){ openDockBuildConfirm(AMPH_SHIP_NAME, { amphib: true }); return null; }
+  }
   state.silver -= AMPH_COST_SILVER;
-  state.ships = state.ships || []; state.ships.push(AMPH_SHIP_NAME);
-  state.player.ship = AMPH_SHIP_NAME;
-  const sh = (typeof SHIPS_MASTER !== 'undefined') ? SHIPS_MASTER.find(x => x.name === AMPH_SHIP_NAME) : null;
-  state.shipMaxHp = ((sh && sh.hp) || 200) + ((state.upgrades && state.upgrades.hull) || 0) * 25; state.shipHp = state.shipMaxHp;
+  let _parkedN = 0, _oldPortName = '';
+  if (typeof isFleetSeparated === 'function' && isFleetSeparated()){
+    const ho = fleetHandOverForNewShip(AMPH_SHIP_NAME); _parkedN = ho.parked; _oldPortName = ho.oldPortName;
+  } else {
+    state.ships = state.ships || []; state.ships.push(AMPH_SHIP_NAME);
+    state.player.ship = AMPH_SHIP_NAME;
+    const sh = (typeof SHIPS_MASTER !== 'undefined') ? SHIPS_MASTER.find(x => x.name === AMPH_SHIP_NAME) : null;
+    state.shipMaxHp = ((sh && sh.hp) || 200) + ((state.upgrades && state.upgrades.hull) || 0) * 25; state.shipHp = state.shipMaxHp;
+  }
   state.amphibious = Object.assign({}, state.amphibious, { built: true, builtDay: state.dayCount || 0, name: AMPH_SHIP_NAME });
-  if (typeof addLog === 'function') addLog(`🛞 수륙양용선(${AMPH_SHIP_SUB}) 건조 완료 — ${fmt(AMPH_COST_SILVER)}냥 · 기함 편성 · 육지 이동 권한 활성`);
+  if (typeof addLog === 'function') addLog(`🛞 수륙양용선(${AMPH_SHIP_SUB}) 건조 완료 — ${fmt(AMPH_COST_SILVER)}냥 · 기함 편성 · 육지 이동 권한 활성` + (_parkedN ? ` · 기존 함대 ${_parkedN}척은 ${_oldPortName} 계류 보관` : ''));
   if (typeof sfx === 'function') sfx('win');
-  toast('🛞 수륙양용선 건조 완료! 기함 탑승 — 이제 땅과 바다를 가로질러 항해할 수 있다', 3800);
+  toast('🛞 수륙양용선 건조 완료! 기함 탑승 — 이제 땅과 바다를 가로질러 항해할 수 있다' + (_parkedN ? ` (기존 함대 ${_parkedN}척은 ${_oldPortName}에 계류 보관)` : ''), 3800);
   if (typeof refreshCommandLine === 'function') refreshCommandLine();
   if (typeof renderHUD === 'function') renderHUD(true);
   if (typeof drawMap === 'function') drawMap();
   if (typeof renderPortBody === 'function' && document.getElementById('port-view') && document.getElementById('port-view').classList.contains('show')) renderPortBody();
   if (typeof mythCheckDiscovery === 'function') mythCheckDiscovery();
   if (typeof autoSave === 'function') autoSave();
-  return { ok: true, name: AMPH_SHIP_NAME, silver: state.silver, hp: state.shipMaxHp };
+  return { ok: true, name: AMPH_SHIP_NAME, silver: state.silver, hp: state.shipMaxHp, parked: _parkedN };
 }
 
 /* ===== 📓 정화의 항해 수첩 — 파이티티 보상: 전 세계 실시간 시세 힌트 + 미발견 항구/명소 위치 힌트 ===== */
