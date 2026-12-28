@@ -7631,7 +7631,7 @@ function openMenu(){
       <button onclick="openStartModal(true)">🌅 New Game</button>
       <button id="menu-chronicle" onclick="openChronicle()">📜 Chronicle Ledger</button>
       ${typeof celebArcListHtml === 'function' ? `<button id="menu-celeb-arcs" onclick="openCelebArcList()">🌍 World Bond link (${celebArcDoneCount()}/${celebArcOrder().length})</button>` : ''}
-      ${typeof sqOpenModal === 'function' ? `<button id="menu-side-quests" onclick="sqOpenModal()">📜 Side Requests (${sqActiveCount()}/${(typeof sqActiveCap === 'function' ? sqActiveCap() : SQ_MAX_ACTIVE)})</button>` : ''}
+      ${typeof sqOpenModal === 'function' ? `<button id="menu-side-quests" onclick="sqOpenModal()">📜 Side Requests (${typeof sqCapLabel === 'function' ? sqCapLabel() : (sqActiveCount() + '/' + SQ_MAX_ACTIVE)})</button>` : ''}
       <button onclick="openCaptivesModal()">⛓ Prisoner Management (${(state.captives || []).length})</button>
       <button id="menu-diplomacy" onclick="openDiplomacyPanel()">📜 Diplomacy · Wanted (${typeof diploWantedCount === 'function' ? diploWantedCount() : 0})</button>
       <button onclick="openCommandModal()">⚓ Fleet Command (${commandDirectList().length}/${getCommandLimit(state) === Infinity ? 'All' : getCommandLimit(state)})</button>
@@ -21774,8 +21774,8 @@ function ostRewardBattleRetry(){
 
 
 const SQ_MAX_ACTIVE = 3;
-const SQ_SUB_MAX_ACTIVE = 1;        // v3.9.17 — subordinate (sailing with superior) local-port requests: max 1
-const SQ_SUB_MERIT_BONUS = 2;      // v3.9.17 — subordinate request completion merit bonus (flat · EN has no tiers)
+const SQ_SUB_MAX_ACTIVE = 0;        // v3.9.19 — subordinate (sailing with superior): all requests locked, 0 accepted (local-port quests removed · unlock after independence)
+const SQ_SUB_MERIT_BONUS = 2;      // v3.9.17 — legacy accepted-request completion merit bonus (flat · EN has no tiers)
 const SQ_BOARD_REFRESH_DAYS = 5;
 const SQ_PORT_OFFER_MAX = 2;        
 const SQ_FACILITY_OFFER_MAX = 1;    
@@ -21805,15 +21805,18 @@ function sqFind(id){ return state && Array.isArray(state.sideQuests) ? (state.si
 function sqActiveCount(){ return (state && Array.isArray(state.sideQuests)) ? state.sideQuests.length : 0; }
 function sqReadyCount(){ return (state && Array.isArray(state.sideQuests)) ? state.sideQuests.filter(q => q.stage === 'report').length : 0; }
 
-/* ---------- v3.9.17 — subordinate limit on external requests ----------
+/* ---------- v3.9.17 → v3.9.19 — subordinate quest lock ----------
    While state.superior exists (before independence) the superior's company is the main play:
-   block expedition requests that need sailing to other ports/waters and allow only a request
-   that starts and ends inside the current port, up to 1 at a time.
-   After independence (state.superior = null): up to 3, all expeditions as before. */
+   ALL external requests (tavern · merchants' guild · government office) including the old local-port
+   requests are locked — nothing is generated (sqGenOffers returns []), sqAccept refuses with
+   "quests available after independence". Already accepted requests in state.sideQuests are kept
+   (abandon / report only).
+   After independence (state.superior = null): up to 3, all requests as before. */
 function sqIsSubordinateLimited(){ return !!(state && state.superior); }
 function sqActiveCap(){ return sqIsSubordinateLimited() ? SQ_SUB_MAX_ACTIVE : SQ_MAX_ACTIVE; }
-function sqSubLimitNote(){ return 'Under superior · local port only'; }
-function sqSubCapNote(){ return `Subordinate max ${SQ_SUB_MAX_ACTIVE} (now ${sqActiveCount()}/${SQ_SUB_MAX_ACTIVE})`; }
+function sqSubLockNotice(){ return '🔒 Under superior · focus on voyages (quests unlock when independent)'; }
+function sqSubLimitNote(){ return 'Under superior — quests available after independence'; }
+function sqCapLabel(){ return sqIsSubordinateLimited() ? '🔒' : (sqActiveCount() + '/' + sqActiveCap()); }
 function sqSubMeritBonus(q){ return sqIsSubordinateLimited() ? SQ_SUB_MERIT_BONUS : 0; }
 // Request completable/reportable inside this port (portId)? Only goods-type requests whose goods are sold at this port's own market.
 function sqIsLocalOnlyOffer(offer, portId){
@@ -22148,34 +22151,7 @@ function sqOfferRelief(p, rng, seedBase){
     reward: { silver: Math.max(10, Math.round(base * 0.65 * qty)) + 8, rep: 4, merit: 3, relation: 5, relationFaction: p.owner },
     deadlineDays: 40 };
 }
-/* v3.9.17 — local port request (subordinate): buy goods sold at this port's market and report at the same port.
-   Never leaves the port, so the superior's company is not broken. Ducat reward stays below the local buy price (no resale profit). */
-function sqOfferLocal(p, rng, seedBase, issuer){
-  issuer = (issuer === 'market') ? 'market' : 'office';
-  let prof = null; try { prof = portTradeProfile(p); } catch (e){ prof = null; }
-  const soldAll = ((prof && prof.stock) || []).filter(g => GOODS.some(x => x.id === g));
-  const sold = soldAll.filter(g => sqHeld(g) < (sqGoodBase(g) <= 60 ? 2 : 1));   // skip goods already held in the target quantity (v3.9.4 rule)
-  if (!sold.length) return null;
-  const spec = (typeof SPECIALTY !== 'undefined') ? SPECIALTY[p.id] : null;
-  const gid = (spec && sold.indexOf(spec) >= 0) ? spec : sqPickFrom(sold, rng);
-  const base = sqGoodBase(gid);
-  const qty = base <= 60 ? 2 : 1;
-  const client = sqClient(issuer, p, seedBase);
-  const nm = goodName(gid);
-  const silver = Math.max(6, Math.round(base * 0.40 * qty)) + 5;
-  if (issuer === 'market'){
-    return { issuer, portId:p.id, type:'deliver', local:true, goodId:gid, qty, recPortId:p.id,
-      title:`Local Delivery — ${nm} ${qty} units`,
-      desc:`${client.role} ${client.name}: “An urgent order! Buy ${nm} ${qty} at the ${p.name} market and bring them right back to the ${p.name} market.” — buy ${nm} ${qty} here and report to complete (cargo consumed).`,
-      clientRole: client.role, clientName: client.name,
-      reward: { silver, rep: 2, merit: 3 }, deadlineDays: 12 };
-  }
-  return { issuer:'office', portId:p.id, type:'relief', local:true, goodId:gid, qty, recPortId:p.id,
-    title:`Local Relief Supplies — ${nm} ${qty} units`,
-    desc:`${client.role} ${client.name}: “The poor harvest has left the people suffering. Buy ${nm} ${qty} at the ${p.name} market and hand them to the ${p.name} office.” — buy here and report to complete (cargo consumed · port security rises).`,
-    clientRole: client.role, clientName: client.name,
-    reward: { silver, rep: 4, merit: 3, relation: 5, relationFaction: p.owner }, deadlineDays: 12 };
-}
+/* v3.9.19 — subordinate local-port requests (local relief · local delivery · sqOfferLocal) removed per user (local-port quests are boring) */
 function sqOfferSpy(p, rng, seedBase){
   const hostiles = sqHostileTargets(p);
   if (!hostiles.length) return null;
@@ -22262,6 +22238,7 @@ function sqGenOfficeOffers(p, rng, seedBase){
 }
 function sqGenOffers(portId, issuer, cycle){
   if (!state) return [];
+  if (sqIsSubordinateLimited()) return [];   // v3.9.19 — subordinate: no external requests generated (unlock after independence)
   const p = sqRealPort(portId); if (!p) return [];
   if (state.captivity) return [];
   const seedBase = portId + '|' + issuer + '|' + cycle + '|' + ((state.dayCount) || 0);
@@ -22274,39 +22251,35 @@ function sqGenOffers(portId, issuer, cycle){
   return [];
 }
 
-function sqPlanHasLocalOffer(pl, portId){
+/* v3.9.19 — subordinate: every facility board is locked empty (no local-port request anymore).
+   Independence (state.superior = null) rebuilds the normal board at once via the limited flag. */
+function sqPlanAnyOffers(pl){
   if (!pl || !pl.offers) return false;
-  for (const iss of ['tavern', 'market', 'office']){
-    if ((pl.offers[iss] || []).some(o => sqIsLocalOnlyOffer(o, portId))) return true;
-  }
-  return false;
+  return ['tavern', 'market', 'office'].some(iss => (pl.offers[iss] || []).length > 0);
 }
 function sqPortPlan(portId){
   sqEnsureDefaults(state);
   const day = state.dayCount || 0;
   const key = portId + '|@';
   let pl = state.sideQuestBoard[key];
-  const refresh = !pl || !pl.offers || (day - (pl.day || 0) >= SQ_BOARD_REFRESH_DAYS);
-  const localFix = !refresh && sqIsSubordinateLimited() && pl.limited !== true && !sqPlanHasLocalOffer(pl, portId);   // v3.9.17 — old-save board fix (once)
-  if (refresh || localFix){
+  if (sqIsSubordinateLimited()){
+    const need = !pl || !pl.offers || pl.limited !== true || sqPlanAnyOffers(pl) || (day - (pl.day || 0) >= SQ_BOARD_REFRESH_DAYS);
+    if (need){
+      const cycle = (pl && typeof pl.cycle === 'number') ? pl.cycle + 1 : 0;
+      pl = { day, cycle, offers: { tavern: [], market: [], office: [] }, limited: true };
+      state.sideQuestBoard[key] = pl;
+    }
+    return pl;
+  }
+  const wasLimited = !!(pl && pl.limited === true);
+  const refresh = !pl || !pl.offers || wasLimited || (day - (pl.day || 0) >= SQ_BOARD_REFRESH_DAYS);
+  if (refresh){
     const cycle = (pl && typeof pl.cycle === 'number') ? pl.cycle + 1 : 0;
     const rng = sqRng(portId + '|plan|' + cycle + '|' + day);
     const issuers = sqShuffle(['tavern', 'market', 'office'], rng);
-    let want = (rng() < 0.6) ? SQ_PORT_OFFER_MAX : 1;   
+    let want = (rng() < 0.6) ? SQ_PORT_OFFER_MAX : 1;
     const offers = { tavern: [], market: [], office: [] };
     let n = 0;
-    const limited = sqIsSubordinateLimited();
-    // v3.9.17 — subordinate: place one local-port request first (local relief / local delivery)
-    if (limited){
-      const p = sqRealPort(portId);
-      if (p){
-        for (const li of sqShuffle(['office', 'market'], rng)){
-          let lo = null;
-          try { lo = sqOfferLocal(p, rng, portId + '|local|' + cycle + '|' + day + '|' + li, li); } catch (e){ console.error(e); lo = null; }
-          if (lo){ offers[li] = [lo]; n = 1; want = SQ_PORT_OFFER_MAX; break; }
-        }
-      }
-    }
     for (const iss of issuers){
       if (n >= want) break;
       if (offers[iss].length) continue;
@@ -22315,7 +22288,7 @@ function sqPortPlan(portId){
       const best = offs.slice(0, SQ_FACILITY_OFFER_MAX);
       if (best.length){ offers[iss] = best; n += best.length; }
     }
-    pl = { day, cycle, offers, limited };
+    pl = { day, cycle, offers, limited: false };
     state.sideQuestBoard[key] = pl;
   }
   return pl;
@@ -22324,11 +22297,13 @@ function sqBoardFor(portId, issuer){
   sqEnsureDefaults(state);
   const key = portId + '|' + issuer;
   const day = state.dayCount || 0;
+  const limited = sqIsSubordinateLimited();
   let b = state.sideQuestBoard[key];
-  if (!b || !Array.isArray(b.offers) || (day - (b.day || 0) >= SQ_BOARD_REFRESH_DAYS)){
+  const stale = !b || (!!b.limited !== limited);   // v3.9.19 — refresh immediately when subordinate/independent switches
+  if (!b || !Array.isArray(b.offers) || stale || (day - (b.day || 0) >= SQ_BOARD_REFRESH_DAYS)){
     const pl = sqPortPlan(portId);
     const offs = (pl.offers && pl.offers[issuer]) ? pl.offers[issuer].slice(0, SQ_FACILITY_OFFER_MAX) : [];
-    b = { day: pl.day, cycle: pl.cycle, offers: JSON.parse(JSON.stringify(offs)) };
+    b = { day: pl.day, cycle: pl.cycle, offers: JSON.parse(JSON.stringify(offs)), limited: pl.limited === true };
     state.sideQuestBoard[key] = b;
   }
   return b;
@@ -22420,20 +22395,18 @@ function sqOnLandFinish(b, win){
 function sqAccept(portId, issuer, offerIdx){
   if (!state) return null;
   sqEnsureDefaults(state);
+  if (sqIsSubordinateLimited()){   // v3.9.19 — subordinate: accepting any request is blocked (local-port quests removed)
+    toast('🔒 ' + sqSubLimitNote(), 2600);
+    return null;
+  }
   const cap = sqActiveCap();
-  const subLim = sqIsSubordinateLimited();
   if ((state.sideQuests || []).length >= cap){
-    if (subLim) toast(`📜 Subordinate — up to ${cap} local-port request at a time`, 2600);
-    else toast(`📜 Up to  ${cap} requests may be accepted at once`, 2400);
+    toast(`📜 Up to  ${cap} requests may be accepted at once`, 2400);
     return null;
   }
   const b = sqBoardFor(portId, issuer);
   const offer = (b.offers || [])[offerIdx];
   if (!offer){ toast('This request is already accepted'); return null; }
-  if (subLim && !sqIsLocalOnlyOffer(offer, portId)){   // v3.9.17 — subordinate: local-port requests only
-    toast('🫡 Under superior — local-port requests only', 2600);
-    return null;
-  }
   if (offer.goodId && state.sideQuests.some(q => q.goodId === offer.goodId && (q.type === 'procure' || q.type === 'deliver' || q.type === 'relief') && q.stage === 'active')){
     toast('A request for the same goods is already in progress'); return null;
   }
@@ -22728,12 +22701,26 @@ function sqQuestRowHtml(q){
 function sqFacilityCardHtml(issuer, p){
   if (!state || !p || p.virtual) return '';
   sqEnsureDefaults(state);
+  const limited = sqIsSubordinateLimited();
   const mine = (state.sideQuests || []).filter(q => q.issuer === issuer && q.portId === p.id);
-  let b; try { b = sqBoardFor(p.id, issuer); } catch (e){ console.error(e); b = { offers: [] }; }
-  const offers = b.offers || [];
   const icon = SQ_ISSUER_ICON[issuer] || '📜';
   const ttl = issuer === 'tavern' ? 'Tavern Notice-board Request' : issuer === 'market' ? 'Merchants\' Guild Request' : 'Government Office Petition';
-  
+  // v3.9.19 — subordinate: quest board locked — a single lock line instead of the facility card (legacy accepted requests stay)
+  if (limited){
+    if (!mine.length){
+      return `<div class="sq-none sq-locked" id="sq-card-${issuer}" data-issuer="${issuer}" data-port="${esc(p.id)}" data-empty="1" data-limited="1">
+        <span class="sq-none-ttl" id="sq-locked-note-${issuer}">${sqSubLockNotice()}</span>
+      </div>`;
+    }
+    return `<div class="card sq-card sq-locked" id="sq-card-${issuer}" data-issuer="${issuer}" data-port="${esc(p.id)}" data-cap="${sqActiveCap()}" data-limited="1">
+      <h3>${icon} ${ttl} <span>Accept locked · <button class="small paper-btn" id="sq-open-all-${issuer}" onclick="sqOpenModal()">📜 Active Requests</button></span></h3>
+      <div class="sect-t">Active requests taken at this port (${mine.length})</div>
+      ${mine.map(q => sqQuestRowHtml(q)).join('')}
+      <p class="tiny sq-subnote" id="sq-subnote-${issuer}" style="margin-top:4px;color:#8a3a1a;font-weight:800;">${sqSubLockNotice()} — active requests: abandon or report only.</p>
+    </div>`;
+  }
+  let b; try { b = sqBoardFor(p.id, issuer); } catch (e){ console.error(e); b = { offers: [] }; }
+  const offers = b.offers || [];
   if (!offers.length && !mine.length){
     const left = Math.max(0, SQ_BOARD_REFRESH_DAYS - ((state.dayCount || 0) - ((b && b.day) || 0)));
     return `<div class="sq-none" id="sq-card-${issuer}" data-issuer="${issuer}" data-port="${esc(p.id)}" data-empty="1">
@@ -22743,19 +22730,8 @@ function sqFacilityCardHtml(issuer, p){
   }
   const offerHtml = offers.length ? offers.map((o, i) => {
     const isLocal = sqIsLocalOnlyOffer(o, p.id);
-    const atCap = (state.sideQuests || []).length >= SQ_SUB_MAX_ACTIVE;
-    const lockedBySub = sqIsSubordinateLimited() && !isLocal;                 // v3.9.17 — subordinate: expedition locked
-    const lockedByCap = !lockedBySub && sqIsSubordinateLimited() && atCap;
-    let acceptBtn;
-    if (lockedBySub){
-      const lk = atCap ? (sqSubLimitNote() + ' · ' + sqSubCapNote()) : sqSubLimitNote();
-      acceptBtn = `<button class="primary small sq-accept-btn" id="sq-accept-${i}" disabled aria-disabled="true" title="${esc(lk)}">📜 Accept</button><span class="sq-lock" id="sq-lock-${i}">🔒 ${esc(lk)}</span>`;
-    } else if (lockedByCap){
-      acceptBtn = `<button class="primary small sq-accept-btn" id="sq-accept-${i}" disabled aria-disabled="true" title="${esc(sqSubCapNote())}">📜 Accept</button><span class="sq-lock" id="sq-lock-${i}">🔒 ${esc(sqSubCapNote())}</span>`;
-    } else {
-      acceptBtn = `<button class="primary small sq-accept-btn" id="sq-accept-${i}" onclick="sqAccept('${esc(p.id)}','${issuer}',${i})">📜 Accept</button>`;
-    }
-    return `<div class="sq-offer" data-offer="${i}" data-type="${esc(o.type)}" data-local="${isLocal ? 1 : 0}" data-locked="${(lockedBySub || lockedByCap) ? 1 : 0}">
+    const acceptBtn = `<button class="primary small sq-accept-btn" id="sq-accept-${i}" onclick="sqAccept('${esc(p.id)}','${issuer}',${i})">📜 Accept</button>`;
+    return `<div class="sq-offer" data-offer="${i}" data-type="${esc(o.type)}" data-local="${isLocal ? 1 : 0}" data-locked="0">
         <div class="sq-row-head"><b class="sq-ttl">${esc(o.title)}</b>${o.local ? `<span class="sq-linked sq-local-badge" id="sq-offer-local-${i}">🏘 Local</span>` : ''}<span class="sq-client">${icon} ${esc(o.clientRole || '')} ${esc(o.clientName || '')}</span></div>
         <div class="sq-desc">${esc(o.desc)}</div>
         <div class="sq-meta">${esc(sqRewardText(o.reward))} · ⏳ ${o.deadlineDays || 0} days</div>
@@ -22767,7 +22743,6 @@ function sqFacilityCardHtml(issuer, p){
     ${mine.length ? `<div class="sect-t">Active requests taken at this port (${mine.length})</div>${mine.map(q => sqQuestRowHtml(q)).join('')}` : ''}
     <div class="sect-t">📌 New Request (${offers.length})</div>
     ${offerHtml}
-    ${sqIsSubordinateLimited() ? `<p class="tiny sq-subnote" id="sq-subnote-${issuer}" style="margin-top:4px;color:#8a3a1a;font-weight:800;">🫡 Subordinate (sailing with superior) — local-port requests only, max ${SQ_SUB_MAX_ACTIVE} · up to ${SQ_MAX_ACTIVE} after independence · sail directly by selecting a port on the map.</p>` : ''}
     <p class="tiny" style="margin-top:4px;">New requests per port: max  ${SQ_PORT_OFFER_MAX} items ·  ${SQ_BOARD_REFRESH_DAYS} refreshes every day · max  ${sqActiveCap()} accepted at once · fails if deadline passes · track active requests via HUD 📜 or this button.</p>
   </div>`;
 }
@@ -22775,7 +22750,7 @@ function sqHudLineText(){
   const n = sqActiveCount(), ready = sqReadyCount();
   const sup = state && state.superior;
   const supN = sup ? (sup.mission ? 1 : 0) : 0;
-  let t = `📜 Side ${n}/${sqActiveCap()}`;
+  let t = sqIsSubordinateLimited() ? ('📜 Side 🔒' + (n ? ' ' + n : '')) : `📜 Side ${n}/${sqActiveCap()}`;
   if (sup) t += ` · Sup ${supN}`;
   if (ready) t += ` · ✅${ready}`;
   return t;
@@ -22787,20 +22762,31 @@ function sqHudLineHtml(){
 }
 function sqRefreshHud(){
   const el = document.getElementById('sq-line'); if (el) el.outerHTML = sqHudLineHtml() || '';
-  const m = document.getElementById('menu-side-quests'); if (m) m.textContent = `📜 Side Requests (${sqActiveCount()}/${sqActiveCap()})`;
+  const m = document.getElementById('menu-side-quests'); if (m) m.textContent = `📜 Side Requests (${sqCapLabel()})`;
 }
 function sqOpenModal(){
   if (!state) return;
   sqEnsureDefaults(state);
   const cap = sqActiveCap(), limited = sqIsSubordinateLimited();
   const list = state.sideQuests || [];
+  if (limited){   // v3.9.19 — subordinate: new requests locked (legacy ones: abandon / report only)
+    if (!list.length){
+      openSimpleModal('📜 Side Requests — Locked', `<div class="ps-note" id="sq-modal-subnote">${sqSubLockNotice()}</div>`);
+      return;
+    }
+    const readyL = sqReadyCount();
+    const htmlL = list.map(q => sqQuestRowHtml(q)).join('') +
+      `<p class="tiny" style="margin-top:4px;">${sqSubLockNotice()} · active requests: abandon or report only.</p>`;
+    openSimpleModal('📜 Side Requests — In Progress ' + list.length + ' · 🔒 Locked' + (readyL ? `  · awaiting report  ${readyL}` : ''), htmlL);
+    return;
+  }
   if (!list.length){
-    openSimpleModal('📜 Side Requests — In Progress 0/' + cap, `<div class="ps-note">No active requests. At the port's  <b>Tavern</b> (pirate & wokou hunts · secret letters · missing persons · site exploration) ·  <b>Market</b> (specialty procurement · rush delivery) ·  <b>Office</b> (security patrol · relief supplies · espionage · siege) to take 📜 requests.</div>${limited ? `<div class="ps-note" id="sq-modal-subnote">🫡 Subordinate (sailing with superior) — local-port requests only (local relief supplies · local delivery), max ${SQ_SUB_MAX_ACTIVE} at a time. Up to ${SQ_MAX_ACTIVE} after independence.</div>` : ''}`);
+    openSimpleModal('📜 Side Requests — In Progress 0/' + cap, `<div class="ps-note">No active requests. At the port's  <b>Tavern</b> (pirate & wokou hunts · secret letters · missing persons · site exploration) ·  <b>Market</b> (specialty procurement · rush delivery) ·  <b>Office</b> (security patrol · relief supplies · espionage · siege) to take 📜 requests.</div>`);
     return;
   }
   const ready = sqReadyCount();
   const html = list.map(q => sqQuestRowHtml(q)).join('') +
-    `<p class="tiny" style="margin-top:4px;">🫡 Separate from superior's missions — up to  ${cap} accepted at once · fails if the deadline passes.${limited ? ` · Subordinate: local port only, ${SQ_SUB_MAX_ACTIVE} max` : ''}</p>`;
+    `<p class="tiny" style="margin-top:4px;">🫡 Separate from superior's missions — up to  ${cap} accepted at once · fails if the deadline passes.</p>`;
   openSimpleModal('📜 Side Requests — In Progress ' + list.length + '/' + cap + (ready ? `  · awaiting report  ${ready}` : ''), html);
 }
 
