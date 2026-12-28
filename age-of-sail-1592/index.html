@@ -9262,10 +9262,18 @@ function finishBattle(win){
     state.morale = clamp(state.morale - Math.round(btMoraleLoss(12)), 0, 100);
     state.troops = Math.max(30, Math.round(state.troops * 0.88));
     state.stats.losses = (state.stats.losses || 0) + 1;
-    addLog('🌊 ' + b.enemyName + ' defeated — ' + (best ? best.name : 'Nearby Port') + ' — drifting (emergency repair)');
+    // v3.9.14 — escort role (Deck Officer/Captain) sunk while superior flagship survives: escort lost · flagship rescue wording only
+    const _supRescue = (b.govRole === 'escort' && state.superior) ? !!(b.ships || []).find(s => s.superiorFlagship && s.alive) : false;
+    const _supName = (state.superior && state.superior.name) || 'Commander';
+    const _portName = best ? best.name : 'Nearby Port';
+    addLog(_supRescue
+      ? '🛟 Escort lost vs ' + b.enemyName + ' — rescued by ' + _supName + "'s flagship to " + _portName + ' (emergency repair)'
+      : '🌊 ' + b.enemyName + ' defeated — ' + _portName + ' — drifting (emergency repair)');
     sfx('lose');
-    openSimpleModal('🌊 About to Sink — Emergency Tow', `<div class="bt-res" id="bt-result" data-win="0">
-      <p class="ev-text" style="margin-top:0;">Flagship nearly sunk —  <b>${best ? esc(best.name) : 'Nearby Port'}</b> and made emergency repairs. The game continues.</p>
+    openSimpleModal(_supRescue ? '🛟 Escort Lost — Flagship Rescue' : '🌊 About to Sink — Emergency Tow', `<div class="bt-res" id="bt-result" data-win="0">
+      <p class="ev-text" style="margin-top:0;">${_supRescue
+        ? `Your escort was going down — <b>${esc(_supName)}'s flagship</b> held the line and towed you back to <b>${esc(_portName)}</b>. The voyage continues.`
+        : `Flagship nearly sunk —  <b>${esc(_portName)}</b> and made emergency repairs. The game continues.`}</p>
       <div class="bt-res-grid">
         <div><span>Sunk </span><b>${b.stats.sunk || 0} ships</b></div>
         <div><span>Boarded </span><b>${b.stats.captured || 0} ships</b></div>

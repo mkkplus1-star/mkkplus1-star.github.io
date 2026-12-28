@@ -9271,10 +9271,18 @@ function finishBattle(win){
     state.morale = clamp(state.morale - Math.round(btMoraleLoss(12)), 0, 100);
     state.troops = Math.max(30, Math.round(state.troops * 0.88));
     state.stats.losses = (state.stats.losses || 0) + 1;
-    addLog('🌊 ' + b.enemyName + '에 패배 — ' + (best ? best.name : '인근 항구') + '로 표류 (긴급 수리)');
+    // v3.9.14 — 갑판장·선장(호위선 직접 조타)이 상관 기함 생존 시 침몰: 호위선 침몰·상관 기함 구출 문구 (문구만 교체 · 수치·로직 불변)
+    const _supRescue = (b.govRole === 'escort' && state.superior) ? !!(b.ships || []).find(s => s.superiorFlagship && s.alive) : false;
+    const _supName = (state.superior && state.superior.name) || '상관';
+    const _portName = best ? best.name : '인근 항구';
+    addLog(_supRescue
+      ? '🛟 ' + b.enemyName + '전에서 내 배 침몰 — ' + _supName + ' 기함 구출로 ' + _portName + ' 복귀 (응급 수리)'
+      : '🌊 ' + b.enemyName + '에 패배 — ' + _portName + '로 표류 (긴급 수리)');
     sfx('lose');
-    openSimpleModal('🌊 침몰 직전 — 긴급 예인', `<div class="bt-res" id="bt-result" data-win="0">
-      <p class="ev-text" style="margin-top:0;">기함이 침몰 직전 — <b>${best ? esc(best.name) : '인근 항구'}</b>까지 표류해 응급 수리했다. 게임은 계속된다.</p>
+    openSimpleModal(_supRescue ? '🛟 호위선 침몰 — 상관 기함 구출' : '🌊 침몰 직전 — 긴급 예인', `<div class="bt-res" id="bt-result" data-win="0">
+      <p class="ev-text" style="margin-top:0;">${_supRescue
+        ? `내 배가 침몰 직전 — <b>${esc(_supName)} 기함</b>이 전선을 지키고 <b>${esc(_portName)}</b>까지 구출·예인했다. 게임은 계속된다.`
+        : `기함이 침몰 직전 — <b>${esc(_portName)}</b>까지 표류해 응급 수리했다. 게임은 계속된다.`}</p>
       <div class="bt-res-grid">
         <div><span>격침</span><b>${b.stats.sunk || 0}척</b></div>
         <div><span>나포</span><b>${b.stats.captured || 0}척</b></div>
