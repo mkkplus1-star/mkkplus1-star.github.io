@@ -5409,6 +5409,7 @@ function enterCurrentPort(preferredId){
   if (typeof ostAdNotePortEntered === 'function') ostAdNotePortEntered();              // v3.9.2 — 원스토어 전면광고 훅(입항 완료 직후 · 조건 충족 시에만)
   if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons();      // v3.9.2 — 리워드 광고 버튼(지면 있을 때만 표시)
   if (typeof dockedPortNotice === 'function') dockedPortNotice(p);                      // v3.9.21 — 이 항구 계류 배 알림
+  if (typeof crewPortEntryDesertCheck === 'function') crewPortEntryDesertCheck(p);     // v3.9.26 — 해상 불만 누적 부하 입항 시 탈주 판정
   autoSave();
 }
 /* v3.9.25 — 수리·보급·화약 비례 비용 (현재 항구 활성 함대 규모·피해량 기준) */
@@ -7370,7 +7371,7 @@ function beginPrologue(){
     shipHp:sh.hp, shipMaxHp:sh.hp, troops:180, morale:88, fatigue:10,
     reputation:45, warScore:50,
     cargo:{}, cargoCost:{}, ships:[player.ship], fleetPortId: player.curPort, dockedShips:[],
-    officers:[], cabins:{}, officerLoyalty:{}, shipCaptains:[], fleetMissions:[], fleetMissionReports:[], officerWarned:{}, betrayers:[], discovered:[], reported:[], hints:[],
+    officers:[], cabins:{}, officerLoyalty:{}, shipCaptains:[], fleetMissions:[], fleetMissionReports:[], officerWarned:{}, desertPending:{}, betrayers:[], discovered:[], reported:[], hints:[],
     visitedPorts:[player.curPort], conquered:{}, firedEvents:EVENTS.filter(ev => ev.y < _sy || (ev.y === _sy && ev.m < 1)).map(ev => ev.id), mods:[], perks:[],
     stats:{ wins:0, duels:0, tradeProfit:0, reported:0, investTotal:0, trades:0, rumors:0, distanceKm:0 },
     aiFleets: spawnAIFleets(), logs:[], fogPoints:[], trail:[],
@@ -26512,6 +26513,7 @@ function landNpcDrawGlobe(c, w, h){
                                  파견 중인 배는 state.ships 에서 빠진다(출항·해전·유지비·적재 제외).
    · state.fleetMissionReports : 완료 보고 큐 — 모달로 하나씩 표시
    · state.officerWarned       : 30~44 불만 1회 경고 기록
+   · state.desertPending       : v3.9.26 — 바다 항해 중 충성 30 미만이라 탈주 대기 중인 부하(입항 시 판정)
 ============================================================================ */
 
 const CREW_IDLE_EVERY = 7;              // 선실·함장·파견 없이 대기: 7일마다
@@ -26522,6 +26524,7 @@ const CREW_DESERT_EVERY = 3;            // 3일마다 탈주 판정
 const CREW_STEAL_NORMAL = 0.06;         // 함대 안 함장이 배를 끌고 갈 확률 (충성 15~29)
 const CREW_STEAL_LOW = 0.15;            // 충성 < 15
 const CREW_STEAL_MISSION = 0.03;        // 파견 중 배를 끌고 갈 극소 확률
+const CREW_STEAL_AT_SEA = 0.04;         // v3.9.26 — 바다 항해 중 함장(충성 <15)이 밤사이 배를 몰고 이탈할 극소 확률
 
 const FLEET_MISSION_ORDER = ['trade', 'scout', 'patrol'];
 const FLEET_MISSION_KINDS = {
@@ -26668,6 +26671,7 @@ function crewEnsureDefaults(st){
   if (!Array.isArray(st.fleetMissions)) st.fleetMissions = [];
   if (!Array.isArray(st.fleetMissionReports)) st.fleetMissionReports = [];
   if (!st.officerWarned || typeof st.officerWarned !== 'object') st.officerWarned = {};
+  if (!st.desertPending || typeof st.desertPending !== 'object') st.desertPending = {};   // v3.9.26 — 해상 탈주 대기
   st.fleetMissions = st.fleetMissions.filter(m => m && m.ship && m.captain && m.kind && m.endDay != null);
   if (typeof shipUpgradesEnsure === 'function') shipUpgradesEnsure(st);   // v3.9.25 — 배별 개조 배열
   if (typeof shipHpsEnsure === 'function') shipHpsEnsure(st);             // v3.9.25 — 배별 내구도 배열
@@ -26953,7 +26957,7 @@ function openFleetMissionModal(idx){
       `</div>`;
   }).join('');
   const html = `<div class="fm-head"><b>${esc(ship)}</b> · 함장 <b>${esc(capName)}</b> ${loyaltyBadge(capName)}</div>` +
-    (lowLoy ? `<div class="fm-warn">⚠ 함장 충성 ${officerLoyaltyOf(capName)} — 명령 불복·탈주 위험 (파견 중에도 탈주 판정)</div>` : '') +
+    (lowLoy ? `<div class="fm-warn">⚠ 함장 충성 ${officerLoyaltyOf(capName)} — 명령 불복·탈주 위험 (파견 중 배를 몰고 이탈할 수 있고, 귀환 시 충성 30 미만이면 탈주)</div>` : '') +
     `<div class="fm-list">${cards}</div>` +
     `<div class="sc-note">파견 중인 배는 함대에서 빠져 해전·유지비·적재에서 제외되고, 하루(항해 일수)마다 자동 진행된다. 완료되면 파견 보고가 도착한다.</div>`;
   openSimpleModal(`🛰 파견 미션 — ${ship}`, html);
@@ -27120,6 +27124,11 @@ function resolveFleetMission(m){
   state.stats.fleetMissions = (state.stats.fleetMissions || 0) + 1;
   addLog(`🛰 ${m.ship} 귀환 — ${def.name} ${res.success ? '완수' : '차질'} · 은화 ${res.silver >= 0 ? '+' : ''}${fmt(res.silver)} · 명성 ${res.rep >= 0 ? '+' : ''}${res.rep}`);
   if (typeof v35History === 'function') v35History('fleet-mission-done', `🛰 ${m.ship} 귀환 — ${def.name} ${res.success ? '완수' : '차질'} · 은화 +${fmt(res.silver)} · 명성 +${res.rep}${res.meritApplied ? ' · 공적 +' + res.meritApplied : ''}${res.discovery ? ' · 발견 ' + res.discovery.name : ''}`);
+  // v3.9.26 — 귀환 시점 판정: 충성 30 미만이면 배·보상은 무사 귀환, 함장만 단독 탈주 (완료 보고에 1줄 추가)
+  if (officerLoyaltyOf(m.captain) < CREW_DESERT_LOYALTY && (state.officers || []).includes(m.captain)){
+    const dd = officerDesert(m.captain, { afterReturn: true });
+    if (dd) res.postReturnDesert = { name: dd.name, role: dd.role, loyalty: dd.loyalty, quote: dd.quote, lines: dd.lines };
+  }
   return res;
 }
 function fleetMissionDayTick(){
@@ -27144,13 +27153,14 @@ function fleetMissionReportHtml(r){
   if (r.damageCost) rows.push(`<div class="fm-r-row"><span class="fm-r-k">🔧 수리비</span><b>−${fmt(r.damagePaid != null ? r.damagePaid : r.damageCost)}냥</b></div>`);
   if (r.loyalty) rows.push(`<div class="fm-r-row"><span class="fm-r-k">👤 ${esc(r.captain)} 충성</span><b>${r.loyalty > 0 ? '+' : ''}${r.loyalty}</b></div>`);
   if (r.injury) rows.push(`<div class="fm-r-row"><span class="fm-r-k">🩹 부상</span><b>${esc(r.captain)} 부상</b></div>`);
-  rows.push(`<div class="fm-r-row"><span class="fm-r-k">⚓ 복귀</span><b>${esc(r.ship)} · ${esc(r.captain)}</b></div>`);
+  rows.push(`<div class="fm-r-row"><span class="fm-r-k">⚓ 복귀</span><b>${esc(r.ship)}${r.postReturnDesert ? ' (배만 복귀)' : ' · ' + esc(r.captain)}</b></div>`);
+  if (r.postReturnDesert) rows.push(`<div class="fm-r-row fm-r-desert"><span class="fm-r-k">⚠ 귀환 직후 탈주</span><b>${esc(r.postReturnDesert.name)} · 충성 ${r.postReturnDesert.loyalty}</b></div>`);
   return `<div class="fm-rep" id="fm-report" data-kind="${esc(r.kind)}" data-success="${r.success ? '1' : '0'}">` +
     `<div class="fm-rep-head">${def.icon} <b>${esc(r.ship)}</b> · ${esc(def.name)} · ${r.days}일 · 함장 ${esc(r.captain)}</div>` +
     `<div class="fm-rep-status ${r.success ? 'ok' : 'bad'}">${r.success ? '✅ 완수 — 함대 복귀' : '⚠ 차질 — 함대 복귀'}</div>` +
     `<div class="fm-rep-grid">${rows.join('')}</div>` +
     (r.notes.length ? `<div class="fm-rep-notes">${r.notes.map(n => '· ' + esc(n)).join('<br>')}</div>` : '') +
-    `<div class="sc-btns" style="margin-top:6px;"><button class="primary sc-btn" id="fm-report-ok" onclick="closeGenericModal()"><b>확인</b><div class="sc-sub">배·함장 복귀</div></button></div>` +
+    `<div class="sc-btns" style="margin-top:6px;"><button class="primary sc-btn" id="fm-report-ok" onclick="closeGenericModal()"><b>확인</b><div class="sc-sub">${r.postReturnDesert ? '배만 복귀 — 함장 탈주' : '배·함장 복귀'}</div></button></div>` +
     `</div>`;
 }
 function openFleetMissionReportModal(){
@@ -27164,7 +27174,25 @@ function openFleetMissionReportModal(){
 
 /* ============================================================================
    4) 저충성 실제 탈주 — 30~44 불만 경고(1회) · < 30 3일마다 실제 탈주 판정
+   v3.9.26 — 탈주 위치 조건: 항구 정박·육로 이동 중에만 단독 탈주(3일마다).
+     · 바다 항해 중: 단독 이탈 차단 — 충성 30 미만은 state.desertPending 기록 + 3일마다 불만 알림만.
+       유일한 예외 — 함장(충성 15 미만 · 기함/마지막 1척 아님)이 4%로 밤사이 배를 몰고 이탈.
+     · 항구 입항 시: desertPending 부하가 아직 충성 30 미만이면 officerDesertChance 로 즉시 판정 (30 이상 회복 시 해제).
+     · 파견 중 함장: 단독 도주 없음 — 3% 배 강탈만, 아니면 귀환 시점(resolveFleetMission)에 충성 30 미만이면 귀환 후 단독 탈주.
 ============================================================================ */
+function crewInPortNow(){
+  try { if (typeof sqIsDocked === 'function') return sqIsDocked(); } catch (e){}
+  if (state && typeof state.docked === 'boolean') return state.docked === true;
+  try { return document.getElementById('port-view').classList.contains('show'); } catch (e){ return false; }
+}
+function crewOnLandNow(){
+  if (!state || !state.player) return false;
+  const p = state.player;
+  if (p.routeMode === 'land') return true;
+  if (p.routeMode === 'amphib' && typeof isLand === 'function' && isLand(p.x, p.y)) return true;   // 수륙양용선 육지 횡단도 육로
+  return false;
+}
+function crewAtSeaNow(){ return !crewInPortNow() && !crewOnLandNow(); }
 function officerDesertChance(loy){
   if (!(loy < CREW_DESERT_LOYALTY)) return 0;
   if (loy >= 25) return 0.05;   // 25~29: 5%
@@ -27202,15 +27230,17 @@ function officerDesert(name, opts){
     if (opts.stealShip && shipNm && capIdx !== flagIdx && (state.ships || []).length > 1){
       crewSpliceShip(capIdx, 1);
       stolenShip = shipNm;
-      lines.push(`배 ${shipNm} 끌고 도주 — 영구 상실`);
+      lines.push(opts.atSea ? `밤사이 배를 몰고 이탈했다 — ${shipNm} 영구 상실` : `배 ${shipNm} 끌고 도주 — 영구 상실`);
     }
   }
   state.officers = (state.officers || []).filter(x => x !== name);
   if (state.officerWarned) delete state.officerWarned[name];
+  if (state.desertPending) delete state.desertPending[name];
   lines.push('부하 목록에서 영구 이탈');
   const quote = (typeof personaLine === 'function') ? personaLine(name, 'leave') : '';
-  addLog(`⚠ 부하 ${name} (${t.role}) 탈주 — 충성 ${loy}${stolenShip ? ' · 배 ' + stolenShip + ' 끌고 감' : ''}`);
-  if (typeof v35History === 'function') v35History('officer-desert', `⚠ 부하 ${name} (${t.role}) 탈주 — 충성 ${loy}${stolenShip ? ' · 배 ' + stolenShip + ' 끌고 감' : ''}`);
+  const seaTxt = (opts.atSea && stolenShip) ? ' · 밤사이 배를 몰고 이탈했다 (' + stolenShip + ')' : (stolenShip ? ' · 배 ' + stolenShip + ' 끌고 감' : '');
+  addLog(`⚠ 부하 ${name} (${t.role}) 탈주 — 충성 ${loy}${seaTxt}`);
+  if (typeof v35History === 'function') v35History('officer-desert', `⚠ 부하 ${name} (${t.role}) 탈주 — 충성 ${loy}${seaTxt}`);
   sfx('lose');
   return { name, role: t.role, loyalty: loy, quote, stolenShip, missionAbortedShip, freedCabin, lines };
 }
@@ -27222,7 +27252,7 @@ function openOfficerDesertModal(list){
       `<div class="tiny">${d.lines.map(esc).join(' · ')}</div>` +
     `</div>`).join('');
   openSimpleModal(`⚠ 부하 탈주 — ${list.length}명`, `<div class="ds-list">${rows}</div>` +
-    `<div class="sc-note">충성 30 미만 부하는 3일마다 탈주 판정을 받는다. 선실·함장·파견으로 충성을 올려 막을 수 있다.</div>` +
+    `<div class="sc-note">충성 30 미만 부하는 항구 정박·육로 이동 중에 3일마다 탈주 판정을 받는다. 바다에서는 단독 탈주가 없고(배를 몰고 이탈하는 함장만 예외), 다음 항구 입항 시 판정한다. 선실·함장·파견으로 충성을 올려 막을 수 있다.</div>` +
     `<div class="sc-btns" style="margin-top:6px;"><button class="primary sc-btn" id="desert-ok" onclick="closeGenericModal()"><b>확인</b><div class="sc-sub">함대에서 떠났다</div></button></div>`);
   sfx('lose');
 }
@@ -27250,21 +27280,83 @@ function crewLoyaltyDayTick(){
     }
   });
   if (warnedNow != null && !quietAdvance) toast(`⚠ ${warnedNow} 불만 — 충성 ${officerLoyaltyOf(warnedNow)} · 30 미만이면 탈주`, 2600);
-  // ③ 3일마다 실제 탈주 판정 (충성 30 미만)
+  // ③ 3일마다 실제 탈주 판정 (충성 30 미만) — v3.9.26 위치 조건
   if (day % CREW_DESERT_EVERY !== 0) return false;
   const cands = state.officers.filter(n => officerLoyaltyOf(n) < CREW_DESERT_LOYALTY);
   if (!cands.length) return false;
   const fallen = [];
+  // ③-a 파견 중 함장 — 단독 도주 없음. 3% 배 강탈만 허용, 나머지는 귀환 시점에 판정 (v3.9.26)
   cands.forEach(n => {
-    const loy = officerLoyaltyOf(n);
-    let p = officerDesertChance(loy);
     const m = crewMissionOfOfficer(n);
-    if (m) p *= 0.6;   // 파견 중 — 배 위라 판정이 조금 낮다 (단독 도주 · 극소 확률 배 강탈)
-    if (Math.random() >= p) return;
-    const stealP = m ? CREW_STEAL_MISSION : (loy < 15 ? CREW_STEAL_LOW : CREW_STEAL_NORMAL);
+    if (!m) return;
+    if (day >= (m.endDay || 0)) return;   // 오늘 귀환하는 파견 — resolveFleetMission 의 귀환 판정에 맡긴다
+    if (Math.random() >= CREW_STEAL_MISSION) return;
+    const d = officerDesert(n, { stealShip: true });
+    if (d) fallen.push(d);
+  });
+  // ③-b 위치별 — 항구·육로: 기존과 동일한 단독 탈주 판정 / 바다: 단독 이탈 차단
+  const ground = cands.filter(n => !crewMissionOfOfficer(n));
+  if (crewAtSeaNow()){
+    // 바다 항해 중 — 충성 30 미만은 desertPending 기록 + 3일마다 불만 알림만 (단독 이탈 절대 없음)
+    ground.forEach(n => { state.desertPending[n] = true; });
+    if (ground.length){
+      let firstN = null;
+      ground.forEach(n => {
+        addLog(`⚠ ${n} — 불만 누적, 다음 항구 입항 시 탈주 위험`);
+        if (firstN == null) firstN = n;
+      });
+      if (firstN != null && !quietAdvance) toast(`⚠ ${firstN} — 불만 누적, 다음 항구 입항 시 탈주 위험`, 2800);
+    }
+    // 유일한 해상 탈주 예외 — 함장(충성 15 미만 · 기함/마지막 1척 아님)이 밤사이 배를 몰고 이탈 (4%)
+    const ships = state.ships || [];
+    const flagIdx = ships.indexOf(state.player.ship);
+    ground.forEach(n => {
+      const loy = officerLoyaltyOf(n);
+      if (!(loy < 15)) return;
+      const capIdx = shipCaptainIdxOf(n);
+      if (capIdx < 0) return;
+      if (capIdx === flagIdx || ships.length <= 1) return;
+      if (Math.random() >= CREW_STEAL_AT_SEA) return;
+      const d = officerDesert(n, { stealShip: true, atSea: true });
+      if (d) fallen.push(d);
+    });
+  } else {
+    // 항구 정박 중 · 육로 이동 중 — 기존과 동일 (3일마다 5/12/25% · 함장 확률적 배 강탈 6%/15%)
+    ground.forEach(n => {
+      const loy = officerLoyaltyOf(n);
+      const p = officerDesertChance(loy);
+      if (Math.random() >= p) return;
+      const stealP = loy < 15 ? CREW_STEAL_LOW : CREW_STEAL_NORMAL;
+      const steal = Math.random() < stealP;
+      const d = officerDesert(n, { stealShip: steal });
+      if (d) fallen.push(d);
+    });
+  }
+  if (!fallen.length) return false;
+  if (!quietAdvance && !document.querySelector('.modal-overlay.show')) openOfficerDesertModal(fallen);
+  return true;
+}
+
+/* v3.9.26 — 항구 입항 시 대기 중인 탈주 판정 (desertPending · 충성 30 미만) */
+function crewPortEntryDesertCheck(port){
+  if (!state) return false;
+  crewEnsureDefaults();
+  state.desertPending = state.desertPending || {};
+  const pendingNames = Object.keys(state.desertPending).filter(n => state.desertPending[n]);
+  if (!pendingNames.length) return false;
+  const fallen = [];
+  pendingNames.forEach(n => {
+    if (!(state.officers || []).includes(n)){ delete state.desertPending[n]; return; }
+    const loy = officerLoyaltyOf(n);
+    if (!(loy < CREW_DESERT_LOYALTY)){ delete state.desertPending[n]; return; }   // 30 이상 회복 → 해제
+    if (crewMissionOfOfficer(n)) return;   // 파견 중 함장은 귀환 시점에 판정
+    const p = officerDesertChance(loy);
+    if (Math.random() >= p) return;        // 이번 입항은 무사 통과 — 다음 입항에서 다시 판정
+    const stealP = loy < 15 ? CREW_STEAL_LOW : CREW_STEAL_NORMAL;
     const steal = Math.random() < stealP;
     const d = officerDesert(n, { stealShip: steal });
     if (d) fallen.push(d);
+    delete state.desertPending[n];
   });
   if (!fallen.length) return false;
   if (!quietAdvance && !document.querySelector('.modal-overlay.show')) openOfficerDesertModal(fallen);

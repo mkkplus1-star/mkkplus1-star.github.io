@@ -5397,6 +5397,7 @@ function enterCurrentPort(preferredId){
   if (typeof ostAdNotePortEntered === 'function') ostAdNotePortEntered();              
   if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons();      
   if (typeof dockedPortNotice === 'function') dockedPortNotice(p);                      // v3.9.21 — docked-ships notice at this port
+  if (typeof crewPortEntryDesertCheck === 'function') crewPortEntryDesertCheck(p);     // v3.9.26 — port-entry desertion check for officers pending at sea
   autoSave();
 }
 /* v3.9.25 — repair · resupply · gunpowder costs scale with the active fleet at this port */
@@ -7357,7 +7358,7 @@ function beginPrologue(){
     shipHp:sh.hp, shipMaxHp:sh.hp, troops:180, morale:88, fatigue:10,
     reputation:45, warScore:50,
     cargo:{}, cargoCost:{}, ships:[player.ship], fleetPortId: player.curPort, dockedShips:[],
-    officers:[], cabins:{}, officerLoyalty:{}, shipCaptains:[], fleetMissions:[], fleetMissionReports:[], officerWarned:{}, betrayers:[], discovered:[], reported:[], hints:[],
+    officers:[], cabins:{}, officerLoyalty:{}, shipCaptains:[], fleetMissions:[], fleetMissionReports:[], officerWarned:{}, desertPending:{}, betrayers:[], discovered:[], reported:[], hints:[],
     visitedPorts:[player.curPort], conquered:{}, firedEvents:EVENTS.filter(ev => ev.y < _sy || (ev.y === _sy && ev.m < 1)).map(ev => ev.id), mods:[], perks:[],
     stats:{ wins:0, duels:0, tradeProfit:0, reported:0, investTotal:0, trades:0, rumors:0, distanceKm:0 },
     aiFleets: spawnAIFleets(), logs:[], fogPoints:[], trail:[],
@@ -25386,6 +25387,7 @@ function landNpcDrawGlobe(c, w, h){
                                  A ship on mission leaves state.ships (no sailing · battle · upkeep · cargo).
    · state.fleetMissionReports : completion report queue — shown one at a time as a modal
    · state.officerWarned       : one-time complaint warning record (loyalty 30-44)
+   · state.desertPending       : v3.9.26 — officers below loyalty 30 waiting to desert at the next port entry
 ============================================================================ */
 
 const CREW_IDLE_EVERY = 7;              // idle (no cabin · captaincy · mission): every 7 days
@@ -25396,6 +25398,7 @@ const CREW_DESERT_EVERY = 3;            // desertion check every 3 days
 const CREW_STEAL_NORMAL = 0.06;         // fleet captain steals the ship (loyalty 15-29)
 const CREW_STEAL_LOW = 0.15;            // loyalty < 15
 const CREW_STEAL_MISSION = 0.03;        // tiny chance to run off with the mission ship
+const CREW_STEAL_AT_SEA = 0.04;         // v3.9.26 — at sea, a captain (loyalty <15) may sail off overnight with the ship
 
 const FLEET_MISSION_ORDER = ['trade', 'scout', 'patrol'];
 const FLEET_MISSION_KINDS = {
@@ -25542,6 +25545,7 @@ function crewEnsureDefaults(st){
   if (!Array.isArray(st.fleetMissions)) st.fleetMissions = [];
   if (!Array.isArray(st.fleetMissionReports)) st.fleetMissionReports = [];
   if (!st.officerWarned || typeof st.officerWarned !== 'object') st.officerWarned = {};
+  if (!st.desertPending || typeof st.desertPending !== 'object') st.desertPending = {};   // v3.9.26 — pending sea desertion
   st.fleetMissions = st.fleetMissions.filter(m => m && m.ship && m.captain && m.kind && m.endDay != null);
   if (typeof shipUpgradesEnsure === 'function') shipUpgradesEnsure(st);   // v3.9.25 per-ship refits
   if (typeof shipHpsEnsure === 'function') shipHpsEnsure(st);             // v3.9.25 per-ship HP
@@ -25827,7 +25831,7 @@ function openFleetMissionModal(idx){
       `</div>`;
   }).join('');
   const html = `<div class="fm-head"><b>${esc(ship)}</b> · Captain <b>${esc(capName)}</b> ${loyaltyBadge(capName)}</div>` +
-    (lowLoy ? `<div class="fm-warn">⚠ Captain loyalty ${officerLoyaltyOf(capName)} — mutiny / desertion risk (desertion is checked even on mission)</div>` : '') +
+    (lowLoy ? `<div class="fm-warn">⚠ Captain loyalty ${officerLoyaltyOf(capName)} — mutiny / desertion risk (may sail off with the ship on mission; deserts on return if still below 30)</div>` : '') +
     `<div class="fm-list">${cards}</div>` +
     `<div class="sc-note">A ship on mission leaves the fleet: no battles, upkeep or cargo space. It advances automatically one day at a time and sends a report when done.</div>`;
   openSimpleModal(`🛰 Dispatch Mission — ${ship}`, html);
@@ -25994,6 +25998,11 @@ function resolveFleetMission(m){
   state.stats.fleetMissions = (state.stats.fleetMissions || 0) + 1;
   addLog(`🛰 ${m.ship} returned — ${def.name} ${res.success ? 'completed' : 'setback'} · Ducats ${res.silver >= 0 ? '+' : ''}${fmt(res.silver)} · Renown ${res.rep >= 0 ? '+' : ''}${res.rep}`);
   if (typeof v35History === 'function') v35History('fleet-mission-done', `🛰 ${m.ship} returned — ${def.name} ${res.success ? 'completed' : 'setback'} · Ducats +${fmt(res.silver)} · Renown +${res.rep}${res.meritApplied ? ' · Merit +' + res.meritApplied : ''}${res.discovery ? ' · found ' + res.discovery.name : ''}`);
+  // v3.9.26 — on return: loyalty below 30 → ship and rewards come back safely, the captain alone deserts
+  if (officerLoyaltyOf(m.captain) < CREW_DESERT_LOYALTY && (state.officers || []).includes(m.captain)){
+    const dd = officerDesert(m.captain, { afterReturn: true });
+    if (dd) res.postReturnDesert = { name: dd.name, role: dd.role, loyalty: dd.loyalty, quote: dd.quote, lines: dd.lines };
+  }
   return res;
 }
 function fleetMissionDayTick(){
@@ -26018,13 +26027,14 @@ function fleetMissionReportHtml(r){
   if (r.damageCost) rows.push(`<div class="fm-r-row"><span class="fm-r-k">🔧 Repairs</span><b>−${fmt(r.damagePaid != null ? r.damagePaid : r.damageCost)}</b></div>`);
   if (r.loyalty) rows.push(`<div class="fm-r-row"><span class="fm-r-k">👤 ${esc(r.captain)} Loyalty</span><b>${r.loyalty > 0 ? '+' : ''}${r.loyalty}</b></div>`);
   if (r.injury) rows.push(`<div class="fm-r-row"><span class="fm-r-k">🩹 Wounded</span><b>${esc(r.captain)}</b></div>`);
-  rows.push(`<div class="fm-r-row"><span class="fm-r-k">⚓ Returned</span><b>${esc(r.ship)} · ${esc(r.captain)}</b></div>`);
+  rows.push(`<div class="fm-r-row"><span class="fm-r-k">⚓ Returned</span><b>${esc(r.ship)}${r.postReturnDesert ? ' (ship only)' : ' · ' + esc(r.captain)}</b></div>`);
+  if (r.postReturnDesert) rows.push(`<div class="fm-r-row fm-r-desert"><span class="fm-r-k">⚠ Deserted after return</span><b>${esc(r.postReturnDesert.name)} · Loyalty ${r.postReturnDesert.loyalty}</b></div>`);
   return `<div class="fm-rep" id="fm-report" data-kind="${esc(r.kind)}" data-success="${r.success ? '1' : '0'}">` +
     `<div class="fm-rep-head">${def.icon} <b>${esc(r.ship)}</b> · ${esc(def.name)} · ${r.days} days · Capt. ${esc(r.captain)}</div>` +
     `<div class="fm-rep-status ${r.success ? 'ok' : 'bad'}">${r.success ? '✅ Completed — back with the fleet' : '⚠ Setback — back with the fleet'}</div>` +
     `<div class="fm-rep-grid">${rows.join('')}</div>` +
     (r.notes.length ? `<div class="fm-rep-notes">${r.notes.map(n => '· ' + esc(n)).join('<br>')}</div>` : '') +
-    `<div class="sc-btns" style="margin-top:6px;"><button class="primary sc-btn" id="fm-report-ok" onclick="closeGenericModal()"><b>OK</b><div class="sc-sub">ship and captain returned</div></button></div>` +
+    `<div class="sc-btns" style="margin-top:6px;"><button class="primary sc-btn" id="fm-report-ok" onclick="closeGenericModal()"><b>OK</b><div class="sc-sub">${r.postReturnDesert ? 'ship only — captain deserted' : 'ship and captain returned'}</div></button></div>` +
     `</div>`;
 }
 function openFleetMissionReportModal(){
@@ -26038,7 +26048,25 @@ function openFleetMissionReportModal(){
 
 /* ============================================================================
    4) Low loyalty desertion — 30-44 complaint warning (once) · < 30 real desertion every 3 days
+   v3.9.26 — desertion needs land: solo desertion only in port or on land (every 3 days).
+     · At sea: no solo desertion — below 30 is recorded in state.desertPending with a complaint notice only.
+       Sole exception — a captain (loyalty <15, not flagship / last ship) may sail off overnight with the ship (4%).
+     · On port entry: a pending officer still below 30 faces officerDesertChance at once (cleared once back to 30+).
+     · Captain on mission: no solo leave — only 3% ship theft; otherwise judged on return (resolveFleetMission) if still below 30.
 ============================================================================ */
+function crewInPortNow(){
+  try { if (typeof sqIsDocked === 'function') return sqIsDocked(); } catch (e){}
+  if (state && typeof state.docked === 'boolean') return state.docked === true;
+  try { return document.getElementById('port-view').classList.contains('show'); } catch (e){ return false; }
+}
+function crewOnLandNow(){
+  if (!state || !state.player) return false;
+  const p = state.player;
+  if (p.routeMode === 'land') return true;
+  if (p.routeMode === 'amphib' && typeof isLand === 'function' && isLand(p.x, p.y)) return true;   // amphibious vessel crossing land counts as land
+  return false;
+}
+function crewAtSeaNow(){ return !crewInPortNow() && !crewOnLandNow(); }
 function officerDesertChance(loy){
   if (!(loy < CREW_DESERT_LOYALTY)) return 0;
   if (loy >= 25) return 0.05;   // 25-29: 5%
@@ -26076,15 +26104,17 @@ function officerDesert(name, opts){
     if (opts.stealShip && shipNm && capIdx !== flagIdx && (state.ships || []).length > 1){
       crewSpliceShip(capIdx, 1);
       stolenShip = shipNm;
-      lines.push(`ran off with ship ${shipNm} — lost for good`);
+      lines.push(opts.atSea ? `sailed off overnight with the ship — ${shipNm} lost for good` : `ran off with ship ${shipNm} — lost for good`);
     }
   }
   state.officers = (state.officers || []).filter(x => x !== name);
   if (state.officerWarned) delete state.officerWarned[name];
+  if (state.desertPending) delete state.desertPending[name];
   lines.push('gone from the officer roster for good');
   const quote = (typeof personaLine === 'function') ? personaLine(name, 'leave') : '';
-  addLog(`⚠ Officer ${name} (${t.role}) deserted — Loyalty ${loy}${stolenShip ? ' · took ship ' + stolenShip : ''}`);
-  if (typeof v35History === 'function') v35History('officer-desert', `⚠ Officer ${name} (${t.role}) deserted — Loyalty ${loy}${stolenShip ? ' · took ship ' + stolenShip : ''}`);
+  const seaTxt = (opts.atSea && stolenShip) ? ' · sailed off overnight with the ship (' + stolenShip + ')' : (stolenShip ? ' · took ship ' + stolenShip : '');
+  addLog(`⚠ Officer ${name} (${t.role}) deserted — Loyalty ${loy}${seaTxt}`);
+  if (typeof v35History === 'function') v35History('officer-desert', `⚠ Officer ${name} (${t.role}) deserted — Loyalty ${loy}${seaTxt}`);
   sfx('lose');
   return { name, role: t.role, loyalty: loy, quote, stolenShip, missionAbortedShip, freedCabin, lines };
 }
@@ -26096,7 +26126,7 @@ function openOfficerDesertModal(list){
       `<div class="tiny">${d.lines.map(esc).join(' · ')}</div>` +
     `</div>`).join('');
   openSimpleModal(`⚠ Officer Deserted — ${list.length}`, `<div class="ds-list">${rows}</div>` +
-    `<div class="sc-note">Officers below Loyalty 30 face a desertion check every 3 days. Cabins, captaincy and missions can raise loyalty.</div>` +
+    `<div class="sc-note">Officers below Loyalty 30 face a desertion check every 3 days in port or on land. At sea they never leave alone (only a captain may sail off with a ship); the check comes when you next enter port. Cabins, captaincy and missions can raise loyalty.</div>` +
     `<div class="sc-btns" style="margin-top:6px;"><button class="primary sc-btn" id="desert-ok" onclick="closeGenericModal()"><b>OK</b><div class="sc-sub">left the fleet</div></button></div>`);
   sfx('lose');
 }
@@ -26124,21 +26154,83 @@ function crewLoyaltyDayTick(){
     }
   });
   if (warnedNow != null && !quietAdvance) toast(`⚠ ${warnedNow} discontent — Loyalty ${officerLoyaltyOf(warnedNow)} · will desert below 30`, 2600);
-  // (3) real desertion check every 3 days (loyalty below 30)
+  // (3) real desertion check every 3 days (loyalty below 30) — v3.9.26 location rules
   if (day % CREW_DESERT_EVERY !== 0) return false;
   const cands = state.officers.filter(n => officerLoyaltyOf(n) < CREW_DESERT_LOYALTY);
   if (!cands.length) return false;
   const fallen = [];
+  // (3-a) captain on mission — no solo leave. Only a 3% ship theft; otherwise judged on return (v3.9.26)
   cands.forEach(n => {
-    const loy = officerLoyaltyOf(n);
-    let p = officerDesertChance(loy);
     const m = crewMissionOfOfficer(n);
-    if (m) p *= 0.6;   // on board on a mission — slightly lower (leaves alone · tiny chance to take the ship)
-    if (Math.random() >= p) return;
-    const stealP = m ? CREW_STEAL_MISSION : (loy < 15 ? CREW_STEAL_LOW : CREW_STEAL_NORMAL);
+    if (!m) return;
+    if (day >= (m.endDay || 0)) return;   // returns today — resolveFleetMission handles the return check
+    if (Math.random() >= CREW_STEAL_MISSION) return;
+    const d = officerDesert(n, { stealShip: true });
+    if (d) fallen.push(d);
+  });
+  // (3-b) by location — port/land: the usual solo desertion check / sea: solo leave blocked
+  const ground = cands.filter(n => !crewMissionOfOfficer(n));
+  if (crewAtSeaNow()){
+    // At sea — below 30 is recorded in desertPending with a complaint notice only (never leaves alone)
+    ground.forEach(n => { state.desertPending[n] = true; });
+    if (ground.length){
+      let firstN = null;
+      ground.forEach(n => {
+        addLog(`⚠ ${n} — discontent building, desertion risk on next port entry`);
+        if (firstN == null) firstN = n;
+      });
+      if (firstN != null && !quietAdvance) toast(`⚠ ${firstN} — discontent building, desertion risk on next port entry`, 2800);
+    }
+    // Sole sea exception — a captain (loyalty <15, not flagship / last ship) sails off overnight with the ship (4%)
+    const ships = state.ships || [];
+    const flagIdx = ships.indexOf(state.player.ship);
+    ground.forEach(n => {
+      const loy = officerLoyaltyOf(n);
+      if (!(loy < 15)) return;
+      const capIdx = shipCaptainIdxOf(n);
+      if (capIdx < 0) return;
+      if (capIdx === flagIdx || ships.length <= 1) return;
+      if (Math.random() >= CREW_STEAL_AT_SEA) return;
+      const d = officerDesert(n, { stealShip: true, atSea: true });
+      if (d) fallen.push(d);
+    });
+  } else {
+    // In port or on land — the usual check (5/12/25% every 3 days · captain ship theft 6%/15%)
+    ground.forEach(n => {
+      const loy = officerLoyaltyOf(n);
+      const p = officerDesertChance(loy);
+      if (Math.random() >= p) return;
+      const stealP = loy < 15 ? CREW_STEAL_LOW : CREW_STEAL_NORMAL;
+      const steal = Math.random() < stealP;
+      const d = officerDesert(n, { stealShip: steal });
+      if (d) fallen.push(d);
+    });
+  }
+  if (!fallen.length) return false;
+  if (!quietAdvance && !document.querySelector('.modal-overlay.show')) openOfficerDesertModal(fallen);
+  return true;
+}
+
+/* v3.9.26 — desertion check for pending officers on port entry (desertPending · loyalty below 30) */
+function crewPortEntryDesertCheck(port){
+  if (!state) return false;
+  crewEnsureDefaults();
+  state.desertPending = state.desertPending || {};
+  const pendingNames = Object.keys(state.desertPending).filter(n => state.desertPending[n]);
+  if (!pendingNames.length) return false;
+  const fallen = [];
+  pendingNames.forEach(n => {
+    if (!(state.officers || []).includes(n)){ delete state.desertPending[n]; return; }
+    const loy = officerLoyaltyOf(n);
+    if (!(loy < CREW_DESERT_LOYALTY)){ delete state.desertPending[n]; return; }   // back to 30+ → cleared
+    if (crewMissionOfOfficer(n)) return;   // captain on mission is judged on return
+    const p = officerDesertChance(loy);
+    if (Math.random() >= p) return;        // slipped through this port — checked again next entry
+    const stealP = loy < 15 ? CREW_STEAL_LOW : CREW_STEAL_NORMAL;
     const steal = Math.random() < stealP;
     const d = officerDesert(n, { stealShip: steal });
     if (d) fallen.push(d);
+    delete state.desertPending[n];
   });
   if (!fallen.length) return false;
   if (!quietAdvance && !document.querySelector('.modal-overlay.show')) openOfficerDesertModal(fallen);
