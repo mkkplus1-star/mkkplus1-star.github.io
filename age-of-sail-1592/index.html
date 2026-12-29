@@ -1139,6 +1139,15 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 .sell-line{font-size:12.5px;margin:2px 0;line-height:1.35;white-space:normal}
 .sell-line b{color:#8a1f1f}
 
+/* v3.9.27 — surrender multi-capture checkbox list · fleet admin lock note */
+.sr-cap-list{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.sr-cap-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border:1px solid #d8c9a4;border-radius:6px;background:#fffaf0;cursor:pointer}
+.sr-cap-row input[type=checkbox]{width:16px;height:16px;flex:0 0 auto;margin:0}
+.sr-cap-nm{font-size:12.5px;font-weight:700;color:#2a2a2a;white-space:normal;line-height:1.25}
+.sr-cap-sub{flex-basis:100%;padding-left:22px;color:#5c5340;line-height:1.25;white-space:normal}
+#sr-cap-count{font-size:11px;color:#6b5a34;margin:2px 0 4px}
+.cmd-admin-lock-txt{color:#8a5a12;font-weight:700}
+
 </style>
 </head>
 <body>
@@ -2751,8 +2760,11 @@ function supplyDays(){
 }
 function cargoCapacity(){
   // v3.9.25 — each active ship adds its own cargo hold refit (+18/level)
-  return state.ships.reduce((sum, n, i) => {
-    const sh = SHIPS_MASTER.find(x => x.name === n);
+  // v3.9.27 — on a personal mission while serving a superior, only rank-limit ships are mobilised (excess wait at the superior's port)
+  const ships = state.ships || [];
+  const idxs = (typeof commandActiveIndices === 'function') ? commandActiveIndices(state) : ships.map((_, i) => i);
+  return idxs.reduce((sum, i) => {
+    const sh = SHIPS_MASTER.find(x => x.name === ships[i]);
     const lv = (typeof shipUpgradeLv === 'function') ? shipUpgradeLv(i, 'cargo') : 0;
     return sum + (sh ? sh.cargo : 25) + lv * 18;
   }, 10);
@@ -5939,8 +5951,10 @@ function renderShipyard(el, p){
   const _repairBlock = sep && !_solo;
   const fName = sep ? ((getPort(fleetPortIdNow()) || {}).name || '-') : '';
   const trainee = (typeof getCommandLimit === 'function' && state.superior && getCommandLimit(state) === 0);   
+  const _fleetAdmin = (typeof superiorHasFleetAdmin === 'function') ? superiorHasFleetAdmin(state) : true;   // v3.9.27 — Admiral or higher / after independence
+  const _adminLock = '🔒 Admiral or higher / after independence';
   // v3.9.21 — new builds (buyShip) available at any coastal port · refit (buyUpgrade) only where the flagship is docked
-  const disBuild = trainee ? 'disabled' : '';
+  const disBuild = (trainee || !_fleetAdmin) ? 'disabled' : '';
   const disRefit = (sep || trainee) ? 'disabled' : '';
   const buildable = SHIPS_MASTER.filter(sh => !sh.amphibious && shipBuildInfo(p, sh).ok);   
   
@@ -5982,8 +5996,8 @@ function renderShipyard(el, p){
       const _amph = (typeof AMPH_SHIP_NAME !== 'undefined' && nm === AMPH_SHIP_NAME);
       const _sellBtn = _amph
         ? `<button class="small paper-btn dock-sell-btn" id="dock-sell-${i}" disabled title="The Amphibious Vessel cannot be sold">💰 Sell</button><span class="tiny">Amphibious Vessel cannot be sold</span>`
-        : `<button class="small paper-btn dock-sell-btn" id="dock-sell-${i}" onclick="openShipSellConfirm('active',${i})">💰 Sell</button>`;
-      act = `<span class="dock-acts"><button class="small paper-btn dock-store-btn" id="dock-store-${i}" onclick="dockStoreShip(${i})">📦 Store at this port</button>${_sellBtn}</span>`;
+        : `<button class="small paper-btn dock-sell-btn" id="dock-sell-${i}" ${_fleetAdmin ? '' : `disabled title="${_adminLock}"`} onclick="openShipSellConfirm('active',${i})">💰 Sell</button>`;
+      act = `<span class="dock-acts"><button class="small paper-btn dock-store-btn" id="dock-store-${i}" ${_fleetAdmin ? '' : `disabled title="${_adminLock}"`} onclick="dockStoreShip(${i})">📦 Store at this port</button>${_sellBtn}</span>`;
     }
     return `<div class="dock-row" data-dock="active" data-idx="${i}"><span class="dock-nm">${isFlag ? '🚩 ' : ''}${esc(nm)}</span><span class="tiny dock-stat">${shipEffStatLineFor(sh, _up, _hp)}</span>${act}</div>`;
   }).join('');
@@ -5998,7 +6012,7 @@ function renderShipyard(el, p){
       const _amph = (typeof AMPH_SHIP_NAME !== 'undefined' && d.name === AMPH_SHIP_NAME);
       const _sellBtn = _amph
         ? `<button class="small paper-btn dock-sell-btn" id="dock-sell-s-${i}" disabled title="The Amphibious Vessel cannot be sold">💰 Sell</button>`
-        : `<button class="small paper-btn dock-sell-btn" id="dock-sell-s-${i}" onclick="openShipSellConfirm('stored',${i})">💰 Sell</button>`;
+        : `<button class="small paper-btn dock-sell-btn" id="dock-sell-s-${i}" ${_fleetAdmin ? '' : `disabled title="${_adminLock}"`} onclick="openShipSellConfirm('stored',${i})">💰 Sell</button>`;
       act = `<span class="dock-acts"><button class="small paper-btn dock-join-btn" id="dock-join-${i}" ${sep ? 'disabled' : ''} onclick="dockJoinFleet(${i})">⚓ Join Fleet</button><button class="small paper-btn dock-flag-btn" id="dock-flag-${i}" onclick="dockTakeFlagship(${i})">⛵ Take as Flagship</button>${_sellBtn}</span>`;
     } else act = `<span class="tiny dock-elsewhere" id="dock-elsewhere-${i}">⚓ Docked at ${esc(dp ? dp.name : '-')} — retrievable only at that port</span>`;
     return `<div class="dock-row ${isHere ? 'here' : 'away'}" data-dock="stored" data-idx="${i}" data-port="${esc(d.portId)}"><span class="dock-nm">📦 ${esc(d.name)}</span><span class="tiny dock-stat">${shipEffStatLineFor(sh, _sup, _shp)}</span>${act}</div>`;
@@ -6012,7 +6026,7 @@ function renderShipyard(el, p){
   const _uSel = `<select id="upg-ship-sel" class="upg-ship-sel" onchange="setUpgTarget(this.value)" title="Choose a ship to refit">${_ships.map((n, i) => { const _dup = _ships.filter(x => x === n).length > 1; return `<option value="${i}" ${i === _uIdx ? 'selected' : ''}>${i === _flagIdx ? '🚩 ' : ''}${esc(n)}${_dup ? ' #' + (i + 1) : ''} (${shipUpgTierTxt(SHIPS_MASTER.find(x => x.name === n) || {})})</option>`; }).join('')}</select>`;
   el.innerHTML = `<div class="card">
     <h3>${p.name} Shipyard <span>Flagship ${state.player.ship}  · Hull  ${state.shipHp}/${state.shipMaxHp}</span></h3>
-    ${trainee ? `<div class="fleet-lock" id="shipyard-trainee-lock">⚠ Midshipmen sail aboard the superior's flagship — shipbuilding and fleet formation unlock on promotion to Captain</div>` : ''}
+    ${trainee ? `<div class="fleet-lock" id="shipyard-trainee-lock">⚠ Midshipmen sail aboard the superior's flagship — shipbuilding and fleet formation unlock on promotion to Captain</div>` : (!_fleetAdmin ? `<div class="fleet-lock" id="shipyard-admin-lock">🔒 Admiral or higher / after independence — new builds, sales and storage</div>` : '')}
     ${sep ? `<div class="fleet-lock" id="shipyard-sep-lock">🚶 You left your ship at ${esc(fName)} — ${_solo ? "<b>Building a new ship</b> is available here too (old fleet stored at " + esc(fName) + ")" : "<b>Building a new ship</b> is available here · refit and repair of the old fleet only at " + esc(fName)} <button class="paper-btn call-fleet-btn" id="shipyard-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ Call Ship</button></div>` : ''}
     ${_hereDock.length ? `<div class="dock-merge-bar" id="dock-merge-bar">${sep ? `⚓ ${_hereDock.length} ship(s) docked here — 🚶 fleet is at ${esc(fName)}, cannot merge · use <b>[⛵ Take as Flagship]</b> below` : `<button class="primary small" id="dock-merge-btn" onclick="dockMergeHere()">⚓ Merge Docked Ships (${_hereDock.length})</button><span class="tiny">Docked: ${_hereDock.map(d => esc(d.name)).join(' · ')}</span>`}</div>` : ''}
     <div class="wrap">
@@ -6115,6 +6129,7 @@ function fleetHandOverForNewShip(newName){
 function buyShip(name){
   const sh = SHIPS_MASTER.find(x => x.name === name); if (!sh) return;
   if (typeof getCommandLimit === 'function' && state.superior && getCommandLimit(state) === 0){ toast('⚠ Midshipmen cannot build ships — unlocked at the rank of Captain', 2400); return; }
+  if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)){ toast('🔒 Admiral or higher / after independence — new builds', 2400); return; }   // v3.9.27
   if (isFleetStolen()) { toast('🏴 Recover your stolen ship first', 2200); return; }
   const p = getPort(state.player.curPort);
   const info = shipBuildInfo(p, sh);
@@ -6151,6 +6166,7 @@ function openDockBuildConfirm(name, opts){
 }
 function buyShipConfirm(name){
   if (!state) return;
+  if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)){ toast('🔒 Admiral or higher / after independence — new builds', 2400); closeGenericModal(); return; }   // v3.9.27
   const sh = SHIPS_MASTER.find(x => x.name === name); if (!sh) return;
   if (!isFleetSeparated()){ closeGenericModal(); buyShip(name); return; }
   const p = getPort(state.player.curPort);
@@ -6169,6 +6185,7 @@ function buyShipConfirm(name){
 }
 function dockStoreShip(idx){
   if (!state) return;
+  if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)){ toast('🔒 Admiral or higher / after independence — ship storage', 2400); return; }   // v3.9.27
   if (isFleetStolen()){ toast('🏴 Recover your stolen ship first', 2200); return; }
   if (isFleetSeparated()){ toast('🚶 Your fleet is at ' + ((getPort(fleetPortIdNow()) || {}).name || '-') + ' — storing is only possible at the port where the fleet is', 2600); return; }
   const ships = state.ships || [];
@@ -6218,6 +6235,7 @@ function dockJoinFleet(i){
 }
 function dockTakeFlagship(i){
   if (!state) return;
+  if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)){ toast('🔒 Admiral or higher / after independence — flagship change', 2400); return; }   // v3.9.27
   if (isFleetStolen()){ toast('🏴 Recover your stolen ship first', 2200); return; }
   const list = state.dockedShips || [];
   const rec = list[i]; if (!rec) return;
@@ -6344,6 +6362,7 @@ function shipSellTarget(kind, idx){
 function shipSellBlocked(kind, idx){
   const t = shipSellTarget(kind, idx);
   if (!t) return 'Ship not found';
+  if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)) return '🔒 Admiral or higher / after independence — selling ships';   // v3.9.27
   if (typeof AMPH_SHIP_NAME !== 'undefined' && t.nm === AMPH_SHIP_NAME) return '🛞 The Amphibious Vessel cannot be sold — legendary special ship';
   if (kind === 'active'){
     if ((state.fleetMissions || []).some(m => m && m.ship === t.nm)) return '🛰 A ship on a mission cannot be sold — wait for its return';
@@ -8817,7 +8836,23 @@ function startNavalBattle(enemyName, portId, opts = {}){
   // v3.9.24 — ships with a captain (state.shipCaptains, index based) get the captain's stat/loyalty bonus in battle
   const _fleetAll = state.ships || [];
   const _flagPos = _fleetAll.indexOf(state.player.ship);
-  const escIdx = _fleetAll.map((_, i) => i).filter(i => i !== (_flagPos >= 0 ? _flagPos : 0));
+  let escIdx = _fleetAll.map((_, i) => i).filter(i => i !== (_flagPos >= 0 ? _flagPos : 0));
+  // v3.9.27 — while on a personal mission while serving a superior: only rank-limit ships sortie (excess wait at the superior's port)
+  const _soloMission = (typeof commandPersonalSoloActive === 'function') && commandPersonalSoloActive(state);
+  let _soloWaitN = 0;
+  let _soloNote = '';
+  if (_soloMission && typeof commandActiveIndices === 'function'){
+    const _allowSet = new Set(commandActiveIndices(state));
+    const _beforeEsc = escIdx.length;
+    escIdx = escIdx.filter(i => _allowSet.has(i));
+    _soloWaitN = Math.max(0, _beforeEsc - escIdx.length);
+    const _soloLim = (typeof getCommandLimit === 'function') ? getCommandLimit(state) : Infinity;
+    const _soloRank = (state.superior && typeof superiorRankIdx === 'function') ? superiorRankIdx(state.superior.merit || 0, superiorServiceDays(state.superior)) : 2;
+    const _soloRankNm = (typeof V36_COMMAND_RANK_LABEL !== 'undefined' ? V36_COMMAND_RANK_LABEL[_soloRank] : '') || 'officer';
+    if (_soloLim !== Infinity){
+      _soloNote = `⚓ ${_soloRankNm} on a personal mission — ${_soloLim <= 1 ? 'flagship sorties alone' : 'only the command limit of ' + _soloLim + ' ships sortie'} (rank limit ${_soloLim}${_soloWaitN ? ' · ' + _soloWaitN + ' excess waiting at the superior\'s port' : ''})`;
+    }
+  }
   const escNames = escIdx.map(i => _fleetAll[i]);
   const aOffs = btOffsets(escNames.length);
   const _directLeft = (typeof commandDirectList === 'function') ? commandDirectList().slice() : [shipName];
@@ -8923,6 +8958,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     '💣 Place enemies in the port/starboard arcs (broadside) to fire · ⚔ Board when flagship below 65%'
   ];
   if (_v37AllyJoin) battle.logs.unshift(`📯 ${_v37AllyJoin.faction} ${_v37AllyJoin.source === 'distress' ? 'relief ships' : 'reinforcement fleet'} ${_v37AllyJoin.count} ships joined!`);
+  if (_soloNote){ battle.soloNote = _soloNote; battle.logs.unshift(_soloNote); }   // v3.9.27 — personal mission: rank limit only
   if (_capNotes.length) battle.logs.unshift('👤 Captain bonus — ' + _capNotes.join(' · '));   // v3.9.24 — captains assigned to ships
   document.getElementById('bt-title').textContent = '⚓ ' + enemyName;   // v3.9.23 — shorter title keeps the battle header on one line on 360px phones
   document.getElementById('bt-weather').textContent = battleWeatherName();
@@ -8942,6 +8978,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     const _allyN = battle.ships.filter(s => s.side === 'ally').length;
     if (_govAccomp && (battle.govRole === 'escort' || battle.govRole === 'aboard' || battle.govEscorts > 0) && typeof govEscortText === 'function') _parts.push(govEscortText());
     else if (!_govAccomp) _parts.push(`⚓ Solo engagement — ${_allyN} friendly ship${_allyN === 1 ? '' : 's'} engaged`);
+    if (_soloNote) _parts.push(_soloNote);   // v3.9.27 — personal mission rank limit notice
     if (_v37AllyJoin) _parts.push(`📯 ${_v37AllyJoin.faction} ${_v37AllyJoin.source === 'distress' ? 'relief ships' : 'reinforcement fleet'} ${_v37AllyJoin.count} ships joined!`);
     if (opts && opts.faction && typeof v37EncounterWarn === 'function'){ const _w = v37EncounterWarn(opts.faction, opts.kind); if (_w) _parts.push(_w.text); }
     if (_parts.length){ _dl.textContent = _parts.join(' · '); _dl.dataset.ally = _v37AllyJoin ? _v37AllyJoin.faction : ''; _dl.style.display = ''; }
@@ -9820,43 +9857,141 @@ function surrenderAcceptEnemy(){
   else if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep();
   else btFinalizeEnemySurrender(null);
 }
+/* v3.9.27 — surrender multi-capture: checkbox selection + remaining hull carried over + serving a superior → prize joins superior's fleet with rewards */
+function btSurrenderShipReward(nm){
+  const sh = (typeof SHIPS_MASTER !== 'undefined') ? (SHIPS_MASTER.find(x => x.name === nm) || {}) : {};
+  const cost = sh.cost || 0;
+  const tier = cost < 400 ? 0 : cost < 900 ? 1 : 2;   // small / medium / large
+  const pct = [0.15, 0.175, 0.20][tier];
+  return { tier, merit: [15, 22, 30][tier], trust: [3, 4, 6][tier], pct, silver: Math.max(10, Math.round(cost * pct)) };
+}
+function srEnemyCaptureRowsHtml(cap){
+  const isSub = !!(state && state.superior);
+  const supName = (isSub && state.superior.name) || 'superior';
+  return cap.map(s => {
+    const nm = btSurrenderShipName(s);
+    const sh = (typeof SHIPS_MASTER !== 'undefined') ? (SHIPS_MASTER.find(x => x.name === nm) || {}) : {};
+    const mx = sh.hp || 120;
+    const pct = Math.max(0, Math.round(Math.max(0, s.hp) / Math.max(1, s.maxHp) * 100));
+    const hpKeep = Math.max(10, Math.round(Math.max(0, s.hp) / Math.max(1, s.maxHp) * mx));
+    const tier = (typeof shipUpgTierTxt === 'function') ? shipUpgTierTxt(sh) : '';
+    const sub = isSub
+      ? `→ superior's fleet (${esc(supName)}) · remaining hull ${pct}%`
+      : `→ ${esc(nm)} joins my fleet · remaining hull ${hpKeep}/${mx} (${pct}%)`;
+    return `<label class="sr-cap-row" for="sr-cap-chk-${esc(s.id)}">` +
+      `<input type="checkbox" class="sr-cap-chk" id="sr-cap-chk-${esc(s.id)}" data-id="${esc(s.id)}" checked onchange="srCaptureSelCount()">` +
+      `<span class="sr-cap-nm"><b>${esc(s.name)}</b> → ${esc(nm)}${tier ? ' · ' + esc(tier) : ''}</span>` +
+      `<span class="tiny sr-cap-sub">${sub}</span></label>`;
+  }).join('');
+}
+function srCaptureSelCount(){
+  const all = document.querySelectorAll('#sr-body .sr-cap-chk');
+  const n = document.querySelectorAll('#sr-body .sr-cap-chk:checked').length;
+  const b = document.getElementById('sr-capture-selected');
+  if (b) b.disabled = n <= 0;
+  const t = document.getElementById('sr-cap-count');
+  if (t) t.textContent = `Selected ${n} / total ${all.length}`;
+  return n;
+}
 function srOpenEnemyShipStep(){
   if (!battle) return;
   const cap = btEnemySurrenderShips();
   if (!cap.length){ if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep(); else btFinalizeEnemySurrender(null); return; }
-  const btns = cap.map(s => {
-    const nm = btSurrenderShipName(s);
-    return `<button class="paper-btn ps-btn sr-btn" id="sr-capture-ship-${esc(s.id)}" onclick="surrenderCaptureEnemyShip('${esc(s.id)}')"><b>⚓ Take ${esc(s.name)}</b><div class="ps-sub ok">${esc(nm)} → joins my fleet</div></button>`;
-  }).join('');
-  srOpen('enemy_ship', '🤝 Surrender Accepted — Take a Prize', `<div id="sr-enemy-ship">
-      <div class="ps-note">The enemy has struck its colours. You may take <b>1</b> of the surviving enemy ships and <b>add it straight to your fleet</b>. Storing or selling a prize is done <b>at a port shipyard</b> — you cannot sell it at sea.</div>
-      <div class="ps-acts two">${btns}</div>
+  const isSub = !!(state && state.superior);
+  const supName = (isSub && state.superior.name) || 'superior';
+  const note = isSub
+    ? `The enemy has struck its colours. <b>While serving a superior — prizes join the superior's fleet (${esc(supName)})</b> and do not become your personal ships. In return you receive <b>rewards by number and size of prizes (merit · trust · renown · Ducats)</b>.`
+    : `The enemy has struck its colours. Choose the ships to take — they <b>join your fleet at once</b>. <b>Their remaining hull carries over as it was in battle</b> — store or sell them at a port shipyard.`;
+  srOpen('enemy_ship', '🤝 Surrender Accepted — Take Prizes', `<div id="sr-enemy-ship" data-mode="${isSub ? 'sub' : 'indep'}">
+      <div class="ps-note" id="sr-cap-note">${note}</div>
+      <div class="sr-cap-list" id="sr-cap-list">${srEnemyCaptureRowsHtml(cap)}</div>
+      <div class="tiny" id="sr-cap-count">Selected ${cap.length} / total ${cap.length}</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn sr-btn" id="sr-capture-selected" onclick="surrenderCaptureSelectedEnemyShips()"><b>⚓ Take Selected</b><div class="ps-sub ok">Only the checked ships</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="sr-capture-all" onclick="surrenderCaptureAllEnemyShips()"><b>⚓ Take All Surviving</b><div class="ps-sub ok">All ${cap.length} ships</div></button>
+      </div>
       <div class="ps-acts one" style="margin-top:6px;">
-        <button class="paper-btn ps-btn sr-btn" id="sr-ship-abandon" onclick="surrenderAbandonEnemyShips()"><b>🏳 Abandon Ships</b><div class="ps-sub">Take no prize</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="sr-ship-abandon" onclick="surrenderAbandonEnemyShips()"><b>🏳 Abandon All</b><div class="ps-sub">Take no prize</div></button>
       </div>
     </div>`);
+  sfx('drum');
 }
-function surrenderCaptureEnemyShip(id){
-  if (!battle) return;
-  const s = battle.ships.find(x => x.id === id && x.side === 'enemy' && x.alive);
-  if (!s) return;
-  const nm = btSurrenderShipName(s);
-  if (!nm) return;
-  if (typeof crewPushShip === 'function') crewPushShip(nm, null); else { state.ships = state.ships || []; state.ships.push(nm); }   // v3.9.24 — add captain slot
-  s.captured = true; s.alive = false; s.hp = 0; s.surrendered = true; s.dead = true;
-  battle.stats.captured = (battle.stats.captured || 0) + 1;
-  if (s.isFlag) battle.stats.capturedFlag = true;
-  battle.surrenderShipName = nm;
-  battle.surrenderShipOrig = s.name;
-  battle.logs.unshift('⚓ ' + s.name + ' taken as prize — ' + nm + ' joins my fleet (store or sell at a port shipyard)');
-  addLog('⚓ Surrendered ' + s.name + ' taken as prize — ' + nm + ' joins the fleet (store or sell at a port shipyard)');
+function surrenderCaptureEnemyShips(ids){
+  if (!battle || !battle.enemySurrenderAccepted) return 0;
+  const b = battle;
+  const seen = new Set();
+  const list = (ids || []).map(id => b.ships.find(x => x.id === id)).filter(s => {
+    if (!s || s.side !== 'enemy' || !s.alive || !btSurrenderShipName(s)) return false;
+    if (seen.has(s.id)) return false;
+    seen.add(s.id); return true;
+  });
+  if (!list.length){ toast('⚓ Select an enemy ship to take', 2000); return 0; }
+  const isSub = !!(state && state.superior);
+  const supName = (isSub && state.superior.name) || 'superior';
+  b.surrenderShips = b.surrenderShips || [];
+  let meritSum = 0, trustSum = 0, silverSum = 0, repSum = 0;
+  const captured = [];
+  list.forEach(s => {
+    const nm = btSurrenderShipName(s);
+    const sh = (typeof SHIPS_MASTER !== 'undefined' ? SHIPS_MASTER.find(x => x.name === nm) : null) || {};
+    const mxBase = sh.hp || 120;
+    // v3.9.27 — carry over the real remaining hull (no free full repair)
+    const remainHp = Math.max(10, Math.round(Math.max(0, s.hp) / Math.max(1, s.maxHp) * mxBase));
+    if (!isSub){
+      if (typeof crewPushShip === 'function') crewPushShip(nm, null, null, remainHp); else { state.ships = state.ships || []; state.ships.push(nm); }
+    } else {
+      // v3.9.27 — serving a superior: prize joins the superior's fleet; only merit/trust/renown/reward Ducats are paid
+      const rw = btSurrenderShipReward(nm);
+      meritSum += rw.merit; trustSum += rw.trust; silverSum += rw.silver; repSum += 2;
+    }
+    s.captured = true; s.alive = false; s.hp = 0; s.surrendered = true; s.dead = true;
+    b.stats.captured = (b.stats.captured || 0) + 1;
+    if (s.isFlag) b.stats.capturedFlag = true;
+    b.surrenderShips.push({ nm, orig: s.name, hp: remainHp, maxHp: mxBase, isFlag: !!s.isFlag });
+    captured.push({ nm, orig: s.name, hp: remainHp, maxHp: mxBase });
+  });
+  b.surrenderShipName = captured.map(c => c.nm).join(' · ');
+  b.surrenderShipOrig = captured[0].orig;
+  if (isSub){
+    const _up = (typeof superiorAddMerit === 'function') ? superiorAddMerit(meritSum) : null;
+    if (state.superior) state.superior.trust = clamp((state.superior.trust || 0) + trustSum, 0, 100);
+    state.silver = (state.silver || 0) + silverSum;
+    state.reputation = (state.reputation || 0) + repSum;
+    b.surrenderReward = { merit: meritSum, trust: trustSum, silver: silverSum, rep: repSum, n: captured.length, promo: (_up && _up.name) || '' };
+    const nmTxt = captured.map(c => c.nm).join(' · ');
+    b.logs.unshift('⚓ ' + nmTxt + ' taken as prize — joins superior\'s fleet (' + supName + ') · reward merit +' + meritSum + ' · trust +' + trustSum + ' · renown +' + repSum + ' · Ducats +' + fmt(silverSum));
+    addLog('⚓ ' + captured.length + ' surrendered ship(s) taken as prize — superior\'s fleet (' + supName + ') · reward merit +' + meritSum + ' · trust +' + trustSum + ' · Ducats +' + fmt(silverSum));
+    toast('⚓ ' + captured.length + ' prize(s) — superior\'s fleet · merit +' + meritSum + ' · Ducats +' + fmt(silverSum), 2800);
+    if (_up && typeof checkRank === 'function') checkRank(true);
+    if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
+    if (typeof refreshCommandLine === 'function') refreshCommandLine();
+  } else {
+    const nmTxt = captured.map(c => c.nm + ' (' + c.hp + '/' + c.maxHp + ')').join(' · ');
+    b.logs.unshift('⚓ ' + nmTxt + ' taken as prize — joins my fleet (hull carried over · store or sell at a port shipyard)');
+    addLog('⚓ ' + captured.length + ' surrendered ship(s) taken as prize — ' + captured.map(c => c.nm).join(' · ') + ' join my fleet (hull carried over)');
+    toast('⚓ ' + captured.length + ' prize(s) — joined my fleet', 2400);
+    if (typeof refreshCommandLine === 'function') refreshCommandLine();
+  }
+  sfx('win');
   if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep();
   else btFinalizeEnemySurrender(null);
+  return captured.length;
 }
+function surrenderCaptureSelectedEnemyShips(){
+  const ids = [...document.querySelectorAll('#sr-body .sr-cap-chk:checked')].map(el => el.dataset.id);
+  if (!ids.length){ toast('⚓ Select an enemy ship to take', 2000); return 0; }
+  return surrenderCaptureEnemyShips(ids);
+}
+function surrenderCaptureAllEnemyShips(){
+  const ids = [...document.querySelectorAll('#sr-body .sr-cap-chk')].map(el => el.dataset.id);
+  return surrenderCaptureEnemyShips(ids);
+}
+function surrenderCaptureEnemyShip(id){ return surrenderCaptureEnemyShips([id]); }   // legacy single-capture wrapper
 function surrenderAbandonEnemyShips(){
   if (!battle) return;
   battle.surrenderShipName = null;
-  battle.logs.unshift('🏳 Prized ships abandoned — left behind');
+  battle.surrenderShips = [];
+  battle.logs.unshift('🏳 All prizes abandoned — left the ships behind');
   if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep();
   else btFinalizeEnemySurrender(null);
 }
@@ -10457,7 +10592,17 @@ function finishBattle(win, opts){
                         : ('⚔ ' + b.enemyName + ' defeated — sunk ' + sunk + ' · Boarded ' + cap + ' · Ducats +' + silver)));
     if (refusePen) addLog('⚔ Sunk after refusing surrender — Renown -' + refusePen);
     sfx('win');
-    const _surrShipNote = b.surrenderShipName ? ` · ⚓ <b>${esc(b.surrenderShipName)}</b> taken as prize → joined my fleet (store or sell at a port shipyard)` : ' · 🏳 Ships abandoned';
+    let _surrShipNote = ' · 🏳 Ships abandoned';
+    if (surr && b.surrenderShipName){
+      const _capList = (Array.isArray(b.surrenderShips) && b.surrenderShips.length) ? b.surrenderShips : null;
+      const _namesTxt = _capList ? _capList.map(x => esc(x.nm)).join(' · ') : esc(b.surrenderShipName);
+      const _cntTxt = _capList ? ` (${_capList.length})` : '';
+      if (state.superior && b.surrenderReward){
+        _surrShipNote = ` · ⚓ <b>${_namesTxt}</b>${_cntTxt} taken as prize → superior's fleet (${esc(state.superior.name)}) · reward merit +${b.surrenderReward.merit} · trust +${b.surrenderReward.trust} · renown +${b.surrenderReward.rep} · Ducats +${fmt(b.surrenderReward.silver)}`;
+      } else {
+        _surrShipNote = ` · ⚓ <b>${_namesTxt}</b>${_cntTxt} taken as prize → joined my fleet (hull carried over · store or sell at a port shipyard)`;
+      }
+    }
     const _surrCmdNote = b.surrenderCmd === 'hold' ? ` · ⛓ Captain ${esc((b.surrenderCaptive || {}).name || (b.enemyCom || {}).name || '')} sent to captivity` : b.surrenderCmd === 'release' ? ` · 🕊 Captain ${esc((b.enemyCom || {}).name || '')} released (Renown +3 · good will +6)` : b.surrenderCmd === 'recruit' ? ` · 🤝 Instant recruitment attempt for ${esc((b.surrenderCaptive || {}).name || '')}` : '';
     const _surrHtml = `${surr ? `<div class="bt-res-loot" id="bt-res-surrender"><b>🏳 Surrender accepted</b> — bloodless victory (no further damage)${_surrShipNote}${_surrCmdNote}</div>` : ''}${refusePen ? `<div class="bt-res-loot" id="bt-res-refuse-pen"><b>⚔ Sunk after refusing surrender</b> — ignored the white flag and sank them · Renown -${refusePen}</div>` : ''}`;
     const _resTitle = surr ? ('🏳 Enemy Surrender Accepted — ' + b.enemyName) : (fled ? '🏳 Enemy Fleet Fled — Line Held' : ('🏆 Naval Victory — ' + b.enemyName));
@@ -12406,6 +12551,14 @@ function superiorPersonalMissionUnlocked(sup){
   const s = sup || (state && state.superior); if (!s) return false;
   return superiorRankIdx(s.merit || 0, superiorServiceDays(s)) >= 2;
 }
+/* v3.9.27 — single fleet-admin helper: Admiral (rankIdx>=3) or higher, or after independence (no state.superior) */
+function superiorHasFleetAdmin(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  if (!st) return true;
+  const s = st.superior;
+  if (!s) return true;
+  return superiorRankIdx(s.merit || 0, superiorServiceDays(s)) >= 3;
+}
 /* v3.9.18 — superior's location: the port where the superior is docked (s.portId, else homePortId) */
 function superiorCurrentPortId(sup){
   const s = sup || (state && state.superior); if (!s) return null;
@@ -12695,6 +12848,8 @@ function govEscortText(){
    On any solo sortie the superior fleet contributes 0 ships — only your own ship fights */
 function govFleetAccompaniedForBattle(opts){
   const s = state && state.superior; if (!s) return false;
+  // v3.9.27 — on a personal mission (solo dispatch) the superior's fleet does not sail along (supply convoy excepted)
+  if (s.mission && s.mission.type !== 'voyage') return s.mission.type === 'convoy';
   if (typeof superiorAccompanied === 'function' && superiorAccompanied()) return true;
   if (s.companionVoyage) return true;
   if (s.mission && s.mission.type === 'convoy') return true;
@@ -13599,13 +13754,20 @@ function superiorBlocksRoute(){
 }
 
 
-function superiorAccompanied(){ const s = state && state.superior; return !!(s && (s.accompanied || (s.mission && s.mission.type === 'voyage'))); }
+function superiorAccompanied(){
+  const s = state && state.superior; if (!s) return false;
+  // v3.9.27 — a personal mission (solo dispatch) is not sailing together, even if escort flags remain
+  if (s.mission && s.mission.type !== 'voyage') return false;
+  return !!(s.accompanied || (s.mission && s.mission.type === 'voyage'));
+}
 function superiorHomePort(){
   const s = state && state.superior; if (!s) return null;
-  if (!s.homePortId) s.homePortId = s.portId || (state.player && state.player.curPort);
-  return getPort(s.homePortId) || getPort(s.portId) || null;
+  // v3.9.27 — single superior location: s.portId is the source of truth (old saves migrated from homePortId)
+  if (!s.portId) s.portId = s.homePortId || (state.player && state.player.curPort) || null;
+  s.homePortId = s.portId;
+  return getPort(s.portId) || null;
 }
-function superiorReportAtHome(){ const hp = superiorHomePort(); return !!(hp && state.player.curPort === hp.id); }
+function superiorReportAtHome(){ const hp = superiorCurrentPort(); return !!(hp && state.player.curPort === hp.id); }   // v3.9.27 — s.portId only
 function superiorCanReportNow(){ return superiorOnFlagship() || superiorAccompanied() || superiorReportAtHome(); }
 function superiorPendingReportLine(){
   const s = state && state.superior; const pr = s && s.pendingReport; if (!pr) return '';
@@ -13976,7 +14138,9 @@ function superiorVoyageEvent(kindOverride){
 function superiorCheckArrival(p){
   const s = state.superior; if (!s || !p) return;
   // v3.9.18 — superior location: the superior moves with the player only while sailing together; on solo trips stays docked at his port
-  const _acc = !!(s.accompanied || (s.mission && s.mission.type === 'voyage') || s.companionVoyage);
+  // v3.9.27 — during a personal mission (solo dispatch: trade·patrol·convoy·spy·assault) s.portId stays fixed even if escort flags remain
+  const _soloMission = !!(s.mission && s.mission.type !== 'voyage');
+  const _acc = !!(s.accompanied || (s.mission && s.mission.type === 'voyage') || s.companionVoyage) && !_soloMission;
   if (_acc) s.portId = p.id;
   // v3.9.15 — parallel escort voyage stop handling — v3.9.18: dock briefly, [⚓ Depart for Next Stop] button
   if (s.companionVoyage && typeof superiorCompanionVoyageStopVisited === 'function') superiorCompanionVoyageStopVisited(s, p);
@@ -14137,11 +14301,36 @@ function superiorGiftShip(faction){
   const owned = state.ships || [];
   return prefer.find(n => !owned.includes(n)) || prefer[0];
 }
+/* v3.9.27 — on independence trim ships above the rank command limit: a Commodore (limit 1) leaves with only his own flagship */
+function superiorTrimExcessShipsForIndependence(sup){
+  if (!state) return 0;
+  const s = sup || state.superior; if (!s) return 0;
+  const idx = superiorRankIdx(s.merit || 0, superiorServiceDays(s));
+  const lim = (typeof v36CommandLimitForRank === 'function') ? v36CommandLimitForRank(idx) : Infinity;
+  if (lim === Infinity) return 0;
+  const ships = state.ships || [];
+  const maxKeep = Math.max(1, Math.min(lim, ships.length));
+  if (ships.length <= maxKeep) return 0;
+  const keep = [];
+  const fi = ships.indexOf(state.player.ship);
+  if (fi >= 0) keep.push(fi);
+  for (let i = 0; i < ships.length && keep.length < maxKeep; i++) if (!keep.includes(i)) keep.push(i);
+  const removed = [];
+  for (let i = ships.length - 1; i >= 0; i--){
+    if (keep.includes(i)) continue;
+    removed.push(ships[i]);
+    if (typeof crewSpliceShip === 'function') crewSpliceShip(i, 1); else ships.splice(i, 1);
+  }
+  if (Array.isArray(state.commandDirect)) state.commandDirect = state.commandDirect.filter(n => ships.includes(n));
+  if (removed.length) addLog(`⚓ Independence — ${removed.length} ships above the rank limit returned to the superior's fleet (${removed.join(' · ')})`);
+  return removed.length;
+}
 function superiorIndependence(){
   const s = state.superior; if (!s) return;
   const via = superiorIndependenceVia();
   if (!via){ toast(`Grand Admiral (Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days) or Commodore+ and Ducats  ${fmt(SUPERIOR_INDEP_SILVER)}  required`, 2900); return; }
   closeSuperiorModal();
+  if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(s);   // v3.9.27
   const giftShip = superiorGiftShip(state.player.faction);
   state.ships = state.ships || []; state.ships.push(giftShip);
   let bonusSilver = 0;
@@ -14182,6 +14371,7 @@ function superiorAfterCoup(sup, win, cancelled){
   if (win){
     const loot = 120 + randInt(0, 60);
     state.silver = (state.silver || 0) + loot;
+    if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(sup);   // v3.9.27
     const gift = superiorGiftShip(state.player.faction);
     state.ships = state.ships || []; state.ships.push(gift);
     state.reputation = Math.max(0, (state.reputation || 0) - 8);
@@ -14223,6 +14413,7 @@ function superiorNightLeave(){
   closeSuperiorModal();
   const wasName = s.name;
   const _leaveLine = superiorPersonaLine(s, 'leave');
+  if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(s);   // v3.9.27
   state.superior = null;
   state.player.faction = 'Independent';
   if (typeof v37FactionChanged === 'function') v37FactionChanged('Independent');   
@@ -14269,8 +14460,8 @@ function superiorAfterLoad(){
     if (s.salary == null) s.salary = 30;
     if (s.source == null) s.source = 'start';
     if (s.mission === undefined) s.mission = null;
-    if (!s.portId) s.portId = state.player.curPort;
-    if (!s.homePortId) s.homePortId = s.portId;
+    if (!s.portId) s.portId = s.homePortId || state.player.curPort;
+    s.homePortId = s.portId;   // v3.9.27 — single superior location (s.portId)
     if (s.accompanied == null) s.accompanied = false;
     if (s.pendingReport === undefined) s.pendingReport = null;
     if (!Array.isArray(s.recentStops)) s.recentStops = [];
@@ -16720,7 +16911,7 @@ function v35DeathRollPct(kind){ return ({ duel:8, siege:8, fire:9, land:6, naval
 
 
 
-const V36_COMMAND_LIMIT = [0, 1, 2, 3, Infinity];
+const V36_COMMAND_LIMIT = [0, 1, 1, 2, Infinity];
 const V36_COMMAND_RANK_LABEL = ['Midshipman', 'Captain', 'Commodore', 'Admiral', 'Grand Admiral'];
 
 function v36CommandLimitForRank(rankIdx){
@@ -16772,7 +16963,39 @@ function commandNextRankHint(){
   const next = (typeof SUPERIOR_RANKS !== 'undefined') ? SUPERIOR_RANKS[cur + 1] : null;
   if (!next) return '';
   if (cur === 0) return `${next.name}  promotion: 1 ship`;   
-  return `${next.name}  promotion: +1 ship`;
+  if (cur === 1) return `${next.name}  promotion: 1 ship · personal missions unlocked`;   // v3.9.27
+  if (cur === 2) return `${next.name}  promotion: 2 ships`;   // v3.9.27
+  if (cur === 3) return `${next.name}  promotion: whole fleet`;   // v3.9.27
+  return '';
+}
+/* v3.9.27 — while on a personal mission (solo dispatch): only ships inside the rank command limit are mobilised */
+function commandPersonalSoloActive(st){
+  st = st || state;
+  const s = st && st.superior;
+  return !!(s && s.mission && s.mission.type !== 'voyage');
+}
+/* v3.9.27 — indices of ships actually mobilised (whole fleet normally, rank-limit ships on a personal mission) */
+function commandActiveIndices(st){
+  st = st || state;
+  const ships = (st && st.ships) || [];
+  if (!ships.length) return [];
+  const all = ships.map((_, i) => i);
+  if (!commandPersonalSoloActive(st)) return all;
+  const lim = getCommandLimit(st);
+  if (lim === Infinity) return all;
+  const flagIdx = ships.indexOf(st.player.ship);
+  const out = [];
+  if (flagIdx >= 0) out.push(flagIdx);
+  const maxN = Math.max(1, Math.min(lim, ships.length));
+  let direct = [];
+  try { direct = (st === state) ? commandDirectList() : []; } catch (e){ direct = []; }
+  for (const nm of direct){
+    if (out.length >= maxN) break;
+    const i = ships.findIndex((n, k) => n === nm && !out.includes(k));
+    if (i >= 0) out.push(i);
+  }
+  for (let i = 0; i < ships.length && out.length < maxN; i++) if (!out.includes(i)) out.push(i);
+  return out.slice(0, maxN);
 }
 function commandLineText(){
   if (!state) return '';
@@ -16814,6 +17037,8 @@ function commandShipRowsHtml(){
   const flagIdx = ships.indexOf(flag);
   const excess = Math.max(0, ships.length - direct.length);
   const nextHint = commandNextRankHint();
+  const _fleetAdmin = (typeof superiorHasFleetAdmin === 'function') ? superiorHasFleetAdmin(state) : true;   // v3.9.27 — Admiral or higher / after independence
+  const _adminLockTxt = '🔒 Admiral or higher / after independence';
   // v3.9.22 — duplicate ship names: direct-command badges mirror battle logic (one ship per name · the flagship's name belongs to the flagship)
   const _nameCnt = {}; ships.forEach(n => { _nameCnt[n] = (_nameCnt[n] || 0) + 1; });
   const _unlim = (lim === Infinity);
@@ -16836,13 +17061,14 @@ function commandShipRowsHtml(){
       <div class="cmd-row-head"><b class="cmd-ship-nm">${isFlag ? '🚩 ' : ''}${esc(nm)}</b>${isFlag ? '<span class="badge cmd-flag-badge">Flagship</span>' : ''}
         <span class="cmd-badge ${isDirect ? 'direct' : 'delegate'}" id="cmd-badge-${i}">${isDirect ? '🎖 Direct Command' : '🤖 Delegated (auto-escort)'}</span></div>
       <div class="cmd-row-sub"><span class="tiny"> · Hull  ${_hpN != null ? _hpN + '/' + _mxN : (sh.hp != null ? sh.hp : '-')}  · Firepower  ${_atkN || '-'}  · Cargo  ${_carN}${isFlag ? ' · Flagship: always direct' : ''}</span>
-        ${isFlag || _dup ? '' : `<button class="small paper-btn cmd-flag-btn" id="cmd-flag-${i}" onclick="commandSetFlagship(${i})">🚩 as Flagship</button><button class="small paper-btn cmd-toggle-btn" id="cmd-toggle-${i}" onclick="commandToggleDirect(${i})">${isDirect ? '🤖 to delegation' : '🎖 to direct command'}</button>`}</div>
+        ${isFlag || _dup ? '' : `<button class="small paper-btn cmd-flag-btn" id="cmd-flag-${i}" onclick="commandSetFlagship(${i})" ${_fleetAdmin ? '' : `disabled title="${_adminLockTxt}"`}>🚩 as Flagship</button><button class="small paper-btn cmd-toggle-btn" id="cmd-toggle-${i}" onclick="commandToggleDirect(${i})">${isDirect ? '🤖 to delegation' : '🎖 to direct command'}</button>`}</div>
       ${typeof cmdShipCaptainHtml === 'function' ? cmdShipCaptainHtml(i, nm, isFlag) : ''}
     </div>`;
   }).join('');
   const note = lim === Infinity
     ? `<div class="ps-note">As an Independent Captain (or Grand Admiral),  <b>full fleet direct command</b> is unlocked — all ships answer the flagship's order (Broadside) together.</div>`
-    : `<div class="ps-note" id="cmd-limit-note">Currently  <b>${esc(V36_COMMAND_RANK_LABEL[superiorRankIdx(state.superior.merit || 0, superiorServiceDays(state.superior))])}</b>  — direct command  <b>${direct.length}/${lim} ships</b>${nextHint ? ' · ' + esc(nextHint) : ''}${excess ? `  · 🤖 excess  <b>${excess} ships</b> is delegated and moves, fires and escorts automatically in naval battles` : ''}. The flagship is always under direct command; within the limit you can switch other ships with 🎖/🤖.</div>`;
+    : `<div class="ps-note" id="cmd-limit-note">Currently  <b>${esc(V36_COMMAND_RANK_LABEL[superiorRankIdx(state.superior.merit || 0, superiorServiceDays(state.superior))])}</b>  — direct command  <b>${direct.length}/${lim} ships</b>${nextHint ? ' · ' + esc(nextHint) : ''}${excess ? `  · 🤖 excess  <b>${excess} ships</b> is delegated and moves, fires and escorts automatically in naval battles` : ''}. The flagship is always under direct command; within the limit you can switch other ships with 🎖/🤖.</div>`
+    + (_fleetAdmin ? '' : `<div class="ps-note" id="cmd-admin-lock">🔒 Admiral or higher / after independence — captain assignment, dispatch and flagship change (currently ${esc(V36_COMMAND_RANK_LABEL[superiorRankIdx(state.superior.merit || 0, superiorServiceDays(state.superior))])})</div>`);
   const _fmBlock = (typeof fleetMissionActiveHtml === 'function') ? fleetMissionActiveHtml() : '';   // v3.9.24 — ships on mission & days left
   return `<div class="cmd-list" id="cmd-list">${rows || '<p class="muted">You have no ships.</p>'}</div>${_fmBlock}${note}`;
 }
@@ -16850,6 +17076,15 @@ function commandShipRowsHtml(){
 function cmdShipCaptainHtml(i, nm, isFlag){
   if (isFlag) return `<div class="cmd-cap-row" data-cap="flag"><span class="tiny cap-at">👤 🚩 Flagship — captain is you</span></div>`;
   if (!state) return '';
+  const _admin = (typeof superiorHasFleetAdmin === 'function') ? superiorHasFleetAdmin(state) : true;   // v3.9.27
+  if (!_admin){
+    const _lk = '🔒 Admiral or higher / after independence';
+    return `<div class="cmd-cap-row" data-cap="locked">` +
+      `<span class="tiny cap-at">👤 Captain</span>` +
+      `<select class="ship-cap-sel" id="ship-cap-${i}" disabled title="${_lk}"><option value="">— Assign a captain —</option></select>` +
+      `<button class="small paper-btn cmd-fm-btn" id="cmd-fm-${i}" disabled title="${_lk}">🛰 Dispatch</button>` +
+      `<span class="tiny cmd-admin-lock-txt" id="cmd-admin-lock-${i}">${_lk}</span></div>`;
+  }
   const capName = (typeof shipCaptainOf === 'function') ? shipCaptainOf(i) : null;
   const opts = ['<option value="">— Assign a captain —</option>'].concat((state.officers || []).map(o => {
     const t = talentByName(o); const role = t ? t.role : 'Officer';
@@ -16904,6 +17139,11 @@ function commandToggleDirect(idx){
 
 function commandSetFlagship(idx){
   if (!state) return;
+  // v3.9.27 — flagship change only at Admiral or higher / after independence
+  if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)){
+    toast('🔒 Cannot change flagship — Admiral or higher / after independence', 2400);
+    return;
+  }
   const ships = state.ships || [];
   const nm = ships[idx]; if (!nm) return;
   if (state.player.ship === nm){ toast('Already the flagship', 1600); return; }
@@ -16938,6 +17178,7 @@ function v36PromoLimitNote(beforeIdx, afterIdx){
   if (a === b) return '';
   if (a === Infinity) return '⚓ Direct command of the entire fleet unlocked!';
   if (b === 0 && a === 1) return '⚓ First personal ship command unlocked! (up to 1 ship)';   
+  if (b === 1 && a === 1) return '⚓ Promoted to Commodore — personal missions unlocked!';   // v3.9.27
   return `⚓ Command limit +1 ship! (max  ${a} ships)`;
 }
 
@@ -22310,7 +22551,7 @@ function mythAmphibiousCardHtml(){
   if (built) stateTxt = flagshipNow ? '✅ Owned — Current flagship (land travel enabled)' : '✅ Owned — Fleet roster (board as flagship to enable land travel)';
   else if (canBp) stateTxt = canAfford ? 'Blueprints 3/3 complete · Ready to build' : `Blueprints 3/3 complete ·  ${fmt(AMPH_COST_SILVER - silver)} Ducats short`;
   else stateTxt = `Blueprints  ${bp}/3 — complete by finding all 3 Legendary Islands (Atlantis · El Dorado · Lemuria)`;
-  const btn = built ? '' : `<button class="primary small" id="amphibious-build-btn" ${canBp ? '' : 'disabled'} onclick="mythBuildAmphibious()">🛞 Build Amphibious Vessel (${fmt(AMPH_COST_SILVER)} Ducats)</button>`;
+  const btn = built ? '' : `<button class="primary small" id="amphibious-build-btn" ${(canBp && (typeof superiorHasFleetAdmin !== 'function' || superiorHasFleetAdmin(state))) ? '' : 'disabled'} onclick="mythBuildAmphibious()">🛞 Build Amphibious Vessel (${fmt(AMPH_COST_SILVER)} Ducats)</button>`;
   return `<div class="ship-card amph-card" id="amphibious-card" data-bp="${bp}" data-built="${built ? '1' : '0'}">
     <div class="row"><span class="nm">🛞 Amphibious Vessel  <span class="tiny">(${esc(AMPH_SHIP_SUB)})</span></span><span class="badge" style="background:#8a5a12;color:#fff;">Legendary · once per save</span></div>
     <div class="tiny" style="margin:2px 0;">Hull 200 · Guns 34 · Cargo 80 · Speed 1.15 ·  <b>Amphibious</b>  — crosses land and sea</div>
@@ -22321,6 +22562,7 @@ function mythAmphibiousCardHtml(){
 }
 function mythBuildAmphibious(force){
   if (typeof state === 'undefined' || !state) return null;
+  if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)){ toast('🔒 Admiral or higher / after independence — shipbuilding', 2400); return null; }   // v3.9.27
   collabEnsureDefaults();
   if (mythAmphibBuilt() || (state.ships || []).includes(AMPH_SHIP_NAME) || (state.dockedShips || []).some(d => d && d.name === AMPH_SHIP_NAME)){ toast('Only one Amphibious Vessel may be built per save', 2200); return null; }
   if (mythBlueprintCount() < AMPH_BLUEPRINT_TOTAL){ toast(`Amphibious Vessel Blueprints ${mythBlueprintCount()}/${AMPH_BLUEPRINT_TOTAL}  — must find all 3 Legendary Islands`, 2400); return null; }
@@ -25734,6 +25976,11 @@ function shipCaptainBonusText(name){
 }
 function assignShipCaptain(idx, name){
   if (!state) return false;
+  // v3.9.27 — assigning captains to other ships / dispatch only at Admiral or higher / after independence
+  if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)){
+    toast('🔒 Admiral or higher / after independence — captain assignment', 2400);
+    return false;
+  }
   const ships = state.ships || [];
   const shipNm = ships[idx]; if (!shipNm) return false;
   const flagIdx = ships.indexOf(state.player.ship);
@@ -25794,6 +26041,7 @@ function fleetMissionRemain(m){ return Math.max(0, (m.endDay || 0) - ((state && 
 function fleetMissionActiveCount(){ return (state && state.fleetMissions) ? state.fleetMissions.length : 0; }
 function fleetMissionCanSend(idx){
   if (!state) return { ok: false, why: 'no state' };
+  if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)) return { ok: false, why: '🔒 Admiral or higher / after independence' };   // v3.9.27
   const ships = state.ships || [];
   const nm = ships[idx]; if (!nm) return { ok: false, why: 'no ship' };
   const flagIdx = ships.indexOf(state.player.ship);
@@ -25838,6 +26086,10 @@ function openFleetMissionModal(idx){
 }
 function startFleetMission(idx, kind){
   if (!state) return null;
+  if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)){   // v3.9.27
+    toast('🔒 Admiral or higher / after independence — fleet dispatch', 2400);
+    return null;
+  }
   const def = fleetMissionDef(kind); if (!def) return null;
   const chk = fleetMissionCanSend(idx);
   if (!chk.ok){ toast(`⚓ ${chk.why}`, 2200); return null; }
