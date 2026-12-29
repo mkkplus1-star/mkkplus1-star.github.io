@@ -1080,6 +1080,52 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
   #modal-battle .modal-head .badge{font-size:8px;padding:1px 3px}
 }
 
+/* v3.9.24 — officer dismissal · per-ship captains · fleet dispatch missions · low-loyalty desertion · shipyard effective stats */
+.trow-acts{display:flex;flex-direction:column;gap:3px;flex-shrink:0}
+.trow-acts .small{min-height:28px;padding:2px 6px;font-size:10.5px;white-space:nowrap;line-height:1.1}
+.gift-btn{background:#fff3d6;border-color:#c9a04a;color:#5a3b0e}
+.dismiss-btn{background:#f6dede;border-color:#c96a6a;color:#8a1f1f}
+.cap-at{color:#0b4a5c;font-weight:800}
+.cap-warn{display:inline-block;font-size:10px;font-weight:900;color:#8a1f1f;background:#f6dede;border:1px solid #c96a6a;border-radius:8px;padding:0 5px;white-space:nowrap;line-height:1.45}
+.cap-warn.mid{color:#8a5a12;background:#fdf2d6;border-color:#c99a3e}
+.cmd-cap-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px;min-width:0}
+.cmd-cap-row .ship-cap-sel{flex:1 1 120px;min-width:0;max-width:100%;height:30px;font-size:11px;padding:2px 4px;border-radius:6px;border:1px solid #b9a06a;background:#fffdf5;color:#2a2114}
+.cmd-fm-btn{flex:0 0 auto;font-size:11px;min-height:30px;padding:2px 7px;white-space:nowrap}
+.cmd-cap-eff{font-size:10px;line-height:1.3;color:#4a3410;margin-top:2px;white-space:normal}
+.cmd-cap-eff.muted{color:#8a7a5c;font-weight:600}
+.fm-active{display:flex;flex-direction:column;gap:3px;margin:5px 0 2px}
+.fm-row{font-size:11px;font-weight:700;color:#4a3410;background:#fff3d6;border:1.5px dashed #c9a04a;border-radius:6px;padding:3px 6px;line-height:1.35;white-space:normal}
+.fm-row .fm-remain{font-weight:900;color:#0b4a5c;white-space:nowrap}
+.fm-mini{color:#0b4a5c}
+.fm-head{font-size:12px;font-weight:800;color:#2a2114;margin-bottom:4px;white-space:normal;line-height:1.35}
+.fm-warn{font-size:11px;font-weight:800;color:#8a1f1f;background:#f6dede;border:1px solid #c96a6a;border-radius:5px;padding:3px 6px;margin:3px 0 5px;white-space:normal;line-height:1.35}
+.fm-list{display:flex;flex-direction:column;gap:5px}
+.fm-card{border:1.5px solid #c9a04a;border-radius:8px;background:#fff9eb;padding:6px 8px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.fm-card-head{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:12.5px;color:#2a2114}
+.fm-card-head .fm-days{font-size:10.5px;font-weight:800;color:#0b4a5c;background:#e4eef2;border-radius:8px;padding:0 6px;white-space:nowrap}
+.fm-desc{font-size:11px;color:#4a3410;line-height:1.35;white-space:normal}
+.fm-gain{font-size:10.5px;font-weight:800;color:#2c5a2a;line-height:1.35;white-space:normal}
+.fm-go-btn{align-self:flex-start;min-height:32px;font-size:11.5px;padding:3px 9px;white-space:normal;line-height:1.15}
+.fm-rep-head{font-size:12px;font-weight:800;color:#2a2114;line-height:1.35;white-space:normal}
+.fm-rep-status{font-size:11.5px;font-weight:900;margin:3px 0 4px;white-space:normal}
+.fm-rep-status.ok{color:#2c6a37}
+.fm-rep-status.bad{color:#8a1f1f}
+.fm-rep-grid{display:flex;flex-direction:column;gap:2px}
+.fm-r-row{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:11.5px;line-height:1.35;min-width:0}
+.fm-r-row .fm-r-k{color:#6a4a22;font-weight:700;white-space:nowrap}
+.fm-r-row b{color:#2a2114}
+.fm-rep-notes{font-size:10.5px;color:#6a4a22;margin-top:4px;line-height:1.35;white-space:normal}
+.ds-list{display:flex;flex-direction:column;gap:5px}
+.ds-row{border:1.5px solid #c96a6a;border-radius:8px;background:#fff5f2;padding:6px 8px;min-width:0}
+.ds-head{font-size:12px;color:#2a2114;white-space:normal}
+.ds-quote{font-size:11.5px;font-style:italic;color:#5a2a22;margin:2px 0;line-height:1.35;white-space:normal}
+.dm-head{font-size:12.5px;margin-bottom:4px;white-space:normal}
+.dm-line{font-size:11.5px;line-height:1.4;margin:0 0 3px;white-space:normal}
+.dm-warn{font-size:11px;font-weight:800;color:#8a1f1f;background:#f6dede;border:1px solid #c96a6a;border-radius:5px;padding:3px 6px;margin:4px 0;line-height:1.35;white-space:normal}
+.dm-note{font-size:11px;color:#0b4a5c;font-weight:800;margin:2px 0;line-height:1.35;white-space:normal}
+.dock-row .dock-stat{white-space:normal;line-height:1.3}
+.dock-upg-note{font-size:10px;color:#5a4310;margin:-3px 0 6px;line-height:1.35;white-space:normal}
+
 </style>
 </head>
 <body>
@@ -2720,7 +2766,8 @@ function addLoyalty(name, delta){
 }
 function addLoyaltyAll(delta, activeOnly){
   if (!state || !state.officers || !state.officers.length) return;
-  const active = new Set(Object.values(state.cabins || {}).filter(Boolean));
+  // v3.9.24 — assigned crew = cabin + ship captain + captain on a fleet mission (crewAssignedSet)
+  const active = (typeof crewAssignedSet === 'function') ? crewAssignedSet() : new Set(Object.values(state.cabins || {}).filter(Boolean));
   const names = activeOnly ? state.officers.filter(n => active.has(n)) : state.officers;
   [...new Set(names)].forEach(n => addLoyalty(n, delta));
 }
@@ -2733,7 +2780,10 @@ function fleetCallHandler(){
   if (!state || !state.officers || !state.officers.length) return null;
   const active = new Set(Object.values(state.cabins || {}).filter(Boolean));
   let best = null;
-  state.officers.forEach(n => {
+  // v3.9.24 — a captain away on a fleet mission cannot be called
+  const present = state.officers.filter(n => !(typeof crewMissionOfOfficer === 'function' && crewMissionOfOfficer(n)));
+  if (!present.length) return null;
+  present.forEach(n => {
     const l = officerLoyaltyOf(n), score = l + (active.has(n) ? 0.5 : 0);
     if (!best || score > best.score) best = { name: n, loyalty: l, score };
   });
@@ -4920,9 +4970,9 @@ function advanceDay(){
     if (state.morale < 28) addLoyaltyAll(-0.6, false);
     else if (state.morale >= 65) addLoyaltyAll(0.12, true);
     if (state.silver < 20) addLoyaltyAll(-0.15, false);
-    const activeSet = new Set(Object.values(state.cabins || {}).filter(Boolean));
-    state.officers.forEach(n => { if (!activeSet.has(n)) addLoyalty(n, -0.08); });
   }
+  // v3.9.24 — daily crew loyalty tick (idle -1 every 7 days · 30-44 complaint warning · <30 desertion every 3 days) — p25_crew.js
+  if (typeof crewLoyaltyDayTick === 'function') crewLoyaltyDayTick();
   if (typeof superiorServiceCheck === 'function') superiorServiceCheck();   
   if (typeof superiorDeadlineCheck === 'function') superiorDeadlineCheck();
   if (typeof sqAdvanceDayCheck === 'function') sqAdvanceDayCheck();   
@@ -4953,6 +5003,8 @@ function advanceDay(){
       if (Math.random() < 0.035 && (state.rice + state.water) > 0 && state.dayCount - (state.lastLandDay ?? -99) > 8) { state.lastLandDay = state.dayCount; landHappening(); return; }
     } else if (Math.random() < 0.02 && (state.rice + state.water) > 0 && state.dayCount - (state.lastHappenDay ?? -99) > 14) { state.lastHappenDay = state.dayCount; seaHappening(); return; }
   }
+  // v3.9.24 — fleet mission progress & completion report — p25_crew.js
+  if (typeof fleetMissionDayTick === 'function') fleetMissionDayTick();
   renderHUD();
 }
 
@@ -5685,13 +5737,21 @@ function talentRowHtml(t, isOwnedList, cabinOfOfficer){
   const cab = cabinOfOfficer ? cabinOfOfficer[t.name] : null;
   const roleIcon = ROLE_ICON[t.role] || '👤';
   const status = isOwnedList ? (cab ? `<span class="tiny cabin-at">${CABIN_BY_ID[cab].name} Deployed </span>` : '<span class="tiny" style="color:#a62c2c;font-weight:700;">Unassigned</span>') : '';
+  let crewTag = '';   // v3.9.24 — captain / mission badge
+  if (isOwnedList && typeof shipCaptainIdxOf === 'function'){
+    const mm = (typeof crewMissionOfOfficer === 'function') ? crewMissionOfOfficer(t.name) : null;
+    const ci = shipCaptainIdxOf(t.name);
+    if (mm) crewTag = ` <span class="tiny cap-at">🛰 ${esc(mm.ship)} Mission</span>`;
+    else if (ci >= 0) crewTag = ` <span class="tiny cap-at">⚓ ${esc((state.ships || [])[ci] || '')} Captain</span>`;
+  }
+  const lowWarn = isOwnedList ? (typeof crewCaptainWarnHtml === 'function' ? crewCaptainWarnHtml(t.name) : '') : '';
   return `<div class="row trow" data-talent="${esc(t.name)}">
     <div class="tmain">
-      <div class="tline1">${roleIcon} <b>${esc(t.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${t.role}</span><span class="apt-stars">${best.stars}</span> <span class="tiny">${best.cabinName} ${best.stat}</span> ${joined ? loyaltyBadge(t.name) : ''} ${status}</div>
+      <div class="tline1">${roleIcon} <b>${esc(t.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${t.role}</span><span class="apt-stars">${best.stars}</span> <span class="tiny">${best.cabinName} ${best.stat}</span> ${joined ? loyaltyBadge(t.name) : ''} ${status}${crewTag} ${lowWarn}</div>
       <div class="talent-stats">${talentStatLine(t.name, false)} <span class="tiny">Hire ${hireCost}${disc > 0 ? ` <b style="color:#2c6a37;">Renown discount −${disc}%</b>` : ''}</span></div>
       <div class="tiny">${t.desc}${isOwnedList ? '' : ` · Required Renown  ${t.rep}${okRep ? '' : ' (short)'}`}</div>
     </div>
-    ${isOwnedList ? '' : (joined ? '<span class="tiny" style="white-space:nowrap;">Joining</span>' : `<button class="small" ${okRep && okSilver ? '' : 'disabled'} onclick="recruitTalent('${esc(t.name)}')">Recruit</button>`)}
+    ${isOwnedList ? `<div class="trow-acts"><button class="small paper-btn gift-btn" data-gift="${esc(t.name)}" onclick="giftOfficer('${esc(t.name)}')">🎁 Gift</button><button class="small paper-btn dismiss-btn" data-dismiss="${esc(t.name)}" onclick="openDismissConfirm('${esc(t.name)}')">Dismiss</button></div>` : (joined ? '<span class="tiny" style="white-space:nowrap;">Joining</span>' : `<button class="small" ${okRep && okSilver ? '' : 'disabled'} onclick="recruitTalent('${esc(t.name)}')">Recruit</button>`)}
   </div>`;
 }
 function renderTavern(el, p){
@@ -5719,11 +5779,12 @@ function renderTavern(el, p){
       const apt = t ? cabinApt(c.id, t.role) : 0;
       const mism = t ? isMismatchApt(apt) : false;
       const statKey = CABIN_STAT[c.id];
-      const opts = state.officers.map(o => {
+      const opts = state.officers.filter(o => !(typeof crewMissionOfOfficer === 'function' && crewMissionOfOfficer(o))).map(o => {
         const ot = talentByName(o); if (!ot) return '';
         const a = cabinApt(c.id, ot.role);
         const sv = (ot.stats && ot.stats[statKey] != null) ? ot.stats[statKey] : 50;
-        return `<option value="${esc(o)}" ${nm === o ? 'selected' : ''}>${esc(o)} (${ot.role}) ${aptStars(a)} ${STAT_LABEL[statKey]} ${sv}${isMismatchApt(a) ? ' Unsuitable' : ''}</option>`;
+        const capLock = (typeof shipCaptainIdxOf === 'function' && shipCaptainIdxOf(o) >= 0) ? ' · captain' : '';
+        return `<option value="${esc(o)}" ${nm === o ? 'selected' : ''}>${esc(o)} (${ot.role}) ${aptStars(a)} ${STAT_LABEL[statKey]} ${sv}${isMismatchApt(a) ? ' Unsuitable' : ''}${capLock}</option>`;
       }).join('');
       const occ = t
         ? `<div class="cabin-occ">${ROLE_ICON[t.role] || '👤'} <b>${esc(nm)}</b> · <span class="apt-stars">${aptStars(apt)}</span> <b class="cabin-bonus">${cabinBonusText(c.id, power)}</b> ${mism ? '<span class="apt-warn">Unsuitable (effect ↓)</span>' : ''} ${loyaltyBadge(nm)}</div>`
@@ -5744,7 +5805,9 @@ function renderTavern(el, p){
 }
 function autoAssignCabins(){
   if (!state || !state.officers || !state.officers.length) { toast('You have no officers'); return; }
-  const offs = state.officers.slice();
+  // v3.9.24 — no double duty: captains on a mission or commanding a ship are skipped
+  const offs = state.officers.filter(n => !(typeof crewMissionOfOfficer === 'function' && crewMissionOfOfficer(n)) && !(typeof shipCaptainIdxOf === 'function' && shipCaptainIdxOf(n) >= 0));
+  if (!offs.length){ toast('⚓ No officer available for a cabin — captains and officers on mission cannot hold a cabin', 2600); return; }
   const cids = CABINS.map(c => c.id), m = cids.length, n = offs.length;
   
   const score = offs.map(nm => cids.map(cid => {
@@ -5803,6 +5866,12 @@ function assignCabin(cabinId, name){
   state.cabins = state.cabins || {};
   if (!name) { state.cabins[cabinId] = null; }
   else {
+    // v3.9.24 — no double duty: blocked while on mission; assigning to a cabin releases captaincy
+    if (typeof crewMissionOfOfficer === 'function' && crewMissionOfOfficer(name)){ toast(`🛰 ${name} is on a mission — cannot assign a cabin`, 2400); return; }
+    if (typeof shipCaptainIdxOf === 'function'){
+      const ci = shipCaptainIdxOf(name);
+      if (ci >= 0){ crewCaptainsEnsure(); state.shipCaptains[ci] = null; toast(`👤 ${name} — released as captain of ${(state.ships || [])[ci] || ''}`, 2200); }
+    }
     Object.keys(state.cabins).forEach(k => { if (state.cabins[k] === name) state.cabins[k] = null; });
     state.cabins[cabinId] = name;
   }
@@ -5855,6 +5924,7 @@ function renderShipyard(el, p){
   const _hereDock = dockedAt(p.id);
   const _allDock = state.dockedShips || [];
   const _ships = state.ships || [];
+  const _upCargoLv = ((state.upgrades && state.upgrades.cargo) || 0);   // v3.9.24 — cargo refit is a fleet-wide total (+18/level)
   const _flagIdx = _ships.indexOf(state.player.ship);
   const _dockActive = _ships.map((nm, i) => {
     const isFlag = (i === _flagIdx);
@@ -5864,7 +5934,7 @@ function renderShipyard(el, p){
     else if (isFlag) act = `<span class="tiny">🚩 Flagship — change flagship first</span>`;
     else if (_ships.length <= 1) act = `<span class="tiny">Last ship cannot be stored</span>`;
     else act = `<button class="small paper-btn dock-store-btn" id="dock-store-${i}" onclick="dockStoreShip(${i})">📦 Store at this port</button>`;
-    return `<div class="dock-row" data-dock="active" data-idx="${i}"><span class="dock-nm">${isFlag ? '🚩 ' : ''}${esc(nm)}</span><span class="tiny">Hull ${sh.hp != null ? sh.hp : '-'} · Firepower ${sh.atk != null ? sh.atk : '-'} · Cargo ${sh.cargo != null ? sh.cargo : '-'}</span>${act}</div>`;
+    return `<div class="dock-row" data-dock="active" data-idx="${i}"><span class="dock-nm">${isFlag ? '🚩 ' : ''}${esc(nm)}</span><span class="tiny dock-stat">${shipEffStatLine(sh)}</span>${act}</div>`;
   }).join('');
   const _dockStored = _allDock.map((d, i) => {
     const dp = getPort(d.portId);
@@ -5873,7 +5943,7 @@ function renderShipyard(el, p){
     let act;
     if (isHere) act = `<span class="dock-acts"><button class="small paper-btn dock-join-btn" id="dock-join-${i}" ${sep ? 'disabled' : ''} onclick="dockJoinFleet(${i})">⚓ Join Fleet</button><button class="small paper-btn dock-flag-btn" id="dock-flag-${i}" onclick="dockTakeFlagship(${i})">⛵ Take as Flagship</button></span>`;
     else act = `<span class="tiny dock-elsewhere" id="dock-elsewhere-${i}">⚓ Docked at ${esc(dp ? dp.name : '-')} — retrievable only at that port</span>`;
-    return `<div class="dock-row ${isHere ? 'here' : 'away'}" data-dock="stored" data-idx="${i}" data-port="${esc(d.portId)}"><span class="dock-nm">📦 ${esc(d.name)}</span><span class="tiny">Hull ${sh.hp != null ? sh.hp : '-'} · Firepower ${sh.atk != null ? sh.atk : '-'} · Cargo ${sh.cargo != null ? sh.cargo : '-'}</span>${act}</div>`;
+    return `<div class="dock-row ${isHere ? 'here' : 'away'}" data-dock="stored" data-idx="${i}" data-port="${esc(d.portId)}"><span class="dock-nm">📦 ${esc(d.name)}</span><span class="tiny dock-stat">${shipEffStatLine(sh)}</span>${act}</div>`;
   }).join('');
   el.innerHTML = `<div class="card">
     <h3>${p.name} Shipyard <span>Flagship ${state.player.ship}  · Hull  ${state.shipHp}/${state.shipMaxHp}</span></h3>
@@ -5887,11 +5957,12 @@ function renderShipyard(el, p){
     </div>
     <div class="sect-t">⚓ Ship Storage · Dockyard <span class="tiny">here ${_hereDock.length} · total ${_allDock.length}</span></div>
     <div class="dock-box" id="dock-box">
-      <div class="dock-sub">Active Fleet ${_ships.length}${sep ? ` · docked at ${esc(fName)}` : ''}</div>
+      <div class="dock-sub">Active Fleet ${_ships.length}${sep ? ` · docked at ${esc(fName)}` : ''}${(_upCargoLv ? ` · Cargo refit <b>+${(_upCargoLv * 18)}</b> (fleet total)` : '')}</div>
       ${_dockActive || '<div class="muted tiny">No fleet</div>'}
       <div class="dock-sub">Stored Ships ${_allDock.length} <span class="tiny">— no crew or upkeep cost</span></div>
       ${_dockStored || '<div class="muted tiny">No stored ships — use [📦 Store at this port] on any non-flagship ship</div>'}
     </div>
+    ${(typeof shipUpgradeNoteHtml === 'function' && shipUpgradeNoteHtml()) ? `<div class="tiny dock-upg-note" id="dock-upg-note">${shipUpgradeNoteHtml()}</div>` : ''}
     ${_amphCardShow ? `<div class="sect-t">🛞 Legendary Special Build — Amphibious Vessel (Amphibious Vessel Blueprints  ${_amphBp}/3)</div>
     ${typeof mythAmphibiousCardHtml === 'function' ? mythAmphibiousCardHtml() : ''}` : ''}
     <div class="sect-t"> can be built at this port (${buildable.length} hull)</div>
@@ -5935,8 +6006,11 @@ function fleetSetFlagshipStats(name){
 function dockedParkActiveFleet(portId){
   state.dockedShips = state.dockedShips || [];
   const ships = (state.ships || []).slice();
-  ships.forEach(nm => state.dockedShips.push({ name: nm, portId: portId, day: state.dayCount || 0 }));
+  // v3.9.24 — keep the ship captain (state.shipCaptains) with the stored ship record
+  const cap = (typeof crewCaptainsEnsure === 'function') ? crewCaptainsEnsure().slice() : ships.map(() => null);
+  ships.forEach((nm, i) => state.dockedShips.push({ name: nm, portId: portId, day: state.dayCount || 0, captain: cap[i] || null }));
   state.ships = [];
+  if (typeof crewCaptainsEnsure === 'function') state.shipCaptains = [];
   state.commandDirect = null;
   return ships;
 }
@@ -5945,6 +6019,7 @@ function fleetHandOverForNewShip(newName){
   const oldPort = getPort(oldPid);
   const parked = dockedParkActiveFleet(oldPid);
   state.ships = [newName];
+  if (typeof crewCaptainsEnsure === 'function') state.shipCaptains = [null];
   state.player.ship = newName;
   fleetSetFlagshipStats(newName);
   state.fleetPortId = state.player.curPort;
@@ -5961,6 +6036,7 @@ function buyShip(name){
   if (state.silver < info.price) { toast('Not enough Ducats (' + info.price + ' Ducats)'); return; }
   if (isFleetSeparated()){ openDockBuildConfirm(name); return; }
   state.silver -= info.price; state.ships.push(name); state.player.ship = name;
+  if (typeof crewCaptainsEnsure === 'function'){ crewCaptainsEnsure(); state.shipCaptains[state.ships.length - 1] = null; }   // v3.9.24 — add captain slot
   fleetSetFlagshipStats(name);
   addLog('New Ship ' + name + ' built (' + info.price + ' Ducats)');
   sfx('win'); toast('⛵ New Flagship: ' + name); if (typeof refreshCommandLine === 'function') refreshCommandLine(); renderHUD(true); renderPortBody(); checkRegions();
@@ -6014,8 +6090,15 @@ function dockStoreShip(idx){
   if (idx === ships.indexOf(state.player.ship)){ toast('🚩 The flagship cannot be stored — change flagship first', 2600); return; }
   const p = getPort(state.player.curPort);
   ships.splice(idx, 1);
+  let _cap = null;
+  if (typeof crewSpliceShip === 'function'){
+    // v3.9.24 — remove the captain slot with the ship and keep the captain name in the stored record
+    const _capArr = crewCaptainsEnsure();
+    _cap = _capArr[idx] || null;
+    crewSpliceShip(idx, 1);
+  }
   state.dockedShips = state.dockedShips || [];
-  state.dockedShips.push({ name: nm, portId: p.id, day: state.dayCount || 0 });
+  state.dockedShips.push({ name: nm, portId: p.id, day: state.dayCount || 0, captain: _cap });
   if (Array.isArray(state.commandDirect)) state.commandDirect = state.commandDirect.filter(n => ships.includes(n));
   addLog(`📦 ${nm} stored — ${p.name} dockyard (no upkeep cost)`);
   sfx('click'); toast(`📦 ${nm} stored — ${p.name} dockyard · no upkeep cost`, 2400);
@@ -6031,7 +6114,8 @@ function dockJoinFleet(i){
   if (rec.portId !== state.player.curPort){ toast('⚓ Docked at ' + (dp ? dp.name : '-') + ' — retrievable only at that port', 2600); return; }
   if (isFleetSeparated()){ toast('🚶 Your fleet is at ' + ((getPort(fleetPortIdNow()) || {}).name || '-') + ' — use [⛵ Take as Flagship]', 2800); return; }
   list.splice(i, 1);
-  state.ships = state.ships || []; state.ships.push(rec.name);
+  state.ships = state.ships || [];
+  if (typeof crewPushShip === 'function') crewPushShip(rec.name, rec.captain || null); else state.ships.push(rec.name);   // v3.9.24 — restore stored captain
   state.commandDirect = null;
   const excess = (typeof commandExcessCount === 'function') ? commandExcessCount() : 0;
   const p = getPort(state.player.curPort);
@@ -6058,7 +6142,8 @@ function dockTakeFlagship(i){
     const fpo = getPort(fp); oldName = fpo ? fpo.name : '-';
     parkedN = dockedParkActiveFleet(fp).length;
   }
-  state.ships = state.ships || []; state.ships.unshift(nm);
+  state.ships = state.ships || [];
+  if (typeof crewUnshiftShip === 'function') crewUnshiftShip(nm, rec.captain || null); else state.ships.unshift(nm);   // v3.9.24 — restore stored captain
   state.commandDirect = null;
   state.player.ship = nm;
   fleetSetFlagshipStats(nm);
@@ -6086,6 +6171,7 @@ function dockMergeHere(){
   const names = here.map(d => d.name);
   state.dockedShips = (state.dockedShips || []).filter(d => d.portId !== pid);
   state.ships = (state.ships || []).concat(names);
+  if (typeof crewCaptainsEnsure === 'function'){ const _cap = crewCaptainsEnsure(); here.forEach(d => _cap.push(d.captain && (state.officers || []).includes(d.captain) ? d.captain : null)); }   // v3.9.24 — restore stored captains
   state.commandDirect = null;
   const excess = (typeof commandExcessCount === 'function') ? commandExcessCount() : 0;
   const p = getPort(pid);
@@ -6335,6 +6421,7 @@ function loadStateFromJsonText(rawText, fromFile){
     state.officerLoyalty = state.officerLoyalty || {}; state.betrayers = state.betrayers || [];
     if (!state.fleetPortId) state.fleetPortId = state.player.curPort;
     if (typeof dockedEnsureDefaults === 'function') dockedEnsureDefaults(state);   // v3.9.21 — per-port ship storage (dockyard) defaults
+    if (typeof crewEnsureDefaults === 'function') crewEnsureDefaults(state);       // v3.9.24 — ship captains · fleet missions · complaint records
     state.player.passenger = false;
     state.fogPoints = state.fogPoints || []; state.trail = []; state.logs = state.logs || [];
     if (typeof superiorAfterLoad === 'function') superiorAfterLoad();
@@ -7084,7 +7171,7 @@ function beginPrologue(){
     shipHp:sh.hp, shipMaxHp:sh.hp, troops:180, morale:88, fatigue:10,
     reputation:45, warScore:50,
     cargo:{}, cargoCost:{}, ships:[player.ship], fleetPortId: player.curPort, dockedShips:[],
-    officers:[], cabins:{}, officerLoyalty:{}, betrayers:[], discovered:[], reported:[], hints:[],
+    officers:[], cabins:{}, officerLoyalty:{}, shipCaptains:[], fleetMissions:[], fleetMissionReports:[], officerWarned:{}, betrayers:[], discovered:[], reported:[], hints:[],
     visitedPorts:[player.curPort], conquered:{}, firedEvents:EVENTS.filter(ev => ev.y < _sy || (ev.y === _sy && ev.m < 1)).map(ev => ev.id), mods:[], perks:[],
     stats:{ wins:0, duels:0, tradeProfit:0, reported:0, investTotal:0, trades:0, rumors:0, distanceKm:0 },
     aiFleets: spawnAIFleets(), logs:[], fogPoints:[], trail:[],
@@ -7418,9 +7505,10 @@ function renderHUD(force){
   const fStolen = isFleetStolen();
   const _fNameNow = esc(fPortNow ? fPortNow.name : '-');
   const _dockAll = (state.dockedShips || []).length;
-  const fleetTxt = sepNow
+  let fleetTxt = sepNow
     ? (fStolen ? `🏴 Ship that fled:  ${_fNameNow}` : `🚶 You left your ship at  ${_fNameNow} <button class="small paper-btn call-fleet-btn" id="hud-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ Call Ship</button>`) + (_dockAll ? ` <span class="dock-mini">📦 Docked ${_dockAll}</span>` : '')
     : '⚓ Fleet: With You' + (_dockAll ? ` <span class="dock-mini">📦 Docked ${_dockAll}</span>` : '');
+  if (typeof fleetMissionHudHtml === 'function') fleetTxt += fleetMissionHudHtml();   // v3.9.24 — ships on mission & days left
   document.getElementById('hud-tl').innerHTML = `${pt}<div class="who" style="min-width:0;">
     <div class="nm">${esc(p.name)} <span class="badge b-${p.faction}">${p.faction}</span></div>
     <div class="tiny">${rankTitleName()}  · Flagship  ${p.ship}</div>
@@ -7467,6 +7555,7 @@ function renderSheet(){
     <div class="sheet-sec"><h4>Ships · Officers</h4>
       Flagship <b>${p.ship}</b>  · Hull  ${state.shipHp}/${state.shipMaxHp}  · Cargo  ${cargoUsed()}/${cargoCapNow()}${isFleetSeparated() ? ' satchel' : ''}<br>
       ${typeof commandLineText === 'function' ? esc(commandLineText()) + '<br>' : ''}
+      ${(typeof fleetMissionLineText === 'function' && fleetMissionLineText()) ? '🛰 Mission: ' + esc(fleetMissionLineText()) + '<br>' : ''}
       ${CABINS.map(c => { const nm = state.cabins[c.id]; const t = nm ? talentByName(nm) : null; return `${c.name} ${nm ? esc(nm) + (t ? ' ' + aptStars(cabinApt(c.id, t.role)) : '') : '—'}`; }).join(' · ')}<br>
       <span class="muted">Cargo:  ${cargoLines}</span></div>
     <div class="sheet-sec"><h4>Seven Seas Goal</h4>
@@ -7878,6 +7967,8 @@ function closeGenericModal(opts){
     if (state.pendingCapture) { openCaptureModal(); return; }
     if (state._celebPendingOpen && typeof celebOpenArc === 'function'){ const _cid = state._celebPendingOpen; state._celebPendingOpen = null; celebOpenArc(_cid); return; }
     
+    // v3.9.24 — show a pending fleet-mission completion report first
+    if (state.fleetMissionReports && state.fleetMissionReports.length && typeof openFleetMissionReportModal === 'function'){ openFleetMissionReportModal(); return; }
     if (state.superior && state.superior.mission && state.superior.mission.stage === 'report'
         && (typeof superiorCanReportNow !== 'function' || superiorCanReportNow())) superiorReportPrompt();
   }, 45);
@@ -8523,21 +8614,30 @@ function startNavalBattle(enemyName, portId, opts = {}){
     ships.push(_sf);
   }
   
-  // v3.9.22 — exclude the flagship (state.player.ship) wherever it sits in the fleet · only one flagship excluded with duplicate names
+  // v3.9.24 — ships with a captain (state.shipCaptains, index based) get the captain's stat/loyalty bonus in battle
   const _fleetAll = state.ships || [];
   const _flagPos = _fleetAll.indexOf(state.player.ship);
-  const escNames = _fleetAll.filter((_, i) => i !== (_flagPos >= 0 ? _flagPos : 0));
+  const escIdx = _fleetAll.map((_, i) => i).filter(i => i !== (_flagPos >= 0 ? _flagPos : 0));
+  const escNames = escIdx.map(i => _fleetAll[i]);
   const aOffs = btOffsets(escNames.length);
   const _directLeft = (typeof commandDirectList === 'function') ? commandDirectList().slice() : [shipName];
   const _fi = _directLeft.indexOf(shipName); if (_fi >= 0) _directLeft.splice(_fi, 1);
+  const _capNotes = [];
   escNames.forEach((n, i) => {
     const sid = btStyleOfShip(n), st = BT_STYLES[sid];
     const sm = SHIPS_MASTER.find(x => x.name === n) || shMaster;
     const hp = Math.round(sm.hp * 0.9);
     const _di = _directLeft.indexOf(n); const _isDirect = _di >= 0; if (_isDirect) _directLeft.splice(_di, 1);
-    ships.push(btMakeShip({ id:'a' + (i + 1), side:'ally', name: n, originName: n, style: sid, x: 440 - i * 16 - (aOffs[i] === 0 && escNames.length > 1 ? 22 : 0), y: BT_H/2 + aOffs[i], heading: 0,
-      hp, maxHp: hp, armor: st.armor, gunsSide: st.gunsSide, dmg: st.dmg * (0.5 + naval / 300) * gunPow * 0.9,
-      reloadMax: st.reload * 1.08 * _witR, reload: st.reload * 0.55 * _witR, speed: st.speed * (1 + 0.04 * cabinPower('navigator')), flag: st.flag, commandRole: _isDirect ? 'direct' : 'delegate' }));
+    const _capNm = (typeof shipCaptainOf === 'function') ? shipCaptainOf(escIdx[i]) : null;
+    const _cb = (_capNm && typeof shipCaptainBonus === 'function') ? shipCaptainBonus(_capNm) : null;
+    const _es = btMakeShip({ id:'a' + (i + 1), side:'ally', name: n, originName: n, style: sid, x: 440 - i * 16 - (aOffs[i] === 0 && escNames.length > 1 ? 22 : 0), y: BT_H/2 + aOffs[i], heading: 0,
+      hp, maxHp: hp, armor: st.armor, gunsSide: st.gunsSide, dmg: st.dmg * (0.5 + naval / 300) * gunPow * 0.9 * (_cb ? _cb.dmgMul : 1),
+      reloadMax: st.reload * 1.08 * _witR, reload: st.reload * 0.55 * _witR, speed: st.speed * (1 + 0.04 * cabinPower('navigator')), flag: st.flag, commandRole: _isDirect ? 'direct' : 'delegate' });
+    if (_cb){
+      _es.captainName = _capNm; _es.capLoyalty = _cb.loyalty; _es.capHitMul = _cb.hitMul; _es.capDmgTaken = _cb.dmgTaken; _es.capMoraleResist = _cb.moraleResist; _es.capDmgMul = _cb.dmgMul;
+      _capNotes.push(`${n} ${_capNm} (firepower +${_cb.dmgPct}% · accuracy +${_cb.hitPct}%${_cb.loyalty < 30 ? ' · ⚠ mutiny risk' : ''})`);
+    }
+    ships.push(_es);
   });
   
   const _v37AllyJoin = (_v37Ally && _v37Ally.faction) ? { faction: _v37Ally.faction, count: _v37Ally.count, source: _v37Ally.source, names: [] } : null;
@@ -8617,6 +8717,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     '💣 Place enemies in the port/starboard arcs (broadside) to fire · ⚔ Board when flagship below 65%'
   ];
   if (_v37AllyJoin) battle.logs.unshift(`📯 ${_v37AllyJoin.faction} ${_v37AllyJoin.source === 'distress' ? 'relief ships' : 'reinforcement fleet'} ${_v37AllyJoin.count} ships joined!`);
+  if (_capNotes.length) battle.logs.unshift('👤 Captain bonus — ' + _capNotes.join(' · '));   // v3.9.24 — captains assigned to ships
   document.getElementById('bt-title').textContent = '⚓ ' + enemyName;   // v3.9.23 — shorter title keeps the battle header on one line on 360px phones
   document.getElementById('bt-weather').textContent = battleWeatherName();
   btRenderStatLine();
@@ -8829,7 +8930,13 @@ function btStatMods(){
 }
 function btFireSuccessChance(){ return clamp(0.55 + btStatMods().wit * 0.004, 0, 0.98); }   
 function btBoardPersuadeChance(){ return clamp(0.04 + btStatMods().diploAlly * 0.5, 0, 0.20); }   
-function btMoraleLoss(base){ return base * (1 - btStatMods().leadMorale); }                    
+function btCaptainMoraleResist(){   // v3.9.24 — best morale-loss resistance among surviving allied captains
+  if (!battle) return 0;
+  let m = 0;
+  battle.ships.forEach(s => { if (s.side === 'ally' && s.alive && s.capMoraleResist > m) m = s.capMoraleResist; });
+  return m;
+}
+function btMoraleLoss(base){ return base * (1 - btStatMods().leadMorale) * (1 - btCaptainMoraleResist()); }                    
 function btStatLineText(){
   const m = btStatMods();
   return `Command mods — Naval ${Math.round(m.naval)} · Lead ${Math.round(m.lead)} (dmg −${Math.round(m.leadArmor * 100)}% · morale +${Math.round(m.leadMorale * 100)}%) · Int ${Math.round(m.wit)} (reload −${Math.round(m.witReload * 100)}% · fire +${Math.round(m.wit * 0.4)}%) · Diplo ${Math.round(m.diplo)} (reinforce +${Math.round(m.diploAlly * 100)}%)`;
@@ -8843,6 +8950,7 @@ function btHitChance(shooter, target, dist){
   let base = shooter.side === 'ally' ? 0.85 : (0.47 + (battle.war ? 0.05 : 0) + (battle.boss ? 0.04 : 0));
   let ch = distF * base;
   if (shooter.side === 'ally') ch *= (0.92 + (state.player.naval || 0) / 500);
+  if (shooter.side === 'ally' && shooter.capHitMul) ch *= shooter.capHitMul;   // v3.9.24 — captain accuracy bonus
   if (target.evade > 0) ch *= 0.28;
   if (target.curSpeed > target.maxSpeed * 0.72) ch *= 0.88;
   return clamp(ch, 0.05, 0.95);
@@ -9368,7 +9476,7 @@ function surrenderAcceptImmediateRecruit(){
   const c = state.captivity; if (!c){ closeSurrenderModal(); return; }
   closeSurrenderModal();
   // accept — keep/return my ships (give back a seized prize ship if any)
-  if (c.seizedShip){ state.ships = state.ships || []; state.ships.push(c.seizedShip); c.seizedShip = null; }
+  if (c.seizedShip){ if (typeof crewPushShip === 'function') crewPushShip(c.seizedShip, null); else { state.ships = state.ships || []; state.ships.push(c.seizedShip); } c.seizedShip = null; }
   if (typeof prisonAcceptRecruitOffer === 'function') prisonAcceptRecruitOffer();
   renderHUD(true); if (typeof drawMap === 'function') drawMap(); if (typeof saveGame === 'function') saveGame(true);
 }
@@ -9528,8 +9636,7 @@ function surrenderCaptureEnemyShip(id){
   if (!s) return;
   const nm = btSurrenderShipName(s);
   if (!nm) return;
-  state.ships = state.ships || [];
-  state.ships.push(nm);
+  if (typeof crewPushShip === 'function') crewPushShip(nm, null); else { state.ships = state.ships || []; state.ships.push(nm); }   // v3.9.24 — add captain slot
   s.captured = true; s.alive = false; s.hp = 0; s.surrendered = true; s.dead = true;
   battle.stats.captured = (battle.stats.captured || 0) + 1;
   if (s.isFlag) battle.stats.capturedFlag = true;
@@ -9644,7 +9751,7 @@ function btDamage(target, dmg, o){
   if (!target || !target.alive || !(dmg > 0)) return;
   
   
-  if (battle && target.side === 'ally') dmg = dmg * (1 - btStatMods().leadArmor) * ((typeof collabHazmatMult === 'function') ? collabHazmatMult() : 1);
+  if (battle && target.side === 'ally') dmg = dmg * (1 - btStatMods().leadArmor) * ((target.capDmgTaken) ? target.capDmgTaken : 1) * ((typeof collabHazmatMult === 'function') ? collabHazmatMult() : 1);   // v3.9.24 — captain damage resistance
   target.hp = Math.max(0, target.hp - dmg);
   target.flash = 0.16;
   if (battle){
@@ -10087,7 +10194,9 @@ function finishBattle(win, opts){
   lostShips.forEach(s => {   // v3.9.22 — an escort with the same name as the flagship is still removed (the flagship entry is kept)
     const _arr = state.ships || []; const _fi = _arr.indexOf(state.player.ship);
     let _i = _arr.lastIndexOf(s.originName); if (_i === _fi) _i = _arr.indexOf(s.originName);
-    if (_i >= 0 && _i !== _fi) _arr.splice(_i, 1);
+    if (_i >= 0 && _i !== _fi){
+      if (typeof crewSpliceShip === 'function') crewSpliceShip(_i, 1); else _arr.splice(_i, 1);   // v3.9.24 — remove the captain slot at the same index
+    }
   });
   b.stats.escortsLost = lostShips.length;
   if (win){
@@ -11302,7 +11411,7 @@ function prisonSurrenderSeizedShip(){
   }
   if (idx < 0) return null;
   const nm = ships[idx];
-  ships.splice(idx, 1);
+  if (typeof crewSpliceShip === 'function') crewSpliceShip(idx, 1); else ships.splice(idx, 1);   // v3.9.24 — remove the captain slot at the same index
   // minimal safety — if the flagship was seized, promote the first remaining ship so state.player.ship stays in the fleet
   if (nm === flag && ships.length){
     const nf = ships[0];
@@ -16474,17 +16583,40 @@ function commandShipRowsHtml(){
     else isDirect = false;
     const _dup = _nameCnt[nm] > 1;
     const sh = (typeof SHIPS_MASTER !== 'undefined' ? SHIPS_MASTER.find(x => x.name === nm) : null) || {};
-    return `<div class="cmd-row" data-ship="${esc(nm)}" data-direct="${isDirect ? '1' : '0'}">
+    return `<div class="cmd-row" data-ship="${esc(nm)}" data-direct="${isDirect ? '1' : '0'}" data-idx="${i}">
       <div class="cmd-row-head"><b class="cmd-ship-nm">${isFlag ? '🚩 ' : ''}${esc(nm)}</b>${isFlag ? '<span class="badge cmd-flag-badge">Flagship</span>' : ''}
         <span class="cmd-badge ${isDirect ? 'direct' : 'delegate'}" id="cmd-badge-${i}">${isDirect ? '🎖 Direct Command' : '🤖 Delegated (auto-escort)'}</span></div>
       <div class="cmd-row-sub"><span class="tiny"> · Hull  ${sh.hp != null ? sh.hp : '-'}  · Firepower  ${sh.atk != null ? sh.atk : '-'}  · Cargo  ${sh.cargo != null ? sh.cargo : '-'}${isFlag ? ' · Flagship: always direct' : ''}</span>
         ${isFlag || _dup ? '' : `<button class="small paper-btn cmd-flag-btn" id="cmd-flag-${i}" onclick="commandSetFlagship(${i})">🚩 as Flagship</button><button class="small paper-btn cmd-toggle-btn" id="cmd-toggle-${i}" onclick="commandToggleDirect(${i})">${isDirect ? '🤖 to delegation' : '🎖 to direct command'}</button>`}</div>
+      ${typeof cmdShipCaptainHtml === 'function' ? cmdShipCaptainHtml(i, nm, isFlag) : ''}
     </div>`;
   }).join('');
   const note = lim === Infinity
     ? `<div class="ps-note">As an Independent Captain (or Grand Admiral),  <b>full fleet direct command</b> is unlocked — all ships answer the flagship's order (Broadside) together.</div>`
     : `<div class="ps-note" id="cmd-limit-note">Currently  <b>${esc(V36_COMMAND_RANK_LABEL[superiorRankIdx(state.superior.merit || 0, superiorServiceDays(state.superior))])}</b>  — direct command  <b>${direct.length}/${lim} ships</b>${nextHint ? ' · ' + esc(nextHint) : ''}${excess ? `  · 🤖 excess  <b>${excess} ships</b> is delegated and moves, fires and escorts automatically in naval battles` : ''}. The flagship is always under direct command; within the limit you can switch other ships with 🎖/🤖.</div>`;
-  return `<div class="cmd-list" id="cmd-list">${rows || '<p class="muted">You have no ships.</p>'}</div>${note}`;
+  const _fmBlock = (typeof fleetMissionActiveHtml === 'function') ? fleetMissionActiveHtml() : '';   // v3.9.24 — ships on mission & days left
+  return `<div class="cmd-list" id="cmd-list">${rows || '<p class="muted">You have no ships.</p>'}</div>${_fmBlock}${note}`;
+}
+/* v3.9.24 — per-ship captain (index based) · dispatch mission button */
+function cmdShipCaptainHtml(i, nm, isFlag){
+  if (isFlag) return `<div class="cmd-cap-row" data-cap="flag"><span class="tiny cap-at">👤 🚩 Flagship — captain is you</span></div>`;
+  if (!state) return '';
+  const capName = (typeof shipCaptainOf === 'function') ? shipCaptainOf(i) : null;
+  const opts = ['<option value="">— Assign a captain —</option>'].concat((state.officers || []).map(o => {
+    const t = talentByName(o); const role = t ? t.role : 'Officer';
+    const mm = (typeof crewMissionOfOfficer === 'function') ? crewMissionOfOfficer(o) : null;
+    return `<option value="${esc(o)}" ${capName === o ? 'selected' : ''} ${mm ? 'disabled' : ''}>${esc(o)} (${esc(role)}) Loyalty ${officerLoyaltyOf(o)}${mm ? ' · 🛰 on mission' : ''}</option>`;
+  })).join('');
+  const warn = capName && typeof crewCaptainWarnHtml === 'function' ? crewCaptainWarnHtml(capName) : '';
+  return `<div class="cmd-cap-row" data-cap="${esc(capName || '')}">` +
+    `<span class="tiny cap-at">👤 Captain</span>` +
+    `<select class="ship-cap-sel" id="ship-cap-${i}" data-idx="${i}" onchange="assignShipCaptain(${i}, this.value)" title="Assign this ship's captain — no cabin double duty">${opts}</select>` +
+    warn +
+    `<button class="small paper-btn cmd-fm-btn" id="cmd-fm-${i}" onclick="openFleetMissionModal(${i})">🛰 Dispatch</button>` +
+    `</div>` +
+    (capName
+      ? `<div class="tiny cmd-cap-eff" id="cmd-cap-eff-${i}">⚔ ${esc(shipCaptainBonusText(capName))}</div>`
+      : `<div class="tiny cmd-cap-eff muted" id="cmd-cap-eff-${i}">Assign a captain to unlock naval bonuses and dispatch missions</div>`);
 }
 function openCommandModal(){
   if (!state) return;
@@ -24983,6 +25115,700 @@ function landNpcDrawGlobe(c, w, h){
     landNpcDrawIcon(c, q[0], q[1], r, u);
     if (ppd >= 12) landNpcDrawLabel(c, q[0], q[1], r, u, placed);
   });
+}
+
+
+/* ============================================================================
+   part 25 (v3.9.24) — officer dismissal · per-ship captains · fleet dispatch missions · low-loyalty desertion
+   · state.shipCaptains        : array the same length as state.ships (captain name or null per index).
+                                 Index based, so duplicate ship names (v3.9.22) never mix up.
+   · state.fleetMissions       : [{ id, kind, ship, captain, portId, startDay, endDay, days }]
+                                 A ship on mission leaves state.ships (no sailing · battle · upkeep · cargo).
+   · state.fleetMissionReports : completion report queue — shown one at a time as a modal
+   · state.officerWarned       : one-time complaint warning record (loyalty 30-44)
+============================================================================ */
+
+const CREW_IDLE_EVERY = 7;              // idle (no cabin · captaincy · mission): every 7 days
+const CREW_IDLE_FLOOR = 32;             // slow decay floor
+const CREW_WARN_LOYALTY = 45;           // 30-44 = complaint warning
+const CREW_DESERT_LOYALTY = 30;         // < 30 = actual desertion check
+const CREW_DESERT_EVERY = 3;            // desertion check every 3 days
+const CREW_STEAL_NORMAL = 0.06;         // fleet captain steals the ship (loyalty 15-29)
+const CREW_STEAL_LOW = 0.15;            // loyalty < 15
+const CREW_STEAL_MISSION = 0.03;        // tiny chance to run off with the mission ship
+
+const FLEET_MISSION_ORDER = ['trade', 'scout', 'patrol'];
+const FLEET_MISSION_KINDS = {
+  trade: {
+    id: 'trade', icon: '💰', name: 'Trade Voyage', days: [5, 12],
+    desc: 'Sail to nearby ports, buying and selling cargo for a ducat profit',
+    gain: 'Ducat profit · Renown +1~2 · low ambush risk'
+  },
+  scout: {
+    id: 'scout', icon: '🧭', name: 'Coastal Survey', days: [4, 8],
+    desc: 'Survey nearby waters to find undiscovered sites — academy report points',
+    gain: '1 undiscovered site · Renown +2~3 · Merit +3'
+  },
+  patrol: {
+    id: 'patrol', icon: '⚔️', name: 'Patrol & Raid', days: [6, 10],
+    desc: 'Hunt pirate and wokou bands — higher captain Gunnery and Navigation help',
+    gain: 'Ducats & loot · Merit +5 · Renown +3 · failure: repairs & wounds'
+  }
+};
+const FLEET_MISSION_LOOT = ['spice', 'silk', 'pearl', 'ceramic', 'cotton', 'sugar', 'copper', 'tea'];
+
+/* ---------- defaults · synchronisation ---------- */
+function crewEnsureDefaults(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  if (!st) return st;
+  if (!Array.isArray(st.officers)) st.officers = [];
+  if (!Array.isArray(st.shipCaptains)) st.shipCaptains = [];
+  if (!Array.isArray(st.fleetMissions)) st.fleetMissions = [];
+  if (!Array.isArray(st.fleetMissionReports)) st.fleetMissionReports = [];
+  if (!st.officerWarned || typeof st.officerWarned !== 'object') st.officerWarned = {};
+  st.fleetMissions = st.fleetMissions.filter(m => m && m.ship && m.captain && m.kind && m.endDay != null);
+  crewCaptainsEnsure(st);
+  return st;
+}
+function crewCaptainsEnsure(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  if (!st) return [];
+  const ships = st.ships || [];
+  if (!Array.isArray(st.shipCaptains)) st.shipCaptains = [];
+  const cap = st.shipCaptains;
+  while (cap.length < ships.length) cap.push(null);
+  if (cap.length > ships.length) cap.length = ships.length;
+  const onMission = new Set((st.fleetMissions || []).map(m => m && m.captain).filter(Boolean));
+  const seen = new Set();
+  for (let i = 0; i < cap.length; i++){
+    const nm = cap[i];
+    if (!nm){ cap[i] = null; continue; }
+    if (!(st.officers || []).includes(nm) || seen.has(nm) || onMission.has(nm)){ cap[i] = null; continue; }
+    seen.add(nm);
+  }
+  return cap;
+}
+function shipCaptainOf(idx){ const cap = crewCaptainsEnsure(); return cap[idx] || null; }
+function shipCaptainIdxOf(name){ const cap = crewCaptainsEnsure(); return name ? cap.indexOf(name) : -1; }
+/* shared ship-list edits — keep state.ships and state.shipCaptains the same length */
+function crewSpliceShip(idx, n){
+  if (!state) return;
+  state.ships = state.ships || [];
+  const cap = crewCaptainsEnsure();
+  const cnt = (n == null) ? 1 : n;
+  state.ships.splice(idx, cnt);
+  cap.splice(idx, cnt);
+}
+function crewPushShip(name, captain){
+  if (!state) return;
+  state.ships = state.ships || [];
+  const cap = crewCaptainsEnsure();
+  state.ships.push(name);
+  cap.push((captain && (state.officers || []).includes(captain)) ? captain : null);
+}
+function crewUnshiftShip(name, captain){
+  if (!state) return;
+  state.ships = state.ships || [];
+  const cap = crewCaptainsEnsure();
+  state.ships.unshift(name);
+  cap.unshift((captain && (state.officers || []).includes(captain)) ? captain : null);
+}
+
+/* ---------- officer assignment state ---------- */
+function crewMissionOfOfficer(name){
+  if (!state || !Array.isArray(state.fleetMissions) || !name) return null;
+  return state.fleetMissions.find(m => m && m.captain === name) || null;
+}
+function crewCabinOfOfficer(name){
+  if (!state || !name) return null;
+  const cid = Object.keys(state.cabins || {}).find(k => state.cabins[k] === name);
+  return cid || null;
+}
+function crewIsAssigned(name){
+  if (!state || !name) return false;
+  if (Object.values(state.cabins || {}).includes(name)) return true;
+  if (crewCaptainsEnsure().includes(name)) return true;
+  if (crewMissionOfOfficer(name)) return true;
+  return false;
+}
+function crewAssignedSet(){
+  const s = new Set(Object.values((state && state.cabins) || {}).filter(Boolean));
+  ((state && state.shipCaptains) || []).forEach(n => { if (n) s.add(n); });
+  ((state && state.fleetMissions) || []).forEach(m => { if (m && m.captain) s.add(m.captain); });
+  return s;
+}
+function crewLoyaltyText(name){ return `Loyalty ${officerLoyaltyOf(name)}`; }
+function crewCaptainWarnHtml(name){
+  const l = officerLoyaltyOf(name);
+  if (l < CREW_DESERT_LOYALTY) return '<span class="cap-warn">⚠ mutiny/desertion risk</span>';
+  if (l < CREW_WARN_LOYALTY) return '<span class="cap-warn mid">⚠ discontent</span>';
+  return '';
+}
+
+/* ============================================================================
+   1) Officer dismissal — [Dismiss] → confirm modal → officers/cabins/shipCaptains cleanup
+============================================================================ */
+function openDismissConfirm(name){
+  if (!state) return;
+  if (!(state.officers || []).includes(name)){ toast('Not one of your officers'); return; }
+  const t = talentByName(name) || { role: 'Officer' };
+  const loy = officerLoyaltyOf(name);
+  const m = crewMissionOfOfficer(name);
+  const capIdx = shipCaptainIdxOf(name);
+  const shipNm = capIdx >= 0 ? ((state.ships || [])[capIdx] || null) : null;
+  const cab = crewCabinOfOfficer(name);
+  const locked = !!m;
+  const def = m ? (FLEET_MISSION_KINDS[m.kind] || { name: m.kind }) : null;
+  const remain = m ? Math.max(0, (m.endDay || 0) - (state.dayCount || 0)) : 0;
+  const html =
+    `<div class="dm-head">${ROLE_ICON[t.role] || '👤'} <b>${esc(name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(t.role)}</span> ${loyaltyBadge(name)}</div>` +
+    `<p class="dm-line">Dismissing <b>${esc(name)}</b> removes them from the fleet and releases every <b>cabin and captain assignment</b>. No severance pay.</p>` +
+    `<p class="dm-line">Re-hiring means recruiting again at a tavern, with a fresh loyalty roll.</p>` +
+    (m ? `<p class="dm-warn" id="dismiss-lock">🛰 On mission — ${esc(m.ship)} · ${esc(def.name)} · D-${remain} · can be dismissed after returning</p>` : '') +
+    (shipNm ? `<p class="dm-note">⚓ Released as captain of ${esc(shipNm)}</p>` : '') +
+    (cab ? `<p class="dm-note">${esc((CABIN_BY_ID[cab] || {}).name || cab)} cabin released</p>` : '') +
+    ((!shipNm && !cab && !m) ? `<p class="dm-note">Currently has no cabin, captaincy or mission duty</p>` : '') +
+    `<div class="sc-btns">` +
+      `<button class="primary sc-btn" id="dismiss-confirm-btn" ${locked ? 'disabled' : ''} onclick="dismissOfficer('${esc(name)}')"><b>⚖ Confirm Dismissal</b><div class="sc-sub">${locked ? 'on mission — after return' : 'releases cabin/captaincy'}</div></button>` +
+      `<button class="paper-btn sc-btn" id="dismiss-cancel-btn" onclick="closeGenericModal()"><b>Cancel</b><div class="sc-sub">keep them</div></button>` +
+    `</div>`;
+  openSimpleModal(`⚖ Dismiss Officer — ${name}`, html);
+}
+function dismissOfficer(name){
+  if (!state) return false;
+  if (!(state.officers || []).includes(name)){ closeGenericModal(); return false; }
+  const m = crewMissionOfOfficer(name);
+  if (m){
+    const def = FLEET_MISSION_KINDS[m.kind] || { name: m.kind };
+    toast(`🛰 ${name} — ${m.ship} ${def.name} is on mission · dismiss after returning`, 2600);
+    return false;
+  }
+  const t = talentByName(name) || { role: 'Officer' };
+  const loy = officerLoyaltyOf(name);
+  const capPre = crewCaptainsEnsure();
+  const prevCapIdx = capPre.indexOf(name);
+  const releasedShip = prevCapIdx >= 0 ? ((state.ships || [])[prevCapIdx] || '') : '';
+  state.officers = (state.officers || []).filter(x => x !== name);
+  Object.keys(state.cabins || {}).forEach(k => { if (state.cabins[k] === name) state.cabins[k] = null; });
+  const cap = crewCaptainsEnsure();
+  for (let i = 0; i < cap.length; i++){ if (cap[i] === name) cap[i] = null; }
+  if (state.officerWarned) delete state.officerWarned[name];
+  addLog(`⚖ Dismissed officer ${name} (${t.role}) — cabin and captaincy released`);
+  if (typeof v35History === 'function') v35History('officer-dismiss', `⚖ Dismissed officer ${name} (${t.role}) · Loyalty ${loy}${releasedShip ? ' · released ' + releasedShip + ' captaincy' : ''}`);
+  closeGenericModal();
+  sfx('click');
+  toast(`⚖ ${name} dismissed — ${(state.officers || []).length} officers left${releasedShip ? ' · ' + releasedShip + ' captaincy released' : ''}`, 2400);
+  if (typeof refreshCommandLine === 'function') refreshCommandLine();
+  renderHUD(true);
+  if (document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  autoSave();
+  return true;
+}
+
+/* ============================================================================
+   2) Per-ship captain — select in the command list (index based · no cabin double duty · moving a captain)
+============================================================================ */
+function shipCaptainBonus(name){
+  if (!name) return null;
+  const t = (typeof talentByName === 'function') ? talentByName(name) : null;
+  if (!t) return null;
+  const st = t.stats || {};
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 50);
+  const nav = clamp(num(st.nav), 0, 100), gun = clamp(num(st.gun), 0, 100), surv = clamp(num(st.surv), 0, 100);
+  const loyalty = officerLoyaltyOf(name);
+  // loyalty scaling — 70+ full · 50-69 85% · 30-49 60% · <30 30% (mutiny / desertion risk)
+  const loyMul = loyalty >= 70 ? 1 : loyalty >= 50 ? 0.85 : loyalty >= 30 ? 0.6 : 0.3;
+  const roleAdd = (t.role === 'General') ? 0.04 : (t.role === 'Master Gunner') ? 0.025 : 0;   // leadership · gunnery
+  const dmgAdd = Math.min(0.26, gun * 0.0014 + nav * 0.0005 + roleAdd) * loyMul;    // firepower
+  const hitAdd = Math.min(0.16, nav * 0.0009 + gun * 0.0002) * loyMul;              // accuracy
+  const resAdd = Math.min(0.16, surv * 0.0009 + nav * 0.0002) * loyMul;             // damage resistance
+  const morAdd = Math.min(0.12, surv * 0.0008 + roleAdd) * loyMul;                  // morale-loss resistance
+  return { name, role: t.role, loyalty, loyMul,
+    dmgMul: 1 + dmgAdd, hitMul: 1 + hitAdd, dmgTaken: 1 - resAdd, moraleResist: morAdd,
+    dmgPct: Math.round(dmgAdd * 100), hitPct: Math.round(hitAdd * 100), resPct: Math.round(resAdd * 100), morPct: Math.round(morAdd * 100) };
+}
+function shipCaptainBonusText(name){
+  const b = shipCaptainBonus(name);
+  if (!b) return '';
+  return `Firepower +${b.dmgPct}% · Accuracy +${b.hitPct}% · Damage resist ${b.resPct}% · Morale resist ${b.morPct}%`;
+}
+function assignShipCaptain(idx, name){
+  if (!state) return false;
+  const ships = state.ships || [];
+  const shipNm = ships[idx]; if (!shipNm) return false;
+  const flagIdx = ships.indexOf(state.player.ship);
+  if (idx === flagIdx){ toast('🚩 The flagship is commanded by you', 2200); return false; }
+  const cap = crewCaptainsEnsure();
+  const rerender = () => {
+    if (document.getElementById('modal-generic').classList.contains('show') && document.getElementById('cmd-list')) openCommandModal();
+    else if (document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  };
+  if (!name){
+    const prev = cap[idx] || null;
+    cap[idx] = null;
+    if (prev){
+      addLog(`👤 ${shipNm} captain released — ${prev}`);
+      toast(`👤 ${shipNm} captain released — ${prev}`, 2200);
+    }
+    sfx('click'); renderHUD(true); rerender(); autoSave();
+    return true;
+  }
+  if (!(state.officers || []).includes(name)){ toast('Not one of your officers', 2000); return false; }
+  const mm = crewMissionOfOfficer(name);
+  if (mm){
+    const def = FLEET_MISSION_KINDS[mm.kind] || { name: mm.kind };
+    toast(`🛰 ${name} — ${mm.ship} ${def.name} is on mission · assign after returning`, 2600);
+    rerender();
+    return false;
+  }
+  const notes = [];
+  const prevIdx = cap.indexOf(name);
+  if (prevIdx >= 0 && prevIdx !== idx){ cap[prevIdx] = null; notes.push(`${ships[prevIdx]} captaincy released`); }
+  // no cabin double duty — a captain leaves the cabin
+  const cabId = crewCabinOfOfficer(name);
+  if (cabId){ state.cabins[cabId] = null; notes.push(`${(CABIN_BY_ID[cabId] || {}).name || cabId} cabin released`); }
+  cap[idx] = name;
+  addLog(`👤 ${shipNm} captain — ${name}` + (notes.length ? ` (${notes.join(' · ')})` : ''));
+  sfx('click');
+  toast(`👤 ${shipNm} captain — ${name}` + (notes.length ? ` · ${notes.join(' · ')}` : ''), 2600);
+  if (typeof refreshCommandLine === 'function' && document.getElementById('cmd-limit-line')) refreshCommandLine();
+  renderHUD(true); rerender(); autoSave();
+  return true;
+}
+/* ships away on mission, shown in the fleet command list */
+function fleetMissionActiveHtml(){
+  const list = (state && state.fleetMissions) || [];
+  if (!list.length) return '';
+  return `<div class="fm-active" id="cmd-fm-list">${list.map(m => {
+    const def = FLEET_MISSION_KINDS[m.kind] || { icon: '🛰', name: m.kind };
+    const remain = Math.max(0, (m.endDay || 0) - ((state && state.dayCount) || 0));
+    return `<div class="fm-row" data-fm="${esc(m.kind)}">${def.icon} <b>${esc(m.ship)}</b> · ${esc(def.name)} · <span class="fm-remain">D-${remain}</span> · Capt. ${esc(m.captain)}</div>`;
+  }).join('')}</div>`;
+}
+
+/* ============================================================================
+   3) Fleet dispatch missions — Trade Voyage · Coastal Survey · Patrol & Raid
+============================================================================ */
+function fleetMissionDef(kind){ return FLEET_MISSION_KINDS[kind] || null; }
+function fleetMissionRemain(m){ return Math.max(0, (m.endDay || 0) - ((state && state.dayCount) || 0)); }
+function fleetMissionActiveCount(){ return (state && state.fleetMissions) ? state.fleetMissions.length : 0; }
+function fleetMissionCanSend(idx){
+  if (!state) return { ok: false, why: 'no state' };
+  const ships = state.ships || [];
+  const nm = ships[idx]; if (!nm) return { ok: false, why: 'no ship' };
+  const flagIdx = ships.indexOf(state.player.ship);
+  if (idx === flagIdx) return { ok: false, why: 'the flagship cannot be dispatched' };
+  if (typeof AMPH_SHIP_NAME !== 'undefined' && nm === AMPH_SHIP_NAME) return { ok: false, why: 'the Amphibious Vessel cannot be dispatched' };
+  const capName = shipCaptainOf(idx);
+  if (!capName) return { ok: false, why: 'assign a captain first' };
+  if (crewMissionOfOfficer(capName)) return { ok: false, why: 'captain is already on a mission' };
+  return { ok: true, captain: capName, ship: nm };
+}
+function fleetMissionDaysFor(kind, captainName){
+  const def = fleetMissionDef(kind); if (!def) return 0;
+  let d = randInt(def.days[0], def.days[1]);
+  const t = talentByName(captainName);
+  const nav = (t && t.stats && t.stats.nav != null) ? Number(t.stats.nav) : 50;
+  const cut = nav >= 90 ? 2 : nav >= 70 ? 1 : 0;   // high Navigation shortens the trip (down to the minimum)
+  return Math.max(def.days[0], d - cut);
+}
+function openFleetMissionModal(idx){
+  if (!state) return;
+  const ships = state.ships || [];
+  const ship = ships[idx];
+  if (!ship){ toast('Ship not found'); return; }
+  const chk = fleetMissionCanSend(idx);
+  if (!chk.ok){ toast(`⚓ ${ship} — ${chk.why}`, 2400); return; }
+  const capName = chk.captain;
+  const lowLoy = officerLoyaltyOf(capName) < CREW_DESERT_LOYALTY;
+  const cards = FLEET_MISSION_ORDER.map(kind => {
+    const d = FLEET_MISSION_KINDS[kind];
+    return `<div class="fm-card" data-kind="${kind}">` +
+      `<div class="fm-card-head">${d.icon} <b>${esc(d.name)}</b> <span class="fm-days">${d.days[0]}~${d.days[1]}d</span></div>` +
+      `<div class="fm-desc">${esc(d.desc)}</div>` +
+      `<div class="fm-gain">${esc(d.gain)}</div>` +
+      `<button class="small primary fm-go-btn" id="fm-go-${kind}" onclick="startFleetMission(${idx},'${kind}')">Dispatch: ${esc(d.name)}</button>` +
+      `</div>`;
+  }).join('');
+  const html = `<div class="fm-head"><b>${esc(ship)}</b> · Captain <b>${esc(capName)}</b> ${loyaltyBadge(capName)}</div>` +
+    (lowLoy ? `<div class="fm-warn">⚠ Captain loyalty ${officerLoyaltyOf(capName)} — mutiny / desertion risk (desertion is checked even on mission)</div>` : '') +
+    `<div class="fm-list">${cards}</div>` +
+    `<div class="sc-note">A ship on mission leaves the fleet: no battles, upkeep or cargo space. It advances automatically one day at a time and sends a report when done.</div>`;
+  openSimpleModal(`🛰 Dispatch Mission — ${ship}`, html);
+}
+function startFleetMission(idx, kind){
+  if (!state) return null;
+  const def = fleetMissionDef(kind); if (!def) return null;
+  const chk = fleetMissionCanSend(idx);
+  if (!chk.ok){ toast(`⚓ ${chk.why}`, 2200); return null; }
+  const ships = state.ships || [];
+  const ship = ships[idx], captain = chk.captain;
+  const days = fleetMissionDaysFor(kind, captain);
+  const portId = state.player.curPort;
+  const seq = (state.fleetMissionSeq = (state.fleetMissionSeq || 0) + 1);
+  const m = { id: 'fm' + ((state.dayCount || 0) + '_' + seq), kind, ship, captain, portId, homePortId: portId,
+              startDay: state.dayCount || 0, endDay: (state.dayCount || 0) + days, days };
+  crewSpliceShip(idx, 1);
+  state.fleetMissions = state.fleetMissions || [];
+  state.fleetMissions.push(m);
+  if (Array.isArray(state.commandDirect)) state.commandDirect = state.commandDirect.filter(n => (state.ships || []).includes(n));
+  addLog(`🛰 ${ship} dispatched — Capt. ${captain} · ${def.name} (${days} days)`);
+  if (typeof v35History === 'function') v35History('fleet-mission', `🛰 ${ship} dispatched — Capt. ${captain} · ${def.name} (${days} days · from ${(getPort(portId) || {}).name || '-'})`);
+  sfx('win');
+  toast(`🛰 ${ship} departs — ${def.name} (${days} days) · Capt. ${captain}`, 2600);
+  closeGenericModal();
+  renderHUD(true);
+  if (document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  saveGame(true);
+  return m;
+}
+function fleetScoutPickDiscovery(homePort){
+  if (!state) return null;
+  const disc = state.discovered || [];
+  let pool = DISCOVERIES.filter(d => !disc.includes(d.id));
+  if (!pool.length) return null;
+  const rid = (homePort && typeof regionOfPort === 'function') ? regionOfPort(homePort) : null;
+  if (rid){ const same = pool.filter(d => DISC_REGION[d.id] === rid); if (same.length) pool = same; }
+  const px = homePort ? (homePort.dockX != null ? homePort.dockX : homePort.x) : state.player.x;
+  const py = homePort ? (homePort.dockY != null ? homePort.dockY : homePort.y) : state.player.y;
+  let best = null, bd = 1e18;
+  pool.forEach(d => { const dd = wDist(px, py, d.x, d.y); if (dd < bd){ bd = dd; best = d; } });
+  return best;
+}
+function fleetMissionLoot(){
+  const pool = FLEET_MISSION_LOOT.filter(id => GOODS.some(g => g.id === id));
+  if (!pool.length) return [];
+  const n = Math.random() < 0.45 ? 2 : 1;
+  const out = [];
+  for (let i = 0; i < n; i++){
+    const id = pool[Math.floor(Math.random() * pool.length) % pool.length];
+    const qty = randInt(1, 2);
+    const ex = out.find(x => x.id === id);
+    if (ex) ex.qty += qty; else out.push({ id, qty });
+  }
+  return out;
+}
+function fleetMissionAddCargo(list, res){
+  if (!list || !list.length) return;
+  list.forEach(g => {
+    const room = Math.max(0, cargoCapNow() - cargoUsed());
+    const take = Math.min(g.qty, room);
+    if (take > 0){
+      const before = state.cargo[g.id] || 0;
+      state.cargo[g.id] = before + take;
+      state.cargoCost = state.cargoCost || {};
+      if (before > 0 && state.cargoCost[g.id] != null) state.cargoCost[g.id] = (state.cargoCost[g.id] * before) / (before + take);
+      else state.cargoCost[g.id] = 0;
+      res.cargoTaken.push({ id: g.id, qty: take });
+    }
+    if (g.qty > take){
+      const base = ((GOODS.find(x => x.id === g.id) || { base: 30 }).base) * 0.7;
+      const extra = Math.round((g.qty - take) * base);
+      state.silver = (state.silver || 0) + extra;
+      res.silver += extra;
+      res.notes.push('Excess over cargo capacity sold locally');
+    }
+  });
+}
+function resolveFleetMission(m){
+  const def = FLEET_MISSION_KINDS[m.kind] || { icon: '🛰', name: m.kind };
+  const t = talentByName(m.captain);
+  const st = (t && t.stats) || {};
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 50);
+  const nav = clamp(num(st.nav), 0, 100), gun = clamp(num(st.gun), 0, 100), surv = clamp(num(st.surv), 0, 100), trade = clamp(num(st.trade), 0, 100);
+  const loy = officerLoyaltyOf(m.captain);
+  const res = { id: m.id, kind: m.kind, ship: m.ship, captain: m.captain, days: m.days, success: true,
+                silver: 0, rep: 0, merit: 0, meritApplied: 0, cargo: [], cargoTaken: [], discovery: null,
+                damageCost: 0, loyalty: 0, injury: false, notes: [] };
+  // ── Trade Voyage: ducat profit + a little renown
+  if (m.kind === 'trade'){
+    res.silver = Math.round((60 + m.days * 10 + trade * 0.7) * (0.9 + Math.random() * 0.2));
+    res.rep = 1 + (trade >= 85 ? 1 : 0);
+    res.loyalty = 2;
+    const ambush = Math.random() < clamp(0.08 - nav * 0.0004, 0.02, 0.10);
+    if (ambush){
+      res.success = false;
+      res.silver = Math.round(res.silver * 0.4);
+      res.rep = 0; res.loyalty = -2;
+      res.injury = Math.random() < 0.4;
+      res.damageCost = 40 + Math.round(surv * 0.6);
+      res.notes.push('Squall and pirate ambush — half profit · repair cost');
+    }
+  }
+  // ── Coastal Survey: one undiscovered site (academy report point) + renown and merit
+  else if (m.kind === 'scout'){
+    const home = getPort(m.portId) || null;
+    const found = fleetScoutPickDiscovery(home);
+    if (found){
+      res.discovery = { id: found.id, name: found.name };
+      if (typeof discoverOne === 'function') discoverOne(found);
+      res.rep += 1;
+    }
+    res.rep += 2 + (nav >= 85 ? 1 : 0);
+    res.merit = 3;
+    res.silver = 30 + Math.round(m.days * 5 + nav * 0.3);
+    res.loyalty = 2;
+    const mishap = Math.random() < clamp(0.06 - nav * 0.0003, 0.01, 0.08);
+    if (mishap){
+      res.damageCost = 30 + Math.round(surv * 0.4);
+      res.loyalty -= 1;
+      res.notes.push('Reef scrape — minor hull damage');
+    }
+  }
+  // ── Patrol & Raid: merit, renown, loot (failure: repairs and wounds)
+  else if (m.kind === 'patrol'){
+    const winChance = clamp(0.45 + ((gun * 0.5 + nav * 0.5) / 100) * 0.4 + (loy >= 70 ? 0.05 : 0), 0.35, 0.92);
+    const won = Math.random() < winChance;
+    if (won){
+      res.success = true;
+      res.silver = Math.round((120 + m.days * 12 + gun * 0.9) * (0.9 + Math.random() * 0.2));
+      res.merit = 5 + (gun >= 90 ? 2 : 0);
+      res.rep = 3;
+      res.loyalty = 3;
+      res.cargo = fleetMissionLoot();
+      res.damageCost = Math.round(20 + surv * 0.3);
+      res.notes.push('Small pirate and wokou band routed');
+    } else {
+      res.success = false;
+      res.silver = 30;
+      res.merit = 1;
+      res.loyalty = -3;
+      res.injury = Math.random() < 0.5;
+      res.damageCost = 60 + Math.round(surv * 0.5);
+      res.notes.push('Enemy counterattack — repair cost');
+    }
+  }
+  // ── apply rewards
+  if (res.merit > 0){
+    if (state.superior && typeof superiorAddMerit === 'function'){ superiorAddMerit(res.merit); res.meritApplied = res.merit; }
+    else { res.rep += 1; }
+  }
+  if (res.silver) state.silver = Math.max(0, (state.silver || 0) + res.silver);
+  if (res.damageCost){
+    const pay = Math.min(state.silver || 0, res.damageCost);
+    state.silver = (state.silver || 0) - pay;
+    res.damagePaid = pay;
+  }
+  if (res.rep) state.reputation = Math.max(0, (state.reputation || 0) + res.rep);
+  if (res.cargo.length){ state.cargo = state.cargo || {}; fleetMissionAddCargo(res.cargo, res); }
+  if (res.loyalty) addLoyalty(m.captain, res.loyalty);
+  // ── ship and captain return
+  crewPushShip(m.ship, m.captain);
+  state.stats = state.stats || {};
+  state.stats.fleetMissions = (state.stats.fleetMissions || 0) + 1;
+  addLog(`🛰 ${m.ship} returned — ${def.name} ${res.success ? 'completed' : 'setback'} · Ducats ${res.silver >= 0 ? '+' : ''}${fmt(res.silver)} · Renown ${res.rep >= 0 ? '+' : ''}${res.rep}`);
+  if (typeof v35History === 'function') v35History('fleet-mission-done', `🛰 ${m.ship} returned — ${def.name} ${res.success ? 'completed' : 'setback'} · Ducats +${fmt(res.silver)} · Renown +${res.rep}${res.meritApplied ? ' · Merit +' + res.meritApplied : ''}${res.discovery ? ' · found ' + res.discovery.name : ''}`);
+  return res;
+}
+function fleetMissionDayTick(){
+  if (!state || !Array.isArray(state.fleetMissions) || !state.fleetMissions.length) return false;
+  const day = state.dayCount || 0;
+  const done = state.fleetMissions.filter(m => day >= (m.endDay || 0));
+  if (!done.length) return false;
+  state.fleetMissions = state.fleetMissions.filter(m => day < (m.endDay || 0));
+  state.fleetMissionReports = state.fleetMissionReports || [];
+  done.forEach(m => { state.fleetMissionReports.push(resolveFleetMission(m)); });
+  if (!quietAdvance && !document.querySelector('.modal-overlay.show')) openFleetMissionReportModal();
+  return true;
+}
+function fleetMissionReportHtml(r){
+  const def = FLEET_MISSION_KINDS[r.kind] || { icon: '🛰', name: r.kind };
+  const rows = [];
+  if (r.silver) rows.push(`<div class="fm-r-row"><span class="fm-r-k">💰 Ducats</span><b>${r.silver > 0 ? '+' : ''}${fmt(r.silver)}</b></div>`);
+  if (r.rep) rows.push(`<div class="fm-r-row"><span class="fm-r-k">⭐ Renown</span><b>+${r.rep}</b></div>`);
+  if (r.meritApplied) rows.push(`<div class="fm-r-row"><span class="fm-r-k">📜 Merit</span><b>+${r.meritApplied}</b></div>`);
+  if (r.discovery) rows.push(`<div class="fm-r-row"><span class="fm-r-k">🧭 Found</span><b>${esc(r.discovery.name)}</b><span class="tiny">reportable to the academy</span></div>`);
+  (r.cargoTaken || []).forEach(g => rows.push(`<div class="fm-r-row"><span class="fm-r-k">📦 Cargo</span><b>${esc(goodName(g.id))} +${g.qty}</b></div>`));
+  if (r.damageCost) rows.push(`<div class="fm-r-row"><span class="fm-r-k">🔧 Repairs</span><b>−${fmt(r.damagePaid != null ? r.damagePaid : r.damageCost)}</b></div>`);
+  if (r.loyalty) rows.push(`<div class="fm-r-row"><span class="fm-r-k">👤 ${esc(r.captain)} Loyalty</span><b>${r.loyalty > 0 ? '+' : ''}${r.loyalty}</b></div>`);
+  if (r.injury) rows.push(`<div class="fm-r-row"><span class="fm-r-k">🩹 Wounded</span><b>${esc(r.captain)}</b></div>`);
+  rows.push(`<div class="fm-r-row"><span class="fm-r-k">⚓ Returned</span><b>${esc(r.ship)} · ${esc(r.captain)}</b></div>`);
+  return `<div class="fm-rep" id="fm-report" data-kind="${esc(r.kind)}" data-success="${r.success ? '1' : '0'}">` +
+    `<div class="fm-rep-head">${def.icon} <b>${esc(r.ship)}</b> · ${esc(def.name)} · ${r.days} days · Capt. ${esc(r.captain)}</div>` +
+    `<div class="fm-rep-status ${r.success ? 'ok' : 'bad'}">${r.success ? '✅ Completed — back with the fleet' : '⚠ Setback — back with the fleet'}</div>` +
+    `<div class="fm-rep-grid">${rows.join('')}</div>` +
+    (r.notes.length ? `<div class="fm-rep-notes">${r.notes.map(n => '· ' + esc(n)).join('<br>')}</div>` : '') +
+    `<div class="sc-btns" style="margin-top:6px;"><button class="primary sc-btn" id="fm-report-ok" onclick="closeGenericModal()"><b>OK</b><div class="sc-sub">ship and captain returned</div></button></div>` +
+    `</div>`;
+}
+function openFleetMissionReportModal(){
+  if (!state || !state.fleetMissionReports || !state.fleetMissionReports.length) return false;
+  const r = state.fleetMissionReports.shift();
+  const def = FLEET_MISSION_KINDS[r.kind] || { icon: '🛰', name: r.kind };
+  openSimpleModal(`🛰 Mission Report — ${def.name}`, fleetMissionReportHtml(r));
+  sfx(r.success ? 'win' : 'bell');
+  return true;
+}
+
+/* ============================================================================
+   4) Low loyalty desertion — 30-44 complaint warning (once) · < 30 real desertion every 3 days
+============================================================================ */
+function officerDesertChance(loy){
+  if (!(loy < CREW_DESERT_LOYALTY)) return 0;
+  if (loy >= 25) return 0.05;   // 25-29: 5%
+  if (loy >= 15) return 0.12;   // 15-24: 12%
+  return 0.25;                  // <15: 25%
+}
+function officerDesert(name, opts){
+  opts = opts || {};
+  if (!state) return null;
+  const loy = officerLoyaltyOf(name);
+  const t = talentByName(name) || { role: 'Officer' };
+  const cap = crewCaptainsEnsure();
+  const capIdx = cap.indexOf(name);
+  const lines = [];
+  const cabId = crewCabinOfOfficer(name);
+  let freedCabin = '';
+  if (cabId){ freedCabin = (CABIN_BY_ID[cabId] && CABIN_BY_ID[cabId].name) || cabId; state.cabins[cabId] = null; lines.push(freedCabin + ' cabin released'); }
+  let stolenShip = null, missionAbortedShip = null;
+  const m = crewMissionOfOfficer(name);
+  if (m){
+    state.fleetMissions = (state.fleetMissions || []).filter(x => x.id !== m.id);
+    if (opts.stealShip){
+      stolenShip = m.ship;
+      lines.push(`ran off with mission ship ${m.ship} — lost for good`);
+    } else {
+      crewPushShip(m.ship, null);
+      missionAbortedShip = m.ship;
+      lines.push(`mission aborted — ${m.ship} returned safely`);
+    }
+  } else if (capIdx >= 0){
+    const shipNm = (state.ships || [])[capIdx];
+    cap[capIdx] = null;
+    if (shipNm) lines.push(`${shipNm} captaincy released`);
+    const flagIdx = (state.ships || []).indexOf(state.player.ship);
+    if (opts.stealShip && shipNm && capIdx !== flagIdx && (state.ships || []).length > 1){
+      crewSpliceShip(capIdx, 1);
+      stolenShip = shipNm;
+      lines.push(`ran off with ship ${shipNm} — lost for good`);
+    }
+  }
+  state.officers = (state.officers || []).filter(x => x !== name);
+  if (state.officerWarned) delete state.officerWarned[name];
+  lines.push('gone from the officer roster for good');
+  const quote = (typeof personaLine === 'function') ? personaLine(name, 'leave') : '';
+  addLog(`⚠ Officer ${name} (${t.role}) deserted — Loyalty ${loy}${stolenShip ? ' · took ship ' + stolenShip : ''}`);
+  if (typeof v35History === 'function') v35History('officer-desert', `⚠ Officer ${name} (${t.role}) deserted — Loyalty ${loy}${stolenShip ? ' · took ship ' + stolenShip : ''}`);
+  sfx('lose');
+  return { name, role: t.role, loyalty: loy, quote, stolenShip, missionAbortedShip, freedCabin, lines };
+}
+function openOfficerDesertModal(list){
+  if (!state || !list || !list.length) return;
+  const rows = list.map(d => `<div class="ds-row" data-officer="${esc(d.name)}">` +
+      `<div class="ds-head"><b>${esc(d.name)}</b> <span class="tiny">${esc(d.role)} · Loyalty ${d.loyalty}</span></div>` +
+      `<div class="ds-quote">“${esc(d.quote)}”</div>` +
+      `<div class="tiny">${d.lines.map(esc).join(' · ')}</div>` +
+    `</div>`).join('');
+  openSimpleModal(`⚠ Officer Deserted — ${list.length}`, `<div class="ds-list">${rows}</div>` +
+    `<div class="sc-note">Officers below Loyalty 30 face a desertion check every 3 days. Cabins, captaincy and missions can raise loyalty.</div>` +
+    `<div class="sc-btns" style="margin-top:6px;"><button class="primary sc-btn" id="desert-ok" onclick="closeGenericModal()"><b>OK</b><div class="sc-sub">left the fleet</div></button></div>`);
+  sfx('lose');
+}
+function crewLoyaltyDayTick(){
+  if (!state || !state.officers || !state.officers.length) return false;
+  crewEnsureDefaults();
+  const day = state.dayCount || 0;
+  state.officerWarned = state.officerWarned || {};
+  // (1) idle (no cabin · captaincy · mission): -1 every 7 days (floor 32)
+  if (day % CREW_IDLE_EVERY === 0){
+    state.officers.forEach(n => {
+      if (crewIsAssigned(n)) return;
+      if (officerLoyaltyOf(n) > CREW_IDLE_FLOOR) addLoyalty(n, -1);
+    });
+  }
+  // (2) 30-44 complaint warning (once · reset after recovering to 45+)
+  let warnedNow = null;
+  state.officers.forEach(n => {
+    const l = officerLoyaltyOf(n);
+    if (l >= CREW_WARN_LOYALTY){ delete state.officerWarned[n]; return; }
+    if (l >= CREW_DESERT_LOYALTY && !state.officerWarned[n]){
+      state.officerWarned[n] = day || 1;
+      addLog(`⚠ Officer ${n} discontent — Loyalty ${l} · restore with a cabin, captaincy or mission (below 30 they will desert)`);
+      if (warnedNow == null) warnedNow = n;
+    }
+  });
+  if (warnedNow != null && !quietAdvance) toast(`⚠ ${warnedNow} discontent — Loyalty ${officerLoyaltyOf(warnedNow)} · will desert below 30`, 2600);
+  // (3) real desertion check every 3 days (loyalty below 30)
+  if (day % CREW_DESERT_EVERY !== 0) return false;
+  const cands = state.officers.filter(n => officerLoyaltyOf(n) < CREW_DESERT_LOYALTY);
+  if (!cands.length) return false;
+  const fallen = [];
+  cands.forEach(n => {
+    const loy = officerLoyaltyOf(n);
+    let p = officerDesertChance(loy);
+    const m = crewMissionOfOfficer(n);
+    if (m) p *= 0.6;   // on board on a mission — slightly lower (leaves alone · tiny chance to take the ship)
+    if (Math.random() >= p) return;
+    const stealP = m ? CREW_STEAL_MISSION : (loy < 15 ? CREW_STEAL_LOW : CREW_STEAL_NORMAL);
+    const steal = Math.random() < stealP;
+    const d = officerDesert(n, { stealShip: steal });
+    if (d) fallen.push(d);
+  });
+  if (!fallen.length) return false;
+  if (!quietAdvance && !document.querySelector('.modal-overlay.show')) openOfficerDesertModal(fallen);
+  return true;
+}
+
+/* ============================================================================
+   HUD · display helpers
+============================================================================ */
+const OFFICER_GIFT_COST = 40;          // gift cost
+const OFFICER_GIFT_LOYALTY = 8;        // loyalty restored per gift
+function giftOfficer(name){
+  if (!state) return false;
+  if (!(state.officers || []).includes(name)){ toast('Not one of your officers'); return false; }
+  const l = officerLoyaltyOf(name);
+  if (l >= 100){ toast(`${name} — already at Loyalty 100`, 2000); return false; }
+  if ((state.silver || 0) < OFFICER_GIFT_COST){ toast(`Not enough Ducats (${OFFICER_GIFT_COST})`, 2000); return false; }
+  state.silver -= OFFICER_GIFT_COST;
+  addLoyalty(name, OFFICER_GIFT_LOYALTY);
+  const nl = officerLoyaltyOf(name);
+  if (nl >= CREW_WARN_LOYALTY && state.officerWarned) delete state.officerWarned[name];
+  addLog(`🎁 Gift to ${name} — ${OFFICER_GIFT_COST} Ducats · Loyalty ${l} → ${nl}`);
+  sfx('coin');
+  toast(`🎁 Gift to ${name} — Loyalty ${l} → ${nl}`, 2200);
+  renderHUD(true);
+  if (document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  autoSave();
+  return true;
+}
+/* v3.9.24 — shipyard effective stats: same formulas the game uses in battle and sailing
+   hull = +25/level (shipMaxHp) · cannon = ×(1 + 0.10·Lv) (p6 gunPow) · sail = ×(1 + 0.07·Lv) (p1 sailInfoAt) · cargo is a fleet total +18/level */
+function shipEffStatLine(sh){
+  if (!sh || sh.hp == null) return 'Hull - · Firepower - · Cargo -';
+  const up = (state && state.upgrades) || {};
+  const hullLv = up.hull || 0, canLv = up.cannon || 0, sailLv = up.sail || 0;
+  const hp = sh.hp + hullLv * 25;
+  const atk = Math.round(sh.atk * (1 + canLv * 0.10));
+  const kn = Math.round((sh.knots || 0) * (1 + sailLv * 0.07) * 10) / 10;
+  const dHp = hp - sh.hp, dAtk = atk - sh.atk, dKn = Math.round((kn - (sh.knots || 0)) * 10) / 10;
+  return `Hull ${hp}${dHp > 0 ? `(+${dHp})` : ''} · Firepower ${atk}${dAtk > 0 ? `(+${dAtk})` : ''} · Cargo ${sh.cargo}` +
+    (sh.knots ? ` · Speed ${kn}${dKn > 0 ? `(+${dKn})` : ''}` : '');
+}
+/* one line describing which refits are applied in the shipyard */
+function shipUpgradeNoteHtml(){
+  if (!state) return '';
+  const up = state.upgrades || {};
+  const h = up.hull || 0, c = up.cannon || 0, s = up.sail || 0, g = up.cargo || 0;
+  if (!h && !c && !s && !g) return '';
+  const parts = [];
+  if (h) parts.push(`Hull +${h * 25}`);
+  if (c) parts.push(`Firepower +${c * 10}%`);
+  if (s) parts.push(`Speed +${s * 7}%`);
+  if (g) parts.push(`Cargo +${g * 18} (fleet total)`);
+  return `🔧 Ship refits applied: ${parts.join(' · ')} — ship stats show the refitted values`;
+}
+function fleetMissionHudHtml(){
+  const n = fleetMissionActiveCount();
+  if (!n) return '';
+  const next = (state.fleetMissions || []).slice().sort((a, b) => (a.endDay || 0) - (b.endDay || 0))[0];
+  const remain = next ? Math.max(0, (next.endDay || 0) - (state.dayCount || 0)) : 0;
+  return `<span class="dock-mini fm-mini" id="hud-fm-badge">🛰 Mission ${n} · D-${remain}</span>`;
+}
+function fleetMissionLineText(){
+  const list = (state && state.fleetMissions) || [];
+  if (!list.length) return '';
+  return list.map(m => { const def = FLEET_MISSION_KINDS[m.kind] || { name: m.kind }; return `${m.ship} ${def.name} D-${fleetMissionRemain(m)}`; }).join(' · ');
 }
 
 </script>
