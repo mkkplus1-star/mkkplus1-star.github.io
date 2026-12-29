@@ -1160,6 +1160,23 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 #sr-cap-count{font-size:11px;color:#6b5a34;margin:2px 0 4px}
 .cmd-admin-lock-txt{color:#8a5a12;font-weight:700}
 
+/* v3.9.28 — 파견 미션 호위선 동반 (최대 2척 · 스펙·능력치 보정 실시간 표시) */
+.fm-esc-block{border:1.5px dashed #c9a04a;border-radius:8px;background:#fff6e0;padding:5px 7px;margin:4px 0 6px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.fm-esc-head{font-size:12px;font-weight:800;color:#2a2114;white-space:normal;line-height:1.35}
+.fm-esc-list{display:flex;flex-direction:column;gap:3px;min-width:0}
+.fm-esc-row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:11.5px;color:#2a2114;background:#fffdf5;border:1px solid #d8c08a;border-radius:6px;padding:3px 6px;min-width:0;line-height:1.3;white-space:normal;cursor:pointer}
+.fm-esc-row.on{background:#e8f3ee;border-color:#4f8f6a}
+.fm-esc-row input.fm-esc-chk{flex:0 0 auto;width:15px;height:15px;margin:0}
+.fm-esc-nm{font-weight:800;white-space:normal}
+.fm-esc-cap{font-weight:700;color:#0b4a5c;white-space:normal}
+.fm-esc-stat{color:#6a4a22;white-space:normal;flex:1 1 100%;min-width:0}
+.fm-esc-picked{font-weight:800;color:#0b4a5c;white-space:normal}
+.fm-esc-none{white-space:normal}
+.fm-esc-eff{font-size:11px;font-weight:700;color:#2c5a2a;background:#eaf4e6;border:1px solid #9cc48c;border-radius:6px;padding:2px 6px;line-height:1.35;white-space:normal}
+.fm-esc-inline{color:#0b4a5c;font-weight:700}
+.fm-r-escort .fm-esc-sum{color:#2c5a2a;font-weight:700}
+.fm-r-escort b{white-space:normal}
+
 </style>
 </head>
 <body>
@@ -26751,8 +26768,9 @@ function landNpcDrawGlobe(c, w, h){
    part 25 (v3.9.24) — 부하 해고 · 배별 함장 배정 · 부하 배 파견 미션 · 저충성 탈주
    · state.shipCaptains        : state.ships 와 같은 길이의 배열(인덱스마다 함장 이름 또는 null).
                                  같은 이름 함선이 2척 이상이어도(v3.9.22) 인덱스 기준이라 꼬이지 않는다.
-   · state.fleetMissions       : [{ id, kind, ship, captain, portId, startDay, endDay, days }]
+   · state.fleetMissions       : [{ id, kind, ship, captain, portId, startDay, endDay, days, upg, hp, escorts:[{ ship, captain, upg, hp }] }]
                                  파견 중인 배는 state.ships 에서 빠진다(출항·해전·유지비·적재 제외).
+                                 v3.9.28 — 호위선 동반(최대 2척): 주함과 함께 state.ships 에서 분리되고 귀환 시 개조·내구·함장까지 그대로 복귀.
    · state.fleetMissionReports : 완료 보고 큐 — 모달로 하나씩 표시
    · state.officerWarned       : 30~44 불만 1회 경고 기록
    · state.desertPending       : v3.9.26 — 바다 항해 중 충성 30 미만이라 탈주 대기 중인 부하(입항 시 판정)
@@ -26915,6 +26933,7 @@ function crewEnsureDefaults(st){
   if (!st.officerWarned || typeof st.officerWarned !== 'object') st.officerWarned = {};
   if (!st.desertPending || typeof st.desertPending !== 'object') st.desertPending = {};   // v3.9.26 — 해상 탈주 대기
   st.fleetMissions = st.fleetMissions.filter(m => m && m.ship && m.captain && m.kind && m.endDay != null);
+  st.fleetMissions.forEach(m => { if (!Array.isArray(m.escorts)) m.escorts = []; else m.escorts = m.escorts.filter(e => e && e.ship); });   // v3.9.28 — 구세이브 호환
   if (typeof shipUpgradesEnsure === 'function') shipUpgradesEnsure(st);   // v3.9.25 — 배별 개조 배열
   if (typeof shipHpsEnsure === 'function') shipHpsEnsure(st);             // v3.9.25 — 배별 내구도 배열
   crewCaptainsEnsure(st);
@@ -26928,7 +26947,8 @@ function crewCaptainsEnsure(st){
   const cap = st.shipCaptains;
   while (cap.length < ships.length) cap.push(null);
   if (cap.length > ships.length) cap.length = ships.length;
-  const onMission = new Set((st.fleetMissions || []).map(m => m && m.captain).filter(Boolean));
+  const onMission = new Set();
+  (st.fleetMissions || []).forEach(m => { if (!m) return; if (m.captain) onMission.add(m.captain); (m.escorts || []).forEach(e => { if (e && e.captain) onMission.add(e.captain); }); });   // v3.9.28 — 호위 함장 포함
   const seen = new Set();
   for (let i = 0; i < cap.length; i++){
     const nm = cap[i];
@@ -26985,7 +27005,17 @@ function crewUnshiftShip(name, captain, upg, hp){
 /* ---------- 부하 배정 상태 ---------- */
 function crewMissionOfOfficer(name){
   if (!state || !Array.isArray(state.fleetMissions) || !name) return null;
-  return state.fleetMissions.find(m => m && m.captain === name) || null;
+  return state.fleetMissions.find(m => m && (m.captain === name || (Array.isArray(m.escorts) && m.escorts.some(e => e && e.captain === name)))) || null;   // v3.9.28 — 호위 함장 포함
+}
+/* v3.9.28 — 파견 나가 있는 부하의 호위선 기록(주함 함장이면 null) */
+function crewMissionEscortOf(m, name){
+  if (!m || !Array.isArray(m.escorts) || !name || m.captain === name) return null;
+  return m.escorts.find(e => e && e.captain === name) || null;
+}
+function crewMissionShipOf(m, name){
+  if (!m) return '';
+  const e = crewMissionEscortOf(m, name);
+  return e ? e.ship : (m.ship || '');
 }
 function crewCabinOfOfficer(name){
   if (!state || !name) return null;
@@ -27002,7 +27032,7 @@ function crewIsAssigned(name){
 function crewAssignedSet(){
   const s = new Set(Object.values((state && state.cabins) || {}).filter(Boolean));
   ((state && state.shipCaptains) || []).forEach(n => { if (n) s.add(n); });
-  ((state && state.fleetMissions) || []).forEach(m => { if (m && m.captain) s.add(m.captain); });
+  ((state && state.fleetMissions) || []).forEach(m => { if (!m) return; if (m.captain) s.add(m.captain); (m.escorts || []).forEach(e => { if (e && e.captain) s.add(e.captain); }); });   // v3.9.28 — 호위 함장 포함
   return s;
 }
 function crewLoyaltyText(name){ return `충성 ${officerLoyaltyOf(name)}`; }
@@ -27032,7 +27062,7 @@ function openDismissConfirm(name){
     `<div class="dm-head">${ROLE_ICON[t.role] || '👤'} <b>${esc(name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(t.role)}</span> ${loyaltyBadge(name)}</div>` +
     `<p class="dm-line">${esc(josa(name, '을/를'))} 해고하면 함대에서 떠나며 <b>선실·함장 배정이 모두 해제</b>됩니다. 퇴직금은 없습니다.</p>` +
     `<p class="dm-line">다시 부르려면 주점에서 새로 영입해야 하고, 충성도는 새로 매겨집니다.</p>` +
-    (m ? `<p class="dm-warn" id="dismiss-lock">🛰 파견 중 — ${esc(m.ship)} · ${esc(def.name)} · D-${remain} · 귀환 후 해고할 수 있습니다</p>` : '') +
+    (m ? `<p class="dm-warn" id="dismiss-lock">🛰 파견 중${crewMissionEscortOf(m, name) ? '(호위)' : ''} — ${esc(crewMissionShipOf(m, name))} · ${esc(def.name)} · D-${remain} · 귀환 후 해고할 수 있습니다</p>` : '') +
     (shipNm ? `<p class="dm-note">⚓ ${esc(shipNm)} 함장 해제</p>` : '') +
     (cab ? `<p class="dm-note">${esc((CABIN_BY_ID[cab] || {}).name || cab)} 선실 해제</p>` : '') +
     ((!shipNm && !cab && !m) ? `<p class="dm-note">지금은 선실·함장·파견 배정이 없습니다</p>` : '') +
@@ -27048,7 +27078,7 @@ function dismissOfficer(name){
   const m = crewMissionOfOfficer(name);
   if (m){
     const def = FLEET_MISSION_KINDS[m.kind] || { name: m.kind };
-    toast(`🛰 ${name} — ${m.ship} ${def.name} 파견 중 · 귀환 후 해고할 수 있습니다`, 2600);
+    toast(`🛰 ${name} — ${crewMissionShipOf(m, name)} ${def.name} 파견 중 · 귀환 후 해고할 수 있습니다`, 2600);
     return false;
   }
   const t = talentByName(name) || { role: '부관' };
@@ -27155,7 +27185,9 @@ function fleetMissionActiveHtml(){
   return `<div class="fm-active" id="cmd-fm-list">${list.map(m => {
     const def = FLEET_MISSION_KINDS[m.kind] || { icon: '🛰', name: m.kind };
     const remain = Math.max(0, (m.endDay || 0) - ((state && state.dayCount) || 0));
-    return `<div class="fm-row" data-fm="${esc(m.kind)}">${def.icon} <b>${esc(m.ship)}</b> · ${esc(def.name)} · <span class="fm-remain">D-${remain}</span> · 함장 ${esc(m.captain)}</div>`;
+    const escs = Array.isArray(m.escorts) ? m.escorts : [];
+    const escTxt = escs.length ? ` · <span class="fm-esc-inline">호위: ${esc(fleetMissionEscortNames(escs))}</span>` : '';
+    return `<div class="fm-row" data-fm="${esc(m.kind)}">${def.icon} <b>${esc(m.ship)}</b> · ${esc(def.name)} · <span class="fm-remain">D-${remain}</span> · 함장 ${esc(m.captain)}${escTxt}</div>`;
   }).join('')}</div>`;
 }
 
@@ -27178,13 +27210,205 @@ function fleetMissionCanSend(idx){
   if (crewMissionOfOfficer(capName)) return { ok: false, why: '함장이 이미 파견 중입니다' };
   return { ok: true, captain: capName, ship: nm };
 }
-function fleetMissionDaysFor(kind, captainName){
+/* ============================================================================
+   v3.9.28 — 파견 미션 호위선 동반(최대 2척) · 배 스펙 + 호위 함장 능력치 보정
+   · 실효 스펙(개조 반영): 화력 atk×(1+0.10×cannon) · 내구 hp+25×hull · 적재 cargo+18×cargo · 선속 knots×(1+0.07×sail)
+   · 호위 함장 능력치(충성 배율: 70+ 100% · 50~69 85% · 30~49 60% · <30 30%) — 무함장이면 배 스펙만 100%, 함장 보정 0
+   · 호위선은 주함과 함께 state.ships 에서 분리되고 귀환 시 개조·내구·함장 그대로 복귀
+============================================================================ */
+const FLEET_MISSION_ESCORT_MAX = 2;
+let __fmEscortPick = [];          // 파견 모달에서 체크한 호위선 인덱스(state.ships 기준)
+function fleetMissionEscortLoyMul(loy){ return loy >= 70 ? 1 : loy >= 50 ? 0.85 : loy >= 30 ? 0.6 : 0.3; }
+function fleetMissionEscortStatOf(e){
+  const sh = shipMasterOf(e && e.ship) || {};
+  const upg = shipUpgNorm(e && e.upg);
+  const effAtk = (sh.atk || 0) * (1 + 0.10 * (upg.cannon || 0));
+  const effHp = (sh.hp || 0) + 25 * (upg.hull || 0);
+  const effCargo = (sh.cargo || 0) + 18 * (upg.cargo || 0);
+  const effKnots = (sh.knots || 0) * (1 + 0.07 * (upg.sail || 0));
+  const capName = (e && e.captain && talentByName(e.captain)) ? e.captain : null;
+  let gun = 0, nav = 0, surv = 0, trade = 0, loyMul = 0, rawSurv = 0, loy = 0;
+  if (capName){
+    const st = talentStats(capName);
+    const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 50);
+    loy = officerLoyaltyOf(capName);
+    loyMul = fleetMissionEscortLoyMul(loy);
+    rawSurv = clamp(num(st.surv), 0, 100);
+    gun = clamp(num(st.gun), 0, 100) / 100 * loyMul;
+    nav = clamp(num(st.nav), 0, 100) / 100 * loyMul;
+    surv = rawSurv / 100 * loyMul;
+    trade = clamp(num(st.trade), 0, 100) / 100 * loyMul;
+  }
+  const shipAtkPow = Math.min(1.2, effAtk / 33);
+  const shipHpPow = Math.min(1.2, effHp / 170);
+  const shipCargoPow = Math.min(1.4, effCargo / 72);
+  const shipSpeedPow = Math.min(1.2, effKnots / 6.5);
+  return { ship: e.ship, captain: capName, upg, hp: e.hp, effAtk, effHp, effCargo, effKnots,
+    shipAtkPow, shipHpPow, shipCargoPow, shipSpeedPow, shipPow: (shipAtkPow + shipHpPow) / 2,
+    gun, nav, surv, trade, loy, loyMul, rawSurv };
+}
+function fleetMissionEscortBonus(kind, mainShip, mainCap, escorts){
+  const list = (Array.isArray(escorts) ? escorts : []).filter(e => e && e.ship).slice(0, FLEET_MISSION_ESCORT_MAX);
+  const specs = list.map(fleetMissionEscortStatOf);
+  let successAdd = 0, repairCut = 0, silverAdd = 0, ambushCut = 0, speedScore = 0, mishapCut = 0, bestSurv = 0;
+  specs.forEach(sp => {
+    const capPatrol = sp.gun * 0.55 + sp.nav * 0.45;          // 포술·항해
+    successAdd += 0.18 * (0.35 * sp.shipPow + 0.65 * capPatrol);
+    repairCut += 0.40 * (0.5 * sp.shipPow + 0.5 * sp.surv);    // 화력·내구 + 생존
+    silverAdd += 0.35 * (0.55 * sp.shipCargoPow + 0.45 * sp.trade);   // 적재 + 상업
+    const capGunNav = sp.gun * 0.5 + sp.nav * 0.5;
+    ambushCut += 0.65 * (0.45 * sp.shipAtkPow + 0.55 * capGunNav);    // 화력 + 포술·항해
+    const capScout = sp.nav * 0.5 + sp.surv * 0.5;            // 항해·측량
+    speedScore += 0.5 * sp.shipSpeedPow + 0.5 * capScout;
+    mishapCut += 0.60 * (0.45 * sp.shipSpeedPow + 0.55 * capScout);
+    if (sp.captain) bestSurv = Math.max(bestSurv, sp.surv);
+  });
+  successAdd = Math.min(0.28, successAdd);
+  repairCut = Math.min(0.40, repairCut);
+  silverAdd = Math.min(0.45, silverAdd);
+  ambushCut = Math.min(0.65, ambushCut);
+  mishapCut = Math.min(0.60, mishapCut);
+  const daysCut = speedScore >= 1.15 ? 2 : speedScore >= 0.55 ? 1 : 0;
+  const bonusMerit = bestSurv >= 0.80 ? 1 : 0;
+  const bonusSilver = bestSurv >= 0.60 ? 25 : bestSurv > 0 ? 15 : 0;
+  return { kind, count: specs.length, specs, ships: specs.map(s => s.ship),
+    patrol: { successAdd, repairCut },
+    trade: { silverAdd, ambushCut },
+    scout: { daysCut, mishapCut, bonusSilver, bonusMerit } };
+}
+function fleetMissionEscortCandidates(idx){
+  if (!state) return [];
+  const ships = state.ships || [];
+  const flagIdx = ships.indexOf(state.player.ship);
+  const out = [];
+  ships.forEach((nm, i) => {
+    if (i === idx || i === flagIdx) return;                                                 // 파견 주함 · 기함 제외
+    if (typeof AMPH_SHIP_NAME !== 'undefined' && nm === AMPH_SHIP_NAME) return;            // 수륙양용선 제외
+    const sh = shipMasterOf(nm); if (!sh || sh.hp == null) return;
+    out.push(i);
+  });
+  return out;
+}
+function fleetMissionEscortEntryOfIdx(i){
+  const ships = (state && state.ships) || [];
+  const nm = ships[i]; if (!nm) return null;
+  return { ship: nm, captain: shipCaptainOf(i), upg: Object.assign({}, shipUpgOf(i)), hp: shipHpAt(i) };
+}
+function fleetMissionEscortSanitize(idx, escIdx){
+  const ships = state.ships || [];
+  const flagIdx = ships.indexOf(state.player.ship);
+  const out = [];
+  (Array.isArray(escIdx) ? escIdx : []).forEach(raw => {
+    const i = Number(raw);
+    if (!Number.isInteger(i) || i < 0 || i >= ships.length || i === idx || i === flagIdx) return;
+    const nm = ships[i];
+    if (typeof AMPH_SHIP_NAME !== 'undefined' && nm === AMPH_SHIP_NAME) return;
+    if (!shipMasterOf(nm)) return;
+    if (out.some(e => e.idx === i)) return;
+    out.push(Object.assign({ idx: i }, fleetMissionEscortEntryOfIdx(i)));
+  });
+  return out.slice(0, FLEET_MISSION_ESCORT_MAX);
+}
+function fleetMissionEscortNames(escs){
+  return (escs || []).filter(e => e && e.ship).map(e => (e.captain ? `${e.ship}(${e.captain})` : e.ship)).join(', ');
+}
+function fleetMissionPatrolChance(mainCap, escorts){
+  const st = talentStats(mainCap) || {};
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 50);
+  const gun = clamp(num(st.gun), 0, 100), nav = clamp(num(st.nav), 0, 100);
+  const loy = mainCap ? officerLoyaltyOf(mainCap) : 50;
+  const base = clamp(0.45 + ((gun * 0.5 + nav * 0.5) / 100) * 0.4 + (loy >= 70 ? 0.05 : 0), 0.35, 0.92);
+  const b = fleetMissionEscortBonus('patrol', null, mainCap, escorts);
+  const total = clamp(base + b.patrol.successAdd, 0.35, 0.95);
+  return { base, total, add: total - base };
+}
+function fleetMissionEscortEffectHtml(kind, mainShip, mainCap, escs){
+  if (!escs || !escs.length) return '<span class="muted">호위선 미선택 — 보정 없음</span>';
+  const b = fleetMissionEscortBonus(kind, mainShip, mainCap, escs);
+  if (kind === 'patrol'){
+    const pc = fleetMissionPatrolChance(mainCap, escs);
+    return `⚔ 호위 보정: 성공률 ${Math.round(pc.base * 100)}% → <b>${Math.round(pc.total * 100)}%</b> (+${Math.round(pc.add * 100)}%p) · 실패 수리비·부상 −${Math.round(b.patrol.repairCut * 100)}%`;
+  }
+  if (kind === 'trade'){
+    return `💰 호위 보정: 수익 +${Math.round(b.trade.silverAdd * 100)}% · 습격 위험 −${Math.round(b.trade.ambushCut * 100)}% · 습격 피해 완화`;
+  }
+  const sc = b.scout;
+  return `🧭 호위 보정: ${sc.daysCut > 0 ? '소요 −' + sc.daysCut + '일' : '소요 단축 없음'} · 암초 위험 −${Math.round(sc.mishapCut * 100)}%` +
+    (sc.bonusMerit ? ` · 발견 공적 +${sc.bonusMerit}` : '') + (sc.bonusSilver ? ` · 발견 은화 +${sc.bonusSilver}` : '');
+}
+function fmEscortRefresh(idx){
+  if (!state) return;
+  const ships = state.ships || [];
+  const ship = ships[idx]; if (!ship) return;
+  const cap = shipCaptainOf(idx);
+  const escs = fleetMissionEscortSanitize(idx, __fmEscortPick);
+  FLEET_MISSION_ORDER.forEach(kind => {
+    const d = FLEET_MISSION_KINDS[kind];
+    const el = document.getElementById('fm-esc-eff-' + kind);
+    if (el) el.innerHTML = fleetMissionEscortEffectHtml(kind, ship, cap, escs);
+    const de = document.getElementById('fm-days-' + kind);
+    if (de){
+      let cut = 0;
+      if (kind === 'scout' && escs.length) cut = fleetMissionEscortBonus('scout', ship, cap, escs).scout.daysCut;
+      const lo = Math.max(kind === 'scout' ? 3 : d.days[0], d.days[0] - cut), hi = Math.max(lo, d.days[1] - cut);
+      de.textContent = `${lo}~${hi}일`;
+    }
+  });
+  const pk = document.getElementById('fm-esc-picked');
+  if (pk) pk.textContent = escs.length ? `선택 ${escs.length}/${FLEET_MISSION_ESCORT_MAX}척 — ${fleetMissionEscortNames(escs)}` : `선택 없음 (최대 ${FLEET_MISSION_ESCORT_MAX}척)`;
+  document.querySelectorAll('.fm-esc-chk').forEach(c => { const i = Number(c.dataset.idx); c.checked = __fmEscortPick.includes(i); const row = c.closest('.fm-esc-row'); if (row) row.classList.toggle('on', c.checked); });
+}
+function fmEscortToggle(idx, i, on){
+  i = Number(i);
+  if (on){
+    if (!__fmEscortPick.includes(i)){
+      if (__fmEscortPick.length >= FLEET_MISSION_ESCORT_MAX){
+        toast(`🛡 호위선은 최대 ${FLEET_MISSION_ESCORT_MAX}척까지 동반할 수 있습니다`, 2200);
+        __fmEscortPick = __fmEscortPick.slice(0, FLEET_MISSION_ESCORT_MAX);
+        fmEscortRefresh(idx); return;
+      }
+      __fmEscortPick.push(i);
+    }
+  } else __fmEscortPick = __fmEscortPick.filter(x => x !== i);
+  sfx('click');
+  fmEscortRefresh(idx);
+}
+function fleetMissionEscortPickLineHtml(idx, ship){
+  const cands = fleetMissionEscortCandidates(idx);
+  const rows = cands.map(i => {
+    const nm = state.ships[i];
+    const sh = shipMasterOf(nm) || {};
+    const upg = shipUpgOf(i);
+    const hp = shipHpAt(i), mx = shipMaxHpAt(i);
+    const cap = shipCaptainOf(i);
+    const atk = Math.round((sh.atk || 0) * (1 + 0.10 * (upg.cannon || 0)));
+    const car = (sh.cargo || 0) + 18 * (upg.cargo || 0);
+    const kn = Math.round((sh.knots || 0) * (1 + 0.07 * (upg.sail || 0)) * 10) / 10;
+    return `<label class="fm-esc-row" data-esc="${i}">` +
+      `<input type="checkbox" class="fm-esc-chk" id="fm-esc-chk-${i}" data-idx="${i}" onchange="fmEscortToggle(${idx}, ${i}, this.checked)">` +
+      `<span class="fm-esc-nm">${esc(nm)}</span>` +
+      `<span class="fm-esc-cap tiny ${cap ? '' : 'muted'}" id="fm-esc-cap-${i}">${cap ? '함장 ' + esc(cap) : '무함장'}</span>` +
+      `<span class="fm-esc-stat tiny">내구 ${hp}/${mx} · 화력 ${atk} · 적재 ${car} · 선속 ${kn}</span>` +
+    `</label>`;
+  }).join('');
+  return `<div class="fm-esc-block" id="fm-esc-block">` +
+    `<div class="fm-esc-head">🛡 호위선 동반 <span class="tiny muted">(최대 ${FLEET_MISSION_ESCORT_MAX}척 · 스펙·함장 능력치만큼 효과)</span></div>` +
+    (cands.length ? `<div class="fm-esc-list">${rows}</div>` : `<div class="tiny muted fm-esc-none">호위할 배가 없습니다 — 기함·수륙양용선·파견 주함은 제외</div>`) +
+    `<div class="tiny fm-esc-picked" id="fm-esc-picked"></div>` +
+  `</div>`;
+}
+function fleetMissionDaysFor(kind, captainName, escorts){
   const def = fleetMissionDef(kind); if (!def) return 0;
   let d = randInt(def.days[0], def.days[1]);
   const t = talentByName(captainName);
   const nav = (t && t.stats && t.stats.nav != null) ? Number(t.stats.nav) : 50;
   const cut = nav >= 90 ? 2 : nav >= 70 ? 1 : 0;   // 항해 능력이 높으면 짧아진다 (최소 일수 하한)
-  return Math.max(def.days[0], d - cut);
+  let base = Math.max(def.days[0], d - cut);
+  if (kind === 'scout' && Array.isArray(escorts) && escorts.length){
+    const ecut = fleetMissionEscortBonus('scout', null, captainName, escorts).scout.daysCut;   // v3.9.28 — 호위선 선속·항해·측량
+    base = Math.max(3, base - ecut);   // 최대 −2일 · 최소 3일
+  }
+  return base;
 }
 function openFleetMissionModal(idx){
   if (!state) return;
@@ -27195,22 +27419,26 @@ function openFleetMissionModal(idx){
   if (!chk.ok){ toast(`⚓ ${ship} — ${chk.why}`, 2400); return; }
   const capName = chk.captain;
   const lowLoy = officerLoyaltyOf(capName) < CREW_DESERT_LOYALTY;
+  __fmEscortPick = [];   // v3.9.28 — 모달을 열 때마다 호위선 선택 초기화
   const cards = FLEET_MISSION_ORDER.map(kind => {
     const d = FLEET_MISSION_KINDS[kind];
     return `<div class="fm-card" data-kind="${kind}">` +
-      `<div class="fm-card-head">${d.icon} <b>${esc(d.name)}</b> <span class="fm-days">${d.days[0]}~${d.days[1]}일</span></div>` +
+      `<div class="fm-card-head">${d.icon} <b>${esc(d.name)}</b> <span class="fm-days" id="fm-days-${kind}">${d.days[0]}~${d.days[1]}일</span></div>` +
       `<div class="fm-desc">${esc(d.desc)}</div>` +
       `<div class="fm-gain">${esc(d.gain)}</div>` +
+      `<div class="fm-esc-eff" id="fm-esc-eff-${kind}"><span class="muted">호위선 미선택 — 보정 없음</span></div>` +
       `<button class="small primary fm-go-btn" id="fm-go-${kind}" onclick="startFleetMission(${idx},'${kind}')">${esc(d.name)} 출항</button>` +
       `</div>`;
   }).join('');
   const html = `<div class="fm-head"><b>${esc(ship)}</b> · 함장 <b>${esc(capName)}</b> ${loyaltyBadge(capName)}</div>` +
     (lowLoy ? `<div class="fm-warn">⚠ 함장 충성 ${officerLoyaltyOf(capName)} — 명령 불복·탈주 위험 (파견 중 배를 몰고 이탈할 수 있고, 귀환 시 충성 30 미만이면 탈주)</div>` : '') +
+    fleetMissionEscortPickLineHtml(idx, ship) +
     `<div class="fm-list">${cards}</div>` +
-    `<div class="sc-note">파견 중인 배는 함대에서 빠져 해전·유지비·적재에서 제외되고, 하루(항해 일수)마다 자동 진행된다. 완료되면 파견 보고가 도착한다.</div>`;
+    `<div class="sc-note">파견 중인 배는 함대에서 빠져 해전·유지비·적재에서 제외되고, 하루(항해 일수)마다 자동 진행된다. 완료되면 파견 보고가 도착한다. 호위선의 실효 스펙(개조 반영)과 호위 함장 능력치(충성 배율)만큼 미션이 달라진다 — 무함장은 배 스펙만 반영.</div>`;
   openSimpleModal(`🛰 파견 미션 — ${ship}`, html);
+  fmEscortRefresh(idx);
 }
-function startFleetMission(idx, kind){
+function startFleetMission(idx, kind, escortIdx){
   if (!state) return null;
   if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)){   // v3.9.27 — 부제독 이상·독립 후 해금
     toast('🔒 부제독 이상·독립 후 해금 — 함대 파견', 2400);
@@ -27221,19 +27449,26 @@ function startFleetMission(idx, kind){
   if (!chk.ok){ toast(`⚓ ${chk.why}`, 2200); return null; }
   const ships = state.ships || [];
   const ship = ships[idx], captain = chk.captain;
-  const days = fleetMissionDaysFor(kind, captain);
+  const escSel = fleetMissionEscortSanitize(idx, escortIdx != null ? escortIdx : __fmEscortPick);   // v3.9.28 — 호위선 최대 2척
+  const escRecs = escSel.map(e => ({ ship: e.ship, captain: e.captain, upg: shipUpgNorm(e.upg), hp: e.hp }));
+  const days = fleetMissionDaysFor(kind, captain, escRecs);
   const portId = state.player.curPort;
   const seq = (state.fleetMissionSeq = (state.fleetMissionSeq || 0) + 1);
+  const mainUpg = shipUpgNorm(shipUpgOf(idx)), mainHp = shipHpAt(idx);
   const m = { id: 'fm' + ((state.dayCount || 0) + '_' + seq), kind, ship, captain, portId, homePortId: portId,
-              startDay: state.dayCount || 0, endDay: (state.dayCount || 0) + days, days };
-  crewSpliceShip(idx, 1);
+              startDay: state.dayCount || 0, endDay: (state.dayCount || 0) + days, days,
+              upg: mainUpg, hp: mainHp, escorts: escRecs };
+  // 주함 + 호위선을 큰 인덱스부터 안전하게 분리 (개조·내구·함장 배열 동시 유지 via crewSpliceShip)
+  escSel.map(e => e.idx).concat([idx]).sort((a, b) => b - a).forEach(i => crewSpliceShip(i, 1));
   state.fleetMissions = state.fleetMissions || [];
   state.fleetMissions.push(m);
+  __fmEscortPick = [];
   if (Array.isArray(state.commandDirect)) state.commandDirect = state.commandDirect.filter(n => (state.ships || []).includes(n));
-  addLog(`🛰 ${ship} 파견 — ${captain} 함장 · ${def.name} (${days}일)`);
-  if (typeof v35History === 'function') v35History('fleet-mission', `🛰 ${ship} 파견 — ${captain} 함장 · ${def.name} (${days}일 · ${(getPort(portId) || {}).name || '-'} 출항)`);
+  const escLog = escRecs.length ? ` · 호위 ${fleetMissionEscortNames(escRecs)}` : '';
+  addLog(`🛰 ${ship} 파견 — ${captain} 함장 · ${def.name} (${days}일)${escLog}`);
+  if (typeof v35History === 'function') v35History('fleet-mission', `🛰 ${ship} 파견 — ${captain} 함장 · ${def.name} (${days}일 · ${(getPort(portId) || {}).name || '-'} 출항)${escLog}`);
   sfx('win');
-  toast(`🛰 ${ship} 출항 — ${def.name} (${days}일) · 함장 ${captain}`, 2600);
+  toast(`🛰 ${ship} 출항 — ${def.name} (${days}일) · 함장 ${captain}${escRecs.length ? ' · 호위 ' + escRecs.length + '척' : ''}`, 2600);
   closeGenericModal();
   renderHUD(true);
   if (document.getElementById('port-view').classList.contains('show')) renderPortBody();
@@ -27298,18 +27533,24 @@ function resolveFleetMission(m){
   const res = { id: m.id, kind: m.kind, ship: m.ship, captain: m.captain, days: m.days, success: true,
                 silver: 0, rep: 0, merit: 0, meritApplied: 0, cargo: [], cargoTaken: [], discovery: null,
                 damageCost: 0, loyalty: 0, injury: false, notes: [] };
+  // v3.9.28 — 호위선 보정 (귀환 후 충성 변화·복귀 전에 계산)
+  const escs = Array.isArray(m.escorts) ? m.escorts.filter(e => e && e.ship) : [];
+  const escB = fleetMissionEscortBonus(m.kind, m.ship, m.captain, escs);
+  let patrolAppliedAdd = 0;   // v3.9.28 — 실제 적용된 성공률 증가분(상한 95% 반영)
+  res.escorts = escs.map(e => ({ ship: e.ship, captain: e.captain || null }));
   // ── 교역 항해: 은화 수익 + 소량 명성
   if (m.kind === 'trade'){
-    res.silver = Math.round((60 + m.days * 10 + trade * 0.7) * (0.9 + Math.random() * 0.2));
+    res.silver = Math.round((60 + m.days * 10 + trade * 0.7) * (0.9 + Math.random() * 0.2) * (1 + escB.trade.silverAdd));
     res.rep = 1 + (trade >= 85 ? 1 : 0);
     res.loyalty = 2;
-    const ambush = Math.random() < clamp(0.08 - nav * 0.0004, 0.02, 0.10);
+    const ambush = Math.random() < clamp(0.08 - nav * 0.0004, 0.02, 0.10) * (1 - escB.trade.ambushCut);
     if (ambush){
       res.success = false;
-      res.silver = Math.round(res.silver * 0.4);
+      const cutNorm = escB.trade.ambushCut / 0.65;
+      res.silver = Math.round(res.silver * (0.4 + 0.3 * cutNorm));
       res.rep = 0; res.loyalty = -2;
-      res.injury = Math.random() < 0.4;
-      res.damageCost = 40 + Math.round(surv * 0.6);
+      res.injury = Math.random() < 0.4 * (1 - 0.5 * cutNorm);
+      res.damageCost = Math.round((40 + Math.round(surv * 0.6)) * (1 - 0.5 * cutNorm));
       res.notes.push('돌풍·해적 습격 — 수익 절반 · 수리비');
     }
   }
@@ -27326,16 +27567,23 @@ function resolveFleetMission(m){
     res.merit = 3;
     res.silver = 30 + Math.round(m.days * 5 + nav * 0.3);
     res.loyalty = 2;
-    const mishap = Math.random() < clamp(0.06 - nav * 0.0003, 0.01, 0.08);
+    const mishap = Math.random() < clamp(0.06 - nav * 0.0003, 0.01, 0.08) * (1 - escB.scout.mishapCut);
     if (mishap){
       res.damageCost = 30 + Math.round(surv * 0.4);
       res.loyalty -= 1;
       res.notes.push('암초 접촉 — 경미한 선체 손상');
     }
+    if (escs.length && (escB.scout.bonusSilver || escB.scout.bonusMerit)){   // v3.9.28 — 측량 높은 호위 함장 추가 발견 보너스
+      res.silver += escB.scout.bonusSilver;
+      res.merit += escB.scout.bonusMerit;
+      res.notes.push(`호위 함장 측량 보정 — 발견 보너스 은화 +${escB.scout.bonusSilver}${escB.scout.bonusMerit ? ' · 공적 +' + escB.scout.bonusMerit : ''}`);
+    }
   }
   // ── 초계·토벌: 공적·명성·전리품 (실패 시 수리비·부상)
   else if (m.kind === 'patrol'){
-    const winChance = clamp(0.45 + ((gun * 0.5 + nav * 0.5) / 100) * 0.4 + (loy >= 70 ? 0.05 : 0), 0.35, 0.92);
+    const _baseCh = clamp(0.45 + ((gun * 0.5 + nav * 0.5) / 100) * 0.4 + (loy >= 70 ? 0.05 : 0), 0.35, 0.92);
+    const winChance = clamp(_baseCh + escB.patrol.successAdd, 0.35, 0.95);
+    patrolAppliedAdd = winChance - _baseCh;
     const won = Math.random() < winChance;
     if (won){
       res.success = true;
@@ -27351,10 +27599,18 @@ function resolveFleetMission(m){
       res.silver = 30;
       res.merit = 1;
       res.loyalty = -3;
-      res.injury = Math.random() < 0.5;
-      res.damageCost = 60 + Math.round(surv * 0.5);
+      res.injury = Math.random() < 0.5 * (1 - escB.patrol.repairCut);
+      res.damageCost = Math.round((60 + Math.round(surv * 0.5)) * (1 - escB.patrol.repairCut));
       res.notes.push('적의 역습 — 수리비 지출');
     }
+  }
+  if (escs.length){
+    res.escortSummary = m.kind === 'patrol'
+      ? `성공률 +${Math.round(patrolAppliedAdd * 100)}%p` + (escB.patrol.repairCut > 0 ? ` · 실패 피해 −${Math.round(escB.patrol.repairCut * 100)}%` : '')
+      : m.kind === 'trade'
+        ? `수익 +${Math.round(escB.trade.silverAdd * 100)}% · 습격 −${Math.round(escB.trade.ambushCut * 100)}%`
+        : `${escB.scout.daysCut > 0 ? '소요 −' + escB.scout.daysCut + '일 · ' : ''}암초 −${Math.round(escB.scout.mishapCut * 100)}%`
+          + (escB.scout.bonusMerit ? ` · 발견 공적 +${escB.scout.bonusMerit}` : '') + (escB.scout.bonusSilver ? ` · 발견 은화 +${escB.scout.bonusSilver}` : '');
   }
   // ── 보상 적용
   if (res.merit > 0){
@@ -27370,8 +27626,9 @@ function resolveFleetMission(m){
   if (res.rep) state.reputation = Math.max(0, (state.reputation || 0) + res.rep);
   if (res.cargo.length){ state.cargo = state.cargo || {}; fleetMissionAddCargo(res.cargo, res); }
   if (res.loyalty) addLoyalty(m.captain, res.loyalty);
-  // ── 배·함장 복귀
-  crewPushShip(m.ship, m.captain);
+  // ── 배·함장 복귀 (v3.9.28 — 주함 + 호위선 전원, 개조·내구·함장 그대로)
+  crewPushShip(m.ship, m.captain, m.upg, m.hp);
+  escs.forEach(e => crewPushShip(e.ship, e.captain, e.upg, e.hp));
   state.stats = state.stats || {};
   state.stats.fleetMissions = (state.stats.fleetMissions || 0) + 1;
   addLog(`🛰 ${m.ship} 귀환 — ${def.name} ${res.success ? '완수' : '차질'} · 은화 ${res.silver >= 0 ? '+' : ''}${fmt(res.silver)} · 명성 ${res.rep >= 0 ? '+' : ''}${res.rep}`);
@@ -27381,6 +27638,15 @@ function resolveFleetMission(m){
     const dd = officerDesert(m.captain, { afterReturn: true });
     if (dd) res.postReturnDesert = { name: dd.name, role: dd.role, loyalty: dd.loyalty, quote: dd.quote, lines: dd.lines };
   }
+  // v3.9.28 — 호위 함장도 귀환 시 충성 30 미만이면 그 함장만 단독 이탈 · 호위선은 무사 복귀
+  res.postReturnDesertEscorts = [];
+  escs.forEach(e => {
+    if (!e.captain) return;
+    if (!(officerLoyaltyOf(e.captain) < CREW_DESERT_LOYALTY)) return;
+    if (!(state.officers || []).includes(e.captain)) return;
+    const dd = officerDesert(e.captain, { afterReturn: true });
+    if (dd) res.postReturnDesertEscorts.push({ name: dd.name, role: dd.role, loyalty: dd.loyalty, quote: dd.quote, lines: dd.lines, ship: e.ship });
+  });
   return res;
 }
 function fleetMissionDayTick(){
@@ -27407,12 +27673,19 @@ function fleetMissionReportHtml(r){
   if (r.injury) rows.push(`<div class="fm-r-row"><span class="fm-r-k">🩹 부상</span><b>${esc(r.captain)} 부상</b></div>`);
   rows.push(`<div class="fm-r-row"><span class="fm-r-k">⚓ 복귀</span><b>${esc(r.ship)}${r.postReturnDesert ? ' (배만 복귀)' : ' · ' + esc(r.captain)}</b></div>`);
   if (r.postReturnDesert) rows.push(`<div class="fm-r-row fm-r-desert"><span class="fm-r-k">⚠ 귀환 직후 탈주</span><b>${esc(r.postReturnDesert.name)} · 충성 ${r.postReturnDesert.loyalty}</b></div>`);
+  const _escList = Array.isArray(r.escorts) ? r.escorts : [];
+  if (_escList.length){   // v3.9.28 — 호위선 동반 보고 1줄
+    const _escNames = _escList.map(e => (e.captain ? `${e.ship}(${e.captain})` : e.ship)).join(', ');
+    rows.push(`<div class="fm-r-row fm-r-escort" id="fm-report-escort"><span class="fm-r-k">🛡 호위</span><b>${esc(_escNames)}</b>${r.escortSummary ? `<span class="tiny fm-esc-sum">효과: ${esc(r.escortSummary)}</span>` : ''}</div>`);
+  }
+  (r.postReturnDesertEscorts || []).forEach(d => rows.push(`<div class="fm-r-row fm-r-desert"><span class="fm-r-k">⚠ 귀환 직후 탈주(호위)</span><b>${esc(d.name)} · ${esc(d.ship)} · 충성 ${d.loyalty}</b></div>`));
+  const _anyDesert = !!r.postReturnDesert || (r.postReturnDesertEscorts || []).length > 0;
   return `<div class="fm-rep" id="fm-report" data-kind="${esc(r.kind)}" data-success="${r.success ? '1' : '0'}">` +
     `<div class="fm-rep-head">${def.icon} <b>${esc(r.ship)}</b> · ${esc(def.name)} · ${r.days}일 · 함장 ${esc(r.captain)}</div>` +
     `<div class="fm-rep-status ${r.success ? 'ok' : 'bad'}">${r.success ? '✅ 완수 — 함대 복귀' : '⚠ 차질 — 함대 복귀'}</div>` +
     `<div class="fm-rep-grid">${rows.join('')}</div>` +
     (r.notes.length ? `<div class="fm-rep-notes">${r.notes.map(n => '· ' + esc(n)).join('<br>')}</div>` : '') +
-    `<div class="sc-btns" style="margin-top:6px;"><button class="primary sc-btn" id="fm-report-ok" onclick="closeGenericModal()"><b>확인</b><div class="sc-sub">${r.postReturnDesert ? '배만 복귀 — 함장 탈주' : '배·함장 복귀'}</div></button></div>` +
+    `<div class="sc-btns" style="margin-top:6px;"><button class="primary sc-btn" id="fm-report-ok" onclick="closeGenericModal()"><b>확인</b><div class="sc-sub">${r.postReturnDesert ? '배만 복귀 — 함장 탈주' : (r.postReturnDesertEscorts || []).length ? '배·호위선 복귀 — 호위 함장 탈주' : (_escList.length ? '배·호위선·함장 복귀' : '배·함장 복귀')}</div></button></div>` +
     `</div>`;
 }
 function openFleetMissionReportModal(){
@@ -27465,14 +27738,25 @@ function officerDesert(name, opts){
   let stolenShip = null, missionAbortedShip = null;
   const m = crewMissionOfOfficer(name);
   if (m){
-    state.fleetMissions = (state.fleetMissions || []).filter(x => x.id !== m.id);
-    if (opts.stealShip){
-      stolenShip = m.ship;
-      lines.push(`파견 배 ${m.ship} 끌고 도주 — 영구 상실`);
+    if (m.captain !== name){
+      // v3.9.28 — 호위 함장: 주함·임무는 그대로, 호위선만 분리(탈취 또는 무사 귀환)
+      const ei = (m.escorts || []).findIndex(e => e && e.captain === name);
+      if (ei >= 0){
+        const e = m.escorts.splice(ei, 1)[0];
+        if (opts.stealShip){ stolenShip = e.ship; lines.push(`호위선 ${e.ship} 끌고 도주 — 영구 상실`); }
+        else { crewPushShip(e.ship, null, e.upg, e.hp); missionAbortedShip = e.ship; lines.push(`파견 중단 — 호위선 ${e.ship}만 무사 귀환`); }
+      }
     } else {
-      crewPushShip(m.ship, null);
-      missionAbortedShip = m.ship;
-      lines.push(`파견 중단 — ${m.ship}만 무사 귀환`);
+      state.fleetMissions = (state.fleetMissions || []).filter(x => x.id !== m.id);
+      if (opts.stealShip){
+        stolenShip = m.ship;
+        lines.push(`파견 배 ${m.ship} 끌고 도주 — 영구 상실`);
+      } else {
+        crewPushShip(m.ship, null, m.upg, m.hp);
+        missionAbortedShip = m.ship;
+        lines.push(`파견 중단 — ${m.ship}만 무사 귀환`);
+      }
+      (m.escorts || []).forEach(e => { if (e && e.ship) crewPushShip(e.ship, e.captain, e.upg, e.hp); });   // v3.9.28 — 호위선·호위 함장은 무사 복귀
     }
   } else if (capIdx >= 0){
     const shipNm = (state.ships || [])[capIdx];
@@ -27678,14 +27962,17 @@ function shipUpgradeNoteHtml(){
 function fleetMissionHudHtml(){
   const n = fleetMissionActiveCount();
   if (!n) return '';
-  const next = (state.fleetMissions || []).slice().sort((a, b) => (a.endDay || 0) - (b.endDay || 0))[0];
+  const list = state.fleetMissions || [];
+  const total = list.reduce((a, m) => a + 1 + ((m && Array.isArray(m.escorts)) ? m.escorts.length : 0), 0);
+  const next = list.slice().sort((a, b) => (a.endDay || 0) - (b.endDay || 0))[0];
   const remain = next ? Math.max(0, (next.endDay || 0) - (state.dayCount || 0)) : 0;
-  return `<span class="dock-mini fm-mini" id="hud-fm-badge">🛰 파견 ${n}척 · D-${remain}</span>`;
+  const lbl = total > n ? `파견 ${n}대(${total}척)` : `파견 ${n}척`;   // v3.9.28 — 호위선 포함 시 1대(3척)
+  return `<span class="dock-mini fm-mini" id="hud-fm-badge">🛰 ${lbl} · D-${remain}</span>`;
 }
 function fleetMissionLineText(){
   const list = (state && state.fleetMissions) || [];
   if (!list.length) return '';
-  return list.map(m => { const def = FLEET_MISSION_KINDS[m.kind] || { name: m.kind }; return `${m.ship} ${def.name} D-${fleetMissionRemain(m)}`; }).join(' · ');
+  return list.map(m => { const def = FLEET_MISSION_KINDS[m.kind] || { name: m.kind }; const ec = (Array.isArray(m.escorts) && m.escorts.length) ? `(호위 ${m.escorts.length})` : ''; return `${m.ship}${ec} ${def.name} D-${fleetMissionRemain(m)}`; }).join(' · ');
 }
 
 </script>
