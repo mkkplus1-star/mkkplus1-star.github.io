@@ -1061,6 +1061,25 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 .dock-mini{color:#8a5a12;font-weight:800}
 .dock-box .muted.tiny{white-space:normal}
 
+/* v3.9.23 — two-way surrender · prize · immediate recruitment during battle */
+.bt-surrender-btn{flex:0 0 auto;white-space:nowrap;color:#f8efd9}
+.bt-surrender-btn:disabled{opacity:.55}
+.sr-btn b{white-space:normal;line-height:1.2}
+.sr-btn .ps-sub{white-space:normal;line-height:1.25}
+.sr-ships{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+@media (max-width:420px){
+  .sr-btn b{font-size:11px}
+  .sr-btn .ps-sub{font-size:8.5px}
+}
+/* v3.9.23 — keep the battle header (title · weather · 1x · Surrender · Flee) on one line at 390/360px */
+@media (max-width:700px){
+  #modal-battle .modal-head{gap:3px}
+  #modal-battle .modal-head h2{font-size:12px !important; line-height:1.15}
+  #modal-battle .modal-head > div{gap:2px !important}
+  #modal-battle .modal-head button.small{min-height:28px;padding:2px 3px;font-size:9.5px;line-height:1.1}
+  #modal-battle .modal-head .badge{font-size:8px;padding:1px 3px}
+}
+
 </style>
 </head>
 <body>
@@ -1256,6 +1275,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <div style="display:flex;gap:5px;align-items:center;">
         <span class="badge b-Joseon" id="bt-weather">Clear</span>
         <button class="small" id="bt-speed" onclick="toggleBattleSpeed()" title="Toggle Speed">1×</button>
+        <button class="small bt-surrender-btn" id="bt-surrender-btn" onclick="openPlayerSurrenderModal()">🏳 Surrender</button>
         <button class="small" id="bt-flee-btn" onclick="fleeBattle()">Flee</button>
       </div>
     </div>
@@ -1282,6 +1302,17 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
     <div id="bt-tactics" class="bt-tactics"></div>
     <div id="bt-controls" class="bt-actions"></div>
     <div class="log-box" id="bt-log"></div>
+  </div>
+</div>
+
+<!-- Surrender (v3.9.23) — player surrender confirm & immediate recruit offer / enemy surrender · prize · captain terms -->
+<div class="modal-overlay" id="modal-surrender">
+  <div class="modal-box sr-box" style="max-width:600px;">
+    <div class="modal-head">
+      <h2 id="sr-title" style="font-size:15px;">🏳 Surrender</h2>
+      <button class="small" id="sr-close" onclick="surrenderModalDismiss()">Close</button>
+    </div>
+    <div id="sr-body"></div>
   </div>
 </div>
 
@@ -8574,6 +8605,8 @@ function startNavalBattle(enemyName, portId, opts = {}){
     sideQuestId: opts.sideQuestId || null,   
     steer: { active:false, x:0, y:0 }, steerHold: 0, orbitDir: 1, retreating: false, camX: null, camY: null, fireshipsUsed: 0,
     enemyRetreating: false, enemyFled: false, escaped: 0, enemyRetreatEdges: null, enemyRetreatAt: 0,   // v3.9.17 — enemy fleet retreat
+    surrenderCd: 0, surrenderRefused: false, surrenderRefuseCount: 0,   // v3.9.23 — player surrender (refusal cooldown)
+    enemySurrenderChecked: false, enemySurrendered: false, enemySurrenderAccepted: false, enemySurrenderRefused: false,   // v3.9.23 — enemy surrender (once per battle · white flag)
     wind: { angle: w.angle, name: w.name },
     shots: [], parts: [], pops: [], fireships: [],
     stats: { dealt:0, taken:0, sunk:0, captured:0, capturedFlag:false, hits:0, boardFail:0 },
@@ -8584,7 +8617,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     '💣 Place enemies in the port/starboard arcs (broadside) to fire · ⚔ Board when flagship below 65%'
   ];
   if (_v37AllyJoin) battle.logs.unshift(`📯 ${_v37AllyJoin.faction} ${_v37AllyJoin.source === 'distress' ? 'relief ships' : 'reinforcement fleet'} ${_v37AllyJoin.count} ships joined!`);
-  document.getElementById('bt-title').textContent = '⚓ Naval battle: ' + enemyName;
+  document.getElementById('bt-title').textContent = '⚓ ' + enemyName;   // v3.9.23 — shorter title keeps the battle header on one line on 360px phones
   document.getElementById('bt-weather').textContent = battleWeatherName();
   btRenderStatLine();
   document.getElementById('bt-ally-pt').innerHTML = state.player.heroId && PORTRAITS[state.player.heroId] ? `<img src="${PORTRAITS[state.player.heroId]}" alt="">` : '';
@@ -8726,6 +8759,15 @@ function btRefreshControls(){
   // v3.9.13 — retreat mode button label
   const _fb = document.getElementById('bt-flee-btn');
   if (_fb){ const _fl = battle.retreating ? 'Retreating · head for the edge!' : 'Flee'; if (_fb.textContent !== _fl) _fb.textContent = _fl; _fb.classList.toggle('ready', !!battle.retreating); }
+  // v3.9.23 — surrender button state (disabled during refusal cooldown · remaining seconds)
+  const _sb = document.getElementById('bt-surrender-btn');
+  if (_sb){
+    const _scd = battle.surrenderCd || 0;
+    const _sd = !fight || _scd > 0;
+    if (_sb.disabled !== _sd) _sb.disabled = _sd;
+    const _sl = _scd > 0 ? ('🏳 Refused ' + Math.ceil(_scd) + 's') : '🏳 Surrender';
+    if (_sb.textContent !== _sl) _sb.textContent = _sl;
+  }
 }
 function updateBattleUI(){
   if (!battle) return;
@@ -9111,7 +9153,7 @@ function btStartEnemyRetreat(){
 }
 /* trigger — only when losing: (enemy avg HP <= 30% or enemy flagship HP <= 25%) + clearly outmatched (fewer ships or total ally HP > enemy HP x1.8), or enemy morale collapsed */
 function btMaybeEnemyRetreat(){
-  if (!battle || battle.phase !== 'fight') return false;
+  if (!battle || battle.phase !== 'fight' || battle.paused) return false;   // v3.9.23 — hold retreat checks while the surrender modal is paused
   if (!btEnemyRetreatAllowed()) return false;
   const en = battle.ships.filter(s => s.side === 'enemy' && s.alive);
   const al = battle.ships.filter(s => s.side === 'ally' && s.alive);
@@ -9140,6 +9182,452 @@ function btEnemyRetreatTick(d){
   });
 }
 
+
+/* ============================================================================
+   v3.9.23 — two-way surrender · prize capture · instant recruitment mid-battle (symmetric for enemy and player)
+   · Player surrender [🏳 Surrender]: confirm modal → refused (aggressive captain, 10~15%) or accepted
+       → shipboard prisoner (mode 'ship') + ship seized as prize (1 ship removed from state.ships · returned on release) + instant recruit offer (30~40%)
+   · Enemy surrender [🏳 white flag]: judged once per battle when more cornered than the retreat condition → white flag on enemy flagship + paused modal
+       [🤝 Accept Surrender] → take a prize (added straight to state.ships · no instant sale at sea) / Abandon · captain terms (instant recruit · send to captivity · release)
+       [⚔ Keep Attacking] → battle resumes (sinking them after refusal costs Renown -3)
+============================================================================ */
+const BT_SURRENDER_CD = 15;          // retry cooldown after the enemy refuses surrender (seconds)
+const BT_SURRENDER_REFUSE_PCT = 12;  // base refusal chance for an aggressive captain (%) → clamped 10~15
+const BT_CAPTURE_SHIP_NAME = {
+  panokseon:'Panokseon', geobukseon:'Turtle Ship', atakebune:'Atakebune', sekibune:'Sekibune', fuchuan:'Fu-chuan', shachuan:'Sha-chuan',
+  galleon:'Galleon', carrack:'Carrack', galley:'Galley', junk:'Junk', dhow:'Dhow', proa:'Prahu'
+};
+let srView = null;   // current surrender modal step
+
+function srEl(id){ return document.getElementById(id); }
+function srClose(){ const m = srEl('modal-surrender'); if (m) m.classList.remove('show'); }
+function closeSurrenderModal(){ srClose(); srView = null; }
+function srOpen(view, title, html){
+  srView = view;
+  const t = srEl('sr-title'), b = srEl('sr-body');
+  if (t) t.textContent = title || '🏳 Surrender';
+  if (b) b.innerHTML = html;
+  const m = srEl('modal-surrender'); if (m) m.classList.add('show');
+}
+function surrenderModalDismiss(){
+  if (srView === 'player_confirm') cancelPlayerSurrender();
+  else if (srView === 'player_offer') surrenderRefuseImmediateRecruit();
+  else if (srView === 'enemy_offer' || srView === 'enemy_ship' || srView === 'enemy_cmd') surrenderContinueAttack();
+  else closeSurrenderModal();
+}
+function btEnemyPersonaArch(icon){
+  try { if (typeof personaFor === 'function' && icon) return personaFor(icon).arch; } catch (e){}
+  return null;
+}
+
+/* ---------- player surrender ---------- */
+function btPlayerSurrenderRefuseChance(){
+  let p = BT_SURRENDER_REFUSE_PCT;
+  if (!battle) return p;
+  if (battle.boss) p += 3;
+  if (battle.kind === 'pirate') p += 2;
+  const arch = btEnemyPersonaArch(battle.enemyCom && (battle.enemyCom.img || battle.enemyCom.kindId));
+  if (arch === 'conqueror' || arch === 'corsair') p += 2;
+  else if (arch === 'merchant' || arch === 'statesman' || arch === 'scholar') p -= 2;
+  return clamp(p, 10, 15);
+}
+function btPlayerSurrenderSeizeChance(){
+  if (!battle) return 0;
+  const ships = state.ships || [];
+  if (!ships.length) return 0;
+  let p = 32;
+  const kind = battle.kind;
+  if (kind === 'pirate') p += 15;
+  else if (kind === 'japan') p += 5;
+  else if (kind === 'ming') p += 2;
+  else if (kind === 'trade') p -= 6;
+  if (battle.boss) p += 8;
+  const ps = battle.playerShip;
+  const hpPct = ps ? (ps.hp / Math.max(1, ps.maxHp)) : 0;
+  if (hpPct <= 0.35) p += 15; else if (hpPct <= 0.6) p += 6;
+  if ((state.reputation || 0) >= 60) p -= 8;
+  const arch = btEnemyPersonaArch(battle.enemyCom && (battle.enemyCom.img || battle.enemyCom.kindId));
+  if (arch === 'corsair' || arch === 'conqueror') p += 6;
+  else if (arch === 'merchant') p -= 6;
+  return clamp(Math.round(p), 5, 80);
+}
+function btImmediateRecruitChance(c){
+  if (!c || !c.canDefect) return 0;
+  let p = 26;
+  const rep = state.reputation || 0;
+  p += clamp((rep - 35) * 0.25, -4, 9);
+  p += clamp(((state.player.diplo || 50) - 50) * 0.15, -3, 5);
+  const combat = (((state.player.lead == null ? 50 : state.player.lead)) + (state.player.naval || 50) + (state.player.wit || 50)) / 3;
+  p += clamp((combat - 50) * 0.2, -4, 8);
+  const arch = btEnemyPersonaArch(c.captorIcon);
+  if (arch === 'merchant' || arch === 'statesman' || arch === 'scholar') p += 6;
+  else if (arch === 'conqueror' || arch === 'corsair') p -= 6;
+  try {
+    const h = (typeof HEROES_MASTER !== 'undefined' && c.captorIcon) ? HEROES_MASTER.find(x => x.id === c.captorIcon) : null;
+    if (h){ const avg = ((h.lead || 0) + (h.naval || 0) + (h.wit || 0) + (h.diplo || 0)) / 4; if (avg >= 80) p += 5; }
+  } catch (e){}
+  return clamp(Math.round(p), 15, 45);
+}
+function openPlayerSurrenderModal(){
+  if (!battle || battle.phase !== 'fight' || battle.paused) return;
+  const ps = battle.playerShip;
+  if (!ps || !ps.alive) return;
+  if ((battle.surrenderCd || 0) > 0){ toast('🏳 The captain refused your surrender — try again shortly', 2200); return; }
+  battle.paused = true;
+  btRefreshControls();
+  const ships = state.ships || [];
+  srOpen('player_confirm', '🏳 Surrender — ' + battle.enemyName, `<div id="sr-player-confirm">
+      <div class="ps-head">
+        <div class="pt-md pt-icon-fallback">🏳</div>
+        <div class="ps-say"><p>“The enemy has the upper hand. Raise the white flag and this sea battle ends now.”</p><p>Surrender makes you a shipboard prisoner without sinking or death — but you may lose a ship and some ducats.</p></div>
+      </div>
+      <div class="ps-badges">
+        <span class="ps-badge dark">🏳 Surrender</span>
+        <span class="ps-badge">⛓ Handed to shipboard captivity</span>
+        <span class="ps-badge warn">⚓ Prize seizure possible — 1 of ${ships.length} ships</span>
+        <span class="ps-badge">🤝 Captain may offer immediate recruitment</span>
+      </div>
+      <div class="ps-note" id="sr-player-terms">Surrendering ends the battle at once (no sinking, no death). <b>The enemy captain may refuse</b> your surrender. If accepted you become a <b>shipboard prisoner</b>, and depending on the enemy's temper and damage you may <b>lose 1 ship as a prize</b>. If the captain is capable or your renown and abilities are high, he may <b>offer recruitment on the spot</b>.</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn sr-btn" id="sr-confirm-btn" onclick="confirmPlayerSurrender()"><b>🏳 Surrender</b><div class="ps-sub no">Battle ends · shipboard prisoner</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="sr-cancel-btn" onclick="cancelPlayerSurrender()"><b>⚔ Keep Fighting</b><div class="ps-sub ok">Resume battle</div></button>
+      </div>
+    </div>`);
+  sfx('drum');
+}
+function cancelPlayerSurrender(){
+  if (!battle){ closeSurrenderModal(); return; }
+  closeSurrenderModal();
+  if (battle.phase === 'fight') battle.paused = false;
+  updateBattleUI(); btRefreshControls();
+}
+function confirmPlayerSurrender(){
+  if (!battle || battle.phase !== 'fight' || !battle.paused) return;
+  // 4) refusal (aggressive captain · 10~15%): toast + button cooldown (15s) → keep fighting or flee
+  const refusePct = btPlayerSurrenderRefuseChance();
+  if (Math.random() * 100 < refusePct){
+    closeSurrenderModal();
+    battle.paused = false;
+    battle.surrenderRefused = true;
+    battle.surrenderCd = BT_SURRENDER_CD;
+    battle.surrenderRefuseCount = (battle.surrenderRefuseCount || 0) + 1;
+    battle.logs.unshift('🏳 The enemy captain refused your surrender! — keep fighting or flee (retry in ' + BT_SURRENDER_CD + 's)');
+    battle.banner = { text: '🏳 Surrender refused — keep fighting or flee!', life: 2, max: 2 };
+    toast('🏳 The enemy captain refused your surrender — keep fighting or flee', 2800);
+    sfx('lose');
+    updateBattleUI(); btRefreshControls();
+    return;
+  }
+  btApplyPlayerSurrender();
+}
+function btApplyPlayerSurrender(){
+  const b = battle; if (!b) return;
+  const ps = b.playerShip;
+  const maxHp = state.shipMaxHp || (ps ? ps.maxHp : 120);
+  const seizedRoll = Math.random() * 100 < btPlayerSurrenderSeizeChance();
+  battle = null;
+  closeSurrenderModal();
+  document.getElementById('modal-battle').classList.remove('show');
+  if (typeof collabConsumeHazmat === 'function') collabConsumeHazmat();
+  if (typeof celebOnNavalFinish === 'function') celebOnNavalFinish(b, false);
+  if (typeof sqOnNavalFinish === 'function') sqOnNavalFinish(b, false);
+  const c = (typeof prisonBeginFromSurrender === 'function') ? prisonBeginFromSurrender(b, maxHp, { seize: seizedRoll }) : null;
+  if (!c){ renderHUD(true); return; }
+  // 3) instant recruit offer (30~40%): capable/practical captain or high player ability/renown
+  const offerPct = btImmediateRecruitChance(c);
+  const offer = c.canDefect && offerPct > 0 && (Math.random() * 100 < offerPct);
+  c.immediateOffer = offer;
+  renderHUD(true);
+  if (typeof drawMap === 'function') drawMap();
+  if (typeof saveGame === 'function') saveGame(true);
+  if (offer) srOpenPlayerRecruitOffer(c);
+  else if (typeof openPrisonModal === 'function') openPrisonModal('main');
+}
+function srOpenPlayerRecruitOffer(c){
+  const icon = PORTRAITS[c.captorIcon] || '';
+  const pct = btImmediateRecruitChance(c);
+  srOpen('player_offer', '🤝 Enemy Captain\'s Instant Recruitment Offer — ' + c.captorName, `<div id="sr-player-offer" data-chance="${pct}">
+      <div class="ps-head">
+        ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🤝</div>`}
+        <div class="ps-say"><p>“${esc(c.captorName)} — your skill is wasted. Join me here and now.”</p><p>He offers recruitment on the very spot you surrendered.</p></div>
+      </div>
+      <div class="ps-badges">
+        <span class="ps-badge dark">🏳 Just surrendered</span>
+        <span class="ps-badge">🤝 Instant recruit offer ${pct}%</span>
+        <span class="ps-badge">⛓ Refusal → shipboard prisoner</span>
+      </div>
+      <div class="ps-note" id="sr-offer-terms"><b>✅ Accept</b> — join ${esc(c.captorName)}'s service (switch faction · subordinate mode · your ships kept or returned). <b>❌ Refuse</b> — held as a shipboard prisoner (his periodic recruitment offers continue).</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn sr-btn" id="sr-recruit-accept" onclick="surrenderAcceptImmediateRecruit()"><b>✅ Accept — Join the Captain</b><div class="ps-sub ok">${esc(c.captorName)}'s service · ships kept</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="sr-recruit-refuse" onclick="surrenderRefuseImmediateRecruit()"><b>❌ Refuse — Stay a Prisoner</b><div class="ps-sub no">Shipboard captivity · offers continue</div></button>
+      </div>
+    </div>`);
+  sfx('drum');
+}
+function surrenderAcceptImmediateRecruit(){
+  const c = state.captivity; if (!c){ closeSurrenderModal(); return; }
+  closeSurrenderModal();
+  // accept — keep/return my ships (give back a seized prize ship if any)
+  if (c.seizedShip){ state.ships = state.ships || []; state.ships.push(c.seizedShip); c.seizedShip = null; }
+  if (typeof prisonAcceptRecruitOffer === 'function') prisonAcceptRecruitOffer();
+  renderHUD(true); if (typeof drawMap === 'function') drawMap(); if (typeof saveGame === 'function') saveGame(true);
+}
+function surrenderRefuseImmediateRecruit(){
+  if (!state.captivity){ closeSurrenderModal(); return; }
+  closeSurrenderModal();
+  if (typeof prisonRefuseRecruitOffer === 'function') prisonRefuseRecruitOffer(0);   // recruitRefusals +1 · first refusal courtesy (ransom -10%) · opens prison modal
+  renderHUD(true); if (typeof saveGame === 'function') saveGame(true);
+}
+
+/* ---------- enemy surrender (symmetric) ---------- */
+function btEnemySurrenderChance(){
+  if (!battle) return 0;
+  let p = 50;
+  if (battle.boss) p -= 15;
+  if (battle.punitive) p -= 10;
+  if (battle.moraleCollapse) p += 15;
+  if (battle.enemyRetreating) p -= 20;
+  if (battle.kind === 'trade') p += 10;
+  else if (battle.kind === 'pirate') p -= 8;
+  else if (battle.kind === 'japan') p -= 4;
+  if (battle.war) p -= 5;
+  const arch = btEnemyPersonaArch(battle.enemyCom && (battle.enemyCom.img || battle.enemyCom.kindId));
+  if (arch === 'conqueror' || arch === 'corsair') p -= 12;
+  else if (arch === 'merchant' || arch === 'statesman') p += 8;
+  return clamp(Math.round(p), 10, 85);
+}
+function btEnemySurrenderAllowed(){
+  if (!battle || battle.phase !== 'fight' || battle.paused) return false;
+  if (battle.enemySurrenderChecked || battle.enemySurrenderAccepted) return false;
+  return true;
+}
+function btMaybeEnemySurrender(){
+  if (!battle || battle.phase !== 'fight' || battle.paused) return false;
+  if (battle.enemyRetreating) return false;   // a fleet already fleeing does not offer surrender (kept apart from the v3.9.17 retreat)
+  if (!btEnemySurrenderAllowed()) return false;
+  const en = battle.ships.filter(s => s.side === 'enemy' && s.alive);
+  const al = battle.ships.filter(s => s.side === 'ally' && s.alive);
+  if (!en.length || !al.length) return false;
+  const ef = en.find(s => s.isFlag);
+  if (!ef) return false;
+  const enHp = en.reduce((a, s) => a + s.hp, 0), enMax = en.reduce((a, s) => a + s.maxHp, 0);
+  const alHp = al.reduce((a, s) => a + s.hp, 0);
+  const avgPct = enMax > 0 ? enHp / enMax : 0;
+  const flagPct = ef.hp / Math.max(1, ef.maxHp);
+  const weaker = (al.length > en.length) || (alHp > enHp * 1.6);
+  const outnumbered = al.length >= en.length + 1;
+  // cornered beyond the retreat condition (avg 30% · flagship 25%), or surrounded / flagship crippled
+  const cornered = weaker && (
+    avgPct <= 0.24 || flagPct <= 0.18 ||
+    (outnumbered && (avgPct <= 0.38 || flagPct <= 0.30)) ||
+    (battle.moraleCollapse && avgPct <= 0.60)
+  );
+  if (!cornered) return false;
+  battle.enemySurrenderChecked = true;         // once per battle
+  if (Math.random() * 100 >= btEnemySurrenderChance()) return false;
+  return btStartEnemySurrender();
+}
+function btStartEnemySurrender(){
+  if (!battle || battle.enemySurrendered) return false;
+  battle.enemySurrendered = true;
+  battle.paused = true;
+  battle.banner = { text: '🏳 Enemy flagship raises the white flag — surrender offered!', life: 3, max: 3 };
+  battle.logs.unshift('🏳 The enemy flagship raises a white flag — surrender offered!');
+  toast('🏳 Enemy flagship white flag — surrender offered', 2400);
+  sfx('drum');
+  updateBattleUI(); btRefreshControls();
+  drawBattle();                                // draw the white flag / banner once on the frozen canvas
+  srOpenEnemyOffer();
+  return true;
+}
+function btSurrenderShipName(s){
+  if (!s) return null;
+  const nm = BT_CAPTURE_SHIP_NAME[s.styleId] || BT_CAPTURE_SHIP_NAME[btStyleOfShip(s.name)] || null;
+  if (!nm) return null;
+  const sh = (typeof SHIPS_MASTER !== 'undefined') ? SHIPS_MASTER.find(x => x.name === nm) : null;
+  if (sh && sh.amphibious) return null;        // special ships such as the Amphibious Vessel are excluded from prizes
+  return nm;
+}
+function btEnemySurrenderShips(){
+  if (!battle) return [];
+  return battle.ships.filter(s => s.side === 'enemy' && s.alive && btSurrenderShipName(s));
+}
+function btSurrenderCaptiveInfo(){
+  if (!battle) return null;
+  if (battle._surCaptive) return battle._surCaptive;
+  const com = battle.enemyCom;
+  if (!com || !com.name) return null;
+  if (typeof isDeadHero === 'function' && isDeadHero(com.name)) return null;
+  if (typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(com.kindId || com.img, com.name)) return null;
+  if (typeof makeCaptiveInfo !== 'function') return null;
+  const info = makeCaptiveInfo({ name: com.name, faction: com.faction, img: com.img || null, kind: battle.kind, role: 'General', size: battle.boss ? 3 : 1, source: 'naval' });
+  battle._surCaptive = info;
+  return info;
+}
+function srEnemyPortrait(com, fallback){
+  const img = com && com.img && PORTRAITS[com.img] ? PORTRAITS[com.img] : '';
+  if (img) return `<img class="pt-md" src="${img}" alt="">`;
+  return `<div class="pt-md pt-icon-fallback">${fallback || '🏳'}</div>`;
+}
+function srOpenEnemyOffer(){
+  if (!battle) return;
+  const en = battle.ships.filter(s => s.side === 'enemy' && s.alive);
+  const ef = en.find(s => s.isFlag) || null;
+  const enHp = en.reduce((a, s) => a + s.hp, 0), enMax = en.reduce((a, s) => a + s.maxHp, 0);
+  const avgPct = Math.round(enMax > 0 ? enHp / enMax * 100 : 0);
+  const flagPct = ef ? Math.round(ef.hp / Math.max(1, ef.maxHp) * 100) : 0;
+  const com = battle.enemyCom || {};
+  const cap = btEnemySurrenderShips();
+  const capTxt = cap.length ? cap.map(s => esc(s.name) + ' → <b>' + esc(btSurrenderShipName(s)) + '</b>').join(' · ') : 'No enemy ships can be taken as prizes';
+  srOpen('enemy_offer', '🏳 Enemy Surrender — White Flag', `<div id="sr-enemy-offer" data-enemy-ships="${en.length}" data-capturable="${cap.length}">
+      <div class="ps-head">
+        ${srEnemyPortrait(com, '🏳')}
+        <div class="ps-say"><p>“I surrender. Spare my men, at least.”</p><p>${esc(com.name || battle.enemyName)} — the ${esc(com.faction || '')} captain has raised the white flag.</p></div>
+      </div>
+      <div class="ps-badges" id="sr-enemy-info">
+        <span class="ps-badge dark">🏳 White flag</span>
+        <span class="ps-badge">Captain ${esc(com.name || 'enemy captain')}</span>
+        <span class="ps-badge">Enemy ships left ${en.length}</span>
+        <span class="ps-badge">Enemy flagship ${flagPct}%</span>
+        <span class="ps-badge">Enemy strength ${avgPct}%</span>
+      </div>
+      <div class="ps-note" id="sr-enemy-ships">Ships that can be taken — ${capTxt}</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn sr-btn" id="sr-enemy-accept" onclick="surrenderAcceptEnemy()"><b>🤝 Accept Surrender</b><div class="ps-sub ok">Bloodless win · prize & captain terms</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="sr-enemy-continue" onclick="surrenderContinueAttack()"><b>⚔ Keep Attacking</b><div class="ps-sub no">Resume battle · sinking costs Renown -3</div></button>
+      </div>
+    </div>`);
+  sfx('drum');
+}
+function surrenderAcceptEnemy(){
+  if (!battle || !battle.enemySurrendered) return;
+  battle.enemySurrenderAccepted = true;
+  if (btEnemySurrenderShips().length) srOpenEnemyShipStep();
+  else if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep();
+  else btFinalizeEnemySurrender(null);
+}
+function srOpenEnemyShipStep(){
+  if (!battle) return;
+  const cap = btEnemySurrenderShips();
+  if (!cap.length){ if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep(); else btFinalizeEnemySurrender(null); return; }
+  const btns = cap.map(s => {
+    const nm = btSurrenderShipName(s);
+    return `<button class="paper-btn ps-btn sr-btn" id="sr-capture-ship-${esc(s.id)}" onclick="surrenderCaptureEnemyShip('${esc(s.id)}')"><b>⚓ Take ${esc(s.name)}</b><div class="ps-sub ok">${esc(nm)} → joins my fleet</div></button>`;
+  }).join('');
+  srOpen('enemy_ship', '🤝 Surrender Accepted — Take a Prize', `<div id="sr-enemy-ship">
+      <div class="ps-note">The enemy has struck its colours. You may take <b>1</b> of the surviving enemy ships and <b>add it straight to your fleet</b>. Storing or selling a prize is done <b>at a port shipyard</b> — you cannot sell it at sea.</div>
+      <div class="ps-acts two">${btns}</div>
+      <div class="ps-acts one" style="margin-top:6px;">
+        <button class="paper-btn ps-btn sr-btn" id="sr-ship-abandon" onclick="surrenderAbandonEnemyShips()"><b>🏳 Abandon Ships</b><div class="ps-sub">Take no prize</div></button>
+      </div>
+    </div>`);
+}
+function surrenderCaptureEnemyShip(id){
+  if (!battle) return;
+  const s = battle.ships.find(x => x.id === id && x.side === 'enemy' && x.alive);
+  if (!s) return;
+  const nm = btSurrenderShipName(s);
+  if (!nm) return;
+  state.ships = state.ships || [];
+  state.ships.push(nm);
+  s.captured = true; s.alive = false; s.hp = 0; s.surrendered = true; s.dead = true;
+  battle.stats.captured = (battle.stats.captured || 0) + 1;
+  if (s.isFlag) battle.stats.capturedFlag = true;
+  battle.surrenderShipName = nm;
+  battle.surrenderShipOrig = s.name;
+  battle.logs.unshift('⚓ ' + s.name + ' taken as prize — ' + nm + ' joins my fleet (store or sell at a port shipyard)');
+  addLog('⚓ Surrendered ' + s.name + ' taken as prize — ' + nm + ' joins the fleet (store or sell at a port shipyard)');
+  if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep();
+  else btFinalizeEnemySurrender(null);
+}
+function surrenderAbandonEnemyShips(){
+  if (!battle) return;
+  battle.surrenderShipName = null;
+  battle.logs.unshift('🏳 Prized ships abandoned — left behind');
+  if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep();
+  else btFinalizeEnemySurrender(null);
+}
+function srOpenEnemyCmdStep(){
+  if (!battle) return;
+  const info = btSurrenderCaptiveInfo();
+  if (!info){ btFinalizeEnemySurrender(null); return; }
+  const can = (typeof captureCanRecruit === 'function') ? captureCanRecruit(info) : false;
+  const sub = (typeof captureReqShort === 'function') ? captureReqShort(info) : '';
+  const com = battle.enemyCom || {};
+  srOpen('enemy_cmd', '🤝 Surrender Accepted — Captain\'s Fate', `<div id="sr-enemy-cmd">
+      <div class="ps-head">
+        ${srEnemyPortrait(com, '⛓')}
+        <div class="ps-say"><p>${esc(info.name)} — ${esc(info.faction)} captain, on his knees. “Spare my life, at least.”</p><p>You may recruit him, send him to captivity, or let him go.</p></div>
+      </div>
+      <div class="ps-badges">
+        <span class="ps-badge dark">🏳 ${esc(info.faction)} · Captain</span>
+        <span class="ps-badge">🤝 Loyalty potential ${info.loyalty}</span>
+        <span class="ps-badge">🪙 Ransom ${fmt(info.ransom)}</span>
+      </div>
+      <div class="ps-acts">
+        <button class="paper-btn ps-btn sr-btn" id="sr-cmd-recruit" ${can ? '' : 'disabled'} onclick="surrenderEnemyCmd('recruit')"><b>🤝 Instant Recruit</b><div class="ps-sub ${can ? 'ok' : 'no'}">${esc(sub)}</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="sr-cmd-hold" onclick="surrenderEnemyCmd('hold')"><b>⛓ Send to Captivity</b><div class="ps-sub">Held · persuade later</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="sr-cmd-release" onclick="surrenderEnemyCmd('release')"><b>🕊 Release</b><div class="ps-sub ok">Renown +3 · good will +6</div></button>
+      </div>
+      <div class="ps-note" id="sr-cmd-note">Releasing him sends the captain home: <b>Renown +3 · ${esc(info.faction)} good will +6</b>. Captives are handled under Codex → <b>⛓ Prisoner Management</b> (persuade, ransom, exile). Instant recruitment succeeds by renown, rank and chance.</div>
+    </div>`);
+  sfx('drum');
+}
+function surrenderEnemyCmd(kind){
+  if (!battle) return;
+  if (kind === 'recruit' && battle._surCaptive && typeof captureCanRecruit === 'function' && !captureCanRecruit(battle._surCaptive)){
+    toast('Recruitment requirements not met — ' + captureReqShort(battle._surCaptive)); return;
+  }
+  btFinalizeEnemySurrender(kind);
+}
+function btFinalizeEnemySurrender(cmd){
+  if (!battle || !battle.enemySurrenderAccepted) return;
+  const b = battle;
+  closeSurrenderModal();
+  b.surrenderCmd = cmd || null;
+  const info = b._surCaptive || btSurrenderCaptiveInfo();
+  // every remaining enemy ship surrenders — no further damage (bloodless)
+  b.ships.forEach(s => { if (s.side === 'enemy' && s.alive){ s.alive = false; s.hp = 0; s.surrendered = true; s.dead = true; } });
+  b.stats.capturedFlag = true;                 // the enemy flagship struck its colours → base loot/merit paid
+  if (cmd === 'hold' && info){
+    state.captives = state.captives || [];
+    if (!state.captives.some(x => x.name === info.name)) state.captives.push(info);
+    state.stats.enemyCaptured = (state.stats.enemyCaptured || 0) + 1;
+    b.surrenderCaptive = info;
+    if (typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();
+    if (typeof v35History === 'function') v35History('captive', `⛓ Captain ${info.name} sent to captivity — after white-flag surrender (${state.captives.length} held)`);
+  } else if (cmd === 'release' && b.enemyCom){
+    state.reputation = (state.reputation || 0) + 3;
+    try { if (typeof diploAdjust === 'function' && b.enemyCom.faction) diploAdjust(b.enemyCom.faction, 6); } catch (e){}
+    if (typeof v35History === 'function') v35History('release', `🕊 Captain ${b.enemyCom.name} released — after white-flag surrender (Renown +3 · ${b.enemyCom.faction} good will +6)`);
+  } else if (cmd === 'recruit' && info){
+    b.surrenderCaptive = info;
+    state.pendingCapture = info;
+    if (typeof v35History === 'function') v35History('surrender-recruit', `🤝 Instant recruitment attempt for captain ${info.name} — after white-flag surrender`);
+  }
+  const skipModal = (cmd === 'recruit');
+  finishBattle(true, { surrender: true, skipModal });
+  if (cmd === 'recruit' && info){
+    const infoNow = state.pendingCapture && state.pendingCapture.name === info.name ? state.pendingCapture : null;
+    if (infoNow && typeof captureRecruit === 'function'){
+      if (typeof captureCanRecruit !== 'function' || captureCanRecruit(infoNow)) captureRecruit(infoNow, false);
+      else if (typeof openCaptureModal === 'function') openCaptureModal('main');
+    }
+  }
+}
+function surrenderContinueAttack(){
+  if (!battle){ closeSurrenderModal(); return; }
+  closeSurrenderModal();
+  battle.enemySurrendered = false;
+  battle.enemySurrenderAccepted = false;
+  battle.enemySurrenderRefused = true;
+  battle.paused = false;
+  battle.logs.unshift('⚔ Surrender refused — ignoring the white flag and attacking on! (sinking them costs Renown -3)');
+  battle.banner = { text: '⚔ Surrender refused — attack on!', life: 1.8, max: 1.8 };
+  toast('⚔ Surrender refused — attack on! Sinking them costs Renown -3', 2600);
+  if (typeof btEnemyRetreatAllowed === 'function' && btEnemyRetreatAllowed() && !battle.enemyRetreating) btStartEnemyRetreat();
+  updateBattleUI(); btRefreshControls();
+}
 
 function btSpawn(type, x, y, o){
   if (!battle) return;
@@ -9476,7 +9964,7 @@ function btUpdateParts(d){
   }
 }
 function btCheckEnd(){
-  if (!battle || battle.phase !== 'fight') return;
+  if (!battle || battle.phase !== 'fight' || battle.paused) return;   // v3.9.23 — hold end checks while the surrender modal is paused
   const enemies = battle.ships.filter(s => s.side === 'enemy' && s.alive).length;
   const ps = battle.playerShip;
   if (enemies === 0){
@@ -9511,6 +9999,7 @@ function stepNavalBattle(dt){
   if (battle.fireCd > 0) battle.fireCd = Math.max(0, battle.fireCd - d);
   if (battle.boardCd > 0) battle.boardCd = Math.max(0, battle.boardCd - d);
   if (battle.tacticCd > 0) battle.tacticCd = Math.max(0, battle.tacticCd - d);   
+  if (battle.surrenderCd > 0) battle.surrenderCd = Math.max(0, battle.surrenderCd - d);   // v3.9.23 — surrender refusal cooldown
   if (battle.steerHold > 0) battle.steerHold = Math.max(0, battle.steerHold - d);
   const fighting = battle.phase === 'fight';
   // v3.9.13 — chase assist: when >520px apart, speed x1.15 so fights stay brisk
@@ -9559,6 +10048,7 @@ function stepNavalBattle(dt){
   battle.pops = battle.pops.filter(p => p.life > 0);
   const ps = battle.playerShip;
   battle.reload = ps.reload; battle.reloadMax = ps.reloadMax;
+  if (fighting) btMaybeEnemySurrender();   // v3.9.23 — enemy surrender check (before retreat · once per battle)
   if (fighting) btMaybeEnemyRetreat();   // v3.9.17 — enemy retreat check
   if (fighting) btCheckEnd();
   battle.uiT -= dt;
@@ -9580,7 +10070,7 @@ function btRollLoot(b, n){
   for (let i = 0; i < count; i++){ const id = pick(pool); per[id] = (per[id] || 0) + 1 + (Math.random() < 0.35 ? 1 : 0); }
   return Object.entries(per).map(([id, qty]) => ({ id, qty }));
 }
-function finishBattle(win){
+function finishBattle(win, opts){
   if (!battle) return;
   const b = battle; battle = null;
   
@@ -9604,13 +10094,16 @@ function finishBattle(win){
     if (typeof window !== 'undefined') window.__ostLastNavalDefeat = null;
     state.shipHp = Math.max(12, Math.min(maxHp, Math.round(ps.hp)));
     const fled = !!b.enemyFled;   // v3.9.17 — victory by enemy retreat (line held · no boarding/loot · partial rewards)
+    const surr = !!b.enemySurrenderAccepted;   // v3.9.23 — enemy surrender accepted (bloodless victory · base loot/merit)
     const sunk = b.stats.sunk || 0, cap = b.stats.captured || 0, capFlag = !!b.stats.capturedFlag;
+    const refusePen = (b.enemySurrenderRefused && !surr && sunk > 0) ? 3 : 0;   // v3.9.23 — sinking after refusing surrender → renown -3
     const silverBase = 90 + sunk * 55 + (capFlag ? 90 : 0) + (b.boss ? 60 : 0) + randInt(0, 30);
     const silver = fled ? Math.round(silverBase * 0.55) : silverBase;
     const powder = fled ? Math.max(2, Math.round((6 + sunk * 3) * 0.5)) : (6 + sunk * 3 + (capFlag ? 6 : 0));
     const rep = 4 + sunk * 2 + (capFlag ? 4 : 0);
+    const repNet = rep - refusePen;
     const warPt = clamp(5 + sunk * 2 + (capFlag ? 3 : 0), 0, 100);
-    state.silver += silver; state.powder += powder; state.reputation += rep; state.warScore = clamp(state.warScore + warPt, 0, 100);
+    state.silver += silver; state.powder += powder; state.reputation = Math.max(0, state.reputation + repNet); state.warScore = clamp(state.warScore + warPt, 0, 100);
     state.stats.wins = (state.stats.wins || 0) + 1;
     state.stats.sunkTotal = (state.stats.sunkTotal || 0) + sunk;
     if (fled) state.stats.enemyFledWins = (state.stats.enemyFledWins || 0) + 1;
@@ -9634,11 +10127,17 @@ function finishBattle(win){
     const rankNote = (state.rankIdx || 0) > preRank ? `<p class="muted" style="margin-top:5px;">🎖 Promotion —  ${RANKS[state.rankIdx].name}</p>` : '';
     const goodsTxt = taken.length ? taken.map(g => goodName(g.id) + ' ' + g.qty).join(' · ') : '';
     const lootParts = ['Ducats + ' + fmt(silver), 'Gunpowder +' + powder].concat(goodsTxt ? [goodsTxt] : []).concat(lootSilver ? ['Excess cargo +' + fmt(lootSilver) + ' Ducats'] : []);
-    addLog(fled ? ('🏳 ' + b.enemyName + ' fled — line held · sunk ' + sunk + ' · Ducats +' + silver + ' (retreat victory · partial loot)')
-                : ('⚔ ' + b.enemyName + ' defeated — sunk ' + sunk + ' · Boarded ' + cap + ' · Ducats +' + silver));
+    addLog(surr ? ('🏳 ' + b.enemyName + ' surrender accepted — bloodless victory · prizes ' + cap + ' · Ducats +' + silver)
+                : (fled ? ('🏳 ' + b.enemyName + ' fled — line held · sunk ' + sunk + ' · Ducats +' + silver + ' (retreat victory · partial loot)')
+                        : ('⚔ ' + b.enemyName + ' defeated — sunk ' + sunk + ' · Boarded ' + cap + ' · Ducats +' + silver)));
+    if (refusePen) addLog('⚔ Sunk after refusing surrender — Renown -' + refusePen);
     sfx('win');
-    openSimpleModal(fled ? '🏳 Enemy Fleet Fled — Line Held' : ('🏆 Naval Victory — ' + b.enemyName), `<div class="bt-res" id="bt-result" data-win="1"${fled ? ' data-enemy-fled="1"' : ''}>
-      <div class="bt-res-hero">${fled ? `🏳 <b>${esc(b.enemyName)}</b> fled — the line is ours!` : `⚓ <b>${esc(b.enemyName)}</b> Defeated!`}${b.enemyCom && b.enemyCom.name ? ` <span class="tiny" id="bt-res-com"> — enemy captain  ${esc(b.enemyCom.name)} (${esc(b.enemyCom.faction || '')}  commanders)</span>` : ''}</div>
+    const _surrShipNote = b.surrenderShipName ? ` · ⚓ <b>${esc(b.surrenderShipName)}</b> taken as prize → joined my fleet (store or sell at a port shipyard)` : ' · 🏳 Ships abandoned';
+    const _surrCmdNote = b.surrenderCmd === 'hold' ? ` · ⛓ Captain ${esc((b.surrenderCaptive || {}).name || (b.enemyCom || {}).name || '')} sent to captivity` : b.surrenderCmd === 'release' ? ` · 🕊 Captain ${esc((b.enemyCom || {}).name || '')} released (Renown +3 · good will +6)` : b.surrenderCmd === 'recruit' ? ` · 🤝 Instant recruitment attempt for ${esc((b.surrenderCaptive || {}).name || '')}` : '';
+    const _surrHtml = `${surr ? `<div class="bt-res-loot" id="bt-res-surrender"><b>🏳 Surrender accepted</b> — bloodless victory (no further damage)${_surrShipNote}${_surrCmdNote}</div>` : ''}${refusePen ? `<div class="bt-res-loot" id="bt-res-refuse-pen"><b>⚔ Sunk after refusing surrender</b> — ignored the white flag and sank them · Renown -${refusePen}</div>` : ''}`;
+    const _resTitle = surr ? ('🏳 Enemy Surrender Accepted — ' + b.enemyName) : (fled ? '🏳 Enemy Fleet Fled — Line Held' : ('🏆 Naval Victory — ' + b.enemyName));
+    if (!(opts && opts.skipModal)) openSimpleModal(_resTitle, `<div class="bt-res" id="bt-result" data-win="1"${fled ? ' data-enemy-fled="1"' : ''}${surr ? ' data-surrender="1"' : ''}>
+      <div class="bt-res-hero">${surr ? `🏳 <b>${esc(b.enemyName)}</b> surrender accepted — bloodless victory!` : (fled ? `🏳 <b>${esc(b.enemyName)}</b> fled — the line is ours!` : `⚓ <b>${esc(b.enemyName)}</b> Defeated!`)}${b.enemyCom && b.enemyCom.name ? ` <span class="tiny" id="bt-res-com"> — enemy captain  ${esc(b.enemyCom.name)} (${esc(b.enemyCom.faction || '')}  commanders)</span>` : ''}</div>
       ${fled ? `<div class="bt-res-loot" id="bt-res-fled">🏳 The enemy escaped past the sea boundary — only partial sunk/boarding/loot is credited (line held victory · renown and battle status still paid)</div>` : ''}
       <div class="bt-res-grid">
         <div><span>Sunk </span><b id="bt-res-sunk">${sunk} ships</b></div>
@@ -9648,7 +10147,8 @@ function finishBattle(win){
         <div><span>Remaining Hull </span><b id="bt-res-hp">${Math.round(ps.hp)}/${maxHp}</b></div>
         <div><span>Ally losses </span><b>${lostShips.length} ships</b></div>
       </div>
-      <div class="bt-res-loot"><b>Loot </b> — ${lootParts.join(' · ')}<br>Renown +${rep}  · Battle status +${warPt}  · Wins  ${state.stats.wins} times</div>
+      <div class="bt-res-loot"><b>Loot </b> — ${lootParts.join(' · ')}<br>Renown ${repNet >= 0 ? '+' + repNet : repNet}  · Battle status +${warPt}  · Wins  ${state.stats.wins} times</div>
+      ${_surrHtml}
       ${_v37Html}
       ${rankNote}
     </div>`);
@@ -9661,7 +10161,7 @@ function finishBattle(win){
       
       superiorAddMerit(3); addLog('⚓ Superior\'s flagship officer contribution — repelled via fire, fire-ship and charge orders (Merit +3)');
     }
-    if (typeof v35NavalWinCapture === 'function') v35NavalWinCapture(b);   
+    if (!surr && typeof v35NavalWinCapture === 'function') v35NavalWinCapture(b);   // v3.9.23 — surrender acceptance handles the captain's fate separately
   } else if (typeof v35NavalDefeatDeath === 'function' && v35NavalDefeatDeath(b, ps, maxHp)) {
     
     if (typeof superiorBattleDefeat === 'function') superiorBattleDefeat();
@@ -9826,6 +10326,9 @@ function btDrawShipBar(ctx, s){
   }
   if (s.retreating){
     btDrawText(ctx, '🏳 FLEEING', s.x, (s.isFlag || s.isPlayer) ? y - 28 : y - 11, 'bold 16px sans-serif', '#ffb04a', 'rgba(10,6,2,0.9)');
+  }
+  if (s.side === 'enemy' && s.isFlag && battle && (battle.enemySurrendered || battle.enemySurrenderAccepted)){
+    btDrawText(ctx, '🏳 WHITE FLAG', s.x, (s.isFlag || s.isPlayer) ? y - 28 : y - 11, 'bold 17px sans-serif', '#fff3c4', 'rgba(10,6,2,0.92)');   // v3.9.23 — enemy flagship white flag
   }
 }
 function btDrawFireShip(ctx, f, t){
@@ -10099,6 +10602,16 @@ function btDrawShip(ctx, s, t){
 
   // flag
   btDrawFlagAt(ctx, -hl + L * 0.06, 0, s.flag, t, L * 0.26);
+  // v3.9.23 — white flag: the enemy flagship raises a white flag while surrender is offered/accepted
+  if (s.side === 'enemy' && s.isFlag && s.alive && battle && (battle.enemySurrendered || battle.enemySurrenderAccepted)){
+    ctx.save();
+    ctx.rotate(-s.heading);   // world-up so the flag always rises above the hull
+    ctx.strokeStyle = '#241a10'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -56); ctx.stroke();
+    ctx.fillStyle = '#fbf8f0'; ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -56); ctx.quadraticCurveTo(20, -53 + Math.sin(t * 4) * 3, 40, -48); ctx.lineTo(40, -24); ctx.quadraticCurveTo(20, -28 + Math.sin(t * 4 + 1) * 3, 0, -26); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(20, -38, 7.5, 0, BT_TAU); ctx.fillStyle = '#cf3a2e'; ctx.fill();
+    ctx.restore();
+  }
 
   // status overlays
   if (s.status.flood > 0){ btHullPath(ctx, L * 0.84, B * 0.7, v.hull); ctx.fillStyle = 'rgba(40,110,170,0.34)'; ctx.fill(); }
@@ -10772,6 +11285,81 @@ function prisonBeginFromBattle(b, maxHp, reasons){
   return c;
 }
 
+/* ---------- v3.9.23 — player surrender → shipboard prisoner (prize seizure · instant recruit offer) ---------- */
+function prisonSurrenderSeizedShip(){
+  if (!state) return null;
+  const ships = state.ships || [];
+  if (!ships.length) return null;
+  const flag = state.player.ship;
+  const fi = ships.indexOf(flag);
+  const hpPct = (state.shipHp || 0) / Math.max(1, state.shipMaxHp || 1);
+  let idx = -1;
+  if (ships.length === 1) idx = 0;                       // flagship only → the flagship is seized
+  else if (fi >= 0 && hpPct <= 0.35) idx = fi;           // flagship crippled → the enemy boards the flagship
+  else {                                                 // one escort (last ship other than the flagship)
+    for (let i = ships.length - 1; i >= 0; i--){ if (ships[i] !== flag){ idx = i; break; } }
+    if (idx < 0) idx = ships.length - 1;
+  }
+  if (idx < 0) return null;
+  const nm = ships[idx];
+  ships.splice(idx, 1);
+  // minimal safety — if the flagship was seized, promote the first remaining ship so state.player.ship stays in the fleet
+  if (nm === flag && ships.length){
+    const nf = ships[0];
+    state.player.ship = nf;
+    const sh = SHIPS_MASTER.find(x => x.name === nf) || { hp: 120 };
+    state.shipMaxHp = (sh.hp || 120) + (((state.upgrades && state.upgrades.hull) || 0) * 25);
+    state.shipHp = Math.max(10, Math.round(state.shipMaxHp * 0.25));
+  }
+  return nm;
+}
+function prisonBeginFromSurrender(b, maxHp, opts){
+  opts = opts || {};
+  if (!state || state.captivity) return null;
+  const kind = (b && b.kind) || 'japan';
+  const port = prisonNearestPort(PRISON_OWNERS[kind] || PRISON_OWNERS.japan);
+  const portId = port ? port.id : state.player.curPort;
+  const enemyCount = ((b && b.ships) || []).filter(s => s.side === 'enemy').length;
+  let ransomCost = clamp(Math.round(100 + enemyCount * 20 + (b && b.boss ? 40 : 0) + (state.reputation || 0) * 0.6), 100, 280);
+  const reasons = ['Surrender — shipboard prisoner'];
+  if ((state.reputation || 0) >= 50){ ransomCost = Math.round(ransomCost * 0.75); reasons.push('Renown courtesy'); }
+  const seizedSilver = Math.min(state.silver || 0, Math.round(15 + (state.silver || 0) * 0.12));
+  state.silver = Math.max(0, (state.silver || 0) - seizedSilver);
+  const seizedShip = opts.seize ? prisonSurrenderSeizedShip() : null;
+  const com = (b && b.enemyCom) || {};
+  const captorIcon = com.img || (b && b.img) || ({ japan:'konishi', ming:'lirusong', pirate:'drake', trade:'felipe' }[kind] || 'konishi');
+  const captorName = com.name || (b && b.enemyName) || 'Enemy fleet';
+  const c = {
+    mode: 'ship',
+    captorName, captorFaction: kind, captorKind: kind, captorIcon, portId, ransomCost,
+    daysHeld: 1, attemptCount: 0,
+    canDefect: ['japan', 'ming', 'pirate'].includes(kind) || (!!(b && b.boss) && kind === 'trade'),
+    reason: reasons.join(' · '),
+    seizedSilver, seizedShip, lastResult: null,
+    shipX: null, shipY: null, heading: state.player.heading || 0, route: null, routeIdx: 1, targetPortId: null, dockedPortId: null, captorFleetId: null,
+    recruitRefusals: 0, nextRecruitDay: (state.dayCount || 0) + prisonOfferCooldown(captorName || 'captor', 0), lastShipBattleDay: null,
+    surrender: true
+  };
+  state.captivity = c;
+  state.shipHp = Math.max(10, Math.round((maxHp || 120) * 0.12));
+  state.morale = clamp((state.morale || 0) - ((typeof btMoraleLoss === 'function') ? Math.round(btMoraleLoss(8)) : 8), 0, 100);
+  state.troops = Math.max(30, Math.round((state.troops || 0) * 0.92));
+  state.stats = state.stats || {};
+  state.stats.losses = (state.stats.losses || 0) + 1;
+  state.stats.captured = (state.stats.captured || 0) + 1;
+  // the transport voyage starts on the open sea where the battle took place
+  c.shipX = state.player.x; c.shipY = state.player.y;
+  try { const _nf = prisonNearbyFleets(c, 90); if (_nf.length) c.captorFleetId = _nf[0].fleetId || null; } catch (e){}
+  prisonShipStart(c);
+  const lost = [];
+  if (seizedShip) lost.push('ship seized: ' + seizedShip);
+  if (seizedSilver > 0) lost.push('ducats seized: ' + seizedSilver);
+  c.lastResult = { ok: false, text: '🏳 Surrendered — now a shipboard prisoner of ' + captorName + (lost.length ? ' (' + lost.join(' · ') + ')' : '') };
+  prisonHistory('surrender', `🏳 Surrendered to ${(b && b.enemyName) ? b.enemyName : captorName} — shipboard prisoner on a transport to ${port ? port.name : 'enemy port'} (ransom ${ransomCost}${lost.length ? ' · ' + lost.join(' · ') : ''})`);
+  if (typeof superiorOnCapture === 'function') superiorOnCapture();
+  return c;
+}
+
 function prisonBeginFromSuperior(sup, portId){
   const port = getPort(portId) || prisonNearestPort(null);
   const pid = port ? port.id : state.player.curPort;
@@ -11085,8 +11673,9 @@ function prisonRelease(kind, opts){
   
   state.shipHp = Math.max(state.shipHp || 0, Math.min(maxHp, Math.round(maxHp * healPct)));
   
-  if (kind === 'duel-escape'){
-    if (c.seizedSilver > 0){ state.silver += c.seizedSilver; recovered = { silver: c.seizedSilver }; }
+  const _retSeized = (kind === 'duel-escape') || (!!c.surrender && (kind === 'escape' || kind === 'rescue' || kind === 'ransom'));   // v3.9.23 — a surrendered prisoner also gets the seized ship back on escape, rescue or ransom
+  if (_retSeized){
+    if (kind === 'duel-escape' && c.seizedSilver > 0){ state.silver += c.seizedSilver; recovered = { silver: c.seizedSilver }; }
     if (c.seizedShip){ state.ships = state.ships || []; state.ships.push(c.seizedShip); recovered = recovered || {}; recovered.ship = c.seizedShip; }   // v3.9.22 — restore the seized ship even when a same-name ship is still owned
   }
   if ((kind === 'defect' || kind === 'ransom') && (state.ships || []).length < 2){

@@ -1073,6 +1073,25 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 .dock-mini{color:#8a5a12;font-weight:800}
 .dock-box .muted.tiny{white-space:normal}
 
+/* v3.9.23 — 전투 중 양방향 항복 · 나포 · 즉시 등용 (내 항복 확인 / 적 항복 제안·처우) */
+.bt-surrender-btn{flex:0 0 auto;white-space:nowrap;color:#f8efd9}
+.bt-surrender-btn:disabled{opacity:.55}
+.sr-btn b{white-space:normal;line-height:1.2}
+.sr-btn .ps-sub{white-space:normal;line-height:1.25}
+.sr-ships{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+@media (max-width:420px){
+  .sr-btn b{font-size:11px}
+  .sr-btn .ps-sub{font-size:8.5px}
+}
+/* v3.9.23 — 해전 머리말(제목·날씨·1×·항복·도망)을 390·360px 에서도 한 줄로 — 줄바꿈 0 · 겹침 0 */
+@media (max-width:700px){
+  #modal-battle .modal-head{gap:4px}
+  #modal-battle .modal-head h2{font-size:12.5px !important; line-height:1.15}
+  #modal-battle .modal-head > div{gap:3px !important}
+  #modal-battle .modal-head button.small{min-height:28px;padding:2px 5px;font-size:10px;line-height:1.1}
+  #modal-battle .modal-head .badge{font-size:9px;padding:1px 4px}
+}
+
 </style>
 </head>
 <body>
@@ -1267,6 +1286,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <div style="display:flex;gap:5px;align-items:center;">
         <span class="badge b-조선" id="bt-weather">맑음</span>
         <button class="small" id="bt-speed" onclick="toggleBattleSpeed()" title="배속 전환">1×</button>
+        <button class="small bt-surrender-btn" id="bt-surrender-btn" onclick="openPlayerSurrenderModal()">🏳 항복</button>
         <button class="small" id="bt-flee-btn" onclick="fleeBattle()">도망</button>
       </div>
     </div>
@@ -1293,6 +1313,17 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
     <div id="bt-tactics" class="bt-tactics"></div>
     <div id="bt-controls" class="bt-actions"></div>
     <div class="log-box" id="bt-log"></div>
+  </div>
+</div>
+
+<!-- 항복 (v3.9.23) — 내 항복 확인·즉시 등용 제안 / 적 항복 수용·나포·적장 처우 -->
+<div class="modal-overlay" id="modal-surrender">
+  <div class="modal-box sr-box" style="max-width:600px;">
+    <div class="modal-head">
+      <h2 id="sr-title" style="font-size:15px;">🏳 항복</h2>
+      <button class="small" id="sr-close" onclick="surrenderModalDismiss()">닫기</button>
+    </div>
+    <div id="sr-body"></div>
   </div>
 </div>
 
@@ -8593,6 +8624,8 @@ function startNavalBattle(enemyName, portId, opts = {}){
     sideQuestId: opts.sideQuestId || null,   // v3.9.3 — 외부 의뢰(해적·왜구 토벌) 연동
     steer: { active:false, x:0, y:0 }, steerHold: 0, orbitDir: 1, retreating: false, camX: null, camY: null, fireshipsUsed: 0,
     enemyRetreating: false, enemyFled: false, escaped: 0, enemyRetreatEdges: null, enemyRetreatAt: 0,   // v3.9.17 — 적 함대 도주(후퇴)
+    surrenderCd: 0, surrenderRefused: false, surrenderRefuseCount: 0,   // v3.9.23 — 내 항복 (거부 쿨다운)
+    enemySurrenderChecked: false, enemySurrendered: false, enemySurrenderAccepted: false, enemySurrenderRefused: false,   // v3.9.23 — 적 항복 (전투당 1회 판정 · 백기)
     wind: { angle: w.angle, name: w.name },
     shots: [], parts: [], pops: [], fireships: [],
     stats: { dealt:0, taken:0, sunk:0, captured:0, capturedFlag:false, hits:0, boardFail:0 },
@@ -8744,6 +8777,15 @@ function btRefreshControls(){
   // v3.9.13 — 도주 모드 버튼 표시
   const _fb = document.getElementById('bt-flee-btn');
   if (_fb){ const _fl = battle.retreating ? '도주 중 · 경계선으로!' : '도망'; if (_fb.textContent !== _fl) _fb.textContent = _fl; _fb.classList.toggle('ready', !!battle.retreating); }
+  // v3.9.23 — 항복 버튼 상태 (거부 쿨다운 동안 비활성 · 남은 초 표시)
+  const _sb = document.getElementById('bt-surrender-btn');
+  if (_sb){
+    const _scd = battle.surrenderCd || 0;
+    const _sd = !fight || _scd > 0;
+    if (_sb.disabled !== _sd) _sb.disabled = _sd;
+    const _sl = _scd > 0 ? ('🏳 거부됨 ' + Math.ceil(_scd) + 's') : '🏳 항복';
+    if (_sb.textContent !== _sl) _sb.textContent = _sl;
+  }
 }
 function updateBattleUI(){
   if (!battle) return;
@@ -9129,7 +9171,7 @@ function btStartEnemyRetreat(){
 }
 /* 발동 조건 — 불리할 때만: (적 평균 HP ≤ 30% 또는 적 기함 HP ≤ 25%) + 아군이 확실히 우세(칩수 우세 또는 총 HP ×1.8), 또는 적 사기 붕괴 */
 function btMaybeEnemyRetreat(){
-  if (!battle || battle.phase !== 'fight') return false;
+  if (!battle || battle.phase !== 'fight' || battle.paused) return false;   // v3.9.23 — 항복 모달 일시정지 중에는 도주 판정을 멈춘다
   if (!btEnemyRetreatAllowed()) return false;
   const en = battle.ships.filter(s => s.side === 'enemy' && s.alive);
   const al = battle.ships.filter(s => s.side === 'ally' && s.alive);
@@ -9156,6 +9198,452 @@ function btEnemyRetreatTick(d){
       btPop(s.x, s.y - s.len * 0.5, '도주!', '#ffb04a', 22, true);
     }
   });
+}
+
+/* ============================================================================
+   v3.9.23 — 전투 중 양방향 항복 · 나포 · 즉시 등용 (적과 나 완전 대칭)
+   · 내 항복 [🏳 항복]: 확인 모달 → 거부(호전적 적장 10~15%) 또는 수용
+       → 선상 포로(mode 'ship') + 피나포(내 배 1척 압수 → state.ships에서 제거 · 해방 시 반환) + 즉시 등용 제안(30~40%)
+   · 적 항복 [🏳 백기]: 도주 조건보다 더 몰렸을 때 전투당 1회 판정 → 적 기함 백기 + 일시정지 모달
+       [🤝 항복 수용] → 배 나포(state.ships 바로 편입 · 바다 위 즉시 매각 금지) / 포기(방기) · 적장 처우(즉시 등용·포로 압송·석방)
+       [⚔ 계속 공격] → 전투 재개 (이후 격침 시 명성 −3)
+============================================================================ */
+const BT_SURRENDER_CD = 15;          // 내 항복 거부 후 재시도 대기(초)
+const BT_SURRENDER_REFUSE_PCT = 12;  // 호전적 적장 항복 거부 기본 확률(%) → clamp 10~15
+const BT_CAPTURE_SHIP_NAME = {
+  panokseon:'판옥선', geobukseon:'거북선', atakebune:'안택선', sekibune:'세키부네', fuchuan:'복선', shachuan:'사선',
+  galleon:'갈레온선', carrack:'카락선', galley:'갤리선', junk:'정크선', dhow:'다우선', proa:'프로아'
+};
+let srView = null;   // 현재 열린 항복 모달 단계
+
+function srEl(id){ return document.getElementById(id); }
+function srClose(){ const m = srEl('modal-surrender'); if (m) m.classList.remove('show'); }
+function closeSurrenderModal(){ srClose(); srView = null; }
+function srOpen(view, title, html){
+  srView = view;
+  const t = srEl('sr-title'), b = srEl('sr-body');
+  if (t) t.textContent = title || '🏳 항복';
+  if (b) b.innerHTML = html;
+  const m = srEl('modal-surrender'); if (m) m.classList.add('show');
+}
+function surrenderModalDismiss(){
+  if (srView === 'player_confirm') cancelPlayerSurrender();
+  else if (srView === 'player_offer') surrenderRefuseImmediateRecruit();
+  else if (srView === 'enemy_offer' || srView === 'enemy_ship' || srView === 'enemy_cmd') surrenderContinueAttack();
+  else closeSurrenderModal();
+}
+function btEnemyPersonaArch(icon){
+  try { if (typeof personaFor === 'function' && icon) return personaFor(icon).arch; } catch (e){}
+  return null;
+}
+
+/* ---------- 내 항복 ---------- */
+function btPlayerSurrenderRefuseChance(){
+  let p = BT_SURRENDER_REFUSE_PCT;
+  if (!battle) return p;
+  if (battle.boss) p += 3;
+  if (battle.kind === 'pirate') p += 2;
+  const arch = btEnemyPersonaArch(battle.enemyCom && (battle.enemyCom.img || battle.enemyCom.kindId));
+  if (arch === 'conqueror' || arch === 'corsair') p += 2;
+  else if (arch === 'merchant' || arch === 'statesman' || arch === 'scholar') p -= 2;
+  return clamp(p, 10, 15);
+}
+function btPlayerSurrenderSeizeChance(){
+  if (!battle) return 0;
+  const ships = state.ships || [];
+  if (!ships.length) return 0;
+  let p = 32;
+  const kind = battle.kind;
+  if (kind === 'pirate') p += 15;
+  else if (kind === 'japan') p += 5;
+  else if (kind === 'ming') p += 2;
+  else if (kind === 'trade') p -= 6;
+  if (battle.boss) p += 8;
+  const ps = battle.playerShip;
+  const hpPct = ps ? (ps.hp / Math.max(1, ps.maxHp)) : 0;
+  if (hpPct <= 0.35) p += 15; else if (hpPct <= 0.6) p += 6;
+  if ((state.reputation || 0) >= 60) p -= 8;
+  const arch = btEnemyPersonaArch(battle.enemyCom && (battle.enemyCom.img || battle.enemyCom.kindId));
+  if (arch === 'corsair' || arch === 'conqueror') p += 6;
+  else if (arch === 'merchant') p -= 6;
+  return clamp(Math.round(p), 5, 80);
+}
+function btImmediateRecruitChance(c){
+  if (!c || !c.canDefect) return 0;
+  let p = 26;
+  const rep = state.reputation || 0;
+  p += clamp((rep - 35) * 0.25, -4, 9);                                  // 내 명성
+  p += clamp(((state.player.diplo || 50) - 50) * 0.15, -3, 5);           // 외교
+  const combat = (((state.player.lead == null ? 50 : state.player.lead)) + (state.player.naval || 50) + (state.player.wit || 50)) / 3;
+  p += clamp((combat - 50) * 0.2, -4, 8);                                // 내 능력치
+  const arch = btEnemyPersonaArch(c.captorIcon);
+  if (arch === 'merchant' || arch === 'statesman' || arch === 'scholar') p += 6;   // 실용적·유능한 적장
+  else if (arch === 'conqueror' || arch === 'corsair') p -= 6;                     // 호전적 적장
+  try {
+    const h = (typeof HEROES_MASTER !== 'undefined' && c.captorIcon) ? HEROES_MASTER.find(x => x.id === c.captorIcon) : null;
+    if (h){ const avg = ((h.lead || 0) + (h.naval || 0) + (h.wit || 0) + (h.diplo || 0)) / 4; if (avg >= 80) p += 5; }
+  } catch (e){}
+  return clamp(Math.round(p), 15, 45);
+}
+function openPlayerSurrenderModal(){
+  if (!battle || battle.phase !== 'fight' || battle.paused) return;
+  const ps = battle.playerShip;
+  if (!ps || !ps.alive) return;
+  if ((battle.surrenderCd || 0) > 0){ toast('🏳 적장이 항복을 거부했다 — 잠시 후 다시 시도하라', 2200); return; }
+  battle.paused = true;
+  btRefreshControls();
+  const ships = state.ships || [];
+  srOpen('player_confirm', '🏳 항복 — ' + battle.enemyName, `<div id="sr-player-confirm">
+      <div class="ps-head">
+        <div class="pt-md pt-icon-fallback">🏳</div>
+        <div class="ps-say"><p>“적이 우세하다. 백기를 들면 이 해전은 지금 멈춘다.”</p><p>항복하면 침몰·전사 없이 선상 포로가 된다 — 대신 배 한 척과 은화 일부를 잃을 수 있다.</p></div>
+      </div>
+      <div class="ps-badges">
+        <span class="ps-badge dark">🏳 내 항복</span>
+        <span class="ps-badge">⛓ 선상 포로로 인계</span>
+        <span class="ps-badge warn">⚓ 피나포 가능 — 함대 ${ships.length}척 중 1척</span>
+        <span class="ps-badge">🤝 적장 즉시 등용 제안 가능</span>
+      </div>
+      <div class="ps-note" id="sr-player-terms">항복하면 전투는 즉시 끝난다(침몰·전사 없음). <b>적장이 항복을 거부할 수도</b> 있다. 수용되면 <b>선상 포로</b>가 되고, 적의 성향·피해율에 따라 <b>내 배 1척을 나포당할 수</b> 있다. 적장이 유능하거나 내 명성·능력이 높으면 <b>바로 등용을 제안</b>한다.</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn sr-btn" id="sr-confirm-btn" onclick="confirmPlayerSurrender()"><b>🏳 항복</b><div class="ps-sub no">전투 종료 · 선상 포로</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="sr-cancel-btn" onclick="cancelPlayerSurrender()"><b>⚔ 계속 싸우기</b><div class="ps-sub ok">전투 재개</div></button>
+      </div>
+    </div>`);
+  sfx('drum');
+}
+function cancelPlayerSurrender(){
+  if (!battle){ closeSurrenderModal(); return; }
+  closeSurrenderModal();
+  if (battle.phase === 'fight') battle.paused = false;
+  updateBattleUI(); btRefreshControls();
+}
+function confirmPlayerSurrender(){
+  if (!battle || battle.phase !== 'fight' || !battle.paused) return;
+  // ④ 항복 거부 (호전적 적장 · 10~15%): 토스트 + 버튼 쿨다운(15초) → 계속 싸우거나 도망
+  const refusePct = btPlayerSurrenderRefuseChance();
+  if (Math.random() * 100 < refusePct){
+    closeSurrenderModal();
+    battle.paused = false;
+    battle.surrenderRefused = true;
+    battle.surrenderCd = BT_SURRENDER_CD;
+    battle.surrenderRefuseCount = (battle.surrenderRefuseCount || 0) + 1;
+    battle.logs.unshift('🏳 적장이 항복을 거부했다! — 계속 싸우거나 도망쳐야 한다 (' + BT_SURRENDER_CD + '초 후 재시도)');
+    battle.banner = { text: '🏳 항복 거부 — 계속 싸우거나 도망쳐라!', life: 2, max: 2 };
+    toast('🏳 적장이 항복을 거부했다 — 계속 싸우거나 도망쳐야 한다', 2800);
+    sfx('lose');
+    updateBattleUI(); btRefreshControls();
+    return;
+  }
+  btApplyPlayerSurrender();
+}
+function btApplyPlayerSurrender(){
+  const b = battle; if (!b) return;
+  const ps = b.playerShip;
+  const maxHp = state.shipMaxHp || (ps ? ps.maxHp : 120);
+  const seizedRoll = Math.random() * 100 < btPlayerSurrenderSeizeChance();
+  battle = null;
+  closeSurrenderModal();
+  document.getElementById('modal-battle').classList.remove('show');
+  if (typeof collabConsumeHazmat === 'function') collabConsumeHazmat();
+  if (typeof celebOnNavalFinish === 'function') celebOnNavalFinish(b, false);
+  if (typeof sqOnNavalFinish === 'function') sqOnNavalFinish(b, false);
+  const c = (typeof prisonBeginFromSurrender === 'function') ? prisonBeginFromSurrender(b, maxHp, { seize: seizedRoll }) : null;
+  if (!c){ renderHUD(true); return; }
+  // ③ 즉시 등용 제안 (30~40%): 적장이 실용적·유능하거나 내 능력·명성이 높을 때
+  const offerPct = btImmediateRecruitChance(c);
+  const offer = c.canDefect && offerPct > 0 && (Math.random() * 100 < offerPct);
+  c.immediateOffer = offer;
+  renderHUD(true);
+  if (typeof drawMap === 'function') drawMap();
+  if (typeof saveGame === 'function') saveGame(true);
+  if (offer) srOpenPlayerRecruitOffer(c);
+  else if (typeof openPrisonModal === 'function') openPrisonModal('main');
+}
+function srOpenPlayerRecruitOffer(c){
+  const icon = PORTRAITS[c.captorIcon] || '';
+  const pct = btImmediateRecruitChance(c);
+  srOpen('player_offer', '🤝 적장의 즉시 등용 제안 — ' + c.captorName, `<div id="sr-player-offer" data-chance="${pct}">
+      <div class="ps-head">
+        ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🤝</div>`}
+        <div class="ps-say"><p>“${esc(c.captorName)} — 자네 솜씨가 아깝군. 지금 내 휘하로 들어오겠나?”</p><p>항복한 그 자리에서 바로 등용을 제안한다.</p></div>
+      </div>
+      <div class="ps-badges">
+        <span class="ps-badge dark">🏳 항복 직후</span>
+        <span class="ps-badge">🤝 즉시 등용 제안 ${pct}%</span>
+        <span class="ps-badge">⛓ 거절 시 선상 포로</span>
+      </div>
+      <div class="ps-note" id="sr-offer-terms"><b>✅ 수락</b> — ${esc(c.captorName)} 휘하로 편입한다(세력 전향 · 부하 모드 · 내 배 보존·귀환). <b>❌ 거절</b> — 선상 포로로 감금된다(적장의 주기적 재등용 제안은 계속된다).</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn sr-btn" id="sr-recruit-accept" onclick="surrenderAcceptImmediateRecruit()"><b>✅ 수락 — 적장 휘하 편입</b><div class="ps-sub ok">${esc(c.captorName)} 부하 · 내 배 보존</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="sr-recruit-refuse" onclick="surrenderRefuseImmediateRecruit()"><b>❌ 거절 — 포로로 감금</b><div class="ps-sub no">선상 포로 · 재등용 제안 계속</div></button>
+      </div>
+    </div>`);
+  sfx('drum');
+}
+function surrenderAcceptImmediateRecruit(){
+  const c = state.captivity; if (!c){ closeSurrenderModal(); return; }
+  closeSurrenderModal();
+  // 수락 — 내 배는 보존/귀환 처리 (나포당한 배가 있으면 함대로 되돌린다)
+  if (c.seizedShip){ state.ships = state.ships || []; state.ships.push(c.seizedShip); c.seizedShip = null; }
+  if (typeof prisonAcceptRecruitOffer === 'function') prisonAcceptRecruitOffer();
+  renderHUD(true); if (typeof drawMap === 'function') drawMap(); if (typeof saveGame === 'function') saveGame(true);
+}
+function surrenderRefuseImmediateRecruit(){
+  if (!state.captivity){ closeSurrenderModal(); return; }
+  closeSurrenderModal();
+  if (typeof prisonRefuseRecruitOffer === 'function') prisonRefuseRecruitOffer(0);   // recruitRefusals +1 · 첫 거절 예우(몸값 −10%) · prison 모달
+  renderHUD(true); if (typeof saveGame === 'function') saveGame(true);
+}
+
+/* ---------- 적 항복 (대칭) ---------- */
+function btEnemySurrenderChance(){
+  if (!battle) return 0;
+  let p = 50;
+  if (battle.boss) p -= 15;
+  if (battle.punitive) p -= 10;
+  if (battle.moraleCollapse) p += 15;
+  if (battle.enemyRetreating) p -= 20;
+  if (battle.kind === 'trade') p += 10;
+  else if (battle.kind === 'pirate') p -= 8;
+  else if (battle.kind === 'japan') p -= 4;
+  if (battle.war) p -= 5;
+  const arch = btEnemyPersonaArch(battle.enemyCom && (battle.enemyCom.img || battle.enemyCom.kindId));
+  if (arch === 'conqueror' || arch === 'corsair') p -= 12;
+  else if (arch === 'merchant' || arch === 'statesman') p += 8;
+  return clamp(Math.round(p), 10, 85);
+}
+function btEnemySurrenderAllowed(){
+  if (!battle || battle.phase !== 'fight' || battle.paused) return false;
+  if (battle.enemySurrenderChecked || battle.enemySurrenderAccepted) return false;
+  return true;
+}
+function btMaybeEnemySurrender(){
+  if (!battle || battle.phase !== 'fight' || battle.paused) return false;
+  if (battle.enemyRetreating) return false;   // 이미 도주에 들어간 함대는 항복 제안을 하지 않는다 (v3.9.17 도주와 분리)
+  if (!btEnemySurrenderAllowed()) return false;
+  const en = battle.ships.filter(s => s.side === 'enemy' && s.alive);
+  const al = battle.ships.filter(s => s.side === 'ally' && s.alive);
+  if (!en.length || !al.length) return false;
+  const ef = en.find(s => s.isFlag);
+  if (!ef) return false;                       // 기함이 침몰하면 백기를 들 사람이 없다
+  const enHp = en.reduce((a, s) => a + s.hp, 0), enMax = en.reduce((a, s) => a + s.maxHp, 0);
+  const alHp = al.reduce((a, s) => a + s.hp, 0);
+  const avgPct = enMax > 0 ? enHp / enMax : 0;
+  const flagPct = ef.hp / Math.max(1, ef.maxHp);
+  const weaker = (al.length > en.length) || (alHp > enHp * 1.6);
+  const outnumbered = al.length >= en.length + 1;
+  // 도주 조건(평균 30%·기함 25%)보다 더 몰렸거나, 포위·기함 중파로 빠져나가기 힘들 때
+  const cornered = weaker && (
+    avgPct <= 0.24 || flagPct <= 0.18 ||
+    (outnumbered && (avgPct <= 0.38 || flagPct <= 0.30)) ||
+    (battle.moraleCollapse && avgPct <= 0.60)
+  );
+  if (!cornered) return false;
+  battle.enemySurrenderChecked = true;         // 전투당 1회 판정
+  if (Math.random() * 100 >= btEnemySurrenderChance()) return false;
+  return btStartEnemySurrender();
+}
+function btStartEnemySurrender(){
+  if (!battle || battle.enemySurrendered) return false;
+  battle.enemySurrendered = true;
+  battle.paused = true;
+  battle.banner = { text: '🏳 적 기함 백기 — 항복 제안!', life: 3, max: 3 };
+  battle.logs.unshift('🏳 적 기함이 백기를 들었다 — 항복 제안!');
+  toast('🏳 적 기함 백기 — 항복 제안', 2400);
+  sfx('drum');
+  updateBattleUI(); btRefreshControls();
+  drawBattle();                                // 백기·배너를 캔버스에 한 번 그려 둔다(일시정지)
+  srOpenEnemyOffer();
+  return true;
+}
+function btSurrenderShipName(s){
+  if (!s) return null;
+  const nm = BT_CAPTURE_SHIP_NAME[s.styleId] || BT_CAPTURE_SHIP_NAME[btStyleOfShip(s.name)] || null;
+  if (!nm) return null;
+  const sh = (typeof SHIPS_MASTER !== 'undefined') ? SHIPS_MASTER.find(x => x.name === nm) : null;
+  if (sh && sh.amphibious) return null;        // 수륙양용선 등 특수 함선은 나포 대상 제외
+  return nm;
+}
+function btEnemySurrenderShips(){
+  if (!battle) return [];
+  return battle.ships.filter(s => s.side === 'enemy' && s.alive && btSurrenderShipName(s));
+}
+function btSurrenderCaptiveInfo(){
+  if (!battle) return null;
+  if (battle._surCaptive) return battle._surCaptive;
+  const com = battle.enemyCom;
+  if (!com || !com.name) return null;
+  if (typeof isDeadHero === 'function' && isDeadHero(com.name)) return null;
+  if (typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(com.kindId || com.img, com.name)) return null;
+  if (typeof makeCaptiveInfo !== 'function') return null;
+  const info = makeCaptiveInfo({ name: com.name, faction: com.faction, img: com.img || null, kind: battle.kind, role: '장수', size: battle.boss ? 3 : 1, source: 'naval' });
+  battle._surCaptive = info;
+  return info;
+}
+function srEnemyPortrait(com, fallback){
+  const img = com && com.img && PORTRAITS[com.img] ? PORTRAITS[com.img] : '';
+  if (img) return `<img class="pt-md" src="${img}" alt="">`;
+  return `<div class="pt-md pt-icon-fallback">${fallback || '🏳'}</div>`;
+}
+function srOpenEnemyOffer(){
+  if (!battle) return;
+  const en = battle.ships.filter(s => s.side === 'enemy' && s.alive);
+  const ef = en.find(s => s.isFlag) || null;
+  const enHp = en.reduce((a, s) => a + s.hp, 0), enMax = en.reduce((a, s) => a + s.maxHp, 0);
+  const avgPct = Math.round(enMax > 0 ? enHp / enMax * 100 : 0);
+  const flagPct = ef ? Math.round(ef.hp / Math.max(1, ef.maxHp) * 100) : 0;
+  const com = battle.enemyCom || {};
+  const cap = btEnemySurrenderShips();
+  const capTxt = cap.length ? cap.map(s => esc(s.name) + ' → <b>' + esc(btSurrenderShipName(s)) + '</b>').join(' · ') : '나포 가능한 적선 없음';
+  srOpen('enemy_offer', '🏳 적 항복 — 백기', `<div id="sr-enemy-offer" data-enemy-ships="${en.length}" data-capturable="${cap.length}">
+      <div class="ps-head">
+        ${srEnemyPortrait(com, '🏳')}
+        <div class="ps-say"><p>“항복하겠다. 부하들의 목숨만은 살려 주시오.”</p><p>${esc(com.name || battle.enemyName)} — ${esc(com.faction || '')} 적장이 백기를 들었다.</p></div>
+      </div>
+      <div class="ps-badges" id="sr-enemy-info">
+        <span class="ps-badge dark">🏳 백기 항복</span>
+        <span class="ps-badge">적장 ${esc(com.name || '적장')}</span>
+        <span class="ps-badge">생존 적선 ${en.length}척</span>
+        <span class="ps-badge">적 기함 ${flagPct}%</span>
+        <span class="ps-badge">적 잔여 ${avgPct}%</span>
+      </div>
+      <div class="ps-note" id="sr-enemy-ships">나포 가능 선종 — ${capTxt}</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn sr-btn" id="sr-enemy-accept" onclick="surrenderAcceptEnemy()"><b>🤝 항복 수용</b><div class="ps-sub ok">무혈 승리 · 나포·적장 처우</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="sr-enemy-continue" onclick="surrenderContinueAttack()"><b>⚔ 계속 공격</b><div class="ps-sub no">전투 재개 · 격침 시 명성 −3</div></button>
+      </div>
+    </div>`);
+  sfx('drum');
+}
+function surrenderAcceptEnemy(){
+  if (!battle || !battle.enemySurrendered) return;
+  battle.enemySurrenderAccepted = true;
+  if (btEnemySurrenderShips().length) srOpenEnemyShipStep();
+  else if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep();
+  else btFinalizeEnemySurrender(null);
+}
+function srOpenEnemyShipStep(){
+  if (!battle) return;
+  const cap = btEnemySurrenderShips();
+  if (!cap.length){ if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep(); else btFinalizeEnemySurrender(null); return; }
+  const btns = cap.map(s => {
+    const nm = btSurrenderShipName(s);
+    return `<button class="paper-btn ps-btn sr-btn" id="sr-capture-ship-${esc(s.id)}" onclick="surrenderCaptureEnemyShip('${esc(s.id)}')"><b>⚓ ${esc(s.name)} 나포</b><div class="ps-sub ok">${esc(nm)} → 내 함대 편입</div></button>`;
+  }).join('');
+  srOpen('enemy_ship', '🤝 항복 수용 — 나포할 배', `<div id="sr-enemy-ship">
+      <div class="ps-note">적이 백기를 들었다. 생존한 적선 중 <b>1척</b>을 나포해 <b>내 함대에 바로 편입</b>할 수 있다. 나포한 배의 <b>보관·매각은 항구 조선소에서</b> — 바다 위에서는 팔 수 없다.</div>
+      <div class="ps-acts two">${btns}</div>
+      <div class="ps-acts one" style="margin-top:6px;">
+        <button class="paper-btn ps-btn sr-btn" id="sr-ship-abandon" onclick="surrenderAbandonEnemyShips()"><b>🏳 배 포기(방기)</b><div class="ps-sub">나포하지 않음</div></button>
+      </div>
+    </div>`);
+}
+function surrenderCaptureEnemyShip(id){
+  if (!battle) return;
+  const s = battle.ships.find(x => x.id === id && x.side === 'enemy' && x.alive);
+  if (!s) return;
+  const nm = btSurrenderShipName(s);
+  if (!nm) return;
+  state.ships = state.ships || [];
+  state.ships.push(nm);
+  s.captured = true; s.alive = false; s.hp = 0; s.surrendered = true; s.dead = true;
+  battle.stats.captured = (battle.stats.captured || 0) + 1;
+  if (s.isFlag) battle.stats.capturedFlag = true;
+  battle.surrenderShipName = nm;
+  battle.surrenderShipOrig = s.name;
+  battle.logs.unshift('⚓ ' + s.name + ' 나포 — ' + nm + ' 내 함대 편입 (보관·매각은 항구 조선소에서)');
+  addLog('⚓ 항복한 ' + s.name + ' 나포 — ' + nm + ' 함대 편입 (항구 조선소에서 보관·매각)');
+  if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep();
+  else btFinalizeEnemySurrender(null);
+}
+function surrenderAbandonEnemyShips(){
+  if (!battle) return;
+  battle.surrenderShipName = null;
+  battle.logs.unshift('🏳 적선 나포 포기 — 배를 버리고 떠났다(방기)');
+  if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep();
+  else btFinalizeEnemySurrender(null);
+}
+function srOpenEnemyCmdStep(){
+  if (!battle) return;
+  const info = btSurrenderCaptiveInfo();
+  if (!info){ btFinalizeEnemySurrender(null); return; }
+  const can = (typeof captureCanRecruit === 'function') ? captureCanRecruit(info) : false;
+  const sub = (typeof captureReqShort === 'function') ? captureReqShort(info) : '';
+  const com = battle.enemyCom || {};
+  srOpen('enemy_cmd', '🤝 항복 수용 — 적장 처우', `<div id="sr-enemy-cmd">
+      <div class="ps-head">
+        ${srEnemyPortrait(com, '⛓')}
+        <div class="ps-say"><p>${esc(info.name)} — ${esc(info.faction)} 장수, 무릎을 꿇었다. “목숨만은 살려 주시오.”</p><p>등용하거나, 포로로 압송하거나, 돌려보낼 수 있다.</p></div>
+      </div>
+      <div class="ps-badges">
+        <span class="ps-badge dark">🏳 ${esc(info.faction)} · 적장</span>
+        <span class="ps-badge">🤝 충성 잠재 ${info.loyalty}</span>
+        <span class="ps-badge">🪙 몸값 ${fmt(info.ransom)}냥</span>
+      </div>
+      <div class="ps-acts">
+        <button class="paper-btn ps-btn sr-btn" id="sr-cmd-recruit" ${can ? '' : 'disabled'} onclick="surrenderEnemyCmd('recruit')"><b>🤝 즉시 등용 시도</b><div class="ps-sub ${can ? 'ok' : 'no'}">${esc(sub)}</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="sr-cmd-hold" onclick="surrenderEnemyCmd('hold')"><b>⛓ 포로 압송</b><div class="ps-sub">감금 · 나중에 설득</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="sr-cmd-release" onclick="surrenderEnemyCmd('release')"><b>🕊 석방</b><div class="ps-sub ok">명성 +3 · 우호 +6</div></button>
+      </div>
+      <div class="ps-note" id="sr-cmd-note">석방하면 적장은 고향으로 돌아가고 <b>명성 +3 · ${esc(info.faction)} 우호 +6</b>. 포로 압송은 도감 → <b>⛓ 포로 관리</b>에서 등용·몸값·추방. 즉시 등용은 명성·직급·성공률에 따라 성공한다.</div>
+    </div>`);
+  sfx('drum');
+}
+function surrenderEnemyCmd(kind){
+  if (!battle) return;
+  if (kind === 'recruit' && battle._surCaptive && typeof captureCanRecruit === 'function' && !captureCanRecruit(battle._surCaptive)){
+    toast('등용 조건 미달 — ' + captureReqShort(battle._surCaptive)); return;
+  }
+  btFinalizeEnemySurrender(kind);
+}
+function btFinalizeEnemySurrender(cmd){
+  if (!battle || !battle.enemySurrenderAccepted) return;
+  const b = battle;
+  closeSurrenderModal();
+  b.surrenderCmd = cmd || null;
+  const info = b._surCaptive || btSurrenderCaptiveInfo();
+  // 남은 적선 전부 항복 처리 — 추가 피해 없음(무혈)
+  b.ships.forEach(s => { if (s.side === 'enemy' && s.alive){ s.alive = false; s.hp = 0; s.surrendered = true; s.dead = true; } });
+  b.stats.capturedFlag = true;                 // 적 기함이 백기를 들었다 → 기본 전리품·공적 지급
+  if (cmd === 'hold' && info){
+    state.captives = state.captives || [];
+    if (!state.captives.some(x => x.name === info.name)) state.captives.push(info);
+    state.stats.enemyCaptured = (state.stats.enemyCaptured || 0) + 1;
+    b.surrenderCaptive = info;
+    if (typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();
+    if (typeof v35History === 'function') v35History('captive', `⛓ 적장 ${info.name} 압송 — 백기 항복 후 포로 감금 (${state.captives.length}명 보유)`);
+  } else if (cmd === 'release' && b.enemyCom){
+    state.reputation = (state.reputation || 0) + 3;
+    try { if (typeof diploAdjust === 'function' && b.enemyCom.faction) diploAdjust(b.enemyCom.faction, 6); } catch (e){}
+    if (typeof v35History === 'function') v35History('release', `🕊 적장 ${b.enemyCom.name} 석방 — 백기 항복 후 풀어줌 (명성 +3 · ${b.enemyCom.faction} 우호 +6)`);
+  } else if (cmd === 'recruit' && info){
+    b.surrenderCaptive = info;
+    state.pendingCapture = info;
+    if (typeof v35History === 'function') v35History('surrender-recruit', `🤝 적장 ${info.name} 즉시 등용 시도 — 백기 항복 후`);
+  }
+  const skipModal = (cmd === 'recruit');
+  finishBattle(true, { surrender: true, skipModal });
+  if (cmd === 'recruit' && info){
+    const infoNow = state.pendingCapture && state.pendingCapture.name === info.name ? state.pendingCapture : null;
+    if (infoNow && typeof captureRecruit === 'function'){
+      if (typeof captureCanRecruit !== 'function' || captureCanRecruit(infoNow)) captureRecruit(infoNow, false);
+      else if (typeof openCaptureModal === 'function') openCaptureModal('main');
+    }
+  }
+}
+function surrenderContinueAttack(){
+  if (!battle){ closeSurrenderModal(); return; }
+  closeSurrenderModal();
+  battle.enemySurrendered = false;
+  battle.enemySurrenderAccepted = false;
+  battle.enemySurrenderRefused = true;
+  battle.paused = false;
+  battle.logs.unshift('⚔ 항복 거부 — 백기를 무시하고 계속 공격한다! (격침하면 명성 −3)');
+  battle.banner = { text: '⚔ 항복 거부 — 계속 공격!', life: 1.8, max: 1.8 };
+  toast('⚔ 항복 거부 — 계속 공격! 격침하면 명성 −3', 2600);
+  if (typeof btEnemyRetreatAllowed === 'function' && btEnemyRetreatAllowed() && !battle.enemyRetreating) btStartEnemyRetreat();
+  updateBattleUI(); btRefreshControls();
 }
 
 /* ---------- 진행 ---------- */
@@ -9494,7 +9982,7 @@ function btUpdateParts(d){
   }
 }
 function btCheckEnd(){
-  if (!battle || battle.phase !== 'fight') return;
+  if (!battle || battle.phase !== 'fight' || battle.paused) return;   // v3.9.23 — 항복 모달 일시정지 중에는 종료 판정 보류
   const enemies = battle.ships.filter(s => s.side === 'enemy' && s.alive).length;
   const ps = battle.playerShip;
   if (enemies === 0){
@@ -9530,6 +10018,7 @@ function stepNavalBattle(dt){
   if (battle.fireCd > 0) battle.fireCd = Math.max(0, battle.fireCd - d);
   if (battle.boardCd > 0) battle.boardCd = Math.max(0, battle.boardCd - d);
   if (battle.tacticCd > 0) battle.tacticCd = Math.max(0, battle.tacticCd - d);   // v3.9.2 — 진형 전환 쿨다운
+  if (battle.surrenderCd > 0) battle.surrenderCd = Math.max(0, battle.surrenderCd - d);   // v3.9.23 — 항복 거부 쿨다운
   if (battle.steerHold > 0) battle.steerHold = Math.max(0, battle.steerHold - d);
   const fighting = battle.phase === 'fight';
   // v3.9.13 — 넓어진 무대에서도 교전이 늘어지지 않게: 적과 520px 넘게 벌어지면 이동속도 ×1.15 추격 보정
@@ -9578,6 +10067,7 @@ function stepNavalBattle(dt){
   battle.pops = battle.pops.filter(p => p.life > 0);
   const ps = battle.playerShip;
   battle.reload = ps.reload; battle.reloadMax = ps.reloadMax;
+  if (fighting) btMaybeEnemySurrender();   // v3.9.23 — 적 항복 판정 (도주보다 먼저 · 전투당 1회)
   if (fighting) btMaybeEnemyRetreat();   // v3.9.17 — 불리해진 적 함대 도주 판정
   if (fighting) btCheckEnd();
   battle.uiT -= dt;
@@ -9599,7 +10089,7 @@ function btRollLoot(b, n){
   for (let i = 0; i < count; i++){ const id = pick(pool); per[id] = (per[id] || 0) + 1 + (Math.random() < 0.35 ? 1 : 0); }
   return Object.entries(per).map(([id, qty]) => ({ id, qty }));
 }
-function finishBattle(win){
+function finishBattle(win, opts){
   if (!battle) return;
   const b = battle; battle = null;
   // v3.9.2 — 해전 패배 재도전(리워드 광고)용 기록
@@ -9623,13 +10113,16 @@ function finishBattle(win){
     if (typeof window !== 'undefined') window.__ostLastNavalDefeat = null;
     state.shipHp = Math.max(12, Math.min(maxHp, Math.round(ps.hp)));
     const fled = !!b.enemyFled;   // v3.9.17 — 적이 도주해 끝난 승리 (전선 확보 · 나포·전리품 없음 · 보상 일부)
+    const surr = !!b.enemySurrenderAccepted;   // v3.9.23 — 적 항복 수용 (무혈 승리 · 기본 전리품/공적)
     const sunk = b.stats.sunk || 0, cap = b.stats.captured || 0, capFlag = !!b.stats.capturedFlag;
+    const refusePen = (b.enemySurrenderRefused && !surr && sunk > 0) ? 3 : 0;   // v3.9.23 — 항복 거부 후 격침 → 명성 −3
     const silverBase = 90 + sunk * 55 + (capFlag ? 90 : 0) + (b.boss ? 60 : 0) + randInt(0, 30);
     const silver = fled ? Math.round(silverBase * 0.55) : silverBase;
     const powder = fled ? Math.max(2, Math.round((6 + sunk * 3) * 0.5)) : (6 + sunk * 3 + (capFlag ? 6 : 0));
     const rep = 4 + sunk * 2 + (capFlag ? 4 : 0);
+    const repNet = rep - refusePen;
     const warPt = clamp(5 + sunk * 2 + (capFlag ? 3 : 0), 0, 100);
-    state.silver += silver; state.powder += powder; state.reputation += rep; state.warScore = clamp(state.warScore + warPt, 0, 100);
+    state.silver += silver; state.powder += powder; state.reputation = Math.max(0, state.reputation + repNet); state.warScore = clamp(state.warScore + warPt, 0, 100);
     state.stats.wins = (state.stats.wins || 0) + 1;
     state.stats.sunkTotal = (state.stats.sunkTotal || 0) + sunk;
     if (fled) state.stats.enemyFledWins = (state.stats.enemyFledWins || 0) + 1;
@@ -9653,11 +10146,17 @@ function finishBattle(win){
     const rankNote = (state.rankIdx || 0) > preRank ? `<p class="muted" style="margin-top:5px;">🎖 승급 — ${RANKS[state.rankIdx].name}</p>` : '';
     const goodsTxt = taken.length ? taken.map(g => goodName(g.id) + ' ' + g.qty).join(' · ') : '';
     const lootParts = ['은화 +' + fmt(silver), '화약 +' + powder].concat(goodsTxt ? [goodsTxt] : []).concat(lootSilver ? ['화물 초과분 +' + fmt(lootSilver) + '냥'] : []);
-    addLog(fled ? ('🏳 ' + b.enemyName + ' 도주 — 전선 확보 · 격침 ' + sunk + ' · 은화 +' + silver + ' (도주 승리 · 전리품 일부)')
-                 : ('⚔ ' + b.enemyName + ' 격파 — 격침 ' + sunk + ' · 나포 ' + cap + ' · 은화 +' + silver));
+    addLog(surr ? ('🏳 ' + b.enemyName + ' 항복 수용 — 무혈 승리 · 나포 ' + cap + ' · 은화 +' + silver)
+                : (fled ? ('🏳 ' + b.enemyName + ' 도주 — 전선 확보 · 격침 ' + sunk + ' · 은화 +' + silver + ' (도주 승리 · 전리품 일부)')
+                        : ('⚔ ' + b.enemyName + ' 격파 — 격침 ' + sunk + ' · 나포 ' + cap + ' · 은화 +' + silver)));
+    if (refusePen) addLog('⚔ 항복 거부 후 격침 — 명성 −' + refusePen);
     sfx('win');
-    openSimpleModal(fled ? '🏳 적 함대 도주 — 전선 확보' : ('🏆 해전 승리 — ' + b.enemyName), `<div class="bt-res" id="bt-result" data-win="1"${fled ? ' data-enemy-fled="1"' : ''}>
-      <div class="bt-res-hero">${fled ? `🏳 <b>${esc(b.enemyName)}</b> 도주 — 전선 확보!` : `⚓ <b>${esc(b.enemyName)}</b> 격파!`}${b.enemyCom && b.enemyCom.name ? ` <span class="tiny" id="bt-res-com">— 적장 ${esc(b.enemyCom.name)} (${esc(b.enemyCom.faction || '')} 장수)</span>` : ''}</div>
+    const _surrShipNote = b.surrenderShipName ? ` · ⚓ <b>${esc(b.surrenderShipName)}</b> 나포 → 내 함대 편입 (보관·매각은 항구 조선소)` : ' · 🏳 배 포기(방기)';
+    const _surrCmdNote = b.surrenderCmd === 'hold' ? ` · ⛓ 적장 ${esc((b.surrenderCaptive || {}).name || (b.enemyCom || {}).name || '')} 포로 압송` : b.surrenderCmd === 'release' ? ` · 🕊 적장 ${esc((b.enemyCom || {}).name || '')} 석방 (명성 +3 · 우호 +6)` : b.surrenderCmd === 'recruit' ? ` · 🤝 적장 ${esc((b.surrenderCaptive || {}).name || '')} 즉시 등용 시도` : '';
+    const _surrHtml = `${surr ? `<div class="bt-res-loot" id="bt-res-surrender"><b>🏳 항복 수용</b> — 무혈 승리 (추가 피해 없음)${_surrShipNote}${_surrCmdNote}</div>` : ''}${refusePen ? `<div class="bt-res-loot" id="bt-res-refuse-pen"><b>⚔ 항복 거부 후 격침</b> — 백기를 무시하고 격침했다 · 명성 −${refusePen}</div>` : ''}`;
+    const _resTitle = surr ? ('🏳 적 항복 수용 — ' + b.enemyName) : (fled ? '🏳 적 함대 도주 — 전선 확보' : ('🏆 해전 승리 — ' + b.enemyName));
+    if (!(opts && opts.skipModal)) openSimpleModal(_resTitle, `<div class="bt-res" id="bt-result" data-win="1"${fled ? ' data-enemy-fled="1"' : ''}${surr ? ' data-surrender="1"' : ''}>
+      <div class="bt-res-hero">${surr ? `🏳 <b>${esc(b.enemyName)}</b> 항복 수용 — 무혈 승리!` : (fled ? `🏳 <b>${esc(b.enemyName)}</b> 도주 — 전선 확보!` : `⚓ <b>${esc(b.enemyName)}</b> 격파!`)}${b.enemyCom && b.enemyCom.name ? ` <span class="tiny" id="bt-res-com">— 적장 ${esc(b.enemyCom.name)} (${esc(b.enemyCom.faction || '')} 장수)</span>` : ''}</div>
       ${fled ? `<div class="bt-res-loot" id="bt-res-fled">🏳 적이 해역 경계 밖으로 도주했다 — 격침·나포·전리품은 일부만 인정 (전선 확보 승리 · 명성·전황은 지급)</div>` : ''}
       <div class="bt-res-grid">
         <div><span>격침</span><b id="bt-res-sunk">${sunk}척</b></div>
@@ -9667,7 +10166,8 @@ function finishBattle(win){
         <div><span>잔여 내구</span><b id="bt-res-hp">${Math.round(ps.hp)}/${maxHp}</b></div>
         <div><span>아군 손실</span><b>${lostShips.length}척</b></div>
       </div>
-      <div class="bt-res-loot"><b>전리품</b> — ${lootParts.join(' · ')}<br>명성 +${rep} · 전황 +${warPt} · 승리 ${state.stats.wins}회</div>
+      <div class="bt-res-loot"><b>전리품</b> — ${lootParts.join(' · ')}<br>명성 ${repNet >= 0 ? '+' + repNet : repNet} · 전황 +${warPt} · 승리 ${state.stats.wins}회</div>
+      ${_surrHtml}
       ${_v37Html}
       ${rankNote}
     </div>`);
@@ -9680,7 +10180,7 @@ function finishBattle(win){
       // v3.8 후속 — 견습 기함 장교 명령 기여 (상관 보급 호송 임무 승리 시 공적 일부) · v3.8.3 공적 보상 하향(8→3)
       superiorAddMerit(3); addLog('⚓ 상관 기함 장교 기여 — 포격·화공·돌격 명령으로 격퇴 (공적 +3)');
     }
-    if (typeof v35NavalWinCapture === 'function') v35NavalWinCapture(b);   // v3.5 — 적 기함 생존 시 적장 생포
+    if (!surr && typeof v35NavalWinCapture === 'function') v35NavalWinCapture(b);   // v3.5 — 적 기함 생존 시 적장 생포 (v3.9.23 — 항복 수용은 적장 처우를 따로 정한다)
   } else if (typeof v35NavalDefeatDeath === 'function' && v35NavalDefeatDeath(b, ps, maxHp)) {
     // 🪦 v3.5 — 기함 침몰·치명상 → 주인공 전사 엔딩 (아주 낮은 확률)
     if (typeof superiorBattleDefeat === 'function') superiorBattleDefeat();
@@ -9845,6 +10345,9 @@ function btDrawShipBar(ctx, s){
   }
   if (s.retreating){
     btDrawText(ctx, '🏳 도주', s.x, (s.isFlag || s.isPlayer) ? y - 28 : y - 11, 'bold 16px sans-serif', '#ffb04a', 'rgba(10,6,2,0.9)');
+  }
+  if (s.side === 'enemy' && s.isFlag && battle && (battle.enemySurrendered || battle.enemySurrenderAccepted)){
+    btDrawText(ctx, '🏳 백기 항복', s.x, (s.isFlag || s.isPlayer) ? y - 28 : y - 11, 'bold 17px sans-serif', '#fff3c4', 'rgba(10,6,2,0.92)');   // v3.9.23 — 적 기함 백기
   }
 }
 function btDrawFireShip(ctx, f, t){
@@ -10118,6 +10621,16 @@ function btDrawShip(ctx, s, t){
 
   // flag
   btDrawFlagAt(ctx, -hl + L * 0.06, 0, s.flag, t, L * 0.26);
+  // v3.9.23 — 적 항복 백기(🏳): 적 기함이 항복을 제안/수용한 동안 흰 깃발을 든다
+  if (s.side === 'enemy' && s.isFlag && s.alive && battle && (battle.enemySurrendered || battle.enemySurrenderAccepted)){
+    ctx.save();
+    ctx.rotate(-s.heading);   // 월드 기준 위쪽으로 백기를 세운다(적선은 선체가 왼쪽을 향해 있으므로)
+    ctx.strokeStyle = '#241a10'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -56); ctx.stroke();
+    ctx.fillStyle = '#fbf8f0'; ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -56); ctx.quadraticCurveTo(20, -53 + Math.sin(t * 4) * 3, 40, -48); ctx.lineTo(40, -24); ctx.quadraticCurveTo(20, -28 + Math.sin(t * 4 + 1) * 3, 0, -26); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(20, -38, 7.5, 0, BT_TAU); ctx.fillStyle = '#cf3a2e'; ctx.fill();
+    ctx.restore();
+  }
 
   // status overlays
   if (s.status.flood > 0){ btHullPath(ctx, L * 0.84, B * 0.7, v.hull); ctx.fillStyle = 'rgba(40,110,170,0.34)'; ctx.fill(); }
@@ -10794,6 +11307,81 @@ function prisonBeginFromBattle(b, maxHp, reasons){
   if (typeof superiorOnCapture === 'function') superiorOnCapture();
   return c;
 }
+/* ---------- v3.9.23 — 내 항복 → 선상 포로 (피나포·즉시 등용 제안 연동) ---------- */
+function prisonSurrenderSeizedShip(){
+  if (!state) return null;
+  const ships = state.ships || [];
+  if (!ships.length) return null;
+  const flag = state.player.ship;
+  const fi = ships.indexOf(flag);
+  const hpPct = (state.shipHp || 0) / Math.max(1, state.shipMaxHp || 1);
+  let idx = -1;
+  if (ships.length === 1) idx = 0;                       // 기함뿐 → 기함을 나포당한다
+  else if (fi >= 0 && hpPct <= 0.35) idx = fi;           // 기함 중파 → 적이 기함에 올라탄다
+  else {                                                 // 호위선 1척 (기함 제외 마지막 배)
+    for (let i = ships.length - 1; i >= 0; i--){ if (ships[i] !== flag){ idx = i; break; } }
+    if (idx < 0) idx = ships.length - 1;
+  }
+  if (idx < 0) return null;
+  const nm = ships[idx];
+  ships.splice(idx, 1);
+  // 최소 안전 처리 — 기함을 나포당하면 남은 배 중 첫 척을 기함으로 승격 (state.player.ship이 함대에 남도록)
+  if (nm === flag && ships.length){
+    const nf = ships[0];
+    state.player.ship = nf;
+    const sh = SHIPS_MASTER.find(x => x.name === nf) || { hp: 120 };
+    state.shipMaxHp = (sh.hp || 120) + (((state.upgrades && state.upgrades.hull) || 0) * 25);
+    state.shipHp = Math.max(10, Math.round(state.shipMaxHp * 0.25));
+  }
+  return nm;
+}
+function prisonBeginFromSurrender(b, maxHp, opts){
+  opts = opts || {};
+  if (!state || state.captivity) return null;
+  const kind = (b && b.kind) || 'japan';
+  const port = prisonNearestPort(PRISON_OWNERS[kind] || PRISON_OWNERS.japan);
+  const portId = port ? port.id : state.player.curPort;
+  const enemyCount = ((b && b.ships) || []).filter(s => s.side === 'enemy').length;
+  let ransomCost = clamp(Math.round(100 + enemyCount * 20 + (b && b.boss ? 40 : 0) + (state.reputation || 0) * 0.6), 100, 280);
+  const reasons = ['항복 — 선상 포로'];
+  if ((state.reputation || 0) >= 50){ ransomCost = Math.round(ransomCost * 0.75); reasons.push('명성 우대'); }
+  const seizedSilver = Math.min(state.silver || 0, Math.round(15 + (state.silver || 0) * 0.12));
+  state.silver = Math.max(0, (state.silver || 0) - seizedSilver);
+  const seizedShip = opts.seize ? prisonSurrenderSeizedShip() : null;
+  const com = (b && b.enemyCom) || {};
+  const captorIcon = com.img || (b && b.img) || ({ japan:'konishi', ming:'lirusong', pirate:'drake', trade:'felipe' }[kind] || 'konishi');
+  const captorName = com.name || (b && b.enemyName) || '적 함대';
+  const c = {
+    mode: 'ship',
+    captorName, captorFaction: kind, captorKind: kind, captorIcon, portId, ransomCost,
+    daysHeld: 1, attemptCount: 0,
+    canDefect: ['japan', 'ming', 'pirate'].includes(kind) || (!!(b && b.boss) && kind === 'trade'),
+    reason: reasons.join(' · '),
+    seizedSilver, seizedShip, lastResult: null,
+    shipX: null, shipY: null, heading: state.player.heading || 0, route: null, routeIdx: 1, targetPortId: null, dockedPortId: null, captorFleetId: null,
+    recruitRefusals: 0, nextRecruitDay: (state.dayCount || 0) + prisonOfferCooldown(captorName || 'captor', 0), lastShipBattleDay: null,
+    surrender: true
+  };
+  state.captivity = c;
+  state.shipHp = Math.max(10, Math.round((maxHp || 120) * 0.12));
+  state.morale = clamp((state.morale || 0) - ((typeof btMoraleLoss === 'function') ? Math.round(btMoraleLoss(8)) : 8), 0, 100);
+  state.troops = Math.max(30, Math.round((state.troops || 0) * 0.92));
+  state.stats = state.stats || {};
+  state.stats.losses = (state.stats.losses || 0) + 1;
+  state.stats.captured = (state.stats.captured || 0) + 1;
+  // 해전이 벌어진 바다 위에서 호송선 항해 개시
+  c.shipX = state.player.x; c.shipY = state.player.y;
+  try { const _nf = prisonNearbyFleets(c, 90); if (_nf.length) c.captorFleetId = _nf[0].fleetId || null; } catch (e){}
+  prisonShipStart(c);
+  const lost = [];
+  if (seizedShip) lost.push('빼앗긴 배 ' + seizedShip);
+  if (seizedSilver > 0) lost.push('압수 은화 ' + seizedSilver + '냥');
+  c.lastResult = { ok: false, text: '🏳 항복 — ' + captorName + '의 선상 포로가 되었다' + (lost.length ? ' (' + lost.join(' · ') + ')' : '') };
+  prisonHistory('surrender', `🏳 ${(b && b.enemyName) ? b.enemyName : captorName}에 항복 — ${port ? port.name : '적 항구'}행 호송선 선상 포로 (몸값 ${ransomCost}냥${lost.length ? ' · ' + lost.join(' · ') : ''})`);
+  if (typeof superiorOnCapture === 'function') superiorOnCapture();
+  return c;
+}
+
 /* 하극상 실패 등으로 감금 상태 생성 (superior 시스템에서 호출) */
 function prisonBeginFromSuperior(sup, portId){
   const port = getPort(portId) || prisonNearestPort(null);
@@ -11109,8 +11697,9 @@ function prisonRelease(kind, opts){
   // 선체 수리
   state.shipHp = Math.max(state.shipHp || 0, Math.min(maxHp, Math.round(maxHp * healPct)));
   // 소형선 / 빼앗긴 것 회수
-  if (kind === 'duel-escape'){
-    if (c.seizedSilver > 0){ state.silver += c.seizedSilver; recovered = { silver: c.seizedSilver }; }
+  const _retSeized = (kind === 'duel-escape') || (!!c.surrender && (kind === 'escape' || kind === 'rescue' || kind === 'ransom'));   // v3.9.23 — 항복 포로는 탈출·구출·몸값 해방에도 나포당한 배를 돌려받는다
+  if (_retSeized){
+    if (kind === 'duel-escape' && c.seizedSilver > 0){ state.silver += c.seizedSilver; recovered = { silver: c.seizedSilver }; }
     if (c.seizedShip){ state.ships = state.ships || []; state.ships.push(c.seizedShip); recovered = recovered || {}; recovered.ship = c.seizedShip; }   // v3.9.22 — 같은 이름 함선 중복 보유 시에도 빼앗긴 배 반환
   }
   if ((kind === 'defect' || kind === 'ransom') && (state.ships || []).length < 2){
