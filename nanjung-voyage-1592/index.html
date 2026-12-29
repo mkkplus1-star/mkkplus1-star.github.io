@@ -1504,27 +1504,27 @@ const GOODS = [
   { id: 'jade', name: '옥', base: 104 }
 ];
 const SHIPS_MASTER = [
-  { name: '판옥선', cost: 220, hp: 120, atk: 24, spd: 1.0, range: 210, knots: 4.6, cargo: 28, windward: 0.9, ocean: 0.82, region: '조선', owners: ['조선'], desc: '견고한 조선 전선 · 대양은 느림' },
-  { name: '거북선', cost: 380, hp: 170, atk: 33, spd: 1.02, range: 175, knots: 4.2, cargo: 18, windward: 0.88, ocean: 0.78, region: '조선', owners: ['조선'], desc: '철갑 돌격선 · 백병 차단' },
-  { name: '조운선', cost: 150, hp: 95, atk: 12, spd: 0.95, range: 120, knots: 4.4, cargo: 72, windward: 0.92, ocean: 0.85, region: '조선', owners: ['조선'], desc: '세곡 운반선 · 적재 큼' },
-  { name: '맹선', cost: 130, hp: 85, atk: 15, spd: 1.28, range: 125, knots: 5.8, cargo: 20, windward: 1.0, ocean: 0.8, region: '조선', owners: ['조선'], desc: '빠른 쾌선 · 정찰·기습' },
-  { name: '안택선', cost: 240, hp: 132, atk: 22, spd: 0.94, range: 140, knots: 4.7, cargo: 30, windward: 0.9, ocean: 0.84, region: '일본', owners: ['일본'], desc: '일본 대형 전선 · 백병 강함' },
-  { name: '세키부네', cost: 160, hp: 95, atk: 16, spd: 1.22, range: 130, knots: 5.9, cargo: 34, windward: 1.02, ocean: 0.86, region: '일본', owners: ['일본'], desc: '빠른 연안 수송선' },
-  { name: '복선', cost: 270, hp: 138, atk: 25, spd: 1.0, range: 195, knots: 5.4, cargo: 46, windward: 1.05, ocean: 0.98, region: '명나라', owners: ['명나라','대월'], desc: '명 대양 전선 · 역풍 강함' },
-  { name: '사선', cost: 210, hp: 108, atk: 18, spd: 1.1, range: 155, knots: 5.7, cargo: 78, windward: 1.08, ocean: 1.0, region: '명나라', owners: ['명나라','대월'], desc: '복건 대형 정크 · 적재·역풍' },
-  { name: '정크선', cost: 195, hp: 105, atk: 17, spd: 1.1, range: 150, knots: 5.5, cargo: 58, windward: 1.12, ocean: 0.97, region: '동아시아', owners: ['조선','일본','명나라','류큐','아유타야','대월','무소속'], desc: '무역 주력 정크 · 역풍 강함' },
-  { name: '무역선', cost: 180, hp: 95, atk: 14, spd: 1.12, range: 140, knots: 5.3, cargo: 70, windward: 1.0, ocean: 0.94, region: '동아시아', owners: ['조선','일본','명나라','류큐','아유타야','무소속'], desc: '적재 큰 상단선' },
-  { name: '관선', cost: 140, hp: 90, atk: 16, spd: 1.25, range: 125, knots: 6.0, cargo: 22, windward: 1.0, ocean: 0.85, region: '동아시아', owners: ['조선','일본','명나라'], desc: '정찰·기습용 쾌선' },
-  { name: '프로아', cost: 120, hp: 70, atk: 11, spd: 1.42, range: 105, knots: 7.2, cargo: 26, windward: 1.08, ocean: 0.9, region: '동남아시아', owners: ['아유타야','무소속','류큐'], desc: '동남아 쾌속선 · 얕은 바다' },
-  { name: '다우선', cost: 175, hp: 92, atk: 14, spd: 1.2, range: 132, knots: 6.1, cargo: 52, windward: 1.06, ocean: 1.05, region: '인도양', owners: ['오스만','무굴','페르시아','아유타야','무소속'], desc: '인도양 삼각돛 배' },
-  { name: '바글라', cost: 250, hp: 125, atk: 20, spd: 1.08, range: 165, knots: 5.8, cargo: 74, windward: 1.04, ocean: 1.06, region: '인도양', owners: ['무굴','페르시아','오스만'], desc: '대형 다우 · 적재 큼' },
-  { name: '갤리선', cost: 230, hp: 115, atk: 26, spd: 1.3, range: 150, knots: 6.4, cargo: 24, windward: 1.18, ocean: 0.8, region: '지중해', owners: ['오스만','베네치아','제노바','프랑스','스페인'], desc: '노 젓는 전선 · 대양 약함' },
-  { name: '갤리어스', cost: 340, hp: 150, atk: 32, spd: 1.18, range: 205, knots: 6.2, cargo: 38, windward: 1.1, ocean: 0.9, region: '지중해', owners: ['베네치아','오스만','프랑스','스페인'], desc: '돛·노 대형 갤리 · 화력 강' },
-  { name: '카락선', cost: 330, hp: 148, atk: 27, spd: 1.02, range: 215, knots: 5.9, cargo: 82, windward: 0.94, ocean: 1.1, region: '이베리아', owners: ['포르투갈','스페인'], desc: '포르투갈 대양 나우 · 적재 큼' },
-  { name: '갈레온선', cost: 370, hp: 158, atk: 31, spd: 1.1, range: 235, knots: 6.5, cargo: 66, windward: 0.96, ocean: 1.12, region: '유럽', owners: ['스페인','포르투갈','잉글랜드','프랑스'], desc: '유럽 대양 범선 · 화력·적재' },
-  { name: '플루이트', cost: 260, hp: 105, atk: 15, spd: 1.12, range: 155, knots: 6.0, cargo: 96, windward: 1.0, ocean: 1.08, region: '네덜란드', owners: ['네덜란드','한자','덴마크'], desc: '네덜란드 화물선 · 대량 수송' },
-  { name: '코그선', cost: 170, hp: 100, atk: 16, spd: 0.98, range: 140, knots: 5.2, cargo: 62, windward: 0.92, ocean: 0.92, region: '북유럽', owners: ['한자','덴마크','스웨덴','네덜란드'], desc: '한자 동맹 북해 화물선' },
-  { name: '홀크선', cost: 240, hp: 122, atk: 21, spd: 1.06, range: 175, knots: 5.8, cargo: 68, windward: 0.98, ocean: 1.02, region: '북유럽', owners: ['한자','네덜란드','잉글랜드','덴마크','스웨덴'], desc: '북유럽 무장 상선' },
+  { name: '판옥선', cost: 550, hp: 120, atk: 24, spd: 1.0, range: 210, knots: 4.6, cargo: 28, windward: 0.9, ocean: 0.82, region: '조선', owners: ['조선'], desc: '견고한 조선 전선 · 대양은 느림' },
+  { name: '거북선', cost: 1140, hp: 170, atk: 33, spd: 1.02, range: 175, knots: 4.2, cargo: 18, windward: 0.88, ocean: 0.78, region: '조선', owners: ['조선'], desc: '철갑 돌격선 · 백병 차단' },
+  { name: '조운선', cost: 300, hp: 95, atk: 12, spd: 0.95, range: 120, knots: 4.4, cargo: 72, windward: 0.92, ocean: 0.85, region: '조선', owners: ['조선'], desc: '세곡 운반선 · 적재 큼' },
+  { name: '맹선', cost: 260, hp: 85, atk: 15, spd: 1.28, range: 125, knots: 5.8, cargo: 20, windward: 1.0, ocean: 0.8, region: '조선', owners: ['조선'], desc: '빠른 쾌선 · 정찰·기습' },
+  { name: '안택선', cost: 600, hp: 132, atk: 22, spd: 0.94, range: 140, knots: 4.7, cargo: 30, windward: 0.9, ocean: 0.84, region: '일본', owners: ['일본'], desc: '일본 대형 전선 · 백병 강함' },
+  { name: '세키부네', cost: 320, hp: 95, atk: 16, spd: 1.22, range: 130, knots: 5.9, cargo: 34, windward: 1.02, ocean: 0.86, region: '일본', owners: ['일본'], desc: '빠른 연안 수송선' },
+  { name: '복선', cost: 680, hp: 138, atk: 25, spd: 1.0, range: 195, knots: 5.4, cargo: 46, windward: 1.05, ocean: 0.98, region: '명나라', owners: ['명나라','대월'], desc: '명 대양 전선 · 역풍 강함' },
+  { name: '사선', cost: 530, hp: 108, atk: 18, spd: 1.1, range: 155, knots: 5.7, cargo: 78, windward: 1.08, ocean: 1.0, region: '명나라', owners: ['명나라','대월'], desc: '복건 대형 정크 · 적재·역풍' },
+  { name: '정크선', cost: 490, hp: 105, atk: 17, spd: 1.1, range: 150, knots: 5.5, cargo: 58, windward: 1.12, ocean: 0.97, region: '동아시아', owners: ['조선','일본','명나라','류큐','아유타야','대월','무소속'], desc: '무역 주력 정크 · 역풍 강함' },
+  { name: '무역선', cost: 450, hp: 95, atk: 14, spd: 1.12, range: 140, knots: 5.3, cargo: 70, windward: 1.0, ocean: 0.94, region: '동아시아', owners: ['조선','일본','명나라','류큐','아유타야','무소속'], desc: '적재 큰 상단선' },
+  { name: '관선', cost: 280, hp: 90, atk: 16, spd: 1.25, range: 125, knots: 6.0, cargo: 22, windward: 1.0, ocean: 0.85, region: '동아시아', owners: ['조선','일본','명나라'], desc: '정찰·기습용 쾌선' },
+  { name: '프로아', cost: 240, hp: 70, atk: 11, spd: 1.42, range: 105, knots: 7.2, cargo: 26, windward: 1.08, ocean: 0.9, region: '동남아시아', owners: ['아유타야','무소속','류큐'], desc: '동남아 쾌속선 · 얕은 바다' },
+  { name: '다우선', cost: 350, hp: 92, atk: 14, spd: 1.2, range: 132, knots: 6.1, cargo: 52, windward: 1.06, ocean: 1.05, region: '인도양', owners: ['오스만','무굴','페르시아','아유타야','무소속'], desc: '인도양 삼각돛 배' },
+  { name: '바글라', cost: 630, hp: 125, atk: 20, spd: 1.08, range: 165, knots: 5.8, cargo: 74, windward: 1.04, ocean: 1.06, region: '인도양', owners: ['무굴','페르시아','오스만'], desc: '대형 다우 · 적재 큼' },
+  { name: '갤리선', cost: 580, hp: 115, atk: 26, spd: 1.3, range: 150, knots: 6.4, cargo: 24, windward: 1.18, ocean: 0.8, region: '지중해', owners: ['오스만','베네치아','제노바','프랑스','스페인'], desc: '노 젓는 전선 · 대양 약함' },
+  { name: '갤리어스', cost: 1020, hp: 150, atk: 32, spd: 1.18, range: 205, knots: 6.2, cargo: 38, windward: 1.1, ocean: 0.9, region: '지중해', owners: ['베네치아','오스만','프랑스','스페인'], desc: '돛·노 대형 갤리 · 화력 강' },
+  { name: '카락선', cost: 990, hp: 148, atk: 27, spd: 1.02, range: 215, knots: 5.9, cargo: 82, windward: 0.94, ocean: 1.1, region: '이베리아', owners: ['포르투갈','스페인'], desc: '포르투갈 대양 나우 · 적재 큼' },
+  { name: '갈레온선', cost: 1110, hp: 158, atk: 31, spd: 1.1, range: 235, knots: 6.5, cargo: 66, windward: 0.96, ocean: 1.12, region: '유럽', owners: ['스페인','포르투갈','잉글랜드','프랑스'], desc: '유럽 대양 범선 · 화력·적재' },
+  { name: '플루이트', cost: 650, hp: 105, atk: 15, spd: 1.12, range: 155, knots: 6.0, cargo: 96, windward: 1.0, ocean: 1.08, region: '네덜란드', owners: ['네덜란드','한자','덴마크'], desc: '네덜란드 화물선 · 대량 수송' },
+  { name: '코그선', cost: 340, hp: 100, atk: 16, spd: 0.98, range: 140, knots: 5.2, cargo: 62, windward: 0.92, ocean: 0.92, region: '북유럽', owners: ['한자','덴마크','스웨덴','네덜란드'], desc: '한자 동맹 북해 화물선' },
+  { name: '홀크선', cost: 600, hp: 122, atk: 21, spd: 1.06, range: 175, knots: 5.8, cargo: 68, windward: 0.98, ocean: 1.02, region: '북유럽', owners: ['한자','네덜란드','잉글랜드','덴마크','스웨덴'], desc: '북유럽 무장 상선' },
   { name: '수륙양용선', cost: 12000, hp: 200, atk: 34, spd: 1.15, range: 235, knots: 6.9, cargo: 80, windward: 1.05, ocean: 1.05, region: '전설', owners: ['전설'], amphibious: true, desc: '아틀란티스·레무리아 합작선 — 땅과 바다를 가른다' }
 ];
 const HEROES_MASTER = [
@@ -5846,7 +5846,8 @@ function renderShipyard(el, p){
       <div class="row"><span class="nm">${sh.name}</span><span class="badge" style="background:#5c4a72;color:#fff;">${sh.region}</span></div>
       <div class="tiny" style="margin:2px 0;">내구 ${sh.hp} · 화력 ${sh.atk} · 사거리 ${sh.range} · 선속 ${sh.knots}노트 · 적재 ${sh.cargo}</div>
       <div class="tiny" style="margin-bottom:4px;">${sh.desc}</div>
-      <div class="row">${cur ? '<span class="tiny" style="color:#8a5a12;font-weight:800;">현재 기함</span>' : `<span style="font-weight:800;color:#a62c2c;">${info.price}냥</span><button class="small" ${disBuild} onclick="buyShip('${sh.name}')">${info.label}</button>`}</div>
+      ${cur ? `<div class="row"><span class="tiny" style="color:#8a5a12;font-weight:800;">현재 기함</span></div>
+      <div class="row"><span style="font-weight:800;color:#a62c2c;">${info.price}냥</span><button class="small ship-add-btn" ${disBuild} onclick="buyShip('${sh.name}')">추가 건조</button></div>` : `<div class="row"><span style="font-weight:800;color:#a62c2c;">${info.price}냥</span><button class="small" ${disBuild} onclick="buyShip('${sh.name}')">${info.label}</button></div>`}
     </div>`;
   }).join('');
   // v3.9.21 — 항구별 배 보관(계류소): 이 항해 함대(state.ships) · 계류 보관함(state.dockedShips)
@@ -8524,7 +8525,10 @@ function startNavalBattle(enemyName, portId, opts = {}){
     ships.push(_sf);
   }
   // 아군 호위선 (v3.6 — 보유 함선 전부 출전 · 직급 한도 안은 🎖 직접 지휘, 초과는 🤖 위임(자동 엄호))
-  const escNames = (state.ships || []).slice(1);
+  // v3.9.22 — 기함(state.player.ship)은 함대 내 위치와 무관하게 제외 · 같은 이름 함선 중복 보유 시에도 기함 1척만 제외
+  const _fleetAll = state.ships || [];
+  const _flagPos = _fleetAll.indexOf(state.player.ship);
+  const escNames = _fleetAll.filter((_, i) => i !== (_flagPos >= 0 ? _flagPos : 0));
   const aOffs = btOffsets(escNames.length);
   const _directLeft = (typeof commandDirectList === 'function') ? commandDirectList().slice() : [shipName];
   const _fi = _directLeft.indexOf(shipName); if (_fi >= 0) _directLeft.splice(_fi, 1);
@@ -9624,7 +9628,11 @@ function finishBattle(win){
   const maxHp = state.shipMaxHp || ps.maxHp;
   b.stats.dealt = Math.round(b.stats.dealt || 0); b.stats.taken = Math.round(b.stats.taken || 0);
   const lostShips = b.ships.filter(s => s.side === 'ally' && !s.isFlag && !s.alive && !s.npcAlly);   // v3.7 — 우방 원군 함선은 손실에 포함 안 함
-  lostShips.forEach(s => { const i = state.ships.indexOf(s.originName); if (i > 0) state.ships.splice(i, 1); });
+  lostShips.forEach(s => {   // v3.9.22 — 기함과 같은 이름의 호위선도 침몰 반영 (기함 항목은 보존)
+    const _arr = state.ships || []; const _fi = _arr.indexOf(state.player.ship);
+    let _i = _arr.lastIndexOf(s.originName); if (_i === _fi) _i = _arr.indexOf(s.originName);
+    if (_i >= 0 && _i !== _fi) _arr.splice(_i, 1);
+  });
   b.stats.escortsLost = lostShips.length;
   if (win){
     if (typeof window !== 'undefined') window.__ostLastNavalDefeat = null;
@@ -11118,7 +11126,7 @@ function prisonRelease(kind, opts){
   // 소형선 / 빼앗긴 것 회수
   if (kind === 'duel-escape'){
     if (c.seizedSilver > 0){ state.silver += c.seizedSilver; recovered = { silver: c.seizedSilver }; }
-    if (c.seizedShip){ state.ships = state.ships || []; if (!state.ships.includes(c.seizedShip)) state.ships.push(c.seizedShip); recovered = recovered || {}; recovered.ship = c.seizedShip; }
+    if (c.seizedShip){ state.ships = state.ships || []; state.ships.push(c.seizedShip); recovered = recovered || {}; recovered.ship = c.seizedShip; }   // v3.9.22 — 같은 이름 함선 중복 보유 시에도 빼앗긴 배 반환
   }
   if ((kind === 'defect' || kind === 'ransom') && (state.ships || []).length < 2){
     const smallName = PRISON_SMALL_SHIP[state.player.faction] || '맹선';
@@ -15910,15 +15918,24 @@ function commandShipRowsHtml(){
   const flagIdx = ships.indexOf(flag);
   const excess = Math.max(0, ships.length - direct.length);
   const nextHint = commandNextRankHint();
+  // v3.9.22 — 같은 이름 함선 중복 보유: 직접 지휘 표시를 해전과 동일하게 이름당 1척(기함 이름은 기함 몫)으로
+  const _nameCnt = {}; ships.forEach(n => { _nameCnt[n] = (_nameCnt[n] || 0) + 1; });
+  const _unlim = (lim === Infinity);
+  const _directUsed = {};
   const rows = ships.map((nm, i) => {
     const isFlag = i === flagIdx;
-    const isDirect = direct.includes(nm);
+    let isDirect;
+    if (isFlag) isDirect = true;
+    else if (nm === flag) isDirect = false;
+    else if (direct.includes(nm) && !_directUsed[nm]){ isDirect = true; _directUsed[nm] = true; }
+    else isDirect = false;
+    const _dup = _nameCnt[nm] > 1;
     const sh = (typeof SHIPS_MASTER !== 'undefined' ? SHIPS_MASTER.find(x => x.name === nm) : null) || {};
     return `<div class="cmd-row" data-ship="${esc(nm)}" data-direct="${isDirect ? '1' : '0'}">
       <div class="cmd-row-head"><b class="cmd-ship-nm">${isFlag ? '🚩 ' : ''}${esc(nm)}</b>${isFlag ? '<span class="badge cmd-flag-badge">기함</span>' : ''}
         <span class="cmd-badge ${isDirect ? 'direct' : 'delegate'}" id="cmd-badge-${i}">${isDirect ? '🎖 직접 지휘' : '🤖 위임(자동 엄호)'}</span></div>
       <div class="cmd-row-sub"><span class="tiny">내구 ${sh.hp != null ? sh.hp : '-'} · 화력 ${sh.atk != null ? sh.atk : '-'} · 적재 ${sh.cargo != null ? sh.cargo : '-'}${isFlag ? ' · 기함은 항상 직접 지휘' : ''}</span>
-        ${isFlag ? '' : `<button class="small paper-btn cmd-flag-btn" id="cmd-flag-${i}" onclick="commandSetFlagship(${i})">🚩 기함으로</button><button class="small paper-btn cmd-toggle-btn" id="cmd-toggle-${i}" onclick="commandToggleDirect(${i})">${isDirect ? '🤖 위임으로' : '🎖 직접 지휘로'}</button>`}</div>
+        ${isFlag || _dup ? '' : `<button class="small paper-btn cmd-flag-btn" id="cmd-flag-${i}" onclick="commandSetFlagship(${i})">🚩 기함으로</button><button class="small paper-btn cmd-toggle-btn" id="cmd-toggle-${i}" onclick="commandToggleDirect(${i})">${isDirect ? '🤖 위임으로' : '🎖 직접 지휘로'}</button>`}</div>
     </div>`;
   }).join('');
   const note = lim === Infinity
@@ -15939,7 +15956,8 @@ function commandToggleDirect(idx){
   const lim = getCommandLimit(state);
   if (lim === 0){ toast('⚓ 견습 항해원은 상관 기함 탑승 중 — 갑판장 승진 시 해금', 2400); return; }   // v3.8 후속
   const flag = commandFlagshipName();
-  if (name === flag && idx === ships.indexOf(flag)){ toast('🎖 기함은 항상 직접 지휘합니다', 2000); return; }
+  if (name === flag){ toast('🎖 기함은 항상 직접 지휘합니다', 2000); return; }
+  if (ships.filter(n => n === name).length > 1){ toast('🎖 같은 이름 함선은 한 묶음으로 지휘합니다 — 한 척만 따로 바꿀 수 없습니다', 2400); return; }   // v3.9.22
   if (lim === Infinity){ toast('🎖 전 함대 직접 지휘 중 — 토글할 위임 함선이 없습니다', 2000); return; }
   let list = commandDirectList().slice();
   if (list.includes(name)){
