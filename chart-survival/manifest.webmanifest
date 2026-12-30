@@ -1,0 +1,26 @@
+{
+  "name": "롱이냐 숏이냐 — 실제 차트 주식 게임",
+  "short_name": "롱이냐 숏이냐",
+  "description": "종목명을 가린 실제 과거 차트 140종, 12턴 안에 살아남는 무료 주식 차트 게임.",
+  "lang": "ko",
+  "start_url": "/chart-survival/",
+  "scope": "/chart-survival/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0f19",
+  "theme_color": "#0b0f19",
+  "icons": [
+    {
+      "src": "/chart-survival/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/chart-survival/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
