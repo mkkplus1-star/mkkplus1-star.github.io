@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>이직·퇴사 손익 계산기 | 실수령액·퇴직금·실업급여·연봉 비교 2026</title>
+<meta name="description" content="현재 연봉 실수령액, 퇴직금 추정치, 실업급여 예상 총액, 이직 연봉 차이와 공백 기간 손실 회수 기간을 한 번에 계산하는 무료 계산기. 2026년 4대보험 요율 기준.">
+<link rel="canonical" href="https://mkkplus1-star.github.io/job-change-calc/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="이직·퇴사 손익 계산기">
+<meta property="og:description" content="실수령액·퇴직금·실업급여·이직 연봉 손익을 한 번에 비교하세요.">
+<meta property="og:url" content="https://mkkplus1-star.github.io/job-change-calc/">
+<meta property="og:image" content="https://mkkplus1-star.github.io/og-image.png">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1789929172356675" crossorigin="anonymous"></script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-NTSP6HP2P4"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-NTSP6HP2P4');</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"퇴직금은 어떻게 계산하나요?","acceptedAnswer":{"@type":"Answer","text":"퇴직 전 3개월 평균임금에 30일과 계속근로연수를 곱해 추정합니다. 근속 1년 미만이면 법정 퇴직금이 없습니다."}},{"@type":"Question","name":"실업급여는 얼마를 받나요?","acceptedAnswer":{"@type":"Answer","text":"2026년 기준 1일 구직급여는 평균임금의 60%이며 하한 66,048원, 상한 68,100원 범위에서 연령과 가입기간에 따라 120~270일 지급됩니다."}},{"@type":"Question","name":"자발적 퇴사도 실업급여를 받나요?","acceptedAnswer":{"@type":"Answer","text":"원칙적으로 비자발적 이직 등 법정 사유가 필요합니다. 자발적 퇴사는 원칙적으로 제외되므로 고용센터 확인이 필요합니다."}}]}</script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f6f7f9;color:#17202a;line-height:1.55}
+.wrap{max-width:860px;margin:0 auto;padding:16px}header{background:#123c69;color:#fff;border-radius:16px;padding:22px}h1{margin:0 0 8px;font-size:28px}header p{margin:0;opacity:.92}
+.card{background:#fff;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 1px 4px rgba(0,0,0,.06)}h2{font-size:19px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;font-size:13px;font-weight:600}input,select{width:100%;padding:11px;border:1px solid #ccd3db;border-radius:9px;font-size:16px;margin-top:4px;background:#fff}
+.toggle{display:flex;gap:8px;align-items:flex-start;font-weight:500}.toggle input{width:auto;margin-top:4px}
+button{border:0;border-radius:9px;padding:11px 14px;background:#123c69;color:#fff;font-weight:700;cursor:pointer}button.sub{background:#e8edf3;color:#17202a}.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.big{font-size:26px;font-weight:800;color:#123c69}.rows div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #eef1f4}.rows b{text-align:right}
+.note{font-size:13px;color:#5b6774}.warn{background:#fff7e6;border:1px solid #f0d48a;border-radius:10px;padding:12px}
+a{color:#0b5cad}details{padding:10px 0;border-bottom:1px solid #eee}summary{font-weight:700;cursor:pointer}
+@media(max-width:560px){.grid{grid-template-columns:1fr}h1{font-size:24px}.wrap{padding:10px}}
+@media print{button,.btns,.ad{display:none}body{background:#fff}.card{box-shadow:none;border:1px solid #ddd}}
+</style>
+</head>
+<body><main class="wrap">
+<header><h1>이직·퇴사 손익 계산기</h1><p>실수령액 · 퇴직금 · 실업급여 · 이직 연봉 차이와 공백 손실 회수 기간을 한 번에 비교합니다. 입력값은 이 기기에만 저장되며 전송되지 않습니다.</p></header>
+
+<section class="card"><h2>1. 현재 조건</h2><div class="grid">
+<label>현재 연봉(원)<input id="salary" type="number" inputmode="numeric" value="50000000"></label>
+<label>월 비과세액(원, 식대 등)<input id="nontax" type="number" inputmode="numeric" value="200000"></label>
+<label>부양가족 수(본인 제외)<input id="dependents" type="number" min="0" value="0"></label>
+<label>연령(세)<input id="age" type="number" value="35"></label>
+<label>입사일<input id="start" type="date"></label>
+<label>퇴사 예정일<input id="end" type="date"></label>
+<label>최근 3개월 임금 총액(원, 비우면 월급×3)<input id="wage3" type="number" inputmode="numeric" placeholder="자동"></label>
+<label>최근 1년 상여금 총액(원)<input id="bonus" type="number" inputmode="numeric" value="0"></label>
+<label>고용보험 가입기간(개월)<input id="insuredMonths" type="number" value="36"></label>
+<label>퇴직연금 구분<select id="pensionType"><option value="db">DB형 / 법정 퇴직금 기준</option><option value="dc">DC형 (적립액과 다를 수 있음)</option><option value="none">없음 / 모름</option></select></label>
+</div>
+<p><label class="toggle"><input id="eligible" type="checkbox" checked><span>실업급여 수급 가능 사유에 해당할 것으로 봅니다 (비자발적 이직 등). 자발적 퇴사는 원칙적으로 제외됩니다.</span></label></p>
+</section>
+
+<section class="card"><h2>2. 이직 조건</h2><div class="grid">
+<label>이직 희망 연봉(원)<input id="newSalary" type="number" inputmode="numeric" value="60000000"></label>
+<label>공백 기간(개월)<input id="gap" type="number" min="0" step="0.5" value="2"></label>
+</div>
+<div class="btns"><button id="share">공유 링크 복사</button><button id="copy" class="sub">결과 요약 복사</button><button id="print" class="sub">인쇄 / PDF 저장</button><button id="reset" class="sub">초기화</button></div>
+<p class="note" id="msg"></p></section>
+
+<section class="card" id="result"><h2>계산 결과 (추정치)</h2><div id="out"></div>
+<p class="warn">이 결과는 2026년 요율 기준 추정치이며 세무·노무 자문이 아닙니다. 실제 금액은 회사 급여 규정, 정산, 고용센터 심사에 따라 달라집니다.</p></section>
+
+<div class="ad"><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-1789929172356675" data-ad-slot="" data-ad-format="auto" data-full-width-responsive="true"></ins><script>(adsbygoogle=window.adsbygoogle||[]).push({});</script></div>
+
+<section class="card"><h2>가이드 · 자주 묻는 질문</h2>
+<details open><summary>실수령액은 어떻게 계산하나요?</summary><p>월급에서 국민연금 4.75%, 건강보험 3.595%, 장기요양보험(건강보험료의 13.14%), 고용보험 0.9%와 근로소득세·지방소득세 추정치를 뺍니다. 국민연금 기준소득월액은 41만~659만 원 범위를 적용했습니다.</p></details>
+<details><summary>퇴직금은 어떻게 계산하나요?</summary><p>퇴직 전 3개월 임금과 상여금의 3/12을 합한 금액으로 1일 평균임금을 구하고, 평균임금×30일×계속근로일수÷365로 추정합니다. 근속 1년 미만이면 법정 퇴직금은 0원입니다. DC형은 실제 적립·운용 결과와 다릅니다.</p></details>
+<details><summary>실업급여는 얼마, 얼마나 받나요?</summary><p>2026년 기준 1일 구직급여는 평균임금의 60%이며 하한 66,048원, 상한 68,100원입니다. 소정급여일수는 연령과 피보험기간에 따라 120~270일입니다.</p></details>
+<details><summary>자발적 퇴사도 실업급여를 받나요?</summary><p>원칙적으로 비자발적 이직 등 법정 사유가 필요합니다. 임금체불, 근로조건 악화 등 정당한 사유가 인정되는 경우도 있어 고용센터 확인이 필요합니다.</p></details>
+<details><summary>공백 기간 손실은 어떻게 보나요?</summary><p>공백 중 못 받는 현재 실수령액에서 그 기간 실업급여를 뺀 값을 손실로 보고, 이직 후 월 실수령 증가분으로 나누어 회수 개월을 구합니다.</p></details>
+<details><summary>연봉이 오르면 실수령도 같은 비율로 오르나요?</summary><p>아닙니다. 4대보험과 소득세 누진 때문에 연봉 인상분보다 실수령 증가분이 작아지는 구간이 있습니다. 그래서 세전 연봉이 아닌 실수령 차이로 비교해야 합니다.</p></details>
+<details><summary>퇴사 전에 확인할 것은 무엇인가요?</summary><p>퇴직금 지급 기한, 연차수당, 실업급여 수급 사유, 건강보험 자격 변동, 퇴직연금 이전 절차를 회사와 고용센터에서 확인하세요.</p></details>
+<p>함께 보기: <a href="/">프로그램 허브</a> · <a href="/tax-pension-calc/">연금저축·IRP·ISA 세액공제 계산기</a> · <a href="/guides/">가이드 모음</a></p>
+<p class="note">근거: 2026년 4대보험 요율(국민연금 9.5%, 건강보험 7.19%, 장기요양 건강보험료의 13.14%, 고용보험 실업급여 1.8%), 고용보험법 구직급여 상·하한 및 소정급여일수 표. 확인일 2026-12-30. 2027년 하한액은 최저임금 인상에 따라 달라질 수 있어 이직 시점 기준 재확인이 필요합니다.</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id), fmt=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const ids=['salary','nontax','dependents','age','start','end','wage3','bonus','insuredMonths','pensionType','eligible','newSalary','gap'];
+function taxMonthly(monthly,nontax,dep,ins){
+ const annual=Math.max(0,(monthly-nontax)*12);
+ let ded; if(annual<=5000000)ded=annual*.7; else if(annual<=15000000)ded=3500000+(annual-5000000)*.4;
+ else if(annual<=45000000)ded=7500000+(annual-15000000)*.15; else if(annual<=100000000)ded=12000000+(annual-45000000)*.05;
+ else ded=Math.min(20000000,14750000+(annual-100000000)*.02);
+ let base=Math.max(0,annual-ded-1500000*(1+dep)-ins*12);
+ const br=[[14000000,.06,0],[50000000,.15,1260000],[88000000,.24,5760000],[150000000,.35,15440000],[300000000,.38,19940000],[500000000,.40,25940000],[1000000000,.42,35940000],[Infinity,.45,65940000]];
+ let tax=0; for(const [lim,r,sub] of br){ if(base<=lim){tax=base*r-sub;break;} }
+ let credit=tax<=1300000?tax*.55:715000+(tax-1300000)*.3;
+ const cap=annual<=33000000?740000:annual<=70000000?660000:500000;
+ tax=Math.max(0,tax-Math.min(credit,cap));
+ return tax/12;
+}
+function net(salary,nontax,dep){
+ const monthly=salary/12, taxable=Math.max(0,monthly-nontax);
+ const pensionBase=Math.min(6590000,Math.max(410000,Math.floor(taxable/1000)*1000));
+ const pension=pensionBase*.0475, health=taxable*.03595, care=health*.1314, employ=taxable*.009;
+ const ins=pension+health+care+employ, tax=taxMonthly(monthly,nontax,dep,ins), local=tax*.1;
+ return {monthly,pension,health,care,employ,tax,local,net:monthly-ins-tax-local};
+}
+function benefitDays(age,months){const y=months/12,old=age>=50;
+ if(y<1)return 120; if(y<3)return old?180:150; if(y<5)return old?210:180; if(y<10)return old?240:210; return old?270:240;}
+function calc(){
+ const v=id=>parseFloat($(id).value)||0;
+ const cur=net(v('salary'),v('nontax'),v('dependents')), nxt=net(v('newSalary'),v('nontax'),v('dependents'));
+ let days=0; if($('start').value&&$('end').value) days=Math.max(0,(new Date($('end').value)-new Date($('start').value))/86400000);
+ const wage3=v('wage3')||cur.monthly*3;
+ const avgDaily=(wage3+v('bonus')*3/12)/92;
+ const severance=days>=365?avgDaily*30*days/365:0;
+ const daily=Math.min(68100,Math.max(66048,avgDaily*.6));
+ const bd=benefitDays(v('age'),v('insuredMonths'));
+ const eligible=$('eligible').checked&&v('insuredMonths')*30>=180;
+ const benefit=eligible?daily*bd:0;
+ const gap=v('gap'), gapBenefit=eligible?daily*Math.min(bd,gap*30):0;
+ const gapLoss=Math.max(0,cur.net*gap-gapBenefit);
+ const diff=nxt.net-cur.net;
+ const breakeven=diff>0?gapLoss/diff:Infinity;
+ const rows=[
+  ['현재 월 실수령액',fmt(cur.net)],['국민연금',fmt(cur.pension)],['건강보험',fmt(cur.health)],['장기요양보험',fmt(cur.care)],['고용보험',fmt(cur.employ)],['근로소득세(추정)',fmt(cur.tax)],['지방소득세(추정)',fmt(cur.local)],
+  ['이직 후 월 실수령액',fmt(nxt.net)],['월 실수령 차이',fmt(diff)],['연 실수령 차이',fmt(diff*12)],
+  ['근속일수',Math.round(days).toLocaleString()+'일'],['퇴직금 추정치',fmt(severance)+(days<365?' (1년 미만)':'')],
+  ['실업급여 1일액',eligible?fmt(daily):'수급 불가로 계산'],['소정급여일수',bd+'일'],['실업급여 예상 총액',fmt(benefit)],
+  ['퇴사 패키지 합계(퇴직금+실업급여)',fmt(severance+benefit)],
+  ['공백 기간 손실(실업급여 차감)',fmt(gapLoss)],
+  ['손실 회수 기간',diff>0?breakeven.toFixed(1)+'개월':'회수 불가 (실수령 증가 없음)']
+ ];
+ $('out').innerHTML='<div class="big">월 실수령 차이 '+fmt(diff)+' · 회수 '+(diff>0?breakeven.toFixed(1)+'개월':'불가')+'</div><div class="rows">'+rows.map(r=>'<div><span>'+r[0]+'</span><b>'+r[1]+'</b></div>').join('')+'</div>';
+ const data={}; ids.forEach(id=>data[id]=$(id).type==='checkbox'?$(id).checked:$(id).value);
+ localStorage.setItem('jobChangeCalc',JSON.stringify(data));
+ return {cur,nxt,severance,benefit,diff,breakeven,gapLoss};
+}
+function load(){
+ const q=new URLSearchParams(location.search); let saved={};
+ try{saved=JSON.parse(localStorage.getItem('jobChangeCalc')||'{}')}catch(e){}
+ ids.forEach(id=>{const val=q.has(id)?q.get(id):saved[id]; if(val!==undefined){ if($(id).type==='checkbox')$(id).checked=(val===true||val==='true'||val==='1'); else $(id).value=val; }});
+ if(!$('end').value)$('end').value=new Date().toISOString().slice(0,10);
+ if(!$('start').value){const d=new Date();d.setFullYear(d.getFullYear()-3);$('start').value=d.toISOString().slice(0,10);}
+}
+ids.forEach(id=>$(id).addEventListener('input',calc));
+$('share').onclick=async()=>{const q=new URLSearchParams();ids.forEach(id=>q.set(id,$(id).type==='checkbox'?($(id).checked?'1':'0'):$(id).value));const url=location.origin+location.pathname+'?'+q;await navigator.clipboard.writeText(url);$('msg').textContent='공유 링크를 복사했습니다.';};
+$('copy').onclick=async()=>{const r=calc();await navigator.clipboard.writeText('이직·퇴사 손익 요약\n현재 월 실수령 '+fmt(r.cur.net)+'\n이직 후 월 실수령 '+fmt(r.nxt.net)+'\n퇴직금 추정 '+fmt(r.severance)+'\n실업급여 추정 '+fmt(r.benefit)+'\n공백 손실 회수 '+(r.diff>0?r.breakeven.toFixed(1)+'개월':'불가'));$('msg').textContent='결과 요약을 복사했습니다.';};
+$('print').onclick=()=>window.print();
+$('reset').onclick=()=>{localStorage.removeItem('jobChangeCalc');location.href=location.pathname;};
+load();calc();
+</script>
+</body></html>
