@@ -1702,7 +1702,7 @@ const GOODS = [
 ];
 const SHIPS_MASTER = [
   { name: 'Panokseon', cost: 550, hp: 120, atk: 24, spd: 1.0, range: 210, knots: 4.6, cargo: 28, windward: 0.9, ocean: 0.82, region: 'Joseon', owners: ['Joseon'], desc: 'Sturdy Joseon warship · slow on the open ocean' },
-  { name: 'Turtle Ship', cost: 1140, hp: 170, atk: 33, spd: 1.02, range: 175, knots: 4.2, cargo: 18, windward: 0.88, ocean: 0.78, region: 'Joseon', owners: ['Joseon'], desc: 'Ironclad ram · blocks boarding' },
+  { name: 'Turtle Ship', cost: 1140, hp: 170, atk: 33, spd: 1.02, range: 175, knots: 4.2, cargo: 20, windward: 0.88, ocean: 0.78, region: 'Joseon', owners: ['Joseon'], desc: 'Ironclad ram · blocks boarding' },
   { name: 'Grain Barge', cost: 300, hp: 95, atk: 12, spd: 0.95, range: 120, knots: 4.4, cargo: 72, windward: 0.92, ocean: 0.85, region: 'Joseon', owners: ['Joseon'], desc: 'Tax-grain transport · large capacity' },
   { name: 'Swift Scout', cost: 260, hp: 85, atk: 15, spd: 1.28, range: 125, knots: 5.8, cargo: 20, windward: 1.0, ocean: 0.8, region: 'Joseon', owners: ['Joseon'], desc: 'Fast scout · reconnaissance & raids' },
   { name: 'Atakebune', cost: 600, hp: 132, atk: 22, spd: 0.94, range: 140, knots: 4.7, cargo: 30, windward: 0.9, ocean: 0.84, region: 'Japan', owners: ['Japan'], desc: 'Japanese large warship · strong boarding' },
@@ -1896,8 +1896,7 @@ function portTradeProfile(port){
   const stock=uniq([...exports, ...base.stock, ...demands.slice(0,2)]);
   return { exports, demands, stock };
 }
-function hash01(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); }
-  return ((h>>>0)%1000)/1000; }
+/* v3.9.37 — duplicate hash01 removed: use the p1_core.js definition */
 function goodName(id){ const g=GOODS.find(x=>x.id===id); return g?g.name:id; }
 function shipBuildInfo(port, ship){
   if(!port||!ship) return {ok:false,price:ship?ship.cost:0,label:'Cannot Build'};
@@ -1939,10 +1938,7 @@ function isLand(x,y){ const my=Math.floor(y);
   let mx=Math.floor(x); mx=((mx%MASK_W)+MASK_W)%MASK_W;   
   return landMask[my*MASK_W+mx]===1; }
 function isSeaClear(x,y,r=3){ return !isLand(x,y)&&!isLand(x+r,y)&&!isLand(x-r,y)&&!isLand(x,y+r)&&!isLand(x,y-r); }
-function nearestSea(x,y){ if(isSeaClear(x,y)) return {x,y};
-  for(let pass=0;pass<2;pass++) for(let r=4;r<400;r+=4) for(let a=0;a<360;a+=10){ let cx=x+r*Math.cos(a*Math.PI/180); const cy=y+r*Math.sin(a*Math.PI/180); cx=((cx%WORLD_W)+WORLD_W)%WORLD_W;
-    if(cy>6&&cy<WORLD_H-6&&(pass? !isLand(cx,cy) : isSeaClear(cx,cy))) return {x:cx,y:cy}; }
-  return {x,y}; }
+/* v3.9.37 — duplicate nearestSea removed: use the p3_sail.js definition */
 
 
 
@@ -2807,13 +2803,19 @@ function toast(msg, ms = 2400){
 
 
 const TRADE = {
-  buySpread: 0.02, sellSpread: 0.02,          
-  buyFeeRate: 0.01, sellFeeRate: 0.015, sellFeeFlat: 1,   
-  impactBuyK: 0.45, impactSellK: 0.40,         
-  monthlyRecover: 0.70,                        
-  demandCloseDays: 2.0, demandFarDays: 20,     
-  demandBaseLo: 0.90, demandBaseHi: 1.02,      
-  demandScarcityLo: 1.45, demandScarcityHi: 1.65 
+  // v3.9.37 — ease the short-haul trade deficit (minimal change): spread ±2%→±1% · buy fee 1%→0.5% · sell fee 1.5%+1→1%+0
+  buySpread: 0.01, sellSpread: 0.01,          // market margin (buy +1% · sell −1%)
+  buyFeeRate: 0.005, sellFeeRate: 0.01, sellFeeFlat: 0,   // buy tax 0.5% · sell handling fee 1%+0 Ducats
+  impactBuyK: 0.45, impactSellK: 0.40,         // price impact = K ÷ port market depth
+  monthlyRecover: 0.70,                        // monthly prices converge 70% toward base price
+  demandCloseDays: 2.0, demandFarDays: 20,     // source sailing days: within 2 days = competitive zone ~ 20+ days = scarce
+  demandBaseLo: 0.90, demandBaseHi: 1.02,      // demand multiplier (near competitive zone)
+  demandScarcityLo: 1.45, demandScarcityHi: 1.65, // demand multiplier (long-haul scarce goods)
+  // v3.9.37 — guaranteed minimum margin for exports heading to a near demand port: when the nearest cheap source
+  //   is within demandCloseDays and this port is not itself a cheap source, apply this demand band.
+  //   Specialty source vs export source use separate bands.
+  nearDemandSpecialtyLo: 1.00, nearDemandSpecialtyHi: 1.13,
+  nearDemandExportLo: 1.20, nearDemandExportHi: 1.36
 };
 const GOOD_SOURCE_CACHE = {};
 function goodSourceDays(port, goodId){
@@ -2836,7 +2838,38 @@ function goodSourceDays(port, goodId){
   GOOD_SOURCE_CACHE[key] = best;
   return best;
 }
+/* v3.9.37 — nearest cheap source (specialty / export port) by distance only — never depends on price */
+function nearestCheapSourceInfo(port, goodId){
+  let best = null, bd = 1e9;
+  if (typeof PORTS_DATA !== 'undefined' && port){
+    for (const q of PORTS_DATA){
+      if (q.id === port.id) continue;
+      const ov = (typeof PORT_TRADE_OVERRIDE !== 'undefined' && PORT_TRADE_OVERRIDE[q.id]) || {};
+      const cheapHere = SPECIALTY[q.id] === goodId || (ov.exports && ov.exports.includes(goodId));
+      if (!cheapHere) continue;
+      let km;
+      try { km = wDist(port.x, port.y, q.x, q.y) * kmPerPxAt(port.x, port.y); } catch (e){ km = wDist(port.x, port.y, q.x, q.y) * 100; }
+      if (km < bd){ bd = km; best = q; }
+    }
+  }
+  return best ? { port: best, special: SPECIALTY[best.id] === goodId, days: bd / 200 } : null;
+}
+/* v3.9.37 — guaranteed minimum margin multiplier for a near demand port (0 when not a near demand port) */
+function nearDemandMult(port, goodId, seed){
+  if (!port) return 0;
+  const prof = portTradeProfile(port);
+  if (SPECIALTY[port.id] === goodId || prof.exports.includes(goodId)) return 0;   // this port is itself a cheap source
+  const sd = goodSourceDays(port, goodId);
+  if (sd > TRADE.demandCloseDays) return 0;
+  const info = nearestCheapSourceInfo(port, goodId);
+  const sp = !!(info && info.special);
+  const lo = sp ? TRADE.nearDemandSpecialtyLo : TRADE.nearDemandExportLo;
+  const hi = sp ? TRADE.nearDemandSpecialtyHi : TRADE.nearDemandExportHi;
+  return lo + seed * (hi - lo);
+}
 function goodDemandMult(port, goodId, seed){
+  const near = nearDemandMult(port, goodId, seed);   // v3.9.37 — guaranteed margin on near demand ports
+  if (near > 0) return near;
   const sd = goodSourceDays(port, goodId);
   const scarcity = clamp((sd - TRADE.demandCloseDays) / Math.max(1, TRADE.demandFarDays - TRADE.demandCloseDays), 0, 1);
   const lo = TRADE.demandBaseLo + (TRADE.demandScarcityLo - TRADE.demandBaseLo) * scarcity;
@@ -3036,6 +3069,47 @@ function fleetSepBlocksRepair(){ return isFleetSeparated() && !fleetSoloOnly(); 
 function fleetHolder(){ return (state && state.betrayers) ? (state.betrayers.find(b => b.holdsFleet) || null) : null; }
 function isFleetStolen(){ return !!fleetHolder(); }
 function cargoCapNow(){ return isFleetSeparated() ? Math.max(SATCHEL_CAP, cargoUsed()) : cargoCapacity(); }
+/* ===== v3.9.37 — cargo-overflow softlock guard: actions that shrink the fleet/cargo limit (sell · store · dispatch · flagship switch) ===== */
+function shipCargoCapContribution(i){
+  const ships = (state && state.ships) || [];
+  const sh = (typeof SHIPS_MASTER !== 'undefined') ? SHIPS_MASTER.find(x => x.name === ships[i]) : null;
+  const lv = (typeof shipUpgradeLv === 'function') ? shipUpgradeLv(i, 'cargo') : 0;
+  return (sh ? sh.cargo : 25) + lv * 18;
+}
+/* cargo capacity after removing the given ship indices from the fleet */
+function cargoCapAfterRemovingIndices(indices){
+  const ships = (state && state.ships) || [];
+  const active = (typeof commandActiveIndices === 'function') ? commandActiveIndices(state) : ships.map((_, i) => i);
+  const rm = new Set(indices || []);
+  return active.reduce((sum, i) => rm.has(i) ? sum : sum + shipCargoCapContribution(i), 10);
+}
+/* trade goods + supply weight combined (counted together even while the fleet is separated) */
+function fleetCargoTotal(){ return tradeCargoUsed(state) + supplyCargoWeight(state); }
+function fleetCargoOverflowNow(){ return Math.max(0, fleetCargoTotal() - cargoCapacity()); }
+function fleetCargoWouldOverflowAfterRemoving(indices){ return fleetCargoTotal() > cargoCapAfterRemovingIndices(indices); }
+const CARGO_OVERFLOW_TOAST = '📦 Supplies and cargo would exceed the new capacity — reduce cargo or supplies first';
+function cargoOverflowBlockToast(){ toast(CARGO_OVERFLOW_TOAST, 2800); }
+/* v3.9.37 — Jettison Excess: trim powder → water/rice down to the limit to escape an already-overloaded save */
+function jettisonExcessSupply(){
+  if (!state) return 0;
+  const cap = cargoCapacity();
+  if (fleetCargoTotal() <= cap) return 0;
+  let cutP = 0, cutW = 0, cutR = 0, guard = 0;
+  while (fleetCargoTotal() > cap && guard++ < 10000){
+    if ((state.powder || 0) > 0){ const t = Math.min(state.powder, 15); state.powder -= t; cutP += t; }
+    else if ((state.water || 0) > 0 && (state.water || 0) >= (state.rice || 0)){ const t = Math.min(state.water, 20); state.water -= t; cutW += t; }
+    else if ((state.rice || 0) > 0){ const t = Math.min(state.rice, 20); state.rice -= t; cutR += t; }
+    else break;
+  }
+  const total = cutP + cutW + cutR;
+  if (total > 0){
+    addLog(`🧹 Jettison Excess — Rice −${cutR} · Water −${cutW} · Powder −${cutP}`);
+    toast(`🧹 Jettison Excess — Rice −${cutR} · Water −${cutW} · Powder −${cutP}`, 2600);
+    renderHUD(true); if (typeof renderPortBody === 'function') renderPortBody();
+    autoSave();
+  }
+  return total;
+}
 
 
 const ROLE_ICON = { 'Master Gunner':'💣', 'Navigator':'🧭', 'Surveyor':'📐', 'Merchant':'💰', 'Surgeon':'⚕️', 'Cook':'🍳', 'General':'⚔️', 'Diplomat':'🤝', 'Steward':'📜' };
@@ -6361,8 +6435,11 @@ function shipRepairCost(){ const miss = (typeof shipFleetMissingHp === 'function
 /* v3.9.35 — max resupply increment that fits inside cargo capacity (rice/water weight counted) */
 function supplyPurchaseFit(amt){
   if (!state) return 0;
-  if (typeof isFleetSeparated === 'function' && isFleetSeparated()) return amt;   // while the fleet is separated, supplies do not count toward cargo
-  const room = cargoCapNow() - cargoUsed();
+  // v3.9.37 — even while separated, cap by the whole fleet's capacity (no over-capacity on rejoining)
+  const _sep = (typeof isFleetSeparated === 'function' && isFleetSeparated());
+  const _cap = _sep ? cargoCapacity() : cargoCapNow();
+  const _used = _sep ? ((typeof tradeCargoUsed === 'function' ? tradeCargoUsed(state) : 0) + supplyCargoWeight(state)) : cargoUsed();
+  const room = _cap - _used;
   if (room <= 0) return 0;
   const baseW = supplyCargoWeight(state);
   const fits = (a) => supplyCargoWeight({ rice: (state.rice || 0) + a, water: (state.water || 0) + a, powder: state.powder || 0 }) - baseW <= room;
@@ -6399,11 +6476,14 @@ function quickRepair(){
 function buyPowder(){
   if (!state) return;
   if (state.silver < 30) { toast('Not enough Ducats (30)'); return; }
-  // v3.9.35 — block if the weight of +40 gunpowder would exceed the cargo capacity
-  if (!(typeof isFleetSeparated === 'function' && isFleetSeparated())){
+  // v3.9.35 — block if the weight of +40 gunpowder would exceed the cargo capacity · v3.9.37 — whole-fleet basis while separated
+  {
+    const _sep = (typeof isFleetSeparated === 'function' && isFleetSeparated());
+    const _cap = _sep ? cargoCapacity() : cargoCapNow();
+    const _used = _sep ? ((typeof tradeCargoUsed === 'function' ? tradeCargoUsed(state) : 0) + supplyCargoWeight(state)) : cargoUsed();
     const before = supplyCargoWeight(state);
     const after = supplyCargoWeight({ rice: state.rice || 0, water: state.water || 0, powder: (state.powder || 0) + 40 });
-    if (cargoUsed() + (after - before) > cargoCapNow()){ toast('📦 Not enough cargo space — no room for gunpowder', 2400); return; }
+    if (_used + (after - before) > _cap){ toast('📦 Not enough cargo space — no room for gunpowder', 2400); return; }
   }
   state.silver -= 30; state.powder = (state.powder || 0) + 40; sfx('coin');
   toast('Gunpowder +40 (30 Ducats)', 1800);
@@ -6517,7 +6597,7 @@ function portTariffRate(p){
   const own = (state && state.player && state.player.faction) || '';
   const isOwn = p.owner === own;
   let base;
-  if (isOwn) base = 0.03;
+  if (isOwn) base = 0.02;
   else if (p.owner === 'Independent') base = 0.06;
   else {
     const rel = (typeof diploRel === 'function') ? diploRel(p.owner) : 0;
@@ -6549,7 +6629,9 @@ function tradeSellQuote(p, id, q){
 function dailyUpkeepSilver(){          
   if (!state) return 0;
   const ships = (state.ships || []).length;
-  return Math.round(0.4 + ships * 0.8 + (state.troops || 0) * 0.012);
+  // v3.9.37 — captured prizes cost 1.5 Ducats/day/ship (was 0.8); repair, refit and combat stats unchanged
+  const capN = (typeof shipCapturedEnsure === 'function') ? shipCapturedEnsure().filter(Boolean).length : 0;
+  return Math.round(0.4 + ships * 0.8 + capN * 0.7 + (state.troops || 0) * 0.012);
 }
 function tradePrice(port, goodId, dir){
   const devBonus = clamp(((port.dev || 50) - 50) / 400, -0.05, 0.05);
@@ -6696,8 +6778,9 @@ function renderMarket(el, p){
     ${(typeof mythPetraBuff === 'function' && mythPetraBuff()) ? `<div class="tiny" style="margin-bottom:4px;"><button class="paper-btn small" id="mkt-petra-notebook" onclick="openPetraNotebook()">📓 Zheng He's Voyage Notebook — live world prices & location hints</button></div>` : ''}
     ${ev.kinds ? `<div class="mkt-eval" title="Estimated profit if all cargo is sold at the current port's price">📦 Cargo Valuation ${plBadge(ev.profit, ev.pct)} <span class="muted">at current port price ·  ${ev.kinds} types</span></div>` : ''}
     ${booms.length ? `<div class="muted" style="margin-bottom:4px;">🔥 This month's boom:  ${booms.map(b => goodName(b.good) + ' ×' + b.mult).join(' · ')}</div>` : ''}
+    ${(typeof fleetCargoOverflowNow === 'function' && fleetCargoOverflowNow() > 0) ? `<div class="fleet-lock" id="mkt-cargo-over">⚠ Cargo ${fleetCargoTotal()}/${cargoCapacity()} over the limit — <button class="small" id="mkt-jettison-excess" onclick="jettisonExcessSupply()">🧹 Jettison Excess</button> <span class="tiny">Frees rice, water and gunpowder down to the limit</span></div>` : ''}
     <div>${rows}</div>
-    <p class="muted" style="margin-top:5px;">Buy low, sell high · big buys raise prices, big sells lower them (recovers 45%/month) · purchase tax 1% · unloading fee 1.5% · upkeep  ${dailyUpkeepSilver()} Ducats/day</p>
+    <p class="muted" style="margin-top:5px;">Buy low, sell high · big buys raise prices, big sells lower them (recovers 45%/month) · purchase tax 0.5% · unloading fee 1% · upkeep  ${dailyUpkeepSilver()} Ducats/day</p>
   </div>
   ${(typeof sqFacilityCardHtml === 'function') ? sqFacilityCardHtml('market', p) : ''}`;
 }
@@ -6944,6 +7027,7 @@ function renderShipyard(el, p){
   const _ships = state.ships || [];
   const _ua = (typeof shipUpgradesEnsure === 'function') ? shipUpgradesEnsure() : (state.shipUpgrades || []);
   const _ha = (typeof shipHpsEnsure === 'function') ? shipHpsEnsure() : (state.shipHps || []);
+  const _capFlags = (typeof shipCapturedEnsure === 'function') ? shipCapturedEnsure() : [];   // v3.9.37 captured flags
   const _flagIdx = _ships.indexOf(state.player.ship);
   const _repCost = _repairBlock ? 0 : ((typeof shipRepairCost === 'function') ? shipRepairCost() : 40);
   const _repLocked = (trainee || _repairBlock || _repCost <= 0);
@@ -6965,7 +7049,8 @@ function renderShipyard(el, p){
         : `<button class="small paper-btn dock-sell-btn" id="dock-sell-${i}" ${_fleetAdmin ? '' : `disabled title="${_adminLock}"`} onclick="openShipSellConfirm('active',${i})">💰 Sell</button>`;
       act = `<span class="dock-acts"><button class="small paper-btn dock-store-btn" id="dock-store-${i}" ${_fleetAdmin ? '' : `disabled title="${_adminLock}"`} onclick="dockStoreShip(${i})">📦 Store at this port</button>${_sellBtn}</span>`;
     }
-    return `<div class="dock-row" data-dock="active" data-idx="${i}"><span class="dock-nm">${isFlag ? '🚩 ' : ''}${esc(nm)}</span><span class="tiny dock-stat">${shipEffStatLineFor(sh, _up, _hp)}</span>${act}</div>`;
+    const _capBadge = _capFlags[i] ? ` <span class="badge cap-badge" style="background:#c0392b;color:#fff;font-size:9px;">Captured</span> <span class="tiny cap-sell">Sell ${fmt(shipSellPrice(sh, _up, true))} Ducats (40%)</span>` : '';
+    return `<div class="dock-row" data-dock="active" data-idx="${i}"${_capFlags[i] ? ' data-captured="1"' : ''}><span class="dock-nm">${isFlag ? '🚩 ' : ''}${esc(nm)}${_capBadge}</span><span class="tiny dock-stat">${shipEffStatLineFor(sh, _up, _hp)}</span>${act}</div>`;
   }).join('');
   const _dockStored = _allDock.map((d, i) => {
     const dp = getPort(d.portId);
@@ -6981,7 +7066,8 @@ function renderShipyard(el, p){
         : `<button class="small paper-btn dock-sell-btn" id="dock-sell-s-${i}" ${_fleetAdmin ? '' : `disabled title="${_adminLock}"`} onclick="openShipSellConfirm('stored',${i})">💰 Sell</button>`;
       act = `<span class="dock-acts"><button class="small paper-btn dock-join-btn" id="dock-join-${i}" ${sep ? 'disabled' : ''} onclick="dockJoinFleet(${i})">⚓ Join Fleet</button><button class="small paper-btn dock-flag-btn" id="dock-flag-${i}" onclick="dockTakeFlagship(${i})">⛵ Take as Flagship</button>${_sellBtn}</span>`;
     } else act = `<span class="tiny dock-elsewhere" id="dock-elsewhere-${i}">⚓ Docked at ${esc(dp ? dp.name : '-')} — retrievable only at that port</span>`;
-    return `<div class="dock-row ${isHere ? 'here' : 'away'}" data-dock="stored" data-idx="${i}" data-port="${esc(d.portId)}"><span class="dock-nm">📦 ${esc(d.name)}</span><span class="tiny dock-stat">${shipEffStatLineFor(sh, _sup, _shp)}</span>${act}</div>`;
+    const _capBadgeS = d.captured ? ` <span class="badge cap-badge" style="background:#c0392b;color:#fff;font-size:9px;">Captured</span> <span class="tiny cap-sell">Sell ${fmt(shipSellPrice(sh, _sup, true))} Ducats (40%)</span>` : '';
+    return `<div class="dock-row ${isHere ? 'here' : 'away'}" data-dock="stored" data-idx="${i}" data-port="${esc(d.portId)}"${d.captured ? ' data-captured="1"' : ''}><span class="dock-nm">📦 ${esc(d.name)}${_capBadgeS}</span><span class="tiny dock-stat">${shipEffStatLineFor(sh, _sup, _shp)}</span>${act}</div>`;
   }).join('');
   // v3.9.25 — choose which ship to refit (per-ship refits · size-based cost)
   const _uIdx = (upgShipTarget != null && upgShipTarget >= 0 && upgShipTarget < _ships.length) ? upgShipTarget : Math.max(0, _flagIdx);
@@ -6992,13 +7078,14 @@ function renderShipyard(el, p){
   const _uSel = `<select id="upg-ship-sel" class="upg-ship-sel" onchange="setUpgTarget(this.value)" title="Choose a ship to refit">${_ships.map((n, i) => { const _dup = _ships.filter(x => x === n).length > 1; return `<option value="${i}" ${i === _uIdx ? 'selected' : ''}>${i === _flagIdx ? '🚩 ' : ''}${esc(n)}${_dup ? ' #' + (i + 1) : ''} (${shipUpgTierTxt(SHIPS_MASTER.find(x => x.name === n) || {})})</option>`; }).join('')}</select>`;
   el.innerHTML = `<div class="card">
     <h3>${p.name} Shipyard <span>Flagship ${state.player.ship}  · Hull  ${state.shipHp}/${state.shipMaxHp}</span></h3>
-    ${trainee ? `<div class="fleet-lock" id="shipyard-trainee-lock">⚠ Midshipmen sail aboard the superior's flagship — shipbuilding and fleet formation unlock on promotion to Captain</div>` : (!_fleetAdmin ? `<div class="fleet-lock" id="shipyard-admin-lock">🔒 Admiral or higher / after independence — new builds, sales and storage</div>` : '')}
+    ${trainee ? `<div class="fleet-lock" id="shipyard-trainee-lock">⚠ Midshipmen sail aboard the superior's flagship — shipbuilding and fleet formation unlock on promotion to Deck Officer</div>` : (!_fleetAdmin ? `<div class="fleet-lock" id="shipyard-admin-lock">🔒 Admiral or higher / after independence — new builds, sales and storage</div>` : '')}
     ${sep ? `<div class="fleet-lock" id="shipyard-sep-lock">🚶 You left your ship at ${esc(fName)} — ${_solo ? "<b>Building a new ship</b> is available here too (old fleet stored at " + esc(fName) + ")" : "<b>Building a new ship</b> is available here · refit and repair of the old fleet only at " + esc(fName)} <button class="paper-btn call-fleet-btn" id="shipyard-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ Call Ship</button></div>` : ''}
     ${_hereDock.length ? `<div class="dock-merge-bar" id="dock-merge-bar">${sep ? `⚓ ${_hereDock.length} ship(s) docked here — 🚶 fleet is at ${esc(fName)}, cannot merge · use <b>[⛵ Take as Flagship]</b> below` : `<button class="primary small" id="dock-merge-btn" onclick="dockMergeHere()">⚓ Merge Docked Ships (${_hereDock.length})</button><span class="tiny">Docked: ${_hereDock.map(d => esc(d.name)).join(' · ')}</span>`}</div>` : ''}
     <div class="wrap">
       <button class="small" id="btn-repair" ${_repLocked ? 'disabled' : ''} onclick="quickRepair()">${_repCost > 0 ? `Repair ${_repCost} Ducats` : 'Repair not needed'}</button>
       <button class="small" id="btn-powder" onclick="buyPowder()">Gunpowder +40 · 30 Ducats</button>
       <button class="small" id="btn-supply" onclick="quickSupply()">Resupply +${_supAmt} · ${_supCost} Ducats</button>
+      ${(typeof fleetCargoOverflowNow === 'function' && fleetCargoOverflowNow() > 0) ? `<button class="small" id="btn-jettison-excess" onclick="jettisonExcessSupply()" title="Immediately free rice, water and gunpowder down to the cargo limit">🧹 Jettison Excess</button>` : ''}
     </div>
     <div class="sect-t">⚓ Ship Storage · Dockyard <span class="tiny">here ${_hereDock.length} · total ${_allDock.length}</span></div>
     <div class="dock-box" id="dock-box">
@@ -7069,12 +7156,14 @@ function dockedParkActiveFleet(portId){
   const cap = (typeof crewCaptainsEnsure === 'function') ? crewCaptainsEnsure().slice() : ships.map(() => null);
   const ua = (typeof shipUpgradesEnsure === 'function') ? shipUpgradesEnsure().map(u => Object.assign({}, u)) : ships.map(() => null);
   const ha = (typeof shipHpsEnsure === 'function') ? shipHpsEnsure().slice() : ships.map(() => null);
+  const ca = (typeof shipCapturedEnsure === 'function') ? shipCapturedEnsure().slice() : ships.map(() => false);   // v3.9.37 captured flags
   ships.forEach((nm, i) => state.dockedShips.push({ name: nm, portId: portId, day: state.dayCount || 0, captain: cap[i] || null,
-    upg: ua[i] ? Object.assign({ cannon:0, hull:0, sail:0, cargo:0 }, ua[i]) : null, hp: ha[i] != null ? ha[i] : null }));
+    upg: ua[i] ? Object.assign({ cannon:0, hull:0, sail:0, cargo:0 }, ua[i]) : null, hp: ha[i] != null ? ha[i] : null, captured: !!ca[i] }));
   state.ships = [];
   if (typeof crewCaptainsEnsure === 'function') state.shipCaptains = [];
   if (Array.isArray(state.shipUpgrades)) state.shipUpgrades = [];
   if (Array.isArray(state.shipHps)) state.shipHps = [];
+  if (Array.isArray(state.shipCaptured)) state.shipCaptured = [];   // v3.9.37
   state.commandDirect = null;
   return ships;
 }
@@ -7086,6 +7175,7 @@ function fleetHandOverForNewShip(newName){
   if (typeof crewCaptainsEnsure === 'function') state.shipCaptains = [null];
   state.shipUpgrades = [{ cannon:0, hull:0, sail:0, cargo:0 }];
   state.shipHps = [null];
+  state.shipCaptured = [false];   // v3.9.37 — a newly built ship is not captured
   state.player.ship = newName;
   fleetSetFlagshipStats(newName);
   state.fleetPortId = state.player.curPort;
@@ -7094,7 +7184,7 @@ function fleetHandOverForNewShip(newName){
 }
 function buyShip(name){
   const sh = SHIPS_MASTER.find(x => x.name === name); if (!sh) return;
-  if (typeof getCommandLimit === 'function' && state.superior && getCommandLimit(state) === 0){ toast('⚠ Midshipmen cannot build ships — unlocked at the rank of Captain', 2400); return; }
+  if (typeof getCommandLimit === 'function' && state.superior && getCommandLimit(state) === 0){ toast('⚠ Midshipmen cannot build ships — unlocked at the rank of Deck Officer', 2400); return; }
   if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)){ toast('🔒 Admiral or higher / after independence — new builds', 2400); return; }   // v3.9.27
   if (isFleetStolen()) { toast('🏴 Recover your stolen ship first', 2200); return; }
   const p = getPort(state.player.curPort);
@@ -7139,6 +7229,8 @@ function buyShipConfirm(name){
   const info = shipBuildInfo(p, sh);
   if (!info.ok){ toast('Port where building is impossible'); closeGenericModal(); return; }
   if (state.silver < info.price){ toast('Not enough Ducats (' + info.price + ' Ducats)'); closeGenericModal(); return; }
+  // v3.9.37 — building while separated leaves only the new ship: block if cargo/supplies would exceed its capacity
+  if (typeof fleetCargoTotal === 'function' && fleetCargoTotal() > 10 + (sh.cargo || 25)){ cargoOverflowBlockToast(); closeGenericModal(); return; }
   closeGenericModal();
   state.silver -= info.price;
   const ho = fleetHandOverForNewShip(name);
@@ -7158,12 +7250,15 @@ function dockStoreShip(idx){
   const nm = ships[idx]; if (!nm) return;
   if (ships.length <= 1){ toast('⚠ The last ship cannot be stored — keep at least one flagship', 2600); return; }
   if (idx === ships.indexOf(state.player.ship)){ toast('🚩 The flagship cannot be stored — change flagship first', 2600); return; }
+  // v3.9.37 — block if storing this ship would leave cargo + supplies over the new capacity
+  if (typeof fleetCargoWouldOverflowAfterRemoving === 'function' && fleetCargoWouldOverflowAfterRemoving([idx])){ cargoOverflowBlockToast(); return; }
   const p = getPort(state.player.curPort);
-  // v3.9.25 — keep the stored ship's refits and current HP in the dock record
+  // v3.9.25 — keep the stored ship's refits and current HP in the dock record · v3.9.37 captured flag
   const _ua = (typeof shipUpgradesEnsure === 'function') ? shipUpgradesEnsure() : [];
   const _ha = (typeof shipHpsEnsure === 'function') ? shipHpsEnsure() : [];
   const _upg = _ua[idx] ? Object.assign({ cannon:0, hull:0, sail:0, cargo:0 }, _ua[idx]) : null;
   const _hp = _ha[idx] != null ? _ha[idx] : null;
+  const _capFlag = (typeof shipIsCaptured === 'function') ? shipIsCaptured(idx) : false;
   let _cap = null;
   if (typeof crewSpliceShip === 'function'){
     // v3.9.24 — remove the captain slot with the ship and keep the captain name in the stored record
@@ -7172,7 +7267,7 @@ function dockStoreShip(idx){
     crewSpliceShip(idx, 1);
   } else ships.splice(idx, 1);
   state.dockedShips = state.dockedShips || [];
-  state.dockedShips.push({ name: nm, portId: p.id, day: state.dayCount || 0, captain: _cap, upg: _upg, hp: _hp });
+  state.dockedShips.push({ name: nm, portId: p.id, day: state.dayCount || 0, captain: _cap, upg: _upg, hp: _hp, captured: !!_capFlag });   // v3.9.37
   upgShipTarget = null;
   if (Array.isArray(state.commandDirect)) state.commandDirect = state.commandDirect.filter(n => ships.includes(n));
   addLog(`📦 ${nm} stored — ${p.name} dockyard (no upkeep cost)`);
@@ -7190,7 +7285,7 @@ function dockJoinFleet(i){
   if (isFleetSeparated()){ toast('🚶 Your fleet is at ' + ((getPort(fleetPortIdNow()) || {}).name || '-') + ' — use [⛵ Take as Flagship]', 2800); return; }
   list.splice(i, 1);
   state.ships = state.ships || [];
-  if (typeof crewPushShip === 'function') crewPushShip(rec.name, rec.captain || null, rec.upg || null, rec.hp); else state.ships.push(rec.name);   // v3.9.24 captain · v3.9.25 refits/HP
+  if (typeof crewPushShip === 'function') crewPushShip(rec.name, rec.captain || null, rec.upg || null, rec.hp, !!rec.captured); else state.ships.push(rec.name);   // v3.9.24 captain · v3.9.25 refits/HP · v3.9.37 captured flag
   state.commandDirect = null;
   const excess = (typeof commandExcessCount === 'function') ? commandExcessCount() : 0;
   const p = getPort(state.player.curPort);
@@ -7211,6 +7306,12 @@ function dockTakeFlagship(i){
   if (typeof mythAmphibFlagship === 'function' && mythAmphibFlagship() && isLand(state.player.x, state.player.y)){
     toast('🛞 The Amphibious Vessel flagship cannot be changed on land — return to a port or the sea first', 2600); return;
   }
+  // v3.9.37 — flagship switch while separated parks the old fleet: only this ship remains — block if cargo + supplies exceed its capacity
+  if (isFleetSeparated()){
+    const _sh = SHIPS_MASTER.find(x => x.name === nm) || {};
+    const _capAfter = 10 + (_sh.cargo || 25) + (((rec.upg && rec.upg.cargo) || 0) * 18);
+    if (typeof fleetCargoTotal === 'function' && fleetCargoTotal() > _capAfter){ cargoOverflowBlockToast(); return; }
+  }
   list.splice(i, 1);
   let parkedN = 0, oldName = '';
   if (isFleetSeparated()){
@@ -7219,7 +7320,7 @@ function dockTakeFlagship(i){
     parkedN = dockedParkActiveFleet(fp).length;
   }
   state.ships = state.ships || [];
-  if (typeof crewUnshiftShip === 'function') crewUnshiftShip(nm, rec.captain || null, rec.upg || null, rec.hp); else state.ships.unshift(nm);   // v3.9.24 captain · v3.9.25 refits/HP
+  if (typeof crewUnshiftShip === 'function') crewUnshiftShip(nm, rec.captain || null, rec.upg || null, rec.hp, !!rec.captured); else state.ships.unshift(nm);   // v3.9.24 captain · v3.9.25 refits/HP · v3.9.37 captured flag
   state.commandDirect = null;
   state.player.ship = nm;
   fleetSetFlagshipStats(nm, rec.hp);   // v3.9.25 — keep the stored ship's HP (no free full heal)
@@ -7246,7 +7347,7 @@ function dockMergeHere(){
   if (isFleetSeparated()){ toast('🚶 Your fleet is at ' + ((getPort(fleetPortIdNow()) || {}).name || '-') + ' — use [⛵ Take as Flagship]', 2800); return; }
   const names = here.map(d => d.name);
   state.dockedShips = (state.dockedShips || []).filter(d => d.portId !== pid);
-  if (typeof crewPushShip === 'function'){ here.forEach(d => crewPushShip(d.name, d.captain || null, d.upg || null, d.hp)); }   // v3.9.24 captain · v3.9.25 refits/HP
+  if (typeof crewPushShip === 'function'){ here.forEach(d => crewPushShip(d.name, d.captain || null, d.upg || null, d.hp, !!d.captured)); }   // v3.9.24 captain · v3.9.25 refits/HP · v3.9.37 captured flag
   else {
     state.ships = (state.ships || []).concat(names);
     if (typeof crewCaptainsEnsure === 'function'){ const _cap = crewCaptainsEnsure(); here.forEach(d => _cap.push(d.captain && (state.officers || []).includes(d.captain) ? d.captain : null)); }
@@ -7316,14 +7417,14 @@ function shipSellTarget(kind, idx){
     const sh = SHIPS_MASTER.find(x => x.name === nm) || {};
     const up = (typeof shipUpgOf === 'function') ? shipUpgOf(idx) : { cannon:0, hull:0, sail:0, cargo:0 };
     const hp = (typeof shipHpAt === 'function') ? shipHpAt(idx) : state.shipHp;
-    return { kind, idx, nm, sh, up, hp, maxHp: sh.hp + (up.hull || 0) * 25, captain: (typeof shipCaptainOf === 'function') ? shipCaptainOf(idx) : null };
+    return { kind, idx, nm, sh, up, hp, maxHp: sh.hp + (up.hull || 0) * 25, captain: (typeof shipCaptainOf === 'function') ? shipCaptainOf(idx) : null, captured: (typeof shipIsCaptured === 'function') ? shipIsCaptured(idx) : false };
   }
   const rec = (state.dockedShips || [])[idx]; if (!rec || !rec.name) return null;
   const sh = SHIPS_MASTER.find(x => x.name === rec.name) || {};
   const up = Object.assign({ cannon:0, hull:0, sail:0, cargo:0 }, rec.upg || {});
   const maxHp = ((sh.hp) || 120) + (up.hull || 0) * 25;
   const hp = rec.hp != null ? rec.hp : maxHp;
-  return { kind, idx, nm: rec.name, sh, up, hp, maxHp, captain: rec.captain || null, rec };
+  return { kind, idx, nm: rec.name, sh, up, hp, maxHp, captain: rec.captain || null, rec, captured: !!rec.captured };
 }
 function shipSellBlocked(kind, idx){
   const t = shipSellTarget(kind, idx);
@@ -7334,6 +7435,8 @@ function shipSellBlocked(kind, idx){
     if ((state.fleetMissions || []).some(m => m && m.ship === t.nm)) return '🛰 A ship on a mission cannot be sold — wait for its return';
     if ((state.ships || []).length <= 1) return '⚠ The last ship cannot be sold — keep at least one flagship';
     if (idx === (state.ships || []).indexOf(state.player.ship)) return '🚩 The flagship cannot be sold — change flagship first';
+    // v3.9.37 — block if selling this ship would leave cargo + supplies over the new capacity
+    if (typeof fleetCargoWouldOverflowAfterRemoving === 'function' && fleetCargoWouldOverflowAfterRemoving([idx])) return CARGO_OVERFLOW_TOAST;
   }
   return '';
 }
@@ -7342,12 +7445,13 @@ function openShipSellConfirm(kind, idx){
   const why = shipSellBlocked(kind, idx);
   if (why){ toast(why, 2600); return; }
   const t = shipSellTarget(kind, idx); if (!t) return;
-  const price = shipSellPrice(t.sh, t.up);
+  const price = shipSellPrice(t.sh, t.up, t.captured);
   const upTxt = shipUpgSummary(t.up);
   const tier = (typeof shipUpgTierTxt === 'function') ? shipUpgTierTxt(t.sh) : '';
-  const html = `<div class="sell-head"><b>${esc(t.nm)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(tier)}</span> <span class="tiny">${kind === 'active' ? 'Active fleet' : 'Dockyard storage'}</span></div>` +
+  const _basePct = t.captured ? 40 : 55;   // v3.9.37 — captured ships sell for 40% of build cost
+  const html = `<div class="sell-head"><b>${esc(t.nm)}</b> ${t.captured ? '<span class="badge cap-badge" id="ship-sell-captured" style="background:#c0392b;color:#fff;">Captured</span> ' : ''}<span class="badge" style="background:#5c4a72;color:#fff;">${esc(tier)}</span> <span class="tiny">${kind === 'active' ? 'Active fleet' : 'Dockyard storage'}</span></div>` +
     `<div class="sell-line" id="ship-sell-stats">Hull <b>${Math.round(t.hp)}/${t.maxHp}</b> · Refits <b>${esc(upTxt)}</b></div>` +
-    `<div class="sell-line" id="ship-sell-price">Sale price <b>${fmt(price)} Ducats</b> <span class="tiny">55% of build cost ${fmt(t.sh.cost || 0)} + 40% of refit cost ${fmt(shipUpgSpent(t.sh, t.up))}</span></div>` +
+    `<div class="sell-line" id="ship-sell-price">Sale price <b>${fmt(price)} Ducats</b> <span class="tiny">${_basePct}% of build cost ${fmt(t.sh.cost || 0)} + 40% of refit cost ${fmt(shipUpgSpent(t.sh, t.up))}</span></div>` +
     (t.captain ? `<p class="dm-note">👤 Captain ${esc(t.captain)} — released automatically on sale</p>` : `<p class="dm-note">👤 No captain assigned</p>`) +
     `<p class="sc-note">Once sold the ship is gone from your fleet — this cannot be undone.</p>` +
     `<div class="sc-btns">` +
@@ -7361,7 +7465,8 @@ function sellShip(kind, idx){
   const why = shipSellBlocked(kind, idx);
   if (why){ toast(why, 2600); return false; }
   const t = shipSellTarget(kind, idx); if (!t) return false;
-  const price = shipSellPrice(t.sh, t.up);
+  const price = shipSellPrice(t.sh, t.up, t.captured);
+  const _basePct = t.captured ? 40 : 55;   // v3.9.37
   if (kind === 'active'){
     const cap = t.captain;
     crewSpliceShip(idx, 1);   // captain released · refit/HP arrays spliced together
@@ -7369,14 +7474,14 @@ function sellShip(kind, idx){
     upgShipTarget = null;
     state.silver = (state.silver || 0) + price;
     addLog(`💰 ${t.nm} sold — ${fmt(price)} Ducats${cap ? ' (Captain ' + cap + ' released)' : ''}`);
-    if (typeof v35History === 'function') v35History('ship-sell', `💰 ${t.nm} sold — ${fmt(price)} Ducats (55% of build cost + 40% of refit cost · Hull ${Math.round(t.hp)}/${t.maxHp}${cap ? ' · Captain ' + cap + ' released' : ''})`);
+    if (typeof v35History === 'function') v35History('ship-sell', `💰 ${t.nm} sold — ${fmt(price)} Ducats (${_basePct}% of build cost + 40% of refit cost · Hull ${Math.round(t.hp)}/${t.maxHp}${cap ? ' · Captain ' + cap + ' released' : ''})`);
     sfx('coin'); toast(`💰 ${t.nm} sold — ${fmt(price)} Ducats${cap ? ' · Captain ' + cap + ' released' : ''}`, 2600);
   } else {
     const list = state.dockedShips || [];
     list.splice(idx, 1);
     state.silver = (state.silver || 0) + price;
     addLog(`💰 ${t.nm} sold (dockyard storage) — ${fmt(price)} Ducats`);
-    if (typeof v35History === 'function') v35History('ship-sell', `💰 ${t.nm} sold — ${fmt(price)} Ducats (dockyard storage · 55% of build cost + 40% of refit cost)`);
+    if (typeof v35History === 'function') v35History('ship-sell', `💰 ${t.nm} sold — ${fmt(price)} Ducats (dockyard storage · ${_basePct}% of build cost + 40% of refit cost)`);
     sfx('coin'); toast(`💰 ${t.nm} sold — ${fmt(price)} Ducats`, 2600);
   }
   closeGenericModal();
@@ -10921,7 +11026,8 @@ function surrenderCaptureEnemyShips(ids){
     // v3.9.27 — carry over the real remaining hull (no free full repair)
     const remainHp = Math.max(10, Math.round(Math.max(0, s.hp) / Math.max(1, s.maxHp) * mxBase));
     if (!isSub){
-      if (typeof crewPushShip === 'function') crewPushShip(nm, null, null, remainHp); else { state.ships = state.ships || []; state.ships.push(nm); }
+      // v3.9.37 — captured prizes are flagged captured: true (40% sale price · 1.5 Ducats/day upkeep)
+      if (typeof crewPushShip === 'function') crewPushShip(nm, null, null, remainHp, true); else { state.ships = state.ships || []; state.ships.push(nm); if (typeof shipCapturedEnsure === 'function'){ const _c = shipCapturedEnsure(); _c[_c.length - 1] = true; } }
     } else {
       // v3.9.27 — serving a superior: prize joins the superior's fleet; only merit/trust/renown/reward Ducats are paid
       const rw = btSurrenderShipReward(nm);
@@ -13514,7 +13620,7 @@ function superiorPickFor(faction, heroId, yr){
 
 const SUPERIOR_RANKS = [
   { min:0,    days:0,   name:'Midshipman', call:'Rookie',     mult:1.0,  line:'Not bad. Learn the ship first.' },
-  { min:180,  days:45,  name:'Captain',     call:'Captain',   mult:1.20, line:'Not bad. Now I\'ll put you in charge of the deck.' },
+  { min:180,  days:45,  name:'Deck Officer', call:'Deck Officer', mult:1.20, line:'Not bad. Now I\'ll put you in charge of the deck.' },
   { min:550,  days:150, name:'Squadron Leader',       call:'Squadron Leader',     mult:1.38, line:'Two ships now? Easy for you. You may be called Squadron Leader.' },
   { min:1100, days:360, name:'Admiral',     call:'Admiral',   mult:1.66, line:'You are my right arm. I entrust you with the fleet.' },
   { min:2000, days:730, name:'Grand Admiral',   call:'Grand Admiral', mult:1.95, line:'Now it is time for you to have your own ship. I grant your independence.' }
@@ -13535,7 +13641,7 @@ function superiorRankIdx(merit, days){
 }
 function superiorRankOf(s){ return SUPERIOR_RANKS[superiorRankIdx(s && s.merit, superiorServiceDays(s))]; }
 function superiorRankOfIdx(s){ return superiorRankIdx(s && s.merit, superiorServiceDays(s)); }
-/* v3.9.18 — solo missions (personal missions) unlock at Squadron Leader (rankIdx >= 2). Midshipmen & Captains sail with the superior only */
+/* v3.9.18 — solo missions (personal missions) unlock at Squadron Leader (rankIdx >= 2). Midshipmen & Deck Officers sail with the superior only */
 function superiorPersonalMissionUnlocked(sup){
   const s = sup || (state && state.superior); if (!s) return false;
   return superiorRankIdx(s.merit || 0, superiorServiceDays(s)) >= 2;
@@ -13750,10 +13856,10 @@ function superiorMainHtml(){
     </div>
     ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 Return to Superior (${esc(_supPortName)})</b><div class="ps-sub ok">Set course · travel — dock there to sail together again</div></button><div class="ps-note" id="sv-sup-away-note">⚠ Your superior is docked at <b>${esc(_supPortName)}</b> — return there to launch a Sail with Superior expedition.</div>` : ''}
     ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>Solo missions (personal missions)</b> unlock at <b>Squadron Leader</b> rank — Merit ${SUPERIOR_RANKS[2].min} · Service ${SUPERIOR_RANKS[2].days} days. For now build merit with <b>⚓ Sail with Superior (Expedition)</b>.</div>` : ''}
-    ${!_unlocked && m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>Midshipmen and Captains</b> receive no new personal missions — only completing/reporting a mission already in progress. Solo missions unlock at <b>Squadron Leader</b> rank.</div>` : ''}
+    ${!_unlocked && m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>Midshipmen and Deck Officers</b> receive no new personal missions — only completing/reporting a mission already in progress. Solo missions unlock at <b>Squadron Leader</b> rank.</div>` : ''}
     ${_unlocked && !m ? (_pendingHand ? `<div class="ps-note" id="sv-handdown-wait">📜 Pending order — <b>${esc(s.pendingHanddown.label)}</b> · press <b>📋 Personal Mission</b> to Accept or Defer.</div>` : `<div class="ps-note" id="sv-handdown-wait">📜 Awaiting a personal mission — sail together with <b>⚓ Sail with Superior</b>; the captain sometimes hands down a personal mission after port calls or battles.${_handReady ? ' (available now)' : ''}</div>`) : ''}
     ${m ? `<div class="ps-note" id="sv-handdown-note">📜 Captain's Orders: <b>${esc(m.label)}</b> — progress and reporting continue while sailing with the superior.</div>` : ''}
-    <div class="ps-note" id="sv-rule-note">Operating radius:  <b>${(function(){ const i = _rankIdx; return i === 0 ? 'Short range (superior\'s region, about 20 days — expands on promotion to Captain)' : i === 1 ? 'Medium range (adjacent regions, about 35 days — worldwide on promotion to Squadron Leader)' : 'Free sailing worldwide'; })()}</b>  · Flagship command:  <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>Independence conditions:  <b>Grand Admiral</b> (Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days, grant +200 Ducats) or  <b>Squadron Leader or above</b>  + Ducats  ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` Next promotion <b>${nextRank.name}</b>more Merit ${_nextMeritNeed}  · Service  ${_nextDaysNeed} days.` : ' Highest rank — independence granted.'}</div>`;
+    <div class="ps-note" id="sv-rule-note">Operating radius:  <b>${(function(){ const i = _rankIdx; return i === 0 ? 'Short range (superior\'s region, about 20 days — expands on promotion to Deck Officer)' : i === 1 ? 'Medium range (adjacent regions, about 35 days — worldwide on promotion to Squadron Leader)' : 'Free sailing worldwide'; })()}</b>  · Flagship command:  <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>Independence conditions:  <b>Grand Admiral</b> (Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days, grant +200 Ducats) or  <b>Squadron Leader or above</b>  + Ducats  ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` Next promotion <b>${nextRank.name}</b>more Merit ${_nextMeritNeed}  · Service  ${_nextDaysNeed} days.` : ' Highest rank — independence granted.'}</div>`;
 }
 
 const SUPERIOR_LEG_CACHE = {};
@@ -13853,7 +13959,8 @@ function govEscortText(){
 function govFleetAccompaniedForBattle(opts){
   const s = state && state.superior; if (!s) return false;
   // v3.9.27 — on a personal mission (solo dispatch) the superior's fleet does not sail along (supply convoy excepted)
-  if (s.mission && s.mission.type !== 'voyage') return s.mission.type === 'convoy';
+  // v3.9.37 — while a mission is delegated to a subordinate ship, it is not a solo personal mission: judge like a normal voyage
+  if (s.mission && s.mission.type !== 'voyage' && !s.mission.delegated) return s.mission.type === 'convoy';
   if (typeof superiorAccompanied === 'function' && superiorAccompanied()) return true;
   if (s.companionVoyage) return true;
   if (s.mission && s.mission.type === 'convoy') return true;
@@ -13895,8 +14002,8 @@ function superiorActivityBlock(sup, portId, tx, ty){
     try { days = (wDist(home.dockX, home.dockY, tx, ty) * kmPerPxAt(home.dockX, home.dockY) * 1.15) / Math.max(60, (sailInfoAt(1, 0, home.dockX, home.dockY).dailyKm || 200)); } catch (e){ days = 0; }
   }
   if (days <= range) return '';
-  if (idx <= 0) return '⚠ Midshipmen may only sail within the superior\'s region (expanded at Captain rank)';
-  return `⚠ Captain may only move within superior's region (approx.  ${range} days) only (unlocked worldwide on promotion to Squadron Leader)`;
+  if (idx <= 0) return '⚠ Midshipmen may only sail within the superior\'s region (expanded at Deck Officer rank)';
+  return `⚠ Deck Officer may only move within superior's region (approx.  ${range} days) only (unlocked worldwide on promotion to Squadron Leader)`;
 }
 function superiorDeadlineFor(estDays, buffer){      
   return Math.max(45, Math.ceil((estDays || 0) * 2.0) + (buffer == null ? 20 : buffer));
@@ -13985,7 +14092,7 @@ const SUPERIOR_COMPANION_ROUTE_DEFS = {
 function superiorCompanionRouteKinds(sup){
   const s = sup || (state && state.superior);
   const idx = s ? superiorRankIdx(s.merit || 0, superiorServiceDays(s)) : 0;
-  return idx >= 1 ? ['short', 'medium', 'long'] : ['short', 'medium'];   // v3.9.18 — Long Ocean Expeditions unlock from Captain rank
+  return idx >= 1 ? ['short', 'medium', 'long'] : ['short', 'medium'];   // v3.9.18 — Long Ocean Expeditions unlock from Deck Officer rank
 }
 function superiorOrderRouteStops(cur, list){
   const rem = (list || []).slice(), out = [];
@@ -14056,7 +14163,7 @@ function superiorCompanionRoutePickStops(sup, kind){
   }
 
   if (kind === 'long'){
-    // ports in other seas, farther than the medium band, 3 stops (from Captain rank)
+    // ports in other seas, farther than the medium band, 3 stops (from Deck Officer rank)
     const firstMaxApprox = Math.min(range, idx === 1 ? 35 : 45);
     const farPool = other.filter(p => approx(p) <= firstMaxApprox && approx(p) >= 14);
     const pool0 = fresh(farPool.length >= 4 ? farPool : other.slice(0, 12)).slice(0, 12);
@@ -14108,7 +14215,7 @@ function superiorVoyageRoutesHtml(){
       <span class="sv-route-rew">Pay ${c.rewardSilver} Ducats · Merit +${c.rewardMerit + c.bonusMerit} <i>(${c.stops.length}×${c.stopMerit} stops + completion bonus +${c.bonusMerit})</i> · Trust +${c.trust} · Risk ${superiorRiskStars(c.risk)}</span>
       <span class="sv-route-desc">${esc(c.desc)}</span>
     </button>`).join('');
-  const lockLong = idx < 1 ? `<div class="ps-note" id="sv-route-lock-long">🔒 <b>Long Ocean Expeditions</b> unlock at <b>Captain</b> rank — 3 ports in other seas · bigger completion bonus by days</div>` : '';
+  const lockLong = idx < 1 ? `<div class="ps-note" id="sv-route-lock-long">🔒 <b>Long Ocean Expeditions</b> unlock at <b>Deck Officer</b> rank — 3 ports in other seas · bigger completion bonus by days</div>` : '';
   return `<div class="ps-note" id="sv-route-intro">🧭 <b>${esc(s.name)}</b> — which expedition route shall we sail? A sudden incident can strike on every leg.<div class="tiny" style="margin-top:2px;">Current port: ${esc(cur ? cur.name : '-')} · Dock briefly at each stop to check supplies · repair · market · local quests, then set out for the next stop yourself.</div></div>
     <div class="sv-routes" id="sv-routes">${rows}</div>
     ${lockLong}
@@ -14458,7 +14565,7 @@ function superiorMakeMission(type){
 }
 function superiorMissionMenu(type){
   const s = state.superior; if (!s) return;
-  // v3.9.18 — Midshipmen & Captains receive no personal missions (an in-progress legacy mission can still be completed/reported)
+  // v3.9.18 — Midshipmen & Deck Officers receive no personal missions (an in-progress legacy mission can still be completed/reported)
   if (!superiorPersonalMissionUnlocked(s)){
     if (type || !s.mission){
       toast('🔒 Solo missions (personal missions) unlock at Squadron Leader rank — build merit with ⚓ Sail with Superior first', 2800);
@@ -14591,7 +14698,7 @@ function superiorHanddownFlushPending(){
 function superiorMaybeHandPersonalMission(opts){
   opts = opts || {};
   const s = state && state.superior; if (!s) return null;
-  if (!superiorPersonalMissionUnlocked(s)) return null;   // v3.9.18 — Midshipmen & Captains: no personal missions
+  if (!superiorPersonalMissionUnlocked(s)) return null;   // v3.9.18 — Midshipmen & Deck Officers: no personal missions
   if (s.mission || s.pendingReport) return null;
   // v3.9.31 — if a hand-down candidate is already presented, reopen its popup instead of rolling a new one
   if (s.pendingHanddown){
@@ -14924,7 +15031,8 @@ function superiorAccompanied(){
   // v3.9.30 — an active companion voyage means the same fleet even while a personal mission runs in parallel
   if (s.companionVoyage) return true;
   // v3.9.27 — a personal mission (solo dispatch) is not sailing together, even if escort flags remain
-  if (s.mission && s.mission.type !== 'voyage') return false;
+  // v3.9.37 — a mission delegated to a subordinate ship is not a solo personal mission: do not block accompaniment
+  if (s.mission && s.mission.type !== 'voyage' && !s.mission.delegated) return false;
   return !!(s.accompanied || (s.mission && s.mission.type === 'voyage'));
 }
 function superiorHomePort(){
@@ -18695,7 +18803,7 @@ function v35DeathRollPct(kind){ return ({ duel:8, siege:8, fire:9, land:6, naval
 
 
 const V36_COMMAND_LIMIT = [0, 1, 2, 4, Infinity];
-const V36_COMMAND_RANK_LABEL = ['Midshipman', 'Captain', 'Squadron Leader', 'Admiral', 'Grand Admiral'];
+const V36_COMMAND_RANK_LABEL = ['Midshipman', 'Deck Officer', 'Squadron Leader', 'Admiral', 'Grand Admiral'];   // v3.9.37 — resolve clash with Captain (ship captain): idx1 rank = Deck Officer
 
 function v36CommandLimitForRank(rankIdx){
   const i = Math.max(0, Math.min(4, rankIdx || 0));
@@ -18762,6 +18870,8 @@ function commandNextRankHint(){
 function commandPersonalSoloActive(st){
   st = st || state;
   const s = st && st.superior;
+  // v3.9.37 — while a mission is delegated to a subordinate ship it is not a solo personal mission (whole fleet active)
+  if (s && s.mission && s.mission.delegated) return false;
   return !!(s && s.mission && s.mission.type !== 'voyage');
 }
 /* v3.9.27 — indices of ships actually mobilised (whole fleet normally, rank-limit ships on a personal mission) */
@@ -18820,7 +18930,7 @@ function commandShipRowsHtml(){
       `<div class="cmd-row-head"><b class="cmd-ship-nm">🚩 ${esc(supNm)} Flagship</b><span class="badge cmd-flag-badge">Aboard</span>` +
       `<span class="cmd-badge delegate" id="cmd-badge-0">🤖 Aboard Superior's Flagship</span></div>` +
       `<div class="cmd-row-sub"><span class="tiny">Midshipman — 0 own ships · aboard as flagship officer</span></div></div></div>` +
-      `<div class="ps-note" id="cmd-limit-note">Currently  <b>Midshipman</b> — <b>Aboard Superior's Flagship</b>  (0 ships commanded). In naval battles, as flagship officer  <b>Fire · Fire Attack · Charge</b>  orders, and as you build merit through mission reports,  <b> 1 ship on promotion to Captain</b>  opens. Buying ships and forming fleets at the shipyard  <b>unlocked on promotion to Captain</b>.</div>`;
+      `<div class="ps-note" id="cmd-limit-note">Currently  <b>Midshipman</b> — <b>Aboard Superior's Flagship</b>  (0 ships commanded). In naval battles, as flagship officer  <b>Fire · Fire Attack · Charge</b>  orders, and as you build merit through mission reports,  <b> 1 ship on promotion to Deck Officer</b>  opens. Buying ships and forming fleets at the shipyard  <b>unlocked on promotion to Deck Officer</b>.</div>`;
   }
   const direct = commandDirectList();
   const flag = commandFlagshipName();
@@ -18913,7 +19023,7 @@ function commandToggleDirect(idx){
   const ships = state.ships || [];
   const name = ships[idx]; if (!name) return;
   const lim = getCommandLimit(state);
-  if (lim === 0){ toast('⚓ As a Midshipman you sail aboard your superior\'s flagship — unlocked at the rank of Captain', 2400); return; }   
+  if (lim === 0){ toast('⚓ As a Midshipman you sail aboard your superior\'s flagship — unlocked at the rank of Deck Officer', 2400); return; }   
   const flag = commandFlagshipName();
   if (name === flag){ toast('🎖 You always command the flagship directly', 2000); return; }
   if (ships.filter(n => n === name).length > 1){ toast('🎖 Ships sharing a name are commanded as one group — cannot switch just one', 2400); return; }   // v3.9.22
@@ -22026,7 +22136,7 @@ let startRoleOverride = null;
 
 const START_ROLE_TABLE = {
   
-  yisunsin:       { 1575:['subordinate','Midshipman'], 1589:['subordinate','Captain–Squadron Leader class'], 1592:['independent','Commander of Jeolla Left Naval Station'] },
+  yisunsin:       { 1575:['subordinate','Midshipman'], 1589:['subordinate','Deck Officer–Squadron Leader class'], 1592:['independent','Commander of Jeolla Left Naval Station'] },
   ryuseongryong:  { 1575:['subordinate','Secretariat Scholar'], 1589:['independent','Chief State Councillor'], 1592:['independent','Chief State Councillor · Supreme Inspector'] },
   kwonyul:        { 1575:['subordinate','Junior Officer'], 1589:['independent','Jeolla Inspector'], 1592:['independent','Supreme Commander'] },
   kwakjaeu:       { 1575:['subordinate','Scholar Attendant'], 1589:['subordinate','Scholar Attendant'], 1592:['independent','Red-Robe Militia Chief'] },
@@ -24380,6 +24490,11 @@ function mythBuildAmphibious(force){
   if (typeof isFleetStolen === 'function' && isFleetStolen()){ toast('🏴 Recover your stolen ship first', 2200); return null; }
   if (typeof isFleetSeparated === 'function' && isFleetSeparated() && !force){
     if (typeof openDockBuildConfirm === 'function'){ openDockBuildConfirm(AMPH_SHIP_NAME, { amphib: true }); return null; }
+  }
+  // v3.9.37 — the Amphibious Vessel carries 80 (+10): block taking over a separated fleet if cargo would overflow
+  if (typeof isFleetSeparated === 'function' && isFleetSeparated() && typeof fleetCargoTotal === 'function'){
+    const _ash = SHIPS_MASTER.find(x => x.name === AMPH_SHIP_NAME) || { cargo: 80 };
+    if (fleetCargoTotal() > 10 + (_ash.cargo || 80)){ cargoOverflowBlockToast(); return null; }
   }
   state.silver -= AMPH_COST_SILVER;
   let _parkedN = 0, _oldPortName = '';
@@ -27573,6 +27688,22 @@ function shipHpsEnsure(st){
   }
   return st.shipHps;
 }
+/* v3.9.37 — captured ship flags (state.shipCaptured: boolean array aligned with state.ships). Old-save ships are false. */
+function shipCapturedEnsure(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  if (!st) return [];
+  const ships = st.ships || [];
+  if (!Array.isArray(st.shipCaptured)) st.shipCaptured = [];
+  while (st.shipCaptured.length < ships.length) st.shipCaptured.push(false);
+  if (st.shipCaptured.length > ships.length) st.shipCaptured.length = ships.length;
+  for (let i = 0; i < ships.length; i++) st.shipCaptured[i] = !!st.shipCaptured[i];
+  return st.shipCaptured;
+}
+function shipIsCaptured(idx){
+  if (typeof state === 'undefined' || !state) return false;
+  const arr = shipCapturedEnsure();
+  return !!arr[idx];
+}
 function shipUpgOf(idx){ const ua = shipUpgradesEnsure(); return ua[idx] || shipUpgZero(); }
 function shipUpgradeLv(idx, id){ const u = shipUpgOf(idx); return (u && u[id]) || 0; }
 function shipFlagIndex(){ return state ? (state.ships || []).indexOf(state.player.ship) : -1; }
@@ -27612,9 +27743,11 @@ function shipRepairAll(){
   const fi = shipFlagIndex();
   if (fi >= 0){ state.shipMaxHp = shipMaxHpAt(fi); state.shipHp = state.shipHps[fi]; }
 }
-function shipSellPrice(sh, up){
+function shipSellPrice(sh, up, captured){
   if (!sh) return 0;
-  return Math.round((sh.cost || 0) * 0.55) + Math.round(shipUpgSpent(sh, up) * 0.40);
+  // v3.9.37 — captured prizes sell for 40% of build cost (was 55%); 40% of refit cost stays
+  const baseRate = captured ? 0.40 : 0.55;
+  return Math.round((sh.cost || 0) * baseRate) + Math.round(shipUpgSpent(sh, up) * 0.40);
 }
 function shipUpgSummary(u){
   u = u || shipUpgZero();
@@ -27635,6 +27768,7 @@ function crewEnsureDefaults(st){
   st.fleetMissions.forEach(m => { if (!Array.isArray(m.escorts)) m.escorts = []; else m.escorts = m.escorts.filter(e => e && e.ship); });   // v3.9.28 old-save safe
   if (typeof shipUpgradesEnsure === 'function') shipUpgradesEnsure(st);   // v3.9.25 per-ship refits
   if (typeof shipHpsEnsure === 'function') shipHpsEnsure(st);             // v3.9.25 per-ship HP
+  if (typeof shipCapturedEnsure === 'function') shipCapturedEnsure(st);   // v3.9.37 captured flags
   crewCaptainsEnsure(st);
   return st;
 }
@@ -27666,18 +27800,21 @@ function crewSpliceShip(idx, n){
   const cap = crewCaptainsEnsure();
   const ua = shipUpgradesEnsure();
   const ha = shipHpsEnsure();
+  const ca = (typeof shipCapturedEnsure === 'function') ? shipCapturedEnsure() : [];
   const cnt = (n == null) ? 1 : n;
   state.ships.splice(idx, cnt);
   cap.splice(idx, cnt);
   ua.splice(idx, cnt);
   ha.splice(idx, cnt);
+  if (Array.isArray(ca)) ca.splice(idx, cnt);
 }
-function crewPushShip(name, captain, upg, hp){
+function crewPushShip(name, captain, upg, hp, captured){
   if (!state) return;
   state.ships = state.ships || [];
   const cap = crewCaptainsEnsure();
   const ua = shipUpgradesEnsure();
   const ha = shipHpsEnsure();
+  const ca = (typeof shipCapturedEnsure === 'function') ? shipCapturedEnsure() : null;
   state.ships.push(name);
   cap.push((captain && (state.officers || []).includes(captain)) ? captain : null);
   const u = shipUpgNorm(upg);
@@ -27685,13 +27822,15 @@ function crewPushShip(name, captain, upg, hp){
   const mx = shipMaxHpOf(shipMasterOf(name), u);
   const hv = (hp != null && Number.isFinite(Number(hp))) ? Math.max(0, Math.min(mx, Math.round(hp))) : mx;
   ha.push(hv);
+  if (Array.isArray(ca)) ca.push(!!captured);   // v3.9.37 — captured flag
 }
-function crewUnshiftShip(name, captain, upg, hp){
+function crewUnshiftShip(name, captain, upg, hp, captured){
   if (!state) return;
   state.ships = state.ships || [];
   const cap = crewCaptainsEnsure();
   const ua = shipUpgradesEnsure();
   const ha = shipHpsEnsure();
+  const ca = (typeof shipCapturedEnsure === 'function') ? shipCapturedEnsure() : null;
   state.ships.unshift(name);
   cap.unshift((captain && (state.officers || []).includes(captain)) ? captain : null);
   const u = shipUpgNorm(upg);
@@ -27699,6 +27838,7 @@ function crewUnshiftShip(name, captain, upg, hp){
   const mx = shipMaxHpOf(shipMasterOf(name), u);
   const hv = (hp != null && Number.isFinite(Number(hp))) ? Math.max(0, Math.min(mx, Math.round(hp))) : mx;
   ha.unshift(hv);
+  if (Array.isArray(ca)) ca.unshift(!!captured);   // v3.9.37 — captured flag
 }
 
 /* ---------- officer assignment state ---------- */
@@ -27808,7 +27948,7 @@ function dismissOfficer(name){
 /* ============================================================================
    v3.9.33 — captain limit on other ships · [⚡ Auto-Assign Best]
    · command limit [0,1,2,4,∞] — captains on other ships are capped at lim-1
-     (Squadron Leader 1 · Admiral 3 · Grand Admiral / independent unlimited · Midshipman & Captain 0)
+     (Squadron Leader 1 · Admiral 3 · Grand Admiral / independent unlimited · Midshipman & Deck Officer 0)
    · captains of ships on dispatch missions also count toward the limit.
 ============================================================================ */
 function crewMaxCaptains(){
@@ -28256,14 +28396,16 @@ function startFleetMission(idx, kind, escortIdx){
   const ships = state.ships || [];
   const ship = ships[idx], captain = chk.captain;
   const escSel = fleetMissionEscortSanitize(idx, escortIdx != null ? escortIdx : __fmEscortPick);   // v3.9.28 — up to 2 escorts
-  const escRecs = escSel.map(e => ({ ship: e.ship, captain: e.captain, upg: shipUpgNorm(e.upg), hp: e.hp }));
+  const escRecs = escSel.map(e => ({ ship: e.ship, captain: e.captain, upg: shipUpgNorm(e.upg), hp: e.hp, captured: (typeof shipIsCaptured === 'function') ? shipIsCaptured(e.idx) : false }));
+  // v3.9.37 — block dispatch if cargo + supplies would exceed the new capacity after these ships leave
+  if (typeof fleetCargoWouldOverflowAfterRemoving === 'function' && fleetCargoWouldOverflowAfterRemoving(escSel.map(e => e.idx).concat([idx]))){ cargoOverflowBlockToast(); return null; }
   const days = fleetMissionDaysFor(kind, captain, escRecs);
   const portId = state.player.curPort;
   const seq = (state.fleetMissionSeq = (state.fleetMissionSeq || 0) + 1);
   const mainUpg = shipUpgNorm(shipUpgOf(idx)), mainHp = shipHpAt(idx);
   const m = { id: 'fm' + ((state.dayCount || 0) + '_' + seq), kind, ship, captain, portId, homePortId: portId,
               startDay: state.dayCount || 0, endDay: (state.dayCount || 0) + days, days,
-              upg: mainUpg, hp: mainHp, escorts: escRecs };
+              upg: mainUpg, hp: mainHp, escorts: escRecs, captured: (typeof shipIsCaptured === 'function') ? shipIsCaptured(idx) : false };
   // detach main ship + escorts from the highest index down (refit · hull · captain arrays kept aligned via crewSpliceShip)
   escSel.map(e => e.idx).concat([idx]).sort((a, b) => b - a).forEach(i => crewSpliceShip(i, 1));
   state.fleetMissions = state.fleetMissions || [];
@@ -28421,7 +28563,9 @@ function startSuperiorDelegateMission(mainIdx, escortIdx){
   const ships = state.ships || [];
   const ship = ships[idx], captain = chk.captain;
   const escSel = fleetMissionEscortSanitize(idx, escortIdx != null ? escortIdx : __svDelEsc);
-  const escRecs = escSel.map(e => ({ ship: e.ship, captain: e.captain, upg: shipUpgNorm(e.upg), hp: e.hp }));
+  const escRecs = escSel.map(e => ({ ship: e.ship, captain: e.captain, upg: shipUpgNorm(e.upg), hp: e.hp, captured: (typeof shipIsCaptured === 'function') ? shipIsCaptured(e.idx) : false }));
+  // v3.9.37 — block dispatch if cargo + supplies would exceed the new capacity after these ships leave
+  if (typeof fleetCargoWouldOverflowAfterRemoving === 'function' && fleetCargoWouldOverflowAfterRemoving(escSel.map(e => e.idx).concat([idx]))){ cargoOverflowBlockToast(); return null; }
   const exp = superiorDelegateExpected(m0, idx, escSel);
   const days = exp ? exp.days : superiorDelegateDays(m0.type, captain);
   const portId = state.player.curPort;
@@ -28432,7 +28576,7 @@ function startSuperiorDelegateMission(mainIdx, escortIdx){
     trust: m0.trust || 3, deadlineDay: m0.deadlineDay || null, risk: m0.risk || 1, targetPortId: m0.targetPortId || null };
   const fm = { id: 'fm' + ((state.dayCount || 0) + '_' + seq), kind: fk, ship, captain, portId, homePortId: portId,
     startDay: state.dayCount || 0, endDay: (state.dayCount || 0) + days, days,
-    upg: mainUpg, hp: mainHp, escorts: escRecs, superiorDelegate: true, missionSnap };
+    upg: mainUpg, hp: mainHp, escorts: escRecs, superiorDelegate: true, missionSnap, captured: (typeof shipIsCaptured === 'function') ? shipIsCaptured(idx) : false };
   escSel.map(e => e.idx).concat([idx]).sort((a, b) => b - a).forEach(i => crewSpliceShip(i, 1));
   state.fleetMissions = state.fleetMissions || [];
   state.fleetMissions.push(fm);
@@ -28498,8 +28642,8 @@ function resolveSuperiorDelegatedMission(m){
     state.silver = (state.silver || 0) - pay;
     res.damagePaid = pay;
   }
-  crewPushShip(m.ship, m.captain, m.upg, m.hp);
-  escs.forEach(e => crewPushShip(e.ship, e.captain, e.upg, e.hp));
+  crewPushShip(m.ship, m.captain, m.upg, m.hp, !!m.captured);   // v3.9.37 — restore captured flag
+  escs.forEach(e => crewPushShip(e.ship, e.captain, e.upg, e.hp, !!e.captured));
   state.stats = state.stats || {};
   state.stats.fleetMissions = (state.stats.fleetMissions || 0) + 1;
   res.growthLines = (typeof growthOnFleetMission === 'function') ? growthOnFleetMission(m, res, escs) : [];
@@ -28616,8 +28760,8 @@ function resolveFleetMission(m){
   // v3.9.29 — fleet mission combat growth (flagship + escort captains)
   res.growthLines = (typeof growthOnFleetMission === 'function') ? growthOnFleetMission(m, res, escs) : [];
   // ── ship and captain return (v3.9.28 — main ship + all escorts, refits · hull · captain intact)
-  crewPushShip(m.ship, m.captain, m.upg, m.hp);
-  escs.forEach(e => crewPushShip(e.ship, e.captain, e.upg, e.hp));
+  crewPushShip(m.ship, m.captain, m.upg, m.hp, !!m.captured);   // v3.9.37 — restore captured flag
+  escs.forEach(e => crewPushShip(e.ship, e.captain, e.upg, e.hp, !!e.captured));
   state.stats = state.stats || {};
   state.stats.fleetMissions = (state.stats.fleetMissions || 0) + 1;
   addLog(`🛰 ${m.ship} returned — ${def.name} ${res.success ? 'completed' : 'setback'} · Ducats ${res.silver >= 0 ? '+' : ''}${fmt(res.silver)} · Renown ${res.rep >= 0 ? '+' : ''}${res.rep}`);
@@ -28739,7 +28883,7 @@ function officerDesert(name, opts){
       if (ei >= 0){
         const e = m.escorts.splice(ei, 1)[0];
         if (opts.stealShip){ stolenShip = e.ship; lines.push(`ran off with escort ship ${e.ship} — lost for good`); }
-        else { crewPushShip(e.ship, null, e.upg, e.hp); missionAbortedShip = e.ship; lines.push(`mission escort dropped — escort ${e.ship} returned safely`); }
+        else { crewPushShip(e.ship, null, e.upg, e.hp, !!e.captured); missionAbortedShip = e.ship; lines.push(`mission escort dropped — escort ${e.ship} returned safely`); }
       }
     } else {
       state.fleetMissions = (state.fleetMissions || []).filter(x => x.id !== m.id);
@@ -28747,11 +28891,11 @@ function officerDesert(name, opts){
         stolenShip = m.ship;
         lines.push(`ran off with mission ship ${m.ship} — lost for good`);
       } else {
-        crewPushShip(m.ship, null, m.upg, m.hp);
+        crewPushShip(m.ship, null, m.upg, m.hp, !!m.captured);
         missionAbortedShip = m.ship;
         lines.push(`mission aborted — ${m.ship} returned safely`);
       }
-      (m.escorts || []).forEach(e => { if (e && e.ship) crewPushShip(e.ship, e.captain, e.upg, e.hp); });   // v3.9.28 — escorts and their captains return safely
+      (m.escorts || []).forEach(e => { if (e && e.ship) crewPushShip(e.ship, e.captain, e.upg, e.hp, !!e.captured); });   // v3.9.28 — escorts and their captains return safely
     }
   } else if (capIdx >= 0){
     const shipNm = (state.ships || [])[capIdx];

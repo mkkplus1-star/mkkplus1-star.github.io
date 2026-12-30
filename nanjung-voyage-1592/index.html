@@ -1728,7 +1728,7 @@ const GOODS = [
 ];
 const SHIPS_MASTER = [
   { name: '판옥선', cost: 550, hp: 120, atk: 24, spd: 1.0, range: 210, knots: 4.6, cargo: 28, windward: 0.9, ocean: 0.82, region: '조선', owners: ['조선'], desc: '견고한 조선 전선 · 대양은 느림' },
-  { name: '거북선', cost: 1140, hp: 170, atk: 33, spd: 1.02, range: 175, knots: 4.2, cargo: 18, windward: 0.88, ocean: 0.78, region: '조선', owners: ['조선'], desc: '철갑 돌격선 · 백병 차단' },
+  { name: '거북선', cost: 1140, hp: 170, atk: 33, spd: 1.02, range: 175, knots: 4.2, cargo: 20, windward: 0.88, ocean: 0.78, region: '조선', owners: ['조선'], desc: '철갑 돌격선 · 백병 차단' },
   { name: '조운선', cost: 300, hp: 95, atk: 12, spd: 0.95, range: 120, knots: 4.4, cargo: 72, windward: 0.92, ocean: 0.85, region: '조선', owners: ['조선'], desc: '세곡 운반선 · 적재 큼' },
   { name: '맹선', cost: 260, hp: 85, atk: 15, spd: 1.28, range: 125, knots: 5.8, cargo: 20, windward: 1.0, ocean: 0.8, region: '조선', owners: ['조선'], desc: '빠른 쾌선 · 정찰·기습' },
   { name: '안택선', cost: 600, hp: 132, atk: 22, spd: 0.94, range: 140, knots: 4.7, cargo: 30, windward: 0.9, ocean: 0.84, region: '일본', owners: ['일본'], desc: '일본 대형 전선 · 백병 강함' },
@@ -1922,8 +1922,7 @@ function portTradeProfile(port){
   const stock=uniq([...exports, ...base.stock, ...demands.slice(0,2)]);
   return { exports, demands, stock };
 }
-function hash01(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); }
-  return ((h>>>0)%1000)/1000; }
+/* v3.9.37 — hash01 중복 정의 제거: p1_core.js 정의를 사용한다 */
 function goodName(id){ const g=GOODS.find(x=>x.id===id); return g?g.name:id; }
 function shipBuildInfo(port, ship){
   if(!port||!ship) return {ok:false,price:ship?ship.cost:0,label:'건조 불가'};
@@ -1965,10 +1964,7 @@ function isLand(x,y){ const my=Math.floor(y);
   let mx=Math.floor(x); mx=((mx%MASK_W)+MASK_W)%MASK_W;   // 경도 ±180° 둘레로 이어짐
   return landMask[my*MASK_W+mx]===1; }
 function isSeaClear(x,y,r=3){ return !isLand(x,y)&&!isLand(x+r,y)&&!isLand(x-r,y)&&!isLand(x,y+r)&&!isLand(x,y-r); }
-function nearestSea(x,y){ if(isSeaClear(x,y)) return {x,y};
-  for(let pass=0;pass<2;pass++) for(let r=4;r<400;r+=4) for(let a=0;a<360;a+=10){ let cx=x+r*Math.cos(a*Math.PI/180); const cy=y+r*Math.sin(a*Math.PI/180); cx=((cx%WORLD_W)+WORLD_W)%WORLD_W;
-    if(cy>6&&cy<WORLD_H-6&&(pass? !isLand(cx,cy) : isSeaClear(cx,cy))) return {x:cx,y:cy}; }
-  return {x,y}; }
+/* v3.9.37 — nearestSea 중복 정의 제거: p3_sail.js 정의를 사용한다 */
 
 
 /* ============================================================================
@@ -2855,13 +2851,19 @@ function toast(msg, ms = 2400){
 
 /* ===== 시세 (v3.8.3 — 가격 탄력성·관세·수요 희소도) ===== */
 const TRADE = {
-  buySpread: 0.02, sellSpread: 0.02,          // 교역소 수수 마진(매입 +2% · 매각 −2%)
-  buyFeeRate: 0.01, sellFeeRate: 0.015, sellFeeFlat: 1,   // 매입 시장세 1% · 매각 하역·검사 수수료 1.5%+1냥
+  // v3.9.37 — 근거리 교역 적자 완화(최소 조정): 스프레드 ±2%→±1% · 매입세 1%→0.5% · 매각수수료 1.5%+1→1%+0
+  buySpread: 0.01, sellSpread: 0.01,          // 교역소 수수 마진(매입 +1% · 매각 −1%)
+  buyFeeRate: 0.005, sellFeeRate: 0.01, sellFeeFlat: 0,   // 매입 시장세 0.5% · 매각 하역·검사 수수료 1%+0냥
   impactBuyK: 0.45, impactSellK: 0.40,         // 가격 충격 = K ÷ 항구 시장 깊이(많이 사면 오르고 많이 팔면 내린다)
   monthlyRecover: 0.70,                        // 월 시세는 기준 시세로 70%만 수렴(거래 충격이 서서히 회복)
   demandCloseDays: 2.0, demandFarDays: 20,     // 근원지 항해 일수: 2일 이내=경쟁권(프리미엄 최소) ~ 20일 이상=희소(최대)
   demandBaseLo: 0.90, demandBaseHi: 1.02,      // 수요 배율 (근거리 경쟁권): 0.90~1.02 — 운송비·관세를 빼면 남는 게 거의 없다
-  demandScarcityLo: 1.45, demandScarcityHi: 1.65 // 수요 배율 (장거리 희소품): 1.45~1.65
+  demandScarcityLo: 1.45, demandScarcityHi: 1.65, // 수요 배율 (장거리 희소품): 1.45~1.65
+  // v3.9.37 — 수출 특산→근거리 수요처 최소 차익 보장: 가장 가까운 값싼 근원지가 demandCloseDays 이내인
+  //   근거리 수요처(그 품목의 값싼 원산지가 아닌 항구)에 한해 최소 마진이 남는 수요 배율을 적용.
+  //   특산(SPECIALTY) 근원지 기준 / 수출(export) 근원지 기준으로 나눠 적용한다.
+  nearDemandSpecialtyLo: 1.00, nearDemandSpecialtyHi: 1.13,
+  nearDemandExportLo: 1.20, nearDemandExportHi: 1.36
 };
 const GOOD_SOURCE_CACHE = {};
 function goodSourceDays(port, goodId){
@@ -2884,7 +2886,38 @@ function goodSourceDays(port, goodId){
   GOOD_SOURCE_CACHE[key] = best;
   return best;
 }
+/* v3.9.37 — 가장 가까운 값싼 근원지(특산·수출 항구) 정보 — 거리만 보며 가격에는 의존하지 않는다 */
+function nearestCheapSourceInfo(port, goodId){
+  let best = null, bd = 1e9;
+  if (typeof PORTS_DATA !== 'undefined' && port){
+    for (const q of PORTS_DATA){
+      if (q.id === port.id) continue;
+      const ov = (typeof PORT_TRADE_OVERRIDE !== 'undefined' && PORT_TRADE_OVERRIDE[q.id]) || {};
+      const cheapHere = SPECIALTY[q.id] === goodId || (ov.exports && ov.exports.includes(goodId));
+      if (!cheapHere) continue;
+      let km;
+      try { km = wDist(port.x, port.y, q.x, q.y) * kmPerPxAt(port.x, port.y); } catch (e){ km = wDist(port.x, port.y, q.x, q.y) * 100; }
+      if (km < bd){ bd = km; best = q; }
+    }
+  }
+  return best ? { port: best, special: SPECIALTY[best.id] === goodId, days: bd / 200 } : null;
+}
+/* v3.9.37 — 수출 특산→근거리 수요처 최소 차익 보장 배율 (근거리 수요처가 아니면 0) */
+function nearDemandMult(port, goodId, seed){
+  if (!port) return 0;
+  const prof = portTradeProfile(port);
+  if (SPECIALTY[port.id] === goodId || prof.exports.includes(goodId)) return 0;   // 이 항구가 값싼 원산지면 대상 아님
+  const sd = goodSourceDays(port, goodId);
+  if (sd > TRADE.demandCloseDays) return 0;
+  const info = nearestCheapSourceInfo(port, goodId);
+  const sp = !!(info && info.special);
+  const lo = sp ? TRADE.nearDemandSpecialtyLo : TRADE.nearDemandExportLo;
+  const hi = sp ? TRADE.nearDemandSpecialtyHi : TRADE.nearDemandExportHi;
+  return lo + seed * (hi - lo);
+}
 function goodDemandMult(port, goodId, seed){
+  const near = nearDemandMult(port, goodId, seed);   // v3.9.37 — 근거리 수요처 최소 차익 보장
+  if (near > 0) return near;
   const sd = goodSourceDays(port, goodId);
   const scarcity = clamp((sd - TRADE.demandCloseDays) / Math.max(1, TRADE.demandFarDays - TRADE.demandCloseDays), 0, 1);
   const lo = TRADE.demandBaseLo + (TRADE.demandScarcityLo - TRADE.demandBaseLo) * scarcity;
@@ -2900,7 +2933,7 @@ function genMarket(port){
     if (SPECIALTY[port.id] === g.id) mult = 0.70 + seed * 0.07;
     else if (prof.exports.includes(g.id)) mult = 0.80 + seed * 0.08;
     else if (prof.demands.includes(g.id)) mult = goodDemandMult(port, g.id, seed);
-    else if (prof.stock.includes(g.id)) mult = 0.94 + seed * 0.16;
+    else if (prof.stock.includes(g.id)) mult = 0.94 + seed * 0.16;   // v3.9.37 — 근거리 보장은 수요(demands)·비취급 품목에만 (stock 은 기존 유지)
     else mult = goodDemandMult(port, g.id, seed);   // 취급 안 하는 품목도 근원지 거리로 수요 가치 결정
     mult *= rand(0.95, 1.05);
     m[g.id] = Math.max(2, Math.round(g.base * mult));
@@ -3084,6 +3117,47 @@ function fleetSepBlocksRepair(){ return isFleetSeparated() && !fleetSoloOnly(); 
 function fleetHolder(){ return (state && state.betrayers) ? (state.betrayers.find(b => b.holdsFleet) || null) : null; }
 function isFleetStolen(){ return !!fleetHolder(); }
 function cargoCapNow(){ return isFleetSeparated() ? Math.max(SATCHEL_CAP, cargoUsed()) : cargoCapacity(); }
+/* ===== v3.9.37 — 적재 초과 소프트락 방지: 배를 빼거나(매각·보관·파견·기함 교체) 적재 한도가 줄어드는 액션 판정 ===== */
+function shipCargoCapContribution(i){
+  const ships = (state && state.ships) || [];
+  const sh = (typeof SHIPS_MASTER !== 'undefined') ? SHIPS_MASTER.find(x => x.name === ships[i]) : null;
+  const lv = (typeof shipUpgradeLv === 'function') ? shipUpgradeLv(i, 'cargo') : 0;
+  return (sh ? sh.cargo : 25) + lv * 18;
+}
+/* 지정 배 인덱스들을 함대에서 뺀 뒤의 적재 한도 (지휘 한도 밖 초과 배는 원래 한도에 포함되지 않는다) */
+function cargoCapAfterRemovingIndices(indices){
+  const ships = (state && state.ships) || [];
+  const active = (typeof commandActiveIndices === 'function') ? commandActiveIndices(state) : ships.map((_, i) => i);
+  const rm = new Set(indices || []);
+  return active.reduce((sum, i) => rm.has(i) ? sum : sum + shipCargoCapContribution(i), 10);
+}
+/* 무역품 + 보급 무게 합산 (분리 중에도 합류 후 기준으로 함께 센다) */
+function fleetCargoTotal(){ return tradeCargoUsed(state) + supplyCargoWeight(state); }
+function fleetCargoOverflowNow(){ return Math.max(0, fleetCargoTotal() - cargoCapacity()); }
+function fleetCargoWouldOverflowAfterRemoving(indices){ return fleetCargoTotal() > cargoCapAfterRemovingIndices(indices); }
+const CARGO_OVERFLOW_TOAST = '📦 보급·화물이 새 적재 한도를 초과합니다 — 먼저 화물·보급을 줄여 주세요';
+function cargoOverflowBlockToast(){ toast(CARGO_OVERFLOW_TOAST, 2800); }
+/* v3.9.37 — 초과 보급 정리: 이미 적재 한도를 넘은 구세이브 등에서 한도까지 화약 → 식수/군량 순으로 즉시 비운다 */
+function jettisonExcessSupply(){
+  if (!state) return 0;
+  const cap = cargoCapacity();
+  if (fleetCargoTotal() <= cap) return 0;
+  let cutP = 0, cutW = 0, cutR = 0, guard = 0;
+  while (fleetCargoTotal() > cap && guard++ < 10000){
+    if ((state.powder || 0) > 0){ const t = Math.min(state.powder, 15); state.powder -= t; cutP += t; }
+    else if ((state.water || 0) > 0 && (state.water || 0) >= (state.rice || 0)){ const t = Math.min(state.water, 20); state.water -= t; cutW += t; }
+    else if ((state.rice || 0) > 0){ const t = Math.min(state.rice, 20); state.rice -= t; cutR += t; }
+    else break;
+  }
+  const total = cutP + cutW + cutR;
+  if (total > 0){
+    addLog(`🧹 초과 보급 정리 — 군량 −${cutR} · 식수 −${cutW} · 화약 −${cutP}`);
+    toast(`🧹 초과 보급 정리 — 군량 −${cutR} · 식수 −${cutW} · 화약 −${cutP}`, 2600);
+    renderHUD(true); if (typeof renderPortBody === 'function') renderPortBody();
+    autoSave();
+  }
+  return total;
+}
 
 /* ===== v3.1 부관 충성도 ===== */
 const ROLE_ICON = { '포술장':'💣', '항해사':'🧭', '측량사':'📐', '상인':'💰', '의사':'⚕️', '주방장':'🍳', '장수':'⚔️', '외교관':'🤝', '행정관':'📜' };
@@ -6421,8 +6495,11 @@ function shipRepairCost(){ const miss = (typeof shipFleetMissingHp === 'function
 /* v3.9.35 — 적재 한도 안에서 보급(군량·식수) 최대 증분 (군량·식수 무게 반영) */
 function supplyPurchaseFit(amt){
   if (!state) return 0;
-  if (typeof isFleetSeparated === 'function' && isFleetSeparated()) return amt;   // 함대 분리 중에는 보급 무게가 적재에 잡히지 않는다
-  const room = cargoCapNow() - cargoUsed();
+  // v3.9.37 — 분리 중에도 '본 함대(분리 전 전체 적재 한도)' 기준으로 상한 — 합류 시 적재 초과(room < 0) 방지
+  const _sep = (typeof isFleetSeparated === 'function' && isFleetSeparated());
+  const _cap = _sep ? cargoCapacity() : cargoCapNow();
+  const _used = _sep ? ((typeof tradeCargoUsed === 'function' ? tradeCargoUsed(state) : 0) + supplyCargoWeight(state)) : cargoUsed();
+  const room = _cap - _used;
   if (room <= 0) return 0;
   const baseW = supplyCargoWeight(state);
   const fits = (a) => supplyCargoWeight({ rice: (state.rice || 0) + a, water: (state.water || 0) + a, powder: state.powder || 0 }) - baseW <= room;
@@ -6460,11 +6537,14 @@ function quickRepair(){
 function buyPowder(){
   if (!state) return;
   if (state.silver < 30) { toast('은화 부족 (30냥)'); return; }
-  // v3.9.35 — 화약 40개의 보급 무게 증가분이 적재 한도를 넘으면 차단
-  if (!(typeof isFleetSeparated === 'function' && isFleetSeparated())){
+  // v3.9.35 — 화약 40개의 보급 무게 증가분이 적재 한도를 넘으면 차단 · v3.9.37 — 분리 중에도 본 함대(분리 전 전체 한도) 기준
+  {
+    const _sep = (typeof isFleetSeparated === 'function' && isFleetSeparated());
+    const _cap = _sep ? cargoCapacity() : cargoCapNow();
+    const _used = _sep ? ((typeof tradeCargoUsed === 'function' ? tradeCargoUsed(state) : 0) + supplyCargoWeight(state)) : cargoUsed();
     const before = supplyCargoWeight(state);
     const after = supplyCargoWeight({ rice: state.rice || 0, water: state.water || 0, powder: (state.powder || 0) + 40 });
-    if (cargoUsed() + (after - before) > cargoCapNow()){ toast('📦 적재량 부족 — 화약 적재 공간 없음', 2400); return; }
+    if (_used + (after - before) > _cap){ toast('📦 적재량 부족 — 화약 적재 공간 없음', 2400); return; }
   }
   state.silver -= 30; state.powder = (state.powder || 0) + 40; sfx('coin');
   toast('화약 +40 (30냥)', 1800);
@@ -6569,17 +6649,17 @@ function shareTierForPct(pct){
   return null;
 }
 function portShareTier(p){ return shareTierForPct(influencePct(p)); }
-function shareDiscountedTariff(base, pct, isOwn){   // 관세율 − 점유율 할인 %p — 하한 0%, 자국 항구(3%)는 최소 1%
+function shareDiscountedTariff(base, pct, isOwn){   // 관세율 − 점유율 할인 %p — 하한 0%, 자국 항구(2%)는 최소 1%
   const t = shareTierForPct(pct);
   const r = base - ((t ? t.cut : 0) / 100);
   return isOwn ? Math.max(0.01, r) : Math.max(0, r);
 }
-function portTariffRate(p){           // 관세율 — 자국 3% · 무소속 6% · 우방 5% · 중립 8% · 불화 15% · 적대 18% → 점유율 30/50/75%↑ 에서 −1/2/3%p
+function portTariffRate(p){           // 관세율 — v3.9.37 자국 2% · 무소속 6% · 우방 5% · 중립 8% · 불화 15% · 적대 18% → 점유율 30/50/75%↑ 에서 −1/2/3%p
   if (!p) return 0;
   const own = (state && state.player && state.player.faction) || '';
   const isOwn = p.owner === own;
   let base;
-  if (isOwn) base = 0.03;
+  if (isOwn) base = 0.02;
   else if (p.owner === '무소속') base = 0.06;
   else {
     const rel = (typeof diploRel === 'function') ? diploRel(p.owner) : 0;
@@ -6611,7 +6691,9 @@ function tradeSellQuote(p, id, q){     // q개 매각 견적 — 시장 충격 �
 function dailyUpkeepSilver(){          // 선단·선원 유지비(하루) — 초반 6냥, 함대·병력이 커질수록 는다
   if (!state) return 0;
   const ships = (state.ships || []).length;
-  return Math.round(0.4 + ships * 0.8 + (state.troops || 0) * 0.012);
+  // v3.9.37 — 나포선(captured)은 유지비 0.8 → 1.5냥/일/척 (수리·개조·승선 성능은 동일)
+  const capN = (typeof shipCapturedEnsure === 'function') ? shipCapturedEnsure().filter(Boolean).length : 0;
+  return Math.round(0.4 + ships * 0.8 + capN * 0.7 + (state.troops || 0) * 0.012);
 }
 function tradePrice(port, goodId, dir){
   const devBonus = clamp(((port.dev || 50) - 50) / 400, -0.05, 0.05);
@@ -6757,9 +6839,10 @@ function renderMarket(el, p){
     <div class="tiny" id="mkt-share-perk">${sharePerkHtml(p)}</div>
     ${(typeof mythPetraBuff === 'function' && mythPetraBuff()) ? `<div class="tiny" style="margin-bottom:4px;"><button class="paper-btn small" id="mkt-petra-notebook" onclick="openPetraNotebook()">📓 정화의 항해 수첩 — 전 세계 실시간 시세·위치 힌트</button></div>` : ''}
     ${ev.kinds ? `<div class="mkt-eval" title="보유 화물 전량을 현 항구 매각가로 팔 때의 예상 손익">📦 화물 평가 ${plBadge(ev.profit, ev.pct)} <span class="muted">현 항구 매각 기준 · ${ev.kinds}종</span></div>` : ''}
+    ${(typeof fleetCargoOverflowNow === 'function' && fleetCargoOverflowNow() > 0) ? `<div class="fleet-lock" id="mkt-cargo-over">⚠ 적재 ${fleetCargoTotal()}/${cargoCapacity()} 초과 — <button class="small" id="mkt-jettison-excess" onclick="jettisonExcessSupply()">🧹 초과 보급 정리</button> <span class="tiny">한도까지 군량·식수·화약을 즉시 비웁니다</span></div>` : ''}
     ${booms.length ? `<div class="muted" style="margin-bottom:4px;">🔥 이번 달 유행: ${booms.map(b => goodName(b.good) + ' ×' + b.mult).join(' · ')}</div>` : ''}
     <div>${rows}</div>
-    <p class="muted" style="margin-top:5px;">싸게 사서 비싸게 팔기 · 많이 사면 시세↑·많이 팔면 시세↓ (월 45%만 회복) · 매입세 1%·하역 수수료 1.5% · 유지비 ${dailyUpkeepSilver()}냥/일</p>
+    <p class="muted" style="margin-top:5px;">싸게 사서 비싸게 팔기 · 많이 사면 시세↑·많이 팔면 시세↓ (월 45%만 회복) · 매입세 0.5%·하역 수수료 1% · 유지비 ${dailyUpkeepSilver()}냥/일</p>
   </div>
   ${(typeof sqFacilityCardHtml === 'function') ? sqFacilityCardHtml('market', p) : ''}`;
 }
@@ -7007,6 +7090,7 @@ function renderShipyard(el, p){
   const _ships = state.ships || [];
   const _ua = (typeof shipUpgradesEnsure === 'function') ? shipUpgradesEnsure() : (state.shipUpgrades || []);
   const _ha = (typeof shipHpsEnsure === 'function') ? shipHpsEnsure() : (state.shipHps || []);
+  const _capFlags = (typeof shipCapturedEnsure === 'function') ? shipCapturedEnsure() : [];   // v3.9.37 나포선 표식
   const _flagIdx = _ships.indexOf(state.player.ship);
   const _repCost = _repairBlock ? 0 : ((typeof shipRepairCost === 'function') ? shipRepairCost() : 40);
   const _repLocked = (trainee || _repairBlock || _repCost <= 0);
@@ -7028,7 +7112,8 @@ function renderShipyard(el, p){
         : `<button class="small paper-btn dock-sell-btn" id="dock-sell-${i}" ${_fleetAdmin ? '' : `disabled title="${_adminLock}"`} onclick="openShipSellConfirm('active',${i})">💰 매각</button>`;
       act = `<span class="dock-acts"><button class="small paper-btn dock-store-btn" id="dock-store-${i}" ${_fleetAdmin ? '' : `disabled title="${_adminLock}"`} onclick="dockStoreShip(${i})">📦 이 항구에 보관</button>${_sellBtn}</span>`;
     }
-    return `<div class="dock-row" data-dock="active" data-idx="${i}"><span class="dock-nm">${isFlag ? '🚩 ' : ''}${esc(nm)}</span><span class="tiny dock-stat">${shipEffStatLineFor(sh, _up, _hp)}</span>${act}</div>`;
+    const _capBadge = _capFlags[i] ? ` <span class="badge cap-badge" style="background:#c0392b;color:#fff;font-size:9px;">나포</span> <span class="tiny cap-sell">매각 ${fmt(shipSellPrice(sh, _up, true))}냥 (40%)</span>` : '';
+    return `<div class="dock-row" data-dock="active" data-idx="${i}"${_capFlags[i] ? ' data-captured="1"' : ''}><span class="dock-nm">${isFlag ? '🚩 ' : ''}${esc(nm)}${_capBadge}</span><span class="tiny dock-stat">${shipEffStatLineFor(sh, _up, _hp)}</span>${act}</div>`;
   }).join('');
   const _dockStored = _allDock.map((d, i) => {
     const dp = getPort(d.portId);
@@ -7044,7 +7129,8 @@ function renderShipyard(el, p){
         : `<button class="small paper-btn dock-sell-btn" id="dock-sell-s-${i}" ${_fleetAdmin ? '' : `disabled title="${_adminLock}"`} onclick="openShipSellConfirm('stored',${i})">💰 매각</button>`;
       act = `<span class="dock-acts"><button class="small paper-btn dock-join-btn" id="dock-join-${i}" ${sep ? 'disabled' : ''} onclick="dockJoinFleet(${i})">⚓ 출격 합류</button><button class="small paper-btn dock-flag-btn" id="dock-flag-${i}" onclick="dockTakeFlagship(${i})">⛵ 기함으로 교체 출항</button>${_sellBtn}</span>`;
     } else act = `<span class="tiny dock-elsewhere" id="dock-elsewhere-${i}">⚓ ${esc(dp ? dp.name : '-')} 계류 중 — 그 항구에서만 꺼낼 수 있음</span>`;
-    return `<div class="dock-row ${isHere ? 'here' : 'away'}" data-dock="stored" data-idx="${i}" data-port="${esc(d.portId)}"><span class="dock-nm">📦 ${esc(d.name)}</span><span class="tiny dock-stat">${shipEffStatLineFor(sh, _sup, _shp)}</span>${act}</div>`;
+    const _capBadgeS = d.captured ? ` <span class="badge cap-badge" style="background:#c0392b;color:#fff;font-size:9px;">나포</span> <span class="tiny cap-sell">매각 ${fmt(shipSellPrice(sh, _sup, true))}냥 (40%)</span>` : '';
+    return `<div class="dock-row ${isHere ? 'here' : 'away'}" data-dock="stored" data-idx="${i}" data-port="${esc(d.portId)}"${d.captured ? ' data-captured="1"' : ''}><span class="dock-nm">📦 ${esc(d.name)}${_capBadgeS}</span><span class="tiny dock-stat">${shipEffStatLineFor(sh, _sup, _shp)}</span>${act}</div>`;
   }).join('');
   // v3.9.25 — 개조할 배 선택 (배별 개별 개조 · 배 크기별 개조비 배율)
   const _uIdx = (upgShipTarget != null && upgShipTarget >= 0 && upgShipTarget < _ships.length) ? upgShipTarget : Math.max(0, _flagIdx);
@@ -7064,6 +7150,7 @@ function renderShipyard(el, p){
       <button class="small" id="btn-repair" ${_repLocked ? 'disabled' : ''} onclick="quickRepair()">${_repCost > 0 ? `수리 ${_repCost}냥` : '수리 불필요'}</button>
       <button class="small" id="btn-powder" onclick="buyPowder()">화약 +40 · 30냥</button>
       <button class="small" id="btn-supply" onclick="quickSupply()">보급 +${_supAmt} · ${_supCost}냥</button>
+      ${(typeof fleetCargoOverflowNow === 'function' && fleetCargoOverflowNow() > 0) ? `<button class="small" id="btn-jettison-excess" onclick="jettisonExcessSupply()" title="적재 한도까지 군량·식수·화약을 즉시 비웁니다">🧹 초과 보급 정리</button>` : ''}
     </div>
     <div class="sect-t">⚓ 배 보관 · 계류소 <span class="tiny">이 항구 ${_hereDock.length}척 · 전체 ${_allDock.length}척</span></div>
     <div class="dock-box" id="dock-box">
@@ -7135,12 +7222,14 @@ function dockedParkActiveFleet(portId){
   const cap = (typeof crewCaptainsEnsure === 'function') ? crewCaptainsEnsure().slice() : ships.map(() => null);
   const ua = (typeof shipUpgradesEnsure === 'function') ? shipUpgradesEnsure().map(u => Object.assign({}, u)) : ships.map(() => null);
   const ha = (typeof shipHpsEnsure === 'function') ? shipHpsEnsure().slice() : ships.map(() => null);
+  const ca = (typeof shipCapturedEnsure === 'function') ? shipCapturedEnsure().slice() : ships.map(() => false);   // v3.9.37 — 나포선 표식
   ships.forEach((nm, i) => state.dockedShips.push({ name: nm, portId: portId, day: state.dayCount || 0, captain: cap[i] || null,
-    upg: ua[i] ? Object.assign({ cannon:0, hull:0, sail:0, cargo:0 }, ua[i]) : null, hp: ha[i] != null ? ha[i] : null }));
+    upg: ua[i] ? Object.assign({ cannon:0, hull:0, sail:0, cargo:0 }, ua[i]) : null, hp: ha[i] != null ? ha[i] : null, captured: !!ca[i] }));
   state.ships = [];
   if (typeof crewCaptainsEnsure === 'function') state.shipCaptains = [];
   if (Array.isArray(state.shipUpgrades)) state.shipUpgrades = [];
   if (Array.isArray(state.shipHps)) state.shipHps = [];
+  if (Array.isArray(state.shipCaptured)) state.shipCaptured = [];   // v3.9.37
   state.commandDirect = null;
   return ships;
 }
@@ -7153,6 +7242,7 @@ function fleetHandOverForNewShip(newName){
   if (typeof crewCaptainsEnsure === 'function') state.shipCaptains = [null];
   state.shipUpgrades = [{ cannon:0, hull:0, sail:0, cargo:0 }];
   state.shipHps = [null];
+  state.shipCaptured = [false];   // v3.9.37 — 새로 건조한 배는 나포선이 아니다
   state.player.ship = newName;
   fleetSetFlagshipStats(newName);
   state.fleetPortId = state.player.curPort;
@@ -7208,6 +7298,8 @@ function buyShipConfirm(name){
   const info = shipBuildInfo(p, sh);
   if (!info.ok){ toast('건조 불가 항구'); closeGenericModal(); return; }
   if (state.silver < info.price){ toast('은화 부족 (' + info.price + '냥)'); closeGenericModal(); return; }
+  // v3.9.37 — 분리 중 새 배 건조: 기존 함대가 모두 계류되고 새 배 1척만 남는다 — 적재 초과면 차단
+  if (typeof fleetCargoTotal === 'function' && fleetCargoTotal() > 10 + (sh.cargo || 25)){ cargoOverflowBlockToast(); closeGenericModal(); return; }
   closeGenericModal();
   state.silver -= info.price;
   const ho = fleetHandOverForNewShip(name);
@@ -7228,12 +7320,15 @@ function dockStoreShip(idx){
   const nm = ships[idx]; if (!nm) return;
   if (ships.length <= 1){ toast('⚠ 마지막 1척은 보관할 수 없습니다 — 기함이 하나는 있어야 합니다', 2600); return; }
   if (idx === ships.indexOf(state.player.ship)){ toast('🚩 기함은 보관할 수 없습니다 — 먼저 다른 배를 기함으로 바꾸세요', 2600); return; }
+  // v3.9.37 — 보관으로 적재 한도가 줄어 적재(무역품+보급)가 초과되면 차단
+  if (typeof fleetCargoWouldOverflowAfterRemoving === 'function' && fleetCargoWouldOverflowAfterRemoving([idx])){ cargoOverflowBlockToast(); return; }
   const p = getPort(state.player.curPort);
-  // v3.9.25 — 보관할 배의 개조·현재 내구도도 계류 기록에 함께 보관
+  // v3.9.25 — 보관할 배의 개조·현재 내구도도 계류 기록에 함께 보관 · v3.9.37 나포선 표식
   const _ua = (typeof shipUpgradesEnsure === 'function') ? shipUpgradesEnsure() : [];
   const _ha = (typeof shipHpsEnsure === 'function') ? shipHpsEnsure() : [];
   const _upg = _ua[idx] ? Object.assign({ cannon:0, hull:0, sail:0, cargo:0 }, _ua[idx]) : null;
   const _hp = _ha[idx] != null ? _ha[idx] : null;
+  const _capFlag = (typeof shipIsCaptured === 'function') ? shipIsCaptured(idx) : false;
   let _cap = null;
   if (typeof crewSpliceShip === 'function'){
     // v3.9.24 — 함장 배정도 함께 제거되고, 계류 기록에 함장 이름을 남긴다
@@ -7242,7 +7337,7 @@ function dockStoreShip(idx){
     crewSpliceShip(idx, 1);
   } else ships.splice(idx, 1);
   state.dockedShips = state.dockedShips || [];
-  state.dockedShips.push({ name: nm, portId: p.id, day: state.dayCount || 0, captain: _cap, upg: _upg, hp: _hp });
+  state.dockedShips.push({ name: nm, portId: p.id, day: state.dayCount || 0, captain: _cap, upg: _upg, hp: _hp, captured: !!_capFlag });   // v3.9.37
   upgShipTarget = null;
   if (Array.isArray(state.commandDirect)) state.commandDirect = state.commandDirect.filter(n => ships.includes(n));
   addLog(`📦 ${nm} 보관 — ${p.name} 계류소 (유지비 부담 없음)`);
@@ -7261,7 +7356,7 @@ function dockJoinFleet(i){
   if (isFleetSeparated()){ toast('🚶 함대는 ' + ((getPort(fleetPortIdNow()) || {}).name || '-') + '에 있습니다 — [⛵ 기함으로 교체 출항]을 누르세요', 2800); return; }
   list.splice(i, 1);
   state.ships = state.ships || [];
-  if (typeof crewPushShip === 'function') crewPushShip(rec.name, rec.captain || null, rec.upg || null, rec.hp); else state.ships.push(rec.name);   // v3.9.24 함장 복원 · v3.9.25 개조/내구 복원
+  if (typeof crewPushShip === 'function') crewPushShip(rec.name, rec.captain || null, rec.upg || null, rec.hp, !!rec.captured); else state.ships.push(rec.name);   // v3.9.24 함장 복원 · v3.9.25 개조/내구 복원 · v3.9.37 나포 표식
   state.commandDirect = null;
   const excess = (typeof commandExcessCount === 'function') ? commandExcessCount() : 0;
   const p = getPort(state.player.curPort);
@@ -7284,6 +7379,12 @@ function dockTakeFlagship(i){
   if (typeof mythAmphibFlagship === 'function' && mythAmphibFlagship() && isLand(state.player.x, state.player.y)){
     toast('🛞 육지 위에서는 수륙양용선 기함을 바꿀 수 없습니다 — 항구·바다로 나온 뒤 변경하세요', 2600); return;
   }
+  // v3.9.37 — 분리 중 기함 교체: 기존 함대는 계류되고 이 배 1척만 남는다 — 적재(무역품+보급)가 새 한도를 넘으면 차단
+  if (isFleetSeparated()){
+    const _sh = SHIPS_MASTER.find(x => x.name === nm) || {};
+    const _capAfter = 10 + (_sh.cargo || 25) + (((rec.upg && rec.upg.cargo) || 0) * 18);
+    if (typeof fleetCargoTotal === 'function' && fleetCargoTotal() > _capAfter){ cargoOverflowBlockToast(); return; }
+  }
   list.splice(i, 1);
   let parkedN = 0, oldName = '';
   if (isFleetSeparated()){
@@ -7292,7 +7393,7 @@ function dockTakeFlagship(i){
     parkedN = dockedParkActiveFleet(fp).length;
   }
   state.ships = state.ships || [];
-  if (typeof crewUnshiftShip === 'function') crewUnshiftShip(nm, rec.captain || null, rec.upg || null, rec.hp); else state.ships.unshift(nm);   // v3.9.24 함장 · v3.9.25 개조/내구 복원
+  if (typeof crewUnshiftShip === 'function') crewUnshiftShip(nm, rec.captain || null, rec.upg || null, rec.hp, !!rec.captured); else state.ships.unshift(nm);   // v3.9.24 함장 · v3.9.25 개조/내구 복원 · v3.9.37 나포 표식
   state.commandDirect = null;
   state.player.ship = nm;
   fleetSetFlagshipStats(nm, rec.hp);   // v3.9.25 — 계류 중이던 배의 저장 내구도 그대로 (풀피 금지)
@@ -7320,7 +7421,7 @@ function dockMergeHere(){
   if (isFleetSeparated()){ toast('🚶 함대는 ' + ((getPort(fleetPortIdNow()) || {}).name || '-') + '에 있습니다 — [⛵ 기함으로 교체 출항]을 누르세요', 2800); return; }
   const names = here.map(d => d.name);
   state.dockedShips = (state.dockedShips || []).filter(d => d.portId !== pid);
-  if (typeof crewPushShip === 'function'){ here.forEach(d => crewPushShip(d.name, d.captain || null, d.upg || null, d.hp)); }   // v3.9.24 함장 · v3.9.25 개조/내구 복원
+  if (typeof crewPushShip === 'function'){ here.forEach(d => crewPushShip(d.name, d.captain || null, d.upg || null, d.hp, !!d.captured)); }   // v3.9.24 함장 · v3.9.25 개조/내구 복원 · v3.9.37 나포 표식
   else {
     state.ships = (state.ships || []).concat(names);
     if (typeof crewCaptainsEnsure === 'function'){ const _cap = crewCaptainsEnsure(); here.forEach(d => _cap.push(d.captain && (state.officers || []).includes(d.captain) ? d.captain : null)); }
@@ -7391,14 +7492,14 @@ function shipSellTarget(kind, idx){
     const sh = SHIPS_MASTER.find(x => x.name === nm) || {};
     const up = (typeof shipUpgOf === 'function') ? shipUpgOf(idx) : { cannon:0, hull:0, sail:0, cargo:0 };
     const hp = (typeof shipHpAt === 'function') ? shipHpAt(idx) : state.shipHp;
-    return { kind, idx, nm, sh, up, hp, maxHp: sh.hp + (up.hull || 0) * 25, captain: (typeof shipCaptainOf === 'function') ? shipCaptainOf(idx) : null };
+    return { kind, idx, nm, sh, up, hp, maxHp: sh.hp + (up.hull || 0) * 25, captain: (typeof shipCaptainOf === 'function') ? shipCaptainOf(idx) : null, captured: (typeof shipIsCaptured === 'function') ? shipIsCaptured(idx) : false };
   }
   const rec = (state.dockedShips || [])[idx]; if (!rec || !rec.name) return null;
   const sh = SHIPS_MASTER.find(x => x.name === rec.name) || {};
   const up = Object.assign({ cannon:0, hull:0, sail:0, cargo:0 }, rec.upg || {});
   const maxHp = ((sh.hp) || 120) + (up.hull || 0) * 25;
   const hp = rec.hp != null ? rec.hp : maxHp;
-  return { kind, idx, nm: rec.name, sh, up, hp, maxHp, captain: rec.captain || null, rec };
+  return { kind, idx, nm: rec.name, sh, up, hp, maxHp, captain: rec.captain || null, rec, captured: !!rec.captured };
 }
 function shipSellBlocked(kind, idx){
   const t = shipSellTarget(kind, idx);
@@ -7409,6 +7510,8 @@ function shipSellBlocked(kind, idx){
     if ((state.fleetMissions || []).some(m => m && m.ship === t.nm)) return '🛰 파견 중인 배는 매각할 수 없습니다 — 귀환 후';
     if ((state.ships || []).length <= 1) return '⚠ 마지막 1척은 매각할 수 없습니다 — 기함이 하나는 있어야 합니다';
     if (idx === (state.ships || []).indexOf(state.player.ship)) return '🚩 기함은 매각할 수 없습니다 — 먼저 다른 배를 기함으로 바꾸세요';
+    // v3.9.37 — 매각으로 적재 한도가 줄어 적재(무역품+보급)가 초과되면 차단
+    if (typeof fleetCargoWouldOverflowAfterRemoving === 'function' && fleetCargoWouldOverflowAfterRemoving([idx])) return CARGO_OVERFLOW_TOAST;
   }
   return '';
 }
@@ -7417,12 +7520,13 @@ function openShipSellConfirm(kind, idx){
   const why = shipSellBlocked(kind, idx);
   if (why){ toast(why, 2600); return; }
   const t = shipSellTarget(kind, idx); if (!t) return;
-  const price = shipSellPrice(t.sh, t.up);
+  const price = shipSellPrice(t.sh, t.up, t.captured);
   const upTxt = shipUpgSummary(t.up);
   const tier = (typeof shipUpgTierTxt === 'function') ? shipUpgTierTxt(t.sh) : '';
-  const html = `<div class="sell-head"><b>${esc(t.nm)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(tier)}</span> <span class="tiny">${kind === 'active' ? '이 항해 함대' : '계류 보관함'}</span></div>` +
+  const _basePct = t.captured ? 40 : 55;   // v3.9.37 — 나포선은 신조가 40%
+  const html = `<div class="sell-head"><b>${esc(t.nm)}</b> ${t.captured ? '<span class="badge cap-badge" id="ship-sell-captured" style="background:#c0392b;color:#fff;">나포</span> ' : ''}<span class="badge" style="background:#5c4a72;color:#fff;">${esc(tier)}</span> <span class="tiny">${kind === 'active' ? '이 항해 함대' : '계류 보관함'}</span></div>` +
     `<div class="sell-line" id="ship-sell-stats">내구 <b>${Math.round(t.hp)}/${t.maxHp}</b> · 개조 <b>${esc(upTxt)}</b></div>` +
-    `<div class="sell-line" id="ship-sell-price">매각가 <b>${fmt(price)}냥</b> <span class="tiny">신조가 ${fmt(t.sh.cost || 0)}냥의 55% + 개조비 ${fmt(shipUpgSpent(t.sh, t.up))}냥의 40%</span></div>` +
+    `<div class="sell-line" id="ship-sell-price">매각가 <b>${fmt(price)}냥</b> <span class="tiny">신조가 ${fmt(t.sh.cost || 0)}냥의 ${_basePct}% + 개조비 ${fmt(shipUpgSpent(t.sh, t.up))}냥의 40%</span></div>` +
     (t.captain ? `<p class="dm-note">👤 함장 ${esc(t.captain)} — 매각 시 자동 해제</p>` : `<p class="dm-note">👤 배정된 함장 없음</p>`) +
     `<p class="sc-note">매각하면 이 배는 함대에서 사라지며 되돌릴 수 없습니다.</p>` +
     `<div class="sc-btns">` +
@@ -7436,7 +7540,8 @@ function sellShip(kind, idx){
   const why = shipSellBlocked(kind, idx);
   if (why){ toast(why, 2600); return false; }
   const t = shipSellTarget(kind, idx); if (!t) return false;
-  const price = shipSellPrice(t.sh, t.up);
+  const price = shipSellPrice(t.sh, t.up, t.captured);
+  const _basePct = t.captured ? 40 : 55;   // v3.9.37 — 나포선 신조가 40%
   if (kind === 'active'){
     const cap = t.captain;
     crewSpliceShip(idx, 1);   // 함장 자동 해제 · 개조/내구 배열 동시 정리
@@ -7444,14 +7549,14 @@ function sellShip(kind, idx){
     upgShipTarget = null;
     state.silver = (state.silver || 0) + price;
     addLog(`💰 ${t.nm} 매각 — ${fmt(price)}냥${cap ? ' (함장 ' + cap + ' 해제)' : ''}`);
-    if (typeof v35History === 'function') v35History('ship-sell', `💰 ${t.nm} 매각 — ${fmt(price)}냥 (신조가 55% + 개조비 40% · 내구 ${Math.round(t.hp)}/${t.maxHp}${cap ? ' · 함장 ' + cap + ' 해제' : ''})`);
+    if (typeof v35History === 'function') v35History('ship-sell', `💰 ${t.nm} 매각 — ${fmt(price)}냥 (신조가 ${_basePct}% + 개조비 40% · 내구 ${Math.round(t.hp)}/${t.maxHp}${cap ? ' · 함장 ' + cap + ' 해제' : ''})`);
     sfx('coin'); toast(`💰 ${t.nm} 매각 — ${fmt(price)}냥${cap ? ' · 함장 ' + cap + ' 해제' : ''}`, 2600);
   } else {
     const list = state.dockedShips || [];
     list.splice(idx, 1);
     state.silver = (state.silver || 0) + price;
     addLog(`💰 ${t.nm} 매각 (계류 보관함) — ${fmt(price)}냥`);
-    if (typeof v35History === 'function') v35History('ship-sell', `💰 ${t.nm} 매각 — ${fmt(price)}냥 (계류 보관함 · 신조가 55% + 개조비 40%)`);
+    if (typeof v35History === 'function') v35History('ship-sell', `💰 ${t.nm} 매각 — ${fmt(price)}냥 (계류 보관함 · 신조가 ${_basePct}% + 개조비 40%)`);
     sfx('coin'); toast(`💰 ${t.nm} 매각 — ${fmt(price)}냥`, 2600);
   }
   closeGenericModal();
@@ -10987,7 +11092,8 @@ function surrenderCaptureEnemyShips(ids){
     // v3.9.27 — 실제 잔여 내구도 승계 (풀피 편입 금지)
     const remainHp = Math.max(10, Math.round(Math.max(0, s.hp) / Math.max(1, s.maxHp) * mxBase));
     if (!isSub){
-      if (typeof crewPushShip === 'function') crewPushShip(nm, null, null, remainHp); else { state.ships = state.ships || []; state.ships.push(nm); }
+      // v3.9.37 — 나포 편입선은 captured: true 표식 (매각가 40% · 유지비 1.5냥/일)
+      if (typeof crewPushShip === 'function') crewPushShip(nm, null, null, remainHp, true); else { state.ships = state.ships || []; state.ships.push(nm); if (typeof shipCapturedEnsure === 'function'){ const _c = shipCapturedEnsure(); _c[_c.length - 1] = true; } }
     } else {
       // v3.9.27 — 부하 신분: 나포선은 상관 함대(소속 수군)에 귀속 · 공적/신뢰/명성/포상 은화만 지급
       const rw = btSurrenderShipReward(nm);
@@ -13936,7 +14042,8 @@ function govEscortText(){
 function govFleetAccompaniedForBattle(opts){
   const s = state && state.superior; if (!s) return false;
   // v3.9.27 — 개인 임무(단독 파견) 중에는 상관 함대 미동행 (보급 호송만 예외)
-  if (s.mission && s.mission.type !== 'voyage') return s.mission.type === 'convoy';
+  // v3.9.37 — 부하 배 위임(delegated) 중에는 단독 개인 임무가 아니므로 일반 항해처럼 동행 판정
+  if (s.mission && s.mission.type !== 'voyage' && !s.mission.delegated) return s.mission.type === 'convoy';
   if (typeof superiorAccompanied === 'function' && superiorAccompanied()) return true;
   if (s.companionVoyage) return true;
   if (s.mission && s.mission.type === 'convoy') return true;
@@ -15008,7 +15115,8 @@ function superiorAccompanied(){
   // v3.9.30 — 동행 원정(companionVoyage)이 실제로 진행 중이면 개인 임무가 병행 중이어도 같은 함대(동행)다
   if (s.companionVoyage) return true;
   // v3.9.27 — 개인 임무(단독 파견) 중에는 동행이 아니다 (동행 플래그가 남아 있어도)
-  if (s.mission && s.mission.type !== 'voyage') return false;
+  // v3.9.37 — 부하 배 위임(delegated) 중에는 단독 개인 임무가 아니므로 동행 판정을 막지 않는다
+  if (s.mission && s.mission.type !== 'voyage' && !s.mission.delegated) return false;
   return !!(s.accompanied || (s.mission && s.mission.type === 'voyage'));
 }
 function superiorHomePort(){
@@ -18849,6 +18957,8 @@ function commandNextRankHint(){
 function commandPersonalSoloActive(st){
   st = st || state;
   const s = st && st.superior;
+  // v3.9.37 — 부하 배 위임 수행 중에는 '단독 개인 임무'가 아니다 (전 함대 정상 동원)
+  if (s && s.mission && s.mission.delegated) return false;
   return !!(s && s.mission && s.mission.type !== 'voyage');
 }
 /* v3.9.27 — 지금 실제 동원되는 배 인덱스 (평소엔 전 함대, 개인 임무 중엔 직급 한도 안의 배만) */
@@ -24473,6 +24583,11 @@ function mythBuildAmphibious(force){
   if (typeof isFleetSeparated === 'function' && isFleetSeparated() && !force){
     if (typeof openDockBuildConfirm === 'function'){ openDockBuildConfirm(AMPH_SHIP_NAME, { amphib: true }); return null; }
   }
+  // v3.9.37 — 수륙양용선은 적재 80(+10)이라 분리 중 함대 인수 시 적재 초과면 차단
+  if (typeof isFleetSeparated === 'function' && isFleetSeparated() && typeof fleetCargoTotal === 'function'){
+    const _ash = SHIPS_MASTER.find(x => x.name === AMPH_SHIP_NAME) || { cargo: 80 };
+    if (fleetCargoTotal() > 10 + (_ash.cargo || 80)){ cargoOverflowBlockToast(); return null; }
+  }
   state.silver -= AMPH_COST_SILVER;
   let _parkedN = 0, _oldPortName = '';
   if (typeof isFleetSeparated === 'function' && isFleetSeparated()){
@@ -28763,6 +28878,22 @@ function shipHpsEnsure(st){
   }
   return st.shipHps;
 }
+/* v3.9.37 — 나포선 표식(state.shipCaptured: state.ships 와 같은 길이의 불리언 배열). 구세이브 일반 배는 false. */
+function shipCapturedEnsure(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  if (!st) return [];
+  const ships = st.ships || [];
+  if (!Array.isArray(st.shipCaptured)) st.shipCaptured = [];
+  while (st.shipCaptured.length < ships.length) st.shipCaptured.push(false);
+  if (st.shipCaptured.length > ships.length) st.shipCaptured.length = ships.length;
+  for (let i = 0; i < ships.length; i++) st.shipCaptured[i] = !!st.shipCaptured[i];
+  return st.shipCaptured;
+}
+function shipIsCaptured(idx){
+  if (typeof state === 'undefined' || !state) return false;
+  const arr = shipCapturedEnsure();
+  return !!arr[idx];
+}
 function shipUpgOf(idx){ const ua = shipUpgradesEnsure(); return ua[idx] || shipUpgZero(); }
 function shipUpgradeLv(idx, id){ const u = shipUpgOf(idx); return (u && u[id]) || 0; }
 function shipFlagIndex(){ return state ? (state.ships || []).indexOf(state.player.ship) : -1; }
@@ -28802,9 +28933,11 @@ function shipRepairAll(){
   const fi = shipFlagIndex();
   if (fi >= 0){ state.shipMaxHp = shipMaxHpAt(fi); state.shipHp = state.shipHps[fi]; }
 }
-function shipSellPrice(sh, up){
+function shipSellPrice(sh, up, captured){
   if (!sh) return 0;
-  return Math.round((sh.cost || 0) * 0.55) + Math.round(shipUpgSpent(sh, up) * 0.40);
+  // v3.9.37 — 나포선(captured)은 매각가 신조가 55% → 40% (개조비 40%는 유지)
+  const baseRate = captured ? 0.40 : 0.55;
+  return Math.round((sh.cost || 0) * baseRate) + Math.round(shipUpgSpent(sh, up) * 0.40);
 }
 function shipUpgSummary(u){
   u = u || shipUpgZero();
@@ -28825,6 +28958,7 @@ function crewEnsureDefaults(st){
   st.fleetMissions.forEach(m => { if (!Array.isArray(m.escorts)) m.escorts = []; else m.escorts = m.escorts.filter(e => e && e.ship); });   // v3.9.28 — 구세이브 호환
   if (typeof shipUpgradesEnsure === 'function') shipUpgradesEnsure(st);   // v3.9.25 — 배별 개조 배열
   if (typeof shipHpsEnsure === 'function') shipHpsEnsure(st);             // v3.9.25 — 배별 내구도 배열
+  if (typeof shipCapturedEnsure === 'function') shipCapturedEnsure(st);   // v3.9.37 — 나포선 표식 배열
   crewCaptainsEnsure(st);
   return st;
 }
@@ -28856,18 +28990,21 @@ function crewSpliceShip(idx, n){
   const cap = crewCaptainsEnsure();
   const ua = shipUpgradesEnsure();
   const ha = shipHpsEnsure();
+  const ca = (typeof shipCapturedEnsure === 'function') ? shipCapturedEnsure() : [];
   const cnt = (n == null) ? 1 : n;
   state.ships.splice(idx, cnt);
   cap.splice(idx, cnt);
   ua.splice(idx, cnt);
   ha.splice(idx, cnt);
+  if (Array.isArray(ca)) ca.splice(idx, cnt);
 }
-function crewPushShip(name, captain, upg, hp){
+function crewPushShip(name, captain, upg, hp, captured){
   if (!state) return;
   state.ships = state.ships || [];
   const cap = crewCaptainsEnsure();
   const ua = shipUpgradesEnsure();
   const ha = shipHpsEnsure();
+  const ca = (typeof shipCapturedEnsure === 'function') ? shipCapturedEnsure() : null;
   state.ships.push(name);
   cap.push((captain && (state.officers || []).includes(captain)) ? captain : null);
   const u = shipUpgNorm(upg);
@@ -28875,13 +29012,15 @@ function crewPushShip(name, captain, upg, hp){
   const mx = shipMaxHpOf(shipMasterOf(name), u);
   const hv = (hp != null && Number.isFinite(Number(hp))) ? Math.max(0, Math.min(mx, Math.round(hp))) : mx;
   ha.push(hv);
+  if (Array.isArray(ca)) ca.push(!!captured);   // v3.9.37 — 나포선 표식
 }
-function crewUnshiftShip(name, captain, upg, hp){
+function crewUnshiftShip(name, captain, upg, hp, captured){
   if (!state) return;
   state.ships = state.ships || [];
   const cap = crewCaptainsEnsure();
   const ua = shipUpgradesEnsure();
   const ha = shipHpsEnsure();
+  const ca = (typeof shipCapturedEnsure === 'function') ? shipCapturedEnsure() : null;
   state.ships.unshift(name);
   cap.unshift((captain && (state.officers || []).includes(captain)) ? captain : null);
   const u = shipUpgNorm(upg);
@@ -28889,6 +29028,7 @@ function crewUnshiftShip(name, captain, upg, hp){
   const mx = shipMaxHpOf(shipMasterOf(name), u);
   const hv = (hp != null && Number.isFinite(Number(hp))) ? Math.max(0, Math.min(mx, Math.round(hp))) : mx;
   ha.unshift(hv);
+  if (Array.isArray(ca)) ca.unshift(!!captured);   // v3.9.37 — 나포선 표식
 }
 
 /* ---------- 부하 배정 상태 ---------- */
@@ -29448,14 +29588,16 @@ function startFleetMission(idx, kind, escortIdx){
   const ships = state.ships || [];
   const ship = ships[idx], captain = chk.captain;
   const escSel = fleetMissionEscortSanitize(idx, escortIdx != null ? escortIdx : __fmEscortPick);   // v3.9.28 — 호위선 최대 2척
-  const escRecs = escSel.map(e => ({ ship: e.ship, captain: e.captain, upg: shipUpgNorm(e.upg), hp: e.hp }));
+  const escRecs = escSel.map(e => ({ ship: e.ship, captain: e.captain, upg: shipUpgNorm(e.upg), hp: e.hp, captured: (typeof shipIsCaptured === 'function') ? shipIsCaptured(e.idx) : false }));
+  // v3.9.37 — 파견으로 빠지는 배들 뒤 적재(무역품+보급)가 새 적재 한도를 넘으면 차단
+  if (typeof fleetCargoWouldOverflowAfterRemoving === 'function' && fleetCargoWouldOverflowAfterRemoving(escSel.map(e => e.idx).concat([idx]))){ cargoOverflowBlockToast(); return null; }
   const days = fleetMissionDaysFor(kind, captain, escRecs);
   const portId = state.player.curPort;
   const seq = (state.fleetMissionSeq = (state.fleetMissionSeq || 0) + 1);
   const mainUpg = shipUpgNorm(shipUpgOf(idx)), mainHp = shipHpAt(idx);
   const m = { id: 'fm' + ((state.dayCount || 0) + '_' + seq), kind, ship, captain, portId, homePortId: portId,
               startDay: state.dayCount || 0, endDay: (state.dayCount || 0) + days, days,
-              upg: mainUpg, hp: mainHp, escorts: escRecs };
+              upg: mainUpg, hp: mainHp, escorts: escRecs, captured: (typeof shipIsCaptured === 'function') ? shipIsCaptured(idx) : false };
   // 주함 + 호위선을 큰 인덱스부터 안전하게 분리 (개조·내구·함장 배열 동시 유지 via crewSpliceShip)
   escSel.map(e => e.idx).concat([idx]).sort((a, b) => b - a).forEach(i => crewSpliceShip(i, 1));
   state.fleetMissions = state.fleetMissions || [];
@@ -29613,7 +29755,9 @@ function startSuperiorDelegateMission(mainIdx, escortIdx){
   const ships = state.ships || [];
   const ship = ships[idx], captain = chk.captain;
   const escSel = fleetMissionEscortSanitize(idx, escortIdx != null ? escortIdx : __svDelEsc);
-  const escRecs = escSel.map(e => ({ ship: e.ship, captain: e.captain, upg: shipUpgNorm(e.upg), hp: e.hp }));
+  const escRecs = escSel.map(e => ({ ship: e.ship, captain: e.captain, upg: shipUpgNorm(e.upg), hp: e.hp, captured: (typeof shipIsCaptured === 'function') ? shipIsCaptured(e.idx) : false }));
+  // v3.9.37 — 파견으로 빠지는 배들 뒤 적재(무역품+보급)가 새 적재 한도를 넘으면 차단
+  if (typeof fleetCargoWouldOverflowAfterRemoving === 'function' && fleetCargoWouldOverflowAfterRemoving(escSel.map(e => e.idx).concat([idx]))){ cargoOverflowBlockToast(); return null; }
   const exp = superiorDelegateExpected(m0, idx, escSel);
   const days = exp ? exp.days : superiorDelegateDays(m0.type, captain);
   const portId = state.player.curPort;
@@ -29624,7 +29768,7 @@ function startSuperiorDelegateMission(mainIdx, escortIdx){
     trust: m0.trust || 3, deadlineDay: m0.deadlineDay || null, risk: m0.risk || 1, targetPortId: m0.targetPortId || null };
   const fm = { id: 'fm' + ((state.dayCount || 0) + '_' + seq), kind: fk, ship, captain, portId, homePortId: portId,
     startDay: state.dayCount || 0, endDay: (state.dayCount || 0) + days, days,
-    upg: mainUpg, hp: mainHp, escorts: escRecs, superiorDelegate: true, missionSnap };
+    upg: mainUpg, hp: mainHp, escorts: escRecs, superiorDelegate: true, missionSnap, captured: (typeof shipIsCaptured === 'function') ? shipIsCaptured(idx) : false };
   // 주함 + 호위선을 큰 인덱스부터 안전하게 분리 (개조·내구·함장 배열 동시 유지 via crewSpliceShip)
   escSel.map(e => e.idx).concat([idx]).sort((a, b) => b - a).forEach(i => crewSpliceShip(i, 1));
   state.fleetMissions = state.fleetMissions || [];
@@ -29692,8 +29836,8 @@ function resolveSuperiorDelegatedMission(m){
     res.damagePaid = pay;
   }
   // 주함 + 호위선 복귀 (개조·내구·함장 보존 — 실패 시 주함 내구만 손상 반영)
-  crewPushShip(m.ship, m.captain, m.upg, m.hp);
-  escs.forEach(e => crewPushShip(e.ship, e.captain, e.upg, e.hp));
+  crewPushShip(m.ship, m.captain, m.upg, m.hp, !!m.captured);   // v3.9.37 — 나포선 표식 복원
+  escs.forEach(e => crewPushShip(e.ship, e.captain, e.upg, e.hp, !!e.captured));
   state.stats = state.stats || {};
   state.stats.fleetMissions = (state.stats.fleetMissions || 0) + 1;
   res.growthLines = (typeof growthOnFleetMission === 'function') ? growthOnFleetMission(m, res, escs) : [];
@@ -29810,8 +29954,8 @@ function resolveFleetMission(m){
   // v3.9.29 — 파견 미션 실전 경험 성장 (주함 + 호위 함장) · 상승 시 보고 모달 1줄
   res.growthLines = (typeof growthOnFleetMission === 'function') ? growthOnFleetMission(m, res, escs) : [];
   // ── 배·함장 복귀 (v3.9.28 — 주함 + 호위선 전원, 개조·내구·함장 그대로)
-  crewPushShip(m.ship, m.captain, m.upg, m.hp);
-  escs.forEach(e => crewPushShip(e.ship, e.captain, e.upg, e.hp));
+  crewPushShip(m.ship, m.captain, m.upg, m.hp, !!m.captured);   // v3.9.37 — 나포선 표식 복원
+  escs.forEach(e => crewPushShip(e.ship, e.captain, e.upg, e.hp, !!e.captured));
   state.stats = state.stats || {};
   state.stats.fleetMissions = (state.stats.fleetMissions || 0) + 1;
   addLog(`🛰 ${m.ship} 귀환 — ${def.name} ${res.success ? '완수' : '차질'} · 은화 ${res.silver >= 0 ? '+' : ''}${fmt(res.silver)} · 명성 ${res.rep >= 0 ? '+' : ''}${res.rep}`);
@@ -29934,7 +30078,7 @@ function officerDesert(name, opts){
       if (ei >= 0){
         const e = m.escorts.splice(ei, 1)[0];
         if (opts.stealShip){ stolenShip = e.ship; lines.push(`호위선 ${e.ship} 끌고 도주 — 영구 상실`); }
-        else { crewPushShip(e.ship, null, e.upg, e.hp); missionAbortedShip = e.ship; lines.push(`파견 중단 — 호위선 ${e.ship}만 무사 귀환`); }
+        else { crewPushShip(e.ship, null, e.upg, e.hp, !!e.captured); missionAbortedShip = e.ship; lines.push(`파견 중단 — 호위선 ${e.ship}만 무사 귀환`); }
       }
     } else {
       state.fleetMissions = (state.fleetMissions || []).filter(x => x.id !== m.id);
@@ -29942,11 +30086,11 @@ function officerDesert(name, opts){
         stolenShip = m.ship;
         lines.push(`파견 배 ${m.ship} 끌고 도주 — 영구 상실`);
       } else {
-        crewPushShip(m.ship, null, m.upg, m.hp);
+        crewPushShip(m.ship, null, m.upg, m.hp, !!m.captured);
         missionAbortedShip = m.ship;
         lines.push(`파견 중단 — ${m.ship}만 무사 귀환`);
       }
-      (m.escorts || []).forEach(e => { if (e && e.ship) crewPushShip(e.ship, e.captain, e.upg, e.hp); });   // v3.9.28 — 호위선·호위 함장은 무사 복귀
+      (m.escorts || []).forEach(e => { if (e && e.ship) crewPushShip(e.ship, e.captain, e.upg, e.hp, !!e.captured); });   // v3.9.28 — 호위선·호위 함장은 무사 복귀
     }
   } else if (capIdx >= 0){
     const shipNm = (state.ships || [])[capIdx];
