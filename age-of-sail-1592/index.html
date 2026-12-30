@@ -1165,6 +1165,16 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 .fm-r-escort .fm-esc-sum{color:#2c5a2a;font-weight:700}
 .fm-r-escort b{white-space:normal}
 
+/* v3.9.29 — combat growth badges & one-line summary */
+.grow-pill{display:inline-block;margin-left:2px;padding:0 4px;border-radius:7px;background:#2e7d32;color:#fff;font-size:9px;font-weight:800;line-height:14px;vertical-align:middle;white-space:nowrap}
+.grow-pill.grow-npc{background:#1b6b3a}
+.grow-sum{color:#1b5e20;font-weight:700;white-space:normal}
+.fm-r-growth .fm-r-k{color:#1b5e20;font-weight:700}
+.fm-r-growth b{white-space:normal;word-break:break-word}
+.grow-player-line{margin-top:4px;line-height:1.55;white-space:normal}
+.grow-player-line .grow-pill{font-size:8.5px;line-height:13px}
+@media (max-width:390px){ .grow-pill{font-size:8.5px} }
+
 </style>
 </head>
 <body>
@@ -2359,7 +2369,12 @@ const CABIN_STAT = { navigator:'nav', surveyor:'surv', gunner:'gun', merchant:'t
 const STAT_ORDER = ['nav','surv','gun','trade','med','cook'];
 const STAT_LABEL = { nav:'Navigation', surv:'Surveying', gun:'Gunnery', trade:'Trade', med:'Medicine', cook:'Cooking' };
 function talentByName(n){ return TALENTS.find(t => t.name === n) || ((typeof V3910_ERA_TALENTS !== 'undefined') ? (V3910_ERA_TALENTS.find(t => t.name === n) || null) : null); }
-function talentStats(name){ const t = talentByName(name); return (t && t.stats) ? t.stats : { nav:50, surv:50, gun:50, trade:50, med:50, cook:50 }; }
+function talentStats(name){
+  const t = talentByName(name);
+  const raw = (t && t.stats) ? t.stats : { nav:50, surv:50, gun:50, trade:50, med:50, cook:50 };
+  // v3.9.29 — gentle base compression + officer combat growth (raw data untouched)
+  return (typeof growthEffTalentStats === 'function') ? growthEffTalentStats(name, raw) : raw;
+}
 function cabinApt(cabinId, role){ return (CABIN_APT[cabinId] && CABIN_APT[cabinId][role]) || 0.3; }
 function aptStars(apt){ if (apt >= 0.85) return '★★★'; if (apt >= 0.6) return '★★'; if (apt >= 0.45) return '★'; return '☆'; }
 function isMismatchApt(apt){ return apt < 0.5; }
@@ -2367,7 +2382,8 @@ function cabinStatVal(cabinId, name){ const k = CABIN_STAT[cabinId]; return (tal
 function cabinPowerFor(name, cabinId){
   const t = talentByName(name); if (!t) return 0;
   const apt = cabinApt(cabinId, t.role);
-  const st = (t.stats && t.stats[CABIN_STAT[cabinId]] != null) ? t.stats[CABIN_STAT[cabinId]] : 50;
+  const sv = talentStats(name)[CABIN_STAT[cabinId]];
+  const st = (sv != null) ? sv : 50;
   return apt * (0.55 + 0.45 * st / 100);
 }
 function cabinBonusText(cabinId, power){
@@ -2381,14 +2397,17 @@ function cabinBonusText(cabinId, power){
   return '';
 }
 function bestCabinForTalent(t){
-  const st = (t && t.stats) || { nav:50, surv:50, gun:50, trade:50, med:50, cook:50 };
+  const st = (t && t.name && typeof talentStats === 'function') ? talentStats(t.name) : ((t && t.stats) || { nav:50, surv:50, gun:50, trade:50, med:50, cook:50 });
   let best = null;
   CABINS.forEach(c => { const apt = cabinApt(c.id, t.role); const s = st[CABIN_STAT[c.id]] || 50; const power = apt * (0.55 + 0.45 * s / 100); if (!best || power > best.power + 1e-9) best = { cabinId:c.id, cabinName:c.name, apt, stars:aptStars(apt), stat:s, power }; });
   return best;
 }
 function talentStatLine(name, withCost){
   const st = talentStats(name); const t = talentByName(name);
-  return STAT_ORDER.map(k => `${STAT_LABEL[k]}${st[k]}`).join(' ') + (withCost && t ? `  · Hire  ${t.cost}` : '');
+  return STAT_ORDER.map(k => {
+    const g = (typeof officerGainStat === 'function') ? officerGainStat(name, k) : 0;
+    return `${STAT_LABEL[k]}${st[k]}${(g > 0 && typeof growthPillHtml === 'function') ? growthPillHtml(g) : ''}`;
+  }).join(' ') + (withCost && t ? `  · Hire  ${t.cost}` : '');
 }
 
 
@@ -2996,6 +3015,497 @@ window.__saApply = initSafeAreaInsets;
     }
   } catch (e){}
 })();
+
+
+/* ============================================================================
+   part 26 (v3.9.29) — Combat experience growth system (captain · officers · rival NPCs)
+   · Captain (state.player) 5 stats (lead·naval·land·wit·diplo): state.player.xp / state.player.growth
+   · Officers/captains (state.officers — name strings): state.officerGrowth[name] = { xp:{}, growth:{} }
+   · Rival NPCs / superiors / enemy commanders: state.npcGrowth[name] = { stats:{}, xp:{}, growth:{} }
+   · Diminishing XP curve xpNeeded(val): <50 6 · 50~64 10 · 65~74 16 · 75~84 26 · 85~91 42 · 92~98 70 · >=99 stop
+   · Lifetime gain cap +12 per stat · hard cap 99
+   · Gentle initial-stat compression growthBaseStat(v): keeps 10-year peak stats around 88~96 (no 99 flood)
+        single deterministic function — ranking/personality preserved, raw data untouched
+============================================================================ */
+
+const GROWTH_STAT_CAP = 99;
+const GROWTH_LIFE_CAP = 12;
+const GROWTH_KEYS5 = ['lead', 'naval', 'land', 'wit', 'diplo'];
+const GROWTH_LABEL5 = { lead:'Leadership', naval:'Naval', land:'Land', wit:'Wits', diplo:'Diplomacy' };
+const GROWTH_CREW_KEYS = ['gun', 'nav', 'surv', 'trade', 'med', 'cook'];
+const GROWTH_LABEL_CREW = { gun:'Gunnery', nav:'Navigation', surv:'Surveying', trade:'Trade', med:'Medicine', cook:'Cooking' };
+const GROWTH_LABEL_ALL = Object.assign({}, GROWTH_LABEL_CREW, GROWTH_LABEL5);
+const GROWTH_NPC_TO_CREW = { naval:'nav', land:'gun', lead:'surv', wit:'trade', diplo:'trade' };
+
+let __growthCollect = null;
+function growthCollectBegin(){ __growthCollect = []; return __growthCollect; }
+function growthCollectEnd(){ const g = __growthCollect || []; __growthCollect = null; return g; }
+function growthNote(text){ if (__growthCollect) __growthCollect.push(text); }
+
+/* ---------- diminishing XP curve ---------- */
+function xpNeeded(val){
+  val = Math.round(Number(val) || 0);
+  if (val >= GROWTH_STAT_CAP) return Infinity;
+  if (val < 50) return 6;
+  if (val < 65) return 10;
+  if (val < 75) return 16;
+  if (val < 85) return 26;
+  if (val < 92) return 42;
+  return 70;
+}
+function growthXpNeeded(val){ return xpNeeded(val); }
+
+/* ---------- gentle initial-stat compression (deterministic, order preserved) ----------
+   50 or below unchanged · 60→−1 · 70→−3 · 80→−4 · 85→−5 · 90→−6 · 95→−7 · 99→−7 (92) */
+function growthBaseStat(v){
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  const r = Math.round(n);
+  if (r <= 50) return Math.max(0, r);
+  return Math.min(GROWTH_STAT_CAP, Math.round(r - (r - 50) * 0.15));
+}
+function growthStartStat(v){ return Math.max(0, Math.min(GROWTH_STAT_CAP, growthBaseStat(v))); }
+function growthStartDisp(v){ return (typeof growthStartStat === 'function') ? growthStartStat(v) : v; }
+
+/* ---------- defaults (old saves safe) ---------- */
+function growthEnsureDefaults(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  if (!st) return st;
+  if (st.player && typeof st.player === 'object'){
+    if (!st.player.xp || typeof st.player.xp !== 'object') st.player.xp = {};
+    if (!st.player.growth || typeof st.player.growth !== 'object') st.player.growth = {};
+  }
+  if (!st.officerGrowth || typeof st.officerGrowth !== 'object') st.officerGrowth = {};
+  if (!st.npcGrowth || typeof st.npcGrowth !== 'object') st.npcGrowth = {};
+  if (!Array.isArray(st.officers)) st.officers = [];
+  Object.keys(st.officerGrowth).forEach(nm => {
+    const g = st.officerGrowth[nm];
+    if (!g || typeof g !== 'object'){ st.officerGrowth[nm] = { xp:{}, growth:{} }; return; }
+    if (!g.xp || typeof g.xp !== 'object') g.xp = {};
+    if (!g.growth || typeof g.growth !== 'object') g.growth = {};
+  });
+  Object.keys(st.npcGrowth).forEach(nm => {
+    const g = st.npcGrowth[nm];
+    if (!g || typeof g !== 'object'){ st.npcGrowth[nm] = { stats:{}, xp:{}, growth:{} }; return; }
+    if (!g.stats || typeof g.stats !== 'object') g.stats = {};
+    if (!g.xp || typeof g.xp !== 'object') g.xp = {};
+    if (!g.growth || typeof g.growth !== 'object') g.growth = {};
+  });
+  return st;
+}
+
+/* ---------- officer growth reads ---------- */
+function officerGrowthPeek(name){
+  if (!state || !name || !state.officerGrowth || typeof state.officerGrowth !== 'object') return null;
+  const g = state.officerGrowth[name];
+  return (g && typeof g === 'object') ? g : null;
+}
+function officerGrowthOf(name){
+  if (!state || !name) return { xp:{}, growth:{} };
+  if (!state.officerGrowth || typeof state.officerGrowth !== 'object') state.officerGrowth = {};
+  let g = state.officerGrowth[name];
+  if (!g || typeof g !== 'object') g = state.officerGrowth[name] = { xp:{}, growth:{} };
+  if (!g.xp || typeof g.xp !== 'object') g.xp = {};
+  if (!g.growth || typeof g.growth !== 'object') g.growth = {};
+  return g;
+}
+function officerGainStat(name, key){
+  const g = officerGrowthPeek(name);
+  return g ? (Number(g.growth[key]) || 0) : 0;
+}
+function officerEffStat(name, key){
+  const t = (typeof talentByName === 'function') ? talentByName(name) : null;
+  const raw = (t && t.stats && t.stats[key] != null) ? Number(t.stats[key]) : 50;
+  return clamp(growthBaseStat(raw) + officerGainStat(name, key), 0, GROWTH_STAT_CAP);
+}
+function officerEffStats(name){
+  const out = {};
+  GROWTH_CREW_KEYS.forEach(k => { out[k] = officerEffStat(name, k); });
+  return out;
+}
+function growthEffTalentStats(name, raw){
+  const out = {};
+  GROWTH_CREW_KEYS.forEach(k => {
+    const b = (raw && raw[k] != null) ? Number(raw[k]) : 50;
+    out[k] = clamp(growthBaseStat(b) + officerGainStat(name, k), 0, GROWTH_STAT_CAP);
+  });
+  return out;
+}
+
+/* ---------- rival NPC growth reads ---------- */
+function npcGrowthPeek(name){
+  if (!state || !name || !state.npcGrowth || typeof state.npcGrowth !== 'object') return null;
+  const g = state.npcGrowth[name];
+  return (g && typeof g === 'object') ? g : null;
+}
+function npcGrowthOf(name){
+  if (!state || !name) return { stats:{}, xp:{}, growth:{} };
+  if (!state.npcGrowth || typeof state.npcGrowth !== 'object') state.npcGrowth = {};
+  let g = state.npcGrowth[name];
+  if (!g || typeof g !== 'object') g = state.npcGrowth[name] = { stats:{}, xp:{}, growth:{} };
+  if (!g.stats || typeof g.stats !== 'object') g.stats = {};
+  if (!g.xp || typeof g.xp !== 'object') g.xp = {};
+  if (!g.growth || typeof g.growth !== 'object') g.growth = {};
+  return g;
+}
+function npcGainStat(name, key){
+  const g = npcGrowthPeek(name);
+  return g ? (Number(g.growth[key]) || 0) : 0;
+}
+function npcGetStat(name, key, baseVal){
+  const b = growthBaseStat(baseVal);
+  const g = name ? npcGainStat(name, key) : 0;
+  return clamp(b + g, 0, GROWTH_STAT_CAP);
+}
+function npcBaseStatOf(name, key, faction, poolKey){
+  if (!name) return null;
+  if (typeof HEROES_MASTER !== 'undefined'){
+    const h = HEROES_MASTER.find(x => x.name === name);
+    if (h && typeof h[key] === 'number') return h[key];
+  }
+  if (typeof NAMED_FLEET_BY_NAME !== 'undefined' && NAMED_FLEET_BY_NAME[name]){
+    const fc = NAMED_FLEET_BY_NAME[name];
+    if (fc.stats5 && fc.stats5[key] != null) return fc.stats5[key];
+  }
+  if (typeof NAMED_FLEET_CAPTAINS !== 'undefined'){
+    const cap = Object.values(NAMED_FLEET_CAPTAINS).find(c => c && c.name === name);
+    if (cap && cap.stats5 && cap.stats5[key] != null) return cap.stats5[key];
+  }
+  const fac = faction || poolKey || '';
+  const seed = 'cmd5|' + name + '|' + fac;
+  return 46 + Math.floor(hash01(seed + ':' + key) * 41);
+}
+
+/* ---------- captain growth ---------- */
+function playerXpAdd(stat, xp, why, opts){
+  if (!state || !state.player) return 0;
+  if (GROWTH_KEYS5.indexOf(stat) < 0 || !(xp > 0)) return 0;
+  growthEnsureDefaults(state);
+  const p = state.player;
+  let cur = Math.round(Number(p[stat]) || 0);
+  let gained = Number(p.growth[stat]) || 0;
+  if (gained >= GROWTH_LIFE_CAP || cur >= GROWTH_STAT_CAP) return 0;
+  p.xp[stat] = Math.round((p.xp[stat] || 0) + xp);
+  const from0 = cur; let ups = 0;
+  let need = xpNeeded(cur);
+  while (Number.isFinite(need) && p.xp[stat] >= need && gained < GROWTH_LIFE_CAP && cur < GROWTH_STAT_CAP){
+    p.xp[stat] -= need; gained++; cur++; ups++;
+    need = xpNeeded(cur);
+  }
+  if (ups > 0){
+    p[stat] = Math.min(GROWTH_STAT_CAP, cur);
+    p.growth[stat] = gained;
+    const lbl = GROWTH_LABEL5[stat] || stat;
+    const line = `${lbl} ${from0} → ${p[stat]} (+${ups})`;
+    addLog(`📈 Stat growth — ${line}`);
+    if (!(opts && opts.silent)) toast(`📈 Stat growth — ${line}`, 2600);
+    growthNote(line);
+  }
+  return ups;
+}
+
+/* ---------- officer growth ---------- */
+function officerXpAdd(name, key, xp, opts){
+  if (!state || !name || !(xp > 0)) return 0;
+  if (!(state.officers || []).includes(name)) return 0;
+  if (GROWTH_CREW_KEYS.indexOf(key) < 0) return 0;
+  growthEnsureDefaults(state);
+  const g = officerGrowthOf(name);
+  let cur = officerEffStat(name, key);
+  let gained = Number(g.growth[key]) || 0;
+  if (gained >= GROWTH_LIFE_CAP || cur >= GROWTH_STAT_CAP) return 0;
+  g.xp[key] = Math.round((g.xp[key] || 0) + xp);
+  const from0 = cur; let ups = 0;
+  let need = xpNeeded(cur);
+  while (Number.isFinite(need) && g.xp[key] >= need && gained < GROWTH_LIFE_CAP && cur < GROWTH_STAT_CAP){
+    g.xp[key] -= need; gained++; cur++; ups++;
+    need = xpNeeded(cur);
+  }
+  if (ups > 0){
+    g.growth[key] = gained;
+    const lbl = GROWTH_LABEL_ALL[key] || key;
+    const line = `${name} ${lbl} ${from0} → ${cur} (+${ups})`;
+    addLog(`📈 ${line}`);
+    growthNote(line);
+  }
+  return ups;
+}
+
+/* ---------- rival NPC growth ---------- */
+function npcXpAdd(name, key, xp, opts){
+  if (!state || !name || !(xp > 0)) return 0;
+  if (GROWTH_KEYS5.indexOf(key) < 0) return 0;
+  opts = opts || {};
+  growthEnsureDefaults(state);
+  let baseVal = (opts.baseVal != null) ? Number(opts.baseVal) : null;
+  if (baseVal == null || !Number.isFinite(baseVal)) baseVal = npcBaseStatOf(name, key, opts.faction, opts.poolKey);
+  if (baseVal == null || !Number.isFinite(baseVal)) return 0;
+  const g0 = npcGrowthPeek(name);
+  let gained = g0 ? (Number(g0.growth[key]) || 0) : 0;
+  let cur = npcGetStat(name, key, baseVal);
+  if (gained >= GROWTH_LIFE_CAP || cur >= GROWTH_STAT_CAP) return 0;
+  const g = npcGrowthOf(name);
+  if (g.stats[key] == null) g.stats[key] = Math.round(baseVal);
+  g.xp[key] = Math.round((g.xp[key] || 0) + xp);
+  const from0 = cur; let ups = 0;
+  let need = xpNeeded(cur);
+  while (Number.isFinite(need) && g.xp[key] >= need && gained < GROWTH_LIFE_CAP && cur < GROWTH_STAT_CAP){
+    g.xp[key] -= need; gained++; cur++; ups++;
+    need = xpNeeded(cur);
+  }
+  if (ups > 0){
+    g.growth[key] = gained;
+    const lbl = GROWTH_LABEL5[key] || key;
+    const line = `${name} ${lbl} ${from0} → ${cur} (+${ups})`;
+    addLog(`📈 ${line}`);
+    growthNote(line);
+    if (opts.toast) toast(`📈 ${line}`, 2400);
+  }
+  return ups;
+}
+
+/* ---------- one-line growth summary HTML ---------- */
+function growthSummaryHtml(lines, id){
+  if (!lines || !lines.length) return '';
+  const list = lines.slice(0, 6).join(' · ') + (lines.length > 6 ? ` +${lines.length - 6} more` : '');
+  return `<div class="bt-res-loot grow-sum"${id ? ` id="${id}"` : ''}>📈 Growth — ${esc(list)}</div>`;
+}
+
+/* ---------- naval battle experience ---------- */
+function growthOnNavalBattle(b, win){
+  if (!state || !b) return null;
+  growthCollectBegin();
+  try {
+    const eBase = (typeof cmdStat5BaseOf === 'function') ? cmdStat5BaseOf(b.enemyCom || {}) : null;
+    const eEff = (typeof cmdStat5Of === 'function' && b.enemyCom) ? cmdStat5Of(b.enemyCom) : null;
+    const eAvg = eEff ? (((eEff.lead || 65) + (eEff.naval || 65) + (eEff.land || 65) + (eEff.wit || 65) + (eEff.diplo || 65)) / 5) : 70;
+    const strong = (b.boss ? 1 : 0) + (eAvg >= 82 ? 1 : 0);
+    if (win){
+      playerXpAdd('naval', Math.max(2, Math.min(4, 2 + strong)), 'naval-win');
+      const owned = (b.ships || []).filter(s => s.side === 'ally' && !s.npcAlly && !s.aboard).length;
+      if (owned >= 2) playerXpAdd('lead', owned >= 3 ? 2 : 1, 'naval-fleet');
+    } else {
+      playerXpAdd('naval', 1, 'naval-loss');
+    }
+    const parts = new Set();
+    (b.ships || []).forEach(s => {
+      if (s.side === 'ally' && s.captainName && (state.officers || []).includes(s.captainName)) parts.add(s.captainName);
+    });
+    ['gunner', 'navigator'].forEach(cid => {
+      const nm = state.cabins && state.cabins[cid];
+      if (nm && (state.officers || []).includes(nm)) parts.add(nm);
+    });
+    parts.forEach(nm => {
+      if (win){ officerXpAdd(nm, 'gun', 2); officerXpAdd(nm, 'nav', 1); }
+      else { officerXpAdd(nm, 'gun', 1); }
+    });
+    if (b.enemyCom && b.enemyCom.name && (!win || b.enemyFled || b.enemySurrenderAccepted)){
+      const xp = 2 + ((b.boss ? 1 : 0) + (hash01('npcsea|' + b.enemyCom.name + '|' + ((state.dayCount || 0))) < 0.5 ? 1 : 0));
+      npcXpAdd(b.enemyCom.name, 'naval', Math.max(2, Math.min(4, xp)), { baseVal: eBase && eBase.naval, faction: b.enemyCom.faction, poolKey: b.enemyCom.poolKey, silent: true });
+    }
+  } catch (e){}
+  const lines = growthCollectEnd();
+  return { lines, html: growthSummaryHtml(lines, 'bt-res-growth') };
+}
+
+/* ---------- land / siege battle experience ---------- */
+function growthOnLandBattle(b, win){
+  if (!state || !b) return null;
+  growthCollectBegin();
+  try {
+    const eBase = (typeof cmdStat5BaseOf === 'function') ? cmdStat5BaseOf(b.enemyCom || {}) : null;
+    const eEff = (typeof cmdStat5Of === 'function' && b.enemyCom) ? cmdStat5Of(b.enemyCom) : null;
+    const eAvg = eEff ? (((eEff.lead || 65) + (eEff.naval || 65) + (eEff.land || 65) + (eEff.wit || 65) + (eEff.diplo || 65)) / 5) : 70;
+    const strong = (b.boss ? 1 : 0) + (eAvg >= 82 ? 1 : 0);
+    if (win){
+      playerXpAdd('land', Math.max(2, Math.min(4, 2 + strong)), 'land-win');
+      playerXpAdd('lead', b.siege ? 2 : 1, 'land-command');
+    } else {
+      playerXpAdd('land', 1, 'land-loss');
+    }
+    if (b.enemyCom && b.enemyCom.name && !win){
+      const xp = 2 + ((b.boss ? 1 : 0) + (hash01('npcland|' + b.enemyCom.name + '|' + ((state.dayCount || 0))) < 0.5 ? 1 : 0));
+      npcXpAdd(b.enemyCom.name, 'land', Math.max(2, Math.min(4, xp)), { baseVal: eBase && eBase.land, faction: b.enemyCom.faction, poolKey: b.enemyCom.poolKey, silent: true });
+    }
+  } catch (e){}
+  const lines = growthCollectEnd();
+  return { lines, html: growthSummaryHtml(lines, 'lb-res-growth') };
+}
+
+/* ---------- fleet mission completion (flagship + escort captains) ---------- */
+function growthOnFleetMission(m, res, escs){
+  if (!state || !m) return [];
+  growthCollectBegin();
+  try {
+    if (res && res.success){
+      playerXpAdd('lead', (res.merit >= 5 || (res.discovery)) ? 2 : 1, 'fleet-mission', { silent: true });
+    }
+    const names = [m.captain].concat((escs || []).map(e => e && e.captain)).filter(Boolean);
+    const seen = new Set();
+    names.forEach(nm => {
+      if (seen.has(nm)) return; seen.add(nm);
+      if (m.kind === 'patrol'){
+        if (res && res.success){ officerXpAdd(nm, 'gun', 3); officerXpAdd(nm, 'nav', 2); }
+        else { officerXpAdd(nm, 'gun', 1); officerXpAdd(nm, 'nav', 1); }
+      } else if (m.kind === 'trade'){
+        if (res && res.success){ officerXpAdd(nm, 'trade', 3); officerXpAdd(nm, 'nav', 1); }
+        else { officerXpAdd(nm, 'trade', 1); officerXpAdd(nm, 'nav', 1); }
+      } else if (m.kind === 'scout'){
+        officerXpAdd(nm, 'nav', 3); officerXpAdd(nm, 'surv', 2);
+      } else {
+        officerXpAdd(nm, 'nav', 2);
+      }
+    });
+  } catch (e){}
+  return growthCollectEnd();
+}
+
+/* ---------- superior mission completion ---------- */
+function growthOnSuperiorMission(merit){
+  if (!state || !state.player) return 0;
+  const n = Number(merit) || 0;
+  if (!(n > 0)) return 0;
+  return playerXpAdd('lead', n >= 5 ? 2 : 1, 'superior-mission', { silent: true });
+}
+
+/* ---------- long voyage port entry (navigator · captains Navigation XP) ---------- */
+function growthOnPortEnter(daysAtSea){
+  if (!state) return 0;
+  const days = Number(daysAtSea) || 0;
+  if (days < 10) return 0;
+  const targets = new Set();
+  const nav = state.cabins && state.cabins.navigator;
+  if (nav && (state.officers || []).includes(nav)) targets.add(nav);
+  (state.shipCaptains || []).forEach(nm => { if (nm && (state.officers || []).includes(nm)) targets.add(nm); });
+  let ups = 0;
+  targets.forEach(nm => { ups += officerXpAdd(nm, 'nav', 1); });
+  return ups;
+}
+
+/* ---------- discoveries · inland events · big trade profits (Wits XP) ---------- */
+function growthOnDiscover(d){
+  if (!state) return 0;
+  return playerXpAdd('wit', 1, 'discover', { silent: true });
+}
+function growthOnReport(results){
+  if (!state) return 0;
+  const n = Array.isArray(results) ? results.length : 1;
+  return playerXpAdd('wit', n >= 3 ? 2 : 1, 'academy-report', { silent: true });
+}
+function growthOnInlandEvent(id, idx){
+  if (!state) return 0;
+  const xp = 1 + (hash01('inl|' + (id || '') + '|' + (idx || 0)) < 0.5 ? 1 : 0);
+  return playerXpAdd('wit', xp, 'inland-event', { silent: true });
+}
+function growthOnTradeProfit(profit, basis){
+  if (!state) return 0;
+  const p = Math.round(Number(profit) || 0);
+  if (p >= 150) return playerXpAdd('wit', 2, 'trade-big', { silent: true });
+  if (p >= 60) return playerXpAdd('wit', 1, 'trade', { silent: true });
+  return 0;
+}
+
+/* ---------- surrender · recruitment · diplomacy (Diplomacy XP) ---------- */
+function growthOnSurrender(cmd){
+  if (!state) return 0;
+  if (cmd === 'recruit') return playerXpAdd('diplo', 3, 'surrender-recruit', { silent: true });
+  if (cmd === 'release') return playerXpAdd('diplo', 2, 'surrender-release', { silent: true });
+  if (cmd === 'hold') return playerXpAdd('diplo', 1, 'surrender-hold', { silent: true });
+  return playerXpAdd('diplo', 2, 'surrender-accept', { silent: true });
+}
+function growthOnDiplo(kind, restored){
+  if (!state) return 0;
+  if (restored) return playerXpAdd('diplo', 3, 'diplomacy-restore', { silent: true });
+  if (kind === 'gift') return playerXpAdd('diplo', 1, 'diplomacy-gift', { silent: true });
+  return playerXpAdd('diplo', 2, 'diplomacy', { silent: true });
+}
+function growthOnRecruit(c){
+  if (!state || !c) return 0;
+  let ups = 0;
+  ups += playerXpAdd('diplo', (c.size >= 3) ? 3 : 2, 'recruit', { silent: true });
+  const g = npcGrowthPeek(c.name);
+  if (g && g.growth){
+    const og = officerGrowthOf(c.name);
+    Object.keys(GROWTH_NPC_TO_CREW).forEach(nk => {
+      const v = Number(g.growth[nk]) || 0;
+      if (v > 0){
+        const ck = GROWTH_NPC_TO_CREW[nk];
+        og.growth[ck] = Math.max(Number(og.growth[ck]) || 0, Math.min(GROWTH_LIFE_CAP, v));
+      }
+    });
+  }
+  return ups;
+}
+
+/* ---------- one-year world growth (heroes · superiors · rival captains) ---------- */
+function growthYearTick(prevYear, newYear){
+  if (!state) return [];
+  growthEnsureDefaults(state);
+  const yr = Number(newYear) || (state.year || 0);
+  const targets = [];
+  const seen = new Set();
+  const addT = (nm) => { if (!nm || seen.has(nm)) return; seen.add(nm); targets.push(nm); };
+  if (state.superior && state.superior.name) addT(state.superior.name);
+  (state.aiFleets || []).forEach(f => { if (f && f.captain) addT(f.captain); });
+  if (typeof HEROES_MASTER !== 'undefined'){
+    HEROES_MASTER.forEach(h => {
+      if (!h || !h.name) return;
+      if (state.player && (h.name === state.player.name || (h.id && h.id === state.player.heroId))) return;
+      if ((state.officers || []).includes(h.name)) return;
+      if (typeof isDeadHero === 'function' && isDeadHero(h.name)) return;
+      if (typeof isHeroAliveInYear === 'function' && !isHeroAliveInYear(h, yr)) return;
+      addT(h.name);
+    });
+  }
+  const lines0 = growthCollectBegin();
+  targets.forEach(name => {
+    const base = (typeof cmdStat5BaseOf === 'function') ? cmdStat5BaseOf({ name }) : null;
+    if (!base) return;
+    const keys = GROWTH_KEYS5.slice().filter(k => typeof base[k] === 'number');
+    if (!keys.length) return;
+    keys.sort((a, b) => npcGetStat(name, b, base[b]) - npcGetStat(name, a, base[a]));
+    const k1 = keys[0], k2 = keys[1] || keys[0];
+    const xp1 = 2 + Math.floor(hash01('gy1|' + name + '|' + yr) * 3);
+    npcXpAdd(name, k1, xp1, { baseVal: base[k1], silent: true });
+    if (k2 !== k1){
+      const xp2 = 1 + Math.floor(hash01('gy2|' + name + '|' + yr) * 2);
+      npcXpAdd(name, k2, xp2, { baseVal: base[k2], silent: true });
+    }
+  });
+  const lines = growthCollectEnd();
+  if (lines.length){
+    addLog(`📈 ${yr} growth — ${lines.length} rose (${lines.slice(0, 3).join(' · ')}${lines.length > 3 ? ' +' + (lines.length - 3) + ' more' : ''})`);
+  }
+  return lines;
+}
+
+/* ---------- UI helpers ---------- */
+function growthPillHtml(gained, extraCls){
+  const g = Number(gained) || 0;
+  if (!(g > 0)) return '';
+  return `<span class="grow-pill${extraCls ? ' ' + extraCls : ''}" title="Combat growth +${g}/${GROWTH_LIFE_CAP}">+${g}</span>`;
+}
+function growthNpcBadgeHtml(name){
+  const g = (name && typeof npcGrowthPeek === 'function') ? npcGrowthPeek(name) : null;
+  if (!g || !g.growth) return '';
+  let total = 0; const parts = [];
+  GROWTH_KEYS5.forEach(k => {
+    const v = Number(g.growth[k]) || 0;
+    if (v > 0){ total += v; parts.push(`${GROWTH_LABEL5[k]} +${v}/${GROWTH_LIFE_CAP}`); }
+  });
+  if (!total) return '';
+  return ` <span class="grow-pill grow-npc" title="Combat growth: ${esc(parts.join(' · '))}">📈 +${total}</span>`;
+}
+function growthPlayerLineHtml(){
+  if (!state || !state.player) return '';
+  growthEnsureDefaults(state);
+  const p = state.player;
+  const parts = GROWTH_KEYS5.map(k => {
+    const g = Number(p.growth[k]) || 0;
+    return `${GROWTH_LABEL5[k]} <b>${Math.round(Number(p[k]) || 0)}</b>${growthPillHtml(g)}`;
+  });
+  return `<p class="tiny grow-player-line" id="menu-growth-line">📈 Stats — ${parts.join(' · ')} <span class="tiny">(up to +${GROWTH_LIFE_CAP} per stat from experience)</span></p>`;
+}
 
 
 
@@ -4965,7 +5475,7 @@ function advanceDay(){
   
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);
   if (state.day > 30) {
-    state.day = 1; state.month++; if (state.month > 12) { state.month = 1; state.year++; }
+    state.day = 1; state.month++; if (state.month > 12) { state.month = 1; const _prevYear = state.year; state.year++; if (typeof growthYearTick === 'function') growthYearTick(_prevYear, state.year); }
     state.ports.forEach(p => {
       if (p.virtual && !p.realInland) return;   
       p.prevMarket = p.market;
@@ -5191,6 +5701,7 @@ function discoverOne(d){
   toast('🧭 Discovered: ' + d.name + (d.desc ? ' — ' + d.desc : '') + ' · Renown +1' + _inlandBonus, 3000);
   renderHUD(); drawMap();
   if (typeof sqOnDiscover === 'function') sqOnDiscover();   
+  if (typeof growthOnDiscover === 'function') growthOnDiscover(d);   // v3.9.29 — discovery: Wits XP
 }
 function hearRumor(){
   if (state.silver < 10) { toast('Not enough Ducats (10)'); return; }
@@ -5402,7 +5913,9 @@ function enterCurrentPort(preferredId){
     else if (p.virtual) { addLog(p.emoji + ' ' + p.name + 'Landed — Legendary Port'); toast(p.emoji + ' ' + p.name + 'Landed!', 1800); }   
     else { state.reputation += 2; addLog('New port founded: ' + p.name); toast('New Port: ' + p.name + ' (Renown +2)', 1800); }
   }
+  const _daysAtSeaPort = state.daysAtSea || 0;   // v3.9.29 — long voyage (10d+) Navigation XP
   state.daysAtSea = 0; state.fatigue = clamp(state.fatigue - 15, 0, 100);
+  if (typeof growthOnPortEnter === 'function') growthOnPortEnter(_daysAtSeaPort);
   sfx('bell');
   document.getElementById('port-view').classList.add('show');
   document.body.classList.add('in-port');
@@ -5668,6 +6181,7 @@ function trade(id, qty){
     const sign = profit > 0 ? '+' : '';
     state.cargo[id] -= sell; state.silver += revenue;
     state.stats.tradeProfit += profit;
+    if (typeof growthOnTradeProfit === 'function') growthOnTradeProfit(profit, basis);   // v3.9.29 — big trade profit: Wits XP
     if (state.cargo[id] <= 0) { delete state.cargo[id]; delete state.cargoCost[id]; }
     const ks = TRADE.impactSellK / portMarketDepth(p);
     p.market[id] = Math.max(1, p.market[id] * Math.pow(1 - ks, sell));   
@@ -5849,7 +6363,7 @@ function renderTavern(el, p){
       const opts = state.officers.filter(o => !(typeof crewMissionOfOfficer === 'function' && crewMissionOfOfficer(o))).map(o => {
         const ot = talentByName(o); if (!ot) return '';
         const a = cabinApt(c.id, ot.role);
-        const sv = (ot.stats && ot.stats[statKey] != null) ? ot.stats[statKey] : 50;
+        const _ost = talentStats(o); const sv = (_ost && _ost[statKey] != null) ? _ost[statKey] : 50;
         const capLock = (typeof shipCaptainIdxOf === 'function' && shipCaptainIdxOf(o) >= 0) ? ' · captain' : '';
         return `<option value="${esc(o)}" ${nm === o ? 'selected' : ''}>${esc(o)} (${ot.role}) ${aptStars(a)} ${STAT_LABEL[statKey]} ${sv}${isMismatchApt(a) ? ' Unsuitable' : ''}${capLock}</option>`;
       }).join('');
@@ -6643,6 +7157,7 @@ function loadStateFromJsonText(rawText, fromFile){
     if (!state.fleetPortId) state.fleetPortId = state.player.curPort;
     if (typeof dockedEnsureDefaults === 'function') dockedEnsureDefaults(state);   // v3.9.21 — per-port ship storage (dockyard) defaults
     if (typeof crewEnsureDefaults === 'function') crewEnsureDefaults(state);       // v3.9.24 — ship captains · fleet missions · complaint records
+    if (typeof growthEnsureDefaults === 'function') growthEnsureDefaults(state);   // v3.9.29 — old save safe defaults (player.xp/growth · officerGrowth · npcGrowth)
     state.player.passenger = false;
     state.fogPoints = state.fogPoints || []; state.trail = []; state.logs = state.logs || [];
     if (typeof superiorAfterLoad === 'function') superiorAfterLoad();
@@ -6749,7 +7264,7 @@ function renderStartHeroes(){
         <div class="nm">${esc(h.name)}</div>
         <div><span class="badge b-${h.faction}">${h.faction}</span></div>
         <div class="tiny">${esc(heroLifeSpanText(h))}</div>
-        <div class="st"><span>LDR${h.lead}</span><span>NAV${h.naval}</span><span>LND${h.land}</span><span>INT${h.wit}</span><span>DIP${h.diplo}</span></div>
+        <div class="st"><span>LDR${growthStartDisp(h.lead)}</span><span>NAV${growthStartDisp(h.naval)}</span><span>LND${growthStartDisp(h.land)}</span><span>INT${growthStartDisp(h.wit)}</span><span>DIP${growthStartDisp(h.diplo)}</span></div>
         <div class="sk">${esc(h.skill)}</div>
       </div>
     </div>`;
@@ -6770,7 +7285,7 @@ function renderCustomStats(){
   const lbl = { lead:'Leadership', naval:'Naval', land:'Land', wit:'Intellect', diplo:'Diplomacy' };
   document.getElementById('c-stats-wrap').innerHTML = Object.keys(lbl).map(k => `
     <div style="display:flex;justify-content:space-between;align-items:center;margin:3px 0;">
-      <span>${lbl[k]}: <b>${50 + cStats[k] * 5}</b></span>
+      <span>${lbl[k]}: <b>${(typeof growthStartStat === 'function') ? growthStartStat(50 + cStats[k] * 5) : (50 + cStats[k] * 5)}</b></span>
       <div><button class="small" onclick="modCS('${k}',-1)">−</button> <span style="display:inline-block;width:20px;text-align:center;">${cStats[k]}</span> <button class="small" onclick="modCS('${k}',1)">＋</button></div>
     </div>`).join('');
 }
@@ -7369,7 +7884,7 @@ function beginPrologue(){
     const _sel = HEROES_MASTER.find(x => x.id === selectedHeroId);
     const h = (selectedHeroId === '__random' || !_sel || !_safePool.some(x => x.id === selectedHeroId)) ? pick(_safePool) : _sel;
     const sp = getPortIn(ports, h.startPort);
-    player = { name:h.name, faction:h.faction, job:'Historic Captain', heroId:h.id, lead:h.lead, naval:h.naval, land:h.land, wit:h.wit, diplo:h.diplo, skill:h.skill,
+    player = { name:h.name, faction:h.faction, job:'Historic Captain', heroId:h.id, lead:growthStartDisp(h.lead), naval:growthStartDisp(h.naval), land:growthStartDisp(h.land), wit:growthStartDisp(h.wit), diplo:growthStartDisp(h.diplo), skill:h.skill,
       curPort:h.startPort, x:sp.dockX, y:sp.dockY, heading:-Math.PI / 2, route:null, target:null, ship:startShipFor(h.faction) };
   } else {
     const fs = document.getElementById('c-faction').value;
@@ -7381,7 +7896,7 @@ function beginPrologue(){
     const spId = ({ 'Japan':'hakata', 'Ming':'ningbo', 'Independent':'naha', 'Portugal':'macao', 'Spain':'manila', 'Netherlands':'amsterdam', 'England':'london', 'France':'marseille', 'Ottoman':'istanbul', 'Mughal':'kolkata', 'Ayutthaya':'bangkok', 'Ryukyu':'naha', 'Jurchen':'busan',
       'Venice':'venice', 'Persia':'hormuz', 'Denmark':'copenhagen', 'Russia':'danzig', 'Morocco':'ceuta', 'Bornu':'elmina' }[faction]) || 'yeosu';
     const sp = getPortIn(ports, spId);
-    player = { name, faction, job, heroId:null, lead:50 + cStats.lead * 5, naval:50 + cStats.naval * 5, land:50 + cStats.land * 5, wit:50 + cStats.wit * 5, diplo:50 + cStats.diplo * 5,
+    player = { name, faction, job, heroId:null, lead:growthStartDisp(50 + cStats.lead * 5), naval:growthStartDisp(50 + cStats.naval * 5), land:growthStartDisp(50 + cStats.land * 5), wit:growthStartDisp(50 + cStats.wit * 5), diplo:growthStartDisp(50 + cStats.diplo * 5),
       skill: job === 'Privateer' ? 'Militia Uprising' : job === 'Spice Merchant' ? 'Golden Route' : job === 'Royal Navy' ? 'Improved Cannons' : job === 'Free Captain' ? 'Raid' : 'Information Network',
       curPort: spId, x: sp.dockX, y: sp.dockY, heading:-Math.PI / 2, route:null, target:null, ship:startShipFor(faction) };
   }
@@ -7405,6 +7920,7 @@ function beginPrologue(){
     midEndingShown:(_sy >= 1600), finalEndingShown:false, endingsUnlocked:[], ancestors:[], gen:1, midEnding:null, finalEnding:null, noryangResolved:false, deathHeirPick:0
   };
   if (state.player && state.player.generation == null) state.player.generation = 1;
+  if (typeof growthEnsureDefaults === 'function') growthEnsureDefaults(state);   // v3.9.29 — growth defaults
   if (typeof migrateSaveV398 === 'function') migrateSaveV398(state);   
   if (typeof aiFleetEnsure === 'function') aiFleetEnsure();       
   if (typeof collabEnsureDefaults === 'function') collabEnsureDefaults(state);   
@@ -8268,6 +8784,7 @@ function openMenu(){
     </div>
     <p class="tiny" id="menu-collab-rumor" style="margin-top:6px;color:#0b5f8a;">${(typeof mythMenuRumorHtml === 'function') ? mythMenuRumorHtml() : ''}</p>
     <p class="tiny" id="menu-autosave-line" style="margin-top:8px;">Autosave ON · last save:  ${lastSaveText()}</p>
+    ${(typeof growthPlayerLineHtml === 'function') ? growthPlayerLineHtml() : ''}
     <p class="tiny">Autosave batches every 450ms · a new game overwrites the existing save</p>`);
 }
 
@@ -8731,15 +9248,19 @@ function btFleetComp(kind, enemyName, opts){
   }
   return { boss, war, escorts: escStyles.slice(0, escorts), escFlags: escFlags.slice(0, escorts), flagStyle, flag };
 }
-function btScales(boss){
+function btScales(boss, enemyCom){
   const wins = state.stats.wins || 0;
   const single = Math.max(1, (state.ships || []).length) <= 1;
   const war = (typeof v37IsWarTime === 'function') ? v37IsWarTime() : (state.year >= 1592 || state.phase === 'war');
   const soft = (single && (war || boss)) ? 1 : 0;
+  // v3.9.29 — small enemy commander stat factor (−5% ~ +8%) so grown commanders feel slightly stronger
+  const _e5 = (enemyCom && typeof cmdStat5Of === 'function') ? cmdStat5Of(enemyCom) : null;
+  const _eAvg = _e5 ? (((_e5.lead || 65) + (_e5.naval || 65) + (_e5.land || 65) + (_e5.wit || 65) + (_e5.diplo || 65)) / 5) : 70;
+  const eFac = clamp((_eAvg - 70) / 200, -0.05, 0.08);
   return {
-    hp: 1.5 * (1 + Math.min(0.7, wins * 0.04)) * (war ? 1.18 : 1) * (boss ? 1.12 : 1) * (soft ? 0.65 : 1),
-    dmg: (0.53 + Math.min(0.30, wins * 0.02) + (war ? 0.20 : 0) + (boss ? 0.10 : 0)) * (soft ? 0.80 : 1),
-    escHp: 0.68
+    hp: 1.5 * (1 + Math.min(0.7, wins * 0.04)) * (war ? 1.18 : 1) * (boss ? 1.12 : 1) * (soft ? 0.65 : 1) * (1 + eFac),
+    dmg: (0.53 + Math.min(0.30, wins * 0.02) + (war ? 0.20 : 0) + (boss ? 0.10 : 0)) * (soft ? 0.80 : 1) * (1 + eFac * 0.6),
+    escHp: 0.68, eFac
   };
 }
 function btOffsets(n){
@@ -8796,7 +9317,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     const _lk = v37FactionNavalLook(opts.faction);
     if (_lk){ const _n = comp.escorts.length; comp.flagStyle = _lk.flagStyle; comp.flag = _lk.flag; comp.escorts = _lk.escStyles.slice(0, _n); comp.escFlags = _lk.escFlags.slice(0, _n); }
   }
-  const sc = btScales(comp.boss);
+  const sc = btScales(comp.boss, enemyCom);
   const ships = [];
   const shipName = state.player.ship;
   const shMaster = SHIPS_MASTER.find(x => x.name === shipName) || SHIPS_MASTER[0];
@@ -10050,6 +10571,7 @@ function btFinalizeEnemySurrender(cmd){
   const b = battle;
   closeSurrenderModal();
   b.surrenderCmd = cmd || null;
+  if (typeof growthOnSurrender === 'function') growthOnSurrender(cmd);   // v3.9.29 — accepting surrender / captive handling: Diplomacy XP
   const info = b._surCaptive || btSurrenderCaptiveInfo();
   // every remaining enemy ship surrenders — no further damage (bloodless)
   b.ships.forEach(s => { if (s.side === 'enemy' && s.alive){ s.alive = false; s.hp = 0; s.surrendered = true; s.dead = true; } });
@@ -10567,6 +11089,9 @@ function finishBattle(win, opts){
     }
   });
   b.stats.escortsLost = lostShips.length;
+  // v3.9.29 — combat experience growth (captain · captains · surviving enemy commander)
+  const _growth = (typeof growthOnNavalBattle === 'function') ? growthOnNavalBattle(b, !!win) : null;
+  const _growthHtml = (_growth && _growth.html) ? _growth.html : '';
   if (win){
     if (typeof window !== 'undefined') window.__ostLastNavalDefeat = null;
     state.shipHp = Math.max(12, Math.min(maxHp, Math.round(ps.hp)));
@@ -10637,6 +11162,7 @@ function finishBattle(win, opts){
       <div class="bt-res-loot"><b>Loot </b> — ${lootParts.join(' · ')}<br>Renown ${repNet >= 0 ? '+' + repNet : repNet}  · Battle status +${warPt}  · Wins  ${state.stats.wins} times</div>
       ${_surrHtml}
       ${_v37Html}
+      ${_growthHtml}
       ${rankNote}
     </div>`);
     let _v36SupDead = false;
@@ -10694,6 +11220,7 @@ function finishBattle(win, opts){
         <div><span>Tow fee </span><b>${fee}</b></div>
       </div>
       <div class="bt-res-loot"><b>Aftermath</b>  — Morale -12 · Troops -12% · Ally losses  ${lostShips.length} ships</div>
+      ${_growthHtml}
       ${_v37Html}
       ${(typeof ostAdRewardedVisible === 'function' && ostAdRewardedVisible()) ? `<div style="margin-top:8px;text-align:center;"><button class="paper-btn ost-ad-btn" id="ost-rd-retry" onclick="ostRewardBattleRetry()">📺 Watch Ad to Retry (1 time)</button></div>` : ''}
     </div>`);
@@ -13542,6 +14069,7 @@ function superiorCompleteCompanionVoyage(){
   state.stats.companionVoyages = (state.stats.companionVoyages || 0) + 1;
   const _preRankIdx = superiorRankIdx(s.merit);
   const up = superiorAddMerit(totalMerit);
+  if (typeof growthOnSuperiorMission === 'function') growthOnSuperiorMission(totalMerit);   // v3.9.29 — superior mission complete: Leadership XP
   const _postRankIdx = superiorRankIdx(s.merit);
   const _promoLim = (up && typeof v36PromoLimitNote === 'function') ? v36PromoLimitNote(_preRankIdx, _postRankIdx) : '';
   addLog(`⚓ Sail with Superior complete — ${kindLabel} · Salary +${cv.rewardSilver} Ducats · Merit +${totalMerit} (${nStops}×${stopMerit} stops + completion bonus +${bonus})${up ? ' · 🎖 Promotion ' + up.name : ''}`);
@@ -13877,6 +14405,7 @@ function superiorPendingReportCheck(){
   state.stats = state.stats || {};
   state.stats.superiorMissions = (state.stats.superiorMissions || 0) + 1;
   const up = superiorAddMerit(_merit);
+  if (typeof growthOnSuperiorMission === 'function') growthOnSuperiorMission(_merit);   // v3.9.29 — written report complete: Leadership XP
   addLog(`✉️ Written report arrived —  ${m.label}  (salary +${m.rewardSilver} Ducats · Merit +${_merit}) · ${s.name}: “${superiorPersonaLine(s, 'reportOk')}”`);
   state.history = state.history || [];
   state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type:'mission', text: `✉️ ${s.name} — written report arrived —  ${m.label}  (salary  ${m.rewardSilver} Ducats · Merit +${_merit})` });
@@ -13898,6 +14427,7 @@ function superiorReportResolve(mode){
   state.stats.superiorMissions = (state.stats.superiorMissions || 0) + 1;
   const _preRankIdx = superiorRankIdx(s.merit);
   const up = superiorAddMerit(merit);
+  if (typeof growthOnSuperiorMission === 'function') growthOnSuperiorMission(merit);   // v3.9.29 — mission report complete: Leadership XP
   const _postRankIdx = superiorRankIdx(s.merit);
   const _promoLim = (up && typeof v36PromoLimitNote === 'function') ? v36PromoLimitNote(_preRankIdx, _postRankIdx) : '';
   addLog(`🫡 Superior's mission complete —  ${m.label}  (salary +${m.rewardSilver} Ducats · Merit +${merit}) · ${note}`);
@@ -14050,6 +14580,7 @@ function superiorCompleteVoyage(){
   state.stats.voyages = (state.stats.voyages || 0) + 1;
   const _preRankIdx = superiorRankIdx(s.merit);
   const up = superiorAddMerit(m.rewardMerit);
+  if (typeof growthOnSuperiorMission === 'function') growthOnSuperiorMission(m.rewardMerit);   // v3.9.29 — superior voyage complete: Leadership XP
   const _postRankIdx = superiorRankIdx(s.merit);
   const _promoLim = (up && typeof v36PromoLimitNote === 'function') ? v36PromoLimitNote(_preRankIdx, _postRankIdx) : '';
   addLog(`⚓ Superior Escort complete — Salary +${m.rewardSilver} Ducats · Merit +${m.rewardMerit}`);
@@ -15330,6 +15861,9 @@ function finishLandBattle(win){
   const lost = Math.max(0, b.stats.allyLost || 0);
   const killed = Math.max(0, b.stats.killed || 0);
   state.stats = state.stats || {};
+  // v3.9.29 — land/siege combat experience growth
+  const _growth = (typeof growthOnLandBattle === 'function') ? growthOnLandBattle(b, !!win) : null;
+  const _growthHtml = (_growth && _growth.html) ? _growth.html : '';
   if (win){
     const siegePort = b.siege ? getPort(b.siege.portId) : null;
     const silver = 60 + Math.round(killed * 0.7) + (b.boss ? 50 : 0) + (siegePort ? 120 : 0) + randInt(0, 20);
@@ -15369,6 +15903,7 @@ function finishLandBattle(win){
       </div>
       <div class="bt-res-loot"><b>Results </b> — ${seigeTxt ? seigeTxt + '<br>' : ''}Land Battle Victory ${state.stats.landWins} times · enemy morale collapses</div>
       ${_v37Html}
+      ${_growthHtml}
       ${rankNote}
       ${fate && fate.deathText ? `<div class="bt-res-loot" id="lb-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 Killed in Action </b> — ${esc(fate.deathText)}</div>` : ''}
       ${fate && fate.capture ? (typeof captureCtaHtml === 'function' ? captureCtaHtml(fate.capture) : '') : ''}
@@ -15414,6 +15949,7 @@ function finishLandBattle(win){
       </div>
       ${retreatLoot}
       <div class="bt-res-loot"><b>Aftermath</b>  — Troops −10% · Morale −12 · Ducats −${fee}</div>
+      ${_growthHtml}
       ${_v37Html}
     </div>`);
   }
@@ -15988,10 +16524,10 @@ function cpGenericNameLabel(poolKey){
 
 const CMD_STAT5_LABEL = { lead:'LDR', naval:'NAV', land:'LND', wit:'INT', diplo:'DIP' };
 const CMD_STAT5_KEYS = ['lead','naval','land','wit','diplo'];
-function cmdStat5Of(o){
+function cmdStat5BaseOf(o){
   if (!o) return null;
   if (typeof o.lead === 'number' && typeof o.naval === 'number' && typeof o.land === 'number' && typeof o.wit === 'number' && typeof o.diplo === 'number'){
-    return { lead: Math.round(o.lead), naval: Math.round(o.naval), land: Math.round(o.land), wit: Math.round(o.wit), diplo: Math.round(o.diplo), isHero: true, name: o.name || '', id: o.id || null };
+    return { lead: Math.round(o.lead), naval: Math.round(o.naval), land: Math.round(o.land), wit: Math.round(o.wit), diplo: Math.round(o.diplo), isHero: true, name: o.name || '', id: o.id || null, direct: true };
   }
   const nm = String(o.name || o.enemyName || o.commanderName || '').trim();
   const ids = [o.kindId, o.img, o.id, o.heroId].filter(Boolean);
@@ -16001,7 +16537,6 @@ function cmdStat5Of(o){
     if (!h && nm) h = HEROES_MASTER.find(x => x.name === nm) || null;
   }
   if (h) return { lead: h.lead, naval: h.naval, land: h.land, wit: h.wit, diplo: h.diplo, isHero: true, name: h.name, id: h.id };
-  
   if (typeof NAMED_FLEET_BY_NAME !== 'undefined' && NAMED_FLEET_BY_NAME[nm] && NAMED_FLEET_BY_NAME[nm].stats5){
     const fc = NAMED_FLEET_BY_NAME[nm];
     return { lead: fc.stats5.lead, naval: fc.stats5.naval, land: fc.stats5.land, wit: fc.stats5.wit, diplo: fc.stats5.diplo, isHero: true, name: fc.name, id: fc.heroId || null };
@@ -16010,6 +16545,23 @@ function cmdStat5Of(o){
   const seed = 'cmd5|' + nm + '|' + (o.faction || o.poolKey || '');
   const b = k => 46 + Math.floor(hash01(seed + ':' + k) * 41);   
   return { lead: b('lead'), naval: b('naval'), land: b('land'), wit: b('wit'), diplo: b('diplo'), isHero: false, name: nm };
+}
+function cmdStat5Of(o){
+  const b = cmdStat5BaseOf(o);
+  if (!b) return null;
+  if (b.direct){ const d = Object.assign({}, b); delete d.direct; return d; }
+  const nm = b.name || '';
+  // v3.9.29 — the player character reports their live stats (compressed start + combat growth)
+  if (state && state.player && nm && (nm === state.player.name || (b.id && b.id === state.player.heroId))){
+    const p = state.player;
+    return { lead: Math.round(Number(p.lead) || 0), naval: Math.round(Number(p.naval) || 0), land: Math.round(Number(p.land) || 0), wit: Math.round(Number(p.wit) || 0), diplo: Math.round(Number(p.diplo) || 0), isHero: true, name: b.name, id: b.id || state.player.heroId || null };
+  }
+  // v3.9.29 — gentle base compression + rival NPC growth (npcGrowth), cap 99
+  const out = Object.assign({}, b);
+  ['lead', 'naval', 'land', 'wit', 'diplo'].forEach(k => {
+    if (typeof out[k] === 'number') out[k] = (typeof npcGetStat === 'function') ? npcGetStat(nm, k, out[k]) : out[k];
+  });
+  return out;
 }
 function cmdStatBadgeText(o){
   const s = cmdStat5Of(o); if (!s) return '';
@@ -16021,7 +16573,7 @@ function cmdStatBadgeHtml(o, opts){
   const nm = s.name || (o && (o.name || o.enemyName)) || '';
   const title = `${nm}  — Leadership  ${s.lead}  · Naval  ${s.naval}  · Land  ${s.land}  · Intellect  ${s.wit}  · Diplomacy  ${s.diplo}`;
   const idAttr = opts.id ? ` id="${esc(opts.id)}"` : '';
-  return `<span class="cmd-stat-badge${opts.cls ? ' ' + opts.cls : ''}"${idAttr} title="${esc(title)}" aria-label="${esc(title)}"><i>LDR</i>${s.lead} <i>NAV</i>${s.naval} <i>LND</i>${s.land} <i>INT</i>${s.wit} <i>DIP</i>${s.diplo}</span>`;
+  return `<span class="cmd-stat-badge${opts.cls ? ' ' + opts.cls : ''}"${idAttr} title="${esc(title)}" aria-label="${esc(title)}"><i>LDR</i>${s.lead} <i>NAV</i>${s.naval} <i>LND</i>${s.land} <i>INT</i>${s.wit} <i>DIP</i>${s.diplo}</span>` + ((typeof growthNpcBadgeHtml === 'function') ? growthNpcBadgeHtml(nm) : '');
 }
 
 
@@ -16078,8 +16630,25 @@ function cpPortraitHtml(c, cls){
   if (img) return `<img class="${cls || 'pt-md'}" src="${img}" alt="${esc(c.name)}">`;
   return `<div class="${cls || 'pt-md'} pt-icon-fallback">⛓</div>`;
 }
+function cpEffectiveStats(c){   // v3.9.29 — captive effective 6 stats: compressed base + rival NPC growth
+  const src = (c && c.stats) || {};
+  const g = (c && c.name && typeof npcGrowthPeek === 'function') ? npcGrowthPeek(c.name) : null;
+  const out = {};
+  GROWTH_CREW_KEYS.forEach(k => {
+    const base = (src[k] != null) ? Number(src[k]) : 50;
+    let add = (g && g.growth) ? (Number(g.growth[k]) || 0) : 0;
+    if (g && g.growth){
+      Object.keys(GROWTH_NPC_TO_CREW).forEach(nk => {
+        if (GROWTH_NPC_TO_CREW[nk] === k){ const v = Number(g.growth[nk]) || 0; if (v > add) add = v; }
+      });
+    }
+    out[k] = clamp(growthBaseStat(base) + add, 0, GROWTH_STAT_CAP);
+  });
+  return out;
+}
 function cpStatLine(c){
-  return STAT_ORDER.map(k => `${STAT_LABEL[k]} ${c.stats[k]}`).join(' · ');
+  const st = (typeof cpEffectiveStats === 'function') ? cpEffectiveStats(c) : (c && c.stats) || {};
+  return STAT_ORDER.map(k => `${STAT_LABEL[k]} ${st[k]}`).join(' · ');
 }
 function cpRoleIcon(role){ return ROLE_ICON[role] || '👤'; }
 
@@ -16282,6 +16851,7 @@ function captureRecruit(c, coerce){
   state.officerLoyalty = state.officerLoyalty || {};
   state.officerLoyalty[c.name] = loy;
   v35AddTalent(c);
+  if (typeof growthOnRecruit === 'function') growthOnRecruit(c);   // v3.9.29 — recruit success: Diplomacy XP + carry over rival growth
   state.cabins = state.cabins || {};
   const empty = CABINS.find(k => !state.cabins[k.id]);
   let cabinNote = 'No empty cabin — assign cabins at the tavern';
@@ -16302,8 +16872,8 @@ function captureRecruit(c, coerce){
         <div><span>Role</span><b>${esc(c.role)}</b></div>
         <div><span>Loyalty </span><b>${loy}</b></div>
         <div><span>Deployed </span><b>${esc(cabinNote)}</b></div>
-        <div><span>Gunnery</span><b>${c.stats.gun}</b></div>
-        <div><span>Voyage</span><b>${c.stats.nav}</b></div>
+        <div><span>Gunnery</span><b>${(typeof cpEffectiveStats === 'function' ? cpEffectiveStats(c).gun : c.stats.gun)}</b></div>
+        <div><span>Voyage</span><b>${(typeof cpEffectiveStats === 'function' ? cpEffectiveStats(c).nav : c.stats.nav)}</b></div>
         <div><span>Officers </span><b>${state.officers.length} men</b></div>
       </div>
       <div class="bt-res-loot"><b>Recruited </b> — ${esc(c.name)}${josaPart(c.name, 'is')}  immediately joined as an officer. ${lowNote}</div>
@@ -18448,6 +19018,7 @@ function diploRepair(fac){
     renderHUD(true); saveGame(true);
     if (document.getElementById('modal-generic').classList.contains('show') && document.getElementById('diplo-panel')) openDiplomacyPanel();
     else if (typeof renderPortBody === 'function' && document.getElementById('port-view').classList.contains('show')) renderPortBody();
+    if (typeof growthOnDiplo === 'function') growthOnDiplo(act.kind, false);   // v3.9.29 — gift/tribute: Diplomacy XP
     return { fac, cost, rel, restored:false, wasLevel:0, kind: act.kind, delta: act.delta, trustUp };
   }
 
@@ -18471,6 +19042,7 @@ function diploRepair(fac){
   renderHUD(true); saveGame(true);
   if (document.getElementById('modal-generic').classList.contains('show') && document.getElementById('diplo-panel')) openDiplomacyPanel();
   else if (typeof renderPortBody === 'function' && document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  if (typeof growthOnDiplo === 'function') growthOnDiplo(act.kind, restored);   // v3.9.29 — compensation/pardon/restoration: Diplomacy XP
   return { fac, cost, rel, restored, wasLevel, kind: act.kind, delta: act.delta };
 }
 
@@ -24576,6 +25148,7 @@ function reportDiscoveries(onlyId){
   state.reputation = (state.reputation || 0) + rep;
   state.stats = state.stats || {};
   state.stats.reported = (state.stats.reported || 0) + results.length;
+  if (typeof growthOnReport === 'function') growthOnReport(results);   // v3.9.29 — academy report: Wits XP
   sfx('win');
   addLog(`🏛 Discoveries  ${results.length} to the  ${p ? p.name : ''}  reported to the Academy — Ducats +${silver} Ducats · Renown +${rep}  (scaled by distance and grade)`);
   if (typeof v35History === 'function'){
@@ -25287,6 +25860,7 @@ function inlandEventChoose(id, idx){
   const def = INLAND_EVENTS.find(e => e.id === id); if (!def) return '';
   const c = def.choices[idx]; if (!c) return '';
   const res = c.run ? String(c.run() || '') : '';
+  if (typeof growthOnInlandEvent === 'function') growthOnInlandEvent(id, idx);   // v3.9.29 — inland event resolved: Wits XP
   closeGenericModal(); renderHUD(); if (typeof saveGame === 'function') saveGame(true);
   addLog('🏜 ' + def.title + ' — ' + res);
   toast('🏜 ' + def.title + ' — ' + res, 2600);
@@ -25984,7 +26558,7 @@ function shipCaptainBonus(name){
   if (!name) return null;
   const t = (typeof talentByName === 'function') ? talentByName(name) : null;
   if (!t) return null;
-  const st = t.stats || {};
+  const st = (typeof talentStats === 'function') ? talentStats(name) : (t.stats || {});
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 50);
   const nav = clamp(num(st.nav), 0, 100), gun = clamp(num(st.gun), 0, 100), surv = clamp(num(st.surv), 0, 100);
   const loyalty = officerLoyaltyOf(name);
@@ -26274,7 +26848,8 @@ function fleetMissionDaysFor(kind, captainName, escorts){
   const def = fleetMissionDef(kind); if (!def) return 0;
   let d = randInt(def.days[0], def.days[1]);
   const t = talentByName(captainName);
-  const nav = (t && t.stats && t.stats.nav != null) ? Number(t.stats.nav) : 50;
+  const _fst = (captainName && typeof talentStats === 'function') ? talentStats(captainName) : null;
+  const nav = (_fst && _fst.nav != null) ? Number(_fst.nav) : ((t && t.stats && t.stats.nav != null) ? Number(t.stats.nav) : 50);
   const cut = nav >= 90 ? 2 : nav >= 70 ? 1 : 0;   // high Navigation shortens the trip (down to the minimum)
   let base = Math.max(def.days[0], d - cut);
   if (kind === 'scout' && Array.isArray(escorts) && escorts.length){
@@ -26399,7 +26974,7 @@ function fleetMissionAddCargo(list, res){
 function resolveFleetMission(m){
   const def = FLEET_MISSION_KINDS[m.kind] || { icon: '🛰', name: m.kind };
   const t = talentByName(m.captain);
-  const st = (t && t.stats) || {};
+  const st = (m.captain && typeof talentStats === 'function') ? talentStats(m.captain) : ((t && t.stats) || {});   // v3.9.29 — effective stats with combat growth
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 50);
   const nav = clamp(num(st.nav), 0, 100), gun = clamp(num(st.gun), 0, 100), surv = clamp(num(st.surv), 0, 100), trade = clamp(num(st.trade), 0, 100);
   const loy = officerLoyaltyOf(m.captain);
@@ -26499,6 +27074,8 @@ function resolveFleetMission(m){
   if (res.rep) state.reputation = Math.max(0, (state.reputation || 0) + res.rep);
   if (res.cargo.length){ state.cargo = state.cargo || {}; fleetMissionAddCargo(res.cargo, res); }
   if (res.loyalty) addLoyalty(m.captain, res.loyalty);
+  // v3.9.29 — fleet mission combat growth (flagship + escort captains)
+  res.growthLines = (typeof growthOnFleetMission === 'function') ? growthOnFleetMission(m, res, escs) : [];
   // ── ship and captain return (v3.9.28 — main ship + all escorts, refits · hull · captain intact)
   crewPushShip(m.ship, m.captain, m.upg, m.hp);
   escs.forEach(e => crewPushShip(e.ship, e.captain, e.upg, e.hp));
@@ -26544,6 +27121,7 @@ function fleetMissionReportHtml(r){
   if (r.damageCost) rows.push(`<div class="fm-r-row"><span class="fm-r-k">🔧 Repairs</span><b>−${fmt(r.damagePaid != null ? r.damagePaid : r.damageCost)}</b></div>`);
   if (r.loyalty) rows.push(`<div class="fm-r-row"><span class="fm-r-k">👤 ${esc(r.captain)} Loyalty</span><b>${r.loyalty > 0 ? '+' : ''}${r.loyalty}</b></div>`);
   if (r.injury) rows.push(`<div class="fm-r-row"><span class="fm-r-k">🩹 Wounded</span><b>${esc(r.captain)}</b></div>`);
+  if (Array.isArray(r.growthLines) && r.growthLines.length) rows.push(`<div class="fm-r-row fm-r-growth" id="fm-report-growth"><span class="fm-r-k">📈 Growth</span><b>${esc(r.growthLines.slice(0, 6).join(' · '))}${r.growthLines.length > 6 ? ' +' + (r.growthLines.length - 6) + ' more' : ''}</b></div>`);
   rows.push(`<div class="fm-r-row"><span class="fm-r-k">⚓ Returned</span><b>${esc(r.ship)}${r.postReturnDesert ? ' (ship only)' : ' · ' + esc(r.captain)}</b></div>`);
   if (r.postReturnDesert) rows.push(`<div class="fm-r-row fm-r-desert"><span class="fm-r-k">⚠ Deserted after return</span><b>${esc(r.postReturnDesert.name)} · Loyalty ${r.postReturnDesert.loyalty}</b></div>`);
   const _escList = Array.isArray(r.escorts) ? r.escorts : [];

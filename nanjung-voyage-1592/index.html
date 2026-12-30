@@ -1192,6 +1192,16 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 .fm-r-escort .fm-esc-sum{color:#2c5a2a;font-weight:700}
 .fm-r-escort b{white-space:normal}
 
+/* v3.9.29 — 실전 경험 성장 배지·1줄 요약 */
+.grow-pill{display:inline-block;margin-left:2px;padding:0 4px;border-radius:7px;background:#2e7d32;color:#fff;font-size:9px;font-weight:800;line-height:14px;vertical-align:middle;white-space:nowrap}
+.grow-pill.grow-npc{background:#1b6b3a}
+.grow-sum{color:#1b5e20;font-weight:700;white-space:normal}
+.fm-r-growth .fm-r-k{color:#1b5e20;font-weight:700}
+.fm-r-growth b{white-space:normal;word-break:keep-all}
+.grow-player-line{margin-top:4px;line-height:1.55;white-space:normal}
+.grow-player-line .grow-pill{font-size:8.5px;line-height:13px}
+@media (max-width:390px){ .grow-pill{font-size:8.5px} }
+
 </style>
 </head>
 <body>
@@ -2385,7 +2395,12 @@ const CABIN_STAT = { navigator:'nav', surveyor:'surv', gunner:'gun', merchant:'t
 const STAT_ORDER = ['nav','surv','gun','trade','med','cook'];
 const STAT_LABEL = { nav:'항해', surv:'측량', gun:'포격', trade:'상업', med:'의술', cook:'조리' };
 function talentByName(n){ return TALENTS.find(t => t.name === n) || ((typeof V3910_ERA_TALENTS !== 'undefined') ? (V3910_ERA_TALENTS.find(t => t.name === n) || null) : null); }
-function talentStats(name){ const t = talentByName(name); return (t && t.stats) ? t.stats : { nav:50, surv:50, gun:50, trade:50, med:50, cook:50 }; }
+function talentStats(name){
+  const t = talentByName(name);
+  const raw = (t && t.stats) ? t.stats : { nav:50, surv:50, gun:50, trade:50, med:50, cook:50 };
+  // v3.9.29 — 초기 능력치 완만 압축 + 부관 실전 성장(officerGrowth) 반영 실효 능력치 (원천 데이터 불변)
+  return (typeof growthEffTalentStats === 'function') ? growthEffTalentStats(name, raw) : raw;
+}
 function cabinApt(cabinId, role){ return (CABIN_APT[cabinId] && CABIN_APT[cabinId][role]) || 0.3; }
 function aptStars(apt){ if (apt >= 0.85) return '★★★'; if (apt >= 0.6) return '★★'; if (apt >= 0.45) return '★'; return '☆'; }
 function isMismatchApt(apt){ return apt < 0.5; }
@@ -2393,7 +2408,8 @@ function cabinStatVal(cabinId, name){ const k = CABIN_STAT[cabinId]; return (tal
 function cabinPowerFor(name, cabinId){
   const t = talentByName(name); if (!t) return 0;
   const apt = cabinApt(cabinId, t.role);
-  const st = (t.stats && t.stats[CABIN_STAT[cabinId]] != null) ? t.stats[CABIN_STAT[cabinId]] : 50;
+  const sv = talentStats(name)[CABIN_STAT[cabinId]];
+  const st = (sv != null) ? sv : 50;
   return apt * (0.55 + 0.45 * st / 100);
 }
 function cabinBonusText(cabinId, power){
@@ -2407,14 +2423,18 @@ function cabinBonusText(cabinId, power){
   return '';
 }
 function bestCabinForTalent(t){
-  const st = (t && t.stats) || { nav:50, surv:50, gun:50, trade:50, med:50, cook:50 };
+  const st = (t && t.name && typeof talentStats === 'function') ? talentStats(t.name) : ((t && t.stats) || { nav:50, surv:50, gun:50, trade:50, med:50, cook:50 });
   let best = null;
   CABINS.forEach(c => { const apt = cabinApt(c.id, t.role); const s = st[CABIN_STAT[c.id]] || 50; const power = apt * (0.55 + 0.45 * s / 100); if (!best || power > best.power + 1e-9) best = { cabinId:c.id, cabinName:c.name, apt, stars:aptStars(apt), stat:s, power }; });
   return best;
 }
 function talentStatLine(name, withCost){
   const st = talentStats(name); const t = talentByName(name);
-  return STAT_ORDER.map(k => `${STAT_LABEL[k]}${st[k]}`).join(' ') + (withCost && t ? ` · 고용 ${t.cost}냥` : '');
+  // v3.9.29 — 실제로 오른 능력치에 작은 초록 배지 (+N · title 에 누적/상한)
+  return STAT_ORDER.map(k => {
+    const g = (typeof officerGainStat === 'function') ? officerGainStat(name, k) : 0;
+    return `${STAT_LABEL[k]}${st[k]}${(g > 0 && typeof growthPillHtml === 'function') ? growthPillHtml(g) : ''}`;
+  }).join(' ') + (withCost && t ? ` · 고용 ${t.cost}냥` : '');
 }
 
 /* ===== 실제 역사 이벤트 (1591~1620) ===== */
@@ -3022,6 +3042,508 @@ window.__saApply = initSafeAreaInsets;
     }
   } catch (e){}
 })();
+
+
+/* ============================================================================
+   part 26 (v3.9.29) — 실전 경험 성장 시스템 (주인공 · 부관·함장 · 외부 NPC 대칭)
+   · 주인공(state.player) 5능력(lead·naval·land·wit·diplo): state.player.xp / state.player.growth
+   · 부관·함장(state.officers — 이름 문자열): state.officerGrowth[name] = { xp:{}, growth:{} }
+        (state.officers 배열은 이름 문자열이라 객체별 저장 대신 이름 키 맵으로 같은 역할)
+   · 외부 NPC·상관·적장: state.npcGrowth[name] = { stats:{}, xp:{}, growth:{} }
+   · 수확 체감 XP 곡선 xpNeeded(val): <50 6 · 50~64 10 · 65~74 16 · 75~84 26 · 85~91 42 · 92~98 70 · >=99 중단
+   · 생애 성장 캡: 능력치당 누적 +12 (GROWTH_LIFE_CAP) · 하드 캡 99 (GROWTH_STAT_CAP)
+   · 초기 능력치 완만 압축 growthBaseStat(v): 전성기(10년 차)에 90대 중후반~99 포화가 몰리지 않게
+        성장 여지를 확보 — 단일 결정론 함수(서열·개성 100% 보존 · 원천 데이터 불변)
+   v3.9.29 — 밸런스 4중 안전장치:
+        ① 수확 체감 ② +12 생애 캡 ③ 99 하드 캡 ④ 외부 NPC 도 같은 곡선·같은 캡으로 세월·실전 성장
+============================================================================ */
+
+const GROWTH_STAT_CAP = 99;
+const GROWTH_LIFE_CAP = 12;
+const GROWTH_KEYS5 = ['lead', 'naval', 'land', 'wit', 'diplo'];
+const GROWTH_LABEL5 = { lead:'통솔', naval:'해전', land:'육전', wit:'지략', diplo:'외교' };
+const GROWTH_CREW_KEYS = ['gun', 'nav', 'surv', 'trade', 'med', 'cook'];
+const GROWTH_LABEL_CREW = { gun:'포술', nav:'항해', surv:'측량', trade:'상업', med:'의술', cook:'조리' };
+const GROWTH_LABEL_ALL = Object.assign({}, GROWTH_LABEL_CREW, GROWTH_LABEL5);
+/* NPC 5능력 성장 → 포로 등용 시 부관 6능력으로 승계하는 대응표 */
+const GROWTH_NPC_TO_CREW = { naval:'nav', land:'gun', lead:'surv', wit:'trade', diplo:'trade' };
+
+let __growthCollect = null;
+function growthCollectBegin(){ __growthCollect = []; return __growthCollect; }
+function growthCollectEnd(){ const g = __growthCollect || []; __growthCollect = null; return g; }
+function growthNote(text){ if (__growthCollect) __growthCollect.push(text); }
+
+/* ---------- 수확 체감 XP 곡선 ---------- */
+function xpNeeded(val){
+  val = Math.round(Number(val) || 0);
+  if (val >= GROWTH_STAT_CAP) return Infinity;
+  if (val < 50) return 6;
+  if (val < 65) return 10;
+  if (val < 75) return 16;
+  if (val < 85) return 26;
+  if (val < 92) return 42;
+  return 70;   // 92 ~ 98
+}
+function growthXpNeeded(val){ return xpNeeded(val); }
+
+/* ---------- 초기 능력치 완만 압축 (단일 결정론 함수 · 서열 보존) ----------
+   50 이하 유지 · 60→−1 · 70→−3 · 80→−4 · 85→−5 · 90→−6 · 95→−7 · 99→−7 (92)
+   → 전성기(10년 차) 주력 능력치가 88~96 안팎에 안착하도록 성장 여지 확보 (99 도배 방지) */
+function growthBaseStat(v){
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  const r = Math.round(n);
+  if (r <= 50) return Math.max(0, r);
+  return Math.min(GROWTH_STAT_CAP, Math.round(r - (r - 50) * 0.15));
+}
+function growthStartStat(v){ return Math.max(0, Math.min(GROWTH_STAT_CAP, growthBaseStat(v))); }
+function growthStartDisp(v){ return (typeof growthStartStat === 'function') ? growthStartStat(v) : v; }
+
+/* ---------- 기본값 보정 (구세이브 안전) ---------- */
+function growthEnsureDefaults(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  if (!st) return st;
+  if (st.player && typeof st.player === 'object'){
+    if (!st.player.xp || typeof st.player.xp !== 'object') st.player.xp = {};
+    if (!st.player.growth || typeof st.player.growth !== 'object') st.player.growth = {};
+  }
+  if (!st.officerGrowth || typeof st.officerGrowth !== 'object') st.officerGrowth = {};
+  if (!st.npcGrowth || typeof st.npcGrowth !== 'object') st.npcGrowth = {};
+  if (!Array.isArray(st.officers)) st.officers = [];
+  Object.keys(st.officerGrowth).forEach(nm => {
+    const g = st.officerGrowth[nm];
+    if (!g || typeof g !== 'object'){ st.officerGrowth[nm] = { xp:{}, growth:{} }; return; }
+    if (!g.xp || typeof g.xp !== 'object') g.xp = {};
+    if (!g.growth || typeof g.growth !== 'object') g.growth = {};
+  });
+  Object.keys(st.npcGrowth).forEach(nm => {
+    const g = st.npcGrowth[nm];
+    if (!g || typeof g !== 'object'){ st.npcGrowth[nm] = { stats:{}, xp:{}, growth:{} }; return; }
+    if (!g.stats || typeof g.stats !== 'object') g.stats = {};
+    if (!g.xp || typeof g.xp !== 'object') g.xp = {};
+    if (!g.growth || typeof g.growth !== 'object') g.growth = {};
+  });
+  return st;
+}
+
+/* ---------- 부관·함장 성장 조회 ---------- */
+function officerGrowthPeek(name){
+  if (!state || !name || !state.officerGrowth || typeof state.officerGrowth !== 'object') return null;
+  const g = state.officerGrowth[name];
+  return (g && typeof g === 'object') ? g : null;
+}
+function officerGrowthOf(name){
+  if (!state || !name) return { xp:{}, growth:{} };
+  if (!state.officerGrowth || typeof state.officerGrowth !== 'object') state.officerGrowth = {};
+  let g = state.officerGrowth[name];
+  if (!g || typeof g !== 'object') g = state.officerGrowth[name] = { xp:{}, growth:{} };
+  if (!g.xp || typeof g.xp !== 'object') g.xp = {};
+  if (!g.growth || typeof g.growth !== 'object') g.growth = {};
+  return g;
+}
+function officerGainStat(name, key){
+  const g = officerGrowthPeek(name);
+  return g ? (Number(g.growth[key]) || 0) : 0;
+}
+/* 부관 실효 능력치 = 완만 압축 초기값 + 실전 성장 누적 (상한 99) */
+function officerEffStat(name, key){
+  const t = (typeof talentByName === 'function') ? talentByName(name) : null;
+  const raw = (t && t.stats && t.stats[key] != null) ? Number(t.stats[key]) : 50;
+  return clamp(growthBaseStat(raw) + officerGainStat(name, key), 0, GROWTH_STAT_CAP);
+}
+function officerEffStats(name){
+  const out = {};
+  GROWTH_CREW_KEYS.forEach(k => { out[k] = officerEffStat(name, k); });
+  return out;
+}
+/* talentStats() 이 사용하는 실효 6능력 계산 (원천 데이터 불변) */
+function growthEffTalentStats(name, raw){
+  const out = {};
+  GROWTH_CREW_KEYS.forEach(k => {
+    const b = (raw && raw[k] != null) ? Number(raw[k]) : 50;
+    out[k] = clamp(growthBaseStat(b) + officerGainStat(name, k), 0, GROWTH_STAT_CAP);
+  });
+  return out;
+}
+
+/* ---------- 외부 NPC 성장 조회 ---------- */
+function npcGrowthPeek(name){
+  if (!state || !name || !state.npcGrowth || typeof state.npcGrowth !== 'object') return null;
+  const g = state.npcGrowth[name];
+  return (g && typeof g === 'object') ? g : null;
+}
+function npcGrowthOf(name){
+  if (!state || !name) return { stats:{}, xp:{}, growth:{} };
+  if (!state.npcGrowth || typeof state.npcGrowth !== 'object') state.npcGrowth = {};
+  let g = state.npcGrowth[name];
+  if (!g || typeof g !== 'object') g = state.npcGrowth[name] = { stats:{}, xp:{}, growth:{} };
+  if (!g.stats || typeof g.stats !== 'object') g.stats = {};
+  if (!g.xp || typeof g.xp !== 'object') g.xp = {};
+  if (!g.growth || typeof g.growth !== 'object') g.growth = {};
+  return g;
+}
+function npcGainStat(name, key){
+  const g = npcGrowthPeek(name);
+  return g ? (Number(g.growth[key]) || 0) : 0;
+}
+/* 외부 NPC 실효 능력치 — baseVal + npcGrowth[name].growth[key] (초기값 완만 압축 · 상한 99) */
+function npcGetStat(name, key, baseVal){
+  const b = growthBaseStat(baseVal);
+  const g = name ? npcGainStat(name, key) : 0;
+  return clamp(b + g, 0, GROWTH_STAT_CAP);
+}
+function npcBaseStatOf(name, key, faction, poolKey){
+  if (!name) return null;
+  if (typeof HEROES_MASTER !== 'undefined'){
+    const h = HEROES_MASTER.find(x => x.name === name);
+    if (h && typeof h[key] === 'number') return h[key];
+  }
+  if (typeof NAMED_FLEET_BY_NAME !== 'undefined' && NAMED_FLEET_BY_NAME[name]){
+    const fc = NAMED_FLEET_BY_NAME[name];
+    if (fc.stats5 && fc.stats5[key] != null) return fc.stats5[key];
+  }
+  if (typeof NAMED_FLEET_CAPTAINS !== 'undefined'){
+    const cap = Object.values(NAMED_FLEET_CAPTAINS).find(c => c && c.name === name);
+    if (cap && cap.stats5 && cap.stats5[key] != null) return cap.stats5[key];
+  }
+  const fac = faction || poolKey || '';
+  const seed = 'cmd5|' + name + '|' + fac;
+  return 46 + Math.floor(hash01(seed + ':' + key) * 41);
+}
+
+/* ---------- 주인공 성장 ---------- */
+function playerXpAdd(stat, xp, why, opts){
+  if (!state || !state.player) return 0;
+  if (GROWTH_KEYS5.indexOf(stat) < 0 || !(xp > 0)) return 0;
+  growthEnsureDefaults(state);
+  const p = state.player;
+  let cur = Math.round(Number(p[stat]) || 0);
+  let gained = Number(p.growth[stat]) || 0;
+  if (gained >= GROWTH_LIFE_CAP || cur >= GROWTH_STAT_CAP) return 0;
+  p.xp[stat] = Math.round((p.xp[stat] || 0) + xp);
+  const from0 = cur; let ups = 0;
+  let need = xpNeeded(cur);
+  while (Number.isFinite(need) && p.xp[stat] >= need && gained < GROWTH_LIFE_CAP && cur < GROWTH_STAT_CAP){
+    p.xp[stat] -= need; gained++; cur++; ups++;
+    need = xpNeeded(cur);
+  }
+  if (ups > 0){
+    p[stat] = Math.min(GROWTH_STAT_CAP, cur);
+    p.growth[stat] = gained;
+    const lbl = GROWTH_LABEL5[stat] || stat;
+    const line = `${lbl} ${from0} → ${p[stat]} (+${ups})`;
+    addLog(`📈 능력치 성장 — ${line}`);
+    if (!(opts && opts.silent)) toast(`📈 능력치 성장 — ${line}`, 2600);
+    growthNote(line);
+  }
+  return ups;
+}
+
+/* ---------- 부관·함장 성장 ---------- */
+function officerXpAdd(name, key, xp, opts){
+  if (!state || !name || !(xp > 0)) return 0;
+  if (!(state.officers || []).includes(name)) return 0;
+  if (GROWTH_CREW_KEYS.indexOf(key) < 0) return 0;
+  growthEnsureDefaults(state);
+  const g = officerGrowthOf(name);
+  let cur = officerEffStat(name, key);
+  let gained = Number(g.growth[key]) || 0;
+  if (gained >= GROWTH_LIFE_CAP || cur >= GROWTH_STAT_CAP) return 0;
+  g.xp[key] = Math.round((g.xp[key] || 0) + xp);
+  const from0 = cur; let ups = 0;
+  let need = xpNeeded(cur);
+  while (Number.isFinite(need) && g.xp[key] >= need && gained < GROWTH_LIFE_CAP && cur < GROWTH_STAT_CAP){
+    g.xp[key] -= need; gained++; cur++; ups++;
+    need = xpNeeded(cur);
+  }
+  if (ups > 0){
+    g.growth[key] = gained;
+    const lbl = GROWTH_LABEL_ALL[key] || key;
+    const line = `${name} ${lbl} ${from0} → ${cur} (+${ups})`;
+    addLog(`📈 ${line}`);
+    growthNote(line);
+  }
+  return ups;
+}
+
+/* ---------- 외부 NPC 성장 ---------- */
+function npcXpAdd(name, key, xp, opts){
+  if (!state || !name || !(xp > 0)) return 0;
+  if (GROWTH_KEYS5.indexOf(key) < 0) return 0;
+  opts = opts || {};
+  growthEnsureDefaults(state);
+  let baseVal = (opts.baseVal != null) ? Number(opts.baseVal) : null;
+  if (baseVal == null || !Number.isFinite(baseVal)) baseVal = npcBaseStatOf(name, key, opts.faction, opts.poolKey);
+  if (baseVal == null || !Number.isFinite(baseVal)) return 0;
+  const g0 = npcGrowthPeek(name);
+  let gained = g0 ? (Number(g0.growth[key]) || 0) : 0;
+  let cur = npcGetStat(name, key, baseVal);
+  if (gained >= GROWTH_LIFE_CAP || cur >= GROWTH_STAT_CAP) return 0;
+  const g = npcGrowthOf(name);
+  if (g.stats[key] == null) g.stats[key] = Math.round(baseVal);
+  g.xp[key] = Math.round((g.xp[key] || 0) + xp);
+  const from0 = cur; let ups = 0;
+  let need = xpNeeded(cur);
+  while (Number.isFinite(need) && g.xp[key] >= need && gained < GROWTH_LIFE_CAP && cur < GROWTH_STAT_CAP){
+    g.xp[key] -= need; gained++; cur++; ups++;
+    need = xpNeeded(cur);
+  }
+  if (ups > 0){
+    g.growth[key] = gained;
+    const lbl = GROWTH_LABEL5[key] || key;
+    const line = `${name} ${lbl} ${from0} → ${cur} (+${ups})`;
+    addLog(`📈 ${line}`);
+    growthNote(line);
+    if (opts.toast) toast(`📈 ${line}`, 2400);
+  }
+  return ups;
+}
+
+/* ---------- 성장 결과 1줄 요약 HTML ---------- */
+function growthSummaryHtml(lines, id){
+  if (!lines || !lines.length) return '';
+  const list = lines.slice(0, 6).join(' · ') + (lines.length > 6 ? ` 외 ${lines.length - 6}명` : '');
+  return `<div class="bt-res-loot grow-sum"${id ? ` id="${id}"` : ''}>📈 성장 — ${esc(list)}</div>`;
+}
+
+/* ---------- 해전 실전 경험 ---------- */
+function growthOnNavalBattle(b, win){
+  if (!state || !b) return null;
+  const lines0 = growthCollectBegin();
+  try {
+    const eBase = (typeof cmdStat5BaseOf === 'function') ? cmdStat5BaseOf(b.enemyCom || {}) : null;
+    const eEff = (typeof cmdStat5Of === 'function' && b.enemyCom) ? cmdStat5Of(b.enemyCom) : null;
+    const eAvg = eEff ? (((eEff.lead || 65) + (eEff.naval || 65) + (eEff.land || 65) + (eEff.wit || 65) + (eEff.diplo || 65)) / 5) : 70;
+    const strong = (b.boss ? 1 : 0) + (eAvg >= 82 ? 1 : 0);
+    if (win){
+      playerXpAdd('naval', Math.max(2, Math.min(4, 2 + strong)), 'naval-win');
+      const owned = (b.ships || []).filter(s => s.side === 'ally' && !s.npcAlly && !s.aboard).length;
+      if (owned >= 2) playerXpAdd('lead', owned >= 3 ? 2 : 1, 'naval-fleet');
+    } else {
+      playerXpAdd('naval', 1, 'naval-loss');
+    }
+    // 함께 출전한 함장 + 포술·항해 선실 담당자
+    const parts = new Set();
+    (b.ships || []).forEach(s => {
+      if (s.side === 'ally' && s.captainName && (state.officers || []).includes(s.captainName)) parts.add(s.captainName);
+    });
+    ['gunner', 'navigator'].forEach(cid => {
+      const nm = state.cabins && state.cabins[cid];
+      if (nm && (state.officers || []).includes(nm)) parts.add(nm);
+    });
+    parts.forEach(nm => {
+      if (win){ officerXpAdd(nm, 'gun', 2); officerXpAdd(nm, 'nav', 1); }
+      else { officerXpAdd(nm, 'gun', 1); }
+    });
+    // 플레이어와 싸우고 살아남은(도주·항복·승리) 적장 — 실제 교전 경험
+    if (b.enemyCom && b.enemyCom.name && (!win || b.enemyFled || b.enemySurrenderAccepted)){
+      const xp = 2 + ((b.boss ? 1 : 0) + (hash01('npcsea|' + b.enemyCom.name + '|' + ((state.dayCount || 0))) < 0.5 ? 1 : 0));
+      npcXpAdd(b.enemyCom.name, 'naval', Math.max(2, Math.min(4, xp)), { baseVal: eBase && eBase.naval, faction: b.enemyCom.faction, poolKey: b.enemyCom.poolKey, silent: true });
+    }
+  } catch (e){}
+  const lines = growthCollectEnd();
+  return { lines, html: growthSummaryHtml(lines, 'bt-res-growth') };
+}
+
+/* ---------- 육전·공성 실전 경험 ---------- */
+function growthOnLandBattle(b, win){
+  if (!state || !b) return null;
+  growthCollectBegin();
+  try {
+    const eBase = (typeof cmdStat5BaseOf === 'function') ? cmdStat5BaseOf(b.enemyCom || {}) : null;
+    const eEff = (typeof cmdStat5Of === 'function' && b.enemyCom) ? cmdStat5Of(b.enemyCom) : null;
+    const eAvg = eEff ? (((eEff.lead || 65) + (eEff.naval || 65) + (eEff.land || 65) + (eEff.wit || 65) + (eEff.diplo || 65)) / 5) : 70;
+    const strong = (b.boss ? 1 : 0) + (eAvg >= 82 ? 1 : 0);
+    if (win){
+      playerXpAdd('land', Math.max(2, Math.min(4, 2 + strong)), 'land-win');
+      playerXpAdd('lead', b.siege ? 2 : 1, 'land-command');
+    } else {
+      playerXpAdd('land', 1, 'land-loss');
+    }
+    if (b.enemyCom && b.enemyCom.name && !win){
+      const xp = 2 + ((b.boss ? 1 : 0) + (hash01('npcland|' + b.enemyCom.name + '|' + ((state.dayCount || 0))) < 0.5 ? 1 : 0));
+      npcXpAdd(b.enemyCom.name, 'land', Math.max(2, Math.min(4, xp)), { baseVal: eBase && eBase.land, faction: b.enemyCom.faction, poolKey: b.enemyCom.poolKey, silent: true });
+    }
+  } catch (e){}
+  const lines = growthCollectEnd();
+  return { lines, html: growthSummaryHtml(lines, 'lb-res-growth') };
+}
+
+/* ---------- 파견 미션 완수 (주함 + 호위 함장) ---------- */
+function growthOnFleetMission(m, res, escs){
+  if (!state || !m) return [];
+  growthCollectBegin();
+  try {
+    if (res && res.success){
+      playerXpAdd('lead', (res.merit >= 5 || (res.discovery)) ? 2 : 1, 'fleet-mission', { silent: true });
+    }
+    const names = [m.captain].concat((escs || []).map(e => e && e.captain)).filter(Boolean);
+    const seen = new Set();
+    names.forEach(nm => {
+      if (seen.has(nm)) return; seen.add(nm);
+      if (m.kind === 'patrol'){
+        if (res && res.success){ officerXpAdd(nm, 'gun', 3); officerXpAdd(nm, 'nav', 2); }
+        else { officerXpAdd(nm, 'gun', 1); officerXpAdd(nm, 'nav', 1); }
+      } else if (m.kind === 'trade'){
+        if (res && res.success){ officerXpAdd(nm, 'trade', 3); officerXpAdd(nm, 'nav', 1); }
+        else { officerXpAdd(nm, 'trade', 1); officerXpAdd(nm, 'nav', 1); }
+      } else if (m.kind === 'scout'){
+        officerXpAdd(nm, 'nav', 3); officerXpAdd(nm, 'surv', 2);
+      } else {
+        officerXpAdd(nm, 'nav', 2);
+      }
+    });
+  } catch (e){}
+  return growthCollectEnd();
+}
+
+/* ---------- 상관 임무 완수 ---------- */
+function growthOnSuperiorMission(merit){
+  if (!state || !state.player) return 0;
+  const n = Number(merit) || 0;
+  if (!(n > 0)) return 0;
+  return playerXpAdd('lead', n >= 5 ? 2 : 1, 'superior-mission', { silent: true });
+}
+
+/* ---------- 장기 항해 입항 (항해사·선장 항해 XP) ---------- */
+function growthOnPortEnter(daysAtSea){
+  if (!state) return 0;
+  const days = Number(daysAtSea) || 0;
+  if (days < 10) return 0;
+  const targets = new Set();
+  const nav = state.cabins && state.cabins.navigator;
+  if (nav && (state.officers || []).includes(nav)) targets.add(nav);
+  (state.shipCaptains || []).forEach(nm => { if (nm && (state.officers || []).includes(nm)) targets.add(nm); });
+  let ups = 0;
+  targets.forEach(nm => { ups += officerXpAdd(nm, 'nav', 1); });
+  return ups;
+}
+
+/* ---------- 발견·내륙·교역 큰 이익 (지략 XP) ---------- */
+function growthOnDiscover(d){
+  if (!state) return 0;
+  return playerXpAdd('wit', 1, 'discover', { silent: true });
+}
+function growthOnReport(results){
+  if (!state) return 0;
+  const n = Array.isArray(results) ? results.length : 1;
+  return playerXpAdd('wit', n >= 3 ? 2 : 1, 'academy-report', { silent: true });
+}
+function growthOnInlandEvent(id, idx){
+  if (!state) return 0;
+  const xp = 1 + (hash01('inl|' + (id || '') + '|' + (idx || 0)) < 0.5 ? 1 : 0);
+  return playerXpAdd('wit', xp, 'inland-event', { silent: true });
+}
+function growthOnTradeProfit(profit, basis){
+  if (!state) return 0;
+  const p = Math.round(Number(profit) || 0);
+  if (p >= 150) return playerXpAdd('wit', 2, 'trade-big', { silent: true });
+  if (p >= 60) return playerXpAdd('wit', 1, 'trade', { silent: true });
+  return 0;
+}
+
+/* ---------- 항복 수용·등용·외교 (외교 XP) ---------- */
+function growthOnSurrender(cmd){
+  if (!state) return 0;
+  if (cmd === 'recruit') return playerXpAdd('diplo', 3, 'surrender-recruit', { silent: true });
+  if (cmd === 'release') return playerXpAdd('diplo', 2, 'surrender-release', { silent: true });
+  if (cmd === 'hold') return playerXpAdd('diplo', 1, 'surrender-hold', { silent: true });
+  return playerXpAdd('diplo', 2, 'surrender-accept', { silent: true });
+}
+function growthOnDiplo(kind, restored){
+  if (!state) return 0;
+  if (restored) return playerXpAdd('diplo', 3, 'diplomacy-restore', { silent: true });
+  if (kind === 'gift') return playerXpAdd('diplo', 1, 'diplomacy-gift', { silent: true });
+  return playerXpAdd('diplo', 2, 'diplomacy', { silent: true });
+}
+function growthOnRecruit(c){
+  if (!state || !c) return 0;
+  let ups = 0;
+  ups += playerXpAdd('diplo', (c.size >= 3) ? 3 : 2, 'recruit', { silent: true });
+  // 외부에서 성장한 적장이 등용되면 그 성장치를 부관 성장으로 승계 (포로 등용 스탯 반영)
+  const g = npcGrowthPeek(c.name);
+  if (g && g.growth){
+    const og = officerGrowthOf(c.name);
+    Object.keys(GROWTH_NPC_TO_CREW).forEach(nk => {
+      const v = Number(g.growth[nk]) || 0;
+      if (v > 0){
+        const ck = GROWTH_NPC_TO_CREW[nk];
+        og.growth[ck] = Math.max(Number(og.growth[ck]) || 0, Math.min(GROWTH_LIFE_CAP, v));
+      }
+    });
+  }
+  return ups;
+}
+
+/* ---------- 1년 경과 — 세계 영웅·상관·적장 연간 성장 ---------- */
+function growthYearTick(prevYear, newYear){
+  if (!state) return [];
+  growthEnsureDefaults(state);
+  const yr = Number(newYear) || (state.year || 0);
+  const targets = [];
+  const seen = new Set();
+  const addT = (nm) => { if (!nm || seen.has(nm)) return; seen.add(nm); targets.push(nm); };
+  if (state.superior && state.superior.name) addT(state.superior.name);
+  (state.aiFleets || []).forEach(f => { if (f && f.captain) addT(f.captain); });
+  if (typeof HEROES_MASTER !== 'undefined'){
+    HEROES_MASTER.forEach(h => {
+      if (!h || !h.name) return;
+      if (state.player && (h.name === state.player.name || (h.id && h.id === state.player.heroId))) return;
+      if ((state.officers || []).includes(h.name)) return;
+      if (typeof isDeadHero === 'function' && isDeadHero(h.name)) return;
+      if (typeof isHeroAliveInYear === 'function' && !isHeroAliveInYear(h, yr)) return;
+      addT(h.name);
+    });
+  }
+  const lines0 = growthCollectBegin();
+  targets.forEach(name => {
+    const base = (typeof cmdStat5BaseOf === 'function') ? cmdStat5BaseOf({ name }) : null;
+    if (!base) return;
+    const keys = GROWTH_KEYS5.slice().filter(k => typeof base[k] === 'number');
+    if (!keys.length) return;
+    keys.sort((a, b) => npcGetStat(name, b, base[b]) - npcGetStat(name, a, base[a]));
+    const k1 = keys[0], k2 = keys[1] || keys[0];
+    const xp1 = 2 + Math.floor(hash01('gy1|' + name + '|' + yr) * 3);   // 2~4
+    npcXpAdd(name, k1, xp1, { baseVal: base[k1], silent: true });
+    if (k2 !== k1){
+      const xp2 = 1 + Math.floor(hash01('gy2|' + name + '|' + yr) * 2);  // 1~2
+      npcXpAdd(name, k2, xp2, { baseVal: base[k2], silent: true });
+    }
+  });
+  const lines = growthCollectEnd();
+  if (lines.length){
+    addLog(`📈 ${yr}년 성장 — ${lines.length}명 상승 (${lines.slice(0, 3).join(' · ')}${lines.length > 3 ? ' 외 ' + (lines.length - 3) + '명' : ''})`);
+  }
+  return lines;
+}
+
+/* ---------- UI 표시 도우미 ---------- */
+function growthPillHtml(gained, extraCls){
+  const g = Number(gained) || 0;
+  if (!(g > 0)) return '';
+  return `<span class="grow-pill${extraCls ? ' ' + extraCls : ''}" title="실전 성장 누적 +${g}/${GROWTH_LIFE_CAP}">+${g}</span>`;
+}
+function growthNpcBadgeHtml(name){
+  const g = (name && typeof npcGrowthPeek === 'function') ? npcGrowthPeek(name) : null;
+  if (!g || !g.growth) return '';
+  let total = 0; const parts = [];
+  GROWTH_KEYS5.forEach(k => {
+    const v = Number(g.growth[k]) || 0;
+    if (v > 0){ total += v; parts.push(`${GROWTH_LABEL5[k]} +${v}/${GROWTH_LIFE_CAP}`); }
+  });
+  if (!total) return '';
+  return ` <span class="grow-pill grow-npc" title="실전 성장 누적: ${esc(parts.join(' · '))}">📈 +${total}</span>`;
+}
+function growthPlayerLineHtml(){
+  if (!state || !state.player) return '';
+  growthEnsureDefaults(state);
+  const p = state.player;
+  const parts = GROWTH_KEYS5.map(k => {
+    const g = Number(p.growth[k]) || 0;
+    return `${GROWTH_LABEL5[k]} <b>${Math.round(Number(p[k]) || 0)}</b>${growthPillHtml(g)}`;
+  });
+  return `<p class="tiny grow-player-line" id="menu-growth-line">📈 능력치 — ${parts.join(' · ')} <span class="tiny">(실전 경험으로 능력치당 최대 +${GROWTH_LIFE_CAP})</span></p>`;
+}
 
 
 /* ============================================================================
@@ -4992,7 +5514,7 @@ function advanceDay(){
   // v3.8.7 — 교역 조달 임무: 보유 화물이 목표 수량에 도달/미달이면 단계 동기화 (사건·습득 포함)
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);
   if (state.day > 30) {
-    state.day = 1; state.month++; if (state.month > 12) { state.month = 1; state.year++; }
+    state.day = 1; state.month++; if (state.month > 12) { state.month = 1; const _prevYear = state.year; state.year++; if (typeof growthYearTick === 'function') growthYearTick(_prevYear, state.year); }
     state.ports.forEach(p => {
       if (p.virtual && !p.realInland) return;   // v3.8.6 — 시공의 섬(가상 항구)은 시세 갱신 대상에서 제외 · v3.9.20 내륙 도시는 갱신
       p.prevMarket = p.market;
@@ -5217,6 +5739,7 @@ function discoverOne(d){
   toast('🧭 발견: ' + d.name + (d.desc ? ' — ' + d.desc : '') + ' · 명성 +1' + _inlandBonus, 3000);
   renderHUD(); drawMap();
   if (typeof sqOnDiscover === 'function') sqOnDiscover();   // v3.9.3 — 의뢰(발견물 탐사) 진행 동기화
+  if (typeof growthOnDiscover === 'function') growthOnDiscover(d);   // v3.9.29 — 발견: 지략 XP
 }
 function hearRumor(){
   if (state.silver < 10) { toast('은화 부족 (10냥)'); return; }
@@ -5428,7 +5951,10 @@ function enterCurrentPort(preferredId){
     else if (p.virtual) { addLog(p.emoji + ' ' + p.name + ' 상륙 — 전설항'); toast(p.emoji + ' ' + p.name + ' 상륙!', 1800); }   // v3.8.7 — 전설의 섬 · 실존 항구(92) 통계 제외
     else { state.reputation += 2; addLog('새 항구 개척: ' + p.name); toast('새 항구: ' + p.name + ' (명성 +2)', 1800); }
   }
+  // v3.9.29 — 장기 항해(10일↑) 입항: 항해사·함장 항해 XP
+  const _daysAtSeaPort = state.daysAtSea || 0;
   state.daysAtSea = 0; state.fatigue = clamp(state.fatigue - 15, 0, 100);
+  if (typeof growthOnPortEnter === 'function') growthOnPortEnter(_daysAtSeaPort);
   sfx('bell');
   document.getElementById('port-view').classList.add('show');
   state.docked = true;   // v3.9.9 — 정박 중 (의뢰 보고는 정박 + 보고 항구 일치 필수)
@@ -5697,6 +6223,7 @@ function trade(id, qty){
     const sign = profit > 0 ? '+' : '';
     state.cargo[id] -= sell; state.silver += revenue;
     state.stats.tradeProfit += profit;
+    if (typeof growthOnTradeProfit === 'function') growthOnTradeProfit(profit, basis);   // v3.9.29 — 교역 큰 이익: 지략 XP
     if (state.cargo[id] <= 0) { delete state.cargo[id]; delete state.cargoCost[id]; }
     const ks = TRADE.impactSellK / portMarketDepth(p);
     p.market[id] = Math.max(1, p.market[id] * Math.pow(1 - ks, sell));   // 많이 팔수록 시세 급락
@@ -5879,7 +6406,7 @@ function renderTavern(el, p){
       const opts = state.officers.filter(o => !(typeof crewMissionOfOfficer === 'function' && crewMissionOfOfficer(o))).map(o => {
         const ot = talentByName(o); if (!ot) return '';
         const a = cabinApt(c.id, ot.role);
-        const sv = (ot.stats && ot.stats[statKey] != null) ? ot.stats[statKey] : 50;
+        const _ost = talentStats(o); const sv = (_ost && _ost[statKey] != null) ? _ost[statKey] : 50;
         const capLock = (typeof shipCaptainIdxOf === 'function' && shipCaptainIdxOf(o) >= 0) ? ' · 함장' : '';
         return `<option value="${esc(o)}" ${nm === o ? 'selected' : ''}>${esc(o)} (${ot.role}) ${aptStars(a)} ${STAT_LABEL[statKey]} ${sv}${isMismatchApt(a) ? ' 비적성' : ''}${capLock}</option>`;
       }).join('');
@@ -6685,6 +7212,7 @@ function loadStateFromJsonText(rawText, fromFile){
     if (!state.fleetPortId) state.fleetPortId = state.player.curPort;
     if (typeof dockedEnsureDefaults === 'function') dockedEnsureDefaults(state);   // v3.9.21 — 항구별 배 보관(계류소) 기본값
     if (typeof crewEnsureDefaults === 'function') crewEnsureDefaults(state);       // v3.9.24 — 함장 배정 · 파견 미션 · 불만 기록 기본값/정리
+    if (typeof growthEnsureDefaults === 'function') growthEnsureDefaults(state);   // v3.9.29 — 구세이브(player.xp/growth · officerGrowth · npcGrowth 없음) 안전 초기화
     state.player.passenger = false;
     state.fogPoints = state.fogPoints || []; state.trail = []; state.logs = state.logs || [];
     if (typeof superiorAfterLoad === 'function') superiorAfterLoad();
@@ -6785,7 +7313,7 @@ function renderStartHeroes(){
         <div class="nm">${esc(h.name)}</div>
         <div><span class="badge b-${h.faction}">${h.faction}</span></div>
         <div class="tiny">${esc(heroLifeSpanText(h))}</div>
-        <div class="st">통${h.lead} 해${h.naval} 육${h.land} 지${h.wit}</div>
+        <div class="st">통${growthStartDisp(h.lead)} 해${growthStartDisp(h.naval)} 육${growthStartDisp(h.land)} 지${growthStartDisp(h.wit)}</div>
         <div class="sk">${esc(h.skill)}</div>
       </div>
     </div>`;
@@ -6801,7 +7329,7 @@ function renderCustomStats(){
   const lbl = { lead:'통솔', naval:'해전', land:'육전', wit:'지략', diplo:'외교' };
   document.getElementById('c-stats-wrap').innerHTML = Object.keys(lbl).map(k => `
     <div style="display:flex;justify-content:space-between;align-items:center;margin:3px 0;">
-      <span>${lbl[k]}: <b>${50 + cStats[k] * 5}</b></span>
+      <span>${lbl[k]}: <b>${(typeof growthStartStat === 'function') ? growthStartStat(50 + cStats[k] * 5) : (50 + cStats[k] * 5)}</b></span>
       <div><button class="small" onclick="modCS('${k}',-1)">−</button> <span style="display:inline-block;width:20px;text-align:center;">${cStats[k]}</span> <button class="small" onclick="modCS('${k}',1)">＋</button></div>
     </div>`).join('');
 }
@@ -7397,7 +7925,7 @@ function beginPrologue(){
     const _sel = HEROES_MASTER.find(x => x.id === selectedHeroId);
     const h = (selectedHeroId === '__random' || !_sel || !_safePool.some(x => x.id === selectedHeroId)) ? pick(_safePool) : _sel;
     const sp = getPortIn(ports, h.startPort);
-    player = { name:h.name, faction:h.faction, job:'실존 장수', heroId:h.id, lead:h.lead, naval:h.naval, land:h.land, wit:h.wit, diplo:h.diplo, skill:h.skill,
+    player = { name:h.name, faction:h.faction, job:'실존 장수', heroId:h.id, lead:growthStartDisp(h.lead), naval:growthStartDisp(h.naval), land:growthStartDisp(h.land), wit:growthStartDisp(h.wit), diplo:growthStartDisp(h.diplo), skill:h.skill,
       curPort:h.startPort, x:sp.dockX, y:sp.dockY, heading:-Math.PI / 2, route:null, target:null, ship:startShipFor(h.faction) };
   } else {
     const fs = document.getElementById('c-faction').value;
@@ -7409,7 +7937,7 @@ function beginPrologue(){
     const spId = ({ '일본':'hakata', '명나라':'ningbo', '무소속':'naha', '포르투갈':'macao', '스페인':'manila', '네덜란드':'amsterdam', '잉글랜드':'london', '프랑스':'marseille', '오스만':'istanbul', '무굴':'kolkata', '아유타야':'bangkok', '류큐':'naha', '여진':'busan',
       '베네치아':'venice', '페르시아':'hormuz', '덴마크':'copenhagen', '러시아':'danzig', '모로코':'ceuta', '보르누':'elmina' }[faction]) || 'yeosu';
     const sp = getPortIn(ports, spId);
-    player = { name, faction, job, heroId:null, lead:50 + cStats.lead * 5, naval:50 + cStats.naval * 5, land:50 + cStats.land * 5, wit:50 + cStats.wit * 5, diplo:50 + cStats.diplo * 5,
+    player = { name, faction, job, heroId:null, lead:growthStartDisp(50 + cStats.lead * 5), naval:growthStartDisp(50 + cStats.naval * 5), land:growthStartDisp(50 + cStats.land * 5), wit:growthStartDisp(50 + cStats.wit * 5), diplo:growthStartDisp(50 + cStats.diplo * 5),
       skill: job === '의병장' ? '의병 궐기' : job === '해상상인' ? '황금 항로' : job === '화약장인' ? '개량 화포' : job === '자유해적' ? '기습 약탈' : '정보망',
       curPort: spId, x: sp.dockX, y: sp.dockY, heading:-Math.PI / 2, route:null, target:null, ship:startShipFor(faction) };
   }
@@ -7433,6 +7961,7 @@ function beginPrologue(){
     midEndingShown:(_sy >= 1600), finalEndingShown:false, endingsUnlocked:[], ancestors:[], gen:1, midEnding:null, finalEnding:null, noryangResolved:false, deathHeirPick:0
   };
   if (state.player && state.player.generation == null) state.player.generation = 1;
+  if (typeof growthEnsureDefaults === 'function') growthEnsureDefaults(state);   // v3.9.29 — 실전 성장 기본값 (player.xp/growth · officerGrowth · npcGrowth)
   if (typeof migrateSaveV398 === 'function') migrateSaveV398(state);   // v3.9.8 — 새 게임은 v398RivalsScaled:1 이라 변화 없음(초기화 경로에서도 멱등 호출)
   if (typeof aiFleetEnsure === 'function') aiFleetEnsure();       // v3.9.5 — 유명 함장 AI 함대 매칭
   if (typeof collabEnsureDefaults === 'function') collabEnsureDefaults(state);   // v3.8.6 — 시공의 섬 콜라보 기본값
@@ -8296,6 +8825,7 @@ function openMenu(){
     </div>
     <p class="tiny" id="menu-collab-rumor" style="margin-top:6px;color:#0b5f8a;">${(typeof mythMenuRumorHtml === 'function') ? mythMenuRumorHtml() : ''}</p>
     <p class="tiny" id="menu-autosave-line" style="margin-top:8px;">자동 저장 ON · 마지막 저장: ${lastSaveText()}</p>
+    ${(typeof growthPlayerLineHtml === 'function') ? growthPlayerLineHtml() : ''}
     <p class="tiny">자동 저장은 450ms마다 묶어 저장 · 새 게임 시 기존 저장 덮어씀</p>`);
 }
 
@@ -8761,15 +9291,19 @@ function btFleetComp(kind, enemyName, opts){
   }
   return { boss, war, escorts: escStyles.slice(0, escorts), escFlags: escFlags.slice(0, escorts), flagStyle, flag };
 }
-function btScales(boss){
+function btScales(boss, enemyCom){
   const wins = state.stats.wins || 0;
   const single = Math.max(1, (state.ships || []).length) <= 1;
   const war = (typeof v37IsWarTime === 'function') ? v37IsWarTime() : (state.year >= 1592 || state.phase === 'war');
   const soft = (single && (war || boss)) ? 1 : 0;
+  // v3.9.29 — 적장 5능력(성장·초기값 압축 반영)에 따른 소폭 보정 (−5% ~ +8%). 성장한 적장이 실제로 조금 더 강해진다
+  const _e5 = (enemyCom && typeof cmdStat5Of === 'function') ? cmdStat5Of(enemyCom) : null;
+  const _eAvg = _e5 ? (((_e5.lead || 65) + (_e5.naval || 65) + (_e5.land || 65) + (_e5.wit || 65) + (_e5.diplo || 65)) / 5) : 70;
+  const eFac = clamp((_eAvg - 70) / 200, -0.05, 0.08);
   return {
-    hp: 1.5 * (1 + Math.min(0.7, wins * 0.04)) * (war ? 1.18 : 1) * (boss ? 1.12 : 1) * (soft ? 0.65 : 1),
-    dmg: (0.53 + Math.min(0.30, wins * 0.02) + (war ? 0.20 : 0) + (boss ? 0.10 : 0)) * (soft ? 0.80 : 1),
-    escHp: 0.68
+    hp: 1.5 * (1 + Math.min(0.7, wins * 0.04)) * (war ? 1.18 : 1) * (boss ? 1.12 : 1) * (soft ? 0.65 : 1) * (1 + eFac),
+    dmg: (0.53 + Math.min(0.30, wins * 0.02) + (war ? 0.20 : 0) + (boss ? 0.10 : 0)) * (soft ? 0.80 : 1) * (1 + eFac * 0.6),
+    escHp: 0.68, eFac
   };
 }
 function btOffsets(n){
@@ -8826,7 +9360,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     const _lk = v37FactionNavalLook(opts.faction);
     if (_lk){ const _n = comp.escorts.length; comp.flagStyle = _lk.flagStyle; comp.flag = _lk.flag; comp.escorts = _lk.escStyles.slice(0, _n); comp.escFlags = _lk.escFlags.slice(0, _n); }
   }
-  const sc = btScales(comp.boss);
+  const sc = btScales(comp.boss, enemyCom);
   const ships = [];
   const shipName = state.player.ship;
   const shMaster = SHIPS_MASTER.find(x => x.name === shipName) || SHIPS_MASTER[0];
@@ -10083,6 +10617,7 @@ function btFinalizeEnemySurrender(cmd){
   const b = battle;
   closeSurrenderModal();
   b.surrenderCmd = cmd || null;
+  if (typeof growthOnSurrender === 'function') growthOnSurrender(cmd);   // v3.9.29 — 항복 수용·포로 처리: 외교 XP
   const info = b._surCaptive || btSurrenderCaptiveInfo();
   // 남은 적선 전부 항복 처리 — 추가 피해 없음(무혈)
   b.ships.forEach(s => { if (s.side === 'enemy' && s.alive){ s.alive = false; s.hp = 0; s.surrendered = true; s.dead = true; } });
@@ -10602,6 +11137,9 @@ function finishBattle(win, opts){
     }
   });
   b.stats.escortsLost = lostShips.length;
+  // v3.9.29 — 실전 경험 성장 (주인공·함장·생존 적장) · 실제 상승자 있을 때만 1줄
+  const _growth = (typeof growthOnNavalBattle === 'function') ? growthOnNavalBattle(b, !!win) : null;
+  const _growthHtml = (_growth && _growth.html) ? _growth.html : '';
   if (win){
     if (typeof window !== 'undefined') window.__ostLastNavalDefeat = null;
     state.shipHp = Math.max(12, Math.min(maxHp, Math.round(ps.hp)));
@@ -10672,6 +11210,7 @@ function finishBattle(win, opts){
       <div class="bt-res-loot"><b>전리품</b> — ${lootParts.join(' · ')}<br>명성 ${repNet >= 0 ? '+' + repNet : repNet} · 전황 +${warPt} · 승리 ${state.stats.wins}회</div>
       ${_surrHtml}
       ${_v37Html}
+      ${_growthHtml}
       ${rankNote}
     </div>`);
     let _v36SupDead = false;
@@ -10729,6 +11268,7 @@ function finishBattle(win, opts){
         <div><span>예인비</span><b>${fee}냥</b></div>
       </div>
       <div class="bt-res-loot"><b>후유증</b> — 사기 -12 · 병력 -12% · 아군 손실 ${lostShips.length}척</div>
+      ${_growthHtml}
       ${_v37Html}
       ${(typeof ostAdRewardedVisible === 'function' && ostAdRewardedVisible()) ? `<div style="margin-top:8px;text-align:center;"><button class="paper-btn ost-ad-btn" id="ost-rd-retry" onclick="ostRewardBattleRetry()">📺 광고 보고 재도전 (1회)</button></div>` : ''}
     </div>`);
@@ -13593,6 +14133,7 @@ function superiorCompleteCompanionVoyage(){
   state.stats.companionVoyages = (state.stats.companionVoyages || 0) + 1;
   const _preRankIdx = superiorRankIdx(s.merit);
   const up = superiorAddMerit(totalMerit);
+  if (typeof growthOnSuperiorMission === 'function') growthOnSuperiorMission(totalMerit);   // v3.9.29 — 상관 임무 완수: 통솔 XP
   const _postRankIdx = superiorRankIdx(s.merit);
   const _promoLim = (up && typeof v36PromoLimitNote === 'function') ? v36PromoLimitNote(_preRankIdx, _postRankIdx) : '';
   addLog(`⚓ 상관 동행 완료 — ${kindLabel} · 봉급 +${cv.rewardSilver}냥 · 공적 +${totalMerit} (기착지 ${nStops}×${stopMerit} + 완주 보너스 +${bonus})${up ? ' · 🎖 승진 ' + up.name : ''}`);
@@ -13928,6 +14469,7 @@ function superiorPendingReportCheck(){
   state.stats = state.stats || {};
   state.stats.superiorMissions = (state.stats.superiorMissions || 0) + 1;
   const up = superiorAddMerit(_merit);
+  if (typeof growthOnSuperiorMission === 'function') growthOnSuperiorMission(_merit);   // v3.9.29 — 서면 보고 완수: 통솔 XP
   addLog(`✉️ 서면 보고 도착 — ${m.label} (봉급 +${m.rewardSilver}냥 · 공적 +${_merit}) · ${s.name}: “${superiorPersonaLine(s, 'reportOk')}”`);
   state.history = state.history || [];
   state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type:'mission', text: `✉️ ${s.name}에게 서면 보고 도착 — ${m.label} (봉급 ${m.rewardSilver}냥 · 공적 +${_merit})` });
@@ -13949,6 +14491,7 @@ function superiorReportResolve(mode){
   state.stats.superiorMissions = (state.stats.superiorMissions || 0) + 1;
   const _preRankIdx = superiorRankIdx(s.merit);
   const up = superiorAddMerit(merit);
+  if (typeof growthOnSuperiorMission === 'function') growthOnSuperiorMission(merit);   // v3.9.29 — 임무 보고 완수: 통솔 XP
   const _postRankIdx = superiorRankIdx(s.merit);
   const _promoLim = (up && typeof v36PromoLimitNote === 'function') ? v36PromoLimitNote(_preRankIdx, _postRankIdx) : '';
   addLog(`🫡 상관 임무 완료 — ${m.label} (봉급 +${m.rewardSilver}냥 · 공적 +${merit}) · ${note}`);
@@ -14101,6 +14644,7 @@ function superiorCompleteVoyage(){
   state.stats.voyages = (state.stats.voyages || 0) + 1;
   const _preRankIdx = superiorRankIdx(s.merit);
   const up = superiorAddMerit(m.rewardMerit);
+  if (typeof growthOnSuperiorMission === 'function') growthOnSuperiorMission(m.rewardMerit);   // v3.9.29 — 상관 동행 완수: 통솔 XP
   const _postRankIdx = superiorRankIdx(s.merit);
   const _promoLim = (up && typeof v36PromoLimitNote === 'function') ? v36PromoLimitNote(_preRankIdx, _postRankIdx) : '';
   addLog(`⚓ 상관 동행 완료 — 봉급 +${m.rewardSilver}냥 · 공적 +${m.rewardMerit}`);
@@ -15384,6 +15928,9 @@ function finishLandBattle(win){
   const lost = Math.max(0, b.stats.allyLost || 0);
   const killed = Math.max(0, b.stats.killed || 0);
   state.stats = state.stats || {};
+  // v3.9.29 — 실전 경험 성장 (육전·공성)
+  const _growth = (typeof growthOnLandBattle === 'function') ? growthOnLandBattle(b, !!win) : null;
+  const _growthHtml = (_growth && _growth.html) ? _growth.html : '';
   if (win){
     const siegePort = b.siege ? getPort(b.siege.portId) : null;
     const silver = 60 + Math.round(killed * 0.7) + (b.boss ? 50 : 0) + (siegePort ? 120 : 0) + randInt(0, 20);
@@ -15423,6 +15970,7 @@ function finishLandBattle(win){
       </div>
       <div class="bt-res-loot"><b>전과</b> — ${seigeTxt ? seigeTxt + '<br>' : ''}육상전 승리 ${state.stats.landWins}회 · 적군 사기 붕괴</div>
       ${_v37Html}
+      ${_growthHtml}
       ${rankNote}
       ${fate && fate.deathText ? `<div class="bt-res-loot" id="lb-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — ${esc(fate.deathText)}</div>` : ''}
       ${fate && fate.capture ? (typeof captureCtaHtml === 'function' ? captureCtaHtml(fate.capture) : '') : ''}
@@ -15468,6 +16016,7 @@ function finishLandBattle(win){
       </div>
       ${retreatLoot}
       <div class="bt-res-loot"><b>후유증</b> — 병력 −10% · 사기 −12 · 은화 −${fee}냥</div>
+      ${_growthHtml}
       ${_v37Html}
     </div>`);
   }
@@ -16034,10 +16583,10 @@ function cpGenericNameLabel(poolKey){
 ============================================================================ */
 const CMD_STAT5_LABEL = { lead:'통', naval:'해', land:'육', wit:'지', diplo:'외' };
 const CMD_STAT5_KEYS = ['lead','naval','land','wit','diplo'];
-function cmdStat5Of(o){
+function cmdStat5BaseOf(o){
   if (!o) return null;
   if (typeof o.lead === 'number' && typeof o.naval === 'number' && typeof o.land === 'number' && typeof o.wit === 'number' && typeof o.diplo === 'number'){
-    return { lead: Math.round(o.lead), naval: Math.round(o.naval), land: Math.round(o.land), wit: Math.round(o.wit), diplo: Math.round(o.diplo), isHero: true, name: o.name || '', id: o.id || null };
+    return { lead: Math.round(o.lead), naval: Math.round(o.naval), land: Math.round(o.land), wit: Math.round(o.wit), diplo: Math.round(o.diplo), isHero: true, name: o.name || '', id: o.id || null, direct: true };
   }
   const nm = String(o.name || o.enemyName || o.commanderName || '').trim();
   const ids = [o.kindId, o.img, o.id, o.heroId].filter(Boolean);
@@ -16057,6 +16606,23 @@ function cmdStat5Of(o){
   const b = k => 46 + Math.floor(hash01(seed + ':' + k) * 41);   // 46 ~ 86 (고유 이름 적장 결정론 수치)
   return { lead: b('lead'), naval: b('naval'), land: b('land'), wit: b('wit'), diplo: b('diplo'), isHero: false, name: nm };
 }
+function cmdStat5Of(o){
+  const b = cmdStat5BaseOf(o);
+  if (!b) return null;
+  if (b.direct){ const d = Object.assign({}, b); delete d.direct; return d; }
+  const nm = b.name || '';
+  // v3.9.29 — 주인공 본인은 state.player (압축 초기값 + 실전 성장) 그대로
+  if (state && state.player && nm && (nm === state.player.name || (b.id && b.id === state.player.heroId))){
+    const p = state.player;
+    return { lead: Math.round(Number(p.lead) || 0), naval: Math.round(Number(p.naval) || 0), land: Math.round(Number(p.land) || 0), wit: Math.round(Number(p.wit) || 0), diplo: Math.round(Number(p.diplo) || 0), isHero: true, name: b.name, id: b.id || state.player.heroId || null };
+  }
+  // v3.9.29 — 초기 능력치 완만 압축 + 외부 NPC 성장(npcGrowth) 반영 (상한 99)
+  const out = Object.assign({}, b);
+  ['lead', 'naval', 'land', 'wit', 'diplo'].forEach(k => {
+    if (typeof out[k] === 'number') out[k] = (typeof npcGetStat === 'function') ? npcGetStat(nm, k, out[k]) : out[k];
+  });
+  return out;
+}
 function cmdStatBadgeText(o){
   const s = cmdStat5Of(o); if (!s) return '';
   return `통${s.lead} 해${s.naval} 육${s.land} 지${s.wit} 외${s.diplo}`;
@@ -16067,7 +16633,7 @@ function cmdStatBadgeHtml(o, opts){
   const nm = s.name || (o && (o.name || o.enemyName)) || '';
   const title = `${nm} — 통솔 ${s.lead} · 해전 ${s.naval} · 육전 ${s.land} · 지략 ${s.wit} · 외교 ${s.diplo}`;
   const idAttr = opts.id ? ` id="${esc(opts.id)}"` : '';
-  return `<span class="cmd-stat-badge${opts.cls ? ' ' + opts.cls : ''}"${idAttr} title="${esc(title)}" aria-label="${esc(title)}"><i>통</i>${s.lead} <i>해</i>${s.naval} <i>육</i>${s.land} <i>지</i>${s.wit} <i>외</i>${s.diplo}</span>`;
+  return `<span class="cmd-stat-badge${opts.cls ? ' ' + opts.cls : ''}"${idAttr} title="${esc(title)}" aria-label="${esc(title)}"><i>통</i>${s.lead} <i>해</i>${s.naval} <i>육</i>${s.land} <i>지</i>${s.wit} <i>외</i>${s.diplo}</span>` + ((typeof growthNpcBadgeHtml === 'function') ? growthNpcBadgeHtml(nm) : '');
 }
 
 /* ---------- 표시 도우미 ---------- */
@@ -16124,8 +16690,25 @@ function cpPortraitHtml(c, cls){
   if (img) return `<img class="${cls || 'pt-md'}" src="${img}" alt="${esc(c.name)}">`;
   return `<div class="${cls || 'pt-md'} pt-icon-fallback">⛓</div>`;
 }
+function cpEffectiveStats(c){   // v3.9.29 — 포로 실효 6능력: 초기값 압축 + 외부 NPC 성장 승계
+  const src = (c && c.stats) || {};
+  const g = (c && c.name && typeof npcGrowthPeek === 'function') ? npcGrowthPeek(c.name) : null;
+  const out = {};
+  GROWTH_CREW_KEYS.forEach(k => {
+    const base = (src[k] != null) ? Number(src[k]) : 50;
+    let add = (g && g.growth) ? (Number(g.growth[k]) || 0) : 0;
+    if (g && g.growth){
+      Object.keys(GROWTH_NPC_TO_CREW).forEach(nk => {
+        if (GROWTH_NPC_TO_CREW[nk] === k){ const v = Number(g.growth[nk]) || 0; if (v > add) add = v; }
+      });
+    }
+    out[k] = clamp(growthBaseStat(base) + add, 0, GROWTH_STAT_CAP);
+  });
+  return out;
+}
 function cpStatLine(c){
-  return STAT_ORDER.map(k => `${STAT_LABEL[k]} ${c.stats[k]}`).join(' · ');
+  const st = (typeof cpEffectiveStats === 'function') ? cpEffectiveStats(c) : (c && c.stats) || {};
+  return STAT_ORDER.map(k => `${STAT_LABEL[k]} ${st[k]}`).join(' · ');
 }
 function cpRoleIcon(role){ return ROLE_ICON[role] || '👤'; }
 
@@ -16328,6 +16911,7 @@ function captureRecruit(c, coerce){
   state.officerLoyalty = state.officerLoyalty || {};
   state.officerLoyalty[c.name] = loy;
   v35AddTalent(c);
+  if (typeof growthOnRecruit === 'function') growthOnRecruit(c);   // v3.9.29 — 등용 성공: 외교 XP + 외부에서 성장한 능력치 승계
   state.cabins = state.cabins || {};
   const empty = CABINS.find(k => !state.cabins[k.id]);
   let cabinNote = '빈 선실 없음 — 주점에서 선실 배치';
@@ -16341,6 +16925,7 @@ function captureRecruit(c, coerce){
   v35History('recruit', `${coerce ? '⚖️ 압박 등용' : '🤝 적장 등용'} — ${c.name} (${c.role}) · 충성 ${loy} · ${cabinNote}`);
   sfx('win');
   const lowNote = loy < 40 ? `<b>초기 충성 ${loy} — 낮다.</b> 배신·이탈 위험이 있으니 선실 배치·선물로 충성을 올려라.` : `초기 충성 ${loy} — 부관 합류.`;
+  const _ce = (typeof cpEffectiveStats === 'function') ? cpEffectiveStats(c) : c.stats;
   const html = `<div class="bt-res cp-res" id="cp-result" data-act="recruit" data-name="${esc(c.name)}">
       <div class="bt-res-hero">🤝 <b>${esc(c.name)}</b> 등용 — 부관 합류!</div>
       <div class="cp-head-sm">${cpPortraitHtml(c, 'pt-sm')}<div><b>${esc(c.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(c.role)}</span> <span class="loy ${loy < 40 ? 'lt-low' : 'lt-mid'}">충성 ${loy}</span><div class="tiny">${esc(c.faction)} 출신 · ${esc(c.statLineShort || cpStatLine(c))}</div></div></div>
@@ -16348,8 +16933,8 @@ function captureRecruit(c, coerce){
         <div><span>직책</span><b>${esc(c.role)}</b></div>
         <div><span>충성도</span><b>${loy}</b></div>
         <div><span>배치</span><b>${esc(cabinNote)}</b></div>
-        <div><span>포격</span><b>${c.stats.gun}</b></div>
-        <div><span>항해</span><b>${c.stats.nav}</b></div>
+        <div><span>포격</span><b>${_ce.gun}</b></div>
+        <div><span>항해</span><b>${_ce.nav}</b></div>
         <div><span>부관 수</span><b>${state.officers.length}명</b></div>
       </div>
       <div class="bt-res-loot"><b>부하 영입 완료</b> — ${esc(c.name)}${josaPart(c.name, '이/가')} 즉시 부관으로 합류했다. ${lowNote}</div>
@@ -18498,6 +19083,7 @@ function diploRepair(fac){
     renderHUD(true); saveGame(true);
     if (document.getElementById('modal-generic').classList.contains('show') && document.getElementById('diplo-panel')) openDiplomacyPanel();
     else if (typeof renderPortBody === 'function' && document.getElementById('port-view').classList.contains('show')) renderPortBody();
+    if (typeof growthOnDiplo === 'function') growthOnDiplo(act.kind, false);   // v3.9.29 — 친선·현납: 외교 XP
     return { fac, cost, rel, restored:false, wasLevel:0, kind: act.kind, delta: act.delta, trustUp };
   }
 
@@ -18521,6 +19107,7 @@ function diploRepair(fac){
   renderHUD(true); saveGame(true);
   if (document.getElementById('modal-generic').classList.contains('show') && document.getElementById('diplo-panel')) openDiplomacyPanel();
   else if (typeof renderPortBody === 'function' && document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  if (typeof growthOnDiplo === 'function') growthOnDiplo(act.kind, restored);   // v3.9.29 — 배상·사면·국적 회복: 외교 XP
   return { fac, cost, rel, restored, wasLevel, kind: act.kind, delta: act.delta };
 }
 
@@ -25725,6 +26312,7 @@ function reportDiscoveries(onlyId){
   state.reputation = (state.reputation || 0) + rep;
   state.stats = state.stats || {};
   state.stats.reported = (state.stats.reported || 0) + results.length;
+  if (typeof growthOnReport === 'function') growthOnReport(results);   // v3.9.29 — 발견물 등록 보고: 지략 XP
   sfx('win');
   addLog(`🏛 발견물 ${results.length}건을 ${p ? p.name : ''} 학회에 보고 — 은화 +${silver}냥 · 명성 +${rep} (거리·등급 차등)`);
   if (typeof v35History === 'function'){
@@ -26438,6 +27026,7 @@ function inlandEventChoose(id, idx){
   const def = INLAND_EVENTS.find(e => e.id === id); if (!def) return '';
   const c = def.choices[idx]; if (!c) return '';
   const res = c.run ? String(c.run() || '') : '';
+  if (typeof growthOnInlandEvent === 'function') growthOnInlandEvent(id, idx);   // v3.9.29 — 내륙 돌발 해결: 지략 XP
   closeGenericModal(); renderHUD(); if (typeof saveGame === 'function') saveGame(true);
   addLog('🏜 ' + def.title + ' — ' + res);
   toast('🏜 ' + def.title + ' — ' + res, 2600);
@@ -27135,7 +27724,8 @@ function shipCaptainBonus(name){
   if (!name) return null;
   const t = (typeof talentByName === 'function') ? talentByName(name) : null;
   if (!t) return null;
-  const st = t.stats || {};
+  // v3.9.29 — 초기값 완만 압축 + 실전 성장 반영 실효 능력치
+  const st = (typeof talentStats === 'function') ? talentStats(name) : (t.stats || {});
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 50);
   const nav = clamp(num(st.nav), 0, 100), gun = clamp(num(st.gun), 0, 100), surv = clamp(num(st.surv), 0, 100);
   const loyalty = officerLoyaltyOf(name);
@@ -27426,7 +28016,8 @@ function fleetMissionDaysFor(kind, captainName, escorts){
   const def = fleetMissionDef(kind); if (!def) return 0;
   let d = randInt(def.days[0], def.days[1]);
   const t = talentByName(captainName);
-  const nav = (t && t.stats && t.stats.nav != null) ? Number(t.stats.nav) : 50;
+  const _fst = (captainName && typeof talentStats === 'function') ? talentStats(captainName) : null;
+  const nav = (_fst && _fst.nav != null) ? Number(_fst.nav) : ((t && t.stats && t.stats.nav != null) ? Number(t.stats.nav) : 50);
   const cut = nav >= 90 ? 2 : nav >= 70 ? 1 : 0;   // 항해 능력이 높으면 짧아진다 (최소 일수 하한)
   let base = Math.max(def.days[0], d - cut);
   if (kind === 'scout' && Array.isArray(escorts) && escorts.length){
@@ -27551,7 +28142,7 @@ function fleetMissionAddCargo(list, res){
 function resolveFleetMission(m){
   const def = FLEET_MISSION_KINDS[m.kind] || { icon: '🛰', name: m.kind };
   const t = talentByName(m.captain);
-  const st = (t && t.stats) || {};
+  const st = (m.captain && typeof talentStats === 'function') ? talentStats(m.captain) : ((t && t.stats) || {});   // v3.9.29 — 실전 성장 반영 실효 능력치
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 50);
   const nav = clamp(num(st.nav), 0, 100), gun = clamp(num(st.gun), 0, 100), surv = clamp(num(st.surv), 0, 100), trade = clamp(num(st.trade), 0, 100);
   const loy = officerLoyaltyOf(m.captain);
@@ -27651,6 +28242,8 @@ function resolveFleetMission(m){
   if (res.rep) state.reputation = Math.max(0, (state.reputation || 0) + res.rep);
   if (res.cargo.length){ state.cargo = state.cargo || {}; fleetMissionAddCargo(res.cargo, res); }
   if (res.loyalty) addLoyalty(m.captain, res.loyalty);
+  // v3.9.29 — 파견 미션 실전 경험 성장 (주함 + 호위 함장) · 상승 시 보고 모달 1줄
+  res.growthLines = (typeof growthOnFleetMission === 'function') ? growthOnFleetMission(m, res, escs) : [];
   // ── 배·함장 복귀 (v3.9.28 — 주함 + 호위선 전원, 개조·내구·함장 그대로)
   crewPushShip(m.ship, m.captain, m.upg, m.hp);
   escs.forEach(e => crewPushShip(e.ship, e.captain, e.upg, e.hp));
@@ -27696,6 +28289,7 @@ function fleetMissionReportHtml(r){
   if (r.damageCost) rows.push(`<div class="fm-r-row"><span class="fm-r-k">🔧 수리비</span><b>−${fmt(r.damagePaid != null ? r.damagePaid : r.damageCost)}냥</b></div>`);
   if (r.loyalty) rows.push(`<div class="fm-r-row"><span class="fm-r-k">👤 ${esc(r.captain)} 충성</span><b>${r.loyalty > 0 ? '+' : ''}${r.loyalty}</b></div>`);
   if (r.injury) rows.push(`<div class="fm-r-row"><span class="fm-r-k">🩹 부상</span><b>${esc(r.captain)} 부상</b></div>`);
+  if (Array.isArray(r.growthLines) && r.growthLines.length) rows.push(`<div class="fm-r-row fm-r-growth" id="fm-report-growth"><span class="fm-r-k">📈 성장</span><b>${esc(r.growthLines.slice(0, 6).join(' · '))}${r.growthLines.length > 6 ? ' 외 ' + (r.growthLines.length - 6) : ''}</b></div>`);
   rows.push(`<div class="fm-r-row"><span class="fm-r-k">⚓ 복귀</span><b>${esc(r.ship)}${r.postReturnDesert ? ' (배만 복귀)' : ' · ' + esc(r.captain)}</b></div>`);
   if (r.postReturnDesert) rows.push(`<div class="fm-r-row fm-r-desert"><span class="fm-r-k">⚠ 귀환 직후 탈주</span><b>${esc(r.postReturnDesert.name)} · 충성 ${r.postReturnDesert.loyalty}</b></div>`);
   const _escList = Array.isArray(r.escorts) ? r.escorts : [];
