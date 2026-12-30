@@ -412,16 +412,13 @@
     }
 
     /* ===== 한 화면 레이아웃 (스크롤 없이 100dvh 안에 맞춤) ===== */
-    /* 게임 영역은 첫 화면 100dvh 고정, 설명 footer는 그 아래 스크롤 영역.
-       body를 가로 flex로 두면 .app과 footer가 옆 열로 배치돼 게임이 압축되므로 block으로 분리한다. */
-    html, body { height: auto; }
+    /* 한 화면 고정: 설명·하단 링크 없이 body 스크롤 차단 */
+    html, body { height: 100%; }
     body {
       display: block;
-      height: auto;
-      min-height: 100vh;
-      min-height: 100dvh;
-      overflow-x: hidden;
-      overflow-y: auto;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
       padding: 0;
     }
     .app {
@@ -434,7 +431,6 @@
       gap: clamp(4px, 0.9dvh, 8px);
       word-break: keep-all;
     }
-    footer { width: 100%; }
     header { flex: none; min-height: 24px; }
     header h1 { font-size: 1rem; }
     .header-right { gap: 4px; }
@@ -1743,9 +1739,5 @@ ${location.href}`;
       if (endingQueue.length) showNextEnding(endingReturn || "result");
     });
   </script>
-<footer style="max-width:580px;margin:8px auto;padding:10px 14px;color:#94a3b8;font-size:12px;line-height:1.7;text-align:center">
-<p>롱이냐 숏이냐는 종목명을 가린 익명 차트 140종을 12턴 동안 매매하는 무료 주식 차트 게임입니다. 매수·롱 2x·현금·숏·숏 2x 중 골라 시드머니 1,000만 원을 지키고, 10억을 넘기면 월스트리트 전설 엔딩에 도달합니다. 차트는 시뮬레이션이며 실제 시세나 투자 조언이 아닙니다.</p>
-<p>다른 게임: <a href="/games/" style="color:#f59e0b">무료 웹게임 9종</a> · <a href="/family-legacy-game/" style="color:#f59e0b">2000년 가문 키우기</a> · <a href="/cafe-owner-game/" style="color:#f59e0b">카페 사장 키우기</a> · <a href="/" style="color:#f59e0b">케미테크 웹툴</a></p>
-</footer>
 </body>
 </html>
