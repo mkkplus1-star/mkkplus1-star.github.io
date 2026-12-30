@@ -412,15 +412,29 @@
     }
 
     /* ===== 한 화면 레이아웃 (스크롤 없이 100dvh 안에 맞춤) ===== */
-    html, body { height: 100%; }
+    /* 게임 영역은 첫 화면 100dvh 고정, 설명 footer는 그 아래 스크롤 영역.
+       body를 가로 flex로 두면 .app과 footer가 옆 열로 배치돼 게임이 압축되므로 block으로 분리한다. */
+    html, body { height: auto; }
     body {
+      display: block;
+      height: auto;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: 0;
+    }
+    .app {
+      width: 100%;
       height: 100vh;
       height: 100dvh;
       min-height: 0;
-      overflow: hidden;
+      margin: 0 auto;
       padding: calc(6px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
+      gap: clamp(4px, 0.9dvh, 8px);
+      word-break: keep-all;
     }
-    .app { height: 100%; min-height: 0; gap: clamp(4px, 0.9dvh, 8px); }
+    footer { width: 100%; }
     header { flex: none; min-height: 24px; }
     header h1 { font-size: 1rem; }
     .header-right { gap: 4px; }
@@ -446,9 +460,9 @@
     .turn-feedback { flex: none; margin-top: 5px; padding: 5px 8px; font-size: 0.72rem; line-height: 1.25; max-height: calc(0.72rem * 1.25 * 2 + 10px); overflow: hidden; }
     .chatter-box { flex: none; margin-top: 5px; gap: 4px; }
     .news-line, .earnings-line { padding: 5px 8px; font-size: 0.73rem; line-height: 1.3; overflow: hidden; }
-    .news-line { max-height: calc(0.73rem * 1.3 * 2 + 10px); }
+    .news-line { max-height: calc(0.73rem * 1.3 * 3 + 10px); }
     .earnings-line { max-height: calc(0.73rem * 1.3 * 3 + 10px); }
-    .forum-line { padding: 4px 8px; font-size: 0.7rem; line-height: 1.25; max-height: calc(0.7rem * 1.25 * 2 + 8px); overflow: hidden; }
+    .forum-line { padding: 4px 8px; font-size: 0.7rem; line-height: 1.25; max-height: calc(0.7rem * 1.25 * 3 + 8px); overflow: hidden; }
     .actions { flex: none; margin-top: auto; padding-top: 6px; gap: 5px; }
     .btn { padding: 7px 2px; font-size: 0.76rem; line-height: 1.2; border-radius: 10px; }
     .btn small { font-size: 0.6rem; margin-top: 1px; }
