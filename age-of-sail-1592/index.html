@@ -13456,6 +13456,13 @@ function superiorWithPlayerPort(sup){
   const id = superiorCurrentPortId(s);
   return !!id && id === state.player.curPort;
 }
+/* v3.9.34 — can meet the superior face to face: docked in the same port or on a companion voyage */
+function superiorWithSuperior(sup){
+  const s = sup || (state && state.superior); if (!s || !state || !state.player) return false;
+  const _atSup = (typeof superiorWithPlayerPort === 'function') ? superiorWithPlayerPort(s) : (s.portId === state.player.curPort);
+  const _comp = !!s.companionVoyage;
+  return !!(_atSup || _comp);
+}
 function superiorAddress(s){ const r = superiorRankOf(s); return `${s.name} — ${r.call} ${state.player.name} speaks to `; }
 
 
@@ -13592,6 +13599,7 @@ function superiorMainHtml(){
   const _nextMeritNeed = nextRank ? Math.max(0, nextRank.min - (s.merit || 0)) : 0;
   const _nextDaysNeed = nextRank ? Math.max(0, (nextRank.days || 0) - _days) : 0;
   const _comp = s.companionVoyage || null;
+  const _canMeet = (typeof superiorWithSuperior === 'function') ? superiorWithSuperior(s) : (_atSupPort || !!_comp);   // v3.9.34 — face-to-face requirement
   const _compNext = _comp ? ((_comp.stops || []).find(x => !x.visited) || null) : null;
   const _compNextName = _compNext ? ((getPort(_compNext.id) || {}).name || '-') : '';
   const _compDocked = !!(_comp && _comp.dockedAt && _comp.dockedAt === state.player.curPort);
@@ -13628,9 +13636,9 @@ function superiorMainHtml(){
     <div class="sv-acts">
       <button class="paper-btn sv-act" id="sv-act-voyage" ${_voyageDis} onclick="superiorVoyage()"><span class="lb">${esc(_voyageLb)}</span><span class="sub ${_voyageDis ? 'no' : 'ok'}">${esc(_voyageSub)}</span></button>
       ${(_unlocked || m) ? `<button class="paper-btn sv-act" id="sv-act-mission" ${(!_unlocked ? false : (s.pendingReport || (!m && !_handReady))) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">${_unlocked ? '📋 Personal Mission' : '📋 Active Mission'}</span><span class="sub">${esc(_missionSub)}</span></button>` : ''}
-      <button class="paper-btn sv-act" id="sv-act-independent" ${afford ? '' : 'disabled'} onclick="superiorIndependence()"><span class="lb">🚢 Independence Granted</span><span class="sub ${afford ? 'ok' : 'no'}">${via === 'merit' ? 'Grand Admiral · Available!' : via === 'silver' ? `Ducats  ${fmt(SUPERIOR_INDEP_SILVER)} available!` : `Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days`}</span></button>
-      <button class="paper-btn sv-act" id="sv-act-coup" onclick="superiorCoupDuel()"><span class="lb">⚔ Mutiny · Rebellion</span><span class="sub">Duel</span></button>
-      <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 Night Desertion</span><span class="sub">Free Independence</span></button>
+      <button class="paper-btn sv-act" id="sv-act-independent" ${(afford && _canMeet) ? '' : 'disabled'} onclick="superiorIndependence()"><span class="lb">🚢 Independence Granted</span><span class="sub ${(afford && _canMeet) ? 'ok' : 'no'}">${!_canMeet ? 'Return to ask' : (via === 'merit' ? 'Grand Admiral · Available!' : via === 'silver' ? `Ducats  ${fmt(SUPERIOR_INDEP_SILVER)} available!` : `Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days`)}</span></button>
+      <button class="paper-btn sv-act" id="sv-act-coup" ${_canMeet ? '' : 'disabled'} onclick="superiorCoupDuel()"><span class="lb">⚔ Mutiny · Rebellion</span><span class="sub ${_canMeet ? '' : 'no'}">${_canMeet ? 'Duel' : 'Meet first'}</span></button>
+      <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 Night Desertion</span><span class="sub ${_canMeet ? 'no' : 'ok'}">${_canMeet ? '40% caught risk' : 'Easy escape · 100%'}</span></button>
     </div>
     ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 Return to Superior (${esc(_supPortName)})</b><div class="ps-sub ok">Set course · travel — dock there to sail together again</div></button><div class="ps-note" id="sv-sup-away-note">⚠ Your superior is docked at <b>${esc(_supPortName)}</b> — return there to launch a Sail with Superior expedition.</div>` : ''}
     ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>Solo missions (personal missions)</b> unlock at <b>Squadron Leader</b> rank — Merit ${SUPERIOR_RANKS[2].min} · Service ${SUPERIOR_RANKS[2].days} days. For now build merit with <b>⚓ Sail with Superior (Expedition)</b>.</div>` : ''}
@@ -15388,6 +15396,7 @@ function superiorTrimExcessShipsForIndependence(sup){
 }
 function superiorIndependence(){
   const s = state.superior; if (!s) return;
+  if (!superiorWithSuperior(s)){ toast('🔒 Return to your superior to request independence.'); return; }   // v3.9.34 — independence requires meeting face to face
   const via = superiorIndependenceVia();
   if (!via){ toast(`Grand Admiral (Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days) or Squadron Leader+ and Ducats  ${fmt(SUPERIOR_INDEP_SILVER)}  required`, 2900); return; }
   closeSuperiorModal();
@@ -15421,6 +15430,7 @@ function superiorIndependence(){
 }
 function superiorCoupDuel(){
   const s = state.superior; if (!s) return;
+  if (!superiorWithSuperior(s)){ toast('🔒 You can duel a mutiny only at the same port as your superior or while sailing together.'); return; }   // v3.9.34 — mutiny duel requires meeting face to face
   closeSuperiorModal();
   const supSnap = JSON.parse(JSON.stringify(s));
   startDuel(s.name, { img: s.icon, kind: 'superior', after: (win, cancelled) => superiorAfterCoup(supSnap, win, cancelled) });
@@ -15469,33 +15479,56 @@ function superiorAfterCoup(sup, win, cancelled){
     if (!document.querySelector('.modal-overlay.show')) openPrisonModal('main');
   }
 }
+const SUPERIOR_NIGHT_LEAVE_CAUGHT_RISK = 0.40;   // v3.9.34 — chance of being caught when deserting right under the superior's nose (0 if separated)
 function superiorNightLeave(){
   const s = state.superior; if (!s) return;
   closeSuperiorModal();
   const wasName = s.name;
+  const wasFaction = state.player.faction;
   const _leaveLine = superiorPersonaLine(s, 'leave');
+  const _canMeet = superiorWithSuperior(s);
+  // v3.9.34 — same port or sailing together: 40% chance of being caught; separated: no guards watching, 100% instant escape
+  if (_canMeet && Math.random() < SUPERIOR_NIGHT_LEAVE_CAUGHT_RISK){
+    const portId = s.portId || state.player.curPort;
+    toast('🚨 Night Desertion Caught! — the superior\'s guards seized you', 2800);
+    prisonBeginFromSuperior(s, portId);
+    if (state.captivity) state.captivity.reason = 'Night desertion caught · escape failed';
+    addLog(`🚨 Night Desertion Caught! — seized by ${wasName}'s guards and imprisoned`);
+    renderHUD(true); drawMap(); saveGame(true);
+    sfx('lose');
+    if (!document.querySelector('.modal-overlay.show')) openPrisonModal('main');
+    return;
+  }
+  const _away = !_canMeet;
   if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(s);   // v3.9.27
   state.superior = null;
   state.player.faction = 'Independent';
-  if (typeof v37FactionChanged === 'function') v37FactionChanged('Independent');   
-  state.morale = clamp((state.morale || 0) - 5, 0, 100);
-  state.reputation = Math.max(0, (state.reputation || 0) - 3);
+  if (typeof v37FactionChanged === 'function') v37FactionChanged('Independent');
+  state.morale = clamp((state.morale || 0) - 10, 0, 100);
+  state.reputation = Math.max(0, (state.reputation || 0) - 8);
+  // v3.9.34 — friction with the former faction: relations −20 (skipped for Independent · safe guard)
+  let _relLoss = 0;
+  if (wasFaction && wasFaction !== 'Independent' && typeof diploAdjust === 'function'){
+    try { diploAdjust(wasFaction, -20); _relLoss = 20; } catch (e){ _relLoss = 0; }
+  }
   const small = superiorGiftShip('Independent');
   state.ships = state.ships || []; state.ships.push(small);
   state.silver = (state.silver || 0) + 40;
   state.stats = state.stats || {}; state.stats.leaves = (state.stats.leaves || 0) + 1;
-  prisonHistory('leave', `🏃 Night Desertion —  ${wasName}'s fleet by night and became an independent Free Captain (small ship  ${small}  · Ducats +40)`);
+  prisonHistory('leave', `🏃 Night Desertion — slipped out of ${wasName}'s fleet by night and became an Independent Free Captain (${_away ? 'Separated from superior — easier escape · ' : 'Slipped past the 40% caught risk · '}small ship ${small} · Ducats +40 · Renown −8 · Morale −10${_relLoss ? ` · ${wasFaction} relations −${_relLoss}` : ''})`);
   sfx('wave');
   checkRank(true); renderHUD(true); drawMap(); saveGame(true);
-  openSimpleModal('🏃 Night Escape — Free Captain', `<div class="bt-res ps-result" id="leave-result" data-ok="1">
+  openSimpleModal(_away ? '🏃 Night Escape — Instant, Unwatched' : '🏃 Night Escape — Free Captain', `<div class="bt-res ps-result" id="leave-result" data-ok="1" data-away="${_away ? 1 : 0}">
       <div class="bt-res-hero">🏃 <b>${esc(wasName)}</b>'s fleet slipped away by night!</div>
+      ${_away ? `<div class="bt-res-loot" id="leave-away-note">🌙 Separated from superior — easier escape, no guards watching.</div>` : ''}
       <div class="bt-res-grid">
         <div><span> — serving </span><b>Independent · Free Captain</b></div>
         <div><span>Small ship </span><b>${esc(small)}</b></div>
         <div><span>Ducats </span><b> +40 Ducats</b></div>
-        <div><span>Morale</span><b>−5</b></div>
-        <div><span>Renown </span><b>−3</b></div>
+        <div><span>Renown </span><b>−8</b></div>
+        <div><span>Morale</span><b>−10</b></div>
         <div><span>Trust</span><b> turned away</b></div>
+        ${_relLoss ? `<div><span>${esc(wasFaction)} relations</span><b>−${_relLoss}</b></div>` : ''}
       </div>
       <div class="bt-res-loot ps-quote-line" id="leave-persona-line">${esc(wasName)}: “${esc(_leaveLine)}”</div>
       <div class="bt-res-loot">Now sail freely — bound to no one.<br><b>⚓ Direct command of the entire fleet unlocked!</b></div>

@@ -13516,6 +13516,13 @@ function superiorWithPlayerPort(sup){
   const id = superiorCurrentPortId(s);
   return !!id && id === state.player.curPort;
 }
+/* v3.9.34 — 상관과 대면 가능한 상태: 같은 항구 정박 중이거나 동행 항해(companionVoyage) 중 */
+function superiorWithSuperior(sup){
+  const s = sup || (state && state.superior); if (!s || !state || !state.player) return false;
+  const _atSup = (typeof superiorWithPlayerPort === 'function') ? superiorWithPlayerPort(s) : (s.portId === state.player.curPort);
+  const _comp = !!s.companionVoyage;
+  return !!(_atSup || _comp);
+}
 function superiorAddress(s){ const r = superiorRankOf(s); return `${s.name} — ${r.call} ${state.player.name}에게 말을 건다.`; }
 
 /* ---------- v3.8 후속: 인물별 페르소나 연결 (p14_persona.js) ---------- */
@@ -13652,6 +13659,7 @@ function superiorMainHtml(){
   const _nextMeritNeed = nextRank ? Math.max(0, nextRank.min - (s.merit || 0)) : 0;
   const _nextDaysNeed = nextRank ? Math.max(0, (nextRank.days || 0) - _days) : 0;
   const _comp = s.companionVoyage || null;
+  const _canMeet = (typeof superiorWithSuperior === 'function') ? superiorWithSuperior(s) : (_atSupPort || !!_comp);   // v3.9.34 — 대면 필수 조건
   const _compNext = _comp ? ((_comp.stops || []).find(x => !x.visited) || null) : null;
   const _compNextName = _compNext ? ((getPort(_compNext.id) || {}).name || '-') : '';
   const _compDocked = !!(_comp && _comp.dockedAt && _comp.dockedAt === state.player.curPort);
@@ -13688,9 +13696,9 @@ function superiorMainHtml(){
     <div class="sv-acts">
       <button class="paper-btn sv-act" id="sv-act-voyage" ${_voyageDis} onclick="superiorVoyage()"><span class="lb">${esc(_voyageLb)}</span><span class="sub ${_voyageDis ? 'no' : 'ok'}">${esc(_voyageSub)}</span></button>
       ${(_unlocked || m) ? `<button class="paper-btn sv-act" id="sv-act-mission" ${(!_unlocked ? false : (s.pendingReport || (!m && !_handReady))) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">${_unlocked ? '📋 개인 임무' : '📋 진행 중 임무'}</span><span class="sub">${esc(_missionSub)}</span></button>` : ''}
-      <button class="paper-btn sv-act" id="sv-act-independent" ${afford ? '' : 'disabled'} onclick="superiorIndependence()"><span class="lb">🚢 독립 허가</span><span class="sub ${afford ? 'ok' : 'no'}">${via === 'merit' ? '총사령관 · 가능!' : via === 'silver' ? `은화 ${fmt(SUPERIOR_INDEP_SILVER)} 가능!` : `공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일`}</span></button>
-      <button class="paper-btn sv-act" id="sv-act-coup" onclick="superiorCoupDuel()"><span class="lb">⚔ 하극상·반란</span><span class="sub">일기토</span></button>
-      <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 야간 이탈</span><span class="sub">자유 독립</span></button>
+      <button class="paper-btn sv-act" id="sv-act-independent" ${(afford && _canMeet) ? '' : 'disabled'} onclick="superiorIndependence()"><span class="lb">🚢 독립 허가</span><span class="sub ${(afford && _canMeet) ? 'ok' : 'no'}">${!_canMeet ? '복귀 시 허가' : (via === 'merit' ? '총사령관 · 가능!' : via === 'silver' ? `은화 ${fmt(SUPERIOR_INDEP_SILVER)} 가능!` : `공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일`)}</span></button>
+      <button class="paper-btn sv-act" id="sv-act-coup" ${_canMeet ? '' : 'disabled'} onclick="superiorCoupDuel()"><span class="lb">⚔ 하극상·반란</span><span class="sub ${_canMeet ? '' : 'no'}">${_canMeet ? '일기토' : '대면 필요'}</span></button>
+      <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 야간 이탈</span><span class="sub ${_canMeet ? 'no' : 'ok'}">${_canMeet ? '발각 위험 40%' : '감시 없음 · 즉시 탈주'}</span></button>
     </div>
     ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 상관에게 복귀 (${esc(_supPortName)})</b><div class="ps-sub ok">항로 설정 · 이동 — 입항하면 ⚓ 상관 동행 출항 가능</div></button><div class="ps-note" id="sv-sup-away-note">⚠ 상관은 지금 <b>${esc(_supPortName)}</b>에 정박 중 — 그 항구로 돌아가야 상관 동행 원정을 출항할 수 있다.</div>` : ''}
     ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>단독 파견(개인 임무)</b>은 <b>편대장</b> 승진 시 해금 — 공적 ${SUPERIOR_RANKS[2].min} · 복무 ${SUPERIOR_RANKS[2].days}일. 지금은 <b>⚓ 상관 동행 (원정 출항)</b>으로 공적을 쌓으세요.</div>` : ''}
@@ -15460,6 +15468,7 @@ function superiorTrimExcessShipsForIndependence(sup){
 }
 function superiorIndependence(){
   const s = state.superior; if (!s) return;
+  if (!superiorWithSuperior(s)){ toast('🔒 상관에게 복귀해야 독립 허가를 받을 수 있습니다.'); return; }   // v3.9.34 — 독립 허가는 대면 필수
   const via = superiorIndependenceVia();
   if (!via){ toast(`총사령관(공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일) 또는 편대장 이상+은화 ${fmt(SUPERIOR_INDEP_SILVER)} 필요`, 2900); return; }
   closeSuperiorModal();
@@ -15493,6 +15502,7 @@ function superiorIndependence(){
 }
 function superiorCoupDuel(){
   const s = state.superior; if (!s) return;
+  if (!superiorWithSuperior(s)){ toast('🔒 상관과 같은 항구 또는 동행 중일 때만 하극상 일기토가 가능합니다.'); return; }   // v3.9.34 — 하극상 일기토는 대면 필수
   closeSuperiorModal();
   const supSnap = JSON.parse(JSON.stringify(s));
   startDuel(s.name, { img: s.icon, kind: 'superior', after: (win, cancelled) => superiorAfterCoup(supSnap, win, cancelled) });
@@ -15541,33 +15551,56 @@ function superiorAfterCoup(sup, win, cancelled){
     if (!document.querySelector('.modal-overlay.show')) openPrisonModal('main');
   }
 }
+const SUPERIOR_NIGHT_LEAVE_CAUGHT_RISK = 0.40;   // v3.9.34 — 상관 대면 중 야간 이탈 발각 확률 (떨어져 있으면 0%)
 function superiorNightLeave(){
   const s = state.superior; if (!s) return;
   closeSuperiorModal();
   const wasName = s.name;
+  const wasFaction = state.player.faction;
   const _leaveLine = superiorPersonaLine(s, 'leave');
+  const _canMeet = superiorWithSuperior(s);
+  // v3.9.34 — 상관 바로 코앞(같은 항구·동행 중)이면 발각·추격 위험 40% — 떨어져 있으면 감시가 없어 100% 즉시 탈주
+  if (_canMeet && Math.random() < SUPERIOR_NIGHT_LEAVE_CAUGHT_RISK){
+    const portId = s.portId || state.player.curPort;
+    toast('🚨 야간 이탈 발각! — 상관의 경비대에 붙잡혔다', 2800);
+    prisonBeginFromSuperior(s, portId);
+    if (state.captivity) state.captivity.reason = '야간 이탈 발각 · 탈주 미수';
+    addLog(`🚨 야간 이탈 발각! — ${wasName}의 경비대에 붙잡혀 투옥되었다`);
+    renderHUD(true); drawMap(); saveGame(true);
+    sfx('lose');
+    if (!document.querySelector('.modal-overlay.show')) openPrisonModal('main');
+    return;
+  }
+  const _away = !_canMeet;
   if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(s);   // v3.9.33 — 편대장 한도 2척
   state.superior = null;
   state.player.faction = '무소속';
   if (typeof v37FactionChanged === 'function') v37FactionChanged('무소속');   // v3.7 — 세력 변경 시 외교 보정
-  state.morale = clamp((state.morale || 0) - 5, 0, 100);
-  state.reputation = Math.max(0, (state.reputation || 0) - 3);
+  state.morale = clamp((state.morale || 0) - 10, 0, 100);
+  state.reputation = Math.max(0, (state.reputation || 0) - 8);
+  // v3.9.34 — 옛 소속 세력과의 마찰: 우호도 −20 (무소속 제외 · 안전 가드)
+  let _relLoss = 0;
+  if (wasFaction && wasFaction !== '무소속' && typeof diploAdjust === 'function'){
+    try { diploAdjust(wasFaction, -20); _relLoss = 20; } catch (e){ _relLoss = 0; }
+  }
   const small = superiorGiftShip('무소속');
   state.ships = state.ships || []; state.ships.push(small);
   state.silver = (state.silver || 0) + 40;
   state.stats = state.stats || {}; state.stats.leaves = (state.stats.leaves || 0) + 1;
-  prisonHistory('leave', `🏃 야간 이탈 — ${wasName}의 함대를 몰래 빠져나와 무소속 자유 선장이 되었다 (소형선 ${small} · 은화 +40)`);
+  prisonHistory('leave', `🏃 야간 이탈 — ${wasName}의 함대를 몰래 빠져나와 무소속 자유 선장이 되었다 (${_away ? '상관과 떨어져 있어 손쉽게 이탈 · ' : '발각 위험 40%를 뚫고 이탈 · '}소형선 ${small} · 은화 +40 · 명성 −8 · 사기 −10${_relLoss ? ` · ${wasFaction} 우호도 −${_relLoss}` : ''})`);
   sfx('wave');
   checkRank(true); renderHUD(true); drawMap(); saveGame(true);
-  openSimpleModal('🏃 야간 이탈 — 자유 선장', `<div class="bt-res ps-result" id="leave-result" data-ok="1">
+  openSimpleModal(_away ? '🏃 야간 이탈 — 감시 없는 즉시 탈주' : '🏃 야간 이탈 — 자유 선장', `<div class="bt-res ps-result" id="leave-result" data-ok="1" data-away="${_away ? 1 : 0}">
       <div class="bt-res-hero">🏃 <b>${esc(wasName)}</b>의 함대를 몰래 빠져나왔다!</div>
+      ${_away ? `<div class="bt-res-loot" id="leave-away-note">🌙 상관과 떨어져 있어 손쉽게 이탈 — 감시가 없어 즉시 빠져나왔다.</div>` : ''}
       <div class="bt-res-grid">
         <div><span>소속</span><b>무소속 · 자유 선장</b></div>
         <div><span>소형선</span><b>${esc(small)}</b></div>
         <div><span>은화</span><b>+40냥</b></div>
-        <div><span>사기</span><b>−5</b></div>
-        <div><span>명성</span><b>−3</b></div>
+        <div><span>명성</span><b>−8</b></div>
+        <div><span>사기</span><b>−10</b></div>
         <div><span>신뢰</span><b>등 돌림</b></div>
+        ${_relLoss ? `<div><span>${esc(wasFaction)} 우호도</span><b>−${_relLoss}</b></div>` : ''}
       </div>
       <div class="bt-res-loot ps-quote-line" id="leave-persona-line">${esc(wasName)}: “${esc(_leaveLine)}”</div>
       <div class="bt-res-loot">이제 자유롭게 항해한다 — 어디에도 매이지 않는다.<br><b>⚓ 전 함대 직접 지휘 해금!</b></div>
