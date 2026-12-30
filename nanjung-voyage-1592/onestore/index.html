@@ -539,6 +539,10 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
 .cmd-line{display:block;margin-top:3px;font-size:10px;font-weight:800;color:#26304f;background:#e4e9f5;border:1px solid #7c88ad;border-radius:6px;padding:1px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px;cursor:pointer;min-height:0;line-height:1.5;text-align:left}
 .hud-tl.sub .cmd-line{max-width:100%}
 .cmd-list{display:flex;flex-direction:column;gap:4px;margin:4px 0}
+.cmd-auto-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0 4px;min-width:0}
+.cmd-auto-btn{font-size:11.5px;font-weight:800;padding:4px 8px;white-space:nowrap}
+.cmd-auto-count{color:#4a3b22;font-weight:700;white-space:nowrap}
+.cmd-auto-lock{white-space:nowrap}
 .cmd-row{border:1.5px dashed var(--border);border-radius:7px;padding:5px 6px;background:#fff9eb;min-width:0}
 .cmd-row-head{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
 .cmd-row-head .cmd-ship-nm{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
@@ -4635,7 +4639,7 @@ function slerpLL(lon1, lat1, lon2, lat2, t){
   return [Math.atan2(y, x) * RAD2DEG, Math.asin(clamp(z / n, -1, 1)) * RAD2DEG];
 }
 
-/* 폴리곤 준비(컬링용 중심 벡터·각반경) */
+/* 폴리곤 준비(컬링용 중심 벡터·각반경 · 감기 방향 orient) */
 function prepGlobeLand(src){
   const out = [];
   src.forEach(p => {
@@ -4645,35 +4649,200 @@ function prepGlobeLand(src){
       sx += v[0]; sy += v[1]; sz += v[2];
     }
     const n = Math.hypot(sx, sy, sz) || 1; const cv = [sx / n, sy / n, sz / n];
-    let crad = 0;
+    let crad = 0, area2 = 0;
     for (let i = 0; i < pts.length; i++) {
       const v = llToVec(pts[i][0] / PX_PER_DEG - 180, 90 - pts[i][1] / PX_PER_DEG);
       const d = clamp(v[0] * cv[0] + v[1] * cv[1] + v[2] * cv[2], -1, 1);
       const ang = Math.acos(d); if (ang > crad) crad = ang;
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      area2 += a[0] * b[1] - b[0] * a[1];                  // v3.9.33 — 지도 좌표 기준 감기 방향
     }
-    out.push({ pts, fill: p.fill, hole: !!p.hole, cv, crad });
+    out.push({ pts, fill: p.fill, hole: !!p.hole, cv, crad, orient: area2 >= 0 ? 1 : -1 });
   });
   return out;
 }
 
-function globePolyPath(c, pts, g){
+/* ============================================================================
+   v3.9.33 — 3D 지구본 반구 클리핑 (Z ≥ 0 평면 · Sutherland-Hodgman)
+   · 기존: 뒷면 꼭짓점을 단순 투영(X/nn·R)해 원 테두리에 붙이고 직선으로 닫아
+     큰 대륙(유라시아·아프리카·아메리카·남극)의 뒷면 구간이 바다를 가로지르며
+     지구본 전체(바다까지)를 황토색으로 덮는 버그가 있었다.
+   · 이제: 꼭짓점을 카메라 기준 3D 좌표 (X,Y,Z)로 두고 Z=0(지평선)을 가로지르는 변은
+     선형 보간한 교차점을 원 테두리에 놓는다. 뒷면으로 나갔다 돌아오는 구간은
+     바다를 가로지르는 직선 대신 지구본 테두리 원호로 잇는다.
+   · 원호 연결: 폴리곤이 지평선을 여러 번 드나들면 보이는 구간이 여러 조각이 된다.
+     각 조각(또는 이어진 조각들)의 이탈점(exit)은 감기 방향(orient)에 따른 호 방향으로
+     가장 가까운 진입점(entry)과 짝지어 원호로 닫는다 — 조각들이 서로 꼬여 바다를 채우는 일이 없다.
+============================================================================ */
+let __globeClipX = new Float64Array(0), __globeClipY = new Float64Array(0), __globeClipZ = new Float64Array(0);
+function globePolyClipPre(size){
+  if (__globeClipX.length < size){
+    __globeClipX = new Float64Array(size); __globeClipY = new Float64Array(size); __globeClipZ = new Float64Array(size);
+  }
+}
+function globePolyClipHit(X, Y, Z, a, b, R, cx, cy){
+  const za = Z[a], zb = Z[b];
+  const t = za / (za - zb);                          // Za + (Zb − Za)·t = 0
+  const x = X[a] + (X[b] - X[a]) * t, y = Y[a] + (Y[b] - Y[a]) * t;
+  const nn = Math.hypot(x, y) || 1e-6;               // 지평선 위 교차점 → 원 테두리로 정규화
+  return [cx + x / nn * R, cy - y / nn * R];
+}
+/* 지평선(Z=0) 교차점 목록 — edge i→i+1 이 앞면↔뒷면을 가로지를 때만 */
+function globePolyCrossings(X, Y, Z, n, R, cx, cy){
+  const out = [];
+  for (let i = 0; i < n; i++){
+    const j = (i + 1) % n;
+    const a = Z[i] > 0, b = Z[j] > 0;
+    if (a === b) continue;
+    const I = globePolyClipHit(X, Y, Z, i, j, R, cx, cy);
+    let ang = Math.atan2(I[1] - cy, I[0] - cx);
+    if (ang < 0) ang += Math.PI * 2;
+    out.push({ edge: i, isExit: a, ang: ang, sx: I[0], sy: I[1] });
+  }
+  return out;
+}
+/* 이탈점에서 호 방향(sdir)으로 가장 가까운 진입점을 찾아 짝짓는다 */
+function globePolyPairExit(cross, exit, sdir){
+  let best = null, bestD = Infinity;
+  const TWO = Math.PI * 2;
+  for (let k = 0; k < cross.length; k++){
+    const c = cross[k];
+    if (c.isExit) continue;
+    let d = (c.ang - exit.ang) * sdir;
+    if (d <= 1e-9) d += TWO;
+    if (d < bestD){ bestD = d; best = c; }
+  }
+  return best;
+}
+function globePolyRimArc(out, fromX, fromY, toX, toY, sdir, cx, cy, R){
+  const a0 = Math.atan2(fromY - cy, fromX - cx);
+  const a1 = Math.atan2(toY - cy, toX - cx);
+  let d = a1 - a0;
+  if (sdir > 0){ while (d <= 1e-9) d += Math.PI * 2; }      // 화면 각도 증가 방향 호
+  else { while (d >= -1e-9) d -= Math.PI * 2; }               // 화면 각도 감소 방향 호
+  const steps = Math.max(1, Math.ceil(Math.abs(d) / (Math.PI / 36)));   // 5° 간격
+  for (let s = 1; s <= steps; s++){
+    const a = a0 + d * (s / steps);
+    out.push(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+  }
+}
+function globePolyBuildClip(X, Y, Z, n, R, cx, cy, sdir){
+  // 앞면 꼭짓점이 이어지는 구간(run)들을 모은다 — 가시 구간이 여러 조각이면
+  // 조각별로(또는 서로 이어진 조각끼리) 이탈점→짝지은 진입점 원호로 닫힌 고리를 만든다.
+  let s0 = -1;
+  for (let i = 0; i < n; i++){ if (Z[i] > 0 && !(Z[(i - 1 + n) % n] > 0)){ s0 = i; break; } }
+  if (s0 < 0) return [];
+  const cross = globePolyCrossings(X, Y, Z, n, R, cx, cy);
+  for (let k = 0; k < cross.length; k++) if (cross[k].isExit) cross[k].match = globePolyPairExit(cross, cross[k], sdir);
+  const edgeCross = {}; for (let k = 0; k < cross.length; k++) edgeCross[cross[k].edge] = cross[k];
+  const runs = [];
+  let cur = null;
+  for (let k = 0; k < n; k++){
+    const i = (s0 + k) % n;
+    if (Z[i] > 0){
+      if (!cur){
+        cur = { idx: [], entryC: null, exitC: null };
+        const pe = (i - 1 + n) % n;
+        const pc = edgeCross[pe];
+        if (pc && !pc.isExit) cur.entryC = pc;
+        runs.push(cur);
+      }
+      cur.idx.push(i);
+      const ec = edgeCross[i];
+      if (ec && ec.isExit) cur.exitC = ec;
+    } else if (cur && cur.exitC){
+      cur = null;
+    }
+  }
+  if (!runs.length) return [];
+  for (let k = 0; k < runs.length; k++){ if (runs[k].entryC) runs[k].entryC.run = runs[k]; }
+  const loops = [], visited = new Array(runs.length).fill(false);
+  for (let r0 = 0; r0 < runs.length; r0++){
+    if (visited[r0]) continue;
+    const loop = [];
+    let r = r0, guard = 0;
+    while (r >= 0 && !visited[r] && guard++ <= runs.length + 1){
+      visited[r] = true;
+      const run = runs[r];
+      if (!run.entryC || !run.exitC) break;
+      loop.push(run.entryC.sx, run.entryC.sy);
+      for (let k = 0; k < run.idx.length; k++){ const i = run.idx[k]; loop.push(cx + X[i] * R, cy - Y[i] * R); }
+      loop.push(run.exitC.sx, run.exitC.sy);
+      const m = run.exitC.match;
+      if (!m) break;
+      globePolyRimArc(loop, run.exitC.sx, run.exitC.sy, m.sx, m.sy, sdir, cx, cy, R);
+      if (!m.run || m.run === run) break;          // 자기 진입점으로 닫힘
+      r = runs.indexOf(m.run);
+    }
+    if (loop.length >= 6) loops.push(loop);
+  }
+  return loops;
+}
+function globePolySignedArea(loops){
+  let a = 0;
+  for (let L = 0; L < loops.length; L++){
+    const out = loops[L]; const m = out.length / 2;
+    for (let i = 0; i < m; i++){
+      const j = (i + 1) % m;
+      a += out[i * 2] * out[j * 2 + 1] - out[j * 2] * out[i * 2 + 1];
+    }
+  }
+  return a;
+}
+function globePolyPath(c, pts, g, orient){
   const R = g.R, cx = g.cx, cy = g.cy;
   const ph0 = g.lat0 * DEG2RAD, lam0 = g.lon0;
   const sp0 = Math.sin(ph0), cp0 = Math.cos(ph0);
-  let anyVis = false, started = false;
-  c.beginPath();
-  for (let i = 0; i < pts.length; i++) {
+  const n = pts.length;
+  if (n < 3) return false;
+  if (orient == null) orient = 1;
+  globePolyClipPre(n);
+  const X = __globeClipX, Y = __globeClipY, Z = __globeClipZ;
+  let maxZ = -2, minZ = 2;
+  for (let i = 0; i < n; i++){
     const lon = pts[i][0] / PX_PER_DEG - 180, lat = 90 - pts[i][1] / PX_PER_DEG;
     const lam = (lon - lam0) * DEG2RAD, ph = lat * DEG2RAD;
     const sp = Math.sin(ph), cp = Math.cos(ph), cl = Math.cos(lam), sl = Math.sin(lam);
-    const X = cp * sl, Y = cp0 * sp - sp0 * cp * cl, Z = sp0 * sp + cp0 * cp * cl;
-    let sx, sy;
-    if (Z > 0.0015) { sx = cx + X * R; sy = cy - Y * R; anyVis = true; }
-    else { const nn = Math.hypot(X, Y) || 1e-6; sx = cx + X / nn * R; sy = cy - Y / nn * R; }
-    if (!started) { c.moveTo(sx, sy); started = true; } else c.lineTo(sx, sy);
+    const x = cp * sl, y = cp0 * sp - sp0 * cp * cl, z = sp0 * sp + cp0 * cp * cl;
+    X[i] = x; Y[i] = y; Z[i] = z;
+    if (z > maxZ) maxZ = z;
+    if (z < minZ) minZ = z;
   }
-  c.closePath();
-  return anyVis;
+  if (maxZ <= 0.0015) return false;                  // 안전장치 — 전부 뒷면이면 스킵
+  c.beginPath();
+  if (minZ >= 0){                                     // 전부 앞면 — 원래 폴리곤 그대로(빠른 경로)
+    for (let i = 0; i < n; i++){
+      const sx = cx + X[i] * R, sy = cy - Y[i] * R;
+      if (i) c.lineTo(sx, sy); else c.moveTo(sx, sy);
+    }
+    c.closePath();
+    return true;
+  }
+  let loops = globePolyBuildClip(X, Y, Z, n, R, cx, cy, orient);
+  if (!loops.length) return false;                    // 안전장치 — 남는 꼭짓점이 없으면 스킵
+  for (let L = 0; L < loops.length; L++){
+    const out = loops[L];
+    c.moveTo(out[0], out[1]);
+    for (let i = 2; i < out.length; i += 2) c.lineTo(out[i], out[i + 1]);
+    c.closePath();
+  }
+  return true;
+}
+/* v3.9.33 — 해안선 윤곽선은 앞면(가시) 구간만 스트로크 — 지평선 호 위에 윤곽선이 그려지지 않게 */
+function globePolyCoast(c, pts, g){
+  const R = g.R, cx = g.cx, cy = g.cy;
+  const n = pts.length;
+  if (n < 3 || __globeClipX.length < n) return;
+  const X = __globeClipX, Y = __globeClipY, Z = __globeClipZ;
+  c.beginPath();
+  let pen = false, allVis = true;
+  for (let i = 0; i < n; i++){
+    if (Z[i] > 0){
+      const sx = cx + X[i] * R, sy = cy - Y[i] * R;
+      if (!pen){ c.moveTo(sx, sy); pen = true; } else c.lineTo(sx, sy);
+    } else { pen = false; allVis = false; }
+  }
+  if (allVis) c.closePath();
 }
 
 function globeFogDraw(c, g){
@@ -4780,10 +4949,11 @@ function drawGlobeMap(c, w, h){
     const dot = clamp(L.cv[0] * cvec[0] + L.cv[1] * cvec[1] + L.cv[2] * cvec[2], -1, 1);
     const ang = Math.acos(dot);
     if (ang > capR + L.crad) continue;
-    const vis = globePolyPath(c, L.pts, g);
+    const vis = globePolyPath(c, L.pts, g, L.orient);
     if (!vis) continue;
     if (L.hole) { c.fillStyle = '#164459'; c.fill(); continue; }
     c.fillStyle = L.fill; c.fill();
+    globePolyCoast(c, L.pts, g);
     c.strokeStyle = '#5d4429'; c.lineWidth = coastW; c.stroke();
     if (R > 700) { c.strokeStyle = 'rgba(255,244,212,0.20)'; c.lineWidth = coastW * 0.5; c.stroke(); }
   }
@@ -9557,7 +9727,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
   //   단독 항해·정찰·조달·의뢰 토벌 등 단독 출항 해전에서는 상관 함대 0척 — 내 배(+보유 함선)만 참전
   const _v37Ally = (typeof v37NavalAllySpec === 'function') ? v37NavalAllySpec(opts) : null;
   const _govAccomp = (typeof govFleetAccompaniedForBattle === 'function') ? govFleetAccompaniedForBattle(Object.assign({}, opts, { allyJoin: !!(opts.allyJoin || (_v37Ally && _v37Ally.faction)) })) : false;
-  // v3.9.13 — 현실 해군 위계: 견습=상관 기함 탑승 / 갑판장·선장=상관 기함(AI) 별도 참전 + 내 배는 호위선(직접 조타) / 부제독·총사령관·독립=내 배가 기함
+  // v3.9.13 — 현실 해군 위계: 견습=상관 기함 탑승 / 갑판장·편대장=상관 기함(AI) 별도 참전 + 내 배는 호위선(직접 조타) / 부제독·총사령관·독립=내 배가 기함
   const _govRole = _govAccomp ? ((typeof govFleetRole === 'function') ? govFleetRole() : 'own_flagship') : 'own_flagship';
   const _isEscortRole = (_govRole === 'escort');
   const pShip = btMakeShip({ id:'a0', side:'ally', isFlag: !_isEscortRole, isPlayer: true, name: shipName, style: pStyleId, x: 520, y: BT_H/2, heading: 0,
@@ -9575,7 +9745,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     pShip.aboard = true;
   }
   ships.push(pShip);
-  // v3.9.13 — 갑판장·선장: 상관 기함은 별도 AI 아군 기함으로 참전 (내 배는 호위선 · 직접 조타)
+  // v3.9.13 — 갑판장·편대장: 상관 기함은 별도 AI 아군 기함으로 참전 (내 배는 호위선 · 직접 조타)
   let _supFlagId = null;
   if (_isEscortRole && state.superior){
     const _sfac = state.superior.faction || state.player.faction;
@@ -11188,7 +11358,7 @@ function btCheckEnd(){
     }
   } else if (!ps.alive){
     battle.phase = 'ending'; battle.endWin = false; battle.endTimer = 1.2;
-    // v3.9.13 — 갑판장·선장(호위선 직접 조타): 상관 기함이 살아 있으면 '상관 기함이 전선을 지켰습니다' (기본 패배 처리)
+    // v3.9.13 — 갑판장·편대장(호위선 직접 조타): 상관 기함이 살아 있으면 '상관 기함이 전선을 지켰습니다' (기본 패배 처리)
     const _sfl = (battle.govRole === 'escort') ? battle.ships.find(s => s.superiorFlagship && s.alive) : null;
     if (_sfl && state.superior){
       battle.banner = { text: '🌊 내 배 침몰 — ' + state.superior.name + ' 기함이 전선을 지켰습니다', life: 1.8, max: 1.8 };
@@ -11424,7 +11594,7 @@ function finishBattle(win, opts){
     state.morale = clamp(state.morale - Math.round(btMoraleLoss(12)), 0, 100);
     state.troops = Math.max(30, Math.round(state.troops * 0.88));
     state.stats.losses = (state.stats.losses || 0) + 1;
-    // v3.9.14 — 갑판장·선장(호위선 직접 조타)이 상관 기함 생존 시 침몰: 호위선 침몰·상관 기함 구출 문구 (문구만 교체 · 수치·로직 불변)
+    // v3.9.14 — 갑판장·편대장(호위선 직접 조타)이 상관 기함 생존 시 침몰: 호위선 침몰·상관 기함 구출 문구 (문구만 교체 · 수치·로직 불변)
     const _supRescue = (b.govRole === 'escort' && state.superior) ? !!(b.ships || []).find(s => s.superiorFlagship && s.alive) : false;
     const _supName = (state.superior && state.superior.name) || '상관';
     const _portName = best ? best.name : '인근 항구';
@@ -13297,18 +13467,18 @@ function superiorPickFor(faction, heroId, yr){
 
 /* ---------- 신분 사다리 5단계 (v3.8.3 — 공적 문턱 + 최소 복무 일수 · v3.9.4 — 필요 공적 완화 · v3.9.30 — 공적↑·기간↓ 리밸런싱) ----------
    실제 해군 조직처럼 공적(merit)과 복무 일수(service days, 부하로 출발한 날부터)를 모두 채워야 승진한다.
-   v3.9.30: 공적이 빨리 쌓이는 데 비해 복무 기간이 길다는 피드백으로 필요 공적을 약 1.7~1.8배 올리고 복무 기간을 25~40% 줄였다(갑판장 180·45일 / 선장 550·150일 / 부제독 1100·360일 / 총사령관 2000·730일).
-   목표 곡선: 갑판장 1.5개월~ · 선장 5개월~ · 부제독 1년~ · 총사령관 2년~ (BALANCE_SIM_v383.md). */
+   v3.9.30: 공적이 빨리 쌓이는 데 비해 복무 기간이 길다는 피드백으로 필요 공적을 약 1.7~1.8배 올리고 복무 기간을 25~40% 줄였다(갑판장 180·45일 / 편대장 550·150일 / 부제독 1100·360일 / 총사령관 2000·730일).
+   목표 곡선: 갑판장 1.5개월~ · 편대장 5개월~ · 부제독 1년~ · 총사령관 2년~ (BALANCE_SIM_v383.md). */
 const SUPERIOR_RANKS = [
   { min:0,    days:0,   name:'견습 항해원', call:'신참',     mult:1.0,  line:'쓸 만하구나. 배부터 익혀라.' },
   { min:180,  days:45,  name:'갑판장',     call:'갑판장',   mult:1.20, line:'제법이군. 이제 갑판을 맡기지.' },
-  { min:550,  days:150, name:'선장',       call:'선장',     mult:1.38, line:'배 한 척은 거뜬하군. 선장이라 불러도 되겠어.' },
+  { min:550,  days:150, name:'편대장',       call:'편대장',     mult:1.38, line:'배 두 척은 거뜬하군. 편대장이라 불러도 되겠어.' },
   { min:1100, days:360, name:'부제독',     call:'부제독',   mult:1.66, line:'내 오른팔이다. 함대를 맡기마.' },
   { min:2000, days:730, name:'총사령관',   call:'총사령관', mult:1.95, line:'이제 네 배를 가질 때가 됐다. 독립을 허락하지.' }
 ];
 const SUPERIOR_MERIT_GOAL = 2000;        // v3.9.30 — 총사령관(공적 2000 · 복무 730일)과 동일 (구 v3.9.4 1200)
 const SUPERIOR_INDEP_SILVER = 2500;      // v3.7 — 은화 루트(구 1,200은 봉급 누적만으로 닿았음)
-const SUPERIOR_INDEP_SILVER_MIN_IDX = 2; // v3.8.3 — 은화 루트도 선장(공적 550 · 복무 150일) 이상
+const SUPERIOR_INDEP_SILVER_MIN_IDX = 2; // v3.8.3 — 은화 루트도 편대장(공적 550 · 복무 150일) 이상
 function superiorServiceDays(s){
   if (!s) return 0;
   const start = (s.startDay == null) ? 0 : s.startDay;
@@ -13322,7 +13492,7 @@ function superiorRankIdx(merit, days){
 }
 function superiorRankOf(s){ return SUPERIOR_RANKS[superiorRankIdx(s && s.merit, superiorServiceDays(s))]; }
 function superiorRankOfIdx(s){ return superiorRankIdx(s && s.merit, superiorServiceDays(s)); }
-/* v3.9.18 — 단독 파견(개인 임무) 해금: 선장(rankIdx >= 2)부터. 견습·갑판장은 상관 동행 전념 */
+/* v3.9.18 — 단독 파견(개인 임무) 해금: 편대장(rankIdx >= 2)부터. 견습·갑판장은 상관 동행 전념 */
 function superiorPersonalMissionUnlocked(sup){
   const s = sup || (state && state.superior); if (!s) return false;
   return superiorRankIdx(s.merit || 0, superiorServiceDays(s)) >= 2;
@@ -13475,7 +13645,7 @@ function superiorMainHtml(){
   const nextRank = SUPERIOR_RANKS[superiorRankIdx(s.merit, superiorServiceDays(s)) + 1];
   const _days = superiorServiceDays(s);
   const _rankIdx = superiorRankIdx(s.merit || 0, _days);
-  const _unlocked = _rankIdx >= 2;   // v3.9.18 — 선장부터 단독 파견(개인 임무) 해금
+  const _unlocked = _rankIdx >= 2;   // v3.9.18 — 편대장부터 단독 파견(개인 임무) 해금
   const _atSupPort = (typeof superiorWithPlayerPort === 'function') ? superiorWithPlayerPort(s) : true;
   const _supPort = (typeof superiorCurrentPort === 'function') ? superiorCurrentPort(s) : port;
   const _supPortName = _supPort ? _supPort.name : '-';
@@ -13523,11 +13693,11 @@ function superiorMainHtml(){
       <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 야간 이탈</span><span class="sub">자유 독립</span></button>
     </div>
     ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 상관에게 복귀 (${esc(_supPortName)})</b><div class="ps-sub ok">항로 설정 · 이동 — 입항하면 ⚓ 상관 동행 출항 가능</div></button><div class="ps-note" id="sv-sup-away-note">⚠ 상관은 지금 <b>${esc(_supPortName)}</b>에 정박 중 — 그 항구로 돌아가야 상관 동행 원정을 출항할 수 있다.</div>` : ''}
-    ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>단독 파견(개인 임무)</b>은 <b>선장</b> 승진 시 해금 — 공적 ${SUPERIOR_RANKS[2].min} · 복무 ${SUPERIOR_RANKS[2].days}일. 지금은 <b>⚓ 상관 동행 (원정 출항)</b>으로 공적을 쌓으세요.</div>` : ''}
-    ${!_unlocked && m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>견습·갑판장</b>은 새 개인 임무가 하달되지 않는다 — 진행 중인 임무의 완료·보고만 가능. <b>선장</b> 승진 시 단독 파견 해금.</div>` : ''}
+    ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>단독 파견(개인 임무)</b>은 <b>편대장</b> 승진 시 해금 — 공적 ${SUPERIOR_RANKS[2].min} · 복무 ${SUPERIOR_RANKS[2].days}일. 지금은 <b>⚓ 상관 동행 (원정 출항)</b>으로 공적을 쌓으세요.</div>` : ''}
+    ${!_unlocked && m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>견습·갑판장</b>은 새 개인 임무가 하달되지 않는다 — 진행 중인 임무의 완료·보고만 가능. <b>편대장</b> 승진 시 단독 파견 해금.</div>` : ''}
     ${_unlocked && !m ? (_pendingHand ? `<div class="ps-note" id="sv-handdown-wait">📜 하달 대기 — <b>${esc(s.pendingHanddown.label)}</b> · <b>📋 개인 임무</b>를 눌러 수락·보류를 결정하라.</div>` : `<div class="ps-note" id="sv-handdown-wait">📜 개인 임무 하달 대기 — <b>⚓ 상관 동행</b>으로 항구 기착·전투를 함께하면 함장이 가끔 개인 임무를 하달한다.${_handReady ? ' (지금 하달 가능)' : ''}</div>`) : ''}
     ${m ? `<div class="ps-note" id="sv-handdown-note">📜 함장 하달: <b>${esc(m.label)}</b> — ⚓ 상관 동행 중에도 기착·보고가 그대로 진행된다.</div>` : ''}
-    <div class="ps-note" id="sv-rule-note">활동 반경: <b>${(function(){ const i = _rankIdx; return i === 0 ? '근거리 (상관 권역 약 20일 — 갑판장 승진 시 확장)' : i === 1 ? '중거리 (인접 권역 약 35일 — 선장 승진 시 전 세계 해금)' : '전 세계 자유 항해'; })()}</b> · 기함 지휘: <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>독립 조건: <b>총사령관</b>(공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일, 지원금 +200냥) 또는 <b>선장 이상</b> + 은화 ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` 다음 승진 <b>${nextRank.name}</b>까지 공적 ${_nextMeritNeed} · 복무 ${_nextDaysNeed}일.` : ' 최고 직급 — 독립 허가 가능.'}</div>`;
+    <div class="ps-note" id="sv-rule-note">활동 반경: <b>${(function(){ const i = _rankIdx; return i === 0 ? '근거리 (상관 권역 약 20일 — 갑판장 승진 시 확장)' : i === 1 ? '중거리 (인접 권역 약 35일 — 편대장 승진 시 전 세계 해금)' : '전 세계 자유 항해'; })()}</b> · 기함 지휘: <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>독립 조건: <b>총사령관</b>(공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일, 지원금 +200냥) 또는 <b>편대장 이상</b> + 은화 ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` 다음 승진 <b>${nextRank.name}</b>까지 공적 ${_nextMeritNeed} · 복무 ${_nextDaysNeed}일.` : ' 최고 직급 — 독립 허가 가능.'}</div>`;
 }
 
 /* ---------- 항해 루트 (권역별 2~3곳 순찰·원정) — v3.8 후속: 직급별 반경 제한 ---------- */
@@ -13579,7 +13749,7 @@ function superiorConvoyDest(){
   if (under.length) return under[0].p;
   return cands.sort((x, y) => x.d - y.d)[0].p;
 }
-function superiorRankRangeDays(sup){                // v3.8 후속: 견습 20일(근거리) / 갑판장 35일(중거리) / 선장 이상 전 세계 자유
+function superiorRankRangeDays(sup){                // v3.8 후속: 견습 20일(근거리) / 갑판장 35일(중거리) / 편대장 이상 전 세계 자유
   const s = sup || (state && state.superior);
   const idx = (typeof superiorRankIdx === 'function') ? superiorRankIdx(s && s.merit, s ? superiorServiceDays(s) : 0) : 0;
   if (idx <= 0) return 20;
@@ -13598,14 +13768,14 @@ function superiorOnFlagship(){                       // 견습(지휘 0척) = �
   return !!(s && typeof superiorRankIdx === 'function' && superiorRankIdx(s.merit || 0, superiorServiceDays(s)) === 0);
 }
 /* v3.9.13 — 부하(상관 휘하) 직급별 관선 호위 함선 수 (소속 세력 관선 · 개인 소유 아님)
-   견습(0)·갑판장(1) 1척 · 선장(2) 2척 · 부제독(3) 3척 · 총사령관(4) 4척 정예 */
+   견습(0)·갑판장(1) 1척 · 편대장(2) 2척 · 부제독(3) 3척 · 총사령관(4) 4척 정예 */
 function superiorRankIdxNow(){
   const s = state && state.superior; if (!s) return -1;
   return (typeof superiorRankIdx === 'function') ? superiorRankIdx(s.merit || 0, (typeof superiorServiceDays === 'function') ? superiorServiceDays(s) : 0) : (s.rankIdx || 0);
 }
 /* v3.9.13 — 부하(상관 휘하) 직급별 함대 편성 (현실 해군 위계 · 관선은 소속 세력 배 · 개인 소유 아님)
    견습(0): 상관 기함 탑승 장교 + 관선 호위 1척
-   갑판장(1)·선장(2): 상관 기함은 별도 AI 아군 기함으로 참전 · 내 배는 호위선(직접 조타) · 추가 관선 갑판장 0 / 선장 1
+   갑판장(1)·편대장(2): 상관 기함은 별도 AI 아군 기함으로 참전 · 내 배는 호위선(직접 조타) · 추가 관선 갑판장 0 / 편대장 1
    부제독(3): 내 배가 기함 + 관선 호위 3척 · 총사령관(4): 내 배가 기함 + 관선 호위 4척 */
 function govFleetRole(){
   const s = state && state.superior; if (!s) return 'own_flagship';
@@ -13664,7 +13834,7 @@ function superiorActivityBlock(sup, portId, tx, ty){
   const s = sup || (state && state.superior);
   if (!s) return '';
   const idx = (typeof superiorRankIdx === 'function') ? superiorRankIdx(s.merit || 0, superiorServiceDays(s)) : 0;
-  if (idx >= 2) return '';                       // 선장 이상 — 전 세계 자유 항해
+  if (idx >= 2) return '';                       // 편대장 이상 — 전 세계 자유 항해
   if (s.accompanied) return '';                  // 상관 동행 중
   const home = (typeof superiorHomePort === 'function' ? superiorHomePort() : null) || getPort(s.homePortId || s.portId);
   if (!home) return '';
@@ -13678,7 +13848,7 @@ function superiorActivityBlock(sup, portId, tx, ty){
   }
   if (days <= range) return '';
   if (idx <= 0) return '⚠ 견습은 상관 권역 내만 이동 가능 (갑판장 승진 시 확장)';
-  return `⚠ 갑판장은 상관 권역(약 ${range}일) 내만 이동 가능 (선장 승진 시 전 세계 해금)`;
+  return `⚠ 갑판장은 상관 권역(약 ${range}일) 내만 이동 가능 (편대장 승진 시 전 세계 해금)`;
 }
 function superiorDeadlineFor(estDays, buffer){      // 예상 일수 × 2.0 + 20일 버퍼, 최소 45일
   return Math.max(45, Math.ceil((estDays || 0) * 2.0) + (buffer == null ? 20 : buffer));
@@ -13723,7 +13893,7 @@ function superiorRouteStops(sup, n, forceRegion){
   let pool = allOk.filter(p => regionOfPort(p) === rid && p.owner === fac && within(p));
   if (pool.length < n) pool = allOk.filter(p => regionOfPort(p) === rid && within(p));
   if (pool.length < n) pool = allOk.filter(within);
-  // 선장(35일) 이상만 — 반경 안의 다른 권역 원정 루트 (30%)
+  // 편대장(35일) 이상만 — 반경 안의 다른 권역 원정 루트 (30%)
   const otherRids = REGIONS.map(r => r.id).filter(x => x !== rid);
   if (!forceRegion && range >= 35 && Math.random() < 0.30 && otherRids.length){
     const orid = otherRids[Math.floor(Math.random() * otherRids.length)];
@@ -13984,26 +14154,36 @@ function superiorMissionOwnerBlocked(sup, owner){
   if (superiorMissionIsAlly(owner)) return true;             // 우방
   return false;
 }
-/* 지상 임무(공성 참전) 대상 항구 — 불화·적대(diploRel<0) 우선, 없으면 가장 가까운 비자국·비우방·비자유항 */
+/* v3.9.33 — 공성(assault) 임무 대상은 "실제 적대" 항구만.
+   기존에는 diploRel < 0(불화 −12 등)만 돼도 공성 대상을 잡아, 따르면 우호 −30·명성 −4 페널티를 받았다.
+   실제 적대 = 우호도 ≤ −60(diploBand 'hostile') · 수배 중(wanted level>0) · 전시(임진왜란) 교전 상대. */
+function superiorAssaultHostileOwner(owner){
+  if (!owner || owner === '무소속') return false;
+  if (typeof diploBand === 'function' && diploBand(owner) === 'hostile') return true;   // 우호도 ≤ −60
+  if (typeof diploRel === 'function' && diploRel(owner) <= -60) return true;
+  try { if (typeof diploGetWanted === 'function'){ const w = diploGetWanted(owner); if (w && (w.level || 0) > 0) return true; } } catch (e){}
+  try {
+    if (typeof v37IsWarTime === 'function' && v37IsWarTime() && typeof DIPLO_WAR_PAIRS !== 'undefined'){
+      const own = (state && state.player && state.player.faction) || '';
+      for (const pair of DIPLO_WAR_PAIRS){ if ((own === pair[0] && owner === pair[1]) || (own === pair[1] && owner === pair[0])) return true; }
+    }
+  } catch (e){}
+  return false;
+}
+/* 지상 임무(공성 참전) 대상 항구 — 실제 적대 항구만(반경 안 우선 · 같은 권역 우선 · 가까운 순) */
 function superiorHostilePortNear(sup){
   const cur = getPort(state.player.curPort) || getPort(sup.portId) || state.ports[0];
   const rid = regionOfPort(cur);
   const dist = p => Math.hypot(p.x - cur.x, p.y - cur.y);
-  const relOf = p => (typeof diploRel === 'function' ? diploRel(p.owner) : 0);
   const range = superiorRankRangeDays(sup);
   const pool = realPorts().filter(p => p.id !== cur.id
     && !(state.safePorts || []).includes(p.id)
     && !(state.conqueredPorts || []).includes(p.id)
-    && !superiorMissionOwnerBlocked(sup, p.owner));
+    && !superiorMissionOwnerBlocked(sup, p.owner)
+    && superiorAssaultHostileOwner(p.owner));          // v3.9.33 — 실제 적대 항구만
   if (!pool.length) return null;
   const inRange = pool.filter(p => superiorApproxLegDays(cur, p) <= range);
-  const relNeg = list => list.filter(p => relOf(p) < 0);
   const nearRegion = list => list.filter(p => regionOfPort(p) === rid);
-  // v3.7 불화·적대 우선 유지 — 반경 안 적대 → (없으면) 전 세계 적대 → 반경 안 → 나머지
-  const negCand = relNeg(inRange);
-  if (negCand.length) return (nearRegion(negCand).length ? nearRegion(negCand) : negCand).sort((a, b) => dist(a) - dist(b))[0];
-  const negAll = relNeg(pool);
-  if (negAll.length) return negAll.sort((a, b) => dist(a) - dist(b))[0];
   const cand = inRange.length ? inRange : pool;
   const near = nearRegion(cand);
   return (near.length ? near : cand).sort((a, b) => dist(a) - dist(b))[0];
@@ -14084,7 +14264,7 @@ function superiorTradeHeld(m){
   return Math.max(0, Math.floor((state.cargo || {})[m.goodId] || 0));
 }
 function superiorTradeEnough(m){ return !!m && m.type === 'trade' && superiorTradeHeld(m) >= (m.qty || 1); }
-function superiorTradeQtyFor(sup){   // 견습·갑판장 2개 · 선장 이상 3개 (난수 소비 없음 — 결정론적)
+function superiorTradeQtyFor(sup){   // 견습·갑판장 2개 · 편대장 이상 3개 (난수 소비 없음 — 결정론적)
   const s = sup || (state && state.superior);
   const idx = (typeof superiorRankIdx === 'function') ? superiorRankIdx(s && s.merit, s ? superiorServiceDays(s) : 0) : 0;
   return idx >= 2 ? 3 : 2;
@@ -14187,14 +14367,19 @@ function superiorMakeMission(type){
       const e = eta(now.id, [hp.id, home.id]);
       return { type:'assault', targetPortId: hp.id, label:`공성 참전 — ${hp.name}(${hp.owner}) 함락`, rewardSilver: rw(85), rewardMerit: 28, trust: 6, risk: 3, stage:'go', ...e };
     }
-    const e = eta(now.id, []);
-    return { type:'assault', targetPortId: null, label:'토벌 참전 — 적 보급대 격파 (육상전)', rewardSilver: rw(85), rewardMerit: 13, trust: 6, risk: 3, stage:'go', ...e };
+    // v3.9.33 — 실제 적대 항구가 하나도 없으면 공성(assault) 임무를 만들지 않고 안전한 임무로 자동 전환
+    const alt = ['patrol', 'convoy', 'trade'];
+    for (const t of alt){
+      if (t === 'trade' && typeof superiorTradeHasCandidate === 'function' && !superiorTradeHasCandidate()) continue;
+      return superiorMakeMission(t);
+    }
+    return superiorMakeMission('patrol');
   }
   if (type === 'patrol'){
     const stops = superiorRouteStops(s, 2 + (Math.random() < 0.35 ? 1 : 0));
     if (!stops.length){
       // v3.9.1 — 입항 가능한 정찰 항구가 하나도 없으면 다른 임무 타입(호송·교역 등)으로 전환 (첩보/공성은 적 항구 전용)
-      const alt = ['convoy', 'trade', 'spy', 'assault'];
+      const alt = ['convoy', 'trade', 'spy'];   // v3.9.33 — 적대 항구 없으면 assault 안 씀
       let next = null;
       for (const t of alt){
         if (t === 'trade' && typeof superiorTradeHasCandidate === 'function' && !superiorTradeHasCandidate()) continue;
@@ -14211,7 +14396,7 @@ function superiorMakeMission(type){
   if (!cands.length && qty > 2){ qty = 2; cands = superiorTradeCandidates(now, qty); }
   if (!cands.length){
     // 모든 후보 품목을 목표 수량 이상 이미 보유 — 다른 임무 타입으로 전환 (난수 소비 없는 결정적 대체)
-    const alt = ['patrol', 'convoy', 'spy', 'assault'];
+    const alt = ['patrol', 'convoy', 'spy'];   // v3.9.33 — 적대 항구 없으면 assault 안 씀
     return superiorMakeMission(alt[Math.floor((state.dayCount || 0) % alt.length)]);
   }
   const pickC = cands[0];
@@ -14229,7 +14414,7 @@ function superiorMissionMenu(type){
   // v3.9.18 — 견습·갑판장은 개인 임무 하달 없음 (기존 세이브의 진행 중 임무는 완료·보고만 가능)
   if (!superiorPersonalMissionUnlocked(s)){
     if (type || !s.mission){
-      toast('🔒 단독 파견(개인 임무)은 선장 승진 시 해금 — 지금은 ⚓ 상관 동행으로 공적을 쌓으세요', 2800);
+      toast('🔒 단독 파견(개인 임무)은 편대장 승진 시 해금 — 지금은 ⚓ 상관 동행으로 공적을 쌓으세요', 2800);
       openSuperiorModal('main');
       return;
     }
@@ -14250,7 +14435,7 @@ function superiorMissionMenu(type){
       openSuperiorModal('main');
       return;
     }
-    // v3.9.15 — 개인 임무는 함장이 가끔 하달한다 (동행 기착·전투 후 쿨다운 5~7일 경과 또는 ~25%) · v3.9.18 — 선장 이상만
+    // v3.9.15 — 개인 임무는 함장이 가끔 하달한다 (동행 기착·전투 후 쿨다운 5~7일 경과 또는 ~25%) · v3.9.18 — 편대장 이상만
     if (typeof superiorHandReady === 'function' && superiorHandReady(s)){
       closeSuperiorModal();
       superiorMaybeHandPersonalMission({ force: true });
@@ -14435,7 +14620,7 @@ function superiorCompanionVoyageStopVisited(s, p){
   addLog('⚓ 동행 기착 — ' + p.name + ' (' + cv.stops.filter(x => x.visited).length + '/' + cv.stops.length + ') · 잠깐 정박');
   // v3.9.18 — 자동 0.42초 출발 제거: 항구에 정박해 보급·수리·시세·현지 의뢰를 본 뒤 [⚓ 다음 기착지 출항] 버튼으로 직접 출발
   if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
-  superiorMaybeHandPersonalMission();   // 선장 이상만: 동행 기착 후 ~25% (또는 쿨다운 경과 시) 함장 개인 임무 하달
+  superiorMaybeHandPersonalMission();   // 편대장 이상만: 동행 기착 후 ~25% (또는 쿨다운 경과 시) 함장 개인 임무 하달
 }
 function superiorCompleteCompanionVoyage(){
   const s = state.superior, cv = s && s.companionVoyage; if (!cv) return null;
@@ -14477,7 +14662,7 @@ function superiorCompleteCompanionVoyage(){
       ${up ? `<div class="bt-res-loot" id="sv-promotion"><b>🎖 승진!</b> ${esc(up.name)} — 봉급 ${s.salary}냥${_promoLim ? ' · <b>' + esc(_promoLim) + '</b>' : ''}</div>` : ''}
       <div class="bt-res-loot" id="sv-companion-bonus-line">기착지 ${nStops}곳 × ${stopMerit} + 완주 보너스 ${bonus} = 공적 +${totalMerit}</div>
     </div>`);
-  superiorMaybeHandPersonalMission();   // 선장 이상만: 동행 완료 후 ~25%/쿨다운 하달
+  superiorMaybeHandPersonalMission();   // 편대장 이상만: 동행 완료 후 ~25%/쿨다운 하달
   return cv;
 }
 function superiorRiskStars(r){ return '★'.repeat(Math.max(1, Math.min(3, r || 1))) + '☆'.repeat(3 - Math.max(1, Math.min(3, r || 1))); }
@@ -15235,7 +15420,7 @@ function superiorIndependenceVia(){
   const s = state.superior; if (!s) return null;
   const idx = superiorRankIdx(s.merit || 0, superiorServiceDays(s));
   if ((s.merit || 0) >= SUPERIOR_MERIT_GOAL && idx >= SUPERIOR_RANKS.length - 1) return 'merit';   // 총사령관(공적 2000 · 복무 730일)
-  if (idx >= SUPERIOR_INDEP_SILVER_MIN_IDX && (state.silver || 0) >= SUPERIOR_INDEP_SILVER) return 'silver';   // 선장 이상 + 은화 2,500
+  if (idx >= SUPERIOR_INDEP_SILVER_MIN_IDX && (state.silver || 0) >= SUPERIOR_INDEP_SILVER) return 'silver';   // 편대장 이상 + 은화 2,500
   return null;
 }
 function superiorGiftShip(faction){
@@ -15249,7 +15434,7 @@ function superiorGiftShip(faction){
   const owned = state.ships || [];
   return prefer.find(n => !owned.includes(n)) || prefer[0];
 }
-/* v3.9.27 — 독립 시 직급 지휘 한도 초과 보유 배 정리: 선장(한도 1척)은 실제 자기 기함만 들고 나간다 */
+/* v3.9.33 — 독립 시 직급 지휘 한도 초과 보유 배 정리: 편대장(한도 2척)은 기함 + 1척까지 들고 나간다 */
 function superiorTrimExcessShipsForIndependence(sup){
   if (!state) return 0;
   const s = sup || state.superior; if (!s) return 0;
@@ -15276,9 +15461,9 @@ function superiorTrimExcessShipsForIndependence(sup){
 function superiorIndependence(){
   const s = state.superior; if (!s) return;
   const via = superiorIndependenceVia();
-  if (!via){ toast(`총사령관(공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일) 또는 선장 이상+은화 ${fmt(SUPERIOR_INDEP_SILVER)} 필요`, 2900); return; }
+  if (!via){ toast(`총사령관(공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일) 또는 편대장 이상+은화 ${fmt(SUPERIOR_INDEP_SILVER)} 필요`, 2900); return; }
   closeSuperiorModal();
-  if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(s);   // v3.9.27 — 선장 한도 1척: 기함만 들고 독립
+  if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(s);   // v3.9.33 — 편대장 한도 2척: 기함 + 1척까지 들고 독립
   const giftShip = superiorGiftShip(state.player.faction);
   state.ships = state.ships || []; state.ships.push(giftShip);
   let bonusSilver = 0;
@@ -15319,7 +15504,7 @@ function superiorAfterCoup(sup, win, cancelled){
   if (win){
     const loot = 120 + randInt(0, 60);
     state.silver = (state.silver || 0) + loot;
-    if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(sup);   // v3.9.27 — 선장 한도 1척
+    if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(sup);   // v3.9.33 — 편대장 한도 2척
     const gift = superiorGiftShip(state.player.faction);
     state.ships = state.ships || []; state.ships.push(gift);
     state.reputation = Math.max(0, (state.reputation || 0) - 8);
@@ -15361,7 +15546,7 @@ function superiorNightLeave(){
   closeSuperiorModal();
   const wasName = s.name;
   const _leaveLine = superiorPersonaLine(s, 'leave');
-  if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(s);   // v3.9.27 — 선장 한도 1척
+  if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(s);   // v3.9.33 — 편대장 한도 2척
   state.superior = null;
   state.player.faction = '무소속';
   if (typeof v37FactionChanged === 'function') v37FactionChanged('무소속');   // v3.7 — 세력 변경 시 외교 보정
@@ -17089,7 +17274,7 @@ function cpRecruitLock(c){
   const rep = state.reputation || 0, dip = state.player.diplo || 0;
   if (rep < 30 && dip < 55) return '명성 30·외교 55 필요';
   if (cpFameTier(c) >= 2){
-    if (cpPlayerRankIdx() < 2) return '명장 — 선장 이상 필요';
+    if (cpPlayerRankIdx() < 2) return '명장 — 편대장 이상 필요';
     if (rep < 60) return '명장 — 명성 60 필요';
   }
   return '';
@@ -17211,7 +17396,7 @@ function captureMainHtml(){
     <div class="ps-note" id="cp-basis">${esc(cpRecruitBasis(c))}</div>
     <div class="cp-coerce-row"><button class="small paper-btn" id="cp-coerce" ${can ? '' : 'disabled'} onclick="captureAct('coerce')">⚖️ 압박·협박 <span class="tiny">성공률 ${Math.round(Math.min(85, cpRecruitChance(c) + 10))}% · 실패 시 자결·탈출 위험 · 충성 −10</span></button></div>
     ${(state._cpFailNote && state._cpFailName === c.name) ? `<div class="ps-note" id="cp-fail-note">${esc(state._cpFailNote)}</div>` : ''}
-    <div class="ps-note">등용 문턱: <b>명성 30</b> 또는 <b>외교 55</b> · 명장·충신은 <b>선장 이상 + 명성 60</b>. 실패하면 대가가 있다 — 구금한 채 날을 보내면(최대 +9) 마음이 풀린다. 압송한 포로는 <b>도감 → ⛓ 포로 관리</b>에서 다시 설득·몸값·추방할 수 있다.</div>`;
+    <div class="ps-note">등용 문턱: <b>명성 30</b> 또는 <b>외교 55</b> · 명장·충신은 <b>편대장 이상 + 명성 60</b>. 실패하면 대가가 있다 — 구금한 채 날을 보내면(최대 +9) 마음이 풀린다. 압송한 포로는 <b>도감 → ⛓ 포로 관리</b>에서 다시 설득·몸값·추방할 수 있다.</div>`;
 }
 function captureDisposeHtml(){
   const c = state.pendingCapture;
@@ -17914,21 +18099,28 @@ function v35DeathRollPct(kind){ return ({ duel:8, siege:8, fire:9, land:6, naval
 ============================================================================ */
 
 /* ============================================================================
-   0. 직급별 함대 지휘 한도 — v3.9.27 단일 표: 견습 0(상관 기함 탑승) · 갑판장 1 · 선장 1(개인 임무 해금) · 부제독 2 · 총사령관/독립 = 제한 없음
+   0. 직급별 함대 지휘 한도 — v3.9.33 단일 표: 견습 0(상관 기함 탑승) · 갑판장 1 · 편대장 2(기함 1+호위 1) · 부제독 4(기함 1+부하 3) · 총사령관/독립 = 제한 없음
 ============================================================================ */
-const V36_COMMAND_LIMIT = [0, 1, 1, 2, Infinity];
-const V36_COMMAND_RANK_LABEL = ['견습 항해원', '갑판장', '선장', '부제독', '총사령관'];
+const V36_COMMAND_LIMIT = [0, 1, 2, 4, Infinity];
+const V36_COMMAND_RANK_LABEL = ['견습 항해원', '갑판장', '편대장', '부제독', '총사령관'];
 
 function v36CommandLimitForRank(rankIdx){
   const i = Math.max(0, Math.min(4, rankIdx || 0));
   return V36_COMMAND_LIMIT[i];
 }
+/* v3.9.33 — 현재 직급(상관 휘하) 또는 독립의 지휘 한도 */
+function v36CommandLimit(st){
+  st = st || state;
+  if (!st) return Infinity;
+  if (!st.superior) return Infinity;
+  const idx = (typeof superiorRankIdx === 'function') ? superiorRankIdx(st.superior.merit || 0, superiorServiceDays(st.superior)) : 0;
+  return v36CommandLimitForRank(idx);
+}
 function getCommandLimit(st){
   st = st || state;
   if (!st) return 1;
   if (!st.superior) return Infinity;                 // 독립 = 전체 보유 함선(제한 없음)
-  const idx = (typeof superiorRankIdx === 'function') ? superiorRankIdx(st.superior.merit || 0, st.superior === (state && state.superior) ? superiorServiceDays(st.superior) : superiorServiceDays(st.superior)) : 0;
-  return v36CommandLimitForRank(idx);
+  return v36CommandLimit(st);
 }
 function commandLimitIsUnlimited(st){ return getCommandLimit(st) === Infinity; }
 function commandFlagshipName(){
@@ -17968,9 +18160,9 @@ function commandNextRankHint(){
   const next = (typeof SUPERIOR_RANKS !== 'undefined') ? SUPERIOR_RANKS[cur + 1] : null;
   if (!next) return '';
   if (cur === 0) return `${next.name} 승진 시 1척`;   // v3.8 후속 — 견습 0 → 갑판장 1
-  if (cur === 1) return `${next.name} 승진 시 1척 · 개인 임무 해금`;   // v3.9.27 — 갑판장 1 → 선장 1(개인 임무 해금)
-  if (cur === 2) return `${next.name} 승진 시 2척`;   // v3.9.27 — 선장 1 → 부제독 2
-  if (cur === 3) return `${next.name} 승진 시 전 함대`;   // v3.9.27 — 부제독 2 → 총사령관 전 함대
+  if (cur === 1) return `${next.name} 승진 시 2척 · 개인 임무 해금`;   // v3.9.33 — 갑판장 1 → 편대장 2(개인 임무 해금)
+  if (cur === 2) return `${next.name} 승진 시 4척`;   // v3.9.33 — 편대장 2 → 부제독 4
+  if (cur === 3) return `${next.name} 승진 시 전 함대`;   // v3.9.33 — 부제독 4 → 총사령관 전 함대
   return '';
 }
 /* v3.9.27 — 부하 신분 개인 임무(단독 파견) 중: 직급 지휘 한도만 동원 (초과 보유 배는 상관 항구 대기) */
@@ -18073,17 +18265,26 @@ function commandShipRowsHtml(){
   const note = lim === Infinity
     ? `<div class="ps-note">독립 선장(또는 총사령관)이라 <b>전 함대 직접 지휘</b>가 열려 있다 — 모든 함선이 기함의 명령(일제사격)에 함께 응답한다.</div>`
     : `<div class="ps-note" id="cmd-limit-note">현재 <b>${esc(V36_COMMAND_RANK_LABEL[superiorRankIdx(state.superior.merit || 0, superiorServiceDays(state.superior))])}</b> — 직접 지휘 <b>${direct.length}/${lim}척</b>${nextHint ? ' · ' + esc(nextHint) : ''}${excess ? ` · 🤖 초과 <b>${excess}척</b>은 위임되어 해전에서 자동으로 이동·사격·엄호한다` : ''}. 기함은 항상 직접 지휘하며, 한도 안에서 다른 배를 🎖/🤖로 바꿀 수 있다.</div>`
-    + (_fleetAdmin ? '' : `<div class="ps-note" id="cmd-admin-lock">🔒 부제독 이상·독립 후 해금 — 함장 임명·파견·기함 변경 (현재 ${esc(V36_COMMAND_RANK_LABEL[superiorRankIdx(state.superior.merit || 0, superiorServiceDays(state.superior))])})</div>`);
+    + (_fleetAdmin ? '' : `<div class="ps-note" id="cmd-admin-lock">🔒 부제독 이상·독립 후 해금 — 파견·기함 변경 (현재 ${esc(V36_COMMAND_RANK_LABEL[superiorRankIdx(state.superior.merit || 0, superiorServiceDays(state.superior))])}) · 함장 임명은 편대장 이상(한도 내)</div>`);
   const _fmBlock = (typeof fleetMissionActiveHtml === 'function') ? fleetMissionActiveHtml() : '';   // v3.9.24 — 파견 중 배·남은 일수
-  return `<div class="cmd-list" id="cmd-list">${rows || '<p class="muted">보유 함선이 없습니다.</p>'}</div>${_fmBlock}${note}`;
+  // v3.9.33 — 함대 지휘 모달 상단: ⚡ 함장 자동 최적 배치 버튼
+  const _maxCap = (typeof crewMaxCaptains === 'function') ? crewMaxCaptains() : Infinity;
+  const _capN = (typeof crewAssignedCaptainCount === 'function') ? crewAssignedCaptainCount() : 0;
+  const _autoRow = `<div class="cmd-auto-row" id="cmd-auto-row">` +
+    `<button class="paper-btn cmd-auto-btn" id="cmd-auto-captains" onclick="crewAutoAssignCaptains()" title="기함·수륙양용선·파견선 제외 · 배 실효 전투력 순 × 부관 점수 순으로 최적 배치">⚡ 함장 자동 최적 배치</button>` +
+    (lim >= 2 ? `<span class="tiny cmd-auto-count" id="cmd-auto-count">선임 ${_capN}/${_maxCap === Infinity ? '∞' : _maxCap}척</span>` : `<span class="tiny muted cmd-auto-lock">🔒 편대장 이상·독립 후 해금</span>`) +
+    `</div>`;
+  return `${_autoRow}<div class="cmd-list" id="cmd-list">${rows || '<p class="muted">보유 함선이 없습니다.</p>'}</div>${_fmBlock}${note}`;
 }
 /* v3.9.24 — 배별 함장 배정 UI(인덱스 기준) · 파견 미션 버튼 */
 function cmdShipCaptainHtml(i, nm, isFlag){
-  if (isFlag) return `<div class="cmd-cap-row" data-cap="flag"><span class="tiny cap-at">👤 🚩 기함 — 함장 선장 본인</span></div>`;
+  if (isFlag) return `<div class="cmd-cap-row" data-cap="flag"><span class="tiny cap-at">👤 🚩 기함 — 함장 본인</span></div>`;
   if (!state) return '';
-  const _admin = (typeof superiorHasFleetAdmin === 'function') ? superiorHasFleetAdmin(state) : true;   // v3.9.27 — 부제독 이상·독립 후 해금
-  if (!_admin){
-    const _lk = '🔒 부제독 이상·독립 후 해금';
+  const _admin = (typeof superiorHasFleetAdmin === 'function') ? superiorHasFleetAdmin(state) : true;   // v3.9.27 — 부제독 이상·독립 후 해금 (파견·기함 변경)
+  const _lim = (typeof v36CommandLimit === 'function') ? v36CommandLimit(state) : Infinity;
+  const _canCap = _lim >= 2;   // v3.9.33 — 타선 함장 임명은 편대장(한도 2척)부터
+  if (!_canCap){
+    const _lk = '🔒 편대장 이상·독립 후 해금';
     return `<div class="cmd-cap-row" data-cap="locked">` +
       `<span class="tiny cap-at">👤 함장</span>` +
       `<select class="ship-cap-sel" id="ship-cap-${i}" disabled title="${_lk}"><option value="">— 선임할 함장 —</option></select>` +
@@ -18097,11 +18298,12 @@ function cmdShipCaptainHtml(i, nm, isFlag){
     return `<option value="${esc(o)}" ${capName === o ? 'selected' : ''} ${mm ? 'disabled' : ''}>${esc(o)} (${esc(role)}) 충성 ${officerLoyaltyOf(o)}${mm ? ' · 🛰 파견 중' : ''}</option>`;
   })).join('');
   const warn = capName && typeof crewCaptainWarnHtml === 'function' ? crewCaptainWarnHtml(capName) : '';
+  const _dispLock = _admin ? '' : 'disabled title="🔒 부제독 이상·독립 후 해금 (파견)"';
   return `<div class="cmd-cap-row" data-cap="${esc(capName || '')}">` +
     `<span class="tiny cap-at">👤 함장</span>` +
-    `<select class="ship-cap-sel" id="ship-cap-${i}" data-idx="${i}" onchange="assignShipCaptain(${i}, this.value)" title="이 배의 함장 지정 — 선실 겸임 불가">${opts}</select>` +
+    `<select class="ship-cap-sel" id="ship-cap-${i}" data-idx="${i}" onchange="assignShipCaptain(${i}, this.value)" title="이 배의 함장 지정 — 선실 겸임 불가 · 편대장 1척 / 부제독 3척">${opts}</select>` +
     warn +
-    `<button class="small paper-btn cmd-fm-btn" id="cmd-fm-${i}" onclick="openFleetMissionModal(${i})">🛰 파견</button>` +
+    `<button class="small paper-btn cmd-fm-btn" id="cmd-fm-${i}" onclick="openFleetMissionModal(${i})" ${_dispLock}>🛰 파견</button>` +
     `</div>` +
     (capName
       ? `<div class="tiny cmd-cap-eff" id="cmd-cap-eff-${i}">⚔ ${esc(shipCaptainBonusText(capName))}</div>`
@@ -18183,8 +18385,9 @@ function v36PromoLimitNote(beforeIdx, afterIdx){
   if (a === b) return '';
   if (a === Infinity) return '⚓ 전 함대 직접 지휘 해금!';
   if (b === 0 && a === 1) return '⚓ 첫 개인 함선 지휘 해금! (최대 1척)';   // v3.8 후속 — 견습→갑판장
-  if (b === 1 && a === 1) return '⚓ 선장 승진 — 개인 임무 해금!';   // v3.9.27 — 갑판장→선장(한도 1척 유지)
-  return `⚓ 지휘 한도 +1척! (최대 ${a}척)`;
+  if (b === 1 && a === 2) return '⚓ 편대장 승진 — 개인 임무 해금! (최대 2척)';   // v3.9.33 — 갑판장 1 → 편대장 2
+  if (a > b) return `⚓ 지휘 한도 +${a - b}척! (최대 ${a}척)`;
+  return '';
 }
 /* 해전 시작/모달 상단 1줄 */
 function v36UpdateBattleCmdLine(){
@@ -21227,7 +21430,7 @@ let startRoleOverride = null;   // 'choice'(가토·고니시 1592) 인물의 �
    'subordinate' 부하 출발 · 'independent' 독립 출발 · 'choice' 기본 부하 + 선택 가능 */
 const START_ROLE_TABLE = {
   /* ---- 조선 ---- */
-  yisunsin:       { 1575:['subordinate','견습 항해원'], 1589:['subordinate','갑판장~선장급'], 1592:['independent','전라좌수사'] },
+  yisunsin:       { 1575:['subordinate','견습 항해원'], 1589:['subordinate','갑판장~편대장급'], 1592:['independent','전라좌수사'] },
   ryuseongryong:  { 1575:['subordinate','승문원 관료'], 1589:['independent','영의정'], 1592:['independent','영의정·도체찰사'] },
   kwonyul:        { 1575:['subordinate','하급 장교'], 1589:['independent','전라순찰사'], 1592:['independent','도원수'] },
   kwakjaeu:       { 1575:['subordinate','유생 수행원'], 1589:['subordinate','유생 수행원'], 1592:['independent','홍의 의병장'] },
@@ -28096,6 +28299,100 @@ function dismissOfficer(name){
 /* ============================================================================
    2) 배별 함장 배정 — [함장] 선택 (기함 제외 · 선실 겸임 불가 · 다른 배 함장이면 이동)
 ============================================================================ */
+/* ============================================================================
+   v3.9.33 — 타선 함장 임명 한도 · [⚡ 함장 자동 최적 배치]
+   · 지휘 한도 [0,1,2,4,∞] — 타선 함장은 본인 기함 1척을 뺀 lim−1척까지
+     (편대장 1척 · 부제독 3척 · 총사령관/독립 무제한 · 견습·갑판장 0척)
+   · 파견 중인 배의 함장도 한도에 포함한다.
+============================================================================ */
+function crewMaxCaptains(){
+  const lim = (typeof v36CommandLimit === 'function') ? v36CommandLimit() : Infinity;
+  if (lim === Infinity) return Infinity;
+  if (lim <= 1) return 0;
+  return lim - 1;
+}
+function crewMissionCaptainsCount(){
+  let n = 0;
+  ((state && state.fleetMissions) || []).forEach(m => {
+    if (!m) return;
+    if (m.captain) n++;
+    (m.escorts || []).forEach(e => { if (e && e.captain) n++; });
+  });
+  return n;
+}
+function crewAssignedCaptainCount(){
+  if (!state) return 0;
+  const ships = state.ships || [];
+  const flagIdx = ships.indexOf(state.player.ship);
+  const cap = crewCaptainsEnsure();
+  let n = 0;
+  for (let i = 0; i < cap.length; i++){ if (i === flagIdx) continue; if (cap[i]) n++; }
+  return n + crewMissionCaptainsCount();
+}
+/* 부관 함장 점수 — 해전(포격·항해·생존) 실효 능력치 × 충성 배율 (talentStats = 실전 성장 반영) */
+function crewCaptainScore(name){
+  const st = (typeof talentStats === 'function') ? talentStats(name) : {};
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 50);
+  const gun = clamp(num(st.gun), 0, 100), nav = clamp(num(st.nav), 0, 100), surv = clamp(num(st.surv), 0, 100);
+  const loy = (typeof officerLoyaltyOf === 'function') ? officerLoyaltyOf(name) : 70;
+  const loyMul = loy >= 70 ? 1 : loy >= 50 ? 0.85 : loy >= 30 ? 0.6 : 0.3;
+  return (gun + nav + surv * 0.5) * loyMul;
+}
+/* 배 실효 전투력 — 개조 반영 (내구 + 화력×4 + 적재×0.5) */
+function crewShipPower(idx){
+  const ships = (state && state.ships) || [];
+  const nm = ships[idx]; if (!nm) return 0;
+  const sh = shipMasterOf(nm) || {};
+  const up = (typeof shipUpgOf === 'function') ? shipUpgOf(idx) : {};
+  const hp = (sh.hp || 0) + 25 * ((up && up.hull) || 0);
+  const atk = (sh.atk || 0) * (1 + 0.10 * ((up && up.cannon) || 0));
+  const cargo = (sh.cargo || 0) + 18 * ((up && up.cargo) || 0);
+  return hp + atk * 4 + cargo * 0.5;
+}
+/* [⚡ 함장 자동 최적 배치] — 기함·수륙양용선·파견선 제외, 배 실효 전투력 순 × 부관 점수 순 1:1 배치. 한도(파견 함장 차감) 안에서만 */
+function crewAutoAssignCaptains(){
+  if (!state) return false;
+  const lim = (typeof v36CommandLimit === 'function') ? v36CommandLimit(state) : Infinity;
+  if (lim < 2){ toast('🔒 편대장 이상·독립 후 해금 — 함장 자동 배치', 2400); return false; }
+  const maxCap = crewMaxCaptains();
+  const onMission = crewMissionCaptainsCount();
+  const slots = (maxCap === Infinity) ? Infinity : Math.max(0, maxCap - onMission);
+  if (slots <= 0){ toast(`🔒 지휘 한도 ${crewAssignedCaptainCount()}/${maxCap}척 — 승진 시 추가 임명 가능`, 2600); return false; }
+  const ships = state.ships || [];
+  const flagIdx = ships.indexOf(state.player.ship);
+  const targets = [];
+  for (let i = 0; i < ships.length; i++){
+    if (i === flagIdx) continue;
+    if (typeof AMPH_SHIP_NAME !== 'undefined' && ships[i] === AMPH_SHIP_NAME) continue;   // 수륙양용선 제외
+    targets.push(i);
+  }
+  if (!targets.length){ toast('⚓ 함장을 배치할 다른 배가 없습니다', 2200); return false; }
+  const inCabin = new Set(Object.values(state.cabins || {}).filter(Boolean));
+  const cands = (state.officers || []).filter(o => !inCabin.has(o) && !crewMissionOfOfficer(o));
+  if (!cands.length){ toast('👤 배치할 부관이 없습니다 — 선실·파견 중인 부관 제외', 2400); return false; }
+  const cap = crewCaptainsEnsure();
+  const before = cap.slice();
+  const shipOrder = targets.slice().sort((a, b) => crewShipPower(b) - crewShipPower(a) || a - b);
+  const candOrder = cands.slice().sort((a, b) => crewCaptainScore(b) - crewCaptainScore(a) || (a < b ? -1 : a > b ? 1 : 0));
+  for (const i of targets) cap[i] = null;            // 전체 재배치 — 기존 함장도 후보에 포함
+  const n = Math.min(shipOrder.length, candOrder.length, slots === Infinity ? 1e9 : slots);
+  const assigned = [];
+  for (let k = 0; k < n; k++){ cap[shipOrder[k]] = candOrder[k]; assigned.push({ ship: ships[shipOrder[k]], cap: candOrder[k] }); }
+  let changed = false;
+  for (let i = 0; i < cap.length; i++){ if ((before[i] || null) !== (cap[i] || null)){ changed = true; break; } }
+  if (!changed){ toast('⚡ 이미 최적 배치 — 변경 없음', 2200); return false; }
+  const txt = assigned.map(a => `${a.ship}→${a.cap}`).join(' · ');
+  addLog(`⚡ 함장 자동 최적 배치 — ${assigned.length}척 (${txt})`);
+  if (typeof v35History === 'function') v35History('crew-auto-assign', `⚡ 함장 자동 최적 배치 — ${assigned.length}척 (${txt})`);
+  sfx('click');
+  toast(`⚡ 함장 자동 최적 배치 — ${assigned.length}척`, 2600);
+  if (typeof refreshCommandLine === 'function') refreshCommandLine();
+  renderHUD(true);
+  if (document.getElementById('modal-generic').classList.contains('show') && document.getElementById('cmd-list')) openCommandModal();
+  else if (document.getElementById('port-view').classList.contains('show') && typeof renderPortBody === 'function') renderPortBody();
+  autoSave();
+  return true;
+}
 function shipCaptainBonus(name){
   if (!name) return null;
   const t = (typeof talentByName === 'function') ? talentByName(name) : null;
@@ -28123,15 +28420,16 @@ function shipCaptainBonusText(name){
 }
 function assignShipCaptain(idx, name){
   if (!state) return false;
-  // v3.9.27 — 타선 함장 임명·파견은 부제독 이상·독립 후에만
-  if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)){
-    toast('🔒 부제독 이상·독립 후 해금 — 함장 임명', 2400);
+  // v3.9.33 — 타선 함장 임명은 편대장(지휘 한도 2척) 이상·독립 후에만 (한도 내)
+  const _lim = (typeof v36CommandLimit === 'function') ? v36CommandLimit(state) : Infinity;
+  if (_lim < 2){
+    toast('🔒 편대장 이상·독립 후 해금 — 함장 임명', 2400);
     return false;
   }
   const ships = state.ships || [];
   const shipNm = ships[idx]; if (!shipNm) return false;
   const flagIdx = ships.indexOf(state.player.ship);
-  if (idx === flagIdx){ toast('🚩 기함의 함장은 선장 본인입니다', 2200); return false; }
+  if (idx === flagIdx){ toast('🚩 기함의 함장은 본인입니다', 2200); return false; }
   const cap = crewCaptainsEnsure();
   const rerender = () => {
     if (document.getElementById('modal-generic').classList.contains('show') && document.getElementById('cmd-list')) openCommandModal();
@@ -28154,6 +28452,18 @@ function assignShipCaptain(idx, name){
     toast(`🛰 ${name} — ${mm.ship} ${def.name} 파견 중 · 귀환 후 배정할 수 있습니다`, 2600);
     rerender();
     return false;
+  }
+  // v3.9.33 — 타선 함장 임명 한도 (편대장 1척 · 부제독 3척 · 총사령관/독립 무제한 · 파견 중인 함장 포함)
+  const _maxCap = (typeof crewMaxCaptains === 'function') ? crewMaxCaptains() : Infinity;
+  if (_maxCap !== Infinity){
+    const _curN = crewAssignedCaptainCount();
+    const _prevIdx0 = cap.indexOf(name);
+    const _willAdd = (!cap[idx] && _prevIdx0 < 0) ? 1 : 0;
+    if (_curN + _willAdd > _maxCap){
+      toast(`🔒 지휘 한도 ${_curN}/${_maxCap}척 — 승진 시 추가 임명 가능`, 2800);
+      rerender();
+      return false;
+    }
   }
   const notes = [];
   const prevIdx = cap.indexOf(name);
