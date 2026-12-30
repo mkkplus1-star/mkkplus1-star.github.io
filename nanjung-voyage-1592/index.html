@@ -889,6 +889,28 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
 .celeb-goal{font-size:11.5px;font-weight:800;color:#6b4a1c;background:#fff6df;border:1px solid #e0c37f;border-radius:5px;padding:3px 7px;margin:4px 0}
 .celeb-goal.ok{color:#2c6a37;border-color:#7fae6a;background:#eef6e6}
 .celeb-prog{font-size:11px;color:#6b4a1c;margin:2px 0 0}
+/* ===== v3.9.41 — 세계 인연 대화극(비트) 카드 ===== */
+.celeb-dlg{background:#fffdf5;border:1.5px solid #d8bf88;border-radius:8px;padding:8px 10px 9px;margin:5px 0 6px}
+.celeb-dlg-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px}
+.celeb-scene-tag{display:inline-block;min-width:0;font-size:10px;font-weight:800;line-height:1.35;color:#f6e2c0;background:#3a2620;border:1px solid #c9a04a;border-radius:10px;padding:2px 8px;word-break:keep-all;overflow-wrap:break-word}
+.celeb-dots{display:flex;gap:4px;align-items:center;flex-shrink:0}
+.celeb-dots i{display:block;width:9px;height:9px;border-radius:50%;border:1.5px solid #b58a3a;background:transparent}
+.celeb-dots i.on{background:#c99a3e}
+.celeb-dots i.now{background:#a62c2c;border-color:#7a1f1f}
+.celeb-scene{font-size:11.5px;line-height:1.5;color:#5c4630;margin:0 0 6px;word-break:keep-all;overflow-wrap:break-word}
+.celeb-lines{display:flex;flex-direction:column;gap:5px}
+.celeb-say{display:flex;gap:5px;align-items:baseline;font-size:12.5px;line-height:1.5;word-break:keep-all;overflow-wrap:break-word}
+.celeb-say .celeb-who{flex-shrink:0;font-size:10.5px;font-weight:900;line-height:1.6;color:#8a2f2f;background:#f6e3c4;border:1px solid #dcc08a;border-radius:4px;padding:0 5px;white-space:nowrap}
+.celeb-say.me .celeb-who{color:#1d4e6b;background:#e1eef6;border-color:#9ec4dc}
+.celeb-say span{min-width:0}
+.celeb-acts .sc-btn{min-height:44px}
+.celeb-acts .celeb-choice{min-height:44px;text-align:left;padding:7px 9px}
+.celeb-acts .celeb-choice b{font-size:12.5px;line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:break-word}
+.celeb-acts .celeb-choice .sc-sub{font-size:10.5px;line-height:1.35;margin-top:2px;white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:break-word}
+#celeb-close-btn{min-height:40px}
+.celeb-epilogue{font-size:12px;line-height:1.5;background:#fff6df;border:1px solid #e0c37f;border-radius:6px;padding:7px 9px;margin-top:7px;word-break:keep-all;overflow-wrap:break-word}
+.celeb-epilogue .celeb-clue{color:#2c4a6a;font-weight:700;margin-top:3px}
+.celeb-epilogue .celeb-regard{color:#8a5a12;font-weight:800;margin-top:3px}
 .ost-ad-btn{font-size:11px !important}
 @media (max-width:700px){
   .cmd-stat-badge{font-size:9.5px;padding:0 6px}
@@ -900,6 +922,8 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
   .bt-tactic .sub{font-size:8px}
   .celeb-title{font-size:12px}
   .celeb-line{font-size:11.5px}
+  .celeb-say{font-size:12px}
+  .celeb-scene{font-size:11px}
 }
 
 /* ===== v3.9.3 — 상단 노치·카메라 렌즈(펀치홀) Safe Area =====
@@ -25108,13 +25132,19 @@ function mythChronicleHtml(){
 
 
 /* ============================================================================
-   part 19 (v3.9.2) — 대륙별 대표 유명인 6명 × 2~3단계 연계 미션 · 사건
+   part 19 (v3.9.2 → v3.9.41) — 대륙별 대표 유명인 6명 × 2~3단계 연계 미션 · 사건
    · 베네치아 갈릴레오(망원경 유리 렌즈) · 런던 셰익스피어(해상 모험담 취재)
    · 콜카타 아크바르/비르발(관용의 칙령과 향신료 분쟁) · 이스탄불 오스만 궁정 제독(지중해 해적 소탕)
    · 마카오 마테오 리치(동서 세계지도 교환) · 카야오/리마 안데스 은선 사건(추적 or 묵인)
    · 항구 첫 입항 시 개시 · state.celebArcs 로 세이브/복원 · 외부 링크 0건
+   v3.9.41 — 각 단계를 장면 묘사 + 인물 대사 비트(대화 카드형 UI: 초상화·호칭·장면 태그·진행 도트·[다음])
+   로 확장. 선택지마다 반응 장면(reply)이 이어지고, 완료 시 후속 소식 편지 로그(✉️) · 단서/호감이 남는다.
+   세이브 구조(state.celebArcs: step/status/branch)는 그대로 — 구세이브 100% 호환.
 ============================================================================ */
 const CELEB_ARC_LS_NOTE = '연계 미션 진행은 세이브에 저장됩니다';
+const CELEB_ME = '나';
+const CELEB_NEXT = '다음';
+const CELEB_FINISH = '보상을 받는다';
 
 function celebArcOrder(){ return ['galileo', 'shakespeare', 'birbal', 'ottoman', 'matteoricci', 'andes']; }
 
@@ -25127,104 +25157,643 @@ function celebVisitStats(){
 
 const CELEB_ARCS = {
   galileo: {
-    id:'galileo', npc:'갈릴레오 갈릴레이', npcTitle:'파도바의 천문학자', portrait:'galileo', icon:'🔭', faction:'베네치아',
+    id:'galileo', npc:'갈릴레오 갈릴레이', short:'갈릴레오', npcTitle:'파도바의 천문학자', portrait:'galileo', icon:'🔭', faction:'베네치아',
     region:'유럽', city:'베네치아', portIds:['venice'], title:'망원경 유리 렌즈 의뢰',
     steps:[
-      { key:'intro', ttl:'첫 만남', text:'“밤하늘을 더 멀리 보려면 정밀하게 갈아낸 렌즈 유리가 필요하오. 유리·거울 3개만 구해 준다면, 내 관측을 나누겠소.”',
+      { key:'intro', ttl:'첫 만남',
+        beats:[
+          { tag:'🌙 무라노 섬 · 유리 공방, 깊은 밤',
+            scene:'용광로 불빛이 검은 물길에 흔들린다. 갈릴레오가 갓 갈아낸 렌즈를 촛불에 비춰 본다.',
+            lines:[
+              { s:'npc', t:'무라노 장인들은 유리를 불처럼 다루오. 이만큼 고른 렌즈는 좀처럼 없지.' },
+              { s:'me', t:'베네치아의 천문학자라기에 별을 보는 분인 줄 알았습니다.' },
+              { s:'npc', t:'파도바에서 수학을 가르치오. 낮에는 대학의 책을, 밤에는 이 렌즈를 보지.' }
+            ] },
+          { tag:'🕯 공방 창가 · 성 마르코의 종이 울린 뒤',
+            scene:'장인이 문을 잠그고 불을 낮춘다. 갈릴레오의 목소리도 한 겹 낮아진다.',
+            lines:[
+              { s:'npc', t:'대학 동료들은 내가 하늘을 훔쳐본다고 수군거리오. 성청의 눈도 무섭지.' },
+              { s:'npc', t:'그래도 밤하늘을 더 멀리 보려면, 정밀하게 갈린 유리 세 개가 필요하오.' },
+              { s:'me', t:'유리 세 개라면 어디서든 구해 오겠습니다.' }
+            ] }
+        ],
         act:{ type:'accept', label:'의뢰를 받는다' } },
-      { key:'deliver', ttl:'특수 유리 조달', text:'“베네치아·런던·암스테르담 어디든 좋소. 정밀 유리(유리·거울) 3개를 모아 오시오.”',
+      { key:'deliver', ttl:'특수 유리 조달',
+        beats:[
+          { tag:'📦 무라노 공방 · 유리 상자를 열며',
+            scene:'뚜껑을 열자 촛불이 렌즈 가장자리를 타고 흐른다. 갈릴레오가 하나씩 손끝으로 들어 본다.',
+            lines:[
+              { s:'npc', t:'베네치아든 런던이든 좋소. 정밀 유리(유리·거울) 세 개를 모아 오시오.' },
+              { s:'npc', t:'무라노의 소다 유리라니. 손때가 묻지 않은 것만 골라 왔군.' },
+              { s:'me', t:'배에 싣고 오다가 몇 번이나 떨어뜨릴 뻔했습니다.' }
+            ] }
+        ],
         goal:{ type:'goods', id:'glass', qty:3 }, act:{ type:'deliver', label:'유리 3개 건넨다' } },
-      { key:'observe', ttl:'관측 성공', text:'“잘 갈린 렌즈다! 자, 밤하늘을 함께 보겠소? 무엇을 기록해 남기겠소?”',
+      { key:'observe', ttl:'관측 성공',
+        beats:[
+          { tag:'🌌 성 마르코 캄파닐레 옥상 · 자정',
+            scene:'베네치아의 지붕과 석호가 검은 윤슬로 가라앉는다. 갈릴레오가 새 망원경을 난간에 건다.',
+            lines:[
+              { s:'npc', t:'저 달을 보시오. 매끈한 천구가 아니라 산맥과 골짜기가 그늘을 드리우고 있소.' },
+              { s:'npc', t:'아리스토텔레스는 달을 완벽한 구라 했지. 하지만 이 눈은 다른 걸 말하오.' },
+              { s:'me', t:'그렇다면 이 관측을 무엇으로 남기시겠습니까?' }
+            ] },
+          { tag:'🖋 관측 노트 · 깃펜을 들며',
+            scene:'갈릴레오가 달과 목성 사이에서 잠시 시선을 고른다. 밤바람이 노트 모서리를 넘긴다.',
+            lines:[
+              { s:'npc', t:'달의 산맥이오, 아니면 목성 곁을 도는 저 작은 별들이오?' },
+              { s:'npc', t:'어느 쪽이든 베네치아 서고에 남겠지. 자네가 본 것을 적어 주시오.' }
+            ] }
+        ],
         choices:[
-          { key:'moon', label:'달의 산맥을 그려 보여준다', sub:'지략 +2 · 명성 +4 · 시야·발견 반경 +8%', reward:'달의 산맥과 크레이터 — 관측 기록이 베네치아 서고에 남았다.' },
-          { key:'jupiter', label:'목성의 위성 네 개를 기록한다', sub:'지략 +3 · 명성 +2 · 시야·발견 반경 +8%', reward:'목성 곁을 도는 네 개의 작은 별 — 관측 기록이 남았다.' }
+          { key:'moon', label:'달의 산맥을 그려 보여준다', sub:'지략 +2 · 명성 +4 · 시야·발견 반경 +8%', reward:'달의 산맥과 크레이터 — 관측 기록이 베네치아 서고에 남았다.',
+            reply:[
+              { tag:'🌗 달빛 아래 · 깃펜이 움직인다',
+                scene:'달의 테두리를 따라 빛과 그림자가 톱니처럼 맞물린다. 갈릴레오가 그 선을 손끝으로 훑는다.',
+                lines:[
+                  { s:'npc', t:'그늘의 길이를 재면 산의 높이가 나오지. 달에도 지구처럼 골짜기가 있단 말이오.' },
+                  { s:'me', t:'이 그림이면 대학에서도 입을 다물지 않겠습니까?' }
+                ] },
+              { tag:'📜 베네치아 서고 · 관측 도판',
+                scene:'관측 도판 한 장이 붉은 밀랍으로 봉인된다. 등불 아래 갈릴레오가 조용히 웃는다.',
+                lines:[
+                  { s:'npc', t:'보관하겠소. 다만 약속하리다 — 이 렌즈로 밤하늘을 더 멀리 보는 날, 자네 이름도 함께 적겠소.' },
+                  { s:'me', t:'그날을 기다리겠습니다. 밤하늘은 아직 아무에게도 다 열리지 않았으니까요.' }
+                ] }
+            ],
+            epilogue:'베네치아에서 온 소식 — 갈릴레오의 달 산맥 도판이 서고에 걸렸다. 대학 강의실에서도 조용히 회자되기 시작했다.',
+            clue:'달의 산맥 — 그늘의 길이를 재면 달 산의 높이가 나온다는 갈릴레오의 여백 메모.',
+            regard:2 },
+          { key:'jupiter', label:'목성의 위성 네 개를 기록한다', sub:'지략 +3 · 명성 +2 · 시야·발견 반경 +8%', reward:'목성 곁을 도는 네 개의 작은 별 — 관측 기록이 남았다.',
+            reply:[
+              { tag:'✨ 목성 곁 · 작은 별 넷',
+                scene:'밤새 세 번 그린 점을 겹쳐 보자, 굵은 별 옆에서 작은 빛 넷이 줄을 바꾼다.',
+                lines:[
+                  { s:'npc', t:'밤마다 자리를 바꾸지. 달처럼 목성을 도는 별이오 — 아무도 적지 못한.' },
+                  { s:'npc', t:'메디치 가문에 바치면 후원이 따르겠지. 하지만 그 전에 자네가 먼저 보았소.' }
+                ] },
+              { tag:'🖋 관측 노트 · 별자리 기록',
+                scene:'점선으로 이은 네 개의 궤도가 페이지를 채운다. 갈릴레오가 깃펜 끝을 멈춘다.',
+                lines:[
+                  { s:'npc', t:'이 기록이 훗날 세상을 뒤집을지 누가 알겠소. 대학의 책상은 이제 좁아지겠지.' },
+                  { s:'me', t:'그 밤하늘을 함께 본 것만으로도 영광입니다.' }
+                ] }
+            ],
+            epilogue:'베네치아에서 온 소식 — 갈릴레오가 목성 곁의 작은 별 넷을 기록한 노트가 학자들 사이에 퍼졌다.',
+            clue:'목성의 네 위성 — 밤마다 자리를 바꾸는 작은 별 넷. 관측 노트에 점선 궤도로 남았다.',
+            regard:3 }
         ] }
     ]
   },
   shakespeare: {
-    id:'shakespeare', npc:'윌리엄 셰익스피어', npcTitle:'런던의 극작가', portrait:null, icon:'🎭', faction:'잉글랜드',
+    id:'shakespeare', npc:'윌리엄 셰익스피어', short:'셰익스피어', npcTitle:'런던의 극작가', portrait:null, icon:'🎭', faction:'잉글랜드',
     region:'유럽', city:'런던', portIds:['london'], title:'해상 모험담 취재',
     steps:[
-      { key:'intro', ttl:'첫 만남', text:'“바다 너머 이야기로 무대를 채우려 하오. 자네 항해담을 들려주겠소?”',
+      { key:'intro', ttl:'첫 만남',
+        beats:[
+          { tag:'🎭 템스강 남안 · 글로브 극장 무대 뒤',
+            scene:'오후 공연이 끝난 극장에 깔짚 냄새와 템스강 물비린내가 섞여 든다. 남루한 사내가 소매를 걷고 다가온다.',
+            lines:[
+              { s:'npc', t:'오늘 객석의 함성이 좋았지. 그래도 모두가 기억하는 건 마지막 바다가 나오는 막이오.' },
+              { s:'npc', t:'바다 너머 이야기로 무대를 채우려 하오. 자네 항해담을 들려주겠소?' },
+              { s:'me', t:'제 항해가 무대에 오른다면… 어떤 이야기가 좋겠습니까?' }
+            ] },
+          { tag:'📜 무대 뒤 · 각본 더미 곁',
+            scene:'극작가는 각본 더미를 밀어 두고 걸상을 끌어온다. 마당에서는 관객들이 아직 떠들썩하다.',
+            lines:[
+              { s:'npc', t:'배 위에서 겪은 일은 어떤 책에도 없지. 급류든 포격이든 — 자네가 본 대로 들려주시오.' },
+              { s:'npc', t:'자, 무대에 올릴 이야기로 무엇을 골라 주겠소?' }
+            ] },
+          { tag:'🪶 무대 뒤 · 검은 잉크',
+            scene:'윌리엄이 깃펜을 쥐고 빈 종이를 내민다. 강 위에서 배의 노 젓는 소리가 들려온다.',
+            lines:[
+              { s:'npc', t:'글로브의 마당에 서는 사람들은 배를 한 번도 타 보지 못했소. 그들의 귀를 자네 이야기로 채워 주시오.' },
+              { s:'me', t:'배 위의 냄새와 소리까지 그대로 전해 드리겠습니다.' }
+            ] }
+        ],
         act:{ type:'accept', label:'이야기를 건넨다' } },
-      { key:'pick', ttl:'취재 — 어떤 이야기인가', text:'“어떤 이야기가 가장 귀에 박히오?”',
+      { key:'pick', ttl:'취재 — 어떤 이야기인가',
+        beats:[
+          { tag:'🪶 극장 마당 · 템스강의 바람',
+            scene:'배우 하나가 무대에 새 막을 그려 넣는다. 윌리엄이 깃펜을 쥔 채 고개를 기울인다.',
+            lines:[
+              { s:'npc', t:'어떤 이야기가 객석의 숨을 멎게 할까? 자네가 직접 고르시오.' },
+              { s:'me', t:'이 배에 오른 뒤로 본 것이 셋입니다. 고르라면…' }
+            ] }
+        ],
         choices:[
           { key:'battle', label:'해전의 함성 — 격침과 나포의 이야기', sub:'해전 승리 1회 필요 · 명성 +6 · 후원금 120냥',
             reqText:'해전 승리 1회 필요', req:(st) => ((st.stats && st.stats.wins) || 0) + ((st.stats && st.stats.sunkTotal) || 0) >= 1,
-            reward:'포성과 함성 — 객석이 숨을 죽였다.' },
+            reward:'포성과 함성 — 객석이 숨을 죽였다.',
+            reply:[
+              { tag:'⚔️ 연습 무대 · 나무 대포 소리',
+                scene:'윌리엄이 허공에 검을 그리듯 팔을 휘두른다. 대포 소리를 입으로 내는 배우가 웃음을 참는다.',
+                lines:[
+                  { s:'npc', t:'맞부딪히던 배들, 터진 화약 냄새, 갑판에 쏟아진 함성 — 이게 첫 막이 되겠소.' },
+                  { s:'npc', t:'대포 소리는 북과 화약으로 만들지. 객석이 숨을 잊고 듣도록.' }
+                ] },
+              { tag:'🎭 무대 위 · 첫 막의 초고',
+                scene:'윌리엄이 깃펜을 놓고 무대천을 가리킨다. 마당의 관객들이 발을 구르며 호응한다.',
+                lines:[
+                  { s:'me', t:'판을 뒤엎는 건 화약만이 아닙니다. 목숨을 건 선원들의 함성이었습니다.' },
+                  { s:'npc', t:'좋아. 그 함성은 지금의 런던 사람들도 똑같이 겪었거든. 나머지는 내가 쓰겠소.' }
+                ] }
+            ],
+            epilogue:'런던에서 온 소식 — 글로브 극장의 해전 막이 초연 만에 만석을 채웠다. 객석의 함성이 템스 강 건너까지 들렸다고.',
+            clue:'초연 반응 — 대포 소리에 객석이 일제히 일어섰다. 다음 장 첫 대사는 “선원의 이름은 파도가 지운다.”',
+            regard:2 },
           { key:'voyage', label:'먼 바다의 항해담 — 지도 너머의 풍경', sub:'항해 1,500km 이상 또는 항구 8곳 방문 필요 · 명성 +4 · 후원금 100냥',
             reqText:'항해 1,500km 또는 항구 8곳 방문 필요', req:(st) => ((st.stats && st.stats.distanceKm) || 0) >= 1500 || (st.visitedPorts || []).length >= 8,
-            reward:'낯선 별과 풍랑의 이야기 — 무대에 안개가 내렸다.' },
+            reward:'낯선 별과 풍랑의 이야기 — 무대에 안개가 내렸다.',
+            reply:[
+              { tag:'🌫 무대 위 · 안개와 돛',
+                scene:'윌리엄이 푸른 천 두 장을 내걸고, 배우가 나무 상자 하나를 굴린다.',
+                lines:[
+                  { s:'npc', t:'지도 끝, 낯선 별, 폭풍에 밀려온 섬 — 무대에는 안개를 두르고 나무 배 한 척만 놓겠소.' },
+                  { s:'npc', t:'사람들은 바다 너머를 두려워하면서도 그 너머를 보고 싶어 하지.' }
+                ] },
+              { tag:'⛵ 무대 위 · 낯선 섬의 막',
+                scene:'무대 뒤에서 폭풍의 종이 울리고, 배우들이 검은 천을 물결처럼 흔든다.',
+                lines:[
+                  { s:'me', t:'나침반도 믿지 못하는 바다였습니다. 그런데도 또 나서게 되더군요.' },
+                  { s:'npc', t:'그거야말로 무대야. 두려움 앞에서도 돛을 올리는 아이라니.' }
+                ] }
+            ],
+            epilogue:'런던에서 온 소식 — 안개와 낯선 섬의 막이 글로브 극장에서 초연됐다. 관객들이 별 이야기에 눈물을 훔쳤다고.',
+            clue:'초연 반응 — 안개와 나무 배 한 척. 관객들이 지도 너머의 풍경에 눈물을 훔쳤다.',
+            regard:2 },
           { key:'log', label:'정직하게 — 항해일지를 그대로 건넨다', sub:'명성 +2 · 후원금 50냥',
-            reward:'읽어 내려간 항해일지 한 권 — 그 자체로 한 편의 희곡이었다.' }
+            reward:'읽어 내려간 항해일지 한 권 — 그 자체로 한 편의 희곡이었다.',
+            reply:[
+              { tag:'📖 무대 뒤 · 항해일지의 페이지',
+                scene:'윌리엄이 먼지 묻은 항해일지를 첫 장부터 천천히 넘긴다. 종이에서 소금기 냄새가 난다.',
+                lines:[
+                  { s:'npc', t:'날짜, 바람, 물의 양… 졸도록 건조하군. 그런데 자네 손이 떨린 자리에 표시가 남아 있소.' },
+                  { s:'me', t:'그날은 죽을 고비였습니다. 그래서 아무것도 꾸미지 않았습니다.' }
+                ] },
+              { tag:'🖋 무대 뒤 · 각본의 첫 줄',
+                scene:'극작가가 책을 덮고 잠시 눈을 감았다가, 깃펜을 다시 쥔다.',
+                lines:[
+                  { s:'npc', t:'꾸미지 않았기에 더 무섭군. 이대로 써도 모자랄 판에, 무대에선 절반은 지울 거요.' },
+                  { s:'me', t:'제대로 남겨 주신다면 그걸로 충분합니다.' }
+                ] }
+            ],
+            epilogue:'런던에서 온 소식 — 항해일지를 그대로 옮긴 조용한 막이 초연됐다. 대포 소리 없이 가장 무거운 침묵을 만들었다고.',
+            clue:'초연 반응 — “날짜, 바람, 물의 양.” 대포 소리 없는 막이 가장 무거운 침묵을 만들었다.',
+            regard:1 }
         ] },
-      { key:'final', ttl:'초연 성공', text:'“자네 이야기로 무대를 채웠소. 이건 약속한 후원금이오.”',
+      { key:'final', ttl:'초연 성공',
+        beats:[
+          { tag:'🎭 글로브 극장 · 막이 오른다',
+            scene:'깔짚 깔린 마당이 발 디딜 틈 없이 찼다. 템스강 건너에서도 배들이 극장 쪽으로 몰려든다.',
+            lines:[
+              { s:'npc', t:'자, 막이 오르오. 자네 이야기가 오늘 밤 이 무대를 채울 거요.' },
+              { s:'me', t:'객석의 함성이 강 건너까지 들리겠군요.' }
+            ] }
+        ],
+        branchBeats:{
+          battle:[
+            { tag:'🎭 글로브 극장 · 해전의 막, 초연',
+              scene:'북소리가 장단을 끊는다. 무대에 화약 연기가 번지자 마당의 군중이 일제히 함성을 질렀다.',
+              lines:[
+                { s:'npc', t:'봤소? 대포 소리에 모두가 일어섰지. 자네가 준 함성이 이 글로브를 흔들었소.' },
+                { s:'npc', t:'관객들은 방금 배 위에서 죽고 살아 돌아온 얼굴들이오.' }
+              ] },
+            { tag:'🎭 막이 내린 뒤 · 무대 뒤',
+              scene:'배우들이 분장을 지우느라 웃고 떠든다. 윌리엄이 주머니에서 무거운 자루를 꺼낸다.',
+              lines:[
+                { s:'npc', t:'약속한 후원금이오. 그리고 — 다음 장에 쓸 멋진 말을 하나 적어 두었지.' },
+                { s:'npc', t:'“선원의 이름은 파도가 지운다.” …자네 이야기로 쓴 거요.' }
+              ] }
+          ],
+          voyage:[
+            { tag:'🎭 글로브 극장 · 안개 낀 섬의 막, 초연',
+              scene:'푸른 천이 펼쳐지고 관객들이 발끝을 세웠다. 안개 속에서 나무 배 한 척이 모습을 드러낸다.',
+              lines:[
+                { s:'npc', t:'배우들이 검은 천을 흔들자 마당에서도 파도 소리가 들리는 듯했소.' },
+                { s:'npc', t:'지도 너머를 이야기했을 뿐인데, 사람들이 그 풍경에 눈물을 훔치다니.' }
+              ] },
+            { tag:'🎭 막이 내린 뒤 · 무대 뒤',
+              scene:'무대천 뒤로 촛불이 옮겨 붙는다. 윌리엄이 젖은 소매를 털며 자루를 내민다.',
+              lines:[
+                { s:'npc', t:'약속한 후원금이오. 자네가 본 바다가 이제 런던의 무대에 남았소.' },
+                { s:'npc', t:'다음엔 안개보다 더 먼 바다 이야기를 가져오시오. 무대는 언제나 비어 있으니.' }
+              ] }
+          ],
+          log:[
+            { tag:'🎭 글로브 극장 · 항해일지의 막, 초연',
+              scene:'무대에 배우 하나가 홀로 서서 책 한 권을 조용히 읽는다. 소란하던 마당이 차츰 가라앉는다.',
+              lines:[
+                { s:'npc', t:'꾸미지 않은 말이 이렇게 큰 목소리를 낼 줄 몰랐지. 이 막은 정말 조용히 숨이 죽었소.' },
+                { s:'npc', t:'“날짜, 바람, 물의 양.” 그 세 마디로 대포 소리보다 무거운 침묵을 만들었으니.' }
+              ] },
+            { tag:'🎭 막이 내린 뒤 · 무대 뒤',
+              scene:'관객들이 한참 뒤에야 자리에서 일어난다. 윌리엄이 잉크 묻은 손으로 자루를 건넨다.',
+              lines:[
+                { s:'npc', t:'약속한 후원금이오. 솔직한 항해일지 한 권이 한 편의 희곡이 될 줄은 몰랐소.' },
+                { s:'npc', t:'다음 항해에도 일지를 쓰시오. 무대는 그대의 날짜와 바람을 기다리겠소.' }
+              ] }
+          ]
+        },
         act:{ type:'finish', label:'후원금을 받는다' } }
     ]
   },
   birbal: {
-    id:'birbal', npc:'비르발', npcTitle:'아크바르 황제의 재상', portrait:'birbal', icon:'📜', faction:'무굴',
+    id:'birbal', npc:'비르발', short:'비르발', npcTitle:'아크바르 황제의 재상', portrait:'birbal', icon:'📜', faction:'무굴',
     region:'인도양', city:'콜카타', portIds:['kolkata'], title:'관용의 칙령과 향신료 분쟁',
     steps:[
-      { key:'intro', ttl:'첫 만남', text:'“황제의 관용 칙령을 두고 향신료 상인들이 다투고 있소. 자네가 나서 주겠소?”',
+      { key:'intro', ttl:'첫 만남',
+        beats:[
+          { tag:'🌿 벵골 강 항구 · 무굴 관저의 정원',
+            scene:'벽돌 담에 둘러싸인 정원에 사프란 향이 감돈다. 재상이 부채를 접으며 연못가로 걸어온다.',
+            lines:[
+              { s:'npc', t:'황제의 관용 칙령으로 이 항구 창고마다 새 저울이 걸렸소. 그랬더니 향신료 상인들이 벌써 멱살을 잡았지.' },
+              { s:'me', t:'저울 하나 때문에요?' },
+              { s:'npc', t:'저울은 재는 것이지, 서로 누르라는 뜻이 아니오. 자네가 나서 주겠소?' }
+            ] },
+          { tag:'🕌 궁정 정원 · 연못 곁',
+            scene:'정원 그늘에서 두 상인 무리가 서로 노려본다. 한쪽은 벵골 토착 상인, 다른 쪽은 바다 건너온 상단이다.',
+            lines:[
+              { s:'npc', t:'한쪽은 향신료 독점을 주장하고, 한쪽은 황제의 칙령이라며 창고를 들여다보겠다 하오.' },
+              { s:'npc', t:'칼을 뽑지 않고 정면을 가르는 법, 그게 아크바르의 궁정이 배운 재주지.' }
+            ] }
+        ],
         act:{ type:'accept', label:'중재를 맡는다' } },
-      { key:'pick', ttl:'분쟁 해결 — 어떻게 나설까', text:'“외교로 앉히겠소, 아니면 현장을 뜯어보겠소?”',
+      { key:'pick', ttl:'분쟁 해결 — 어떻게 나설까',
+        beats:[
+          { tag:'🪭 정원 연못 옆 · 두 상인의 대좌',
+            scene:'비르발이 두 상인 사이에 앉아 부채를 천천히 접는다. 연못 수면에 그림자가 흔들린다.',
+            lines:[
+              { s:'npc', t:'자네가 어떻게 나서겠소? 둘을 정원에 앉혀 말로 풀지, 아니면 창고를 직접 뒤지겠소?' },
+              { s:'me', t:'정면에서 드러내야 할 것도, 무릎에 앉혀야 할 것도 있겠지요.' }
+            ] }
+        ],
         choices:[
           { key:'diplomacy', label:'외교 중재 — 양측 대표를 궁정에 앉힌다', sub:'명성 +4 · 무굴 우호 +10 · 매입 −3%',
-            reward:'양측이 궁정에서 화해의 문장에 서명했다.' },
+            reward:'양측이 궁정에서 화해의 문장에 서명했다.',
+            reply:[
+              { tag:'🤝 정원 · 대좌가 놓인 자리',
+                scene:'두 상인이 마주 앉았다. 비르발이 황제의 칙령을 양쪽 사이에 펼쳐 놓는다.',
+                lines:[
+                  { s:'npc', t:'칙령의 첫 줄은 이러하오 — “어느 신이든, 어느 상인이든, 같은 저울 위에 선다.”' },
+                  { s:'me', t:'독점을 주장할수록 저울에서 멀어집니다. 향신료는 나눌수록 값이 오르지요.' }
+                ] },
+              { tag:'📜 정원 · 화해의 문장',
+                scene:'두 상인이 한 장의 종이에 나란히 도장을 찍는다. 정원에 안도하는 웃음이 돈다.',
+                lines:[
+                  { s:'npc', t:'잘했소. 칼 대신 말로 판을 뒤집었군. 황제께서 이 결말을 아주 좋아하실 거요.' },
+                  { s:'me', t:'독점보다 관용이 오래 남는다는 걸 상인들도 이제 알겠지요.' }
+                ] }
+            ],
+            epilogue:'벵골에서 온 소식 — 비르발의 중재로 향신료 상인들이 같은 저울 앞에 섰다. 무굴 궁정이 그 화해의 문장을 기렸다.',
+            clue:'관용의 칙령 — “어느 신이든, 어느 상인이든, 같은 저울 위에 선다.”',
+            regard:2 },
           { key:'investigate', label:'상인 조사 — 창고 장부를 직접 뜯어본다', sub:'은화 +60 · 무굴 우호 +6 · 매입 −3%',
-            reward:'장부에서 숨긴 매점이 드러났다 — 상인들이 벌금을 냈다.' }
+            reward:'장부에서 숨긴 매점이 드러났다 — 상인들이 벌금을 냈다.',
+            reply:[
+              { tag:'🏚 강가 창고 · 장부를 펼치며',
+                scene:'창고 안은 후추와 계피 자루로 가득하다. 장부 모서리를 넘기자 잉크 빛이 다른 페이지가 나온다.',
+                lines:[
+                  { s:'npc', t:'숨긴 매점이 있군. 칙령이 내린 뒤에 다시 적은 장부가 따로 있소. 저울보다 이 장부가 문제였지.' },
+                  { s:'me', t:'이 장부를 궁정에 올리면 속임수가 드러납니다.' }
+                ] },
+              { tag:'⚖ 창고 앞 · 벌금을 매기며',
+                scene:'비르발이 부채로 장부를 톡톡 두드린다. 바다 건너온 상단 대표의 얼굴이 굳는다.',
+                lines:[
+                  { s:'npc', t:'벌금은 황고에, 향신료 한 몫은 성벽 보수에. 그리고 새 저울은 다시 이 창고에 걸겠소.' },
+                  { s:'me', t:'외교보다 빠르게 결론이 났군요.' }
+                ] }
+            ],
+            epilogue:'벵골에서 온 소식 — 창고 장부에서 드러난 숨은 매점으로 상인들이 벌금을 냈다. 새 저울이 창고마다 걸렸다.',
+            clue:'숨은 장부 — 칙령 뒤에 다시 적은 장부가 새 저울보다 무서웠다.',
+            regard:1 }
         ] },
-      { key:'final', ttl:'칙령 반포', text:'“황제께서 자네 공을 아시오. 무굴의 항구에서 자네 거래를 후대하겠다.”',
+      { key:'final', ttl:'칙령 반포',
+        beats:[
+          { tag:'📜 궁정 정원 · 칙령을 펼치며',
+            scene:'연못가 난간에 붉은 봉인이 찍힌 두루마리가 펼쳐진다. 정원의 상인들이 숨을 죽인다.',
+            lines:[
+              { s:'npc', t:'황제께서 친히 이 분쟁의 결말을 들으셨소.' },
+              { s:'me', t:'그렇다면 결말을 어느 쪽으로 적어야 할까요?' }
+            ] }
+        ],
+        branchBeats:{
+          diplomacy:[
+            { tag:'🕊 궁정 정원 · 화해의 저울이 걸리던 날',
+              scene:'붉은 봉인이 찍힌 칙령이 정원 난간에 걸린다. 상인들이 저마다 저울 앞에 서서 줄을 선다.',
+              lines:[
+                { s:'npc', t:'황제께서 자네 이름을 들었소. “말로 향신료 독점을 풀어냈다”며 크게 웃으시더군.' },
+                { s:'npc', t:'이 정원의 저울은 이제 누구든 같은 무게를 달겠지.' }
+              ] },
+            { tag:'🪶 정원 문 앞 · 칙령을 받으며',
+              scene:'비르발이 두루마리 한 통을 건넨다. 붉은 밀랍에 황제의 인장이 찍혀 있다.',
+              lines:[
+                { s:'npc', t:'무굴의 항구에서 자네 거래를 후대하겠다. 이 이야기는 궁정의 웃음거리로 두고두고 오를 거요.' },
+                { s:'me', t:'한 자루 향신료보다 오래 남는 결말이군요.' }
+              ] }
+          ],
+          investigate:[
+            { tag:'📖 궁정 정원 · 장부가 읽히던 날',
+              scene:'창고 장부와 벌금 문서가 칙령 옆에 나란히 놓인다. 상인들은 저울 앞에서 말을 잃는다.',
+              lines:[
+                { s:'npc', t:'황제께서 장부를 다 읽으셨소. “정직한 저울보다 무서운 건 정직한 장부”라시더군.' },
+                { s:'npc', t:'향신료 창고마다 새 저울이 걸렸고, 자네 몫의 벌금도 문서에 남았지.' }
+              ] },
+            { tag:'🪶 정원 문 앞 · 칙령을 받으며',
+              scene:'비르발이 두루마리 한 통을 건넨다. 붉은 밀랍에 황제의 인장이 찍혀 있다.',
+              lines:[
+                { s:'npc', t:'무굴의 항구에서 자네 거래를 후대하겠다. 장부를 읽을 줄 아는 자는 궁정이 오래 기억하지.' },
+                { s:'me', t:'저울보다 장부가 먼저 말을 걸더군요.' }
+              ] }
+          ]
+        },
         act:{ type:'finish', label:'칙령을 받는다' } }
     ]
   },
   ottoman: {
-    id:'ottoman', npc:'울루치 알리', npcTitle:'오스만 궁정 제독', portrait:'uluch_ali', icon:'⚓', faction:'오스만',
+    id:'ottoman', npc:'울루치 알리', short:'울루치 알리', npcTitle:'오스만 궁정 제독', portrait:'uluch_ali', icon:'⚓', faction:'오스만',
     region:'중동·아프리카', city:'이스탄불', portIds:['istanbul'], title:'지중해 해적 소탕 의뢰',
     steps:[
-      { key:'intro', ttl:'첫 만남', text:'“지중해에 바르바리 해적이 들끓소. 근해의 해적선을 쳐부숴 주시오. 포격과 명성은 내가 챙겨 주리다.”',
+      { key:'intro', ttl:'첫 만남',
+        beats:[
+          { tag:'⚓ 보스포루스 해협 · 톱하네 제독 관저',
+            scene:'해협 안개가 갈매기 날개를 적신다. 노제독이 기둥에 기대어 먼 바다를 본다. 손등에 오래된 흉터가 있다.',
+            lines:[
+              { s:'npc', t:'보스포루스의 물은 좀처럼 얼지 않지. 하지만 레판토의 그날 밤바다는 불이었소.' },
+              { s:'npc', t:'그날 나는 함대를 지키지 못했으나, 남은 배들을 끌고 이 물길로 돌아왔지.' },
+              { s:'me', t:'레판토… 오스만이 잃은 해전이라 들었습니다.' }
+            ] },
+          { tag:'☕ 관저 회랑 · 식은 커피',
+            scene:'제독이 잔을 내려놓고 일어선다. 창 밖에서 갤리선들의 돛대가 가지런히 서 있다.',
+            lines:[
+              { s:'npc', t:'잃은 건 배만이 아니오. 노를 젓던 젊은이들, 알제리 시절의 동료들이었지.' },
+              { s:'npc', t:'지금 지중해에 바르바리 해적이 다시 들끓소. 이스탄불 근해의 해적선을 쳐부숴 주시오.' },
+              { s:'npc', t:'포격과 명성은 내가 챙겨 주리다.' }
+            ] }
+        ],
         act:{ type:'accept', label:'소탕 의뢰를 받는다' } },
-      { key:'battle', ttl:'해적 소탕 출항', text:'“이스탄불 앞바다로 나가 해적 기함을 격파하시오. 접현 일기토도 좋소.”',
+      { key:'battle', ttl:'해적 소탕 출항',
+        beats:[
+          { tag:'🌊 이스탄불 앞바다 · 돛을 올리며',
+            scene:'해협의 바람이 노를 밀어낸다. 수평선에 검은 돛 하나가 낮게 주저앉아 있다.',
+            lines:[
+              { s:'npc', t:'저기 바르바리 해적 기함이오. 멀리서 돌아 나가다가는 놓치지.' },
+              { s:'npc', t:'접현 일기토도 좋소. 다만 두목은 살려 두면 쓸 데가 있지.' }
+            ] },
+          { tag:'🏴 해전 전초 · 안개가 걷히며',
+            scene:'적 갤리선의 노가 일제히 서고, 갑판에서 짧은 북소리가 들린다.',
+            lines:[
+              { s:'npc', t:'포성은 그들보다 우리가 크게 울리게 하시오. 나는 이 자리에서 보고 있겠다.' },
+              { s:'me', t:'돛을 올리겠습니다. 이스탄불 앞바다를 비워 두지 않겠습니다.' }
+            ] }
+        ],
         battle:{ enemyName:'지중해 바르바리 해적', portId:'istanbul', kind:'pirate', faction:null },
         act:{ type:'battle', label:'해적 소탕 출항' } },
-      { key:'final', ttl:'소탕 완료', text:'“수고했소! 해적 두목은 어떻게 하겠소?”',
+      { key:'final', ttl:'소탕 완료',
+        beats:[
+          { tag:'⚓ 이스탄불 · 돌아온 항구',
+            scene:'해적 기함이 끌려 들어온다. 톱하네 부두의 인부들이 노를 내리고, 제독이 계단 위에서 기다린다.',
+            lines:[
+              { s:'npc', t:'수고했소! 해협이 다시 조용해졌군. 레판토 이후로 이 소리가 듣고 싶었소.' },
+              { s:'npc', t:'해적 두목은 어떻게 하겠소?' }
+            ] }
+        ],
         choices:[
-          { key:'capture', label:'두목을 포로로 묶어 제독께 넘긴다', sub:'명성 +2 추가 · 은화 +120 · 화약 +40 · 해전 포격 +5%', reward:'해적 두목이 이스탄불 감옥에 갇혔다.' },
-          { key:'loot', label:'격침한 배의 물자만 거둬 돌아온다', sub:'은화 +30 추가 · 은화 +120 · 화약 +40 · 해전 포격 +5%', reward:'전리품을 가득 실어 돌아왔다.' }
+          { key:'capture', label:'두목을 포로로 묶어 제독께 넘긴다', sub:'명성 +2 추가 · 은화 +120 · 화약 +40 · 해전 포격 +5%', reward:'해적 두목이 이스탄불 감옥에 갇혔다.',
+            reply:[
+              { tag:'🗝 제독 관저 · 감옥으로 끌려가는 두목',
+                scene:'두목이 묶인 채 회색 탑 쪽으로 끌려간다. 제독이 팔짱을 낀 채 고개를 끄덕인다.',
+                lines:[
+                  { s:'npc', t:'이스탄불의 감옥이라, 오래는 못 버틸 거요. 해적들 사이에 좋은 경고가 되겠지.' },
+                  { s:'npc', t:'포로 하나를 제대로 다룬 대가는 내가 치르지.' }
+                ] },
+              { tag:'🪙 관저 회랑 · 약속한 자루',
+                scene:'제독이 무거운 자루와 화약 통을 밀어 준다. 손등의 흉터가 등불 아래 번들거린다.',
+                lines:[
+                  { s:'npc', t:'약속한 몫이오. 그리고 — 포격수들에겐 내가 직접 말해 두겠소. 네 배의 포는 이제 다르게 쏠 거요.' },
+                  { s:'me', t:'레판토의 제독이 인정한 포라면… 빗나갈 수 없겠군요.' }
+                ] }
+            ],
+            epilogue:'이스탄불에서 온 소식 — 해적 두목이 이스탄불 감옥에 갇혔다. 항구의 선원들이 그 이야기를 술자리에서 나눈다.',
+            clue:'이스탄불의 경고 — 해적들 사이에 두목이 갇혔다는 소문이 돌기 시작했다.',
+            regard:3 },
+          { key:'loot', label:'격침한 배의 물자만 거둬 돌아온다', sub:'은화 +30 추가 · 은화 +120 · 화약 +40 · 해전 포격 +5%', reward:'전리품을 가득 실어 돌아왔다.',
+            reply:[
+              { tag:'📦 부두 · 거둬 온 물자',
+                scene:'포·화약·밀가루 자루가 부두에 쌓이고, 병사들이 품에 돈주머니를 받는다.',
+                lines:[
+                  { s:'npc', t:'두목은 바다가 데려갔나? 그거면 됐지. 물자만 챙겨도 이 바다는 조금 더 조용해질 테니까.' },
+                  { s:'npc', t:'레판토에서 나는 잃은 배보다 돌아온 배를 세었소. 오늘도 그렇게 세지.' }
+                ] },
+              { tag:'🪙 관저 회랑 · 약속한 자루',
+                scene:'제독이 자루를 밀어 주며 낮게 웃는다. 회랑 끝에서 탑의 종이 울린다.',
+                lines:[
+                  { s:'npc', t:'약속한 몫이오. 그리고 — 포격수들에겐 내가 직접 말해 두겠소. 네 배의 포는 이제 다르게 쏠 거요.' },
+                  { s:'me', t:'레판토의 제독이 인정한 포라면… 빗나갈 수 없겠군요.' }
+                ] }
+            ],
+            epilogue:'이스탄불에서 온 소식 — 해적 기함의 물자가 부두에 풀렸다. 두목의 행방은 아무도 묻지 않는다.',
+            clue:'레판토의 기억 — 제독은 잃은 배가 아니라 돌아온 배를 세었다.',
+            regard:2 }
         ] }
     ]
   },
   matteoricci: {
-    id:'matteoricci', npc:'마테오 리치', npcTitle:'예수회 선교사 · 지도 제작자', portrait:'matteoricci', icon:'🗺', faction:'포르투갈',
+    id:'matteoricci', npc:'마테오 리치', short:'마테오 리치', npcTitle:'예수회 선교사 · 지도 제작자', portrait:'matteoricci', icon:'🗺', faction:'포르투갈',
     region:'동아시아', city:'마카오', portIds:['macao'], title:'동서 세계지도 교환',
     steps:[
-      { key:'intro', ttl:'첫 만남', text:'“동서의 세계지도를 맞바꾸고 싶소. 서로 다른 대륙의 항구를 얼마나 다녀왔는지 보여 주시오.”',
+      { key:'intro', ttl:'첫 만남',
+        beats:[
+          { tag:'🗺 마카오 · 성 바오로 언덕의 서재',
+            scene:'성당의 종소리가 반도 위로 퍼진다. 책상마다 유럽 지도와 한자 두루마리가 겹쳐 놓여 있다.',
+            lines:[
+              { s:'npc', t:'동쪽의 종이와 서쪽의 먹이 이 책상에서 처음 만났소. 나는 이 서재에서 지도를 그리오.' },
+              { s:'npc', t:'바다는 한 줄로 이어져 있지만, 지도 위에선 동과 서가 아직 서로를 모르지.' },
+              { s:'me', t:'그래서 동서의 세계지도를 맞바꾸고 싶다고 하셨군요.' }
+            ] },
+          { tag:'⏳ 서재 창가 · 모래시계',
+            scene:'리치가 모래시계를 뒤집고, 청동 지구의를 손바닥 위에 굴린다.',
+            lines:[
+              { s:'npc', t:'어느 대륙의 항구를 얼마나 다녀왔는지 보여 주시오. 풍랑 속에서 잰 실측 기록만이 지도를 바꾸지.' },
+              { s:'npc', t:'항구 열둘, 해역 셋 이상을 다녀왔소?' }
+            ] }
+        ],
         act:{ type:'accept', label:'지도를 보여준다' } },
-      { key:'verify', ttl:'항해 기록 인증', text:'“방문한 항구 12곳, 다녀온 해역 3곳 이상이면 내가 새로 그린 세계지도를 건네겠소.”',
+      { key:'verify', ttl:'항해 기록 인증',
+        beats:[
+          { tag:'📐 서재 · 펼쳐진 항해 기록',
+            scene:'항해일지의 페이지를 넘길 때마다 리치가 붓으로 지도 여백에 작은 표를 찍는다.',
+            lines:[
+              { s:'npc', t:'방문한 항구 12곳, 다녀온 해역 3곳 이상이면 내가 새로 그린 세계지도를 건네겠소.' },
+              { s:'npc', t:'이 표들이 바다 위의 잰 자취요. 자네가 걸어온 길이 지도의 눈금이 되오.' }
+            ] }
+        ],
         goal:{ type:'visits' }, act:{ type:'verify', label:'항해 기록을 인증한다' } },
-      { key:'final', ttl:'세계지도 교환', text:'“동과 서가 한 장에 담겼소. 이 지도와 함께, 아직 밝히지 못한 바다의 한 줄기 단서를 주겠소.”',
+      { key:'final', ttl:'세계지도 교환',
+        beats:[
+          { tag:'🌏 서재 · 완성된 곤여만국전도',
+            scene:'커다란 두루마리가 책상을 덮는다. 푸른 바다 위에 동아시아와 유럽이 한 장에 나란히 놓여 있다.',
+            lines:[
+              { s:'npc', t:'이것을 곤여만국전도(坤輿萬國全圖)라 부를 지도요. 동과 서가 한 장에 담겼지.' },
+              { s:'npc', t:'여기, 아직 밝히지 못한 바다의 한 줄기 단서도 함께 주겠소.' }
+            ] },
+          { tag:'🖌 지도 앞 · 붓이 멈춘 자리',
+            scene:'리치가 지도 여백의 빈 바다를 손끝으로 가리킨다.',
+            lines:[
+              { s:'npc', t:'동과 서 사이에는 아직 누구도 잰 적 없는 물길이 있소.' },
+              { s:'npc', t:'이 지도를 학회 서고에 바치겠소, 아니면 배에 싣고 먼 바다로 나가겠소?' }
+            ] }
+        ],
         choices:[
-          { key:'archive', label:'지도를 학회 서고에 바친다', sub:'지략 +3 · 명성 +3 · 미발견 해역 단서', reward:'세계지도가 마카오 학회 서고에 걸렸다.' },
-          { key:'aboard', label:'지도를 배에 싣고 먼 바다로 나선다', sub:'지략 +3 · 은화 +60 · 미발견 해역 단서', reward:'지도를 선실 벽에 걸고 돛을 올렸다.' }
+          { key:'archive', label:'지도를 학회 서고에 바친다', sub:'지략 +3 · 명성 +3 · 미발견 해역 단서', reward:'세계지도가 마카오 학회 서고에 걸렸다.',
+            reply:[
+              { tag:'📚 성 바오로 서고 · 지도가 걸리다',
+                scene:'높은 창 아래, 곤여만국전도가 두꺼운 나무 틀에 걸린다. 성당의 종소리가 다시 울린다.',
+                lines:[
+                  { s:'npc', t:'먼 바다를 모르는 학자들이 오늘 처음으로 동쪽 하늘을 보게 됐군.' },
+                  { s:'npc', t:'지도는 여기 남아도, 자네 이름은 지도 위에 남을 거요.' }
+                ] },
+              { tag:'🖋 서재 · 여백의 잔상',
+                scene:'리치가 붓을 씻으며 두루마리 끝을 한 번 더 만진다.',
+                lines:[
+                  { s:'me', t:'두 세계가 한 장 위에서 만나는 걸 보게 될 줄은 몰랐습니다.' },
+                  { s:'npc', t:'지도는 그래서 그려지는 것이오. 서로가 서로를 알아보게.' }
+                ] }
+            ],
+            epilogue:'마카오에서 온 소식 — 곤여만국전도가 성 바오로 서고에 걸렸다. 동과 서가 한 장 위에서 만났다.',
+            clue:'곤여만국전도 — 동서의 바다가 한 장에 담긴 지도가 서고에 남았다.',
+            regard:2 },
+          { key:'aboard', label:'지도를 배에 싣고 먼 바다로 나선다', sub:'지략 +3 · 은화 +60 · 미발견 해역 단서', reward:'지도를 선실 벽에 걸고 돛을 올렸다.',
+            reply:[
+              { tag:'⛵ 마카오 부두 · 지도를 싣는 밤',
+                scene:'선실 벽에 두루마리가 걸린다. 등불 아래에서 푸른 바다가 흔들린다.',
+                lines:[
+                  { s:'npc', t:'지도를 배에 싣는 이는 처음이오. 배는 움직이고 지도는 멈춰 있는데, 둘이 함께 가는군.' },
+                  { s:'me', t:'먼 바다에서 펼치면, 이 지도에도 그 바다가 그려져 있겠지요.' }
+                ] },
+              { tag:'🖋 서재 · 여백의 잔상',
+                scene:'리치가 붓을 씻으며 두루마리 끝을 한 번 더 만진다.',
+                lines:[
+                  { s:'me', t:'두 세계가 한 장 위에서 만나는 걸 보게 될 줄은 몰랐습니다.' },
+                  { s:'npc', t:'지도는 그래서 그려지는 것이오. 서로가 서로를 알아보게.' }
+                ] }
+            ],
+            epilogue:'마카오에서 온 소식 — 마테오 리치의 세계지도가 한 척의 배와 함께 먼 바다로 나섰다.',
+            clue:'곤여만국전도 — 배에 실려 먼 바다로 간 세계지도. 동서가 한 장 위에서 만났다.',
+            regard:2 }
         ] }
     ]
   },
   andes: {
-    id:'andes', npc:'부왕의 심문관', npcTitle:'리마 · 안데스 은선 사건', portrait:null, icon:'🪙', faction:'스페인',
+    id:'andes', npc:'부왕의 심문관', short:'심문관', npcTitle:'리마 · 안데스 은선 사건', portrait:null, icon:'🪙', faction:'스페인',
     region:'대서양·아메리카', city:'카야오(리마)', portIds:['callao'], title:'안데스 은선 사건',
     steps:[
-      { key:'intro', ttl:'첫 만남', text:'“포토시에서 캐낸 은이 밤마다 은선에 실려 빠져나가고 있소. 은선을 추적하겠소, 아니면 눈 감아 주겠소?”',
+      { key:'intro', ttl:'첫 만남',
+        beats:[
+          { tag:'🏔 카야오 부두 · 안데스의 바람',
+            scene:'안데스의 찬 바람이 해안 사막을 넘어온다. 심문관의 검은 망토가 등불 아래 일렁인다.',
+            lines:[
+              { s:'npc', t:'포토시의 은산에서 캐낸 은이 밤마다 배에 실려 어디론가 사라지오.' },
+              { s:'npc', t:'왕의 오분지일은커녕, 장부에도 제대로 오르지 않지.' },
+              { s:'me', t:'밤마다요?' }
+            ] },
+          { tag:'🕯 부두 창고 그늘 · 꺼진 등불',
+            scene:'건너편 부두에 돛을 내린 배 한 척이 불을 끈 채 매어 있다. 인부들이 말없이 궤짝을 옮긴다.',
+            lines:[
+              { s:'npc', t:'은선을 추적하겠소, 아니면 눈 감아 주겠소?' },
+              { s:'npc', t:'추적하면 카야오 앞바다에서 조우하겠지. 눈 감아 준다면… 조용한 경의를 표하겠소.' }
+            ] }
+        ],
         choices:[
           { key:'chase', label:'은선을 추적한다 — 해상에서 조우한다', sub:'조우 해전 · 승리 시 은화 +200 · 명성 +5 · 스페인 우호 +5',
-            reward:'은선의 돛이 지평선 너머로 달아난다 — 추격을 시작한다.' },
+            reward:'은선의 돛이 지평선 너머로 달아난다 — 추격을 시작한다.',
+            reply:[
+              { tag:'🌊 카야오 앞바다 · 은선의 돛',
+                scene:'달빛 아래 검은 돛이 사선으로 미끄러진다. 먼 바다에서 물보라가 솟는다.',
+                lines:[
+                  { s:'npc', t:'은선이 카야오 앞바다에 나타났소. 나포해 은을 되찾으시오! 부왕의 창고가 기다리오.' },
+                  { s:'me', t:'도망치는 배는 이제 보입니다. 돛을 올리겠습니다.' }
+                ] },
+              { tag:'⚓ 출항 준비 · 사슬이 풀린다',
+                scene:'부두의 사슬이 풀린다. 심문관이 성호를 긋고, 배가 어둠 속으로 미끄러진다.',
+                lines:[
+                  { s:'npc', t:'산에서 내려온 은이 다시 산으로 돌아갈 수는 없지. 가서 해상에서 조우하시오.' },
+                  { s:'me', t:'포토시의 은이 어느 배에 실렸는지 확인하겠습니다.' }
+                ] }
+            ],
+            epilogue:'리마에서 온 소식 — 카야오 앞바다에서 은선을 나포해 은을 되찾았다. 부왕의 장부에 그 이름이 올랐다.',
+            clue:'오분지일 — 포토시의 은은 왕의 몫을 먼저 기다린다. 장부에 오른 은만이 배에 오른다.',
+            regard:3 },
           { key:'ignore', label:'묵인한다 — 뇌물을 받는다', sub:'은화 +90 · 명성 −2 · 스페인 우호 −4',
-            reward:'은화 자루가 손에 쥐어졌다. 부왕의 기록에는 오르지 않는다.' }
+            reward:'은화 자루가 손에 쥐어졌다. 부왕의 기록에는 오르지 않는다.',
+            reply:[
+              { tag:'💰 부두 구석 · 무거운 자루',
+                scene:'은화가 든 자루가 소매 속으로 미끄러진다. 열쇠 하나가 덤으로 손에 쥐어진다.',
+                lines:[
+                  { s:'npc', t:'은화 자루가 손에 쥐어졌군. 부왕의 기록에는 오르지 않을 것이오.' },
+                  { s:'me', t:'…이 바다의 밤에 대해서는 아무것도 못 본 셈이지요.' }
+                ] },
+              { tag:'🌫 리마로 돌아가는 길',
+                scene:'멀리서 바다 안개가 성벽을 삼킨다. 심문관이 검은 미소를 띠고 돌아섰다.',
+                lines:[
+                  { s:'npc', t:'현명한 선택이오. 이제 이 바다의 일은 여기서 끝내지.' },
+                  { s:'me', t:'저는 아무것도 듣지 못했습니다. 편하게 말씀하십시오.' }
+                ] }
+            ],
+            epilogue:'리마에서 온 소식 — 그 밤 카야오 부두의 일은 아무 기록에도 오르지 않았다. 은선은 여전히 밤마다 뜬다.',
+            clue:'침묵의 값 — 부왕의 장부에는 오르지 않은 은화 자루.',
+            regard:1 }
         ] },
-      { key:'battle', ttl:'은선 추적 해전', branchOnly:['chase'], text:'“은선이 카야오 앞바다에 나타났소. 나포해 은을 되찾으시오!”',
+      { key:'battle', ttl:'은선 추적 해전', branchOnly:['chase'],
+        beats:[
+          { tag:'🏴 카야오 앞바다 · 은선 추격전',
+            scene:'은선이 돛을 접고 접현 자세를 취한다. 갑판 위에서 창과 화약 통이 부딪치는 소리가 난다.',
+            lines:[
+              { s:'npc', t:'은선이 카야오 앞바다에 나타났소. 나포해 은을 되찾으시오!' },
+              { s:'npc', t:'은을 실은 배 놈들은 지칠 대로 지쳤을 거요. 포격으로 갑판을 쓸어 버리시오.' }
+            ] }
+        ],
         battle:{ enemyName:'안데스 은선', portId:'callao', kind:'pirate', faction:null },
         act:{ type:'battle', label:'은선 추적 출항' } },
-      { key:'final', ttl:'사건 종결', text:'“약속한 몫이오. 이제 이 바다의 일은 여기서 끝내지.”',
+      { key:'final', ttl:'사건 종결',
+        beats:[
+          { tag:'🪙 카야오 부두 · 사건의 끝',
+            scene:'부두에 안개가 내려앉는다. 심문관이 장부를 덮으며 등불 쪽으로 몸을 돌린다.',
+            lines:[
+              { s:'npc', t:'약속한 몫이오. 이제 이 바다의 일은 여기서 끝내지.' },
+              { s:'me', t:'…긴 밤이었습니다.' }
+            ] }
+        ],
+        branchBeats:{
+          chase:[
+            { tag:'🪙 카야오 부두 · 되찾은 은궤짝',
+              scene:'은궤짝이 부두에 내려지자 인부들이 탄성을 삼킨다. 심문관이 봉인된 장부에 도장을 찍는다.',
+              lines:[
+                { s:'npc', t:'약속한 몫이오. 은선의 짐은 왕의 창고로, 자네 몫은 이 자루로 돌아갔지.' },
+                { s:'npc', t:'부왕께서도 자네 이름을 기억하실 거요. 이제 이 바다의 일은 여기서 끝내지.' }
+              ] },
+            { tag:'🕯 부두 등불 · 봉인된 장부',
+              scene:'심문관이 붉은 밀랍으로 장부를 봉한다. 은궤짝 위에 왕의 문장이 찍힌 천이 덮인다.',
+              lines:[
+                { s:'me', t:'포토시에서 산을 넘어온 은이, 다시 배에 오르는군요.' },
+                { s:'npc', t:'그래서 이 배에는 늘 그림자가 따르지. 이제 그 그림자 하나를 걷어냈소.' }
+              ] }
+          ],
+          ignore:[
+            { tag:'🌑 리마 성벽 아래 · 조용한 밤',
+              scene:'은선은 여전히 밤마다 부두를 드나든다. 심문관이 장부 책장을 한 장 찢어 불태운다.',
+              lines:[
+                { s:'npc', t:'본 것은 없고, 들은 것도 없지. 이 다정한 침묵의 값은 이미 치렀으니.' },
+                { s:'npc', t:'이제 이 바다의 일은 여기서 끝내지. 다시 보게 되더라도 서로 모르는 사이인 걸로.' }
+              ] },
+            { tag:'🕯 부두 등불 · 꺼져 가는 불',
+              scene:'종이 재가 바람에 흩어진다. 멀리서 은선의 돛이 검은 수평선으로 녹아든다.',
+              lines:[
+                { s:'me', t:'이 바다에서 본 것은 없습니다. 적어도 오늘 밤은요.' },
+                { s:'npc', t:'그렇게 말하는 이가 오래 살아남지. 부왕의 장부도 그대를 모를 테니.' }
+              ] }
+          ]
+        },
         act:{ type:'finish', label:'보상을 받는다' } }
     ]
   }
@@ -25234,6 +25803,8 @@ function celebEnsureDefaults(st){
   if (!st) return;
   if (!st.celebArcs || typeof st.celebArcs !== 'object') st.celebArcs = {};
   if (!st.celebBuffs || typeof st.celebBuffs !== 'object') st.celebBuffs = {};
+  if (!st.celebNotes || typeof st.celebNotes !== 'object') st.celebNotes = {};
+  if (!st.celebRegard || typeof st.celebRegard !== 'object') st.celebRegard = {};
   if (st._celebPendingOpen === undefined) st._celebPendingOpen = null;
   // v3.9.2 구 세이브 호환: 알 수 없는 단계 정리
   Object.keys(st.celebArcs).forEach(id => {
@@ -25241,6 +25812,7 @@ function celebEnsureDefaults(st){
     if (!A || !ar) { delete st.celebArcs[id]; return; }
     ar.step = Math.max(0, Math.min(A.steps.length - 1, ar.step || 0));
     if (!ar.status) ar.status = 'active';
+    if (ar.branch === undefined) ar.branch = null;
   });
 }
 
@@ -25341,7 +25913,30 @@ function celebTriggerOnPortEnter(portId){
   return started;
 }
 
-/* ---------- 연계 모달 ---------- */
+/* ---------- v3.9.41 대화 비트(대화 카드) ---------- */
+let _celebPlay = { id: null, step: -1, phase: 'main', beat: 0, replyKey: null };
+
+function celebMainBeats(A, step, branch){
+  if (branch && step.branchBeats && step.branchBeats[branch]) return step.branchBeats[branch];
+  if (step.beats && step.beats.length) return step.beats;
+  if (step.text) return [{ tag: step.ttl, scene: '', lines: [{ s: 'npc', t: step.text }] }];
+  return [];
+}
+function celebReplyBeats(ch){
+  if (ch && ch.reply && ch.reply.length) return ch.reply;
+  if (ch && ch.reward) return [{ tag: '', scene: '', lines: [{ s: 'npc', t: ch.reward }] }];
+  return [];
+}
+function celebFindChoice(id, key){
+  if (!key) return null;
+  const A = CELEB_ARCS[id]; if (!A) return null;
+  for (let i = 0; i < A.steps.length; i++){
+    const chs = A.steps[i].choices;
+    if (chs){ const c = chs.find(x => x.key === key); if (c) return c; }
+  }
+  return null;
+}
+
 function celebNormalizeStep(id){
   const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
   if (!A || !ar) return;
@@ -25357,54 +25952,99 @@ function celebStepSkipped(id, idx){
   if (st.branchOnly && ar.branch && !st.branchOnly.includes(ar.branch)) return true;
   return false;
 }
-function celebOpenArc(id, opts){
-  if (!state) return;
-  const A = CELEB_ARCS[id]; if (!A) return;
-  // v3.9.31 — 해당 항구에 입항하지 않았으면 원격 대화 차단 (단계 선택 후 재렌더는 그 항구에서 호출되므로 정상)
-  if (!celebAtNpcPort(id)){
-    if (typeof toast === 'function') toast('📍 ' + A.city + '에 입항해야 ' + A.npc + '을(를) 만나 대화를 이어갈 수 있습니다.', 2800);
-    return;
-  }
-  celebEnsureDefaults(state);
-  const ar = state.celebArcs[id]; if (!ar) return;
-  celebNormalizeStep(id);
+
+/* 현재 단계·선택의 대화 비트 카드 HTML — 초상화 옆 헤더와 별도로 장면 태그 + 진행 도트 + 장면 묘사 + 대사 줄 */
+function celebDialogueHtml(id, A, stepIdx, step, ar){
+  const isReply = _celebPlay.phase === 'reply' && !!_celebPlay.replyKey;
+  const ch = isReply ? celebFindChoice(id, _celebPlay.replyKey) : null;
+  const beats = isReply ? celebReplyBeats(ch) : celebMainBeats(A, step, ar.branch);
+  if (!beats.length) return { html: '', last: true, beats: [], isReply: false, ch: null, bi: 0 };
+  const bi = Math.max(0, Math.min(beats.length - 1, _celebPlay.beat || 0));
+  _celebPlay.beat = bi;
+  const bt = beats[bi] || {};
+  const last = bi >= beats.length - 1;
+  const npcShort = A.short || A.npc;
+  const dots = beats.map((_, i) => `<i class="${i <= bi ? 'on' : ''}${i === bi ? ' now' : ''}"></i>`).join('');
+  const lines = (bt.lines || []).map(l => {
+    const me = l.s === 'me';
+    const who = me ? CELEB_ME : ((l.s && l.s !== 'npc') ? l.s : npcShort);
+    return `<div class="celeb-say${me ? ' me' : ''}"><b class="celeb-who">${esc(who)}</b><span>${esc(l.t)}</span></div>`;
+  }).join('');
+  const html = `<div class="celeb-dlg" id="celeb-dialogue" data-phase="${isReply ? 'reply' : 'main'}" data-beat="${bi + 1}" data-total="${beats.length}">
+      <div class="celeb-dlg-top"><span class="celeb-scene-tag" id="celeb-scene-tag">${esc(bt.tag || step.ttl)}</span><span class="celeb-dots" id="celeb-dots" role="img" aria-label="대화 ${bi + 1}/${beats.length}">${dots}</span></div>
+      ${bt.scene ? `<p class="celeb-scene" id="celeb-scene">${esc(bt.scene)}</p>` : ''}
+      <div class="celeb-lines" id="celeb-lines">${lines}</div>
+    </div>`;
+  return { html, last, beats, isReply, ch, bi };
+}
+
+function celebBodyHtml(id, A, ar){
   const total = A.steps.length;
   const done = ar.status === 'done';
-  const step = A.steps[Math.min(ar.step, total - 1)];
+  const stepIdx = Math.min(ar.step, total - 1);
+  const step = A.steps[stepIdx];
+  if (done){
+    const ch = celebFindChoice(id, ar.branch);
+    let b = `<div class="celeb-line">✓ <b>${esc(A.title)}</b> 완료 — ${esc(A.npc)}의 인연이 항해 일지에 남았습니다.</div>`;
+    if (ch && ch.epilogue) b += `<div class="celeb-epilogue" id="celeb-epilogue">✉️ ${esc(ch.epilogue)}${ch.clue ? `<div class="celeb-clue">🔎 ${esc(ch.clue)}</div>` : ''}</div>`;
+    return b;
+  }
+  if (_celebPlay.id !== id || _celebPlay.step !== stepIdx){
+    _celebPlay = { id, step: stepIdx, phase: 'main', beat: 0, replyKey: null };
+  }
+  const d = celebDialogueHtml(id, A, stepIdx, step, ar);
+  let body = d.html;
+  if (!d.isReply && step.goal){
+    const ok = celebGoalOk(step.goal);
+    body += `<div class="celeb-goal ${ok ? 'ok' : ''}" id="celeb-goal">${esc(celebGoalText(step.goal))}</div>`;
+  }
+  if (d.isReply){
+    if (!d.last){
+      body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" data-kind="next" onclick="celebBeatNext('${id}')"><b>${CELEB_NEXT} ▶</b><div class="sc-sub ok">대화 ${d.bi + 1}/${d.beats.length}</div></button></div>`;
+    } else if (stepIdx === total - 1){
+      body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" data-kind="finish" onclick="celebFinishArc('${id}')"><b>${CELEB_FINISH}</b><div class="sc-sub ok">${esc(A.npc)}</div></button></div>`;
+    } else {
+      body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" data-kind="reply-done" onclick="celebReplyDone('${id}')"><b>${CELEB_NEXT} ▶</b><div class="sc-sub ok">대화 ${d.bi + 1}/${d.beats.length}</div></button></div>`;
+    }
+  } else if (!d.last){
+    body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" data-kind="next" onclick="celebBeatNext('${id}')"><b>${CELEB_NEXT} ▶</b><div class="sc-sub ok">대화 ${d.bi + 1}/${d.beats.length}</div></button></div>`;
+  } else if (step.choices){
+    const choices = step.choices.map(c => {
+      const reqOk = !c.req || c.req(state);
+      return `<button class="paper-btn sc-btn celeb-choice" id="celeb-choice-${c.key}" ${reqOk ? '' : 'disabled'} onclick="celebPickChoice('${id}','${c.key}')"><b>${esc(c.label)}</b><div class="sc-sub ${reqOk ? 'ok' : 'no'}">${esc(reqOk ? c.sub : (c.reqText || '조건 미달'))}</div></button>`;
+    }).join('');
+    body += `<div class="celeb-acts" style="display:grid;grid-template-columns:1fr;gap:5px;">${choices}</div>`;
+  } else if (step.act){
+    const a = step.act;
+    if (a.type === 'battle'){
+      body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-battle-go" onclick="celebStepAct('${id}')"><b>⚔️ ${esc(a.label)}</b><div class="sc-sub ok">${esc(step.battle ? step.battle.enemyName : '해전')} · 승리 시 진행</div></button></div>`;
+    } else if (a.type === 'deliver' || a.type === 'verify'){
+      const ok = celebGoalOk(step.goal);
+      body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" ${ok ? '' : 'disabled'} onclick="celebStepAct('${id}')"><b>${esc(a.label)}</b><div class="sc-sub ${ok ? 'ok' : 'no'}">${ok ? '조건 충족 — 진행 가능' : '조건이 아직 부족합니다'}</div></button></div>`;
+    } else {
+      body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" onclick="celebStepAct('${id}')"><b>${esc(a.label)}</b></button></div>`;
+    }
+  }
+  return body;
+}
+
+function celebRenderArc(id){
+  const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
+  if (!A || !ar) return;
+  const total = A.steps.length;
+  const done = ar.status === 'done';
+  const stepIdx = Math.min(ar.step, total - 1);
   const ava = (A.portrait && PORTRAITS[A.portrait]) ? `<img class="celeb-pt" src="${PORTRAITS[A.portrait]}" alt="${esc(A.npc)}">` : `<div class="celeb-icon-ava">${A.icon}</div>`;
   const s5 = (typeof cmdStat5Of === 'function') ? cmdStat5Of({ name: A.npc, img: A.portrait, faction: A.faction }) : null;
   const badge = (s5 && s5.isHero) ? cmdStatBadgeHtml({ name: A.npc, img: A.portrait, faction: A.faction }) : '';
   const visSteps = A.steps.filter((s, i) => !celebStepSkipped(id, i));
   const chips = visSteps.map((s, i) => {
-    const cls = done ? 'done' : (i < ar.step ? 'done' : i === ar.step ? 'on' : '');
+    const cls = done ? 'done' : (i < stepIdx ? 'done' : i === stepIdx ? 'on' : '');
     return `<span class="celeb-step-chip ${cls}">${i + 1}. ${esc(s.ttl)}</span>`;
   }).join('');
-  let body = '';
-  if (done){
-    body = `<div class="celeb-line">✓ <b>${esc(A.title)}</b> 완료 — ${esc(A.npc)}의 인연이 항해 일지에 남았습니다.</div>`;
-  } else {
-    body += `<div class="celeb-line">${esc(step.text)}</div>`;
-    if (step.goal){ const ok = celebGoalOk(step.goal); body += `<div class="celeb-goal ${ok ? 'ok' : ''}" id="celeb-goal">${esc(celebGoalText(step.goal))}</div>`; }
-    if (step.choices){
-      const choices = step.choices.map(c => {
-        const reqOk = !c.req || c.req(state);
-        return `<button class="paper-btn sc-btn" id="celeb-choice-${c.key}" ${reqOk ? '' : 'disabled'} onclick="celebPickChoice('${id}','${c.key}')"><b>${esc(c.label)}</b><div class="sc-sub ${reqOk ? 'ok' : 'no'}">${esc(reqOk ? c.sub : (c.reqText || '조건 미달'))}</div></button>`;
-      }).join('');
-      body += `<div class="celeb-acts" style="display:grid;grid-template-columns:1fr;gap:5px;">${choices}</div>`;
-    } else if (step.act){
-      const a = step.act;
-      if (a.type === 'battle'){
-        body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-battle-go" onclick="celebStepAct('${id}')"><b>⚔️ ${esc(a.label)}</b><div class="sc-sub ok">${esc(step.battle ? step.battle.enemyName : '해전')} · 승리 시 진행</div></button></div>`;
-      } else if (a.type === 'deliver' || a.type === 'verify'){
-        const ok = celebGoalOk(step.goal);
-        body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" ${ok ? '' : 'disabled'} onclick="celebStepAct('${id}')"><b>${esc(a.label)}</b><div class="sc-sub ${ok ? 'ok' : 'no'}">${ok ? '조건 충족 — 진행 가능' : '조건이 아직 부족합니다'}</div></button></div>`;
-      } else {
-        body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" onclick="celebStepAct('${id}')"><b>${esc(a.label)}</b></button></div>`;
-      }
-    }
-  }
+  const body = celebBodyHtml(id, A, ar);
   const html =
-    `<div class="celeb-card ${done ? 'done' : 'active'}" id="celeb-modal-card" data-celeb="${id}" data-step="${ar.step}" data-status="${ar.status}" style="align-items:flex-start;">
+    `<div class="celeb-card ${done ? 'done' : 'active'}" id="celeb-modal-card" data-celeb="${id}" data-step="${ar.step}" data-status="${ar.status}" data-phase="${_celebPlay.phase}" style="align-items:flex-start;">
       ${ava}
       <div style="min-width:0;flex:1;">
         <div class="celeb-head"><b class="celeb-title">${esc(A.npc)}</b><span class="celeb-sub">${esc(A.npcTitle)} · ${esc(A.city)}</span></div>
@@ -25419,16 +26059,73 @@ function celebOpenArc(id, opts){
   openSimpleModal(`${A.icon} ${A.title} — ${A.npc}`, html);
 }
 
+/* ---------- 연계 모달 ---------- */
+function celebOpenArc(id, opts){
+  if (!state) return;
+  const A = CELEB_ARCS[id]; if (!A) return;
+  // v3.9.31 — 해당 항구에 입항하지 않았으면 원격 대화 차단 (단계 선택 후 재렌더는 그 항구에서 호출되므로 정상)
+  if (!celebAtNpcPort(id)){
+    if (typeof toast === 'function') toast('📍 ' + A.city + '에 입항해야 ' + A.npc + '을(를) 만나 대화를 이어갈 수 있습니다.', 2800);
+    return;
+  }
+  celebEnsureDefaults(state);
+  const ar = state.celebArcs[id]; if (!ar) return;
+  celebNormalizeStep(id);
+  _celebPlay = { id, step: ar.step, phase: 'main', beat: 0, replyKey: null };
+  // v3.9.41 — 구세이브·도중 종료 호환: 이 단계의 선택을 이미 골랐다면 반응 장면의 마지막 비트부터 보여 준다
+  if (ar.status === 'active'){
+    const step = A.steps[Math.min(ar.step, A.steps.length - 1)];
+    if (step.choices && ar.branch && step.choices.some(c => c.key === ar.branch)){
+      const rb = celebReplyBeats(celebFindChoice(id, ar.branch));
+      _celebPlay.phase = 'reply'; _celebPlay.replyKey = ar.branch; _celebPlay.beat = Math.max(0, rb.length - 1);
+    }
+  }
+  celebRenderArc(id);
+}
+
+function celebBeatNext(id){
+  const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
+  if (!A || !ar || ar.status === 'done') return;
+  const stepIdx = Math.min(ar.step, A.steps.length - 1);
+  const step = A.steps[stepIdx];
+  const beats = _celebPlay.phase === 'reply' ? celebReplyBeats(celebFindChoice(id, _celebPlay.replyKey)) : celebMainBeats(A, step, ar.branch);
+  if ((_celebPlay.beat || 0) < beats.length - 1){
+    _celebPlay.beat = (_celebPlay.beat || 0) + 1;
+    if (typeof sfx === 'function') sfx('click');
+    celebRenderArc(id);
+  }
+}
+
+function celebReplyDone(id){
+  const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
+  if (!A || !ar || ar.status === 'done') return;
+  if (ar.step >= A.steps.length - 1){ celebFinishArc(id); return; }
+  ar.step = Math.min(A.steps.length - 1, ar.step + 1);
+  celebNormalizeStep(id);
+  _celebPlay = { id, step: ar.step, phase: 'main', beat: 0, replyKey: null };
+  if (typeof sfx === 'function') sfx('click');
+  saveGame(true);
+  celebOpenArc(id);
+}
+
 function celebPickChoice(id, key){
   const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
   if (!A || !ar) return;
   const step = A.steps[ar.step]; if (!step || !step.choices) return;
   const ch = step.choices.find(c => c.key === key); if (!ch) return;
   if (ch.req && !ch.req(state)){ toast(ch.reqText || '조건 미달'); return; }
-  const wasLast = (ar.step === A.steps.length - 1);
   ar.branch = key;
   addLog('🌍 ' + A.title + ' — ' + ch.label + ' (' + (ch.reward || '') + ')');
-  sfx('click');
+  if (typeof sfx === 'function') sfx('click');
+  // v3.9.41 — 선택 직후 반응 장면(비트)이 바로 이어진다. 마지막 단계면 반응 비트 뒤에 완료 버튼.
+  const rb = celebReplyBeats(ch);
+  if (rb.length){
+    _celebPlay = { id, step: ar.step, phase: 'reply', beat: 0, replyKey: key };
+    saveGame(true);
+    celebRenderArc(id);
+    return;
+  }
+  const wasLast = (ar.step === A.steps.length - 1);
   if (wasLast){ ar.step = A.steps.length - 1; celebFinishArc(id); return; }   // 마지막 단계 선택 → 바로 완료·보상
   ar.step = Math.min(A.steps.length - 1, ar.step + 1);
   celebNormalizeStep(id);
@@ -25452,8 +26149,9 @@ function celebStepAct(id){
   if (act.type === 'accept'){
     ar.step = Math.min(A.steps.length - 1, ar.step + 1);
     celebNormalizeStep(id);
+    _celebPlay = { id, step: ar.step, phase: 'main', beat: 0, replyKey: null };
     addLog('🌍 세계 인연 — ' + A.title + ': ' + act.label);
-    sfx('click'); saveGame(true); celebOpenArc(id); return;
+    if (typeof sfx === 'function') sfx('click'); saveGame(true); celebOpenArc(id); return;
   }
   if (act.type === 'deliver'){
     const g = step.goal;
@@ -25461,14 +26159,16 @@ function celebStepAct(id){
     state.cargo[g.id] = (state.cargo[g.id] || 0) - g.qty;
     if (state.cargo[g.id] <= 0){ delete state.cargo[g.id]; if (state.cargoCost) delete state.cargoCost[g.id]; }
     ar.step = Math.min(A.steps.length - 1, ar.step + 1);
+    _celebPlay = { id, step: ar.step, phase: 'main', beat: 0, replyKey: null };
     addLog('🌍 ' + A.title + ' — ' + act.label + ' (화물 소모)');
-    sfx('coin'); renderHUD(true); saveGame(true); celebOpenArc(id); return;
+    if (typeof sfx === 'function') sfx('coin'); renderHUD(true); saveGame(true); celebOpenArc(id); return;
   }
   if (act.type === 'verify'){
     if (!celebGoalOk(step.goal)){ toast('조건이 아직 부족합니다'); return; }
     ar.step = Math.min(A.steps.length - 1, ar.step + 1);
+    _celebPlay = { id, step: ar.step, phase: 'main', beat: 0, replyKey: null };
     addLog('🌍 ' + A.title + ' — ' + act.label);
-    sfx('bell'); saveGame(true); celebOpenArc(id); return;
+    if (typeof sfx === 'function') sfx('bell'); saveGame(true); celebOpenArc(id); return;
   }
   if (act.type === 'battle'){ celebStartBattle(id); return; }
   if (act.type === 'finish'){ celebFinishArc(id); return; }
@@ -25523,16 +26223,26 @@ function celebFinishArc(id){
   const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
   if (!A || !ar || ar.status === 'done') return;
   const res = celebApplyReward(id, ar.branch);
+  const ch = celebFindChoice(id, ar.branch) || {};
   ar.status = 'done'; ar.doneDay = state.dayCount || 0;
   state.celebBuffs[id] = true;
+  // v3.9.41 — 선택에 따른 후속 소식(편지) 로그 1줄 + 세계관 단서·호감 기록
+  const epi = ch.epilogue || '';
+  const clue = ch.clue || '';
+  const rg = ch.regard || 0;
+  if (!state.celebNotes || typeof state.celebNotes !== 'object') state.celebNotes = {};
+  if (!state.celebRegard || typeof state.celebRegard !== 'object') state.celebRegard = {};
+  state.celebRegard[id] = (state.celebRegard[id] || 0) + rg;
+  state.celebNotes[id] = { branch: ar.branch || null, epilogue: epi, clue: clue };
   addLog('🌍 세계 인연 완료 — ' + A.title + ' · ' + res.summary);
+  if (epi) addLog('✉️ ' + epi);
   if (typeof v35History === 'function') v35History('celeb', `🌍 ${A.npc} — ${A.title} 완료 (${res.summary})`);
-  sfx('win');
+  if (typeof sfx === 'function') sfx('win');
   renderHUD(true); saveGame(true);
-  const step = A.steps[A.steps.length - 1];
   openSimpleModal('🌍 연계 완료 — ' + A.title, `<div class="bt-res" id="celeb-result" data-celeb="${id}" data-branch="${esc(ar.branch || '')}">
       <div class="bt-res-hero">🌍 <b>${esc(A.title)}</b> — ${esc(A.npc)}의 연계 미션 완료!</div>
       <div class="bt-res-loot"><b>보상</b> — ${res.lines.map(esc).join(' · ')}</div>
+      ${epi ? `<div class="celeb-epilogue" id="celeb-epilogue"><b>✉️ 후속 소식</b> — ${esc(epi)}${clue ? `<div class="celeb-clue">🔎 ${esc(clue)}</div>` : ''}${rg > 0 ? `<div class="celeb-regard">💛 ${esc(A.npc)}의 호감 +${rg}</div>` : ''}</div>` : ''}
       <p class="tiny" style="margin-top:5px;">🌍 세계 인연 ${celebArcDoneCount()}/${celebArcOrder().length} 완료</p>
       <div style="margin-top:6px;text-align:center;"><button class="primary" id="celeb-result-close" onclick="closeGenericModal()">계속 항해</button></div>
     </div>`);
@@ -25548,6 +26258,7 @@ function celebOnNavalFinish(b, win){
   if (!step || !step.act || step.act.type !== 'battle') return;
   if (!win){ addLog('⚓ 세계 인연 — ' + A.title + ': 해전 패배… 다시 도전할 수 있다'); return; }
   ar.step = Math.min(A.steps.length - 1, ar.step + 1);
+  _celebPlay = { id, step: ar.step, phase: 'main', beat: 0, replyKey: null };
   addLog('⚓ 세계 인연 — ' + A.title + ': 해전 승리! 연계 미션 진행');
   state._celebPendingOpen = id;
   saveGame(true);

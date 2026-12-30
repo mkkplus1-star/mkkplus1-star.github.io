@@ -870,6 +870,28 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
 .celeb-goal{font-size:11.5px;font-weight:800;color:#6b4a1c;background:#fff6df;border:1px solid #e0c37f;border-radius:5px;padding:3px 7px;margin:4px 0}
 .celeb-goal.ok{color:#2c6a37;border-color:#7fae6a;background:#eef6e6}
 .celeb-prog{font-size:11px;color:#6b4a1c;margin:2px 0 0}
+/* ===== v3.9.41 — world-bond dialogue-drama (beat) card ===== */
+.celeb-dlg{background:#fffdf5;border:1.5px solid #d8bf88;border-radius:8px;padding:8px 10px 9px;margin:5px 0 6px}
+.celeb-dlg-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px}
+.celeb-scene-tag{display:inline-block;min-width:0;font-size:10px;font-weight:800;line-height:1.35;color:#f6e2c0;background:#3a2620;border:1px solid #c9a04a;border-radius:10px;padding:2px 8px;word-break:keep-all;overflow-wrap:break-word}
+.celeb-dots{display:flex;gap:4px;align-items:center;flex-shrink:0}
+.celeb-dots i{display:block;width:9px;height:9px;border-radius:50%;border:1.5px solid #b58a3a;background:transparent}
+.celeb-dots i.on{background:#c99a3e}
+.celeb-dots i.now{background:#a62c2c;border-color:#7a1f1f}
+.celeb-scene{font-size:11.5px;line-height:1.5;color:#5c4630;margin:0 0 6px;word-break:keep-all;overflow-wrap:break-word}
+.celeb-lines{display:flex;flex-direction:column;gap:5px}
+.celeb-say{display:flex;gap:5px;align-items:baseline;font-size:12.5px;line-height:1.5;word-break:keep-all;overflow-wrap:break-word}
+.celeb-say .celeb-who{flex-shrink:0;font-size:10.5px;font-weight:900;line-height:1.6;color:#8a2f2f;background:#f6e3c4;border:1px solid #dcc08a;border-radius:4px;padding:0 5px;white-space:nowrap}
+.celeb-say.me .celeb-who{color:#1d4e6b;background:#e1eef6;border-color:#9ec4dc}
+.celeb-say span{min-width:0}
+.celeb-acts .sc-btn{min-height:44px}
+.celeb-acts .celeb-choice{min-height:44px;text-align:left;padding:7px 9px}
+.celeb-acts .celeb-choice b{font-size:12.5px;line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:break-word}
+.celeb-acts .celeb-choice .sc-sub{font-size:10.5px;line-height:1.35;margin-top:2px;white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:break-word}
+#celeb-close-btn{min-height:40px}
+.celeb-epilogue{font-size:12px;line-height:1.5;background:#fff6df;border:1px solid #e0c37f;border-radius:6px;padding:7px 9px;margin-top:7px;word-break:keep-all;overflow-wrap:break-word}
+.celeb-epilogue .celeb-clue{color:#2c4a6a;font-weight:700;margin-top:3px}
+.celeb-epilogue .celeb-regard{color:#8a5a12;font-weight:800;margin-top:3px}
 .ost-ad-btn{font-size:11px !important}
 @media (max-width:700px){
   .cmd-stat-badge{font-size:9.5px;padding:0 6px}
@@ -881,6 +903,8 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
   .bt-tactic .sub{font-size:8px}
   .celeb-title{font-size:12px}
   .celeb-line{font-size:11.5px}
+  .celeb-say{font-size:12px}
+  .celeb-scene{font-size:11px}
 }
 
 
@@ -25021,14 +25045,21 @@ function mythChronicleHtml(){
 }
 
 
-
-
-
-
-
-
-
+/* ============================================================================
+   part 19 (v3.9.2 -> v3.9.41) — six iconic world figures x 2-3 step linked missions
+   · Venice: Galileo (telescope glass lens) · London: Shakespeare (sea-adventure interview)
+   · Calcutta: Birbal of Akbar's court (edict of tolerance & spice dispute) · Istanbul: Ottoman admiral (Mediterranean pirate sweep)
+   · Macao: Matteo Ricci (exchange of East-West world maps) · Callao/Lima: Andes silver ship affair (chase or ignore)
+   · Starts on first call at the port · saved/restored in state.celebArcs · zero external links
+   v3.9.41 — every step is now a short dialogue drama: scene description + spoken lines in beats
+   (dialogue-card UI: portrait, title, scene tag, progress dots, [Next]). Each choice is followed by its own
+   reaction scene (reply); finishing leaves a one-line follow-up letter log (✉️) plus a clue / regard record.
+   The save shape (state.celebArcs: step/status/branch) is unchanged — old saves stay fully compatible.
+============================================================================ */
 const CELEB_ARC_LS_NOTE = 'Linked mission progress is saved in your save';
+const CELEB_ME = 'You';
+const CELEB_NEXT = 'Next';
+const CELEB_FINISH = 'Take the reward';
 
 function celebArcOrder(){ return ['galileo', 'shakespeare', 'birbal', 'ottoman', 'matteoricci', 'andes']; }
 
@@ -25041,104 +25072,649 @@ function celebVisitStats(){
 
 const CELEB_ARCS = {
   galileo: {
-    id:'galileo', npc:'Galileo Galilei', npcTitle:'Astronomer of Padua', portrait:'galileo', icon:'🔭', faction:'Venice',
+    id:'galileo', npc:'Galileo Galilei', short:'Galileo', npcTitle:'Astronomer of Padua', portrait:'galileo', icon:'🔭', faction:'Venice',
     region:'Europe', city:'Venice', portIds:['venice'], title:'Telescope Glass Lens Request',
     steps:[
-      { key:'intro', ttl:'First Meeting', text:'“To see farther into the night sky I need finely ground lens glass. Bring me 3 Glass & Mirrors and I will share my observations.”',
+      { key:'intro', ttl:'First Meeting',
+        beats:[
+          { tag:'🌙 Murano Island · Glass Workshop, Deep Night',
+            scene:'Furnace light wavers on the black canal. Galileo holds a freshly ground lens up to the candle.',
+            lines:[
+              { s:'npc', t:'The masters of Murano handle glass like fire. A lens ground this true is rare.' },
+              { s:'me', t:'A Venetian astronomer — I thought you watched the stars.' },
+              { s:'npc', t:'I teach mathematics at Padua. By day I read the university’s books; by night, this lens.' }
+            ] },
+          { tag:'🕯 Workshop Window · After San Marco’s Bell',
+            scene:'The glassmaker locks the door and lowers the flame. Galileo’s voice drops with it.',
+            lines:[
+              { s:'npc', t:'My colleagues whisper that I steal looks at the sky. The Holy Office frightens me too.' },
+              { s:'npc', t:'Still, to see farther into the night I need three finely ground lenses.' },
+              { s:'me', t:'Three lenses — I will find them wherever they are sold.' }
+            ] }
+        ],
         act:{ type:'accept', label:'Accept the request' } },
-      { key:'deliver', ttl:'Procure Special Glass', text:'“Venice, London or Amsterdam — any will do. Bring me 3 fine glass (Glass & Mirrors).”',
+      { key:'deliver', ttl:'Procure Special Glass',
+        beats:[
+          { tag:'📦 Murano Workshop · Opening the Glass Case',
+            scene:'As the lid lifts, candlelight runs along the rim of each lens. Galileo lifts them one by one.',
+            lines:[
+              { s:'npc', t:'Venice or London, either will do. Bring me three fine lenses (Glass & Mirrors).' },
+              { s:'npc', t:'Murano soda glass, too. You picked only the pieces untouched by other hands.' },
+              { s:'me', t:'I nearly dropped them a dozen times on the voyage here.' }
+            ] }
+        ],
         goal:{ type:'goods', id:'glass', qty:3 }, act:{ type:'deliver', label:'Hand over 3 Glass' } },
-      { key:'observe', ttl:'Observation Successful', text:'“A finely ground lens! Come, shall we watch the night sky together? What will you record?”',
+      { key:'observe', ttl:'Observation Successful',
+        beats:[
+          { tag:'🌌 San Marco Campanile · Midnight',
+            scene:'Venice’s roofs and lagoon sink into a black sheen. Galileo sets the new telescope on the parapet.',
+            lines:[
+              { s:'npc', t:'Look at the Moon. Not a smooth sphere — mountains and valleys cast their shadows across it.' },
+              { s:'npc', t:'Aristotle called the Moon a perfect sphere. These eyes say otherwise.' },
+              { s:'me', t:'Then what shall we record from this observation?' }
+            ] },
+          { tag:'🖋 Observation Notebook · Taking Up the Quill',
+            scene:'Galileo weighs his gaze between the Moon and Jupiter. Night wind turns the notebook’s corner.',
+            lines:[
+              { s:'npc', t:'The mountains of the Moon, or those small stars circling Jupiter?' },
+              { s:'npc', t:'Either will rest in the Venetian archive. Write down what you saw.' }
+            ] }
+        ],
         choices:[
-          { key:'moon', label:'Draws the mountains of the Moon', sub:'Intellect +2 · Renown +4 · Sight & Discovery Radius +8%', reward:'The mountains and craters of the Moon — his observations remain in the Venetian archive.' },
-          { key:'jupiter', label:'Records four moons of Jupiter', sub:'Intellect +3 · Renown +2 · Sight & Discovery Radius +8%', reward:'Four small stars circling Jupiter — his observations remain.' }
+          { key:'moon', label:'Draws the mountains of the Moon', sub:'Intellect +2 · Renown +4 · Sight & Discovery Radius +8%',
+            reward:'The mountains and craters of the Moon — his observations remain in the Venetian archive.',
+            reply:[
+              { tag:'🌗 Under the Moonlight · The Quill Moves',
+                scene:'Light and shadow lock like teeth along the Moon’s rim. Galileo traces the line with a fingertip.',
+                lines:[
+                  { s:'npc', t:'Measure the shadow’s length and you get the height of the mountain. Valleys on the Moon, like on Earth.' },
+                  { s:'me', t:'With this drawing, will even the university hold its tongue?' }
+                ] },
+              { tag:'📜 Venetian Archive · Observation Plate',
+                scene:'A single observation plate is sealed in red wax. Under the lamp Galileo smiles quietly.',
+                lines:[
+                  { s:'npc', t:'I’ll keep it. But I promise — the day this lens sees farther, your name will be written beside mine.' },
+                  { s:'me', t:'I’ll wait for that day. The night sky has not yet opened fully to anyone.' }
+                ] }
+            ],
+            epilogue:'News from Venice — Galileo’s plate of the lunar mountains now hangs in the archive. The university lecture rooms have begun to whisper about it.',
+            clue:'Mountains of the Moon — Galileo’s margin note: measure the shadow, and the Moon’s mountains reveal their height.',
+            regard:2 },
+          { key:'jupiter', label:'Records four moons of Jupiter', sub:'Intellect +3 · Renown +2 · Sight & Discovery Radius +8%',
+            reward:'Four small stars circling Jupiter — his observations remain.',
+            reply:[
+              { tag:'✨ Beside Jupiter · Four Small Stars',
+                scene:'Overlaying three sketches from one night, four small lights shift their line beside the thick star.',
+                lines:[
+                  { s:'npc', t:'They change places every night. Stars circling Jupiter like moons — no one has recorded this.' },
+                  { s:'npc', t:'Presented to the Medici, it would bring patronage. But you saw them first.' }
+                ] },
+              { tag:'🖋 Observation Notebook · Star Chart',
+                scene:'Four orbits joined by dotted lines fill the page. Galileo stops the tip of his quill.',
+                lines:[
+                  { s:'npc', t:'Who knows if this record will turn the world over. The university’s desks will feel too narrow now.' },
+                  { s:'me', t:'To have seen that sky with you is honour enough.' }
+                ] }
+            ],
+            epilogue:'News from Venice — Galileo’s notebook on the four small stars beside Jupiter is spreading among scholars.',
+            clue:'Four Moons of Jupiter — four small stars that change places nightly, traced in dotted orbits in the notebook.',
+            regard:3 }
         ] }
     ]
   },
   shakespeare: {
-    id:'shakespeare', npc:'William Shakespeare', npcTitle:'London Playwright', portrait:null, icon:'🎭', faction:'England',
+    id:'shakespeare', npc:'William Shakespeare', short:'Shakespeare', npcTitle:'London Playwright', portrait:null, icon:'🎭', faction:'England',
     region:'Europe', city:'London', portIds:['london'], title:'Cover a Sea Adventure',
     steps:[
-      { key:'intro', ttl:'First Meeting', text:'“I wish to fill my stage with tales from beyond the sea. Will you tell me of your voyages?”',
+      { key:'intro', ttl:'First Meeting',
+        beats:[
+          { tag:'🎭 South Bank of the Thames · Behind the Globe Stage',
+            scene:'The afternoon crowd is gone; straw dust and river smell hang in the yard. A shabby man rolls up his sleeves and comes over.',
+            lines:[
+              { s:'npc', t:'Fine cheering today. Yet what everyone remembers is the last act, where the sea comes out.' },
+              { s:'npc', t:'I want to fill my stage with tales from beyond the sea. Will you tell me of your voyages?' },
+              { s:'me', t:'If my voyage reached the stage… what story would suit it?' }
+            ] },
+          { tag:'📜 Backstage · Beside the Scripts',
+            scene:'The playwright pushes aside a stack of scripts and drags up a stool. The yard outside is still loud.',
+            lines:[
+              { s:'npc', t:'What happens aboard a ship is in no book. Currents, cannon fire — tell it as you saw it.' },
+              { s:'npc', t:'So, what will you choose for the stage?' }
+            ] },
+          { tag:'🪶 Backstage · Black Ink',
+            scene:'William takes his quill and pushes a blank sheet toward you. From the river comes the sound of oars.',
+            lines:[
+              { s:'npc', t:'The people in the Globe yard have never set foot on a ship. Fill their ears with your tale.' },
+              { s:'me', t:'I’ll bring you the smell and the sound of the sea, just as it was.' }
+            ] }
+        ],
         act:{ type:'accept', label:'Share a Tale' } },
-      { key:'pick', ttl:'Interview — What Story Is It?', text:'“Which tale stuck most in your ear?”',
+      { key:'pick', ttl:'Interview — What Story Is It?',
+        beats:[
+          { tag:'🪶 Theatre Yard · Wind off the Thames',
+            scene:'A player paints a new backdrop on the stage. William tilts his head, quill in hand.',
+            lines:[
+              { s:'npc', t:'Which tale will stop the audience’s breath? You choose.' },
+              { s:'me', t:'Since boarding this ship I have seen three things. If I must choose…' }
+            ] }
+        ],
         choices:[
           { key:'battle', label:'Battle Cries at Sea — Tales of Sinking and Boarding', sub:'Requires 1 naval victory · Renown +6 · Patronage 120 Ducats',
             reqText:'Requires 1 naval victory', req:(st) => ((st.stats && st.stats.wins) || 0) + ((st.stats && st.stats.sunkTotal) || 0) >= 1,
-            reward:'Cannon fire and battle cries — the audience held its breath.' },
+            reward:'Cannon fire and battle cries — the audience held its breath.',
+            reply:[
+              { tag:'⚔️ Rehearsal Stage · Wooden Cannon Fire',
+                scene:'William swings his arm as if drawing a sword in the air. A player making cannon noise bites back a laugh.',
+                lines:[
+                  { s:'npc', t:'Hulls crashing together, the bite of powder smoke, cries pouring over the deck — that will be the first act.' },
+                  { s:'npc', t:'We’ll make the cannon with drum and powder. So the yard forgets to breathe.' }
+                ] },
+              { tag:'🎭 On Stage · First Draft of Act One',
+                scene:'William sets down the quill and points at the stage cloth. The yard stamps its feet in answer.',
+                lines:[
+                  { s:'me', t:'Powder was not what turned the tide. It was the cries of sailors staking their lives.' },
+                  { s:'npc', t:'Good. Londoners know that cry themselves. I will write the rest.' }
+                ] }
+            ],
+            epilogue:'News from London — the sea-battle act at the Globe filled the house on its premiere night. They say the roar carried across the Thames.',
+            clue:'Premiere Reaction — the yard rose to its feet at the cannon fire. Next act’s first line: “The waves erase a sailor’s name.”',
+            regard:2 },
           { key:'voyage', label:'Yarns of Distant Seas — Scenery Beyond the Map', sub:'Requires 1,500km+ sailed or 8 ports visited · Renown +4 · Patronage 100 Ducats',
             reqText:'Requires 1,500km sailed or 8 ports visited', req:(st) => ((st.stats && st.stats.distanceKm) || 0) >= 1500 || (st.visitedPorts || []).length >= 8,
-            reward:'A tale of unfamiliar stars and stormy waves — mist falls on the stage.' },
+            reward:'A tale of unfamiliar stars and stormy waves — mist falls on the stage.',
+            reply:[
+              { tag:'🌫 On Stage · Mist and Sails',
+                scene:'William hangs two blue cloths; a player rolls out a wooden box.',
+                lines:[
+                  { s:'npc', t:'The map’s edge, unfamiliar stars, an island thrown up by storm — mist and one wooden ship will be all we need.' },
+                  { s:'npc', t:'People fear what lies beyond the sea, and yet they long to see it.' }
+                ] },
+              { tag:'⛵ On Stage · The Distant Isle',
+                scene:'A storm bell rings backstage; the players ripple black cloth like waves.',
+                lines:[
+                  { s:'me', t:'A sea that even the compass could not be trusted in. And still I set out again.' },
+                  { s:'npc', t:'That is the theatre. An island of sails raised in the face of fear.' }
+                ] }
+            ],
+            epilogue:'News from London — the act of mist and a distant isle opened at the Globe. They say the audience wept at the tale of unfamiliar stars.',
+            clue:'Premiere Reaction — mist and a single wooden ship. The audience wept at a landscape beyond the map.',
+            regard:2 },
           { key:'log', label:'Honestly — hand over the voyage log as written', sub:'Renown +2 · Patronage 50 Ducats',
-            reward:'A single voyage log read cover to cover — a play in itself.' }
+            reward:'A single voyage log read cover to cover — a play in itself.',
+            reply:[
+              { tag:'📖 Backstage · Pages of the Voyage Log',
+                scene:'William turns the salt-smelling log slowly from the first page.',
+                lines:[
+                  { s:'npc', t:'Date, wind, water… dull as a ledger. But here, where your hand shook, there is a mark.' },
+                  { s:'me', t:'That was the day I nearly died. So I dressed nothing up.' }
+                ] },
+              { tag:'🖋 Backstage · First Line of the Script',
+                scene:'The playwright closes the book, shuts his eyes a moment, then takes up the quill again.',
+                lines:[
+                  { s:'npc', t:'Undressed, it is more frightening. Too harsh for the stage as it stands — I will cut half of it.' },
+                  { s:'me', t:'If you keep it true, that is enough for me.' }
+                ] }
+            ],
+            epilogue:'News from London — a quiet act copied straight from the voyage log has opened. Without a cannon shot, it made the heaviest silence.',
+            clue:'Premiere Reaction — “Date, wind, water.” An act without cannon fire made the heaviest silence.',
+            regard:1 }
         ] },
-      { key:'final', ttl:'Performance Successful', text:'“Your tale filled my stage. Here is the patronage I promised.”',
+      { key:'final', ttl:'Performance Successful',
+        beats:[
+          { tag:'🎭 The Globe · Curtain Rises',
+            scene:'The straw-strewn yard is packed to the walls. Boats crowd toward the theatre from across the Thames.',
+            lines:[
+              { s:'npc', t:'Now the curtain rises. Tonight this stage is yours.' },
+              { s:'me', t:'They will hear the cheering across the river.' }
+            ] }
+        ],
+        branchBeats:{
+          battle:[
+            { tag:'🎭 The Globe · The Sea-Battle Act, Premiere',
+              scene:'The drum cuts the rhythm. Powder smoke rolls over the stage and the yard erupts in a single roar.',
+              lines:[
+                { s:'npc', t:'Did you see? They all stood at the cannon. Your cry shook this Globe.' },
+                { s:'npc', t:'Every face in that yard has just died on a deck and come back.' }
+              ] },
+            { tag:'🎭 After the Curtain · Backstage',
+              scene:'Players laugh as they wipe off their paint. William pulls a heavy purse from his pocket.',
+              lines:[
+                { s:'npc', t:'Your promised patronage. And — I wrote a fine line for the next act.' },
+                { s:'npc', t:'“The waves erase a sailor’s name.” …Out of your story.' }
+              ] }
+          ],
+          voyage:[
+            { tag:'🎭 The Globe · The Misty Isle Act, Premiere',
+              scene:'Blue cloth unfurls; the audience rises on tiptoe. A wooden ship emerges from the mist.',
+              lines:[
+                { s:'npc', t:'When the players shook that black cloth, you could hear waves in the yard.' },
+                { s:'npc', t:'All I told was what lies beyond the map, and they wiped tears at the sight.' }
+              ] },
+            { tag:'🎭 After the Curtain · Backstage',
+              scene:'Candles move behind the stage cloth. William shakes out his damp sleeve and offers the purse.',
+              lines:[
+                { s:'npc', t:'Your promised patronage. The sea you saw now belongs to London’s stage.' },
+                { s:'npc', t:'Next time bring a sea farther than mist. The stage is always empty.' }
+              ] }
+          ],
+          log:[
+            { tag:'🎭 The Globe · The Voyage-Log Act, Premiere',
+              scene:'A single player stands alone on the stage, quietly reading from a book. The rowdy yard falls still.',
+              lines:[
+                { s:'npc', t:'I did not think plain words could speak so loud. This act truly died in silence.' },
+                { s:'npc', t:'“Date, wind, water.” Three words made a silence heavier than cannon fire.' }
+              ] },
+            { tag:'🎭 After the Curtain · Backstage',
+              scene:'The audience rises only after a long while. William hands over the purse with ink-stained fingers.',
+              lines:[
+                { s:'npc', t:'Your promised patronage. Who knew an honest log could be a play?' },
+                { s:'npc', t:'Keep a log on your next voyage. The stage will wait for your dates and winds.' }
+              ] }
+          ]
+        },
         act:{ type:'finish', label:'Accept the Patronage' } }
     ]
   },
   birbal: {
-    id:'birbal', npc:'Birbal', npcTitle:'Vizier of Emperor Akbar', portrait:'birbal', icon:'📜', faction:'Mughal',
+    id:'birbal', npc:'Birbal', short:'Birbal', npcTitle:'Vizier of Emperor Akbar', portrait:'birbal', icon:'📜', faction:'Mughal',
     region:'Indian Ocean', city:'Calcutta', portIds:['kolkata'], title:'The Edict of Tolerance and the Spice Dispute',
     steps:[
-      { key:'intro', ttl:'First Meeting', text:'“The spice merchants are quarreling over the Emperor\'s edict of tolerance. Will you step in?”',
+      { key:'intro', ttl:'First Meeting',
+        beats:[
+          { tag:'🌿 Bengal River Port · Garden of the Mughal Residency',
+            scene:'Saffron drifts through a walled garden. The vizier folds his fan and walks down to the pond.',
+            lines:[
+              { s:'npc', t:'By the Emperor’s edict of tolerance every warehouse in this port has a new scale. Now the spice merchants are at each other’s throats.' },
+              { s:'me', t:'Over a scale?' },
+              { s:'npc', t:'A scale weighs; it does not tell men to press each other down. Will you step in?' }
+            ] },
+          { tag:'🕌 Court Garden · By the Pond',
+            scene:'Two groups of merchants glare from the shade. One is local Bengali; the other has crossed the sea.',
+            lines:[
+              { s:'npc', t:'One side claims a monopoly on spice; the other waves the Emperor’s edict and demands to search the warehouses.' },
+              { s:'npc', t:'To split a knot without drawing a blade — that is the craft Akbar’s court has learned.' }
+            ] }
+        ],
         act:{ type:'accept', label:'Take on the Mediation' } },
-      { key:'pick', ttl:'Dispute Resolution — What Will You Do', text:'“Will you settle it by diplomacy, or by tearing into the scene?”',
+      { key:'pick', ttl:'Dispute Resolution — What Will You Do',
+        beats:[
+          { tag:'🪭 By the Pond · Seats for Two Merchants',
+            scene:'Birbal sits between the two merchants and folds his fan slowly. Shadows waver on the water.',
+            lines:[
+              { s:'npc', t:'How will you act? Seat them in the garden and settle it with words, or tear into the warehouses yourself?' },
+              { s:'me', t:'Some things must be shown in the open; others should be set on a knee.' }
+            ] }
+        ],
         choices:[
-          { key:'diplomacy', label:'Diplomatic Mediation — seat both sides\' envoys at court', sub:'Renown +4 · Mughal relations +10 · Purchase −3%',
-            reward:'Both sides signed a formula of reconciliation at court.' },
+          { key:'diplomacy', label:'Diplomatic Mediation — seat both sides’ envoys at court', sub:'Renown +4 · Mughal relations +10 · Purchase −3%',
+            reward:'Both sides signed a formula of reconciliation at court.',
+            reply:[
+              { tag:'🤝 Garden · The Seats Are Set',
+                scene:'The two merchants sit facing each other. Birbal spreads the Emperor’s edict between them.',
+                lines:[
+                  { s:'npc', t:'The first line of the edict reads — “Whatever god, whatever merchant, stands on the same scale.”' },
+                  { s:'me', t:'The more one claims monopoly, the farther from the scale. Spice rises in value when shared.' }
+                ] },
+              { tag:'📜 Garden · A Formula of Reconciliation',
+                scene:'Both merchants stamp the same sheet. Relieved laughter moves through the garden.',
+                lines:[
+                  { s:'npc', t:'Well done. You turned the board with words instead of a blade. The Emperor will love this ending.' },
+                  { s:'me', t:'Even merchants now know tolerance outlasts monopoly.' }
+                ] }
+            ],
+            epilogue:'News from Bengal — by Birbal’s mediation the spice merchants stood before the same scale. The Mughal court praised the formula of reconciliation.',
+            clue:'Edict of Tolerance — “Whatever god, whatever merchant, stands on the same scale.”',
+            regard:2 },
           { key:'investigate', label:'Merchant Inspection — examine the warehouse ledger yourself', sub:'Ducats +60 · Mughal relations +6 · Purchase −3%',
-            reward:'Hidden hoarding in the ledgers was exposed — the merchants paid fines.' }
+            reward:'Hidden hoarding in the ledgers was exposed — the merchants paid fines.',
+            reply:[
+              { tag:'🏚 Riverside Warehouse · Opening the Ledgers',
+                scene:'Pepper and cinnamon sacks fill the warehouse. Turning a ledger’s corner reveals pages of a different ink.',
+                lines:[
+                  { s:'npc', t:'Hidden hoarding. A second ledger written after the edict. The ledger was the trouble, not the scale.' },
+                  { s:'me', t:'Lay this before the court and the trick is exposed.' }
+                ] },
+              { tag:'⚖ Before the Warehouse · Fining the Merchants',
+                scene:'Birbal taps the ledger with his fan. The overseas traders’ faces stiffen.',
+                lines:[
+                  { s:'npc', t:'The fine goes to the treasury, a share of spice to the city wall. And the new scale returns to this warehouse.' },
+                  { s:'me', t:'A faster ending than diplomacy.' }
+                ] }
+            ],
+            epilogue:'News from Bengal — the hidden hoarding found in the warehouse ledgers brought fines; new scales now hang in every warehouse.',
+            clue:'The Hidden Ledger — the ledger written after the edict proved more fearsome than the new scale.',
+            regard:1 }
         ] },
-      { key:'final', ttl:'Issuing the Edict', text:'“The Emperor knows your service. In Mughal ports your trade will be treated well.”',
+      { key:'final', ttl:'Issuing the Edict',
+        beats:[
+          { tag:'📜 Court Garden · Unrolling the Edict',
+            scene:'A scroll sealed in red wax is spread on the pond parapet. The merchants hold their breath.',
+            lines:[
+              { s:'npc', t:'The Emperor himself has heard how this dispute ended.' },
+              { s:'me', t:'Then which ending shall be written into the record?' }
+            ] }
+        ],
+        branchBeats:{
+          diplomacy:[
+            { tag:'🕊 Court Garden · The Day the Scale of Peace Was Hung',
+              scene:'The sealed edict is hung on the garden rail. Merchants line up before the scale one by one.',
+              lines:[
+                { s:'npc', t:'The Emperor heard your name. “He loosed the spice monopoly with words,” he laughed.' },
+                { s:'npc', t:'Now anyone may weigh the same on this garden’s scale.' }
+              ] },
+            { tag:'🪶 At the Garden Gate · Receiving the Edict',
+              scene:'Birbal hands over a scroll. The Emperor’s seal is pressed in red wax.',
+              lines:[
+                { s:'npc', t:'In Mughal ports your trade will be treated well. And this tale will feed court laughter for years.' },
+                { s:'me', t:'An ending that outlasts a sack of spice.' }
+              ] }
+          ],
+          investigate:[
+            { tag:'📖 Court Garden · The Day the Ledgers Were Read',
+              scene:'Warehouse ledgers and fine documents lie beside the edict. Before the scale the merchants are speechless.',
+              lines:[
+                { s:'npc', t:'The Emperor read every ledger. “Fiercer than an honest scale is an honest ledger,” he said.' },
+                { s:'npc', t:'New scales hang in every spice warehouse, and your share of the fine is entered in the record.' }
+              ] },
+            { tag:'🪶 At the Garden Gate · Receiving the Edict',
+              scene:'Birbal hands over a scroll. The Emperor’s seal is pressed in red wax.',
+              lines:[
+                { s:'npc', t:'In Mughal ports your trade will be treated well. A court remembers those who can read a ledger.' },
+                { s:'me', t:'The ledger spoke before the scale did.' }
+              ] }
+          ]
+        },
         act:{ type:'finish', label:'Accept the Edict' } }
     ]
   },
   ottoman: {
-    id:'ottoman', npc:'Uluch Ali', npcTitle:'Ottoman Court Admiral', portrait:'uluch_ali', icon:'⚓', faction:'Ottoman',
+    id:'ottoman', npc:'Uluch Ali', short:'Uluch Ali', npcTitle:'Ottoman Court Admiral', portrait:'uluch_ali', icon:'⚓', faction:'Ottoman',
     region:'Middle East & Africa', city:'Istanbul', portIds:['istanbul'], title:'Mediterranean Pirate Sweep Request',
     steps:[
-      { key:'intro', ttl:'First Meeting', text:'“Barbary pirates swarm the Mediterranean. Destroy the pirate ships in these waters — I\'ll see to the guns and your renown.”',
+      { key:'intro', ttl:'First Meeting',
+        beats:[
+          { tag:'⚓ Bosphorus Strait · Tophane Admiral’s Residence',
+            scene:'Strait mist wets the gulls’ wings. The old admiral leans on a pillar and watches the far water. An old scar crosses his hand.',
+            lines:[
+              { s:'npc', t:'The Bosphorus hardly ever freezes. But that night at Lepanto, the sea itself was fire.' },
+              { s:'npc', t:'I could not save the fleet that day. I towed what ships remained back into this channel.' },
+              { s:'me', t:'Lepanto… I heard it was a defeat for the Ottomans.' }
+            ] },
+          { tag:'☕ Residence Colonnade · Cold Coffee',
+            scene:'The admiral sets down his cup and rises. Outside the window, galley masts stand in neat rows.',
+            lines:[
+              { s:'npc', t:'Ships were not all I lost. Young men at the oars, comrades from my Algiers years.' },
+              { s:'npc', t:'Now Barbary pirates swarm the Mediterranean again. Break the pirate ships off Istanbul for me.' },
+              { s:'npc', t:'Cannon and renown — I will see to those myself.' }
+            ] }
+        ],
         act:{ type:'accept', label:'Accept the Sweep Request' } },
-      { key:'battle', ttl:'Sortie Against Pirates', text:'“Sail off Istanbul and destroy the pirate flagship. Boarding duel is fine too.”',
+      { key:'battle', ttl:'Sortie Against Pirates',
+        beats:[
+          { tag:'🌊 Off Istanbul · Raising Sail',
+            scene:'Bosphorus wind pushes into the oars. On the horizon a black sail squats low.',
+            lines:[
+              { s:'npc', t:'There — the Barbary flagship. Turn away from afar and it slips.' },
+              { s:'npc', t:'Boarding duel is fine too. As for the chief, he is worth keeping alive.' }
+            ] },
+          { tag:'🏴 Before the Battle · Mist Lifts',
+            scene:'The enemy galley’s oars rise as one; a short drumbeat sounds from its deck.',
+            lines:[
+              { s:'npc', t:'Make our guns louder than theirs. I will be watching from here.' },
+              { s:'me', t:'Raising sail. I will not leave Istanbul’s waters empty.' }
+            ] }
+        ],
         battle:{ enemyName:'Mediterranean Barbary Pirates', portId:'istanbul', kind:'pirate', faction:null },
         act:{ type:'battle', label:'Sortie Against Pirates' } },
-      { key:'final', ttl:'Sweep Complete', text:'“Well done! What will you do with the pirate chief?”',
+      { key:'final', ttl:'Sweep Complete',
+        beats:[
+          { tag:'⚓ Istanbul · Back in Port',
+            scene:'The pirate flagship is towed in. Dockhands lower their oars; the admiral waits on the steps.',
+            lines:[
+              { s:'npc', t:'Well done! The strait is quiet again. I have wanted to hear that sound since Lepanto.' },
+              { s:'npc', t:'What will you do with the pirate chief?' }
+            ] }
+        ],
         choices:[
-          { key:'capture', label:'Bind the chief as a prisoner and hand him to the Admiral', sub:'Renown +2 extra · Ducats +120 · Gunpowder +40 · Naval cannon +5%', reward:'The pirate chief is locked in Istanbul\'s prison.' },
-          { key:'loot', label:'You return with only the supplies salvaged from the sunken ship', sub:'Ducats +30 extra · Ducats +120 · Gunpowder +40 · Naval cannon +5%', reward:'You returned laden with spoils.' }
+          { key:'capture', label:'Bind the chief as a prisoner and hand him to the Admiral', sub:'Renown +2 extra · Ducats +120 · Gunpowder +40 · Naval cannon +5%',
+            reward:'The pirate chief is locked in Istanbul’s prison.',
+            reply:[
+              { tag:'🗝 Admiral’s Residence · The Chief Dragged to Prison',
+                scene:'Bound, the chief is hauled toward the grey tower. The admiral nods, arms folded.',
+                lines:[
+                  { s:'npc', t:'Istanbul’s prison — he won’t last long there. A fine warning among pirates.' },
+                  { s:'npc', t:'For handling a captive properly, I pay the price.' }
+                ] },
+              { tag:'🪙 Residence Colonnade · The Promised Purse',
+                scene:'The admiral slides over a heavy purse and a powder cask. His scar gleams in the lamp.',
+                lines:[
+                  { s:'npc', t:'What was promised. And — I will speak to the gunners myself. Your cannon will fire differently now.' },
+                  { s:'me', t:'A gun blessed by the admiral of Lepanto… it cannot miss.' }
+                ] }
+            ],
+            epilogue:'News from Istanbul — the pirate chief is locked in Istanbul’s prison. Sailors in the taverns tell the tale over their cups.',
+            clue:'A Warning in Istanbul — word is spreading among pirates that their chief is jailed.',
+            regard:3 },
+          { key:'loot', label:'You return with only the supplies salvaged from the sunken ship', sub:'Ducats +30 extra · Ducats +120 · Gunpowder +40 · Naval cannon +5%',
+            reward:'You returned laden with spoils.',
+            reply:[
+              { tag:'📦 Dock · Salvaged Supplies',
+                scene:'Cannon, powder and flour sacks pile up on the quay as soldiers pocket their purses.',
+                lines:[
+                  { s:'npc', t:'The chief went to the sea, did he? Good enough. Supplies alone will quiet these waters a little.' },
+                  { s:'npc', t:'At Lepanto I counted the ships that came home, not the ones I lost. I count the same way today.' }
+                ] },
+              { tag:'🪙 Residence Colonnade · The Promised Purse',
+                scene:'The admiral pushes over the purse with a low laugh. A tower bell sounds at the colonnade’s end.',
+                lines:[
+                  { s:'npc', t:'What was promised. And — I will speak to the gunners myself. Your cannon will fire differently now.' },
+                  { s:'me', t:'A gun blessed by the admiral of Lepanto… it cannot miss.' }
+                ] }
+            ],
+            epilogue:'News from Istanbul — supplies from the pirate flagship are unloaded at the quay. Nobody asks where the chief went.',
+            clue:'Memory of Lepanto — the admiral counted the ships that came home, not those lost.',
+            regard:2 }
         ] }
     ]
   },
   matteoricci: {
-    id:'matteoricci', npc:'Matteo Ricci', npcTitle:'Jesuit Missionary · Cartographer', portrait:'matteoricci', icon:'🗺', faction:'Portugal',
+    id:'matteoricci', npc:'Matteo Ricci', short:'Matteo Ricci', npcTitle:'Jesuit Missionary · Cartographer', portrait:'matteoricci', icon:'🗺', faction:'Portugal',
     region:'East Asia', city:'Macao', portIds:['macao'], title:'Exchange of East–West World Maps',
     steps:[
-      { key:'intro', ttl:'First Meeting', text:'“I wish to trade world maps. Show me how many ports on different continents you have visited.”',
+      { key:'intro', ttl:'First Meeting',
+        beats:[
+          { tag:'🗺 Macao · Study on St. Paul’s Hill',
+            scene:'Church bells spread over the peninsula. European maps and Chinese scrolls lie stacked on every desk.',
+            lines:[
+              { s:'npc', t:'Eastern paper and Western ink first met on this desk. I draw maps in this study.' },
+              { s:'npc', t:'The sea is one unbroken line, yet on maps East and West still do not know each other.' },
+              { s:'me', t:'So you wish to exchange the world maps of East and West.' }
+            ] },
+          { tag:'⏳ Study Window · Hourglass',
+            scene:'Ricci turns the hourglass and rolls a bronze globe across his palm.',
+            lines:[
+              { s:'npc', t:'Show me how many ports on how many continents you have visited. Only measured records from rough seas change a map.' },
+              { s:'npc', t:'Twelve ports and three seas or more — have you sailed them?' }
+            ] }
+        ],
         act:{ type:'accept', label:'Show the map' } },
-      { key:'verify', ttl:'Voyage Log Certification', text:'“Visit 12 ports and 3 seas, and I will hand you the new world map I have drawn.”',
+      { key:'verify', ttl:'Voyage Log Certification',
+        beats:[
+          { tag:'📐 Study · Voyage Records Spread Out',
+            scene:'With each turn of the log, Ricci marks a small dash in the map’s margin with his brush.',
+            lines:[
+              { s:'npc', t:'Visit 12 ports and 3 seas, and I will hand you the new world map I have drawn.' },
+              { s:'npc', t:'These marks are your measured traces on the sea. The road you walked becomes the map’s scale.' }
+            ] }
+        ],
         goal:{ type:'visits' }, act:{ type:'verify', label:'Certify the voyage log' } },
-      { key:'final', ttl:'World Map Exchange', text:'“East and West on a single sheet. With this map, I\'ll give you one more clue to seas not yet charted.”',
+      { key:'final', ttl:'World Map Exchange',
+        beats:[
+          { tag:'🌏 Study · The Finished Kunyu Wanguo Quantu',
+            scene:'A great scroll covers the desk. On blue water East Asia and Europe lie side by side on one sheet.',
+            lines:[
+              { s:'npc', t:'This map shall be called the Kunyu Wanguo Quantu (坤輿萬國全圖). East and West on a single sheet.' },
+              { s:'npc', t:'And here — one more clue to seas not yet charted.' }
+            ] },
+          { tag:'🖌 Before the Map · Where the Brush Stops',
+            scene:'Ricci points to an empty stretch of sea in the map’s margin.',
+            lines:[
+              { s:'npc', t:'Between East and West there is a waterway no one has yet measured.' },
+              { s:'npc', t:'Will you present this map to the Academy library, or load it aboard and sail for distant seas?' }
+            ] }
+        ],
         choices:[
-          { key:'archive', label:'Present the map to the Academy library', sub:'Intellect +3 · Renown +3 · Clue to an undiscovered sea', reward:'The world map hangs in the Macao Academy library.' },
-          { key:'aboard', label:'Load the map aboard and sail for distant seas', sub:'Intellect +3 · Ducats +60 · Clue to an undiscovered sea', reward:'Hung the map on the cabin wall and raised sail.' }
+          { key:'archive', label:'Present the map to the Academy library', sub:'Intellect +3 · Renown +3 · Clue to an undiscovered sea',
+            reward:'The world map hangs in the Macao Academy library.',
+            reply:[
+              { tag:'📚 St. Paul’s Library · The Map Is Hung',
+                scene:'Beneath a high window the Kunyu Wanguo Quantu is hung in a heavy wooden frame. The bells sound again.',
+                lines:[
+                  { s:'npc', t:'Scholars who do not know the far sea will see the eastern sky for the first time today.' },
+                  { s:'npc', t:'The map stays here; your name will stay on it.' }
+                ] },
+              { tag:'🖋 Study · Afterimage in the Margin',
+                scene:'Ricci rinses his brush and touches the scroll’s edge once more.',
+                lines:[
+                  { s:'me', t:'I never thought to see two worlds meet on one sheet.' },
+                  { s:'npc', t:'That is why maps are drawn — so each may recognise the other.' }
+                ] }
+            ],
+            epilogue:'News from Macao — the Kunyu Wanguo Quantu hangs in St. Paul’s library. East and West have met on a single sheet.',
+            clue:'Kunyu Wanguo Quantu — a map holding the seas of East and West on one sheet remains in the library.',
+            regard:2 },
+          { key:'aboard', label:'Load the map aboard and sail for distant seas', sub:'Intellect +3 · Ducats +60 · Clue to an undiscovered sea',
+            reward:'Hung the map on the cabin wall and raised sail.',
+            reply:[
+              { tag:'⛵ Macao Quay · The Night the Map Is Loaded',
+                scene:'The scroll hangs on the cabin wall. Blue water sways under the lamp.',
+                lines:[
+                  { s:'npc', t:'You are the first to load a map aboard. The ship moves and the map stays still — and the two travel together.' },
+                  { s:'me', t:'Unrolled on distant seas, this map will already have that water drawn on it.' }
+                ] },
+              { tag:'🖋 Study · Afterimage in the Margin',
+                scene:'Ricci rinses his brush and touches the scroll’s edge once more.',
+                lines:[
+                  { s:'me', t:'I never thought to see two worlds meet on one sheet.' },
+                  { s:'npc', t:'That is why maps are drawn — so each may recognise the other.' }
+                ] }
+            ],
+            epilogue:'News from Macao — Matteo Ricci’s world map has set out for distant seas aboard a ship.',
+            clue:'Kunyu Wanguo Quantu — a world map carried to distant seas; East and West met on one sheet.',
+            regard:2 }
         ] }
     ]
   },
   andes: {
-    id:'andes', npc:'Viceroy\'s Inquisitor', npcTitle:'Lima · The Andes Silver Ship Affair', portrait:null, icon:'🪙', faction:'Spain',
+    id:'andes', npc:'Viceroy’s Inquisitor', short:'Inquisitor', npcTitle:'Lima · The Andes Silver Ship Affair', portrait:null, icon:'🪙', faction:'Spain',
     region:'Atlantic & Americas', city:'Callao (Lima)', portIds:['callao'], title:'The Andes Silver Ship Affair',
     steps:[
-      { key:'intro', ttl:'First Meeting', text:'“Silver dug from Potosí is carried off on the treasure fleet every night. Will you track the fleet, or look away?”',
+      { key:'intro', ttl:'First Meeting',
+        beats:[
+          { tag:'🏔 Callao Quay · The Andes Wind',
+            scene:'Cold Andean wind pours over the coastal desert. The inquisitor’s black cloak stirs under the lamp.',
+            lines:[
+              { s:'npc', t:'Silver dug from Potosí’s mountain vanishes on a ship every night.' },
+              { s:'npc', t:'Not a royal fifth, not even entered in the ledgers.' },
+              { s:'me', t:'Every night?' }
+            ] },
+          { tag:'🕯 Warehouse Shade on the Quay · Dark Lanterns',
+            scene:'At the far quay a ship lies bare-poled with its lights out. Porters move crates in silence.',
+            lines:[
+              { s:'npc', t:'Will you track the silver ship, or look away?' },
+              { s:'npc', t:'Track it and you will meet it off Callao. Look away, and… I will show quiet gratitude.' }
+            ] }
+        ],
         choices:[
           { key:'chase', label:'Track the silver ship — encounter it at sea', sub:'Encounter Battle · On Victory: Ducats +200 · Renown +5 · Spain relations +5',
-            reward:'The silver ship\'s sails flee past the horizon — the chase begins.' },
+            reward:'The silver ship’s sails flee past the horizon — the chase begins.',
+            reply:[
+              { tag:'🌊 Off Callao · The Silver Ship’s Sails',
+                scene:'Under moonlight a black sail slides diagonally. Spray leaps from the far water.',
+                lines:[
+                  { s:'npc', t:'The silver ship is off Callao. Take it and win back the silver! The viceroy’s storehouse waits.' },
+                  { s:'me', t:'I can see the fleeing ship now. Raising sail.' }
+                ] },
+              { tag:'⚓ Making Ready · Chains Cast Off',
+                scene:'The quay chains fall away. The inquisitor crosses himself as the ship slides into the dark.',
+                lines:[
+                  { s:'npc', t:'Silver carried down from the mountain cannot climb back up it. Go — meet them at sea.' },
+                  { s:'me', t:'I will find which hull carries Potosí’s silver.' }
+                ] }
+            ],
+            epilogue:'News from Lima — the silver ship was taken off Callao and the silver recovered. Your name is entered in the viceroy’s ledger.',
+            clue:'The Royal Fifth — Potosí’s silver waits first for the King’s share. Only silver in the ledger boards a ship.',
+            regard:3 },
           { key:'ignore', label:'Turn a blind eye — take the bribe', sub:'Ducats +90 · Renown −2 · Spain relations −4',
-            reward:'A bag of Ducats lands in your hand. It is not recorded in the viceroy\'s books.' }
+            reward:'A bag of Ducats lands in your hand. It is not recorded in the viceroy’s books.',
+            reply:[
+              { tag:'💰 Corner of the Quay · A Heavy Purse',
+                scene:'A purse of silver slips inside your sleeve. A key comes with it for good measure.',
+                lines:[
+                  { s:'npc', t:'A purse of silver in your hand. It will not be entered in the viceroy’s records.' },
+                  { s:'me', t:'…Then I saw nothing of this harbour’s night.' }
+                ] },
+              { tag:'🌫 Road Back to Lima',
+                scene:'Sea mist swallows the city wall in the distance. The inquisitor turns away with a dark smile.',
+                lines:[
+                  { s:'npc', t:'A wise choice. Now let us end this business on the sea.' },
+                  { s:'me', t:'I heard nothing tonight. Speak plainly.' }
+                ] }
+            ],
+            epilogue:'News from Lima — that night on the Callao quay entered no record at all. The silver ship still sails every night.',
+            clue:'The Price of Silence — a purse of silver absent from the viceroy’s ledger.',
+            regard:1 }
         ] },
-      { key:'battle', ttl:'Silver Ship Chase — Naval Battle', branchOnly:['chase'], text:'“A silver galleon has appeared off Callao. Board it and win back the silver!”',
+      { key:'battle', ttl:'Silver Ship Chase — Naval Battle', branchOnly:['chase'],
+        beats:[
+          { tag:'🏴 Off Callao · Silver Ship Chase',
+            scene:'The silver ship furls its sails and turns to board. Spears and powder kegs clash on deck.',
+            lines:[
+              { s:'npc', t:'A silver galleon has appeared off Callao. Board it and win back the silver!' },
+              { s:'npc', t:'The men carrying silver are spent. Sweep their deck with cannon fire.' }
+            ] }
+        ],
         battle:{ enemyName:'Andes Silver Ship', portId:'callao', kind:'pirate', faction:null },
         act:{ type:'battle', label:'Sortie to Track the Silver Ship' } },
-      { key:'final', ttl:'Incident Closed', text:'“Your promised share. Now let us end this business on the sea.”',
+      { key:'final', ttl:'Incident Closed',
+        beats:[
+          { tag:'🪙 Callao Quay · The End of the Affair',
+            scene:'Mist settles on the quay. The inquisitor closes his ledger and turns toward the lamp.',
+            lines:[
+              { s:'npc', t:'Your promised share. Now let us end this business on the sea.' },
+              { s:'me', t:'…It has been a long night.' }
+            ] }
+        ],
+        branchBeats:{
+          chase:[
+            { tag:'🪙 Callao Quay · The Recovered Silver Chest',
+              scene:'As the chest comes down on the quay the porters swallow a gasp. The inquisitor seals the ledger.',
+              lines:[
+                { s:'npc', t:'What was promised. The ship’s cargo goes to the King’s storehouse; your share returned in this purse.' },
+                { s:'npc', t:'The viceroy will remember your name. Now let us end this business on the sea.' }
+              ] },
+            { tag:'🕯 Quay Lamp · Sealed Ledger',
+              scene:'The inquisitor seals the ledger in red wax. A cloth with the royal arms covers the silver chest.',
+              lines:[
+                { s:'me', t:'Silver carried over the mountains from Potosí now boards a ship again.' },
+                { s:'npc', t:'That is why this harbour always has a shadow. Today you lifted one of them.' }
+              ] }
+          ],
+          ignore:[
+            { tag:'🌑 Below Lima’s Wall · A Quiet Night',
+              scene:'The silver ship still comes and goes by night. The inquisitor tears a page from the ledger and burns it.',
+              lines:[
+                { s:'npc', t:'Nothing seen, nothing heard. The price of this kind silence is already paid.' },
+                { s:'npc', t:'Now let us end this business on the sea. If we meet again, we have never met.' }
+              ] },
+            { tag:'🕯 Quay Lamp · A Dying Flame',
+              scene:'Ash scatters on the wind. Far off, the silver ship’s sail dissolves into the black horizon.',
+              lines:[
+                { s:'me', t:'I saw nothing on this sea. Not tonight, at least.' },
+                { s:'npc', t:'Those who talk like that live long. The viceroy’s ledger will not know you either.' }
+              ] }
+          ]
+        },
         act:{ type:'finish', label:'Take the reward' } }
     ]
   }
@@ -25148,22 +25724,25 @@ function celebEnsureDefaults(st){
   if (!st) return;
   if (!st.celebArcs || typeof st.celebArcs !== 'object') st.celebArcs = {};
   if (!st.celebBuffs || typeof st.celebBuffs !== 'object') st.celebBuffs = {};
+  if (!st.celebNotes || typeof st.celebNotes !== 'object') st.celebNotes = {};
+  if (!st.celebRegard || typeof st.celebRegard !== 'object') st.celebRegard = {};
   if (st._celebPendingOpen === undefined) st._celebPendingOpen = null;
-  
+  // old-save compatibility: drop unknown steps / clamp
   Object.keys(st.celebArcs).forEach(id => {
     const A = CELEB_ARCS[id]; const ar = st.celebArcs[id];
     if (!A || !ar) { delete st.celebArcs[id]; return; }
     ar.step = Math.max(0, Math.min(A.steps.length - 1, ar.step || 0));
     if (!ar.status) ar.status = 'active';
+    if (ar.branch === undefined) ar.branch = null;
   });
 }
 
 function celebBuffsOn(){ const b = (state && state.celebBuffs) || {}; return b; }
-function celebSightMult(){ return celebBuffsOn().galileo ? 1.08 : 1; }               
-function celebNavalDmgMult(){ return celebBuffsOn().ottoman ? 1.05 : 1; }            
-function celebTradePriceMult(port, dir){ return (dir > 0 && celebBuffsOn().birbal) ? 0.97 : 1; }   
+function celebSightMult(){ return celebBuffsOn().galileo ? 1.08 : 1; }               // Galileo: Sight & Discovery Radius +8%
+function celebNavalDmgMult(){ return celebBuffsOn().ottoman ? 1.05 : 1; }            // Ottoman admiral: Naval cannon damage +5%
+function celebTradePriceMult(port, dir){ return (dir > 0 && celebBuffsOn().birbal) ? 0.97 : 1; }   // Birbal: Purchase −3%
 
-
+/* ---------- goal checks ---------- */
 function celebGoalOk(goal){
   if (!goal) return true;
   if (goal.type === 'goods') return ((state.cargo && state.cargo[goal.id]) || 0) >= goal.qty;
@@ -25185,7 +25764,7 @@ function celebGoalText(goal){
   return '';
 }
 
-
+/* ---------- step labels ---------- */
 function celebArcProgressText(id){
   const A = CELEB_ARCS[id]; if (!A) return '';
   const ar = state.celebArcs && state.celebArcs[id];
@@ -25232,7 +25811,7 @@ function celebChronicleHtml(){
   return `<div class="sect-t" id="chron-celeb-ttl">🌍 World Bond Linked Missions <span class="tiny">Complete  ${celebArcDoneCount()}/${celebArcOrder().length}</span></div>${celebArcListHtml({ compact:true })}`;
 }
 
-
+/* ---------- trigger: first call at the NPC's port ---------- */
 function celebTriggerOnPortEnter(portId){
   if (!state || !portId) return [];
   celebEnsureDefaults(state);
@@ -25255,6 +25834,29 @@ function celebTriggerOnPortEnter(portId){
   return started;
 }
 
+/* ---------- v3.9.41 dialogue beats (dialogue-card UI) ---------- */
+let _celebPlay = { id: null, step: -1, phase: 'main', beat: 0, replyKey: null };
+
+function celebMainBeats(A, step, branch){
+  if (branch && step.branchBeats && step.branchBeats[branch]) return step.branchBeats[branch];
+  if (step.beats && step.beats.length) return step.beats;
+  if (step.text) return [{ tag: step.ttl, scene: '', lines: [{ s: 'npc', t: step.text }] }];
+  return [];
+}
+function celebReplyBeats(ch){
+  if (ch && ch.reply && ch.reply.length) return ch.reply;
+  if (ch && ch.reward) return [{ tag: '', scene: '', lines: [{ s: 'npc', t: ch.reward }] }];
+  return [];
+}
+function celebFindChoice(id, key){
+  if (!key) return null;
+  const A = CELEB_ARCS[id]; if (!A) return null;
+  for (let i = 0; i < A.steps.length; i++){
+    const chs = A.steps[i].choices;
+    if (chs){ const c = chs.find(x => x.key === key); if (c) return c; }
+  }
+  return null;
+}
 
 function celebNormalizeStep(id){
   const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
@@ -25271,54 +25873,99 @@ function celebStepSkipped(id, idx){
   if (st.branchOnly && ar.branch && !st.branchOnly.includes(ar.branch)) return true;
   return false;
 }
-function celebOpenArc(id, opts){
-  if (!state) return;
-  const A = CELEB_ARCS[id]; if (!A) return;
-  // v3.9.31 — block remote conversation unless docked at the NPC's port (re-renders after a step choice happen at that port)
-  if (!celebAtNpcPort(id)){
-    if (typeof toast === 'function') toast('📍 Dock at ' + A.city + ' to meet ' + A.npc + ' and continue the conversation.', 2800);
-    return;
-  }
-  celebEnsureDefaults(state);
-  const ar = state.celebArcs[id]; if (!ar) return;
-  celebNormalizeStep(id);
+
+/* dialogue-card HTML for the current step / choice reaction — scene tag, progress dots, scene line, spoken lines */
+function celebDialogueHtml(id, A, stepIdx, step, ar){
+  const isReply = _celebPlay.phase === 'reply' && !!_celebPlay.replyKey;
+  const ch = isReply ? celebFindChoice(id, _celebPlay.replyKey) : null;
+  const beats = isReply ? celebReplyBeats(ch) : celebMainBeats(A, step, ar.branch);
+  if (!beats.length) return { html: '', last: true, beats: [], isReply: false, ch: null, bi: 0 };
+  const bi = Math.max(0, Math.min(beats.length - 1, _celebPlay.beat || 0));
+  _celebPlay.beat = bi;
+  const bt = beats[bi] || {};
+  const last = bi >= beats.length - 1;
+  const npcShort = A.short || A.npc;
+  const dots = beats.map((_, i) => `<i class="${i <= bi ? 'on' : ''}${i === bi ? ' now' : ''}"></i>`).join('');
+  const lines = (bt.lines || []).map(l => {
+    const me = l.s === 'me';
+    const who = me ? CELEB_ME : ((l.s && l.s !== 'npc') ? l.s : npcShort);
+    return `<div class="celeb-say${me ? ' me' : ''}"><b class="celeb-who">${esc(who)}</b><span>${esc(l.t)}</span></div>`;
+  }).join('');
+  const html = `<div class="celeb-dlg" id="celeb-dialogue" data-phase="${isReply ? 'reply' : 'main'}" data-beat="${bi + 1}" data-total="${beats.length}">
+      <div class="celeb-dlg-top"><span class="celeb-scene-tag" id="celeb-scene-tag">${esc(bt.tag || step.ttl)}</span><span class="celeb-dots" id="celeb-dots" role="img" aria-label="Dialogue ${bi + 1}/${beats.length}">${dots}</span></div>
+      ${bt.scene ? `<p class="celeb-scene" id="celeb-scene">${esc(bt.scene)}</p>` : ''}
+      <div class="celeb-lines" id="celeb-lines">${lines}</div>
+    </div>`;
+  return { html, last, beats, isReply, ch, bi };
+}
+
+function celebBodyHtml(id, A, ar){
   const total = A.steps.length;
   const done = ar.status === 'done';
-  const step = A.steps[Math.min(ar.step, total - 1)];
+  const stepIdx = Math.min(ar.step, total - 1);
+  const step = A.steps[stepIdx];
+  if (done){
+    const ch = celebFindChoice(id, ar.branch);
+    let b = `<div class="celeb-line">✓ <b>${esc(A.title)}</b> Complete —  ${esc(A.npc)}'s bond is recorded in the voyage journal.</div>`;
+    if (ch && ch.epilogue) b += `<div class="celeb-epilogue" id="celeb-epilogue">✉️ ${esc(ch.epilogue)}${ch.clue ? `<div class="celeb-clue">🔎 ${esc(ch.clue)}</div>` : ''}</div>`;
+    return b;
+  }
+  if (_celebPlay.id !== id || _celebPlay.step !== stepIdx){
+    _celebPlay = { id, step: stepIdx, phase: 'main', beat: 0, replyKey: null };
+  }
+  const d = celebDialogueHtml(id, A, stepIdx, step, ar);
+  let body = d.html;
+  if (!d.isReply && step.goal){
+    const ok = celebGoalOk(step.goal);
+    body += `<div class="celeb-goal ${ok ? 'ok' : ''}" id="celeb-goal">${esc(celebGoalText(step.goal))}</div>`;
+  }
+  if (d.isReply){
+    if (!d.last){
+      body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" data-kind="next" onclick="celebBeatNext('${id}')"><b>${CELEB_NEXT} ▶</b><div class="sc-sub ok">Dialogue ${d.bi + 1}/${d.beats.length}</div></button></div>`;
+    } else if (stepIdx === total - 1){
+      body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" data-kind="finish" onclick="celebFinishArc('${id}')"><b>${CELEB_FINISH}</b><div class="sc-sub ok">${esc(A.npc)}</div></button></div>`;
+    } else {
+      body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" data-kind="reply-done" onclick="celebReplyDone('${id}')"><b>${CELEB_NEXT} ▶</b><div class="sc-sub ok">Dialogue ${d.bi + 1}/${d.beats.length}</div></button></div>`;
+    }
+  } else if (!d.last){
+    body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" data-kind="next" onclick="celebBeatNext('${id}')"><b>${CELEB_NEXT} ▶</b><div class="sc-sub ok">Dialogue ${d.bi + 1}/${d.beats.length}</div></button></div>`;
+  } else if (step.choices){
+    const choices = step.choices.map(c => {
+      const reqOk = !c.req || c.req(state);
+      return `<button class="paper-btn sc-btn celeb-choice" id="celeb-choice-${c.key}" ${reqOk ? '' : 'disabled'} onclick="celebPickChoice('${id}','${c.key}')"><b>${esc(c.label)}</b><div class="sc-sub ${reqOk ? 'ok' : 'no'}">${esc(reqOk ? c.sub : (c.reqText || 'Conditions Not Met'))}</div></button>`;
+    }).join('');
+    body += `<div class="celeb-acts" style="display:grid;grid-template-columns:1fr;gap:5px;">${choices}</div>`;
+  } else if (step.act){
+    const a = step.act;
+    if (a.type === 'battle'){
+      body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-battle-go" onclick="celebStepAct('${id}')"><b>⚔️ ${esc(a.label)}</b><div class="sc-sub ok">${esc(step.battle ? step.battle.enemyName : 'Naval')}  · advance on victory </div></button></div>`;
+    } else if (a.type === 'deliver' || a.type === 'verify'){
+      const ok = celebGoalOk(step.goal);
+      body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" ${ok ? '' : 'disabled'} onclick="celebStepAct('${id}')"><b>${esc(a.label)}</b><div class="sc-sub ${ok ? 'ok' : 'no'}">${ok ? 'Condition met — can proceed' : 'Conditions are not yet met'}</div></button></div>`;
+    } else {
+      body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" onclick="celebStepAct('${id}')"><b>${esc(a.label)}</b></button></div>`;
+    }
+  }
+  return body;
+}
+
+function celebRenderArc(id){
+  const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
+  if (!A || !ar) return;
+  const total = A.steps.length;
+  const done = ar.status === 'done';
+  const stepIdx = Math.min(ar.step, total - 1);
   const ava = (A.portrait && PORTRAITS[A.portrait]) ? `<img class="celeb-pt" src="${PORTRAITS[A.portrait]}" alt="${esc(A.npc)}">` : `<div class="celeb-icon-ava">${A.icon}</div>`;
   const s5 = (typeof cmdStat5Of === 'function') ? cmdStat5Of({ name: A.npc, img: A.portrait, faction: A.faction }) : null;
   const badge = (s5 && s5.isHero) ? cmdStatBadgeHtml({ name: A.npc, img: A.portrait, faction: A.faction }) : '';
   const visSteps = A.steps.filter((s, i) => !celebStepSkipped(id, i));
   const chips = visSteps.map((s, i) => {
-    const cls = done ? 'done' : (i < ar.step ? 'done' : i === ar.step ? 'on' : '');
+    const cls = done ? 'done' : (i < stepIdx ? 'done' : i === stepIdx ? 'on' : '');
     return `<span class="celeb-step-chip ${cls}">${i + 1}. ${esc(s.ttl)}</span>`;
   }).join('');
-  let body = '';
-  if (done){
-    body = `<div class="celeb-line">✓ <b>${esc(A.title)}</b> Complete —  ${esc(A.npc)}'s bond is recorded in the voyage journal.</div>`;
-  } else {
-    body += `<div class="celeb-line">${esc(step.text)}</div>`;
-    if (step.goal){ const ok = celebGoalOk(step.goal); body += `<div class="celeb-goal ${ok ? 'ok' : ''}" id="celeb-goal">${esc(celebGoalText(step.goal))}</div>`; }
-    if (step.choices){
-      const choices = step.choices.map(c => {
-        const reqOk = !c.req || c.req(state);
-        return `<button class="paper-btn sc-btn" id="celeb-choice-${c.key}" ${reqOk ? '' : 'disabled'} onclick="celebPickChoice('${id}','${c.key}')"><b>${esc(c.label)}</b><div class="sc-sub ${reqOk ? 'ok' : 'no'}">${esc(reqOk ? c.sub : (c.reqText || 'Conditions Not Met'))}</div></button>`;
-      }).join('');
-      body += `<div class="celeb-acts" style="display:grid;grid-template-columns:1fr;gap:5px;">${choices}</div>`;
-    } else if (step.act){
-      const a = step.act;
-      if (a.type === 'battle'){
-        body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-battle-go" onclick="celebStepAct('${id}')"><b>⚔️ ${esc(a.label)}</b><div class="sc-sub ok">${esc(step.battle ? step.battle.enemyName : 'Naval')}  · advance on victory </div></button></div>`;
-      } else if (a.type === 'deliver' || a.type === 'verify'){
-        const ok = celebGoalOk(step.goal);
-        body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" ${ok ? '' : 'disabled'} onclick="celebStepAct('${id}')"><b>${esc(a.label)}</b><div class="sc-sub ${ok ? 'ok' : 'no'}">${ok ? 'Condition met — can proceed' : 'Conditions are not yet met'}</div></button></div>`;
-      } else {
-        body += `<div class="celeb-acts"><button class="primary sc-btn" id="celeb-step-go" onclick="celebStepAct('${id}')"><b>${esc(a.label)}</b></button></div>`;
-      }
-    }
-  }
+  const body = celebBodyHtml(id, A, ar);
   const html =
-    `<div class="celeb-card ${done ? 'done' : 'active'}" id="celeb-modal-card" data-celeb="${id}" data-step="${ar.step}" data-status="${ar.status}" style="align-items:flex-start;">
+    `<div class="celeb-card ${done ? 'done' : 'active'}" id="celeb-modal-card" data-celeb="${id}" data-step="${ar.step}" data-status="${ar.status}" data-phase="${_celebPlay.phase}" style="align-items:flex-start;">
       ${ava}
       <div style="min-width:0;flex:1;">
         <div class="celeb-head"><b class="celeb-title">${esc(A.npc)}</b><span class="celeb-sub">${esc(A.npcTitle)} · ${esc(A.city)}</span></div>
@@ -25333,17 +25980,74 @@ function celebOpenArc(id, opts){
   openSimpleModal(`${A.icon} ${A.title} — ${A.npc}`, html);
 }
 
+/* ---------- linked arc modal ---------- */
+function celebOpenArc(id, opts){
+  if (!state) return;
+  const A = CELEB_ARCS[id]; if (!A) return;
+  // v3.9.31 — block remote conversation unless docked at the NPC's port (re-renders after a step choice happen at that port)
+  if (!celebAtNpcPort(id)){
+    if (typeof toast === 'function') toast('📍 Dock at ' + A.city + ' to meet ' + A.npc + ' and continue the conversation.', 2800);
+    return;
+  }
+  celebEnsureDefaults(state);
+  const ar = state.celebArcs[id]; if (!ar) return;
+  celebNormalizeStep(id);
+  _celebPlay = { id, step: ar.step, phase: 'main', beat: 0, replyKey: null };
+  // v3.9.41 — old-save / resumed-mid-choice compatibility: if this step's choice is already made, show the reaction scene from its last beat
+  if (ar.status === 'active'){
+    const step = A.steps[Math.min(ar.step, A.steps.length - 1)];
+    if (step.choices && ar.branch && step.choices.some(c => c.key === ar.branch)){
+      const rb = celebReplyBeats(celebFindChoice(id, ar.branch));
+      _celebPlay.phase = 'reply'; _celebPlay.replyKey = ar.branch; _celebPlay.beat = Math.max(0, rb.length - 1);
+    }
+  }
+  celebRenderArc(id);
+}
+
+function celebBeatNext(id){
+  const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
+  if (!A || !ar || ar.status === 'done') return;
+  const stepIdx = Math.min(ar.step, A.steps.length - 1);
+  const step = A.steps[stepIdx];
+  const beats = _celebPlay.phase === 'reply' ? celebReplyBeats(celebFindChoice(id, _celebPlay.replyKey)) : celebMainBeats(A, step, ar.branch);
+  if ((_celebPlay.beat || 0) < beats.length - 1){
+    _celebPlay.beat = (_celebPlay.beat || 0) + 1;
+    if (typeof sfx === 'function') sfx('click');
+    celebRenderArc(id);
+  }
+}
+
+function celebReplyDone(id){
+  const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
+  if (!A || !ar || ar.status === 'done') return;
+  if (ar.step >= A.steps.length - 1){ celebFinishArc(id); return; }
+  ar.step = Math.min(A.steps.length - 1, ar.step + 1);
+  celebNormalizeStep(id);
+  _celebPlay = { id, step: ar.step, phase: 'main', beat: 0, replyKey: null };
+  if (typeof sfx === 'function') sfx('click');
+  saveGame(true);
+  celebOpenArc(id);
+}
+
 function celebPickChoice(id, key){
   const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
   if (!A || !ar) return;
   const step = A.steps[ar.step]; if (!step || !step.choices) return;
   const ch = step.choices.find(c => c.key === key); if (!ch) return;
   if (ch.req && !ch.req(state)){ toast(ch.reqText || 'Conditions Not Met'); return; }
-  const wasLast = (ar.step === A.steps.length - 1);
   ar.branch = key;
   addLog('🌍 ' + A.title + ' — ' + ch.label + ' (' + (ch.reward || '') + ')');
-  sfx('click');
-  if (wasLast){ ar.step = A.steps.length - 1; celebFinishArc(id); return; }   
+  if (typeof sfx === 'function') sfx('click');
+  // v3.9.41 — the choice's reaction scene (beats) follows at once. On the last step, the finish button comes after the reaction.
+  const rb = celebReplyBeats(ch);
+  if (rb.length){
+    _celebPlay = { id, step: ar.step, phase: 'reply', beat: 0, replyKey: key };
+    saveGame(true);
+    celebRenderArc(id);
+    return;
+  }
+  const wasLast = (ar.step === A.steps.length - 1);
+  if (wasLast){ ar.step = A.steps.length - 1; celebFinishArc(id); return; }
   ar.step = Math.min(A.steps.length - 1, ar.step + 1);
   celebNormalizeStep(id);
   saveGame(true);
@@ -25366,8 +26070,9 @@ function celebStepAct(id){
   if (act.type === 'accept'){
     ar.step = Math.min(A.steps.length - 1, ar.step + 1);
     celebNormalizeStep(id);
+    _celebPlay = { id, step: ar.step, phase: 'main', beat: 0, replyKey: null };
     addLog('🌍 World Bond — ' + A.title + ': ' + act.label);
-    sfx('click'); saveGame(true); celebOpenArc(id); return;
+    if (typeof sfx === 'function') sfx('click'); saveGame(true); celebOpenArc(id); return;
   }
   if (act.type === 'deliver'){
     const g = step.goal;
@@ -25375,20 +26080,22 @@ function celebStepAct(id){
     state.cargo[g.id] = (state.cargo[g.id] || 0) - g.qty;
     if (state.cargo[g.id] <= 0){ delete state.cargo[g.id]; if (state.cargoCost) delete state.cargoCost[g.id]; }
     ar.step = Math.min(A.steps.length - 1, ar.step + 1);
+    _celebPlay = { id, step: ar.step, phase: 'main', beat: 0, replyKey: null };
     addLog('🌍 ' + A.title + ' — ' + act.label + ' (uses cargo)');
-    sfx('coin'); renderHUD(true); saveGame(true); celebOpenArc(id); return;
+    if (typeof sfx === 'function') sfx('coin'); renderHUD(true); saveGame(true); celebOpenArc(id); return;
   }
   if (act.type === 'verify'){
     if (!celebGoalOk(step.goal)){ toast('Conditions are not yet met'); return; }
     ar.step = Math.min(A.steps.length - 1, ar.step + 1);
+    _celebPlay = { id, step: ar.step, phase: 'main', beat: 0, replyKey: null };
     addLog('🌍 ' + A.title + ' — ' + act.label);
-    sfx('bell'); saveGame(true); celebOpenArc(id); return;
+    if (typeof sfx === 'function') sfx('bell'); saveGame(true); celebOpenArc(id); return;
   }
   if (act.type === 'battle'){ celebStartBattle(id); return; }
   if (act.type === 'finish'){ celebFinishArc(id); return; }
 }
 
-
+/* ---------- rewards (numbers unchanged from v3.9.2) ---------- */
 function celebApplyReward(id, branch){
   const addSilver = n => { state.silver = (state.silver || 0) + n; };
   const addRep = n => { state.reputation = clamp((state.reputation || 0) + n, 0, 1000); };
@@ -25437,22 +26144,32 @@ function celebFinishArc(id){
   const A = CELEB_ARCS[id]; const ar = state && state.celebArcs && state.celebArcs[id];
   if (!A || !ar || ar.status === 'done') return;
   const res = celebApplyReward(id, ar.branch);
+  const ch = celebFindChoice(id, ar.branch) || {};
   ar.status = 'done'; ar.doneDay = state.dayCount || 0;
   state.celebBuffs[id] = true;
+  // v3.9.41 — one-line follow-up letter log (✉️) for the chosen ending + clue / regard record
+  const epi = ch.epilogue || '';
+  const clue = ch.clue || '';
+  const rg = ch.regard || 0;
+  if (!state.celebNotes || typeof state.celebNotes !== 'object') state.celebNotes = {};
+  if (!state.celebRegard || typeof state.celebRegard !== 'object') state.celebRegard = {};
+  state.celebRegard[id] = (state.celebRegard[id] || 0) + rg;
+  state.celebNotes[id] = { branch: ar.branch || null, epilogue: epi, clue: clue };
   addLog('🌍 World Bond complete — ' + A.title + ' · ' + res.summary);
+  if (epi) addLog('✉️ ' + epi);
   if (typeof v35History === 'function') v35History('celeb', `🌍 ${A.npc} — ${A.title}  complete (${res.summary})`);
-  sfx('win');
+  if (typeof sfx === 'function') sfx('win');
   renderHUD(true); saveGame(true);
-  const step = A.steps[A.steps.length - 1];
   openSimpleModal('🌍 Link complete — ' + A.title, `<div class="bt-res" id="celeb-result" data-celeb="${id}" data-branch="${esc(ar.branch || '')}">
       <div class="bt-res-hero">🌍 <b>${esc(A.title)}</b> — ${esc(A.npc)}'s linked mission complete!</div>
       <div class="bt-res-loot"><b>Reward </b> — ${res.lines.map(esc).join(' · ')}</div>
+      ${epi ? `<div class="celeb-epilogue" id="celeb-epilogue"><b>✉️ Follow-up News</b> — ${esc(epi)}${clue ? `<div class="celeb-clue">🔎 ${esc(clue)}</div>` : ''}${rg > 0 ? `<div class="celeb-regard">💛 ${esc(A.npc)}’s regard +${rg}</div>` : ''}</div>` : ''}
       <p class="tiny" style="margin-top:5px;">🌍 World Bond ${celebArcDoneCount()}/${celebArcOrder().length} Complete </p>
       <div style="margin-top:6px;text-align:center;"><button class="primary" id="celeb-result-close" onclick="closeGenericModal()">Continue Sailing</button></div>
     </div>`);
 }
 
-
+/* ---------- naval-linked arcs (Ottoman pirate sweep · Andes silver ship chase) ---------- */
 function celebOnNavalFinish(b, win){
   if (!state || !b || !b.celebArc) return;
   const id = b.celebArc; const A = CELEB_ARCS[id];
@@ -25462,6 +26179,7 @@ function celebOnNavalFinish(b, win){
   if (!step || !step.act || step.act.type !== 'battle') return;
   if (!win){ addLog('⚓ World Bond — ' + A.title + ': Naval defeat… you may try again'); return; }
   ar.step = Math.min(A.steps.length - 1, ar.step + 1);
+  _celebPlay = { id, step: ar.step, phase: 'main', beat: 0, replyKey: null };
   addLog('⚓ World Bond — ' + A.title + ': Naval victory! Linked mission advances');
   state._celebPendingOpen = id;
   saveGame(true);
