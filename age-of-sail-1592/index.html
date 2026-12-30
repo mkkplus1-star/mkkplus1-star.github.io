@@ -5734,6 +5734,40 @@ function nearestLandNode(px, py){
   });
   return best ? { id: best, d: bd } : null;
 }
+/* v3.9.39 — true only when actually docked at that port. During land travel curPort stays at the departure port (docked=false). */
+function playerDockedAtPort(portId){
+  return !!(state && state.docked === true && state.player && state.player.curPort === portId);
+}
+/* v3.9.39 — every 0.25px sample along the straight line is land */
+function landSegAllLand(ax, ay, bx, by){
+  const dx = wrapDX(bx - ax), dy = by - ay, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.25));
+  for (let i = 0; i <= n; i++) if (!isLand(wrapX(ax + dx * i / n), ay + dy * i / n)) return false;
+  return true;
+}
+/* v3.9.39 — direct land A* from the current position to the destination port (return to departure port / change course mid-route).
+   Returns only a path that is land-connected from here; otherwise null → road-network fallback. */
+function findLandPathFromHere(sx, sy, tx, ty){
+  for (const marg of [1.2, 0.4, 0]){
+    const raw = findLandPath(sx, sy, tx, ty, marg);
+    if (!raw || !raw.length) continue;
+    let idx = 0;
+    while (idx < raw.length && !landSegAllLand(sx, sy, raw[idx].x, raw[idx].y)) idx++;
+    if (idx >= raw.length) continue;
+    const pts = [{ x: wrapX(sx), y: sy }].concat(raw.slice(idx));
+    let ok = pts.length >= 2;
+    for (let i = 1; ok && i < pts.length; i++) if (!landSegAllLand(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y)) ok = false;
+    if (ok) return pts;
+  }
+  return null;
+}
+/* v3.9.39 — arriving on foot at the port position (≤5px) → docks with the same sequence as onArrive */
+function arrivePortByLand(portId){
+  const p = state.player; const dp = getPort(portId); if (!p || !dp) return;
+  p.routeMode = 'land';
+  p.target = { x: dp.dockX != null ? dp.dockX : dp.x, y: dp.dockY != null ? dp.dockY : dp.y, portId };
+  p.route = null; p.routeIdx = 0; p.passenger = false;
+  onArrive();
+}
 function setLandRouteTo(portId){
   if (!state) return;
   if (state.captivity){ prisonBlocksAction(); return; }
@@ -5743,24 +5777,48 @@ function setLandRouteTo(portId){
   }
   initLandRoads();
   const dest = getPort(portId); if (!dest) return;
-  state.player.passenger = false;
+  const pl = state.player;
+  pl.passenger = false;
   if (dest.inland) { toast('⚠ Cannot enter land — Amphibious Vessel required', 2200); return; }
   if (!landAdj[portId]) { toast('No land route — ⛵ travel by sea'); return; }
-  let startId = null;
-  const cp = state.player.curPort;
-  if (cp && landAdj[cp]) { const cpp = getPort(cp); if (cpp && Math.hypot(cpp.dockX - state.player.x, cpp.dockY - state.player.y) < 90) startId = cp; }
-  if (!startId) { const nn = nearestLandNode(state.player.x, state.player.y); if (nn && nn.d < 55) startId = nn.id; }
-  if (!startId) { toast('Land travel departs from a port'); return; }
-  if (startId === portId) { toast('Already at this port'); return; }
-  const path = findLandRouteBetween(startId, portId);
-  if (!path) { toast('No land connection — ⛵ travel by sea'); return; }
-  state.player.x = path[0].x; state.player.y = path[0].y;
-  state.lastReveal = [state.player.x, state.player.y];
-  state.player.route = path; state.player.routeMode = 'land'; state.player.routeIdx = 1;
-  state.player.target = { x: path[path.length - 1].x, y: path[path.length - 1].y, portId };
-  state.player.passenger = false;
+  // v3.9.39 — 'Already at this port' only when actually docked (state.docked && curPort === portId);
+  //   during land travel curPort stays at the departure port (docked=false) → returning to the departure port is allowed
+  if (playerDockedAtPort(portId)) { toast('Already at this port'); return; }
+  const tx = dest.x, ty = dest.y;                        // road-network node (city)
+  const ax = dest.dockX != null ? dest.dockX : dest.x;   // dock point — arrival check
+  const ay = dest.dockY != null ? dest.dockY : dest.y;
+  const dToPort = Math.hypot(wrapDX(ax - pl.x), ay - pl.y);
+  if (dToPort <= 5) { arrivePortByLand(portId); return; }   // v3.9.39 — right at the port already → dock
+  let path = null;
+  let snapToStart = false;
+  // v3.9.39 — during land travel (or standing on land): direct land A* from the current position to the port (includes returning to the departure port)
+  const onLandNow = pl.routeMode === 'land' || (typeof isLand === 'function' && isLand(wrapX(pl.x), pl.y));
+  if (onLandNow) path = findLandPathFromHere(pl.x, pl.y, tx, ty);
+  if (!path) {
+    let startId = null;
+    const cp = pl.curPort;
+    if (cp && landAdj[cp]) { const cpp = getPort(cp); if (cpp && Math.hypot(wrapDX(cpp.dockX - pl.x), cpp.dockY - pl.y) < 90) startId = cp; }
+    if (!startId) { const nn = nearestLandNode(pl.x, pl.y); if (nn && nn.d < 55) startId = nn.id; }
+    if (!startId) { toast('Land travel departs from a port'); return; }
+    if (startId === portId) {
+      // v3.9.39 — near the port node (not docked): do not block — direct on land, dock if right outside on water
+      if (onLandNow && landSegAllLand(pl.x, pl.y, tx, ty)) path = [{ x: wrapX(pl.x), y: pl.y }, { x: tx, y: ty }];
+      else if (onLandNow) { toast('No land connection — ⛵ travel by sea'); return; }
+      else if (dToPort <= 26) { enterCurrentPort(portId); return; }
+      else { toast('Land travel departs from a port'); return; }
+    } else {
+      path = findLandRouteBetween(startId, portId);
+      if (path && path.length > 1) snapToStart = true;
+    }
+  }
+  if (!path || path.length < 2) { toast('No land connection — ⛵ travel by sea'); return; }
+  if (snapToStart) { pl.x = path[0].x; pl.y = path[0].y; }
+  state.lastReveal = [pl.x, pl.y];
+  pl.route = path; pl.routeMode = 'land'; pl.routeIdx = 1;
+  pl.target = { x: path[path.length - 1].x, y: path[path.length - 1].y, portId };
+  pl.passenger = false;
   const est = landRouteKmAndDays(path, 1);
-  state.player.etaDays = est.days; state.player.routeKm = est.km;
+  pl.etaDays = est.days; pl.routeKm = est.km;
   const sup = supplyDays();
   const msg = `🐎 Land route →  ${dest.name}: ${fmt(est.km)}km · approx.  ${est.days} days${sup < est.days ? ' ⚠ low supplies' : ''}`;
   addLog(msg); toast(msg, 2600);
@@ -5828,6 +5886,11 @@ function setRouteTo(tx, ty, portId){
   if (state.superior && typeof superiorOrderFlag !== 'undefined' && !superiorOrderFlag && typeof superiorActivityBlock === 'function'){
     const _blk = superiorActivityBlock(state.superior, portId, tx, ty);
     if (_blk){ toast(_blk, 2600); return; }
+  }
+  // v3.9.39 — while travelling by land a sea course cannot start (the ship stays at the port) → ports linked by the land road network return on foot
+  if (portId && state.player.routeMode === 'land'){
+    const _lport = getPort(portId);
+    if (_lport && !_lport.inland && typeof landAdj !== 'undefined' && landAdj[portId] && typeof setLandRouteTo === 'function'){ setLandRouteTo(portId); return; }
   }
   if (isFleetSeparated()) {
     fleetPending = { from:'map', x:tx, y:ty, portId: portId || null };
@@ -6455,7 +6518,8 @@ function enterCurrentPort(preferredId){
     state.fleetPortId = p.id;
     if (typeof resetTravelModeSea === 'function') resetTravelModeSea();   
   }
-  state.player.route = null; state.player.target = null; curSpeedKnot = 0;
+  // v3.9.39 — clear the land-travel state as well on docking (no mis-reading 'on land' while in port: land NPCs, inland events)
+  state.player.route = null; state.player.target = null; state.player.routeMode = null; state.player.routeIdx = 0; curSpeedKnot = 0;
   state.visitedPorts = state.visitedPorts || [];
   if (!state.visitedPorts.includes(p.id)) {
     state.visitedPorts.push(p.id);
@@ -6468,6 +6532,7 @@ function enterCurrentPort(preferredId){
   if (typeof growthOnPortEnter === 'function') growthOnPortEnter(_daysAtSeaPort);
   sfx('bell');
   document.getElementById('port-view').classList.add('show');
+  state.docked = true;   // v3.9.39 — docked flag (mirrors the open port view; gates 'already at this port')
   document.body.classList.add('in-port');
   document.getElementById('sheet').classList.remove('open');
   document.getElementById('pv-name').textContent = p.name;
@@ -6574,6 +6639,7 @@ function doDepartPort(){
     else { const ex = (typeof seaExitPoint === 'function') ? seaExitPoint(dp.dockX, dp.dockY) : dp; state.player.x = ex.x; state.player.y = ex.y; }
   }
   document.getElementById('port-view').classList.remove('show');
+  state.docked = false;   // v3.9.39 — departed = at sea (not docked)
   document.body.classList.remove('in-port');
   if (typeof superiorDockBarRender === 'function') superiorDockBarRender();   // v3.9.18 — hide the companion dock bar on departure
   revealAt(state.player.x, state.player.y, sightRadius(), true);
@@ -7792,6 +7858,7 @@ function loadStateFromJsonText(rawText, fromFile){
     resetFogCanvas(); rebuildFogFromPoints();
     view.zoom = defaultZoom(); view.cx = state.player.x; view.cy = state.player.y; view.follow = true; view.target = null; clampView();
     document.getElementById('port-view').classList.remove('show');
+    state.docked = false;   // v3.9.39 — right after loading we are at sea (port screen closed)
     renderHUD(true); drawMap(); drawMinimap();
     if (fromFile){ saveGame(true); }
     else if (_lastSavedRaw == null) { try { _lastSavedRaw = localStorage.getItem(SAVE_KEY); } catch (e) {} }
@@ -14358,7 +14425,7 @@ function superiorReturnToSuperior(){
   const s = state && state.superior; if (!s) return;
   const sp = superiorCurrentPort(s);
   if (!sp) return;
-  if (state.player.curPort === sp.id){ toast("Already at your superior's port"); openSuperiorModal('main'); return; }
+  if (playerDockedAtPort(sp.id)){ toast("Already at your superior's port"); openSuperiorModal('main'); return; }   // v3.9.39 — only when actually docked
   closeSuperiorModal();
   superiorSailTo(sp.id);
   toast(`🧭 Return to Superior — ${sp.name} (dock to sail together again)`, 2600);
@@ -15080,7 +15147,7 @@ function superiorAcceptMission(){
 }
 function superiorSailTo(portId){
   const p = getPort(portId); if (!p || !state.superior) return;
-  if (state.player.curPort === portId){ toast('Already at that port'); return; }
+  if (playerDockedAtPort(portId)){ toast('Already at that port'); return; }   // v3.9.39 — only when actually docked (land-travel return to the departure port allowed)
   
   if (document.getElementById('port-view').classList.contains('show') && typeof doDepartPort === 'function') doDepartPort();
   superiorOrderFlag = true;
@@ -15172,7 +15239,7 @@ function superiorReportPrompt(){
 }
 function superiorReportReturnHome(){
   const hp = superiorHomePort(); if (!hp) return;
-  if (state.player.curPort === hp.id) { superiorReportPrompt(); return; }
+  if (playerDockedAtPort(hp.id)) { superiorReportPrompt(); return; }   // v3.9.39 — only when actually docked
   closeGenericModal({ skipAutoReport: true });   
   superiorSailTo(hp.id);
   toast(`🧭 ${hp.name} — return course; dock to report`, 2600);
@@ -19022,6 +19089,7 @@ function deathNewVoyage(){
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
   if (battle){ battle.paused = true; battle = null; }
   if (landBattle){ landBattle.paused = true; landBattle = null; }
+  if (state) state.docked = false;   // v3.9.39 — reset docked flag before a new voyage
   state = null;
   document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
   document.getElementById('port-view').classList.remove('show');
@@ -19244,7 +19312,7 @@ function commandShipRowsHtml(){
   const rows = ships.map((nm, i) => {
     const isFlag = i === flagIdx;
     let isDirect;
-    if (isFlag) isDirect = true;
+    if (isFlag || _unlim) isDirect = true;   // v3.9.39 — independent / commander (lim === Infinity): every ship, duplicates included, is under direct command
     else if (nm === flag) isDirect = false;
     else if (direct.includes(nm) && !_directUsed[nm]){ isDirect = true; _directUsed[nm] = true; }
     else isDirect = false;
@@ -20451,6 +20519,7 @@ function v37SiegeRetreat(b, mode){
   
   const pv = document.getElementById('port-view'); if (pv) pv.classList.remove('show');
   document.body.classList.remove('in-port');
+  if (state) state.docked = false;   // v3.9.39 — pushed out of port = at sea
   
   let ex = null;
   try { ex = (typeof seaExitPoint === 'function') ? seaExitPoint(port.dockX, port.dockY) : null; } catch (e) {}
@@ -20485,6 +20554,7 @@ function v37PortEntryGate(p){
   if (ban && !isOwnNow){
     const pv = document.getElementById('port-view'); if (pv) pv.classList.remove('show');
     document.body.classList.remove('in-port');
+    if (state) state.docked = false;   // v3.9.39 — entry refused = port screen closed
     openPortRefusalModal(p, { ban });
     return true;
   }
@@ -26350,7 +26420,7 @@ function sqSailTo(portId){
   const p = getPort(portId); if (!p || !state) return;
   if (state.captivity){ if (typeof prisonBlocksAction === 'function') prisonBlocksAction(); return; }
   closeGenericModal({ skipAutoReport: true });
-  if (state.player.curPort === portId && document.getElementById('port-view').classList.contains('show')){ toast('Already at that port'); return; }
+  if (playerDockedAtPort(portId)){ toast('Already at that port'); return; }   // v3.9.39 — only when actually docked (land-travel return to the departure port allowed)
   if (document.getElementById('port-view').classList.contains('show') && typeof doDepartPort === 'function') doDepartPort();
   setRouteTo(p.dockX != null ? p.dockX : p.x, p.dockY != null ? p.dockY : p.y, portId);
 }

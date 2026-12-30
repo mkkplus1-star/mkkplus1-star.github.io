@@ -5778,6 +5778,40 @@ function nearestLandNode(px, py){
   });
   return best ? { id: best, d: bd } : null;
 }
+/* v3.9.39 — 실제로 그 항구에 정박 중인지. 육로 이동 중에도 curPort 는 출발 항구로 남으므로 curPort 만으로 '이미 이 항구'를 판정하지 않는다. */
+function playerDockedAtPort(portId){
+  return !!(state && state.docked === true && state.player && state.player.curPort === portId);
+}
+/* v3.9.39 — 두 점 사이 직선(0.25px 샘플)이 전부 육지인지 */
+function landSegAllLand(ax, ay, bx, by){
+  const dx = wrapDX(bx - ax), dy = by - ay, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.25));
+  for (let i = 0; i <= n; i++) if (!isLand(wrapX(ax + dx * i / n), ay + dy * i / n)) return false;
+  return true;
+}
+/* v3.9.39 — 현재 좌표에서 목적 항구까지 직통 육로(A*) — 육로 이동 중 출발 항구 복귀·도중 행선 변경용.
+   현재 위치에서 실제 육지로 이어지는 경로만 반환(아니면 null → 도로망 폴백). */
+function findLandPathFromHere(sx, sy, tx, ty){
+  for (const marg of [1.2, 0.4, 0]){
+    const raw = findLandPath(sx, sy, tx, ty, marg);
+    if (!raw || !raw.length) continue;
+    let idx = 0;
+    while (idx < raw.length && !landSegAllLand(sx, sy, raw[idx].x, raw[idx].y)) idx++;
+    if (idx >= raw.length) continue;
+    const pts = [{ x: wrapX(sx), y: sy }].concat(raw.slice(idx));
+    let ok = pts.length >= 2;
+    for (let i = 1; ok && i < pts.length; i++) if (!landSegAllLand(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y)) ok = false;
+    if (ok) return pts;
+  }
+  return null;
+}
+/* v3.9.39 — 육로 도착 위치(≤5px)에서 입항 — onArrive 와 같은 순서(정박·함대 분리 유지·육로 모드 해제) */
+function arrivePortByLand(portId){
+  const p = state.player; const dp = getPort(portId); if (!p || !dp) return;
+  p.routeMode = 'land';
+  p.target = { x: dp.dockX != null ? dp.dockX : dp.x, y: dp.dockY != null ? dp.dockY : dp.y, portId };
+  p.route = null; p.routeIdx = 0; p.passenger = false;
+  onArrive();
+}
 function setLandRouteTo(portId){
   if (!state) return;
   if (state.captivity){ prisonBlocksAction(); return; }
@@ -5787,24 +5821,48 @@ function setLandRouteTo(portId){
   }
   initLandRoads();
   const dest = getPort(portId); if (!dest) return;
-  state.player.passenger = false;
+  const pl = state.player;
+  pl.passenger = false;
   if (dest.inland) { toast('⚠ 육지 진입 불가 — 수륙양용선 필요', 2200); return; }
   if (!landAdj[portId]) { toast('육로 미연결 — ⛵ 해로로 이동'); return; }
-  let startId = null;
-  const cp = state.player.curPort;
-  if (cp && landAdj[cp]) { const cpp = getPort(cp); if (cpp && Math.hypot(cpp.dockX - state.player.x, cpp.dockY - state.player.y) < 90) startId = cp; }
-  if (!startId) { const nn = nearestLandNode(state.player.x, state.player.y); if (nn && nn.d < 55) startId = nn.id; }
-  if (!startId) { toast('육로는 항구에서 출발합니다'); return; }
-  if (startId === portId) { toast('이미 이 항구입니다'); return; }
-  const path = findLandRouteBetween(startId, portId);
-  if (!path) { toast('육로 연결이 없습니다 — ⛵ 해로로 이동'); return; }
-  state.player.x = path[0].x; state.player.y = path[0].y;
-  state.lastReveal = [state.player.x, state.player.y];
-  state.player.route = path; state.player.routeMode = 'land'; state.player.routeIdx = 1;
-  state.player.target = { x: path[path.length - 1].x, y: path[path.length - 1].y, portId };
-  state.player.passenger = false;
+  // v3.9.39 — '이미 이 항구입니다'는 실제로 이 항구에 정박 중(state.docked && curPort === portId)일 때만
+  //   육로 이동 중에는 curPort 가 출발 항구로 남아 있어도 docked=false → 출발 항구로 되돌아가는 복귀를 막지 않는다
+  if (playerDockedAtPort(portId)) { toast('이미 이 항구입니다'); return; }
+  const tx = dest.x, ty = dest.y;                        // 도로망 노드(도시) 좌표
+  const ax = dest.dockX != null ? dest.dockX : dest.x;   // 접안점 — 도착 판정
+  const ay = dest.dockY != null ? dest.dockY : dest.y;
+  const dToPort = Math.hypot(wrapDX(ax - pl.x), ay - pl.y);
+  if (dToPort <= 5) { arrivePortByLand(portId); return; }   // v3.9.39 — 바로 도착 위치면 입항
+  let path = null;
+  let snapToStart = false;
+  // v3.9.39 — 육로 이동 중(또는 육지 위): 현재 좌표에서 목적 항구까지 직통 육로(A*) — 출발 항구 되돌아가기 포함
+  const onLandNow = pl.routeMode === 'land' || (typeof isLand === 'function' && isLand(wrapX(pl.x), pl.y));
+  if (onLandNow) path = findLandPathFromHere(pl.x, pl.y, tx, ty);
+  if (!path) {
+    let startId = null;
+    const cp = pl.curPort;
+    if (cp && landAdj[cp]) { const cpp = getPort(cp); if (cpp && Math.hypot(wrapDX(cpp.dockX - pl.x), cpp.dockY - pl.y) < 90) startId = cp; }
+    if (!startId) { const nn = nearestLandNode(pl.x, pl.y); if (nn && nn.d < 55) startId = nn.id; }
+    if (!startId) { toast('육로는 항구에서 출발합니다'); return; }
+    if (startId === portId) {
+      // v3.9.39 — 항구 노드 근처(정박 아님): 막지 않는다 — 육지면 직통 육로, 바로 앞 바다면 입항
+      if (onLandNow && landSegAllLand(pl.x, pl.y, tx, ty)) path = [{ x: wrapX(pl.x), y: pl.y }, { x: tx, y: ty }];
+      else if (onLandNow) { toast('육로 연결이 없습니다 — ⛵ 해로로 이동'); return; }
+      else if (dToPort <= 26) { enterCurrentPort(portId); return; }
+      else { toast('육로는 항구에서 출발합니다'); return; }
+    } else {
+      path = findLandRouteBetween(startId, portId);
+      if (path && path.length > 1) snapToStart = true;
+    }
+  }
+  if (!path || path.length < 2) { toast('육로 연결이 없습니다 — ⛵ 해로로 이동'); return; }
+  if (snapToStart) { pl.x = path[0].x; pl.y = path[0].y; }
+  state.lastReveal = [pl.x, pl.y];
+  pl.route = path; pl.routeMode = 'land'; pl.routeIdx = 1;
+  pl.target = { x: path[path.length - 1].x, y: path[path.length - 1].y, portId };
+  pl.passenger = false;
   const est = landRouteKmAndDays(path, 1);
-  state.player.etaDays = est.days; state.player.routeKm = est.km;
+  pl.etaDays = est.days; pl.routeKm = est.km;
   const sup = supplyDays();
   const msg = `🐎 육로 → ${dest.name}: ${fmt(est.km)}km · 약 ${est.days}일${sup < est.days ? ' ⚠ 보급 부족' : ''}`;
   addLog(msg); toast(msg, 2600);
@@ -5872,6 +5930,11 @@ function setRouteTo(tx, ty, portId){
   if (state.superior && typeof superiorOrderFlag !== 'undefined' && !superiorOrderFlag && typeof superiorActivityBlock === 'function'){
     const _blk = superiorActivityBlock(state.superior, portId, tx, ty);
     if (_blk){ toast(_blk, 2600); return; }
+  }
+  // v3.9.39 — 육로 이동 중 해로 항로를 걸면(상관 복귀·의뢰 이동 등) 배가 뭍에서 출발하지 못한다 → 지상 도로로 연결된 항구는 육로로 복귀
+  if (portId && state.player.routeMode === 'land'){
+    const _lport = getPort(portId);
+    if (_lport && !_lport.inland && typeof landAdj !== 'undefined' && landAdj[portId] && typeof setLandRouteTo === 'function'){ setLandRouteTo(portId); return; }
   }
   if (isFleetSeparated()) {
     fleetPending = { from:'map', x:tx, y:ty, portId: portId || null };
@@ -6498,7 +6561,8 @@ function enterCurrentPort(preferredId){
     state.fleetPortId = p.id;
     if (typeof resetTravelModeSea === 'function') resetTravelModeSea();   // 입항 후 육로 모드 잔류 방지
   }
-  state.player.route = null; state.player.target = null; curSpeedKnot = 0;
+  // v3.9.39 — 입항 시 육로 이동 상태(routeMode 'land')도 확실히 해제 — 정박 중 육로 도중 입항 상태 오인 방지(육로 NPC 추격·내륙 이벤트)
+  state.player.route = null; state.player.target = null; state.player.routeMode = null; state.player.routeIdx = 0; curSpeedKnot = 0;
   state.visitedPorts = state.visitedPorts || [];
   if (!state.visitedPorts.includes(p.id)) {
     state.visitedPorts.push(p.id);
@@ -14425,7 +14489,7 @@ function superiorReturnToSuperior(){
   const s = state && state.superior; if (!s) return;
   const sp = superiorCurrentPort(s);
   if (!sp) return;
-  if (state.player.curPort === sp.id){ toast('이미 상관이 있는 항구다'); openSuperiorModal('main'); return; }
+  if (playerDockedAtPort(sp.id)){ toast('이미 상관이 있는 항구다'); openSuperiorModal('main'); return; }   // v3.9.39 — 실제 정박 중일 때만(육로 이동 중 curPort=출발 항구 오인 방지)
   closeSuperiorModal();
   superiorSailTo(sp.id);
   toast(`🧭 상관에게 복귀 — ${sp.name} (입항하면 ⚓ 상관 동행 출항 가능)`, 2600);
@@ -15149,7 +15213,7 @@ function superiorAcceptMission(){
 }
 function superiorSailTo(portId){
   const p = getPort(portId); if (!p || !state.superior) return;
-  if (state.player.curPort === portId){ toast('이미 그 항구다'); return; }
+  if (playerDockedAtPort(portId)){ toast('이미 그 항구다'); return; }   // v3.9.39 — 실제 정박 중일 때만(육로 이동 중 출발 항구 복귀 허용)
   // v3.8.1 — 항구 화면이 열린 채로 항로를 걸면 stepSailing이 멈춰(지도가 가려짐) 배가 출발하지 않는다 → 먼저 출항
   if (document.getElementById('port-view').classList.contains('show') && typeof doDepartPort === 'function') doDepartPort();
   superiorOrderFlag = true;
@@ -15241,7 +15305,7 @@ function superiorReportPrompt(){
 }
 function superiorReportReturnHome(){
   const hp = superiorHomePort(); if (!hp) return;
-  if (state.player.curPort === hp.id) { superiorReportPrompt(); return; }
+  if (playerDockedAtPort(hp.id)) { superiorReportPrompt(); return; }   // v3.9.39 — 실제 정박 중일 때만
   closeGenericModal({ skipAutoReport: true });   // v3.8 후속 — 닫힌 직후 원거리 보고창이 자동으로 다시 뜨지 않게
   superiorSailTo(hp.id);
   toast(`🧭 ${hp.name}(으)로 복귀 항로 — 입항하면 보고할 수 있다`, 2600);
@@ -19316,7 +19380,7 @@ function commandShipRowsHtml(){
   const rows = ships.map((nm, i) => {
     const isFlag = i === flagIdx;
     let isDirect;
-    if (isFlag) isDirect = true;
+    if (isFlag || _unlim) isDirect = true;   // v3.9.39 — 독립/총사령관(lim === Infinity)은 중복 이름 함선까지 전부 직접 지휘
     else if (nm === flag) isDirect = false;
     else if (direct.includes(nm) && !_directUsed[nm]){ isDirect = true; _directUsed[nm] = true; }
     else isDirect = false;
@@ -27488,7 +27552,7 @@ function sqSailTo(portId){
   const p = getPort(portId); if (!p || !state) return;
   if (state.captivity){ if (typeof prisonBlocksAction === 'function') prisonBlocksAction(); return; }
   closeGenericModal({ skipAutoReport: true });
-  if (state.player.curPort === portId && document.getElementById('port-view').classList.contains('show')){ toast('이미 그 항구다'); return; }
+  if (playerDockedAtPort(portId)){ toast('이미 그 항구다'); return; }   // v3.9.39 — 실제 정박 중일 때만(육로 이동 중 출발 항구 복귀 허용)
   if (document.getElementById('port-view').classList.contains('show') && typeof doDepartPort === 'function') doDepartPort();
   setRouteTo(p.dockX != null ? p.dockX : p.x, p.dockY != null ? p.dockY : p.y, portId);
 }
