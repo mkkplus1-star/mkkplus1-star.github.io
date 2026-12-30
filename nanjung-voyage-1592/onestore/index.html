@@ -4064,6 +4064,8 @@ const WIND_ARROW_POS = [[128.5, 28.5], [136.0, 31.0], [124.0, 34.5], [85.0, 8.0]
 
 function drawMap(){
   if (!state || !mapCanvas) return;
+  // v3.9.38 — 옛 상관 항해 스케줄을 현재 일수로 동기화한 뒤 지도 렌더
+  if (typeof updateFormerSuperiorsMovement === 'function') updateFormerSuperiorsMovement();
   const rect = mapCanvas.getBoundingClientRect();
   const w = Math.max(10, Math.round(rect.width)), h = Math.max(10, Math.round(rect.height));
   if (mapCanvas.width !== Math.round(w * DPR) || mapCanvas.height !== Math.round(h * DPR)) { mapCanvas.width = Math.round(w * DPR); mapCanvas.height = Math.round(h * DPR); }
@@ -4248,6 +4250,7 @@ function drawFlatMap(c, w, h){
   if (typeof landNpcDrawFlat === 'function') landNpcDrawFlat(c, w, h);   // v3.9.20 — 육로 NPC 부대 아이콘
   drawAIFleetNames(c, screenPpd());   // v3.9.5 — 평면 지도에서도 확대 시 유명 함장·토벌 목표 이름 표시
   drawShipAndMarkers(c, w, h, p, true);
+  drawFormerSuperiorMarkers(c, w, h);   // v3.9.38 — 옛 상관 마커
   if (w >= 720) drawCompass(c, w - 58, h - 78, wind);
 
   // 날짜 변경선 (지도 좌우 경계 = ±180°)
@@ -4371,6 +4374,61 @@ function superiorMapMarkerInfo(){
   if (!sp) return null;
   return { mode: 'port', name: s.name, portId: pid, portName: sp.name, x: sp.x, y: sp.y };
 }
+/* v3.9.38 — 옛 상관 지도 마커: 정박 중엔 해당 항구 옆 ⚓, 항해 중엔 이동 위치 ⛵ + 점선 항로 (현 상관 🫡와 구분되는 차분한 청회색) */
+function formerSuperiorMapMarkers(){
+  if (!state) return [];
+  const list = state.formerSuperiors || [];
+  if (!list.length) return [];
+  const nowDay = (typeof superiorReunionToday === 'function') ? superiorReunionToday() : (state.dayCount || 0);
+  if (typeof updateFormerSuperiorsMovement === 'function') updateFormerSuperiorsMovement(nowDay);
+  const out = [];
+  list.forEach(fs => {
+    if (!fs || fs.alive === false) return;
+    const pos = (typeof formerSuperiorPos === 'function') ? formerSuperiorPos(fs, nowDay) : null;
+    if (!pos) return;
+    out.push({ fs, pos });
+  });
+  return out;
+}
+function drawFormerSuperiorMarkers(c, w, h){
+  const list = formerSuperiorMapMarkers();
+  if (!list.length) return;
+  list.forEach((item, idx) => {
+    const fs = item.fs, pos = item.pos;
+    const s = worldToScreen(pos.x, pos.y); if (s.vis === false) return;
+    // 정박 중: 항구 마커와 겹치지 않게 살짝 옆으로 (중복 시 교차 오프셋)
+    const offX = pos.sailing ? 0 : (15 + (idx % 2) * 9);
+    const offY = pos.sailing ? 0 : (-15 - (idx % 2) * 9);
+    const mx = s.x + offX, my = s.y + offY;
+    if (mx < -70 || mx > w + 70 || my < -40 || my > h + 40) return;
+    if (pos.sailing){
+      const route = (typeof formerSuperiorLegRoute === 'function') ? formerSuperiorLegRoute(fs.portId, fs.targetPortId) : null;
+      c.save();
+      c.strokeStyle = 'rgba(158,196,214,0.48)'; c.lineWidth = 1.4; c.setLineDash([4, 4]); c.lineCap = 'round';
+      if (route && route.length > 1){
+        let pen = false; c.beginPath();
+        route.forEach(q => { const qs = worldToScreen(wrapX(q.x), q.y); if (qs.vis === false){ pen = false; return; } if (!pen){ c.moveTo(qs.x, qs.y); pen = true; } else c.lineTo(qs.x, qs.y); });
+        c.stroke();
+      } else {
+        const from = getPort(fs.portId);
+        if (from){ const fss = worldToScreen(from.x, from.y); if (fss.vis !== false){ c.beginPath(); c.moveTo(fss.x, fss.y); c.lineTo(mx, my); c.stroke(); } }
+      }
+      c.setLineDash([]);
+      c.restore();
+    }
+    c.beginPath(); c.arc(mx, my, 8.5, 0, Math.PI * 2); c.fillStyle = 'rgba(18,28,36,0.88)'; c.fill();
+    c.strokeStyle = '#9ec4d6'; c.lineWidth = 1.8; c.stroke();
+    c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#d8eef9';
+    c.fillText(pos.sailing ? '⛵' : '⚓', mx, my + 0.5);
+    const tag = (typeof formerSuperiorMapLabel === 'function') ? formerSuperiorMapLabel(fs) : ('옛 상관 ' + (fs.name || ''));
+    c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    const tw = c.measureText(tag).width;
+    c.fillStyle = 'rgba(15,20,26,0.82)';
+    if (c.roundRect){ c.beginPath(); c.roundRect(mx - tw / 2 - 4, my - 25, tw + 8, 14, 4); c.fill(); } else c.fillRect(mx - tw / 2 - 4, my - 25, tw + 8, 14);
+    c.fillStyle = '#cfe6f2'; c.fillText(tag, mx, my - 14);
+  });
+}
+
 /* 플레이어 배·항적·상관 마커 — 공용 (flat: 항적을 world 변환으로 직접) */
 function drawShipAndMarkers(c, w, h, p, flat){
   const ps = worldToScreen(p.x, p.y);
@@ -5235,6 +5293,7 @@ function drawGlobeMap(c, w, h){
   drawAIFleetNames(c, ppd);
   drawFleetAnchorMarker(c);
   drawShipAndMarkers(c, w, h, p, false);
+  drawFormerSuperiorMarkers(c, w, h);   // v3.9.38 — 옛 상관 마커 (지구본)
   // 항적 (지구본: 화면좌표 폴리라인)
   if (state.trail && state.trail.length > 1) {
     c.beginPath(); let pen = false;
@@ -5950,6 +6009,8 @@ function stepSailing(dt){
         openBetrayerReunion(bt, 'sea'); return;
       }
     }
+    // v3.9.38 — 옛 상관 해상 조우: 항해 중 옛 상관 배가 가까이 스쳐 지나가면 (임계 거리 · 60일 쿨다운 · 다른 모달 없음)
+    if (typeof checkFormerSuperiorSeaReunion === 'function' && checkFormerSuperiorSeaReunion()) return;
     const near = state.aiFleets.find(f => wDist(f.x, f.y, p.x, p.y) < 8 && (f.lastDay == null || state.dayCount - f.lastDay >= (f.sideQuestId ? 1 : 20)));
     if (near) { openEncounterModal(near); return; }
   }
@@ -5997,6 +6058,8 @@ let quietAdvance = false;
 function advanceDay(){
   state.dayCount = (state.dayCount || 0) + 1;
   state.day++;
+  // v3.9.38 — 옛 상관 실제 항해 진행 (현재 일수 기준 결정론적 동기화)
+  if (typeof updateFormerSuperiorsMovement === 'function') updateFormerSuperiorsMovement();
   // v3.9.15 — 선상 포로: 호송선 항해(날마다 이동) + 선상 해전 이벤트
   if (state.captivity && typeof prisonMode === 'function' && prisonMode(state.captivity) === 'ship' && typeof prisonShipAdvanceDay === 'function'){
     try { prisonShipAdvanceDay(); } catch (e){}
@@ -6459,6 +6522,8 @@ function enterCurrentPort(preferredId){
   if (typeof updatePortSiegeBtn === 'function') updatePortSiegeBtn(p);   // v3.5 — 적대 항구면 ⚔️ 공성전 버튼
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);   // v3.8.7 — 입항 시점에 화물이 충분해졌으면 즉시 납품·보고 단계로
   if (state.superior && typeof superiorCheckArrival === 'function' && !p.virtual) superiorCheckArrival(p);
+  // v3.9.38 — 입항 시 옛 상관 실제 항해 위치 동기화 후 재회 확인
+  if (typeof updateFormerSuperiorsMovement === 'function') updateFormerSuperiorsMovement();
   // v3.9.36 — 옛 상관 재회 이벤트: 해당 항구 재입항 시 (60일 쿨다운 · 다른 모달 없을 때)
   if (typeof checkFormerSuperiorReunion === 'function') setTimeout(() => checkFormerSuperiorReunion({ retry: true }), 840);
   if (typeof sqOnPortEnter === 'function') sqOnPortEnter(p);   // v3.9.3 — 외부 의뢰(전달·수색·순찰·납품·첩보·공성) 진행 동기화
@@ -16001,13 +16066,22 @@ function recordFormerSuperior(s, exitWay, opts){
   const prev = idx >= 0 ? state.formerSuperiors[idx] : null;
   let persona = s.persona || (prev && prev.persona) || null;
   if (!persona && typeof personaFor === 'function'){ try { persona = personaFor(s.icon || null).arch || null; } catch (e){ persona = null; } }
+  const portId = opts.portId || s.portId || s.homePortId || (state.player && state.player.curPort) || (prev && prev.portId) || null;
+  const recId = (prev && prev.id) || ('fs_' + (s.icon || 'sup') + '_' + faction);
+  const homePortId = (prev && prev.homePortId) || portId;   // v3.9.38 — 처음 헤어진 항구 보존
+  const exitDayNow = superiorReunionToday();
   const rec = {
-    id: (prev && prev.id) || ('fs_' + (s.icon || 'sup') + '_' + faction),
+    id: recId,
     name, faction,
-    portId: opts.portId || s.portId || s.homePortId || (state.player && state.player.curPort) || (prev && prev.portId) || null,
+    portId,
+    homePortId,
+    targetPortId: null,   // v3.9.38 — 항해 중 목적지 (정박 중 null)
+    departDay: null,
+    arriveDay: null,
+    nextMoveDay: exitDayNow + formerSuperiorLayoverDays({ id: recId }, homePortId, exitDayNow),   // v3.9.38 — 다음 출항 예정일 (18~35일)
     trust: Math.round(Number(s.trust != null ? s.trust : (prev ? prev.trust : 0)) || 0),
     exitWay: way,
-    exitDay: superiorReunionToday(),
+    exitDay: exitDayNow,
     persona,
     portraitKey: s.icon || (prev && prev.portraitKey) || null,
     metCount: prev ? (prev.metCount || 0) : 0,
@@ -16018,6 +16092,217 @@ function recordFormerSuperior(s, exitWay, opts){
   };
   if (prev) state.formerSuperiors[idx] = rec; else state.formerSuperiors.push(rec);
   return rec;
+}
+
+/* ---------- v3.9.38 — 옛 상관 실제 항해 스케줄 ----------
+   · state.formerSuperiors 각 인물(alive!==false)은 같은 세력 항구들 사이를 실제로 오간다
+   · 필드: homePortId(처음 헤어진 항구 — 보존) · portId(정박 항구 또는 출항 항구) · targetPortId(항해 중 목적지, 정박 중 null)
+           departDay / arriveDay(출항일 / 도착 예정일) · nextMoveDay(다음 출항 예정일 — 정박 체류 18~35일, 결정론적 해시)
+   · updateFormerSuperiorsMovement(nowDay): 현재 일수 기준 결정론적 동기화 (며칠이 건너뛰어도 같은 결과)
+   · formerSuperiorPos(fs): 정박 중 항구 좌표 / 항해 중 해로 보간 좌표
+============================================================================ */
+const FORMER_SUPERIOR_LAYOVER_MIN = 18;
+const FORMER_SUPERIOR_LAYOVER_MAX = 35;
+const FORMER_SUPERIOR_SAIL_MIN_DAYS = 3;
+const FORMER_SUPERIOR_SAIL_MAX_DAYS = 20;
+const FORMER_SUPERIOR_SEA_MEET_DIST = 26;
+const FORMER_SUPERIOR_ROUTE_CACHE = {};
+const FORMER_SUPERIOR_LEGDAYS_CACHE = {};
+
+/* 정박 체류 18~35일 — fs.id·항구·기준일 해시로 결정론적 */
+function formerSuperiorLayoverDays(fs, portId, fromDay){
+  const seed = String((fs && fs.id) || 'fs') + '|lay|' + String(portId || '') + '|' + String(fromDay != null ? fromDay : 0);
+  const h = (typeof hash01 === 'function') ? hash01(seed) : 0.5;
+  const span = FORMER_SUPERIOR_LAYOVER_MAX - FORMER_SUPERIOR_LAYOVER_MIN + 1;
+  return FORMER_SUPERIOR_LAYOVER_MIN + Math.min(span - 1, Math.floor(h * span));
+}
+function formerSuperiorEnsureSchedule(fs, nowDay){
+  if (!fs) return;
+  if (fs.homePortId == null) fs.homePortId = fs.portId || null;
+  if (fs.portId == null) fs.portId = fs.homePortId || null;
+  if (fs.targetPortId === undefined) fs.targetPortId = null;
+  if (fs.departDay === undefined) fs.departDay = null;
+  if (fs.arriveDay === undefined) fs.arriveDay = null;
+  if (fs.nextMoveDay == null){
+    const today = nowDay != null ? Number(nowDay) : superiorReunionToday();
+    fs.nextMoveDay = today + formerSuperiorLayoverDays(fs, fs.portId, today);
+  }
+}
+function formerSuperiorFactionPorts(faction){
+  const all = (typeof realPorts === 'function') ? realPorts() : ((state && state.ports) || []);
+  if (!faction) return [];
+  return all.filter(p => p && p.owner === faction);
+}
+function formerSuperiorNearbyPorts(homePortId, excludeId, n){
+  const all = (typeof realPorts === 'function') ? realPorts() : ((state && state.ports) || []);
+  const home = (typeof getPort === 'function') ? getPort(homePortId) : null;
+  if (!home) return [];
+  return all.filter(p => p && p.id !== home.id && p.id !== excludeId)
+    .map(p => ({ p, d: (typeof wDist === 'function') ? wDist(home.dockX, home.dockY, p.dockX, p.dockY) : 0 }))
+    .sort((a, b) => (a.d - b.d) || (a.p.id < b.p.id ? -1 : 1))
+    .slice(0, n || 5).map(x => x.p);
+}
+function formerSuperiorCandidatePorts(fs){
+  const curId = fs.portId;
+  const same = formerSuperiorFactionPorts(fs.faction).filter(p => p.id !== curId)
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (same.length) return same;
+  return formerSuperiorNearbyPorts(fs.homePortId || curId, curId, 5)
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+function formerSuperiorPickTarget(fs, fromDay){
+  const cands = formerSuperiorCandidatePorts(fs);
+  if (!cands.length) return null;
+  const h = (typeof hash01 === 'function') ? hash01(String(fs.id || 'fs') + '|dest|' + String(fs.portId || '') + '|' + String(fromDay != null ? fromDay : 0)) : 0;
+  return cands[Math.min(cands.length - 1, Math.floor(h * cands.length))];
+}
+function formerSuperiorLegRoute(fromId, toId){
+  const key = String(fromId) + '>' + String(toId);
+  if (FORMER_SUPERIOR_ROUTE_CACHE[key] !== undefined) return FORMER_SUPERIOR_ROUTE_CACHE[key];
+  const a = getPort(fromId), b = getPort(toId);
+  let route = null;
+  if (a && b){
+    try { if (typeof findSeaRoute === 'function') route = findSeaRoute(a.dockX, a.dockY, b.dockX, b.dockY); } catch (e){ route = null; }
+  }
+  FORMER_SUPERIOR_ROUTE_CACHE[key] = (route && route.length > 1) ? route : null;
+  return FORMER_SUPERIOR_ROUTE_CACHE[key];
+}
+function formerSuperiorLegDays(fromId, toId){
+  const key = String(fromId) + '>' + String(toId);
+  if (FORMER_SUPERIOR_LEGDAYS_CACHE[key] != null) return FORMER_SUPERIOR_LEGDAYS_CACHE[key];
+  const a = getPort(fromId), b = getPort(toId);
+  let days = 0;
+  if (a && b){
+    const route = formerSuperiorLegRoute(fromId, toId);
+    try {
+      if (route && typeof seaRouteKmDays === 'function'){
+        const est = seaRouteKmDays(route);
+        if (est && est.days > 0) days = est.days;
+      }
+    } catch (e){ days = 0; }
+    if (!days){
+      try {
+        const km = wDist(a.dockX, a.dockY, b.dockX, b.dockY) * kmPerPxAt(a.dockX, a.dockY) * 1.15;
+        const dailyKm = 5.5 * 1.852 * (typeof SAIL_HOURS_PER_DAY !== 'undefined' ? SAIL_HOURS_PER_DAY : 24);
+        days = km / dailyKm;
+      } catch (e){ days = FORMER_SUPERIOR_SAIL_MIN_DAYS; }
+    }
+  }
+  days = clamp(Math.round(days), FORMER_SUPERIOR_SAIL_MIN_DAYS, FORMER_SUPERIOR_SAIL_MAX_DAYS);
+  FORMER_SUPERIOR_LEGDAYS_CACHE[key] = days;
+  return days;
+}
+function updateFormerSuperiorsMovement(nowDay){
+  if (!state) return 0;
+  const list = state.formerSuperiors || [];
+  if (!list.length) return 0;
+  const today = nowDay != null ? Number(nowDay) : superiorReunionToday();
+  let moved = 0;
+  list.forEach(fs => {
+    if (!fs || fs.alive === false) return;
+    formerSuperiorEnsureSchedule(fs, today);
+    let guard = 0;
+    while (guard++ < 240){
+      if (fs.targetPortId){
+        if (today >= fs.arriveDay){
+          const arrived = fs.arriveDay;
+          fs.portId = fs.targetPortId;
+          fs.targetPortId = null; fs.departDay = null; fs.arriveDay = null;
+          fs.nextMoveDay = arrived + formerSuperiorLayoverDays(fs, fs.portId, arrived);
+          moved++;
+        } else break;
+      } else if (today >= fs.nextMoveDay){
+        const fromId = fs.portId;
+        const tgt = formerSuperiorPickTarget(fs, fs.nextMoveDay);
+        if (!tgt || !fromId || tgt.id === fromId){ fs.nextMoveDay = today + formerSuperiorLayoverDays(fs, fromId, today); break; }
+        const days = formerSuperiorLegDays(fromId, tgt.id);
+        const dep = fs.nextMoveDay;
+        fs.targetPortId = tgt.id; fs.departDay = dep; fs.arriveDay = dep + days;
+        fs.nextMoveDay = fs.arriveDay + formerSuperiorLayoverDays(fs, tgt.id, fs.arriveDay);
+        moved++;
+      } else break;
+    }
+  });
+  return moved;
+}
+function formerSuperiorPos(fs, nowDay){
+  if (!fs || fs.alive === false) return null;
+  const today = nowDay != null ? Number(nowDay) : superiorReunionToday();
+  if (fs.targetPortId && fs.departDay != null && fs.arriveDay != null){
+    const from = getPort(fs.portId), to = getPort(fs.targetPortId);
+    if (from && to){
+      const span = Math.max(1, fs.arriveDay - fs.departDay);
+      const t = clamp((today - fs.departDay) / span, 0, 1);
+      const route = formerSuperiorLegRoute(fs.portId, fs.targetPortId);
+      if (route && route.length > 1){
+        let total = 0; const segs = [];
+        for (let i = 1; i < route.length; i++){
+          const d = Math.hypot(wrapDX(route[i].x - route[i - 1].x), route[i].y - route[i - 1].y);
+          segs.push(d); total += d;
+        }
+        if (total > 0){
+          let want = total * t, acc = 0, x = route[0].x, y = route[0].y;
+          for (let i = 0; i < segs.length; i++){
+            if (segs[i] > 0 && acc + segs[i] >= want){
+              const k = (want - acc) / segs[i];
+              x = route[i].x + wrapDX(route[i + 1].x - route[i].x) * k;
+              y = route[i].y + (route[i + 1].y - route[i].y) * k;
+              break;
+            }
+            acc += segs[i]; x = route[i + 1].x; y = route[i + 1].y;
+          }
+          return { x: wrapX(x), y, sailing: true, frac: t, fromPortId: fs.portId, toPortId: fs.targetPortId };
+        }
+      }
+      const dx = wrapDX(to.dockX - from.dockX);
+      return { x: wrapX(from.dockX + dx * t), y: from.dockY + (to.dockY - from.dockY) * t, sailing: true, frac: t, fromPortId: fs.portId, toPortId: fs.targetPortId };
+    }
+  }
+  const p = getPort(fs.portId);
+  if (!p) return null;
+  return { x: p.x, y: p.y, sailing: false, frac: 0, fromPortId: fs.portId, toPortId: null };
+}
+function formerSuperiorStatusText(fs){
+  if (!fs) return '';
+  if (fs.targetPortId){
+    const a = getPort(fs.portId), b = getPort(fs.targetPortId);
+    return `⛵ ${a ? a.name : (fs.portId || '?')} → ${b ? b.name : (fs.targetPortId || '?')} 항해 중`;
+  }
+  const p = getPort(fs.portId);
+  return `📍 ${p ? p.name : (fs.portId || '?')} 정박 중`;
+}
+function formerSuperiorMapLabel(fs){
+  return '옛 상관 ' + ((fs && fs.name) || '');
+}
+/* v3.9.38 — 옛 상관 해상 조우: 항해 중 옛 상관 배가 가까이 스쳐 지나가면 (임계 거리 · 60일 쿨다운 · 다른 모달 없음) */
+function checkFormerSuperiorSeaReunion(opts){
+  if (!state || !state.player) return false;
+  const list = state.formerSuperiors || [];
+  if (!list.length) return false;
+  const nowDay = superiorReunionToday();
+  updateFormerSuperiorsMovement(nowDay);
+  const p = state.player;
+  const curSup = state.superior || null;
+  const cands = [];
+  list.forEach(fs => {
+    if (!fs || fs.alive === false) return;
+    if (curSup && curSup.name === fs.name && String(curSup.faction || '무소속') === String(fs.faction || '무소속')) return;
+    const last = fs.lastMetDay != null ? fs.lastMetDay : -999;
+    if ((nowDay - last) < SUPERIOR_REUNION_COOLDOWN_DAYS) return;
+    const pos = formerSuperiorPos(fs, nowDay);
+    if (!pos) return;
+    const d = wDist(pos.x, pos.y, p.x, p.y);
+    if (d <= FORMER_SUPERIOR_SEA_MEET_DIST) cands.push({ fs, d });
+  });
+  if (!cands.length) return false;
+  cands.sort((a, b) => (a.d - b.d) || (((a.fs.lastMetDay != null ? a.fs.lastMetDay : -999) - (b.fs.lastMetDay != null ? b.fs.lastMetDay : -999))));
+  const fs = cands[0].fs;
+  if (formerSuperiorReunionBlocked()){ if (opts && opts.retry) superiorReunionScheduleRetry(); return false; }
+  const el = document.getElementById('sv-reunion-modal');
+  if (el && el.classList.contains('show')) return false;
+  fs.lastMetDay = nowDay;
+  fs.metCount = (fs.metCount || 0) + 1;
+  return openSuperiorReunionModal(fs);
 }
 
 /* 친밀도 등급 — 앙금(hostile) / 은사(warm) / 구면(neutral) */
@@ -16052,13 +16337,16 @@ function checkFormerSuperiorReunion(opts){
   if (!state || !state.player) return false;
   const list = state.formerSuperiors || [];
   if (!list.length) return false;
+  const nowDay = superiorReunionToday();
+  // v3.9.38 — 입항 전에 실제 항해 스케줄을 현재 일수로 동기화 (항해 중이면 정박 중이 아님)
+  if (typeof updateFormerSuperiorsMovement === 'function') updateFormerSuperiorsMovement(nowDay);
   const curPort = superiorReunionPortId();
   if (!curPort) return false;
   const curPorts = [curPort, state.port].filter(Boolean);
-  const nowDay = superiorReunionToday();
   const curSup = state.superior || null;
   const cands = list.filter(fs => {
     if (!fs || fs.alive === false) return false;
+    if (fs.targetPortId) return false;   // v3.9.38 — 항해 중에는 항구에 정박해 있지 않다
     if (!curPorts.includes(fs.portId)) return false;
     if (curSup && curSup.name === fs.name && String(curSup.faction || '무소속') === String(fs.faction || '무소속')) return false;
     const last = fs.lastMetDay != null ? fs.lastMetDay : -999;
@@ -16120,6 +16408,7 @@ function superiorReunionHtml(fs){
       <span class="ps-badge${tier === 'hostile' ? ' warn' : ''}" id="sv-ru-badge">${esc(superiorReunionBadgeHtml(fs, tier))}</span>
       ${superiorPersonaBadgeHtml({ icon: fs.portraitKey })}
       <span class="ps-badge dark" id="sv-ru-exit">${esc(superiorReunionExitLabel(fs))} · 통산 ${fs.metCount || 1}회</span>
+      <span class="ps-badge dark" id="sv-ru-status">${esc(formerSuperiorStatusText(fs))}</span>
     </div>`;
   if (tier === 'warm'){
     const patronDone = !!fs.patronClaimed;
@@ -16354,6 +16643,12 @@ function superiorAfterLoad(){
     if (fs.patronClaimed == null) fs.patronClaimed = false;
     if (fs.reconciled == null) fs.reconciled = false;
     if (fs.alive === undefined) fs.alive = true;
+    // v3.9.38 — 옛 상관 항해 스케줄 필드 (구세이브 호환 자동 채움)
+    if (fs.homePortId == null) fs.homePortId = fs.portId || null;
+    if (fs.portId == null) fs.portId = fs.homePortId || null;
+    if (fs.targetPortId === undefined) fs.targetPortId = null;
+    if (fs.departDay === undefined) fs.departDay = null;
+    if (fs.arriveDay === undefined) fs.arriveDay = null;
   });
   if (state.superior){
     const s = state.superior;
