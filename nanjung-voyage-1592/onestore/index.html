@@ -1216,6 +1216,31 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
   .hd-say p{font-size:11.5px}
 }
 
+/* v3.9.35 — 총사령관 독립 권유 팝업 · 상관 개인 임무 부하 배 위임 */
+.sv-io-gift{margin:4px 0 6px}
+.sv-io-gift .sect-t{font-weight:800;color:#5a4310;font-size:12px;margin:4px 0 4px}
+.sv-io-gift .bt-res-grid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.sv-io-gift .bt-res-grid b{font-size:12px}
+.sv-delegate-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;width:100%;white-space:normal;margin-top:3px}
+.sv-delegate-btn{font-weight:800}
+.sv-delegate-btn[disabled]{opacity:0.55}
+.sv-delegate-wrap .tiny.no{color:#8a2a2a;font-weight:700}
+.sv-delegate-wrap .tiny.ok{color:#2c5a2a;font-weight:700}
+.sv-delegated{display:flex;flex-wrap:wrap;gap:2px 6px;width:100%;font-size:10.5px;font-weight:800;color:#0b4a5c;white-space:normal}
+.sv-del-mission{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:11.5px;background:#fff2d0;border:1.5px solid var(--gold);border-radius:6px;padding:4px 8px;margin-bottom:6px}
+.sv-del-mission span{font-size:10px;color:#7a5a22}
+.sv-del-sec{font-size:12px;font-weight:800;color:#2a2114;margin:4px 0 3px;white-space:normal}
+.sv-del-list{display:flex;flex-direction:column;gap:3px;margin-bottom:6px}
+.sv-del-row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:11.5px;color:#2a2114;background:#fffdf5;border:1.5px solid #d8c08a;border-radius:6px;padding:4px 6px;min-width:0;cursor:pointer}
+.sv-del-row.on{background:#e8f3ee;border-color:#4f8f6a}
+.sv-del-radio{flex:0 0 auto;width:15px;height:15px;margin:0}
+.sv-del-nm{font-weight:800}
+.sv-del-cap{color:#0b4a5c;font-weight:700}
+.sv-del-preview{background:#eaf4e6;border:1.5px solid #9cc48c;border-radius:6px;padding:5px 8px;margin:6px 0;font-size:11.5px;font-weight:700;color:#244a22;display:flex;flex-direction:column;gap:2px;line-height:1.35;white-space:normal}
+.sv-del-pv-row b{color:#14401a}
+.sv-del-pv-row .tiny.ok{color:#2c5a2a}
+.sv-del-pv-row .tiny.bad{color:#8a2a2a}
+
 </style>
 </head>
 <body>
@@ -1481,6 +1506,27 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <button class="small" id="sv-hd-close" onclick="closeHanddownModal()">닫기</button>
     </div>
     <div id="sv-hd-body"></div>
+  </div>
+</div>
+
+<!-- v3.9.35 — 총사령관 독립 권유 팝업 + 전별 선물 -->
+<div class="modal-overlay" id="sv-indep-offer-modal">
+  <div class="modal-box sv-box" style="max-width:620px;">
+    <div class="modal-head">
+      <h2 id="sv-io-title" style="font-size:16px;">🚢 상관의 독립 권유</h2>
+    </div>
+    <div id="sv-io-body"></div>
+  </div>
+</div>
+
+<!-- v3.9.35 — 상관 개인 임무 부하 배 위임 -->
+<div class="modal-overlay" id="sv-delegate-modal">
+  <div class="modal-box sv-box" style="max-width:620px;">
+    <div class="modal-head">
+      <h2 id="sv-del-title" style="font-size:16px;">👥 개인 임무 위임</h2>
+      <button class="small" onclick="closeSuperiorDelegateModal()">닫기</button>
+    </div>
+    <div id="sv-del-body"></div>
   </div>
 </div>
 
@@ -2984,7 +3030,23 @@ function cargoCapacity(){
     return sum + (sh ? sh.cargo : 25) + lv * 18;
   }, 10);
 }
-function cargoUsed(){ return Object.values(state.cargo).reduce((a, b) => a + b, 0); }
+/* v3.9.35 — 보급 무게: 군량 20당 1 · 식수 20당 1 · 화약 15당 1 (올림) */
+function supplyCargoWeight(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  if (!st) return 0;
+  return Math.ceil(Math.max(0, st.rice || 0) / 20) + Math.ceil(Math.max(0, st.water || 0) / 20) + Math.ceil(Math.max(0, st.powder || 0) / 15);
+}
+function tradeCargoUsed(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  return Object.values((st && st.cargo) || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+}
+/* v3.9.35 — 적재량 = 무역품 + 보급 무게 (함대 분리·행낭 모드에서는 보급품이 배에 남으므로 무역품만) */
+function cargoUsed(){
+  if (typeof state === 'undefined' || !state) return 0;
+  const _trade = tradeCargoUsed(state);
+  if (typeof isFleetSeparated === 'function' && isFleetSeparated()) return _trade;
+  return _trade + supplyCargoWeight(state);
+}
 
 /* ===== v3.1 함대 정박(fleetPortId) · 행낭 ===== */
 const SATCHEL_CAP = 13;
@@ -6328,13 +6390,30 @@ function enterCurrentPort(preferredId){
 function shipSupplyCost(){ const n = Math.max(1, (state && state.ships || []).length); return Math.max(20, 15 + n * 12); }   // 1척 27 · 2척 39 · 3척 51 · 4척 63
 function shipSupplyAmount(){ const n = Math.max(1, (state && state.ships || []).length); return 90 + n * 60; }   // 1척 150 · 2척 210 · 3척 270 · 4척 330
 function shipRepairCost(){ const miss = (typeof shipFleetMissingHp === 'function') ? shipFleetMissingHp() : 0; return miss > 0 ? Math.max(20, Math.round(miss * 0.65)) : 0; }
+/* v3.9.35 — 적재 한도 안에서 보급(군량·식수) 최대 증분 (군량·식수 무게 반영) */
+function supplyPurchaseFit(amt){
+  if (!state) return 0;
+  if (typeof isFleetSeparated === 'function' && isFleetSeparated()) return amt;   // 함대 분리 중에는 보급 무게가 적재에 잡히지 않는다
+  const room = cargoCapNow() - cargoUsed();
+  if (room <= 0) return 0;
+  const baseW = supplyCargoWeight(state);
+  const fits = (a) => supplyCargoWeight({ rice: (state.rice || 0) + a, water: (state.water || 0) + a, powder: state.powder || 0 }) - baseW <= room;
+  if (fits(amt)) return amt;
+  let lo = 0, hi = amt;
+  while (lo < hi){ const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; }
+  return lo;
+}
 function quickSupply(){
   if (!state) return;
-  const cost = shipSupplyCost(), amt = shipSupplyAmount();
+  const fullAmt = shipSupplyAmount(), fullCost = shipSupplyCost();
+  const amt = supplyPurchaseFit(fullAmt);
+  if (amt <= 0){ toast('📦 적재량 부족 — 보급 공간 없음', 2400); return; }
+  const cost = amt >= fullAmt ? fullCost : Math.max(1, Math.round(fullCost * amt / fullAmt));
   if (state.silver < cost) { toast(`은화 부족 (${cost}냥)`); return; }
   state.silver -= cost; state.rice += amt; state.water += amt; addLoyaltyAll(1, false); sfx('bell'); renderHUD(); renderPortBody();
-  // v3.9.15 — 배 1척 지휘면 '내 배 보급'으로 표기 · v3.9.25 — 함대 규모 비례
-  toast((fleetSoloOnly() ? '내 배 보급' : '보급') + ` +${amt} (${cost}냥)`);
+  // v3.9.15 — 배 1척 지휘면 '내 배 보급'으로 표기 · v3.9.25 — 함대 규모 비례 · v3.9.35 — 적재 한도만큼만
+  const _nm = (fleetSoloOnly() ? '내 배 보급' : '보급');
+  toast(_nm + ` +${amt} (${cost}냥)` + (amt < fullAmt ? ' · 📦 적재 한도만큼만' : ''), amt < fullAmt ? 2800 : 2200);
   autoSave();
 }
 function quickRepair(){
@@ -6353,6 +6432,12 @@ function quickRepair(){
 function buyPowder(){
   if (!state) return;
   if (state.silver < 30) { toast('은화 부족 (30냥)'); return; }
+  // v3.9.35 — 화약 40개의 보급 무게 증가분이 적재 한도를 넘으면 차단
+  if (!(typeof isFleetSeparated === 'function' && isFleetSeparated())){
+    const before = supplyCargoWeight(state);
+    const after = supplyCargoWeight({ rice: state.rice || 0, water: state.water || 0, powder: (state.powder || 0) + 40 });
+    if (cargoUsed() + (after - before) > cargoCapNow()){ toast('📦 적재량 부족 — 화약 적재 공간 없음', 2400); return; }
+  }
   state.silver -= 30; state.powder = (state.powder || 0) + 40; sfx('coin');
   toast('화약 +40 (30냥)', 1800);
   renderHUD(); renderPortBody(); autoSave();
@@ -6636,7 +6721,7 @@ function renderMarket(el, p){
   const _tm = (typeof diploTariffMult === 'function') ? diploTariffMult(p) : 1;
   const _tariffPct = Math.round(portTariffRate(p) * 1000) / 10;
   el.innerHTML = `<div class="card">
-    <h3>${p.name} 교역소 <span>은화 <b>${fmt(state.silver)}</b>냥 · 적재 ${cargoUsed()}/${cargoCapNow()}${sep ? ' 행낭' : ''}</span></h3>
+    <h3>${p.name} 교역소 <span>은화 <b>${fmt(state.silver)}</b>냥 · 적재 ${cargoUsed()}/${cargoCapNow()}${sep ? ' 행낭' : ` (보급 ${supplyCargoWeight(state)})`}</span></h3>
     ${sep ? `<div class="fleet-lock">🚶 배를 ${esc(fName)}에 두고 왔습니다 — 소량 거래 가능 · 행낭 ${SATCHEL_CAP} <button class="paper-btn call-fleet-btn" id="mkt-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button></div>` : ''}
     ${_tm > 1 ? `<div class="diplo-tariff" id="mkt-tariff">⚠ ${esc(p.owner)} 불화 — 관세할증 +25% 적용 중 (매입 ↑ · 매각 ↓)</div>` : ''}
     <div class="mkt-head"><span>항구 발전도 <b>${Math.round(p.dev)}</b> · 관세 <b id="mkt-tariff-rate">${_tariffPct}%</b> · 점유율 <b>${influencePct(p)}%</b></span>
@@ -6954,7 +7039,7 @@ function renderShipyard(el, p){
     </div>
     <div class="sect-t">⚓ 배 보관 · 계류소 <span class="tiny">이 항구 ${_hereDock.length}척 · 전체 ${_allDock.length}척</span></div>
     <div class="dock-box" id="dock-box">
-      <div class="dock-sub">이 항해 함대 ${_ships.length}척${sep ? ` · ${esc(fName)} 계류 중` : ''} · 적재 한도 <b>${typeof cargoCapacity === 'function' ? cargoCapacity() : '-'}</b></div>
+      <div class="dock-sub">이 항해 함대 ${_ships.length}척${sep ? ` · ${esc(fName)} 계류 중` : ''} · 적재 한도 <b>${typeof cargoCapacity === 'function' ? cargoCapacity() : '-'}</b> · 적재 <b>${cargoUsed()}/${cargoCapNow()}</b>${sep ? '' : ` (보급 ${supplyCargoWeight(state)})`}</div>
       ${_dockActive || '<div class="muted tiny">함대 없음</div>'}
       <div class="dock-sub">계류 보관함 ${_allDock.length}척 <span class="tiny">— 항해 선원·유지비 부담 없음</span></div>
       ${_dockStored || '<div class="muted tiny">보관 중인 배 없음 — 기함이 아닌 배를 [📦 이 항구에 보관]으로 맡길 수 있습니다</div>'}
@@ -8288,7 +8373,7 @@ function beginPrologue(){
   state = {
     year:_sy, month:1, day:1, dayProgress:0, phase:(_sy >= 1592 && _sy < 1600 ? 'war' : 'peace'), dayCount:0, started:true, imjinWar:(_sy >= 1592 && _sy < 1600), suppressedEvents:{}, eventTiming:{},
     player, ports,
-    silver: player.job === '해상상인' ? 1200 : 800, rice:360, water:360, powder:150,
+    silver: player.job === '해상상인' ? 1200 : 800, rice:160, water:160, powder:60,   // v3.9.35 — 보급 무게(적재) 반영: 출발 보급 무게 20 (군량 8 + 식수 8 + 화약 4)
     shipHp:sh.hp, shipMaxHp:sh.hp, troops:180, morale:88, fatigue:10,
     reputation:45, warScore:50,
     cargo:{}, cargoCost:{}, ships:[player.ship], fleetPortId: player.curPort, dockedShips:[],
@@ -8667,6 +8752,7 @@ function renderHUD(force){
     speedRow +
     (isMob ? `<div class="r windrow">풍향 ${esc(w.name)}</div>` : '') +
     `<div class="r">보급 <b class="${sup < 5 ? 'low' : ''}">${sup}일</b>${(!isMob && state.daysAtSea) ? ' · 출항 ' + state.daysAtSea + '일' : ''}</div>` +
+    `<div class="r" id="hud-cargo-row">적재 <b>${cargoUsed()}/${cargoCapNow()}</b>${isFleetSeparated() ? ' 행낭' : ` (보급 ${supplyCargoWeight(state)})`}</div>` +
     `<div class="r">탐험 <b>${explorationPct()}%</b> · 발견 ${state.discovered.length}/${DISCOVERIES.length}${unreported ? ` <span style="color:#a62c2c">미보고 ${unreported}</span>` : ''}</div>` +
     `<div class="r">해역 <b>${conq}/7</b> · ${(state.superior && typeof SUPERIOR_RANKS !== 'undefined') ? `직급 ${esc(rankTitleName())}` : `작위 ${state.rankIdx || 0}/5`}</div>` +
     ((typeof ostAdEmergencyWaterVisible === 'function' && ostAdEmergencyWaterVisible()) ? `<div class="r"><button class="small paper-btn ost-ad-btn" id="ost-rd-water" onclick="ostRewardEmergencyWater()">📺 긴급 식수 +120</button></div>` : '');
@@ -8684,7 +8770,7 @@ function renderSheet(){
   const cargoLines = Object.entries(state.cargo || {}).filter(([, q]) => q > 0).map(([id, q]) => `${goodName(id)} ${q}`).join(', ') || '비어 있음';
   body.innerHTML = `
     <div class="sheet-sec"><h4>선박 · 부관</h4>
-      기함 <b>${p.ship}</b> · 내구 ${state.shipHp}/${state.shipMaxHp} · 적재 ${cargoUsed()}/${cargoCapNow()}${isFleetSeparated() ? ' 행낭' : ''}<br>
+      기함 <b>${p.ship}</b> · 내구 ${state.shipHp}/${state.shipMaxHp} · 적재 ${cargoUsed()}/${cargoCapNow()}${isFleetSeparated() ? ' 행낭' : ` (보급 ${supplyCargoWeight(state)})`}<br>
       ${typeof commandLineText === 'function' ? esc(commandLineText()) + '<br>' : ''}
       ${(typeof fleetMissionLineText === 'function' && fleetMissionLineText()) ? '🛰 파견: ' + esc(fleetMissionLineText()) + '<br>' : ''}
       ${CABINS.map(c => { const nm = state.cabins[c.id]; const t = nm ? talentByName(nm) : null; return `${c.name} ${nm ? esc(nm) + (t ? ' ' + aptStars(cabinApt(c.id, t.role)) : '') : '—'}`; }).join(' · ')}<br>
@@ -9106,7 +9192,9 @@ function closeGenericModal(opts){
   // v3.9.31 — 다른 모달(동행 완료 결과창 등)이 닫히면 대기 중인 함장 하달 팝업을 띄운다 (무음 배정 없음)
   setTimeout(() => {
     if (!state || document.querySelector('.modal-overlay.show')) return;
-    if (typeof superiorHanddownFlushPending === 'function') superiorHanddownFlushPending();
+    if (typeof superiorHanddownFlushPending === 'function' && superiorHanddownFlushPending()) return;
+    // v3.9.35 — 대면 대기 중인 총사령관 독립 권유 팝업 (1회)
+    if (typeof superiorMaybeIndepOffer === 'function') superiorMaybeIndepOffer();
   }, 420);
   // v3.9.2 — 원스토어 전면광고: 해전/공성 결과창을 닫은 직후에만(텀 600초·일 3회·초반 보호·빈 지면 미호출)
   if (_wasBattleResult && typeof ostAdMaybeInterstitial === 'function') setTimeout(() => { ostAdMaybeInterstitial('battle_result'); }, 350);
@@ -13544,7 +13632,8 @@ function superiorBuildFromHero(h, source){
     trust: source === 'surrender' ? 38 : 55,
     salary: source === 'surrender' ? 24 : 30,
     source: source || 'start', mission: null, promoCount: 0, recentStops: [], skims: 0, voyageBattle: null,
-    startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null   // v3.8.3 — 복무 일수 기산일·현재 직급 / v3.9.15 — 동행 병행·개인 임무 하달
+    startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null,   // v3.8.3 — 복무 일수 기산일·현재 직급 / v3.9.15 — 동행 병행·개인 임무 하달
+    indepOfferShown: false   // v3.9.35 — 총사령관 독립 권유 팝업 1회 표시 여부
   };
 }
 function superiorStartNew(forceSuperiorId){
@@ -13565,7 +13654,7 @@ function superiorBeginFromCaptor(c, target, info){
   state.superior = {
     name, faction, icon, portId: state.player.curPort, homePortId: state.player.curPort, accompanied: false,
     merit: 0, meritGoal: SUPERIOR_MERIT_GOAL, trust: _src === 'recruited' ? 42 : 38, salary: 24, source: _src, mission: null, promoCount: 0, recentStops: [], skims: 0, voyageBattle: null,
-    startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null
+    startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null, indepOfferShown: false
   };
   state.history = state.history || [];
   state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type: 'superior', text: `🫡 ${name}의 부하가 되었다 (${_src === 'recruited' ? '재등용 수락' : '항복·귀순'})` });
@@ -13641,6 +13730,10 @@ function openSuperiorModal(view){
   document.getElementById('sv-body').innerHTML = superiorView === 'mission' ? superiorMissionHtml()
     : superiorView === 'routes' ? superiorVoyageRoutesHtml() : superiorMainHtml();
   document.getElementById('modal-superior').classList.add('show');
+  // v3.9.35 — 총사령관 달성 대면 시 독립 권유 팝업 (이미 상관 모달이 열려 있으므로 그 위에 띄운다)
+  if (superiorView !== 'mission' && superiorView !== 'routes' && typeof superiorMaybeIndepOffer === 'function'){
+    setTimeout(() => { if (state && state.superior && superiorView === 'main') superiorMaybeIndepOffer({ overSuperior: true }); }, 120);
+  }
 }
 function closeSuperiorModal(){ document.getElementById('modal-superior').classList.remove('show'); }
 
@@ -13691,7 +13784,7 @@ function superiorMainHtml(){
     <div class="cmd-badge-line" id="sv-stat-badge">${(typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: s.name, img: s.icon, faction: s.faction }) : ''}</div>
     <div class="tiny" id="sv-gov-escort" style="margin:2px 0 3px;font-weight:700;color:#5a4310;">${(typeof govEscortModalText === 'function') ? esc(govEscortModalText()) : ''}</div>
     ${_comp ? `<div class="sv-mission" id="sv-companion-now"><b>⚓ 동행 중 — ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} 기착 · ${esc(_comp.kindLabel || '상관 동행')}</b><span>${_comp.stops.map(x => (x.visited ? '✓' : '·') + esc((getPort(x.id) || {}).name || '-')).join(' ')}</span></div>${_compBrief ? `<div class="sv-brief" id="sv-companion-brief">${esc(_compBrief)}</div>` : ''}` : ''}
-    ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 수행 중 — ${esc(m.label)}</b><span>봉급 ${m.rewardSilver}냥 · 공적 +${m.rewardMerit}${m.deadlineDay ? ' · 기한 ' + Math.max(0, m.deadlineDay - state.dayCount) + '일' : ''}</span></div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
+    ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 수행 중 — ${esc(m.label)}</b><span>봉급 ${m.rewardSilver}냥 · 공적 +${m.rewardMerit}${m.deadlineDay ? ' · 기한 ' + Math.max(0, m.deadlineDay - state.dayCount) + '일' : ''}</span>${superiorDelegateCardHtml(m)}</div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
     ${s.pendingReport ? `<div class="sv-mission" id="sv-pending-report"><b>✉️ ${esc(superiorPendingReportLine())}</b><span>${esc(s.pendingReport.label)} · D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}</span></div><div class="ps-note" id="sv-pending-note">✉️ 서면 보고서 이동 중 (D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}) — 정산 후 새 임무 가능</div>` : ''}
     <div class="sv-acts">
       <button class="paper-btn sv-act" id="sv-act-voyage" ${_voyageDis} onclick="superiorVoyage()"><span class="lb">${esc(_voyageLb)}</span><span class="sub ${_voyageDis ? 'no' : 'ok'}">${esc(_voyageSub)}</span></button>
@@ -14671,6 +14764,7 @@ function superiorCompleteCompanionVoyage(){
       <div class="bt-res-loot" id="sv-companion-bonus-line">기착지 ${nStops}곳 × ${stopMerit} + 완주 보너스 ${bonus} = 공적 +${totalMerit}</div>
     </div>`);
   superiorMaybeHandPersonalMission();   // 편대장 이상만: 동행 완료 후 ~25%/쿨다운 하달
+  setTimeout(() => { if (typeof superiorMaybeIndepOffer === 'function') superiorMaybeIndepOffer(); }, 520);   // v3.9.35 — 동행 완료 대면 시 독립 권유 팝업
   return cv;
 }
 function superiorRiskStars(r){ return '★'.repeat(Math.max(1, Math.min(3, r || 1))) + '☆'.repeat(3 - Math.max(1, Math.min(3, r || 1))); }
@@ -14776,6 +14870,7 @@ function superiorMissionHtml(){
 function superiorAcceptMission(){
   const s = state.superior; if (!s || !s.mission) return;
   const m = s.mission;
+  if (m.delegated){ toast('👥 부하 배 위임 수행 중 — 완료까지 D-' + Math.max(0, (m.delegatedEndDay || 0) - (state.dayCount || 0)) + '일', 2400); return; }   // v3.9.35 — 위임 중 직접 수행 차단
   if (m.stage === 'report'){ closeSuperiorModal(); superiorReportPrompt(); return; }   // v3.8 후속 — 보고 대기 중 버튼은 항상 보고
   const here = getPort(state.player.curPort);
   if (m.type === 'trade'){
@@ -15271,6 +15366,8 @@ function superiorVoyageEvent(kindOverride){
 /* ---------- 도착 처리 ---------- */
 function superiorCheckArrival(p){
   const s = state.superior; if (!s || !p) return;
+  // v3.9.35 — 입항 대면 시 총사령관 독립 권유 팝업 (1회 · 다른 모달이 없을 때)
+  setTimeout(() => { if (typeof superiorMaybeIndepOffer === 'function') superiorMaybeIndepOffer(); }, 620);
   // v3.9.18 — 상관 위치: 동행(동행 출항·동행 항해·병행 원정) 중일 때만 함께 기착지로 이동해 항상 위치 일치 유지
   //   단독 이동(개인 임무·여객선 등)에는 상관이 정박한 항구에 머문다 → 🧭 상관에게 복귀 필요
   // v3.9.27 — 개인 임무(단독 파견: trade·patrol·convoy·spy·assault) 중에는 동행 플래그·병행 원정이 남아 있어도 s.portId 고정!
@@ -15287,6 +15384,7 @@ function superiorCheckArrival(p){
   setTimeout(() => { if (typeof superiorHanddownFlushPending === 'function') superiorHanddownFlushPending(); }, 700);
   const m = s.mission;
   if (!m) return;
+  if (m.delegated) return;   // v3.9.35 — 부하 배 위임 수행 중에는 기착·보고 자동 팝업 없음
   // v3.8 후속 — 보고 대기 중 상관 항구(또는 동행 중)에 입항하면 보고 창을 자동으로 연다
   if (m.stage === 'report' && superiorCanReportNow()){
     setTimeout(() => {
@@ -15362,6 +15460,7 @@ function superiorDeadlineCheck(){
   }
   if (!s.mission) return;
   const m = s.mission;
+  if (m.delegated) return;   // v3.9.35 — 부하 위임 중인 임무는 기한 판정 제외 (위임 기간은 기한 안으로 맞춤)
   if (m.deadlineDay && state.dayCount > m.deadlineDay){
     s.trust = clamp((s.trust || 0) - 6, 0, 100);
     const _scold = superiorPersonaLine(s, 'scold');
@@ -15466,33 +15565,45 @@ function superiorTrimExcessShipsForIndependence(sup){
   if (removed.length) addLog(`⚓ 독립 — 직급 한도 초과 ${removed.length}척은 상관 함대에 반환 (${removed.join(' · ')})`);
   return removed.length;
 }
-function superiorIndependence(){
+function superiorIndependence(opts){
   const s = state.superior; if (!s) return;
   if (!superiorWithSuperior(s)){ toast('🔒 상관에게 복귀해야 독립 허가를 받을 수 있습니다.'); return; }   // v3.9.34 — 독립 허가는 대면 필수
   const via = superiorIndependenceVia();
   if (!via){ toast(`총사령관(공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일) 또는 편대장 이상+은화 ${fmt(SUPERIOR_INDEP_SILVER)} 필요`, 2900); return; }
+  const _giftOffer = !!(opts && opts.giftOffer) && via === 'merit';   // v3.9.35 — 총사령관 독립 권유 팝업의 전별 선물 (기존 200냥·명성 +10·사기 +5 를 대체)
+  if (typeof closeSuperiorIndepOfferModal === 'function') closeSuperiorIndepOfferModal();
   closeSuperiorModal();
   if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(s);   // v3.9.33 — 편대장 한도 2척: 기함 + 1척까지 들고 독립
   const giftShip = superiorGiftShip(state.player.faction);
   state.ships = state.ships || []; state.ships.push(giftShip);
-  let bonusSilver = 0;
+  let bonusSilver = 0, repGain = 10, morGain = 5, giftSilver = 0, giftBonus = 0;
   if (via === 'silver'){ state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_INDEP_SILVER); bonusSilver = 0; }
+  else if (_giftOffer){
+    const go = superiorIndepOfferGift(s);
+    giftSilver = go.base; giftBonus = go.bonus;
+    state.silver = (state.silver || 0) + go.total; bonusSilver = go.total;
+    repGain = 15; morGain = 10;
+  }
   else { state.silver = (state.silver || 0) + 200; bonusSilver = 200; }
-  state.reputation = (state.reputation || 0) + 10;
-  state.morale = clamp((state.morale || 0) + 5, 0, 100);
+  state.reputation = (state.reputation || 0) + repGain;
+  state.morale = clamp((state.morale || 0) + morGain, 0, 100);
   const wasName = s.name, merit = s.merit, goal = s.meritGoal;
+  s.indepOfferShown = true;
   state.superior = null;
   state.stats = state.stats || {}; state.stats.independent = (state.stats.independent || 0) + 1;
-  prisonHistory('independent', `🚢 독립 허가 — ${wasName}의 치하를 받고 독립 선장이 되었다 (${via === 'silver' ? `독립 계약금 ${fmt(SUPERIOR_INDEP_SILVER)}냥 상환` : '지원금 200냥'} · 기함 ${giftShip} · 명성 +10)`);
+  const _histPay = via === 'silver' ? `독립 계약금 ${fmt(SUPERIOR_INDEP_SILVER)}냥 상환` : (_giftOffer ? `전별 선물 ${fmt(bonusSilver)}냥${giftBonus ? ' (전별금 ' + giftSilver + ' + 충성 보너스 ' + giftBonus + ')' : ''}` : '지원금 200냥');
+  prisonHistory('independent', `🚢 독립 허가 — ${wasName}의 치하를 받고 독립 선장이 되었다 (${_histPay} · 기함 ${giftShip} · 명성 +${repGain}${_giftOffer ? ' · 사기 +10' : ''})`);
   sfx('win');
   checkRank(true); renderHUD(true); drawMap(); saveGame(true);
-  openSimpleModal('🚢 독립 허가 — 정식 선장!', `<div class="bt-res ps-result" id="independent-result" data-via="${esc(via)}">
+  openSimpleModal('🚢 독립 허가 — 정식 선장!', `<div class="bt-res ps-result" id="independent-result" data-via="${esc(via)}"${_giftOffer ? ` data-gift="1"` : ''}>
       <div class="bt-res-hero">🚢 <b>${esc(wasName)}</b>의 허가로 <b>독립 선장</b>이 되었다!</div>
       <div class="bt-res-grid">
         <div><span>공적</span><b>${merit}/${goal}</b></div>
         <div><span>지원 기함</span><b>${esc(giftShip)}</b></div>
-        <div><span>${via === 'silver' ? '계약금 상환' : '지원금'}</span><b>${via === 'silver' ? '−' + fmt(SUPERIOR_INDEP_SILVER) + '냥' : '+200냥'}</b></div>
-        <div><span>명성</span><b>+10</b></div>
+        <div><span>${via === 'silver' ? '계약금 상환' : (_giftOffer ? '전별금' : '지원금')}</span><b>${via === 'silver' ? '−' + fmt(SUPERIOR_INDEP_SILVER) + '냥' : (_giftOffer ? '+' + fmt(giftSilver) + '냥' : '+200냥')}</b></div>
+        ${_giftOffer ? `<div id="ind-trust-bonus-row"><span>충성 보너스</span><b>${giftBonus ? '+' + fmt(giftBonus) + '냥' : '—'}</b></div>` : ''}
+        <div><span>명성</span><b>+${repGain}</b></div>
+        ${_giftOffer ? `<div id="ind-morale-row"><span>사기</span><b>+${morGain}</b></div>` : ''}
         <div><span>작위</span><b id="ind-rank">${esc((RANKS[state.rankIdx || 0] || RANKS[0]).name)}</b></div>
         <div><span>소속</span><b>${esc(state.player.faction)} 독립 선장</b></div>
         <div><span>함선</span><b>${state.ships.length}척</b></div>
@@ -15612,6 +15723,227 @@ function recruitDiscountPct(){ return state ? clamp(Math.round(((state.reputatio
 function talentHireCost(t){ return Math.max(30, Math.round((t.cost || 0) * (1 - recruitDiscountPct() / 100))); }
 function recruitLoyaltyBonus(){ return Math.round(recruitDiscountPct() * 0.4); }   // 최대 +10
 
+/* ============================================================================
+   v3.9.35 — ① 총사령관 달성 시 상관 독립 권유 팝업 + 전별 선물 (#sv-indep-offer-modal)
+   · 조건: state.superior · superiorIndependenceVia() === 'merit' · superiorWithSuperior(s) · !s.indepOfferShown
+   · 같은 항구 입항 / 동행 완료 / 상관 모달(main) 대면 시 1회 자동 팝업
+   · [🚢 독립 허락 받기] → superiorIndependence({ giftOffer: true }) : 전별금 500냥(신뢰 80+ 충성 보너스 +200 = 700냥)
+        · 지원 기함 1척 · 명성 +15 · 사기 +10 · 전 함대 직접 지휘(∞) 해금 (기존 200냥·명성 +10·사기 +5 대체)
+   · [🫡 조금 더 모신다] → s.indepOfferShown = true 저장 · 부하 유지 (🚢 독립 허가 버튼으로 언제든 가능)
+============================================================================ */
+const SUPERIOR_INDEP_OFFER_GIFT = 500;
+const SUPERIOR_INDEP_OFFER_TRUST_LINE = 80;
+const SUPERIOR_INDEP_OFFER_TRUST_BONUS = 200;
+function superiorIndepOfferGift(sup){
+  const s = sup || (state && state.superior);
+  const trust = s ? (s.trust || 0) : 0;
+  const qualified = trust >= SUPERIOR_INDEP_OFFER_TRUST_LINE;
+  const bonus = qualified ? SUPERIOR_INDEP_OFFER_TRUST_BONUS : 0;
+  return { base: SUPERIOR_INDEP_OFFER_GIFT, bonus, total: SUPERIOR_INDEP_OFFER_GIFT + bonus, trust: Math.round(trust), qualified };
+}
+function superiorIndepOfferAvailable(){
+  const s = state && state.superior; if (!s) return false;
+  if (s.indepOfferShown) return false;
+  if (superiorIndependenceVia() !== 'merit') return false;
+  if (!superiorWithSuperior(s)) return false;
+  return true;
+}
+function superiorIndepOfferCanPop(overSuperior){
+  if (!superiorIndepOfferAvailable()) return false;
+  const shown = Array.from(document.querySelectorAll('.modal-overlay.show'));
+  if (!shown.length) return true;
+  if (overSuperior) return shown.every(el => el.id === 'modal-superior');
+  return false;
+}
+function superiorMaybeIndepOffer(opts){
+  if (!state || !state.superior) return false;
+  const el = document.getElementById('sv-indep-offer-modal');
+  if (el && el.classList.contains('show')) return false;
+  if (!superiorIndepOfferCanPop(!!(opts && opts.overSuperior))) return false;
+  return openSuperiorIndepOfferModal();
+}
+function superiorIndepOfferHtml(){
+  const s = state.superior; const g = superiorIndepOfferGift(s);
+  const icon = PORTRAITS[s.icon] || '';
+  const giftShip = superiorGiftShip(state.player.faction);
+  const line = superiorPersonaLine(s, 'indepOffer', '이제 내 밑에 둘 인재가 아니다. 네 기함으로 새 함대를 이끌어라!');
+  return `<div class="ps-head">
+      ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
+      <div class="ps-say"><p><b>${esc(s.name)}</b> — ${esc(superiorRankOf(s).name)}</p><p class="ps-quote" id="sv-io-quote">“${esc(line)}”</p></div>
+    </div>
+    <div class="ps-badges">
+      ${superiorPersonaBadgeHtml(s, 'sv-io-persona-badge')}
+      <span class="ps-badge dark">🏅 공적 ${s.merit}/${s.meritGoal}</span>
+      <span class="ps-badge" id="sv-io-service">🗓 복무 ${superiorServiceDays(s)}일</span>
+      <span class="ps-badge" id="sv-io-trust">🤝 신뢰 ${g.trust}${g.qualified ? ' · 충성 보너스!' : ''}</span>
+    </div>
+    <div class="sv-io-gift" id="sv-io-gift">
+      <div class="sect-t">🎁 전별 선물</div>
+      <div class="bt-res-grid">
+        <div><span>전별금</span><b id="sv-io-gift-silver">+${fmt(g.base)}냥</b></div>
+        <div><span>충성 보너스</span><b id="sv-io-gift-bonus">${g.qualified ? '+' + fmt(g.bonus) + '냥 (신뢰 80+)' : '신뢰 80+ 시 +' + fmt(SUPERIOR_INDEP_OFFER_TRUST_BONUS) + '냥'}</b></div>
+        <div><span>전별 합계</span><b id="sv-io-gift-total">+${fmt(g.total)}냥</b></div>
+        <div><span>지원 기함</span><b id="sv-io-gift-ship">${esc(giftShip)} 1척</b></div>
+        <div><span>명성</span><b>+15</b></div>
+        <div><span>사기</span><b>+10</b></div>
+      </div>
+      <div class="bt-res-loot">⚓ <b>전 함대 직접 지휘(∞) 해금</b> — 모든 보유 함선을 직접 지휘한다.</div>
+    </div>
+    <div class="ps-acts two">
+      <button class="paper-btn ps-btn" id="sv-io-accept" onclick="superiorIndependence({ giftOffer: true })"><b>🚢 독립 허락 받기</b><div class="ps-sub ok">전별 선물 지급 · 독립 선장</div></button>
+      <button class="paper-btn ps-btn" id="sv-io-later" onclick="superiorIndepOfferLater()"><b>🫡 조금 더 모신다</b><div class="ps-sub">부하 유지 · 🚢 독립 허가로 언제든 가능</div></button>
+    </div>`;
+}
+function openSuperiorIndepOfferModal(){
+  if (!state || !state.superior) return false;
+  const body = document.getElementById('sv-io-body'); if (!body) return false;
+  body.innerHTML = superiorIndepOfferHtml();
+  document.getElementById('sv-indep-offer-modal').classList.add('show');
+  sfx('bell');
+  return true;
+}
+function closeSuperiorIndepOfferModal(){ const el = document.getElementById('sv-indep-offer-modal'); if (el) el.classList.remove('show'); }
+function superiorIndepOfferLater(){
+  const s = state && state.superior; if (!s) return false;
+  s.indepOfferShown = true;
+  addLog(`🫡 독립 권유 보류 — ${s.name}: “조금 더 곁에 있겠습니다” · 부하 유지`);
+  toast('🫡 조금 더 모신다 — 부하 유지 · 🚢 독립 허가로 언제든 독립 가능', 2600);
+  closeSuperiorIndepOfferModal();
+  refreshSuperiorLine();
+  saveGame(true);
+  return true;
+}
+
+/* ============================================================================
+   v3.9.35 — ③ 상관 개인 임무를 부하 배에 위임 (#sv-delegate-modal)
+   · 직급 부제독 이상(superiorHasFleetAdmin) · patrol/trade/convoy/pirate 만 · spy/assault 직접 수행
+   · 실행·정산은 p25_crew.js (startSuperiorDelegateMission / resolveSuperiorDelegatedMission)
+============================================================================ */
+let __svDelMain = null;
+let __svDelEsc = [];
+function superiorDelegateCardHtml(m){
+  if (!m || m.type === 'voyage') return '';
+  if (m.delegated){
+    const remain = Math.max(0, (m.delegatedEndDay || 0) - (state.dayCount || 0));
+    return `<div class="sv-delegated" id="sv-mission-delegated"><b>👥 부하 위임 수행 중 — D-${remain}</b><span>${esc(m.delegatedShip || '-')}${m.delegatedCaptain ? ' (' + esc(m.delegatedCaptain) + ')' : ''}</span></div>`;
+  }
+  const block = (typeof superiorDelegateBlockReason === 'function') ? superiorDelegateBlockReason(m) : '';
+  return `<div class="sv-delegate-wrap" id="sv-delegate-wrap">` +
+    `<button class="paper-btn small sv-delegate-btn" id="sv-delegate-btn" ${block ? 'disabled' : ''} onclick="openSuperiorDelegateModal()">👥 부하 배에 위임</button>` +
+    `<span class="tiny ${block ? 'no' : 'ok'}" id="sv-delegate-sub">${esc(block || '부제독 이상 · 성공률·일수 미리보기')}</span></div>`;
+}
+function openSuperiorDelegateModal(){
+  const s = state && state.superior; if (!s || !s.mission) return;
+  const m = s.mission;
+  const block = superiorDelegateBlockReason(m);
+  if (block){ toast('👥 ' + block, 2400); return; }
+  const cands = superiorDelegateMainCandidates();
+  if (!cands.length){ toast('👥 위임할 부하 배·함장이 없습니다 — 기함·수륙양용선·파견 중·무함장 제외', 2600); return; }
+  if (__svDelMain == null || !cands.includes(Number(__svDelMain))) __svDelMain = cands[0];
+  __svDelEsc = [];
+  document.getElementById('sv-del-title').textContent = `👥 개인 임무 위임 — ${m.label}`;
+  document.getElementById('sv-del-body').innerHTML = superiorDelegateBodyHtml(m, cands, __svDelMain);
+  document.getElementById('sv-delegate-modal').classList.add('show');
+  svDelRefresh();
+}
+function closeSuperiorDelegateModal(){
+  const el = document.getElementById('sv-delegate-modal'); if (el) el.classList.remove('show');
+  __svDelMain = null; __svDelEsc = [];
+}
+function superiorDelegateBodyHtml(m, cands, mainIdx){
+  const rows = cands.map(i => {
+    const nm = state.ships[i];
+    const cap = shipCaptainOf(i);
+    const sh = shipMasterOf(nm) || {};
+    const upg = shipUpgOf(i);
+    const hp = shipHpAt(i), mx = shipMaxHpAt(i);
+    const atk = Math.round((sh.atk || 0) * (1 + 0.10 * (upg.cannon || 0)));
+    return `<label class="sv-del-row ${i === mainIdx ? 'on' : ''}" data-main="${i}">` +
+      `<input type="radio" name="sv-del-ship" class="sv-del-radio" id="sv-del-ship-${i}" data-idx="${i}" ${i === mainIdx ? 'checked' : ''} onchange="svDelegatePickMain(${i})">` +
+      `<span class="sv-del-nm">${esc(nm)}</span><span class="tiny sv-del-cap">함장 ${esc(cap || '-')}${cap ? ' · ' + loyaltyBadge(cap) : ''}</span>` +
+      `<span class="fm-esc-stat tiny">내구 ${hp}/${mx} · 화력 ${atk}</span></label>`;
+  }).join('');
+  const escRows = fleetMissionEscortCandidates(mainIdx).map(i => {
+    const nm = state.ships[i];
+    const sh = shipMasterOf(nm) || {};
+    const upg = shipUpgOf(i);
+    const hp = shipHpAt(i), mx = shipMaxHpAt(i);
+    const cap = shipCaptainOf(i);
+    const atk = Math.round((sh.atk || 0) * (1 + 0.10 * (upg.cannon || 0)));
+    const car = (sh.cargo || 0) + 18 * (upg.cargo || 0);
+    const kn = Math.round((sh.knots || 0) * (1 + 0.07 * (upg.sail || 0)) * 10) / 10;
+    return `<label class="fm-esc-row" data-esc="${i}">` +
+      `<input type="checkbox" class="fm-esc-chk sv-del-esc-chk" id="sv-del-esc-${i}" data-idx="${i}" onchange="svDelegateEscortToggle(${i}, this.checked)">` +
+      `<span class="fm-esc-nm">${esc(nm)}</span>` +
+      `<span class="fm-esc-cap tiny ${cap ? '' : 'muted'}">${cap ? '함장 ' + esc(cap) : '무함장'}</span>` +
+      `<span class="fm-esc-stat tiny">내구 ${hp}/${mx} · 화력 ${atk} · 적재 ${car} · 선속 ${kn}</span>` +
+    `</label>`;
+  }).join('');
+  return `<div class="sv-del-mission" id="sv-del-mission"><b>📋 ${esc(m.label)}</b><span>직접 수행 보상: 봉급 ${m.rewardSilver}냥 · 공적 +${m.rewardMerit}${m.deadlineDay ? ' · 기한 ' + Math.max(0, m.deadlineDay - state.dayCount) + '일' : ''}</span></div>` +
+    `<div class="sv-del-sec">선임할 부하 배 · 함장 <span class="tiny muted">(기함·수륙양용선·파견 중·무함장 제외)</span></div>` +
+    `<div class="sv-del-list" id="sv-del-main-list">${rows}</div>` +
+    `<div class="fm-esc-block" id="sv-del-esc-block">` +
+      `<div class="fm-esc-head">🛡 호위선 동반 <span class="tiny muted">(최대 ${FLEET_MISSION_ESCORT_MAX}척 · 스펙·함장 능력치만큼 효과)</span></div>` +
+      (escRows ? `<div class="fm-esc-list">${escRows}</div>` : `<div class="tiny muted fm-esc-none">호위할 배가 없습니다 — 기함·수륙양용선·파견 주함은 제외</div>`) +
+      `<div class="tiny fm-esc-picked" id="sv-del-esc-picked"></div>` +
+    `</div>` +
+    `<div class="sv-del-preview" id="sv-del-preview"></div>` +
+    `<div class="ps-acts two">` +
+      `<button class="paper-btn ps-btn" id="sv-del-go" onclick="superiorDelegateConfirm()"><b>👥 위임 출항</b><div class="ps-sub ok" id="sv-del-go-sub">선택한 부하 배로 대행</div></button>` +
+      `<button class="paper-btn ps-btn" id="sv-del-cancel" onclick="closeSuperiorDelegateModal()"><b>← 돌아가기</b><div class="ps-sub">직접 수행</div></button>` +
+    `</div>`;
+}
+function svDelegatePickMain(i){
+  const s = state && state.superior; if (!s || !s.mission) return;
+  const idx = Number(i);
+  const cands = superiorDelegateMainCandidates();
+  if (!cands.includes(idx)) return;
+  __svDelMain = idx; __svDelEsc = [];
+  document.getElementById('sv-del-body').innerHTML = superiorDelegateBodyHtml(s.mission, cands, __svDelMain);
+  svDelRefresh();
+}
+function svDelegateEscortToggle(i, on){
+  i = Number(i);
+  if (on){
+    if (!__svDelEsc.includes(i)){
+      if (__svDelEsc.length >= FLEET_MISSION_ESCORT_MAX){
+        toast(`🛡 호위선은 최대 ${FLEET_MISSION_ESCORT_MAX}척까지 동반할 수 있습니다`, 2200);
+        svDelRefresh(); return;
+      }
+      __svDelEsc.push(i);
+    }
+  } else __svDelEsc = __svDelEsc.filter(x => x !== i);
+  sfx('click');
+  svDelRefresh();
+}
+function svDelRefresh(){
+  const s = state && state.superior; const m = s && s.mission; if (!m) return;
+  const idx = __svDelMain;
+  const ships = state.ships || [];
+  const ship = ships[idx]; if (!ship) return;
+  const cap = shipCaptainOf(idx);
+  const escs = fleetMissionEscortSanitize(idx, __svDelEsc);
+  __svDelEsc = escs.map(e => e.idx);
+  document.querySelectorAll('.sv-del-esc-chk').forEach(c => { const i = Number(c.dataset.idx); c.checked = __svDelEsc.includes(i); const row = c.closest('.fm-esc-row'); if (row) row.classList.toggle('on', c.checked); });
+  const pk = document.getElementById('sv-del-esc-picked');
+  if (pk) pk.textContent = escs.length ? `선택 ${escs.length}/${FLEET_MISSION_ESCORT_MAX}척 — ${fleetMissionEscortNames(escs)}` : `선택 없음 (최대 ${FLEET_MISSION_ESCORT_MAX}척)`;
+  const exp = superiorDelegateExpected(m, idx, escs);
+  const el = document.getElementById('sv-del-preview');
+  if (el && exp){
+    el.innerHTML = `<div class="sv-del-pv-row">🎯 예상 성공률 <b id="sv-del-chance">${Math.round(exp.chance.total * 100)}%</b>${exp.chance.add > 0 ? ` <span class="tiny ok">(호위 +${Math.round(exp.chance.add * 100)}%p)</span>` : ''}</div>` +
+      `<div class="sv-del-pv-row">🧭 예상 소요 <b id="sv-del-days">${exp.days}일</b>${exp.deadlineCut ? ' <span class="tiny bad">(기한에 맞춰 단축)</span>' : ''}</div>` +
+      `<div class="sv-del-pv-row">🏅 성공 보상 <b id="sv-del-reward">공적 +${exp.merit} · 은화 +${fmt(exp.silver)}냥</b> <span class="tiny muted">(직접 수행의 70%)</span></div>` +
+      `<div class="sv-del-pv-row tiny" id="sv-del-fail-note">실패 시 — 상관 신뢰 −5 · ${esc(ship)} 내구 손상(수리비) · ${esc(cap)} 충성 −6</div>`;
+  }
+  const gs = document.getElementById('sv-del-go-sub');
+  if (gs) gs.textContent = `${ship}(${cap}) · 성공률 ${Math.round(exp ? exp.chance.total * 100 : 0)}% · ${exp ? exp.days : '-'}일`;
+}
+function superiorDelegateConfirm(){
+  const s = state && state.superior; if (!s || !s.mission) return null;
+  if (__svDelMain == null){ toast('👥 위임할 부하 배를 선택하세요', 2200); return null; }
+  return startSuperiorDelegateMission(__svDelMain, __svDelEsc);
+}
+
 /* ---------- 저장/불러오기 보정 ---------- */
 function superiorAfterLoad(){
   if (!state) return;
@@ -15622,6 +15954,7 @@ function superiorAfterLoad(){
     if (!s.meritGoal || s.meritGoal !== SUPERIOR_MERIT_GOAL) s.meritGoal = SUPERIOR_MERIT_GOAL;   // v3.5 — 100→450, v3.8.3 — 450→2000, v3.9.4 — 2000→1200 세이브 호환
     if (s.startDay == null) s.startDay = 0;    // v3.8.3 — 복무 일수 기산일 (이전 세이브는 출발일=0으로 보고 지금까지 복무로 인정)
     if (s.rankIdx == null) s.rankIdx = superiorRankIdx(s.merit, superiorServiceDays(s));
+    if (s.indepOfferShown === undefined) s.indepOfferShown = false;   // v3.9.35 — 독립 권유 팝업 표시 여부 (구세이브 호환)
     // v3.9.30 — 승급 기준 상향(공적↑·기간↓) 세이브 호환: 이미 달성한 직급(s.rankIdx)은 강등되지 않도록 1회 보정
     if (!s.rankPolicy3930){
       const _rk = SUPERIOR_RANKS[Math.min(s.rankIdx || 0, SUPERIOR_RANKS.length - 1)];
@@ -21098,7 +21431,7 @@ try { ev38InstallEventEngine(); } catch (err) { console.warn('ev38 install', err
 ============================================================================ */
 const PERSONA_MISSION_ORDER = ['trade', 'patrol', 'convoy', 'spy', 'assault'];
 const PERSONA_MISSION_LABEL = { trade:'교역', patrol:'정찰', convoy:'호송', spy:'첩보', assault:'공성' };
-const PERSONA_LINE_KEYS = ['greet', 'assign', 'reportOk', 'promote', 'scold', 'leave', 'coup'];
+const PERSONA_LINE_KEYS = ['greet', 'assign', 'reportOk', 'promote', 'scold', 'leave', 'coup', 'indepOffer'];
 
 /* ---------- 성향 6종 (자동 매핑 기본값) ---------- */
 const PERSONA_ARCHETYPES = {
@@ -21112,7 +21445,8 @@ const PERSONA_ARCHETYPES = {
       promote: ['이 상은 노를 아낀 자의 것이다.', '공은 묻어도 바다는 기억한다. 받아라.'],
       scold: ['명령이 늦었군. 바다는 그 대가를 묻는다.', '훈련처럼 하지 못했으니 바다 탓으로 돌리지 마라.'],
       leave: ['등을 돌린 자는 다시 내 편이 아니다.', '내 함대를 버렸으니 다음엔 적으로 만나겠지.'],
-      coup: ['내 배를 겨눴으니, 칼을 받아야겠군.', '은혜를 칼로 갚는 법도 배웠나 보군.']
+      coup: ['내 배를 겨눴으니, 칼을 받아야겠군.', '은혜를 칼로 갚는 법도 배웠나 보군.'],
+      indepOffer: ['이제 내 밑에 둘 인재가 아니다. 네 기함으로 새 함대를 이끌어라!']
     }
   },
   statesman: {
@@ -21125,7 +21459,8 @@ const PERSONA_ARCHETYPES = {
       promote: ['공적은 숨겨도 관직은 따른다. 올라서게.', '자네 공은 내가 기억하고 나라도 기억하네.'],
       scold: ['기회는 한 번뿐일세. 다음은 없다고 여기게.', '변명보다 셈이 앞서야 하네. 다음엔 그러게.'],
       leave: ['내 곁을 떠난 자를 다시 부르진 않겠네.', '등을 돌렸으면 다음엔 서로 모르는 사이일세.'],
-      coup: ['나라의 배를 등진 대가, 받아야 하겠군.', '내가 세운 자가 나를 벤다니, 세상사 알 수 없군.']
+      coup: ['나라의 배를 등진 대가, 받아야 하겠군.', '내가 세운 자가 나를 벤다니, 세상사 알 수 없군.'],
+      indepOffer: ['이제 내 밑에 둘 인재가 아니다. 네 기함으로 새 함대를 이끌어라!']
     }
   },
   merchant: {
@@ -21138,7 +21473,8 @@ const PERSONA_ARCHETYPES = {
       promote: ['능력 있는 부하는 상(商)에 어울린다. 받아라.', '상은 준 만큼 번다. 다음 장사를 더 크게 하라.'],
       scold: ['손해는 배우면 되지만, 무모함은 값이 비싸다.', '계산을 틀렸다면 다음엔 시세를 먼저 보라.'],
       leave: ['손익 계산을 못한 자네가 지는 거다.', '내 상단을 버린 자, 다음 장부엔 없다.'],
-      coup: ['배신도 거래라면, 값은 여기까지다.', '내 상단을 노린 계산도 틀렸군.']
+      coup: ['배신도 거래라면, 값은 여기까지다.', '내 상단을 노린 계산도 틀렸군.'],
+      indepOffer: ['이제 내 밑에 둘 인재가 아니다. 네 기함으로 새 함대를 이끌어라 — 장부는 네 손으로 쓰게.']
     }
   },
   scholar: {
@@ -21151,7 +21487,8 @@ const PERSONA_ARCHETYPES = {
       promote: ['넓은 세계를 보려는 자에게 지도가 따라오지요.', '배운 만큼 보게 됩니다. 축하합니다.'],
       scold: ['서두르지 마세요. 지식은 대가를 묻지 않습니다.', '관찰이 얕았군요. 다음엔 기록을 더 하세요.'],
       leave: ['보고 들은 것을 잊지 않겠습니다. 평안하시길.', '배움을 두고 떠나시는군요. 아쉽습니다.'],
-      coup: ['지도를 넘어선 칼이라니, 안타깝습니다.', '배움의 배에서 칼을 들다니, 오래 기억하겠습니다.']
+      coup: ['지도를 넘어선 칼이라니, 안타깝습니다.', '배움의 배에서 칼을 들다니, 오래 기억하겠습니다.'],
+      indepOffer: ['이제 내 밑에 둘 인재가 아니다. 네 기함으로 새 함대를 이끌어라 — 더 넓은 바다가 기다립니다.']
     }
   },
   conqueror: {
@@ -21164,7 +21501,8 @@ const PERSONA_ARCHETYPES = {
       promote: ['내가 키운 칼이다. 더 크게 벌려라.', '공을 세운 자는 내 자리를 노려도 좋다.'],
       scold: ['내 시간을 어지럽힌 값을 치러야 한다.', '물러선 자를 내 부하로 두지 않는다.'],
       leave: ['내 천하를 등졌으니 이제 적의 개가 되려나.', '도망쳐도 소용없다. 내 칼은 빠르다.'],
-      coup: ['하, 내 자리를 노릴 놈은 너뿐인가.', '나를 이기다니 제법이군. 하지만 다음은 없다.']
+      coup: ['하, 내 자리를 노릴 놈은 너뿐인가.', '나를 이기다니 제법이군. 하지만 다음은 없다.'],
+      indepOffer: ['이제 내 밑에 둘 인재가 아니다. 네 기함으로 새 함대를 이끌어라 — 천하는 넓다.']
     }
   },
   corsair: {
@@ -21177,7 +21515,8 @@ const PERSONA_ARCHETYPES = {
       promote: ['내 항해에 동승할 자는 여기서 정해진다.', '부제독 자리도 은화로 산다면 싼 편이지.'],
       scold: ['패배는 하나도 나쁘지 않다. 포기만 아니면.', '빈손으로 돌아온 자는 한 잔 빚만 남는다.'],
       leave: ['내 항로를 벗어난 자는 지도에 없다.', '내 배를 버린 자는 내 은화도 못 본다.'],
-      coup: ['하! 내 배를 갖겠다니, 이 녀석 눈은 있다.', '내 배를 뺏어 뭘 하려는 건가. 후회할걸.']
+      coup: ['하! 내 배를 갖겠다니, 이 녀석 눈은 있다.', '내 배를 뺏어 뭘 하려는 건가. 후회할걸.'],
+      indepOffer: ['이제 내 밑에 둘 인재가 아니다. 네 기함으로 새 함대를 이끌어라 — 내 항로를 벗어나 자유롭게.']
     }
   }
 };
@@ -28521,7 +28860,7 @@ function fleetMissionActiveHtml(){
     const remain = Math.max(0, (m.endDay || 0) - ((state && state.dayCount) || 0));
     const escs = Array.isArray(m.escorts) ? m.escorts : [];
     const escTxt = escs.length ? ` · <span class="fm-esc-inline">호위: ${esc(fleetMissionEscortNames(escs))}</span>` : '';
-    return `<div class="fm-row" data-fm="${esc(m.kind)}">${def.icon} <b>${esc(m.ship)}</b> · ${esc(def.name)} · <span class="fm-remain">D-${remain}</span> · 함장 ${esc(m.captain)}${escTxt}</div>`;
+    return `<div class="fm-row" data-fm="${esc(m.kind)}">${m.superiorDelegate ? '👥 ' : ''}${def.icon} <b>${esc(m.ship)}</b> · ${m.superiorDelegate ? '상관 임무 대행' : esc(def.name)} · <span class="fm-remain">D-${remain}</span> · 함장 ${esc(m.captain)}${escTxt}</div>`;
   }).join('')}</div>`;
 }
 
@@ -28858,7 +29197,190 @@ function fleetMissionAddCargo(list, res){
     }
   });
 }
+/* ============================================================================
+   v3.9.35 — 상관 개인 임무 부하 배 위임 (부제독 이상 · patrol/trade/convoy/pirate · spy/assault 제외)
+   · 실행: startSuperiorDelegateMission(mainIdx, escorts) → state.fleetMissions 에 superiorDelegate:true · missionSnap 등록
+   · 완료: resolveSuperiorDelegatedMission(m) — 성공 70% 보상 + XP + 신뢰 +3 / 실패 신뢰 −5 · 주함 내구 손상·수리비 · 충성 −6
+============================================================================ */
+const SUPERIOR_DELEGATE_REWARD_RATE = 0.7;
+const SUPERIOR_DELEGATE_TYPES = ['patrol', 'trade', 'convoy', 'pirate'];
+function superiorDelegateAllowedKind(type){ return SUPERIOR_DELEGATE_TYPES.includes(type); }
+function superiorDelegateBlockReason(m){
+  const s = state && state.superior;
+  if (!s) return '상관 없음';
+  if (!m) return '진행 중 임무 없음';
+  if (m.delegated) return `부하 위임 수행 중 — D-${Math.max(0, (m.delegatedEndDay || 0) - ((state && state.dayCount) || 0))}`;
+  if (!superiorDelegateAllowedKind(m.type)) return (m.type === 'voyage') ? '동행 항해는 직접 수행' : '첩보·공성은 직접 수행';
+  if (m.stage === 'report') return '보고 대기 — 직접 보고';
+  if (!(typeof superiorHasFleetAdmin === 'function' ? superiorHasFleetAdmin(state) : false)) return '부제독 이상 해금';
+  return '';
+}
+function superiorDelegateMainCandidates(){
+  if (!state) return [];
+  const ships = state.ships || [];
+  const flagIdx = ships.indexOf(state.player.ship);
+  const out = [];
+  ships.forEach((nm, i) => {
+    if (i === flagIdx) return;
+    if (typeof AMPH_SHIP_NAME !== 'undefined' && nm === AMPH_SHIP_NAME) return;
+    if (!shipMasterOf(nm)) return;
+    const cap = shipCaptainOf(i);
+    if (!cap) return;
+    if (crewMissionOfOfficer(cap)) return;
+    out.push(i);
+  });
+  return out;
+}
+function superiorDelegateDays(type, captain){
+  const def = FLEET_MISSION_KINDS[type === 'trade' ? 'trade' : 'patrol'] || FLEET_MISSION_KINDS.patrol;
+  const st = (captain && typeof talentStats === 'function') ? (talentStats(captain) || {}) : {};
+  const nav = Number.isFinite(Number(st.nav)) ? Number(st.nav) : 50;
+  const cut = nav >= 90 ? 2 : nav >= 70 ? 1 : 0;
+  return Math.max(def.days[0], Math.round((def.days[0] + def.days[1]) / 2) - cut);
+}
+function superiorDelegateChance(type, captain, escorts){
+  const st = (captain && typeof talentStats === 'function') ? (talentStats(captain) || {}) : {};
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 50);
+  const gun = clamp(num(st.gun), 0, 100), nav = clamp(num(st.nav), 0, 100), trade = clamp(num(st.trade), 0, 100);
+  const loy = captain ? officerLoyaltyOf(captain) : 50;
+  const loyBonus = loy >= 70 ? 0.05 : 0;
+  let base, add = 0;
+  if (type === 'trade'){
+    base = clamp(0.72 + ((trade * 0.6 + nav * 0.4) / 100) * 0.22 + loyBonus, 0.55, 0.95);
+    if (Array.isArray(escorts) && escorts.length){
+      const b = fleetMissionEscortBonus('trade', null, captain, escorts);
+      add = Math.min(0.16, b.trade.ambushCut * 0.3);
+    }
+  } else {
+    base = clamp(0.45 + ((gun * 0.5 + nav * 0.5) / 100) * 0.4 + loyBonus, 0.35, 0.92);
+    if (Array.isArray(escorts) && escorts.length){
+      const b = fleetMissionEscortBonus('patrol', null, captain, escorts);
+      add = b.patrol.successAdd;
+    }
+  }
+  const total = clamp(base + add, 0.35, 0.95);
+  return { base, total, add: total - base };
+}
+function superiorDelegateExpected(m, idx, escs){
+  if (!state || !m) return null;
+  const ships = state.ships || []; const ship = ships[idx]; if (!ship) return null;
+  const cap = shipCaptainOf(idx); if (!cap) return null;
+  const list = Array.isArray(escs) ? escs : [];
+  const chance = superiorDelegateChance(m.type, cap, list);
+  let days = superiorDelegateDays(m.type, cap);
+  let deadlineCut = false;
+  if (m.deadlineDay){
+    const remain = Math.max(1, (m.deadlineDay || 0) - (state.dayCount || 0));
+    if (days > remain){ days = remain; deadlineCut = true; }
+  }
+  return { chance, days, deadlineCut,
+    merit: Math.round((m.rewardMerit || 0) * SUPERIOR_DELEGATE_REWARD_RATE),
+    silver: Math.round((m.rewardSilver || 0) * SUPERIOR_DELEGATE_REWARD_RATE) };
+}
+function startSuperiorDelegateMission(mainIdx, escortIdx){
+  if (!state) return null;
+  const s = state.superior; if (!s || !s.mission) return null;
+  const m0 = s.mission;
+  const block = superiorDelegateBlockReason(m0);
+  if (block){ toast('👥 ' + block, 2400); return null; }
+  const idx = Number(mainIdx);
+  const chk = fleetMissionCanSend(idx);
+  if (!chk.ok){ toast('⚓ ' + chk.why, 2200); return null; }
+  const ships = state.ships || [];
+  const ship = ships[idx], captain = chk.captain;
+  const escSel = fleetMissionEscortSanitize(idx, escortIdx != null ? escortIdx : __svDelEsc);
+  const escRecs = escSel.map(e => ({ ship: e.ship, captain: e.captain, upg: shipUpgNorm(e.upg), hp: e.hp }));
+  const exp = superiorDelegateExpected(m0, idx, escSel);
+  const days = exp ? exp.days : superiorDelegateDays(m0.type, captain);
+  const portId = state.player.curPort;
+  const seq = (state.fleetMissionSeq = (state.fleetMissionSeq || 0) + 1);
+  const mainUpg = shipUpgNorm(shipUpgOf(idx)), mainHp = shipHpAt(idx);
+  const fk = m0.type === 'trade' ? 'trade' : 'patrol';
+  const missionSnap = { type: m0.type, label: m0.label, rewardSilver: m0.rewardSilver || 0, rewardMerit: m0.rewardMerit || 0,
+    trust: m0.trust || 3, deadlineDay: m0.deadlineDay || null, risk: m0.risk || 1, targetPortId: m0.targetPortId || null };
+  const fm = { id: 'fm' + ((state.dayCount || 0) + '_' + seq), kind: fk, ship, captain, portId, homePortId: portId,
+    startDay: state.dayCount || 0, endDay: (state.dayCount || 0) + days, days,
+    upg: mainUpg, hp: mainHp, escorts: escRecs, superiorDelegate: true, missionSnap };
+  // 주함 + 호위선을 큰 인덱스부터 안전하게 분리 (개조·내구·함장 배열 동시 유지 via crewSpliceShip)
+  escSel.map(e => e.idx).concat([idx]).sort((a, b) => b - a).forEach(i => crewSpliceShip(i, 1));
+  state.fleetMissions = state.fleetMissions || [];
+  state.fleetMissions.push(fm);
+  if (Array.isArray(state.commandDirect)) state.commandDirect = state.commandDirect.filter(n => (state.ships || []).includes(n));
+  m0.delegated = true; m0.delegatedShip = ship; m0.delegatedCaptain = captain; m0.delegatedEndDay = fm.endDay; m0.delegatedFmId = fm.id;
+  const escLog = escRecs.length ? ` · 호위 ${fleetMissionEscortNames(escRecs)}` : '';
+  if (typeof addLog === 'function') addLog(`👥 부하 배에 위임 — ${ship}(${captain}) · ${m0.label} · ${days}일${escLog}`);
+  if (typeof v35History === 'function') v35History('fleet-mission', `👥 부하 배에 위임 — ${ship}(${captain}) · ${m0.label} (${days}일 · ${(getPort(portId) || {}).name || '-'} 출항)${escLog}`);
+  sfx('win');
+  toast(`👥 ${ship} 위임 출항 — ${m0.label} (${days}일) · 함장 ${captain}${escRecs.length ? ' · 호위 ' + escRecs.length + '척' : ''}`, 2600);
+  if (typeof closeSuperiorDelegateModal === 'function') closeSuperiorDelegateModal();
+  if (document.getElementById('modal-superior') && document.getElementById('modal-superior').classList.contains('show') && typeof openSuperiorModal === 'function') openSuperiorModal('main');
+  renderHUD(true);
+  if (document.getElementById('port-view') && document.getElementById('port-view').classList.contains('show') && typeof renderPortBody === 'function') renderPortBody();
+  saveGame(true);
+  return fm;
+}
+function resolveSuperiorDelegatedMission(m){
+  const snap = m.missionSnap || {};
+  const supKind = snap.type || m.kind;
+  const fdef = FLEET_MISSION_KINDS[m.kind] || { icon: '👥', name: m.kind };
+  const escs = Array.isArray(m.escorts) ? m.escorts.filter(e => e && e.ship) : [];
+  const ch = superiorDelegateChance(supKind, m.captain, escs);
+  const won = Math.random() < ch.total;
+  const res = { id: m.id, kind: m.kind, superiorDelegate: true, superiorKind: supKind, superiorLabel: snap.label || fdef.name,
+    ship: m.ship, captain: m.captain, days: m.days, success: won, silver: 0, rep: 0, merit: 0, meritApplied: 0,
+    cargo: [], cargoTaken: [], discovery: null, damageCost: 0, loyalty: 0, injury: false, notes: [],
+    escorts: escs.map(e => ({ ship: e.ship, captain: e.captain || null })), chance: Math.round(ch.total * 100) };
+  const s = state.superior;
+  const meritGain = Math.round((snap.rewardMerit || 0) * SUPERIOR_DELEGATE_REWARD_RATE);
+  const silverGain = Math.round((snap.rewardSilver || 0) * SUPERIOR_DELEGATE_REWARD_RATE);
+  if (won){
+    res.success = true;
+    res.merit = meritGain; res.silver = silverGain;
+    state.silver = Math.max(0, (state.silver || 0) + res.silver);
+    if (s && typeof superiorAddMerit === 'function'){ superiorAddMerit(meritGain); res.meritApplied = meritGain; }
+    if (s){
+      s.trust = clamp((s.trust || 0) + 3, 0, 100); res.trustDelta = 3;
+      if (s.mission && s.mission.delegated) s.mission = null;
+    }
+    res.notes.push(`상관 개인 임무 대행 성공 — 보상 70% (공적 +${meritGain} · 은화 +${silverGain}냥)`);
+    addLog(`👥 부하 위임 완수 — ${m.ship}(${m.captain}) · ${snap.label || fdef.name} · 공적 +${meritGain} · 봉급 +${silverGain}냥 · 신뢰 +3`);
+    if (typeof v35History === 'function') v35History('fleet-mission-done', `👥 부하 위임 완수 — ${m.ship}(${m.captain}) · ${snap.label || fdef.name} · 공적 +${meritGain} · 은화 +${silverGain} · 신뢰 +3`);
+  } else {
+    res.success = false;
+    const dmg = 20 + Math.floor(Math.random() * 11);
+    res.shipDamage = dmg;
+    m.hp = Math.max(1, (m.hp != null ? m.hp : 100) - dmg);
+    res.shipHpAfter = m.hp;
+    res.damageCost = Math.round(dmg * 0.65);
+    res.loyalty = -6;
+    if (typeof addLoyalty === 'function') addLoyalty(m.captain, res.loyalty);
+    if (s){
+      s.trust = clamp((s.trust || 0) - 5, 0, 100); res.trustDelta = -5;
+      if (s.mission && s.mission.delegated) s.mission = null;
+    }
+    res.notes.push(`상관 개인 임무 대행 실패 — 신뢰 −5 (내 책임) · ${m.ship} 내구 −${dmg} · ${m.captain} 충성 −6`);
+    addLog(`👥 부하 위임 실패 — ${m.ship}(${m.captain}) · ${snap.label || fdef.name} · 신뢰 −5 · ${m.ship} 내구 −${dmg} · ${m.captain} 충성 −6`);
+    if (typeof v35History === 'function') v35History('fleet-mission-done', `👥 부하 위임 실패 — ${m.ship}(${m.captain}) · ${snap.label || fdef.name} · 신뢰 −5 · 내구 −${dmg} · 충성 −6`);
+  }
+  if (res.damageCost){
+    const pay = Math.min(state.silver || 0, res.damageCost);
+    state.silver = (state.silver || 0) - pay;
+    res.damagePaid = pay;
+  }
+  // 주함 + 호위선 복귀 (개조·내구·함장 보존 — 실패 시 주함 내구만 손상 반영)
+  crewPushShip(m.ship, m.captain, m.upg, m.hp);
+  escs.forEach(e => crewPushShip(e.ship, e.captain, e.upg, e.hp));
+  state.stats = state.stats || {};
+  state.stats.fleetMissions = (state.stats.fleetMissions || 0) + 1;
+  res.growthLines = (typeof growthOnFleetMission === 'function') ? growthOnFleetMission(m, res, escs) : [];
+  if (officerLoyaltyOf(m.captain) < CREW_DESERT_LOYALTY && (state.officers || []).includes(m.captain)){
+    const dd = officerDesert(m.captain, { afterReturn: true });
+    if (dd) res.postReturnDesert = { name: dd.name, role: dd.role, loyalty: dd.loyalty, quote: dd.quote, lines: dd.lines };
+  }
+  return res;
+}
 function resolveFleetMission(m){
+  if (m && m.superiorDelegate) return resolveSuperiorDelegatedMission(m);   // v3.9.35 — 상관 개인 임무 부하 위임 정산
   const def = FLEET_MISSION_KINDS[m.kind] || { icon: '🛰', name: m.kind };
   const t = talentByName(m.captain);
   const st = (m.captain && typeof talentStats === 'function') ? talentStats(m.captain) : ((t && t.stats) || {});   // v3.9.29 — 실전 성장 반영 실효 능력치
@@ -29018,10 +29540,16 @@ function fleetMissionReportHtml(r){
   }
   (r.postReturnDesertEscorts || []).forEach(d => rows.push(`<div class="fm-r-row fm-r-desert"><span class="fm-r-k">⚠ 귀환 직후 탈주(호위)</span><b>${esc(d.name)} · ${esc(d.ship)} · 충성 ${d.loyalty}</b></div>`));
   const _anyDesert = !!r.postReturnDesert || (r.postReturnDesertEscorts || []).length > 0;
-  return `<div class="fm-rep" id="fm-report" data-kind="${esc(r.kind)}" data-success="${r.success ? '1' : '0'}">` +
-    `<div class="fm-rep-head">${def.icon} <b>${esc(r.ship)}</b> · ${esc(def.name)} · ${r.days}일 · 함장 ${esc(r.captain)}</div>` +
-    `<div class="fm-rep-status ${r.success ? 'ok' : 'bad'}">${r.success ? '✅ 완수 — 함대 복귀' : '⚠ 차질 — 함대 복귀'}</div>` +
-    `<div class="fm-rep-grid">${rows.join('')}</div>` +
+  const _supRows = (r.superiorDelegate) ? [
+    `<div class="fm-r-row fm-r-superior" id="fm-report-superior"><span class="fm-r-k">👥 상관 임무</span><b>${esc(r.superiorLabel || '')} — 부하 대행 (보상 70%)</b></div>`,
+    (r.chance ? `<div class="fm-r-row"><span class="fm-r-k">🎯 성공률</span><b>${r.chance}%</b></div>` : ''),
+    (r.trustDelta ? `<div class="fm-r-row fm-r-trust" id="fm-report-trust"><span class="fm-r-k">🤝 상관 신뢰</span><b>${r.trustDelta > 0 ? '+' : ''}${r.trustDelta}</b></div>` : ''),
+    (r.shipDamage ? `<div class="fm-r-row fm-r-shipdmg" id="fm-report-shipdmg"><span class="fm-r-k">🛠 주함 내구</span><b>${esc(r.ship)} −${r.shipDamage} (${r.shipHpAfter})</b></div>` : ''),
+  ].join('') : '';
+  return `<div class="fm-rep" id="fm-report" data-kind="${esc(r.kind)}" data-success="${r.success ? '1' : '0'}"${r.superiorDelegate ? ' data-superior-delegate="1"' : ''}>` +
+    `<div class="fm-rep-head">${def.icon} <b>${esc(r.ship)}</b> · ${r.superiorDelegate ? '상관 임무 대행' : esc(def.name)} · ${r.days}일 · 함장 ${esc(r.captain)}</div>` +
+    `<div class="fm-rep-status ${r.success ? 'ok' : 'bad'}">${r.success ? (r.superiorDelegate ? '✅ 위임 성공 — 함대 복귀' : '✅ 완수 — 함대 복귀') : (r.superiorDelegate ? '⚠ 위임 실패 — 함대 복귀' : '⚠ 차질 — 함대 복귀')}</div>` +
+    `<div class="fm-rep-grid">${_supRows}${rows.join('')}</div>` +
     (r.notes.length ? `<div class="fm-rep-notes">${r.notes.map(n => '· ' + esc(n)).join('<br>')}</div>` : '') +
     `<div class="sc-btns" style="margin-top:6px;"><button class="primary sc-btn" id="fm-report-ok" onclick="closeGenericModal()"><b>확인</b><div class="sc-sub">${r.postReturnDesert ? '배만 복귀 — 함장 탈주' : (r.postReturnDesertEscorts || []).length ? '배·호위선 복귀 — 호위 함장 탈주' : (_escList.length ? '배·호위선·함장 복귀' : '배·함장 복귀')}</div></button></div>` +
     `</div>`;

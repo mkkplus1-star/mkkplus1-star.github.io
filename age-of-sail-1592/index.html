@@ -1204,6 +1204,31 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
   .hd-say p{font-size:11.5px}
 }
 
+/* v3.9.35 — Supreme Commander independence offer · delegate personal mission to an officer's ship */
+.sv-io-gift{margin:4px 0 6px}
+.sv-io-gift .sect-t{font-weight:800;color:#5a4310;font-size:12px;margin:4px 0 4px}
+.sv-io-gift .bt-res-grid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.sv-io-gift .bt-res-grid b{font-size:12px}
+.sv-delegate-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;width:100%;white-space:normal;margin-top:3px}
+.sv-delegate-btn{font-weight:800}
+.sv-delegate-btn[disabled]{opacity:0.55}
+.sv-delegate-wrap .tiny.no{color:#8a2a2a;font-weight:700}
+.sv-delegate-wrap .tiny.ok{color:#2c5a2a;font-weight:700}
+.sv-delegated{display:flex;flex-wrap:wrap;gap:2px 6px;width:100%;font-size:10.5px;font-weight:800;color:#0b4a5c;white-space:normal}
+.sv-del-mission{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:11.5px;background:#fff2d0;border:1.5px solid var(--gold);border-radius:6px;padding:4px 8px;margin-bottom:6px}
+.sv-del-mission span{font-size:10px;color:#7a5a22}
+.sv-del-sec{font-size:12px;font-weight:800;color:#2a2114;margin:4px 0 3px;white-space:normal}
+.sv-del-list{display:flex;flex-direction:column;gap:3px;margin-bottom:6px}
+.sv-del-row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:11.5px;color:#2a2114;background:#fffdf5;border:1.5px solid #d8c08a;border-radius:6px;padding:4px 6px;min-width:0;cursor:pointer}
+.sv-del-row.on{background:#e8f3ee;border-color:#4f8f6a}
+.sv-del-radio{flex:0 0 auto;width:15px;height:15px;margin:0}
+.sv-del-nm{font-weight:800}
+.sv-del-cap{color:#0b4a5c;font-weight:700}
+.sv-del-preview{background:#eaf4e6;border:1.5px solid #9cc48c;border-radius:6px;padding:5px 8px;margin:6px 0;font-size:11.5px;font-weight:700;color:#244a22;display:flex;flex-direction:column;gap:2px;line-height:1.35;white-space:normal}
+.sv-del-pv-row b{color:#14401a}
+.sv-del-pv-row .tiny.ok{color:#2c5a2a}
+.sv-del-pv-row .tiny.bad{color:#8a2a2a}
+
 </style>
 </head>
 <body>
@@ -1470,6 +1495,27 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <button class="small" id="sv-hd-close" onclick="closeHanddownModal()">Close</button>
     </div>
     <div id="sv-hd-body"></div>
+  </div>
+</div>
+
+<!-- v3.9.35 — Supreme Commander independence offer + parting gift -->
+<div class="modal-overlay" id="sv-indep-offer-modal">
+  <div class="modal-box sv-box" style="max-width:620px;">
+    <div class="modal-head">
+      <h2 id="sv-io-title" style="font-size:16px;">🚢 Your Superior's Offer of Independence</h2>
+    </div>
+    <div id="sv-io-body"></div>
+  </div>
+</div>
+
+<!-- v3.9.35 — delegate a personal mission to an officer's ship -->
+<div class="modal-overlay" id="sv-delegate-modal">
+  <div class="modal-box sv-box" style="max-width:620px;">
+    <div class="modal-head">
+      <h2 id="sv-del-title" style="font-size:16px;">👥 Delegate Mission</h2>
+      <button class="small" onclick="closeSuperiorDelegateModal()">Close</button>
+    </div>
+    <div id="sv-del-body"></div>
   </div>
 </div>
 
@@ -2951,7 +2997,23 @@ function cargoCapacity(){
     return sum + (sh ? sh.cargo : 25) + lv * 18;
   }, 10);
 }
-function cargoUsed(){ return Object.values(state.cargo).reduce((a, b) => a + b, 0); }
+/* v3.9.35 — supply weight: 1 per 20 rice · 1 per 20 water · 1 per 15 gunpowder (rounded up) */
+function supplyCargoWeight(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  if (!st) return 0;
+  return Math.ceil(Math.max(0, st.rice || 0) / 20) + Math.ceil(Math.max(0, st.water || 0) / 20) + Math.ceil(Math.max(0, st.powder || 0) / 15);
+}
+function tradeCargoUsed(st){
+  st = st || (typeof state !== 'undefined' ? state : null);
+  return Object.values((st && st.cargo) || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+}
+/* v3.9.35 — cargo used = trade goods + supply weight (when the fleet is separated/satchel mode, supplies stay on the ship, so trade goods only) */
+function cargoUsed(){
+  if (typeof state === 'undefined' || !state) return 0;
+  const _trade = tradeCargoUsed(state);
+  if (typeof isFleetSeparated === 'function' && isFleetSeparated()) return _trade;
+  return _trade + supplyCargoWeight(state);
+}
 
 
 const SATCHEL_CAP = 13;
@@ -6283,12 +6345,29 @@ function enterCurrentPort(preferredId){
 function shipSupplyCost(){ const n = Math.max(1, (state && state.ships || []).length); return Math.max(20, 15 + n * 12); }   // 1 ship 27 · 2: 39 · 3: 51 · 4: 63
 function shipSupplyAmount(){ const n = Math.max(1, (state && state.ships || []).length); return 90 + n * 60; }   // 1 ship 150 · 2: 210 · 3: 270 · 4: 330
 function shipRepairCost(){ const miss = (typeof shipFleetMissingHp === 'function') ? shipFleetMissingHp() : 0; return miss > 0 ? Math.max(20, Math.round(miss * 0.65)) : 0; }
+/* v3.9.35 — max resupply increment that fits inside cargo capacity (rice/water weight counted) */
+function supplyPurchaseFit(amt){
+  if (!state) return 0;
+  if (typeof isFleetSeparated === 'function' && isFleetSeparated()) return amt;   // while the fleet is separated, supplies do not count toward cargo
+  const room = cargoCapNow() - cargoUsed();
+  if (room <= 0) return 0;
+  const baseW = supplyCargoWeight(state);
+  const fits = (a) => supplyCargoWeight({ rice: (state.rice || 0) + a, water: (state.water || 0) + a, powder: state.powder || 0 }) - baseW <= room;
+  if (fits(amt)) return amt;
+  let lo = 0, hi = amt;
+  while (lo < hi){ const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; }
+  return lo;
+}
 function quickSupply(){
   if (!state) return;
-  const cost = shipSupplyCost(), amt = shipSupplyAmount();
+  const fullAmt = shipSupplyAmount(), fullCost = shipSupplyCost();
+  const amt = supplyPurchaseFit(fullAmt);
+  if (amt <= 0){ toast('📦 Not enough cargo space — no room for supplies', 2400); return; }
+  const cost = amt >= fullAmt ? fullCost : Math.max(1, Math.round(fullCost * amt / fullAmt));
   if (state.silver < cost) { toast(`Not enough Ducats (${cost})`); return; }
   state.silver -= cost; state.rice += amt; state.water += amt; addLoyaltyAll(1, false); sfx('bell'); renderHUD(); renderPortBody();
-  toast((fleetSoloOnly() ? 'Own ship resupplied' : 'Resupplied') + ` +${amt} (${cost} Ducats)`);
+  const _nm = (fleetSoloOnly() ? 'Own ship resupplied' : 'Resupplied');
+  toast(_nm + ` +${amt} (${cost} Ducats)` + (amt < fullAmt ? ' · 📦 cargo limit reached' : ''), amt < fullAmt ? 2800 : 2200);
   autoSave();
 }
 function quickRepair(){
@@ -6307,6 +6386,12 @@ function quickRepair(){
 function buyPowder(){
   if (!state) return;
   if (state.silver < 30) { toast('Not enough Ducats (30)'); return; }
+  // v3.9.35 — block if the weight of +40 gunpowder would exceed the cargo capacity
+  if (!(typeof isFleetSeparated === 'function' && isFleetSeparated())){
+    const before = supplyCargoWeight(state);
+    const after = supplyCargoWeight({ rice: state.rice || 0, water: state.water || 0, powder: (state.powder || 0) + 40 });
+    if (cargoUsed() + (after - before) > cargoCapNow()){ toast('📦 Not enough cargo space — no room for gunpowder', 2400); return; }
+  }
   state.silver -= 30; state.powder = (state.powder || 0) + 40; sfx('coin');
   toast('Gunpowder +40 (30 Ducats)', 1800);
   renderHUD(); renderPortBody(); autoSave();
@@ -6589,7 +6674,7 @@ function renderMarket(el, p){
   const _tm = (typeof diploTariffMult === 'function') ? diploTariffMult(p) : 1;
   const _tariffPct = Math.round(portTariffRate(p) * 1000) / 10;
   el.innerHTML = `<div class="card">
-    <h3>${p.name} Market <span>Ducats  <b>${fmt(state.silver)}</b> · Cargo  ${cargoUsed()}/${cargoCapNow()}${sep ? ' satchel' : ''}</span></h3>
+    <h3>${p.name} Market <span>Ducats  <b>${fmt(state.silver)}</b> · Cargo  ${cargoUsed()}/${cargoCapNow()}${sep ? ' satchel' : ` (supplies ${supplyCargoWeight(state)})`}</span></h3>
     ${sep ? `<div class="fleet-lock">🚶 You left your ship at  ${esc(fName)} — small trades only · satchel  ${SATCHEL_CAP} <button class="paper-btn call-fleet-btn" id="mkt-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ Call Ship</button></div>` : ''}
     ${_tm > 1 ? `<div class="diplo-tariff" id="mkt-tariff">⚠ ${esc(p.owner)} Discord — +25% tariff surcharge in effect (buy ↑ · sell ↓)</div>` : ''}
     <div class="mkt-head"><span>Port Development  <b>${Math.round(p.dev)}</b>  · Tariff  <b id="mkt-tariff-rate">${_tariffPct}%</b>  · Share  <b>${influencePct(p)}%</b></span>
@@ -6904,7 +6989,7 @@ function renderShipyard(el, p){
     </div>
     <div class="sect-t">⚓ Ship Storage · Dockyard <span class="tiny">here ${_hereDock.length} · total ${_allDock.length}</span></div>
     <div class="dock-box" id="dock-box">
-      <div class="dock-sub">Active Fleet ${_ships.length}${sep ? ` · docked at ${esc(fName)}` : ''} · Cargo limit <b>${typeof cargoCapacity === 'function' ? cargoCapacity() : '-'}</b></div>
+      <div class="dock-sub">Active Fleet ${_ships.length}${sep ? ` · docked at ${esc(fName)}` : ''} · Cargo limit <b>${typeof cargoCapacity === 'function' ? cargoCapacity() : '-'}</b> · Cargo <b>${cargoUsed()}/${cargoCapNow()}</b>${sep ? '' : ` (supplies ${supplyCargoWeight(state)})`}</div>
       ${_dockActive || '<div class="muted tiny">No fleet</div>'}
       <div class="dock-sub">Stored Ships ${_allDock.length} <span class="tiny">— no crew or upkeep cost</span></div>
       ${_dockStored || '<div class="muted tiny">No stored ships — use [📦 Store at this port] on any non-flagship ship</div>'}
@@ -8242,7 +8327,7 @@ function beginPrologue(){
   state = {
     year:_sy, month:1, day:1, dayProgress:0, phase:(_sy >= 1592 && _sy < 1600 ? 'war' : 'peace'), dayCount:0, started:true, imjinWar:(_sy >= 1592 && _sy < 1600), suppressedEvents:{}, eventTiming:{},
     player, ports,
-    silver: player.job === 'Spice Merchant' ? 1200 : 800, rice:360, water:360, powder:150,
+    silver: player.job === 'Spice Merchant' ? 1200 : 800, rice:160, water:160, powder:60,   // v3.9.35 — supply weight counted in cargo: starting supplies weigh 20 (rice 8 + water 8 + gunpowder 4)
     shipHp:sh.hp, shipMaxHp:sh.hp, troops:180, morale:88, fatigue:10,
     reputation:45, warScore:50,
     cargo:{}, cargoCost:{}, ships:[player.ship], fleetPortId: player.curPort, dockedShips:[],
@@ -8621,6 +8706,7 @@ function renderHUD(force){
     speedRow +
     (isMob ? `<div class="r windrow">Wind:  ${esc(w.name)}</div>` : '') +
     `<div class="r">Supplies  <b class="${sup < 5 ? 'low' : ''}">${sup} days</b>${(!isMob && state.daysAtSea) ? ' · days at sea ' + state.daysAtSea + ' days' : ''}</div>` +
+    `<div class="r" id="hud-cargo-row">Cargo <b>${cargoUsed()}/${cargoCapNow()}</b>${isFleetSeparated() ? ' satchel' : ` (supplies ${supplyCargoWeight(state)})`}</div>` +
     `<div class="r">Explored <b>${explorationPct()}%</b> · Finds ${state.discovered.length}/${DISCOVERIES.length}${unreported ? ` <span style="color:#a62c2c">· ${unreported} to report</span>` : ''}</div>` +
     `<div class="r">Seas  <b>${conq}/7</b> · ${(state.superior && typeof SUPERIOR_RANKS !== 'undefined') ? `Rank  ${esc(rankTitleName())}` : `Title  ${state.rankIdx || 0}/5`}</div>` +
     ((typeof ostAdEmergencyWaterVisible === 'function' && ostAdEmergencyWaterVisible()) ? `<div class="r"><button class="small paper-btn ost-ad-btn" id="ost-rd-water" onclick="ostRewardEmergencyWater()">📺 Emergency Water +120</button></div>` : '');
@@ -8638,7 +8724,7 @@ function renderSheet(){
   const cargoLines = Object.entries(state.cargo || {}).filter(([, q]) => q > 0).map(([id, q]) => `${goodName(id)} ${q}`).join(', ') || 'Empty';
   body.innerHTML = `
     <div class="sheet-sec"><h4>Ships · Officers</h4>
-      Flagship <b>${p.ship}</b>  · Hull  ${state.shipHp}/${state.shipMaxHp}  · Cargo  ${cargoUsed()}/${cargoCapNow()}${isFleetSeparated() ? ' satchel' : ''}<br>
+      Flagship <b>${p.ship}</b>  · Hull  ${state.shipHp}/${state.shipMaxHp}  · Cargo  ${cargoUsed()}/${cargoCapNow()}${isFleetSeparated() ? ' satchel' : ` (supplies ${supplyCargoWeight(state)})`}<br>
       ${typeof commandLineText === 'function' ? esc(commandLineText()) + '<br>' : ''}
       ${(typeof fleetMissionLineText === 'function' && fleetMissionLineText()) ? '🛰 Mission: ' + esc(fleetMissionLineText()) + '<br>' : ''}
       ${CABINS.map(c => { const nm = state.cabins[c.id]; const t = nm ? talentByName(nm) : null; return `${c.name} ${nm ? esc(nm) + (t ? ' ' + aptStars(cabinApt(c.id, t.role)) : '') : '—'}`; }).join(' · ')}<br>
@@ -9060,7 +9146,9 @@ function closeGenericModal(opts){
   // v3.9.31 — when another modal (e.g. escort-completion result) closes, open any queued captain hand-down popup (no silent assignment)
   setTimeout(() => {
     if (!state || document.querySelector('.modal-overlay.show')) return;
-    if (typeof superiorHanddownFlushPending === 'function') superiorHanddownFlushPending();
+    if (typeof superiorHanddownFlushPending === 'function' && superiorHanddownFlushPending()) return;
+    // v3.9.35 — Grand Admiral independence offer waiting for face-to-face contact (once)
+    if (typeof superiorMaybeIndepOffer === 'function') superiorMaybeIndepOffer();
   }, 420);
   
   if (_wasBattleResult && typeof ostAdMaybeInterstitial === 'function') setTimeout(() => { ostAdMaybeInterstitial('battle_result'); }, 350);
@@ -13484,7 +13572,8 @@ function superiorBuildFromHero(h, source){
     trust: source === 'surrender' ? 38 : 55,
     salary: source === 'surrender' ? 24 : 30,
     source: source || 'start', mission: null, promoCount: 0, recentStops: [], skims: 0, voyageBattle: null,
-    startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null   
+    startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null,   
+    indepOfferShown: false   // v3.9.35 — Grand Admiral independence offer popup shown once
   };
 }
 function superiorStartNew(forceSuperiorId){
@@ -13505,7 +13594,7 @@ function superiorBeginFromCaptor(c, target, info){
   state.superior = {
     name, faction, icon, portId: state.player.curPort, homePortId: state.player.curPort, accompanied: false,
     merit: 0, meritGoal: SUPERIOR_MERIT_GOAL, trust: _src === 'recruited' ? 42 : 38, salary: 24, source: _src, mission: null, promoCount: 0, recentStops: [], skims: 0, voyageBattle: null,
-    startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null
+    startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null, indepOfferShown: false
   };
   state.history = state.history || [];
   state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type: 'superior', text: `🫡 ${name}'s subordinate (${_src === 'recruited' ? 'accepted recruitment offer' : 'surrender · defection'})` });
@@ -13581,6 +13670,10 @@ function openSuperiorModal(view){
   document.getElementById('sv-body').innerHTML = superiorView === 'mission' ? superiorMissionHtml()
     : superiorView === 'routes' ? superiorVoyageRoutesHtml() : superiorMainHtml();
   document.getElementById('modal-superior').classList.add('show');
+  // v3.9.35 — Grand Admiral face-to-face: pop the independence offer over the superior modal
+  if (superiorView !== 'mission' && superiorView !== 'routes' && typeof superiorMaybeIndepOffer === 'function'){
+    setTimeout(() => { if (state && state.superior && superiorView === 'main') superiorMaybeIndepOffer({ overSuperior: true }); }, 120);
+  }
 }
 function closeSuperiorModal(){ document.getElementById('modal-superior').classList.remove('show'); }
 
@@ -13631,7 +13724,7 @@ function superiorMainHtml(){
     <div class="cmd-badge-line" id="sv-stat-badge">${(typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: s.name, img: s.icon, faction: s.faction }) : ''}</div>
     <div class="tiny" id="sv-gov-escort" style="margin:2px 0 3px;font-weight:700;color:#5a4310;">${(typeof govEscortModalText === 'function') ? esc(govEscortModalText()) : ''}</div>
     ${_comp ? `<div class="sv-mission" id="sv-companion-now"><b>⚓ Sailing together — ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} stops · ${esc(_comp.kindLabel || 'Sail with Superior')}</b><span>${_comp.stops.map(x => (x.visited ? '✓' : '·') + esc((getPort(x.id) || {}).name || '-')).join(' ')}</span></div>${_compBrief ? `<div class="sv-brief" id="sv-companion-brief">${esc(_compBrief)}</div>` : ''}` : ''}
-    ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 In progress —  ${esc(m.label)}</b><span>Salary ${m.rewardSilver} Ducats · Merit +${m.rewardMerit}${m.deadlineDay ? ' · Deadline ' + Math.max(0, m.deadlineDay - state.dayCount) + ' days' : ''}</span></div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
+    ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 In progress —  ${esc(m.label)}</b><span>Salary ${m.rewardSilver} Ducats · Merit +${m.rewardMerit}${m.deadlineDay ? ' · Deadline ' + Math.max(0, m.deadlineDay - state.dayCount) + ' days' : ''}</span>${superiorDelegateCardHtml(m)}</div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
     ${s.pendingReport ? `<div class="sv-mission" id="sv-pending-report"><b>✉️ ${esc(superiorPendingReportLine())}</b><span>${esc(s.pendingReport.label)} · D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}</span></div><div class="ps-note" id="sv-pending-note">✉️ Written report in transit (D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}) — new missions available after settlement</div>` : ''}
     <div class="sv-acts">
       <button class="paper-btn sv-act" id="sv-act-voyage" ${_voyageDis} onclick="superiorVoyage()"><span class="lb">${esc(_voyageLb)}</span><span class="sub ${_voyageDis ? 'no' : 'ok'}">${esc(_voyageSub)}</span></button>
@@ -14602,6 +14695,7 @@ function superiorCompleteCompanionVoyage(){
       <div class="bt-res-loot" id="sv-companion-bonus-line">Stops ${nStops} × ${stopMerit} + completion bonus ${bonus} = Merit +${totalMerit}</div>
     </div>`);
   superiorMaybeHandPersonalMission();
+  setTimeout(() => { if (typeof superiorMaybeIndepOffer === 'function') superiorMaybeIndepOffer(); }, 520);   // v3.9.35 — independence offer when the companion voyage ends
   return cv;
 }
 function superiorRiskStars(r){ return '★'.repeat(Math.max(1, Math.min(3, r || 1))) + '☆'.repeat(3 - Math.max(1, Math.min(3, r || 1))); }
@@ -14707,6 +14801,7 @@ function superiorMissionHtml(){
 function superiorAcceptMission(){
   const s = state.superior; if (!s || !s.mission) return;
   const m = s.mission;
+  if (m.delegated){ toast('👥 Delegated to an officer\'s ship — D-' + Math.max(0, (m.delegatedEndDay || 0) - (state.dayCount || 0)) + ' days left', 2400); return; }   // v3.9.35 — block direct execution while delegated
   if (m.stage === 'report'){ closeSuperiorModal(); superiorReportPrompt(); return; }   
   const here = getPort(state.player.curPort);
   if (m.type === 'trade'){
@@ -15201,6 +15296,8 @@ function superiorVoyageEvent(kindOverride){
 
 function superiorCheckArrival(p){
   const s = state.superior; if (!s || !p) return;
+  // v3.9.35 — on docking face to face with a Grand Admiral superior, pop the independence offer (once · when no other modal is open)
+  setTimeout(() => { if (typeof superiorMaybeIndepOffer === 'function') superiorMaybeIndepOffer(); }, 620);
   // v3.9.18 — superior location: the superior moves with the player only while sailing together; on solo trips stays docked at his port
   // v3.9.27 — during a personal mission (solo dispatch: trade·patrol·convoy·spy·assault) s.portId stays fixed even if escort flags remain
   // v3.9.30 — while a companion voyage (companionVoyage or a voyage mission) is active the superior travels with the player even if a personal mission runs in parallel,
@@ -15216,7 +15313,7 @@ function superiorCheckArrival(p){
   setTimeout(() => { if (typeof superiorHanddownFlushPending === 'function') superiorHanddownFlushPending(); }, 700);
   const m = s.mission;
   if (!m) return;
-  
+  if (m.delegated) return;   // v3.9.35 — while delegated to an officer's ship, no stop/report auto popups
   if (m.stage === 'report' && superiorCanReportNow()){
     setTimeout(() => {
       if (!state || state.superior !== s || s.mission !== m || m.stage !== 'report') return;
@@ -15290,6 +15387,7 @@ function superiorDeadlineCheck(){
   }
   if (!s.mission) return;
   const m = s.mission;
+  if (m.delegated) return;   // v3.9.35 — delegated missions are excluded from deadline checks (delegation days are clamped inside the deadline)
   if (m.deadlineDay && state.dayCount > m.deadlineDay){
     s.trust = clamp((s.trust || 0) - 6, 0, 100);
     const _scold = superiorPersonaLine(s, 'scold');
@@ -15394,33 +15492,45 @@ function superiorTrimExcessShipsForIndependence(sup){
   if (removed.length) addLog(`⚓ Independence — ${removed.length} ships above the rank limit returned to the superior's fleet (${removed.join(' · ')})`);
   return removed.length;
 }
-function superiorIndependence(){
+function superiorIndependence(opts){
   const s = state.superior; if (!s) return;
   if (!superiorWithSuperior(s)){ toast('🔒 Return to your superior to request independence.'); return; }   // v3.9.34 — independence requires meeting face to face
   const via = superiorIndependenceVia();
   if (!via){ toast(`Grand Admiral (Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days) or Squadron Leader+ and Ducats  ${fmt(SUPERIOR_INDEP_SILVER)}  required`, 2900); return; }
+  const _giftOffer = !!(opts && opts.giftOffer) && via === 'merit';   // v3.9.35 — parting gift from the Grand Admiral independence offer (replaces the 200-Ducat grant · Renown +10 · Morale +5)
+  if (typeof closeSuperiorIndepOfferModal === 'function') closeSuperiorIndepOfferModal();
   closeSuperiorModal();
   if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(s);   // v3.9.27
   const giftShip = superiorGiftShip(state.player.faction);
   state.ships = state.ships || []; state.ships.push(giftShip);
-  let bonusSilver = 0;
+  let bonusSilver = 0, repGain = 10, morGain = 5, giftSilver = 0, giftBonus = 0;
   if (via === 'silver'){ state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_INDEP_SILVER); bonusSilver = 0; }
+  else if (_giftOffer){
+    const go = superiorIndepOfferGift(s);
+    giftSilver = go.base; giftBonus = go.bonus;
+    state.silver = (state.silver || 0) + go.total; bonusSilver = go.total;
+    repGain = 15; morGain = 10;
+  }
   else { state.silver = (state.silver || 0) + 200; bonusSilver = 200; }
-  state.reputation = (state.reputation || 0) + 10;
-  state.morale = clamp((state.morale || 0) + 5, 0, 100);
+  state.reputation = (state.reputation || 0) + repGain;
+  state.morale = clamp((state.morale || 0) + morGain, 0, 100);
   const wasName = s.name, merit = s.merit, goal = s.meritGoal;
+  s.indepOfferShown = true;
   state.superior = null;
   state.stats = state.stats || {}; state.stats.independent = (state.stats.independent || 0) + 1;
-  prisonHistory('independent', `🚢 Independence Granted —  ${wasName}'s commendation and became an Independent Captain (${via === 'silver' ? `independence bond  ${fmt(SUPERIOR_INDEP_SILVER)} Ducats repaid` : 'grant 200 Ducats'}  · Flagship  ${giftShip}  · Renown +10)`);
+  const _histPay = via === 'silver' ? `independence bond  ${fmt(SUPERIOR_INDEP_SILVER)} Ducats repaid` : (_giftOffer ? `parting gift ${fmt(bonusSilver)} Ducats${giftBonus ? ' (farewell ' + giftSilver + ' + loyalty bonus ' + giftBonus + ')' : ''}` : 'grant 200 Ducats');
+  prisonHistory('independent', `🚢 Independence Granted —  ${wasName}'s commendation and became an Independent Captain (${_histPay}  · Flagship  ${giftShip}  · Renown +${repGain}${_giftOffer ? ' · Morale +10' : ''})`);
   sfx('win');
   checkRank(true); renderHUD(true); drawMap(); saveGame(true);
-  openSimpleModal('🚢 Independence Granted — Full Captain!', `<div class="bt-res ps-result" id="independent-result" data-via="${esc(via)}">
+  openSimpleModal('🚢 Independence Granted — Full Captain!', `<div class="bt-res ps-result" id="independent-result" data-via="${esc(via)}"${_giftOffer ? ` data-gift="1"` : ''}>
       <div class="bt-res-hero">🚢 <b>${esc(wasName)}</b>'s leave,  <b>Independent Captain</b>!</div>
       <div class="bt-res-grid">
         <div><span>Merit </span><b>${merit}/${goal}</b></div>
         <div><span>granted flagship</span><b>${esc(giftShip)}</b></div>
-        <div><span>${via === 'silver' ? 'Repay the indenture' : 'grant'}</span><b>${via === 'silver' ? '−' + fmt(SUPERIOR_INDEP_SILVER) + ' Ducats' : '+200 Ducats'}</b></div>
-        <div><span>Renown </span><b>+10</b></div>
+        <div><span>${via === 'silver' ? 'Repay the indenture' : (_giftOffer ? 'Parting gift' : 'grant')}</span><b>${via === 'silver' ? '−' + fmt(SUPERIOR_INDEP_SILVER) + ' Ducats' : (_giftOffer ? '+' + fmt(giftSilver) + ' Ducats' : '+200 Ducats')}</b></div>
+        ${_giftOffer ? `<div id="ind-trust-bonus-row"><span>Loyalty bonus</span><b>${giftBonus ? '+' + fmt(giftBonus) + ' Ducats' : '—'}</b></div>` : ''}
+        <div><span>Renown </span><b>+${repGain}</b></div>
+        ${_giftOffer ? `<div id="ind-morale-row"><span>Morale</span><b>+${morGain}</b></div>` : ''}
         <div><span>Title </span><b id="ind-rank">${esc((RANKS[state.rankIdx || 0] || RANKS[0]).name)}</b></div>
         <div><span> — serving </span><b>${esc(state.player.faction)} Independent Captain</b></div>
         <div><span>Ships</span><b>${state.ships.length} ships</b></div>
@@ -15541,6 +15651,227 @@ function talentHireCost(t){ return Math.max(30, Math.round((t.cost || 0) * (1 - 
 function recruitLoyaltyBonus(){ return Math.round(recruitDiscountPct() * 0.4); }   
 
 
+/* ============================================================================
+   v3.9.35 — (1) Grand Admiral independence offer popup + parting gift (#sv-indep-offer-modal)
+   · condition: state.superior · superiorIndependenceVia() === 'merit' · superiorWithSuperior(s) · !s.indepOfferShown
+   · pops once on docking at the same port / companion voyage completion / superior modal (main)
+   · [🚢 Accept Independence & Gift] → superiorIndependence({ giftOffer: true }): farewell 500 Ducats (trust 80+ loyalty bonus +200 = 700)
+        · 1 granted flagship · Renown +15 · Morale +10 · direct command of the whole fleet (∞) unlocked (replaces the 200 Ducats · Renown +10 · Morale +5)
+   · [🫡 Serve a little longer] → s.indepOfferShown = true saved · stay subordinate (still available anytime via 🚢 Independence)
+============================================================================ */
+const SUPERIOR_INDEP_OFFER_GIFT = 500;
+const SUPERIOR_INDEP_OFFER_TRUST_LINE = 80;
+const SUPERIOR_INDEP_OFFER_TRUST_BONUS = 200;
+function superiorIndepOfferGift(sup){
+  const s = sup || (state && state.superior);
+  const trust = s ? (s.trust || 0) : 0;
+  const qualified = trust >= SUPERIOR_INDEP_OFFER_TRUST_LINE;
+  const bonus = qualified ? SUPERIOR_INDEP_OFFER_TRUST_BONUS : 0;
+  return { base: SUPERIOR_INDEP_OFFER_GIFT, bonus, total: SUPERIOR_INDEP_OFFER_GIFT + bonus, trust: Math.round(trust), qualified };
+}
+function superiorIndepOfferAvailable(){
+  const s = state && state.superior; if (!s) return false;
+  if (s.indepOfferShown) return false;
+  if (superiorIndependenceVia() !== 'merit') return false;
+  if (!superiorWithSuperior(s)) return false;
+  return true;
+}
+function superiorIndepOfferCanPop(overSuperior){
+  if (!superiorIndepOfferAvailable()) return false;
+  const shown = Array.from(document.querySelectorAll('.modal-overlay.show'));
+  if (!shown.length) return true;
+  if (overSuperior) return shown.every(el => el.id === 'modal-superior');
+  return false;
+}
+function superiorMaybeIndepOffer(opts){
+  if (!state || !state.superior) return false;
+  const el = document.getElementById('sv-indep-offer-modal');
+  if (el && el.classList.contains('show')) return false;
+  if (!superiorIndepOfferCanPop(!!(opts && opts.overSuperior))) return false;
+  return openSuperiorIndepOfferModal();
+}
+function superiorIndepOfferHtml(){
+  const s = state.superior; const g = superiorIndepOfferGift(s);
+  const icon = PORTRAITS[s.icon] || '';
+  const giftShip = superiorGiftShip(state.player.faction);
+  const line = superiorPersonaLine(s, 'indepOffer', 'You have outgrown my command. Lead your own fleet under your own flag!');
+  return `<div class="ps-head">
+      ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
+      <div class="ps-say"><p><b>${esc(s.name)}</b> — ${esc(superiorRankOf(s).name)}</p><p class="ps-quote" id="sv-io-quote">“${esc(line)}”</p></div>
+    </div>
+    <div class="ps-badges">
+      ${superiorPersonaBadgeHtml(s, 'sv-io-persona-badge')}
+      <span class="ps-badge dark">🏅 Merit  ${s.merit}/${s.meritGoal}</span>
+      <span class="ps-badge" id="sv-io-service">🗓 Service  ${superiorServiceDays(s)} days</span>
+      <span class="ps-badge" id="sv-io-trust">🤝 Trust  ${g.trust}${g.qualified ? ' · Loyalty bonus!' : ''}</span>
+    </div>
+    <div class="sv-io-gift" id="sv-io-gift">
+      <div class="sect-t">🎁 Parting Gift</div>
+      <div class="bt-res-grid">
+        <div><span>Farewell gift</span><b id="sv-io-gift-silver">+${fmt(g.base)} Ducats</b></div>
+        <div><span>Loyalty bonus</span><b id="sv-io-gift-bonus">${g.qualified ? '+' + fmt(g.bonus) + ' Ducats (Trust 80+)' : 'Trust 80+ gives +' + fmt(SUPERIOR_INDEP_OFFER_TRUST_BONUS) + ' Ducats'}</b></div>
+        <div><span>Total gift</span><b id="sv-io-gift-total">+${fmt(g.total)} Ducats</b></div>
+        <div><span>Granted flagship</span><b id="sv-io-gift-ship">${esc(giftShip)} ×1</b></div>
+        <div><span>Renown</span><b>+15</b></div>
+        <div><span>Morale</span><b>+10</b></div>
+      </div>
+      <div class="bt-res-loot">⚓ <b>Direct command of the entire fleet (∞) unlocked</b> — you command all your ships directly.</div>
+    </div>
+    <div class="ps-acts two">
+      <button class="paper-btn ps-btn" id="sv-io-accept" onclick="superiorIndependence({ giftOffer: true })"><b>🚢 Accept Independence &amp; Gift</b><div class="ps-sub ok">Parting gift · Independent Captain</div></button>
+      <button class="paper-btn ps-btn" id="sv-io-later" onclick="superiorIndepOfferLater()"><b>🫡 Serve a little longer</b><div class="ps-sub">Stay subordinate · 🚢 Independence anytime</div></button>
+    </div>`;
+}
+function openSuperiorIndepOfferModal(){
+  if (!state || !state.superior) return false;
+  const body = document.getElementById('sv-io-body'); if (!body) return false;
+  body.innerHTML = superiorIndepOfferHtml();
+  document.getElementById('sv-indep-offer-modal').classList.add('show');
+  sfx('bell');
+  return true;
+}
+function closeSuperiorIndepOfferModal(){ const el = document.getElementById('sv-indep-offer-modal'); if (el) el.classList.remove('show'); }
+function superiorIndepOfferLater(){
+  const s = state && state.superior; if (!s) return false;
+  s.indepOfferShown = true;
+  addLog(`🫡 Independence offer deferred — ${s.name}: “I will stay a little longer” · remain subordinate`);
+  toast('🫡 Serve a little longer — remain subordinate · independence anytime via 🚢 Independence', 2600);
+  closeSuperiorIndepOfferModal();
+  refreshSuperiorLine();
+  saveGame(true);
+  return true;
+}
+
+/* ============================================================================
+   v3.9.35 — (3) Delegate a superior's personal mission to an officer's ship (#sv-delegate-modal)
+   · rank Vice Admiral+(superiorHasFleetAdmin) · patrol/trade/convoy/pirate only · spy/assault in person
+   · execution/settlement in p25_crew.js (startSuperiorDelegateMission / resolveSuperiorDelegatedMission)
+============================================================================ */
+let __svDelMain = null;
+let __svDelEsc = [];
+function superiorDelegateCardHtml(m){
+  if (!m || m.type === 'voyage') return '';
+  if (m.delegated){
+    const remain = Math.max(0, (m.delegatedEndDay || 0) - (state.dayCount || 0));
+    return `<div class="sv-delegated" id="sv-mission-delegated"><b>👥 Delegated to an officer — D-${remain}</b><span>${esc(m.delegatedShip || '-')}${m.delegatedCaptain ? ' (' + esc(m.delegatedCaptain) + ')' : ''}</span></div>`;
+  }
+  const block = (typeof superiorDelegateBlockReason === 'function') ? superiorDelegateBlockReason(m) : '';
+  return `<div class="sv-delegate-wrap" id="sv-delegate-wrap">` +
+    `<button class="paper-btn small sv-delegate-btn" id="sv-delegate-btn" ${block ? 'disabled' : ''} onclick="openSuperiorDelegateModal()">👥 Delegate to Officer</button>` +
+    `<span class="tiny ${block ? 'no' : 'ok'}" id="sv-delegate-sub">${esc(block || 'Vice Admiral+ · preview success, days, reward')}</span></div>`;
+}
+function openSuperiorDelegateModal(){
+  const s = state && state.superior; if (!s || !s.mission) return;
+  const m = s.mission;
+  const block = superiorDelegateBlockReason(m);
+  if (block){ toast('👥 ' + block, 2400); return; }
+  const cands = superiorDelegateMainCandidates();
+  if (!cands.length){ toast('👥 No officer ship to delegate — flagship, amphibious vessel, ships on mission and captainless ships excluded', 2600); return; }
+  if (__svDelMain == null || !cands.includes(Number(__svDelMain))) __svDelMain = cands[0];
+  __svDelEsc = [];
+  document.getElementById('sv-del-title').textContent = `👥 Delegate Mission — ${m.label}`;
+  document.getElementById('sv-del-body').innerHTML = superiorDelegateBodyHtml(m, cands, __svDelMain);
+  document.getElementById('sv-delegate-modal').classList.add('show');
+  svDelRefresh();
+}
+function closeSuperiorDelegateModal(){
+  const el = document.getElementById('sv-delegate-modal'); if (el) el.classList.remove('show');
+  __svDelMain = null; __svDelEsc = [];
+}
+function superiorDelegateBodyHtml(m, cands, mainIdx){
+  const rows = cands.map(i => {
+    const nm = state.ships[i];
+    const cap = shipCaptainOf(i);
+    const sh = shipMasterOf(nm) || {};
+    const upg = shipUpgOf(i);
+    const hp = shipHpAt(i), mx = shipMaxHpAt(i);
+    const atk = Math.round((sh.atk || 0) * (1 + 0.10 * (upg.cannon || 0)));
+    return `<label class="sv-del-row ${i === mainIdx ? 'on' : ''}" data-main="${i}">` +
+      `<input type="radio" name="sv-del-ship" class="sv-del-radio" id="sv-del-ship-${i}" data-idx="${i}" ${i === mainIdx ? 'checked' : ''} onchange="svDelegatePickMain(${i})">` +
+      `<span class="sv-del-nm">${esc(nm)}</span><span class="tiny sv-del-cap">Captain ${esc(cap || '-')}${cap ? ' · ' + loyaltyBadge(cap) : ''}</span>` +
+      `<span class="fm-esc-stat tiny">Hull ${hp}/${mx} · Firepower ${atk}</span></label>`;
+  }).join('');
+  const escRows = fleetMissionEscortCandidates(mainIdx).map(i => {
+    const nm = state.ships[i];
+    const sh = shipMasterOf(nm) || {};
+    const upg = shipUpgOf(i);
+    const hp = shipHpAt(i), mx = shipMaxHpAt(i);
+    const cap = shipCaptainOf(i);
+    const atk = Math.round((sh.atk || 0) * (1 + 0.10 * (upg.cannon || 0)));
+    const car = (sh.cargo || 0) + 18 * (upg.cargo || 0);
+    const kn = Math.round((sh.knots || 0) * (1 + 0.07 * (upg.sail || 0)) * 10) / 10;
+    return `<label class="fm-esc-row" data-esc="${i}">` +
+      `<input type="checkbox" class="fm-esc-chk sv-del-esc-chk" id="sv-del-esc-${i}" data-idx="${i}" onchange="svDelegateEscortToggle(${i}, this.checked)">` +
+      `<span class="fm-esc-nm">${esc(nm)}</span>` +
+      `<span class="fm-esc-cap tiny ${cap ? '' : 'muted'}">${cap ? 'Captain ' + esc(cap) : 'No captain'}</span>` +
+      `<span class="fm-esc-stat tiny">Hull ${hp}/${mx} · Firepower ${atk} · Cargo ${car} · Speed ${kn}</span>` +
+    `</label>`;
+  }).join('');
+  return `<div class="sv-del-mission" id="sv-del-mission"><b>📋 ${esc(m.label)}</b><span>In person: salary ${m.rewardSilver} Ducats · Merit +${m.rewardMerit}${m.deadlineDay ? ' · Deadline ' + Math.max(0, m.deadlineDay - state.dayCount) + ' days' : ''}</span></div>` +
+    `<div class="sv-del-sec">Officer ship · captain to lead <span class="tiny muted">(flagship · amphibious vessel · on mission · no captain excluded)</span></div>` +
+    `<div class="sv-del-list" id="sv-del-main-list">${rows}</div>` +
+    `<div class="fm-esc-block" id="sv-del-esc-block">` +
+      `<div class="fm-esc-head">🛡 Escort Ships <span class="tiny muted">(up to ${FLEET_MISSION_ESCORT_MAX} · spec and captain stats apply)</span></div>` +
+      (escRows ? `<div class="fm-esc-list">${escRows}</div>` : `<div class="tiny muted fm-esc-none">No escort ships available — flagship · amphibious vessel · mission ship excluded</div>`) +
+      `<div class="tiny fm-esc-picked" id="sv-del-esc-picked"></div>` +
+    `</div>` +
+    `<div class="sv-del-preview" id="sv-del-preview"></div>` +
+    `<div class="ps-acts two">` +
+      `<button class="paper-btn ps-btn" id="sv-del-go" onclick="superiorDelegateConfirm()"><b>👥 Dispatch Delegation</b><div class="ps-sub ok" id="sv-del-go-sub">Send the selected officer ship</div></button>` +
+      `<button class="paper-btn ps-btn" id="sv-del-cancel" onclick="closeSuperiorDelegateModal()"><b>← Back</b><div class="ps-sub">Do it in person</div></button>` +
+    `</div>`;
+}
+function svDelegatePickMain(i){
+  const s = state && state.superior; if (!s || !s.mission) return;
+  const idx = Number(i);
+  const cands = superiorDelegateMainCandidates();
+  if (!cands.includes(idx)) return;
+  __svDelMain = idx; __svDelEsc = [];
+  document.getElementById('sv-del-body').innerHTML = superiorDelegateBodyHtml(s.mission, cands, __svDelMain);
+  svDelRefresh();
+}
+function svDelegateEscortToggle(i, on){
+  i = Number(i);
+  if (on){
+    if (!__svDelEsc.includes(i)){
+      if (__svDelEsc.length >= FLEET_MISSION_ESCORT_MAX){
+        toast(`🛡 Up to ${FLEET_MISSION_ESCORT_MAX} escort ships`, 2200);
+        svDelRefresh(); return;
+      }
+      __svDelEsc.push(i);
+    }
+  } else __svDelEsc = __svDelEsc.filter(x => x !== i);
+  sfx('click');
+  svDelRefresh();
+}
+function svDelRefresh(){
+  const s = state && state.superior; const m = s && s.mission; if (!m) return;
+  const idx = __svDelMain;
+  const ships = state.ships || [];
+  const ship = ships[idx]; if (!ship) return;
+  const cap = shipCaptainOf(idx);
+  const escs = fleetMissionEscortSanitize(idx, __svDelEsc);
+  __svDelEsc = escs.map(e => e.idx);
+  document.querySelectorAll('.sv-del-esc-chk').forEach(c => { const i = Number(c.dataset.idx); c.checked = __svDelEsc.includes(i); const row = c.closest('.fm-esc-row'); if (row) row.classList.toggle('on', c.checked); });
+  const pk = document.getElementById('sv-del-esc-picked');
+  if (pk) pk.textContent = escs.length ? `Selected ${escs.length}/${FLEET_MISSION_ESCORT_MAX} — ${fleetMissionEscortNames(escs)}` : `None selected (up to ${FLEET_MISSION_ESCORT_MAX})`;
+  const exp = superiorDelegateExpected(m, idx, escs);
+  const el = document.getElementById('sv-del-preview');
+  if (el && exp){
+    el.innerHTML = `<div class="sv-del-pv-row">🎯 Success chance <b id="sv-del-chance">${Math.round(exp.chance.total * 100)}%</b>${exp.chance.add > 0 ? ` <span class="tiny ok">(escorts +${Math.round(exp.chance.add * 100)}%p)</span>` : ''}</div>` +
+      `<div class="sv-del-pv-row">🧭 Expected days <b id="sv-del-days">${exp.days} days</b>${exp.deadlineCut ? ' <span class="tiny bad">(shortened to fit deadline)</span>' : ''}</div>` +
+      `<div class="sv-del-pv-row">🏅 On success <b id="sv-del-reward">Merit +${exp.merit} · Ducats +${fmt(exp.silver)}</b> <span class="tiny muted">(70% of doing it in person)</span></div>` +
+      `<div class="sv-del-pv-row tiny" id="sv-del-fail-note">On failure — superior Trust −5 · ${esc(ship)} hull damage (repair cost) · ${esc(cap)} loyalty −6</div>`;
+  }
+  const gs = document.getElementById('sv-del-go-sub');
+  if (gs) gs.textContent = `${ship}(${cap}) · success ${Math.round(exp ? exp.chance.total * 100 : 0)}% · ${exp ? exp.days : '-'} days`;
+}
+function superiorDelegateConfirm(){
+  const s = state && state.superior; if (!s || !s.mission) return null;
+  if (__svDelMain == null){ toast('👥 Select an officer ship to delegate', 2200); return null; }
+  return startSuperiorDelegateMission(__svDelMain, __svDelEsc);
+}
+
 function superiorAfterLoad(){
   if (!state) return;
   state.superior = state.superior || null;
@@ -15571,6 +15902,7 @@ function superiorAfterLoad(){
     // v3.9.31 — pending hand-down candidate · consecutive refusal count (safe defaults for old saves)
     if (s.pendingHanddown === undefined) s.pendingHanddown = null;
     if (s.handdownRefusals == null) s.handdownRefusals = 0;
+    if (s.indepOfferShown === undefined) s.indepOfferShown = false;   // v3.9.35 — independence offer popup flag (old-save compatible)
     if (!Array.isArray(s.recentStops)) s.recentStops = [];
     if (s.voyageBattle === undefined) s.voyageBattle = null;
     // v3.9.18 — companionVoyage save compatibility: route kind, completion bonus, dock state
@@ -21028,7 +21360,7 @@ try { ev38InstallEventEngine(); } catch (err) { console.warn('ev38 install', err
 
 const PERSONA_MISSION_ORDER = ['trade', 'patrol', 'convoy', 'spy', 'assault'];
 const PERSONA_MISSION_LABEL = { trade:'Trade', patrol:'Patrol', convoy:'Convoy', spy:'Espionage', assault:'Siege' };
-const PERSONA_LINE_KEYS = ['greet', 'assign', 'reportOk', 'promote', 'scold', 'leave', 'coup'];
+const PERSONA_LINE_KEYS = ['greet', 'assign', 'reportOk', 'promote', 'scold', 'leave', 'coup', 'indepOffer'];
 
 
 const PERSONA_ARCHETYPES = {
@@ -21042,7 +21374,8 @@ const PERSONA_ARCHETYPES = {
       promote: ['This reward belongs to the one who spared no oar.', 'Merit may be buried, but the sea remembers. Take this.'],
       scold: ['Your orders came late. The sea will have its price.', 'You did not do it as you trained, so don\'t blame the sea.'],
       leave: ['Whoever turned away is no longer on my side.', 'You abandoned my fleet — next time we meet as enemies.'],
-      coup: ['You aimed at my ship, so you must face my blade.', 'So you have learned to repay kindness with a blade.']
+      coup: ['You aimed at my ship, so you must face my blade.', 'So you have learned to repay kindness with a blade.'],
+      indepOffer: ['You have outgrown my command. Lead your own fleet under your own flag!']
     }
   },
   statesman: {
@@ -21055,7 +21388,8 @@ const PERSONA_ARCHETYPES = {
       promote: ['Merit may be hidden, but rank follows. Rise.', 'I remember your merit and so does the nation.'],
       scold: ['You get one chance. Make it count.', 'Reckoning must come before excuses. Next time.'],
       leave: ['I do not call back those who leave my side.', 'You turned your back — next time we are strangers.'],
-      coup: ['Turning your back on the nation\'s ship — you must pay the price.', 'The one I raised cuts me down — the world is unknowable.']
+      coup: ['Turning your back on the nation\'s ship — you must pay the price.', 'The one I raised cuts me down — the world is unknowable.'],
+      indepOffer: ['You have outgrown my command. Lead your own fleet under your own flag!']
     }
   },
   merchant: {
@@ -21068,7 +21402,8 @@ const PERSONA_ARCHETYPES = {
       promote: ['Capable subordinates befit my house. Take this.', 'Profit comes from what you give. Make the next deal bigger.'],
       scold: ['Losses teach a lesson, but recklessness is costly.', 'If your sums were off, check the prices first next time.'],
       leave: ['If you can\'t reckon profit and loss, you lose.', 'Whoever abandons my company is not in the next ledger.'],
-      coup: ['If betrayal is a trade, this is where its price ends.', 'Your calculation against my merchant house was wrong too.']
+      coup: ['If betrayal is a trade, this is where its price ends.', 'Your calculation against my merchant house was wrong too.'],
+      indepOffer: ['You have outgrown my command. Lead your own fleet under your own flag — keep the ledger in your own hand.']
     }
   },
   scholar: {
@@ -21081,7 +21416,8 @@ const PERSONA_ARCHETYPES = {
       promote: ['To those who seek the wider world, the map follows.', 'You see as much as you have learned. Congratulations.'],
       scold: ['Take your time. Knowledge asks no price.', 'Your observation was shallow. Keep better records next time.'],
       leave: ['I will not forget what I saw and heard. Farewell.', 'You leave your studies behind. A pity.'],
-      coup: ['A blade beyond the map — what a pity.', 'Drawing a blade on the ship of learning — I will remember it long.']
+      coup: ['A blade beyond the map — what a pity.', 'Drawing a blade on the ship of learning — I will remember it long.'],
+      indepOffer: ['You have outgrown my command. Lead your own fleet under your own flag — a wider sea awaits you.']
     }
   },
   conqueror: {
@@ -21094,7 +21430,8 @@ const PERSONA_ARCHETYPES = {
       promote: ['That is the blade I raised. Wield it more broadly.', 'Whoever earns merit may aim for my seat.'],
       scold: ['You must pay for wasting my time.', 'I keep no one who backs down.'],
       leave: ['You turned your back on my realm — now you\'d be the enemy\'s dog.', 'Fleeing is useless. My blade is fast.'],
-      coup: ['Ha, are you the only one after my seat?', 'Beating me is impressive. But there will be no next time.']
+      coup: ['Ha, are you the only one after my seat?', 'Beating me is impressive. But there will be no next time.'],
+      indepOffer: ['You have outgrown my command. Lead your own fleet under your own flag — the world is vast.']
     }
   },
   corsair: {
@@ -21107,7 +21444,8 @@ const PERSONA_ARCHETYPES = {
       promote: ['Those who sail with me are decided here.', 'If the Admiral\'s seat can be bought with Ducats, it\'s cheap.'],
       scold: ['Defeat is no shame — only quitting is.', 'Whoever returns empty-handed owes only one cup.'],
       leave: ['Those who stray from my course are erased from the chart.', 'Whoever abandons my ship will never see my Ducats either.'],
-      coup: ['Ha! You want your own ship — the lad has an eye.', 'What do you mean to do with my ship? You\'ll regret it.']
+      coup: ['Ha! You want your own ship — the lad has an eye.', 'What do you mean to do with my ship? You\'ll regret it.'],
+      indepOffer: ['You have outgrown my command. Lead your own fleet under your own flag — sail free beyond my course.']
     }
   }
 };
@@ -27359,7 +27697,7 @@ function fleetMissionActiveHtml(){
     const def = FLEET_MISSION_KINDS[m.kind] || { icon: '🛰', name: m.kind };
     const remain = Math.max(0, (m.endDay || 0) - ((state && state.dayCount) || 0));
     const escs = Array.isArray(m.escorts) ? m.escorts : [];
-    return `<div class="fm-row" data-fm="${esc(m.kind)}">${def.icon} <b>${esc(m.ship)}</b> · ${esc(def.name)} · <span class="fm-remain">D-${remain}</span> · Capt. ${esc(m.captain)}${escs.length ? ` · <span class="fm-esc-inline">Escort: ${esc(fleetMissionEscortNames(escs))}</span>` : ''}</div>`;
+    return `<div class="fm-row" data-fm="${esc(m.kind)}">${m.superiorDelegate ? '👥 ' : ''}${def.icon} <b>${esc(m.ship)}</b> · ${m.superiorDelegate ? 'Superior mission (delegated)' : esc(def.name)} · <span class="fm-remain">D-${remain}</span> · Capt. ${esc(m.captain)}${escs.length ? ` · <span class="fm-esc-inline">Escort: ${esc(fleetMissionEscortNames(escs))}</span>` : ''}</div>`;
   }).join('')}</div>`;
 }
 
@@ -27696,7 +28034,188 @@ function fleetMissionAddCargo(list, res){
     }
   });
 }
+/* ============================================================================
+   v3.9.35 — delegate a superior's personal mission to an officer's ship (Vice Admiral+ · patrol/trade/convoy/pirate · spy/assault in person)
+   · start: startSuperiorDelegateMission(mainIdx, escorts) → state.fleetMissions with superiorDelegate:true · missionSnap
+   · resolve: resolveSuperiorDelegatedMission(m) — success 70% reward + XP + Superior Trust +3 / failure Trust −5 · main ship hull damage + repair cost · captain loyalty −6
+============================================================================ */
+const SUPERIOR_DELEGATE_REWARD_RATE = 0.7;
+const SUPERIOR_DELEGATE_TYPES = ['patrol', 'trade', 'convoy', 'pirate'];
+function superiorDelegateAllowedKind(type){ return SUPERIOR_DELEGATE_TYPES.includes(type); }
+function superiorDelegateBlockReason(m){
+  const s = state && state.superior;
+  if (!s) return 'No superior';
+  if (!m) return 'No mission in progress';
+  if (m.delegated) return `Delegated to an officer — D-${Math.max(0, (m.delegatedEndDay || 0) - ((state && state.dayCount) || 0))}`;
+  if (!superiorDelegateAllowedKind(m.type)) return (m.type === 'voyage') ? 'Companion voyages are sailed in person' : 'Spy and siege must be done in person';
+  if (m.stage === 'report') return 'Awaiting report — report in person';
+  if (!(typeof superiorHasFleetAdmin === 'function' ? superiorHasFleetAdmin(state) : false)) return 'Unlocks at Vice Admiral+';
+  return '';
+}
+function superiorDelegateMainCandidates(){
+  if (!state) return [];
+  const ships = state.ships || [];
+  const flagIdx = ships.indexOf(state.player.ship);
+  const out = [];
+  ships.forEach((nm, i) => {
+    if (i === flagIdx) return;
+    if (typeof AMPH_SHIP_NAME !== 'undefined' && nm === AMPH_SHIP_NAME) return;
+    if (!shipMasterOf(nm)) return;
+    const cap = shipCaptainOf(i);
+    if (!cap) return;
+    if (crewMissionOfOfficer(cap)) return;
+    out.push(i);
+  });
+  return out;
+}
+function superiorDelegateDays(type, captain){
+  const def = FLEET_MISSION_KINDS[type === 'trade' ? 'trade' : 'patrol'] || FLEET_MISSION_KINDS.patrol;
+  const st = (captain && typeof talentStats === 'function') ? (talentStats(captain) || {}) : {};
+  const nav = Number.isFinite(Number(st.nav)) ? Number(st.nav) : 50;
+  const cut = nav >= 90 ? 2 : nav >= 70 ? 1 : 0;
+  return Math.max(def.days[0], Math.round((def.days[0] + def.days[1]) / 2) - cut);
+}
+function superiorDelegateChance(type, captain, escorts){
+  const st = (captain && typeof talentStats === 'function') ? (talentStats(captain) || {}) : {};
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 50);
+  const gun = clamp(num(st.gun), 0, 100), nav = clamp(num(st.nav), 0, 100), trade = clamp(num(st.trade), 0, 100);
+  const loy = captain ? officerLoyaltyOf(captain) : 50;
+  const loyBonus = loy >= 70 ? 0.05 : 0;
+  let base, add = 0;
+  if (type === 'trade'){
+    base = clamp(0.72 + ((trade * 0.6 + nav * 0.4) / 100) * 0.22 + loyBonus, 0.55, 0.95);
+    if (Array.isArray(escorts) && escorts.length){
+      const b = fleetMissionEscortBonus('trade', null, captain, escorts);
+      add = Math.min(0.16, b.trade.ambushCut * 0.3);
+    }
+  } else {
+    base = clamp(0.45 + ((gun * 0.5 + nav * 0.5) / 100) * 0.4 + loyBonus, 0.35, 0.92);
+    if (Array.isArray(escorts) && escorts.length){
+      const b = fleetMissionEscortBonus('patrol', null, captain, escorts);
+      add = b.patrol.successAdd;
+    }
+  }
+  const total = clamp(base + add, 0.35, 0.95);
+  return { base, total, add: total - base };
+}
+function superiorDelegateExpected(m, idx, escs){
+  if (!state || !m) return null;
+  const ships = state.ships || []; const ship = ships[idx]; if (!ship) return null;
+  const cap = shipCaptainOf(idx); if (!cap) return null;
+  const list = Array.isArray(escs) ? escs : [];
+  const chance = superiorDelegateChance(m.type, cap, list);
+  let days = superiorDelegateDays(m.type, cap);
+  let deadlineCut = false;
+  if (m.deadlineDay){
+    const remain = Math.max(1, (m.deadlineDay || 0) - (state.dayCount || 0));
+    if (days > remain){ days = remain; deadlineCut = true; }
+  }
+  return { chance, days, deadlineCut,
+    merit: Math.round((m.rewardMerit || 0) * SUPERIOR_DELEGATE_REWARD_RATE),
+    silver: Math.round((m.rewardSilver || 0) * SUPERIOR_DELEGATE_REWARD_RATE) };
+}
+function startSuperiorDelegateMission(mainIdx, escortIdx){
+  if (!state) return null;
+  const s = state.superior; if (!s || !s.mission) return null;
+  const m0 = s.mission;
+  const block = superiorDelegateBlockReason(m0);
+  if (block){ toast('👥 ' + block, 2400); return null; }
+  const idx = Number(mainIdx);
+  const chk = fleetMissionCanSend(idx);
+  if (!chk.ok){ toast('⚓ ' + chk.why, 2200); return null; }
+  const ships = state.ships || [];
+  const ship = ships[idx], captain = chk.captain;
+  const escSel = fleetMissionEscortSanitize(idx, escortIdx != null ? escortIdx : __svDelEsc);
+  const escRecs = escSel.map(e => ({ ship: e.ship, captain: e.captain, upg: shipUpgNorm(e.upg), hp: e.hp }));
+  const exp = superiorDelegateExpected(m0, idx, escSel);
+  const days = exp ? exp.days : superiorDelegateDays(m0.type, captain);
+  const portId = state.player.curPort;
+  const seq = (state.fleetMissionSeq = (state.fleetMissionSeq || 0) + 1);
+  const mainUpg = shipUpgNorm(shipUpgOf(idx)), mainHp = shipHpAt(idx);
+  const fk = m0.type === 'trade' ? 'trade' : 'patrol';
+  const missionSnap = { type: m0.type, label: m0.label, rewardSilver: m0.rewardSilver || 0, rewardMerit: m0.rewardMerit || 0,
+    trust: m0.trust || 3, deadlineDay: m0.deadlineDay || null, risk: m0.risk || 1, targetPortId: m0.targetPortId || null };
+  const fm = { id: 'fm' + ((state.dayCount || 0) + '_' + seq), kind: fk, ship, captain, portId, homePortId: portId,
+    startDay: state.dayCount || 0, endDay: (state.dayCount || 0) + days, days,
+    upg: mainUpg, hp: mainHp, escorts: escRecs, superiorDelegate: true, missionSnap };
+  escSel.map(e => e.idx).concat([idx]).sort((a, b) => b - a).forEach(i => crewSpliceShip(i, 1));
+  state.fleetMissions = state.fleetMissions || [];
+  state.fleetMissions.push(fm);
+  if (Array.isArray(state.commandDirect)) state.commandDirect = state.commandDirect.filter(n => (state.ships || []).includes(n));
+  m0.delegated = true; m0.delegatedShip = ship; m0.delegatedCaptain = captain; m0.delegatedEndDay = fm.endDay; m0.delegatedFmId = fm.id;
+  const escLog = escRecs.length ? ` · Escort ${fleetMissionEscortNames(escRecs)}` : '';
+  if (typeof addLog === 'function') addLog(`👥 Delegated — ${ship}(${captain}) · ${m0.label} · ${days} days${escLog}`);
+  if (typeof v35History === 'function') v35History('fleet-mission', `👥 Delegated — ${ship}(${captain}) · ${m0.label} (${days} days · ${(getPort(portId) || {}).name || '-'} departure)${escLog}`);
+  sfx('win');
+  toast(`👥 ${ship} delegated — ${m0.label} (${days} days) · Capt. ${captain}${escRecs.length ? ' · ' + escRecs.length + ' escort' : ''}`, 2600);
+  if (typeof closeSuperiorDelegateModal === 'function') closeSuperiorDelegateModal();
+  if (document.getElementById('modal-superior') && document.getElementById('modal-superior').classList.contains('show') && typeof openSuperiorModal === 'function') openSuperiorModal('main');
+  renderHUD(true);
+  if (document.getElementById('port-view') && document.getElementById('port-view').classList.contains('show') && typeof renderPortBody === 'function') renderPortBody();
+  saveGame(true);
+  return fm;
+}
+function resolveSuperiorDelegatedMission(m){
+  const snap = m.missionSnap || {};
+  const supKind = snap.type || m.kind;
+  const fdef = FLEET_MISSION_KINDS[m.kind] || { icon: '👥', name: m.kind };
+  const escs = Array.isArray(m.escorts) ? m.escorts.filter(e => e && e.ship) : [];
+  const ch = superiorDelegateChance(supKind, m.captain, escs);
+  const won = Math.random() < ch.total;
+  const res = { id: m.id, kind: m.kind, superiorDelegate: true, superiorKind: supKind, superiorLabel: snap.label || fdef.name,
+    ship: m.ship, captain: m.captain, days: m.days, success: won, silver: 0, rep: 0, merit: 0, meritApplied: 0,
+    cargo: [], cargoTaken: [], discovery: null, damageCost: 0, loyalty: 0, injury: false, notes: [],
+    escorts: escs.map(e => ({ ship: e.ship, captain: e.captain || null })), chance: Math.round(ch.total * 100) };
+  const s = state.superior;
+  const meritGain = Math.round((snap.rewardMerit || 0) * SUPERIOR_DELEGATE_REWARD_RATE);
+  const silverGain = Math.round((snap.rewardSilver || 0) * SUPERIOR_DELEGATE_REWARD_RATE);
+  if (won){
+    res.success = true;
+    res.merit = meritGain; res.silver = silverGain;
+    state.silver = Math.max(0, (state.silver || 0) + res.silver);
+    if (s && typeof superiorAddMerit === 'function'){ superiorAddMerit(meritGain); res.meritApplied = meritGain; }
+    if (s){
+      s.trust = clamp((s.trust || 0) + 3, 0, 100); res.trustDelta = 3;
+      if (s.mission && s.mission.delegated) s.mission = null;
+    }
+    res.notes.push(`Superior's personal mission delegated — success (70% reward: Merit +${meritGain}, Ducats +${silverGain})`);
+    addLog(`👥 Delegation complete — ${m.ship}(${m.captain}) · ${snap.label || fdef.name} · Merit +${meritGain} · salary +${silverGain} · Trust +3`);
+    if (typeof v35History === 'function') v35History('fleet-mission-done', `👥 Delegation complete — ${m.ship}(${m.captain}) · ${snap.label || fdef.name} · Merit +${meritGain} · Ducats +${silverGain} · Trust +3`);
+  } else {
+    res.success = false;
+    const dmg = 20 + Math.floor(Math.random() * 11);
+    res.shipDamage = dmg;
+    m.hp = Math.max(1, (m.hp != null ? m.hp : 100) - dmg);
+    res.shipHpAfter = m.hp;
+    res.damageCost = Math.round(dmg * 0.65);
+    res.loyalty = -6;
+    if (typeof addLoyalty === 'function') addLoyalty(m.captain, res.loyalty);
+    if (s){
+      s.trust = clamp((s.trust || 0) - 5, 0, 100); res.trustDelta = -5;
+      if (s.mission && s.mission.delegated) s.mission = null;
+    }
+    res.notes.push(`Superior's personal mission delegated — failure: Trust −5 (my responsibility) · ${m.ship} hull −${dmg} · ${m.captain} loyalty −6`);
+    addLog(`👥 Delegation failed — ${m.ship}(${m.captain}) · ${snap.label || fdef.name} · Trust −5 · ${m.ship} hull −${dmg} · ${m.captain} loyalty −6`);
+    if (typeof v35History === 'function') v35History('fleet-mission-done', `👥 Delegation failed — ${m.ship}(${m.captain}) · ${snap.label || fdef.name} · Trust −5 · hull −${dmg} · loyalty −6`);
+  }
+  if (res.damageCost){
+    const pay = Math.min(state.silver || 0, res.damageCost);
+    state.silver = (state.silver || 0) - pay;
+    res.damagePaid = pay;
+  }
+  crewPushShip(m.ship, m.captain, m.upg, m.hp);
+  escs.forEach(e => crewPushShip(e.ship, e.captain, e.upg, e.hp));
+  state.stats = state.stats || {};
+  state.stats.fleetMissions = (state.stats.fleetMissions || 0) + 1;
+  res.growthLines = (typeof growthOnFleetMission === 'function') ? growthOnFleetMission(m, res, escs) : [];
+  if (officerLoyaltyOf(m.captain) < CREW_DESERT_LOYALTY && (state.officers || []).includes(m.captain)){
+    const dd = officerDesert(m.captain, { afterReturn: true });
+    if (dd) res.postReturnDesert = { name: dd.name, role: dd.role, loyalty: dd.loyalty, quote: dd.quote, lines: dd.lines };
+  }
+  return res;
+}
 function resolveFleetMission(m){
+  if (m && m.superiorDelegate) return resolveSuperiorDelegatedMission(m);   // v3.9.35 — delegated superior mission settlement
   const def = FLEET_MISSION_KINDS[m.kind] || { icon: '🛰', name: m.kind };
   const t = talentByName(m.captain);
   const st = (m.captain && typeof talentStats === 'function') ? talentStats(m.captain) : ((t && t.stats) || {});   // v3.9.29 — effective stats with combat growth
@@ -27855,10 +28374,16 @@ function fleetMissionReportHtml(r){
     rows.push(`<div class="fm-r-row fm-r-escort" id="fm-report-escort"><span class="fm-r-k">🛡 Escort</span><b>${esc(_escNames)}</b>${r.escortSummary ? `<span class="tiny fm-esc-sum">Effect: ${esc(r.escortSummary)}</span>` : ''}</div>`);
   }
   (r.postReturnDesertEscorts || []).forEach(d => rows.push(`<div class="fm-r-row fm-r-desert"><span class="fm-r-k">⚠ Deserted after return (escort)</span><b>${esc(d.name)} · ${esc(d.ship)} · Loyalty ${d.loyalty}</b></div>`));
-  return `<div class="fm-rep" id="fm-report" data-kind="${esc(r.kind)}" data-success="${r.success ? '1' : '0'}">` +
-    `<div class="fm-rep-head">${def.icon} <b>${esc(r.ship)}</b> · ${esc(def.name)} · ${r.days} days · Capt. ${esc(r.captain)}</div>` +
-    `<div class="fm-rep-status ${r.success ? 'ok' : 'bad'}">${r.success ? '✅ Completed — back with the fleet' : '⚠ Setback — back with the fleet'}</div>` +
-    `<div class="fm-rep-grid">${rows.join('')}</div>` +
+  const _supRows = (r.superiorDelegate) ? [
+    `<div class="fm-r-row fm-r-superior" id="fm-report-superior"><span class="fm-r-k">👥 Superior mission</span><b>${esc(r.superiorLabel || '')} — delegated (70% reward)</b></div>`,
+    (r.chance ? `<div class="fm-r-row"><span class="fm-r-k">🎯 Success chance</span><b>${r.chance}%</b></div>` : ''),
+    (r.trustDelta ? `<div class="fm-r-row fm-r-trust" id="fm-report-trust"><span class="fm-r-k">🤝 Superior Trust</span><b>${r.trustDelta > 0 ? '+' : ''}${r.trustDelta}</b></div>` : ''),
+    (r.shipDamage ? `<div class="fm-r-row fm-r-shipdmg" id="fm-report-shipdmg"><span class="fm-r-k">🛠 Ship hull</span><b>${esc(r.ship)} −${r.shipDamage} (${r.shipHpAfter})</b></div>` : ''),
+  ].join('') : '';
+  return `<div class="fm-rep" id="fm-report" data-kind="${esc(r.kind)}" data-success="${r.success ? '1' : '0'}"${r.superiorDelegate ? ' data-superior-delegate="1"' : ''}>` +
+    `<div class="fm-rep-head">${def.icon} <b>${esc(r.ship)}</b> · ${r.superiorDelegate ? 'Superior mission (delegated)' : esc(def.name)} · ${r.days} days · Capt. ${esc(r.captain)}</div>` +
+    `<div class="fm-rep-status ${r.success ? 'ok' : 'bad'}">${r.success ? (r.superiorDelegate ? '✅ Delegation succeeded — back with the fleet' : '✅ Completed — back with the fleet') : (r.superiorDelegate ? '⚠ Delegation failed — back with the fleet' : '⚠ Setback — back with the fleet')}</div>` +
+    `<div class="fm-rep-grid">${_supRows}${rows.join('')}</div>` +
     (r.notes.length ? `<div class="fm-rep-notes">${r.notes.map(n => '· ' + esc(n)).join('<br>')}</div>` : '') +
     `<div class="sc-btns" style="margin-top:6px;"><button class="primary sc-btn" id="fm-report-ok" onclick="closeGenericModal()"><b>OK</b><div class="sc-sub">${r.postReturnDesert ? 'ship only — captain deserted' : (r.postReturnDesertEscorts || []).length ? 'ships back — escort captain deserted' : (_escList.length ? 'ships, escorts and captains returned' : 'ship and captain returned')}</div></button></div>` +
     `</div>`;
