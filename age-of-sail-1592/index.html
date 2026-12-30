@@ -1508,6 +1508,17 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
   </div>
 </div>
 
+<!-- v3.9.36 — Former Superior Reunion (3 affinity tiers) -->
+<div class="modal-overlay" id="sv-reunion-modal">
+  <div class="modal-box sv-box" style="max-width:620px;">
+    <div class="modal-head">
+      <h2 id="sv-ru-title" style="font-size:16px;">🤝 Reunion with a Former Superior</h2>
+      <button class="small" id="sv-ru-close" onclick="closeSuperiorReunionModal()">Close</button>
+    </div>
+    <div id="sv-ru-body"></div>
+  </div>
+</div>
+
 <!-- v3.9.35 — delegate a personal mission to an officer's ship -->
 <div class="modal-overlay" id="sv-delegate-modal">
   <div class="modal-box sv-box" style="max-width:620px;">
@@ -6329,6 +6340,8 @@ function enterCurrentPort(preferredId){
   if (typeof updatePortSiegeBtn === 'function') updatePortSiegeBtn(p);   
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);   
   if (state.superior && typeof superiorCheckArrival === 'function' && !p.virtual) superiorCheckArrival(p);
+  // v3.9.36 — former-superior reunion event on re-entering that port (60-day cooldown, only when no modal is open)
+  if (typeof checkFormerSuperiorReunion === 'function') setTimeout(() => checkFormerSuperiorReunion({ retry: true }), 840);
   if (typeof sqOnPortEnter === 'function') sqOnPortEnter(p);   
   checkRegions(); renderHUD(true);
   setTimeout(() => checkMission(), 60);
@@ -9149,6 +9162,8 @@ function closeGenericModal(opts){
     if (typeof superiorHanddownFlushPending === 'function' && superiorHanddownFlushPending()) return;
     // v3.9.35 — Grand Admiral independence offer waiting for face-to-face contact (once)
     if (typeof superiorMaybeIndepOffer === 'function') superiorMaybeIndepOffer();
+    // v3.9.36 — queued former-superior reunion popup
+    if (typeof checkFormerSuperiorReunion === 'function') checkFormerSuperiorReunion({ retry: true });
   }, 420);
   
   if (_wasBattleResult && typeof ostAdMaybeInterstitial === 'function') setTimeout(() => { ostAdMaybeInterstitial('battle_result'); }, 350);
@@ -15298,6 +15313,8 @@ function superiorCheckArrival(p){
   const s = state.superior; if (!s || !p) return;
   // v3.9.35 — on docking face to face with a Grand Admiral superior, pop the independence offer (once · when no other modal is open)
   setTimeout(() => { if (typeof superiorMaybeIndepOffer === 'function') superiorMaybeIndepOffer(); }, 620);
+  // v3.9.36 — check former-superior reunion on arrival (independent or serving under another superior)
+  setTimeout(() => { if (typeof checkFormerSuperiorReunion === 'function') checkFormerSuperiorReunion({ retry: true }); }, 780);
   // v3.9.18 — superior location: the superior moves with the player only while sailing together; on solo trips stays docked at his port
   // v3.9.27 — during a personal mission (solo dispatch: trade·patrol·convoy·spy·assault) s.portId stays fixed even if escort flags remain
   // v3.9.30 — while a companion voyage (companionVoyage or a voyage mission) is active the superior travels with the player even if a personal mission runs in parallel,
@@ -15516,6 +15533,7 @@ function superiorIndependence(opts){
   state.morale = clamp((state.morale || 0) + morGain, 0, 100);
   const wasName = s.name, merit = s.merit, goal = s.meritGoal;
   s.indepOfferShown = true;
+  if (typeof recordFormerSuperior === 'function') recordFormerSuperior(s, _giftOffer ? 'indep_gift' : 'indep');   // v3.9.36 — record former superior
   state.superior = null;
   state.stats = state.stats || {}; state.stats.independent = (state.stats.independent || 0) + 1;
   const _histPay = via === 'silver' ? `independence bond  ${fmt(SUPERIOR_INDEP_SILVER)} Ducats repaid` : (_giftOffer ? `parting gift ${fmt(bonusSilver)} Ducats${giftBonus ? ' (farewell ' + giftSilver + ' + loyalty bonus ' + giftBonus + ')' : ''}` : 'grant 200 Ducats');
@@ -15538,15 +15556,15 @@ function superiorIndependence(opts){
       <div class="bt-res-loot">Now sail freely — set your course by clicking the map.<br><b>⚓ Direct command of the entire fleet unlocked!</b>  — you command all your ships directly.</div>
     </div>`);
 }
-function superiorCoupDuel(){
+function superiorCoupDuel(opts){
   const s = state.superior; if (!s) return;
   if (!superiorWithSuperior(s)){ toast('🔒 You can duel a mutiny only at the same port as your superior or while sailing together.'); return; }   // v3.9.34 — mutiny duel requires meeting face to face
   closeSuperiorModal();
   const supSnap = JSON.parse(JSON.stringify(s));
-  startDuel(s.name, { img: s.icon, kind: 'superior', after: (win, cancelled) => superiorAfterCoup(supSnap, win, cancelled) });
+  startDuel(s.name, { img: s.icon, kind: 'superior', after: (win, cancelled) => superiorAfterCoup(supSnap, win, cancelled, opts) });
   saveGame(true);
 }
-function superiorAfterCoup(sup, win, cancelled){
+function superiorAfterCoup(sup, win, cancelled, opts){
   if (!state) return;
   if (cancelled){ if (state.superior) openSuperiorModal('main'); return; }
   if (win){
@@ -15564,6 +15582,9 @@ function superiorAfterCoup(sup, win, cancelled){
     state.stats.duels = (state.stats.duels || 0) + 1;
     const wasName = sup.name;
     const _coupLine = superiorPersonaLine(sup, 'coup');
+    // v3.9.36 — record former superior only when he survives the mutiny (killed/removed -> alive:false, no reunion)
+    const _coupKilled = !!(opts && (opts.killed || opts.dead || opts.alive === false)) || !!(sup && (sup.killed || sup.dead || sup.alive === false));
+    if (typeof recordFormerSuperior === 'function') recordFormerSuperior(sup, 'coup_survived', { alive: !_coupKilled, portId: (sup && sup.portId) || state.player.curPort });
     state.superior = null;
     prisonHistory('rebel', `⚔ Mutiny Succeeded —  ${wasName} — defeated and seized the ship, going independent as rebels (Ducats +${loot} Ducats · Renown −8)`);
     sfx('win'); checkRank(true); renderHUD(true); drawMap(); saveGame(true);
@@ -15611,6 +15632,7 @@ function superiorNightLeave(){
   }
   const _away = !_canMeet;
   if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(s);   // v3.9.27
+  if (typeof recordFormerSuperior === 'function') recordFormerSuperior(s, 'desert');   // v3.9.36 — record former superior (desertion)
   state.superior = null;
   state.player.faction = 'Independent';
   if (typeof v37FactionChanged === 'function') v37FactionChanged('Independent');
@@ -15740,6 +15762,269 @@ function superiorIndepOfferLater(){
   refreshSuperiorLine();
   saveGame(true);
   return true;
+}
+
+
+/* ============================================================================
+   v3.9.36 - Former Superior Reunion event (#sv-reunion-modal, 3 affinity tiers)
+   · Record: state.formerSuperiors = [{ id, name, faction, portId, trust, exitWay, exitDay, persona, portraitKey,
+        metCount, lastMetDay, patronClaimed, reconciled, alive }]
+     exitWay - indep_gift (Grand Admiral offer + parting gift) · indep (regular independence) · desert (night desertion) · coup_survived (mutiny survived)
+   · Trigger: on port entry (enterCurrentPort -> checkFormerSuperiorReunion) when a former superior stays at that port (alive!==false) · 60-day cooldown · no other modal open
+   · Tiers: warm mentor (trust 75+) / neutral (trust 40-74 or reconciled) / hostile (desertion, mutiny, trust <40 not reconciled)
+============================================================================ */
+const SUPERIOR_REUNION_COOLDOWN_DAYS = 60;
+const SUPERIOR_REUNION_WARM_TRUST = 75;
+const SUPERIOR_REUNION_NEUTRAL_TRUST = 40;
+const SUPERIOR_REUNION_APOLOGY_COST = 300;
+const SUPERIOR_REUNION_APOLOGY_TRUST = 45;
+const SUPERIOR_REUNION_PATRON_SILVER = 200;
+const SUPERIOR_REUNION_DRINK_MORALE = 10;
+const SUPERIOR_REUNION_DRINK_SUPPLY = 60;
+const SUPERIOR_REUNION_COOP_REP = 8;
+const SUPERIOR_REUNION_COOP_DIPLO = 15;
+const SUPERIOR_REUNION_GREET_REP = 3;
+const SUPERIOR_REUNION_GREET_DIPLO = 5;
+const SUPERIOR_REUNION_APOLOGY_DIPLO = 20;
+const SUPERIOR_REUNION_DEFY_REP = 5;
+const SUPERIOR_REUNION_DEFY_DIPLO = -10;
+const SUPERIOR_REUNION_WITHDRAW_MORALE = 4;
+const SUPERIOR_REUNION_EXIT_WAYS = ['indep_gift', 'indep', 'desert', 'coup_survived'];
+let __fsReunionActiveId = null;
+let __fsReunionRetryTimer = null;
+
+function superiorReunionToday(){
+  if (!state) return 0;
+  const dc = (state.dayCount != null) ? Number(state.dayCount) : 0;
+  const d = (state.day != null) ? Number(state.day) : 0;
+  return Math.max(dc, d);
+}
+function superiorReunionPortId(){
+  if (!state) return null;
+  return (state.player && state.player.curPort) || state.port || null;
+}
+function formerSuperiorKey(name, faction){ return String(name || '') + '|' + String(faction || 'Independent'); }
+function formerSuperiorDiploEligible(fs){ return !!(fs && fs.faction && fs.faction !== 'Independent'); }
+
+function recordFormerSuperior(s, exitWay, opts){
+  if (!state || !s || !s.name) return null;
+  opts = opts || {};
+  state.formerSuperiors = state.formerSuperiors || [];
+  const way = SUPERIOR_REUNION_EXIT_WAYS.includes(exitWay) ? exitWay : 'indep';
+  const killed = !!(opts.killed || opts.dead || opts.alive === false) || !!(s.killed || s.dead) || s.alive === false;
+  const name = String(s.name);
+  const faction = String(s.faction || 'Independent');
+  const key = formerSuperiorKey(name, faction);
+  const idx = state.formerSuperiors.findIndex(f => f && formerSuperiorKey(f.name, f.faction) === key);
+  const prev = idx >= 0 ? state.formerSuperiors[idx] : null;
+  let persona = s.persona || (prev && prev.persona) || null;
+  if (!persona && typeof personaFor === 'function'){ try { persona = personaFor(s.icon || null).arch || null; } catch (e){ persona = null; } }
+  const rec = {
+    id: (prev && prev.id) || ('fs_' + (s.icon || 'sup') + '_' + faction),
+    name, faction,
+    portId: opts.portId || s.portId || s.homePortId || (state.player && state.player.curPort) || (prev && prev.portId) || null,
+    trust: Math.round(Number(s.trust != null ? s.trust : (prev ? prev.trust : 0)) || 0),
+    exitWay: way,
+    exitDay: superiorReunionToday(),
+    persona,
+    portraitKey: s.icon || (prev && prev.portraitKey) || null,
+    metCount: prev ? (prev.metCount || 0) : 0,
+    lastMetDay: prev && prev.lastMetDay != null ? prev.lastMetDay : -999,
+    patronClaimed: prev ? !!prev.patronClaimed : false,
+    reconciled: prev ? !!prev.reconciled : false,
+    alive: !killed
+  };
+  if (prev) state.formerSuperiors[idx] = rec; else state.formerSuperiors.push(rec);
+  return rec;
+}
+
+function formerSuperiorReunionTier(fs){
+  if (!fs) return 'neutral';
+  const trust = Number(fs.trust) || 0;
+  const way = fs.exitWay || 'indep';
+  if (fs.reconciled !== true && (way === 'desert' || way === 'coup_survived' || trust < SUPERIOR_REUNION_NEUTRAL_TRUST)) return 'hostile';
+  if (way !== 'desert' && way !== 'coup_survived' && trust >= SUPERIOR_REUNION_WARM_TRUST) return 'warm';
+  return 'neutral';
+}
+function formerSuperiorReunionReason(fs){
+  if (!fs) return 'Discord';
+  if (fs.exitWay === 'desert') return 'Desertion';
+  if (fs.exitWay === 'coup_survived') return 'Mutiny';
+  return 'Discord';
+}
+function formerSuperiorReunionBlocked(){ return !!document.querySelector('.modal-overlay.show'); }
+function superiorReunionScheduleRetry(){
+  if (__fsReunionRetryTimer) return;
+  const portAt = superiorReunionPortId();
+  let n = 0;
+  __fsReunionRetryTimer = setInterval(() => {
+    n++;
+    if (!state || superiorReunionPortId() !== portAt || n > 90){ clearInterval(__fsReunionRetryTimer); __fsReunionRetryTimer = null; return; }
+    if (formerSuperiorReunionBlocked()) return;
+    clearInterval(__fsReunionRetryTimer); __fsReunionRetryTimer = null;
+    checkFormerSuperiorReunion();
+  }, 1000);
+}
+function checkFormerSuperiorReunion(opts){
+  if (!state || !state.player) return false;
+  const list = state.formerSuperiors || [];
+  if (!list.length) return false;
+  const curPort = superiorReunionPortId();
+  if (!curPort) return false;
+  const curPorts = [curPort, state.port].filter(Boolean);
+  const nowDay = superiorReunionToday();
+  const curSup = state.superior || null;
+  const cands = list.filter(fs => {
+    if (!fs || fs.alive === false) return false;
+    if (!curPorts.includes(fs.portId)) return false;
+    if (curSup && curSup.name === fs.name && String(curSup.faction || 'Independent') === String(fs.faction || 'Independent')) return false;
+    const last = fs.lastMetDay != null ? fs.lastMetDay : -999;
+    return (nowDay - last) >= SUPERIOR_REUNION_COOLDOWN_DAYS;
+  });
+  if (!cands.length) return false;
+  cands.sort((a, b) => ((a.lastMetDay != null ? a.lastMetDay : -999) - (b.lastMetDay != null ? b.lastMetDay : -999)));
+  const fs = cands[0];
+  if (formerSuperiorReunionBlocked()){ if (opts && opts.retry) superiorReunionScheduleRetry(); return false; }
+  const el = document.getElementById('sv-reunion-modal');
+  if (el && el.classList.contains('show')) return false;
+  fs.lastMetDay = nowDay;
+  fs.metCount = (fs.metCount || 0) + 1;
+  return openSuperiorReunionModal(fs);
+}
+function superiorReunionSupplyFit(amt){
+  if (!state) return 0;
+  if (typeof supplyCargoWeight !== 'function' || typeof cargoCapNow !== 'function' || typeof cargoUsed !== 'function') return amt;
+  const room = Math.max(0, cargoCapNow() - cargoUsed());
+  if (room <= 0) return 0;
+  const baseW = supplyCargoWeight(state);
+  const fits = (a) => supplyCargoWeight({ rice: (state.rice || 0) + a, water: (state.water || 0) + a, powder: state.powder || 0 }) - baseW <= room;
+  if (fits(amt)) return amt;
+  let lo = 0, hi = amt;
+  while (lo < hi){ const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; }
+  return lo;
+}
+function superiorReunionActive(){
+  if (!state || !__fsReunionActiveId) return null;
+  return (state.formerSuperiors || []).find(f => f && f.id === __fsReunionActiveId) || null;
+}
+function superiorReunionBadgeHtml(fs, tier){
+  if (tier === 'warm') return `💖 Mentor Reunion · Trust then ${Math.round(Number(fs.trust) || 0)}`;
+  if (tier === 'hostile') return `😠 Bitter Standoff · ${formerSuperiorReunionReason(fs)}`;
+  return `🙂 Former Superior · Trust then ${Math.round(Number(fs.trust) || 0)}`;
+}
+function superiorReunionQuote(tier){
+  if (tier === 'warm') return 'My former protégé now sails as a true admiral! Share a drink before you depart.';
+  if (tier === 'hostile') return 'You dare drop anchor in my port after walking out on my command?';
+  return 'You seem to fare well. Let us respect each other\'s waters.';
+}
+function superiorReunionExitLabel(fs){
+  const w = fs && fs.exitWay;
+  if (w === 'desert') return '🏃 Desertion';
+  if (w === 'coup_survived') return '⚔ Mutiny';
+  if (w === 'indep_gift') return '🚢 Parting Gift Independence';
+  return '🚢 Independence Granted';
+}
+function superiorReunionHtml(fs){
+  const tier = formerSuperiorReunionTier(fs);
+  const icon = (typeof PORTRAITS !== 'undefined' && fs.portraitKey) ? (PORTRAITS[fs.portraitKey] || '') : '';
+  const diploOk = formerSuperiorDiploEligible(fs);
+  const head = `<div class="ps-head">
+      ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
+      <div class="ps-say"><p><b>${esc(fs.name)}</b> — Former Superior${fs.faction ? ' · ' + esc(fs.faction) : ''}</p><p class="ps-quote" id="sv-ru-quote">“${esc(superiorReunionQuote(tier))}”</p></div>
+    </div>
+    <div class="ps-badges">
+      <span class="ps-badge${tier === 'hostile' ? ' warn' : ''}" id="sv-ru-badge">${esc(superiorReunionBadgeHtml(fs, tier))}</span>
+      ${superiorPersonaBadgeHtml({ icon: fs.portraitKey })}
+      <span class="ps-badge dark" id="sv-ru-exit">${esc(superiorReunionExitLabel(fs))} · Meetings: ${fs.metCount || 1}</span>
+    </div>`;
+  if (tier === 'warm'){
+    const patronDone = !!fs.patronClaimed;
+    return head + `<div class="ps-acts">
+      <button class="paper-btn ps-btn" id="sv-ru-drink" onclick="superiorReunionChoose('drink')"><b>🍶 Share a Drink</b><div class="ps-sub ok">Morale +10 · Rice &amp; Water +60</div></button>
+      <button class="paper-btn ps-btn" id="sv-ru-coop" onclick="superiorReunionChoose('coop')"><b>🗺️ Intel &amp; Diplomacy</b><div class="ps-sub ok">Renown +8${diploOk ? ' · ' + esc(fs.faction) + ' +15' : ''}</div></button>
+      <button class="paper-btn ps-btn" id="sv-ru-patron" ${patronDone ? 'disabled' : ''} onclick="superiorReunionChoose('patron')"><b>💰 Request Patronage</b><div class="ps-sub ${patronDone ? 'no' : 'ok'}">${patronDone ? 'Patronage already received (one time)' : 'Ducats +200 · one time only'}</div></button>
+    </div>`;
+  }
+  if (tier === 'hostile'){
+    const afford = (state.silver || 0) >= SUPERIOR_REUNION_APOLOGY_COST;
+    return head + `<div class="ps-acts">
+      <button class="paper-btn ps-btn" id="sv-ru-apology" ${afford ? '' : 'disabled'} onclick="superiorReunionChoose('apology')"><b>🎁 Apologize &amp; Reconcile</b><div class="ps-sub ${afford ? 'ok' : 'no'}">${afford ? 'Ducats −300 · Relations +20 · Reconcile' : 'Need 300 Ducats (you have ' + fmt(state.silver || 0) + ')'}</div></button>
+      <button class="paper-btn ps-btn" id="sv-ru-defy" onclick="superiorReunionChoose('defy')"><b>⚔ Stand Your Ground</b><div class="ps-sub">Renown +5${diploOk ? ' · ' + esc(fs.faction) + ' −10' : ''}</div></button>
+      <button class="paper-btn ps-btn" id="sv-ru-withdraw" onclick="superiorReunionChoose('withdraw')"><b>🚶 Withdraw Quietly</b><div class="ps-sub no">Morale −4</div></button>
+    </div>`;
+  }
+  return head + `<div class="ps-acts two">
+      <button class="paper-btn ps-btn" id="sv-ru-greet" onclick="superiorReunionChoose('greet')"><b>🤝 Greet &amp; Exchange News</b><div class="ps-sub ok">Renown +3${diploOk ? ' · ' + esc(fs.faction) + ' +5' : ''}</div></button>
+      <button class="paper-btn ps-btn" id="sv-ru-pass" onclick="superiorReunionChoose('pass')"><b>⛵ Sail On By</b><div class="ps-sub">No change</div></button>
+    </div>`;
+}
+function openSuperiorReunionModal(fs){
+  if (!state || !fs) return false;
+  const body = document.getElementById('sv-ru-body'); if (!body) return false;
+  __fsReunionActiveId = fs.id;
+  body.innerHTML = superiorReunionHtml(fs);
+  const ttl = document.getElementById('sv-ru-title'); if (ttl) ttl.textContent = '🤝 Reunion with a Former Superior';
+  document.getElementById('sv-reunion-modal').classList.add('show');
+  sfx('bell');
+  return true;
+}
+function closeSuperiorReunionModal(){
+  const el = document.getElementById('sv-reunion-modal'); if (el) el.classList.remove('show');
+  __fsReunionActiveId = null;
+}
+function superiorReunionChoose(choice){
+  const fs = superiorReunionActive();
+  if (!fs) return null;
+  const tier = formerSuperiorReunionTier(fs);
+  const diploOk = formerSuperiorDiploEligible(fs);
+  const nm = fs.name;
+  let msg = '';
+  if (tier === 'warm'){
+    if (choice === 'drink'){
+      state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_DRINK_MORALE, 0, 100);
+      const add = superiorReunionSupplyFit(SUPERIOR_REUNION_DRINK_SUPPLY);
+      state.rice = (state.rice || 0) + add; state.water = (state.water || 0) + add;
+      msg = `🍶 A drink with ${nm} — Morale +${SUPERIOR_REUNION_DRINK_MORALE}${add ? ` · Rice & Water +${add}` : ' · Supplies skipped (cargo full)'}`;
+    } else if (choice === 'coop'){
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_COOP_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_COOP_DIPLO);
+      msg = `🗺️ Intel & diplomacy with ${nm} — Renown +${SUPERIOR_REUNION_COOP_REP}${diploOk ? ` · ${fs.faction} +${SUPERIOR_REUNION_COOP_DIPLO}` : ''}`;
+    } else if (choice === 'patron'){
+      if (fs.patronClaimed){ toast('💰 Patronage already received — one time only', 2400); return null; }
+      fs.patronClaimed = true;
+      state.silver = (state.silver || 0) + SUPERIOR_REUNION_PATRON_SILVER;
+      msg = `💰 Patronage from ${nm} — Ducats +${fmt(SUPERIOR_REUNION_PATRON_SILVER)} (one time only)`;
+    } else return null;
+  } else if (tier === 'hostile'){
+    if (choice === 'apology'){
+      if ((state.silver || 0) < SUPERIOR_REUNION_APOLOGY_COST){ toast(`🎁 You need ${SUPERIOR_REUNION_APOLOGY_COST} Ducats (you have ${fmt(state.silver || 0)})`, 2400); return null; }
+      state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_REUNION_APOLOGY_COST);
+      fs.reconciled = true;
+      fs.trust = Math.max(Number(fs.trust) || 0, SUPERIOR_REUNION_APOLOGY_TRUST);
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_APOLOGY_DIPLO);
+      msg = `🎁 Apologized to ${nm} — Ducats −${fmt(SUPERIOR_REUNION_APOLOGY_COST)}${diploOk ? ` · ${fs.faction} +${SUPERIOR_REUNION_APOLOGY_DIPLO}` : ''} · reconciled (next reunion: neutral)`;
+    } else if (choice === 'defy'){
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_DEFY_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_DEFY_DIPLO);
+      msg = `⚔ Stood your ground before ${nm} — Renown +${SUPERIOR_REUNION_DEFY_REP}${diploOk ? ` · ${fs.faction} ${SUPERIOR_REUNION_DEFY_DIPLO}` : ''} · tension remains`;
+    } else if (choice === 'withdraw'){
+      state.morale = clamp((state.morale || 0) - SUPERIOR_REUNION_WITHDRAW_MORALE, 0, 100);
+      msg = `🚶 Withdrew quietly from ${nm} — Morale −${SUPERIOR_REUNION_WITHDRAW_MORALE}`;
+    } else return null;
+  } else {
+    if (choice === 'greet'){
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_GREET_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_GREET_DIPLO);
+      msg = `🤝 Greetings & news exchanged with ${nm} — Renown +${SUPERIOR_REUNION_GREET_REP}${diploOk ? ` · ${fs.faction} +${SUPERIOR_REUNION_GREET_DIPLO}` : ''}`;
+    } else if (choice === 'pass'){
+      msg = `⛵ Sailed on past ${nm} — no change`;
+    } else return null;
+  }
+  closeSuperiorReunionModal();
+  addLog(msg);
+  toast(msg, 2600);
+  renderHUD(true); drawMap(); saveGame(true);
+  return { choice, tier, name: nm, msg };
 }
 
 /* ============================================================================
@@ -15875,6 +16160,16 @@ function superiorDelegateConfirm(){
 function superiorAfterLoad(){
   if (!state) return;
   state.superior = state.superior || null;
+  // v3.9.36 — former-superior reunion records (legacy save compatibility)
+  state.formerSuperiors = state.formerSuperiors || [];
+  state.formerSuperiors.forEach(fs => {
+    if (!fs) return;
+    if (fs.metCount == null) fs.metCount = 0;
+    if (fs.lastMetDay == null) fs.lastMetDay = -999;
+    if (fs.patronClaimed == null) fs.patronClaimed = false;
+    if (fs.reconciled == null) fs.reconciled = false;
+    if (fs.alive === undefined) fs.alive = true;
+  });
   if (state.superior){
     const s = state.superior;
     if (s.merit == null) s.merit = 0;

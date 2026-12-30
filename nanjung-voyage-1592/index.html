@@ -1534,6 +1534,17 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
   </div>
 </div>
 
+<!-- v3.9.36 — 옛 상관 재회 (친밀도 3단계) -->
+<div class="modal-overlay" id="sv-reunion-modal">
+  <div class="modal-box sv-box" style="max-width:620px;">
+    <div class="modal-head">
+      <h2 id="sv-ru-title" style="font-size:16px;">🤝 옛 상관 재회</h2>
+      <button class="small" id="sv-ru-close" onclick="closeSuperiorReunionModal()">닫기</button>
+    </div>
+    <div id="sv-ru-body"></div>
+  </div>
+</div>
+
 <!-- v3.9.35 — 상관 개인 임무 부하 배 위임 -->
 <div class="modal-overlay" id="sv-delegate-modal">
   <div class="modal-box sv-box" style="max-width:620px;">
@@ -6389,6 +6400,8 @@ function enterCurrentPort(preferredId){
   if (typeof updatePortSiegeBtn === 'function') updatePortSiegeBtn(p);   // v3.5 — 적대 항구면 ⚔️ 공성전 버튼
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);   // v3.8.7 — 입항 시점에 화물이 충분해졌으면 즉시 납품·보고 단계로
   if (state.superior && typeof superiorCheckArrival === 'function' && !p.virtual) superiorCheckArrival(p);
+  // v3.9.36 — 옛 상관 재회 이벤트: 해당 항구 재입항 시 (60일 쿨다운 · 다른 모달 없을 때)
+  if (typeof checkFormerSuperiorReunion === 'function') setTimeout(() => checkFormerSuperiorReunion({ retry: true }), 840);
   if (typeof sqOnPortEnter === 'function') sqOnPortEnter(p);   // v3.9.3 — 외부 의뢰(전달·수색·순찰·납품·첩보·공성) 진행 동기화
   checkRegions(); renderHUD(true);
   setTimeout(() => checkMission(), 60);
@@ -9210,6 +9223,8 @@ function closeGenericModal(opts){
     if (typeof superiorHanddownFlushPending === 'function' && superiorHanddownFlushPending()) return;
     // v3.9.35 — 대면 대기 중인 총사령관 독립 권유 팝업 (1회)
     if (typeof superiorMaybeIndepOffer === 'function') superiorMaybeIndepOffer();
+    // v3.9.36 — 대기 중인 옛 상관 재회 팝업
+    if (typeof checkFormerSuperiorReunion === 'function') checkFormerSuperiorReunion({ retry: true });
   }, 420);
   // v3.9.2 — 원스토어 전면광고: 해전/공성 결과창을 닫은 직후에만(텀 600초·일 3회·초반 보호·빈 지면 미호출)
   if (_wasBattleResult && typeof ostAdMaybeInterstitial === 'function') setTimeout(() => { ostAdMaybeInterstitial('battle_result'); }, 350);
@@ -15383,6 +15398,8 @@ function superiorCheckArrival(p){
   const s = state.superior; if (!s || !p) return;
   // v3.9.35 — 입항 대면 시 총사령관 독립 권유 팝업 (1회 · 다른 모달이 없을 때)
   setTimeout(() => { if (typeof superiorMaybeIndepOffer === 'function') superiorMaybeIndepOffer(); }, 620);
+  // v3.9.36 — 옛 상관 재회 확인 (다른 상관 밑·독립 상태에서 입항 시)
+  setTimeout(() => { if (typeof checkFormerSuperiorReunion === 'function') checkFormerSuperiorReunion({ retry: true }); }, 780);
   // v3.9.18 — 상관 위치: 동행(동행 출항·동행 항해·병행 원정) 중일 때만 함께 기착지로 이동해 항상 위치 일치 유지
   //   단독 이동(개인 임무·여객선 등)에는 상관이 정박한 항구에 머문다 → 🧭 상관에게 복귀 필요
   // v3.9.27 — 개인 임무(단독 파견: trade·patrol·convoy·spy·assault) 중에는 동행 플래그·병행 원정이 남아 있어도 s.portId 고정!
@@ -15604,6 +15621,7 @@ function superiorIndependence(opts){
   state.morale = clamp((state.morale || 0) + morGain, 0, 100);
   const wasName = s.name, merit = s.merit, goal = s.meritGoal;
   s.indepOfferShown = true;
+  if (typeof recordFormerSuperior === 'function') recordFormerSuperior(s, _giftOffer ? 'indep_gift' : 'indep');   // v3.9.36 — 옛 상관 기록
   state.superior = null;
   state.stats = state.stats || {}; state.stats.independent = (state.stats.independent || 0) + 1;
   const _histPay = via === 'silver' ? `독립 계약금 ${fmt(SUPERIOR_INDEP_SILVER)}냥 상환` : (_giftOffer ? `전별 선물 ${fmt(bonusSilver)}냥${giftBonus ? ' (전별금 ' + giftSilver + ' + 충성 보너스 ' + giftBonus + ')' : ''}` : '지원금 200냥');
@@ -15626,15 +15644,15 @@ function superiorIndependence(opts){
       <div class="bt-res-loot">이제 자유롭게 항해한다 — 지도 클릭으로 항로를 정할 수 있다.<br><b>⚓ 전 함대 직접 지휘 해금!</b> — 모든 보유 함선을 직접 지휘한다.</div>
     </div>`);
 }
-function superiorCoupDuel(){
+function superiorCoupDuel(opts){
   const s = state.superior; if (!s) return;
   if (!superiorWithSuperior(s)){ toast('🔒 상관과 같은 항구 또는 동행 중일 때만 하극상 일기토가 가능합니다.'); return; }   // v3.9.34 — 하극상 일기토는 대면 필수
   closeSuperiorModal();
   const supSnap = JSON.parse(JSON.stringify(s));
-  startDuel(s.name, { img: s.icon, kind: 'superior', after: (win, cancelled) => superiorAfterCoup(supSnap, win, cancelled) });
+  startDuel(s.name, { img: s.icon, kind: 'superior', after: (win, cancelled) => superiorAfterCoup(supSnap, win, cancelled, opts) });
   saveGame(true);
 }
-function superiorAfterCoup(sup, win, cancelled){
+function superiorAfterCoup(sup, win, cancelled, opts){
   if (!state) return;
   if (cancelled){ if (state.superior) openSuperiorModal('main'); return; }
   if (win){
@@ -15652,6 +15670,9 @@ function superiorAfterCoup(sup, win, cancelled){
     state.stats.duels = (state.stats.duels || 0) + 1;
     const wasName = sup.name;
     const _coupLine = superiorPersonaLine(sup, 'coup');
+    // v3.9.36 — 하극상 생존 시에만 옛 상관 재회 기록 (베어 사망·제거된 경우 alive:false → 재회 미발동)
+    const _coupKilled = !!(opts && (opts.killed || opts.dead || opts.alive === false)) || !!(sup && (sup.killed || sup.dead || sup.alive === false));
+    if (typeof recordFormerSuperior === 'function') recordFormerSuperior(sup, 'coup_survived', { alive: !_coupKilled, portId: (sup && sup.portId) || state.player.curPort });
     state.superior = null;
     prisonHistory('rebel', `⚔ 하극상 성공 — ${wasName}을(를) 꺾고 배를 빼앗아 반란군으로 독립 (은화 +${loot}냥 · 명성 −8)`);
     sfx('win'); checkRank(true); renderHUD(true); drawMap(); saveGame(true);
@@ -15699,6 +15720,7 @@ function superiorNightLeave(){
   }
   const _away = !_canMeet;
   if (typeof superiorTrimExcessShipsForIndependence === 'function') superiorTrimExcessShipsForIndependence(s);   // v3.9.33 — 편대장 한도 2척
+  if (typeof recordFormerSuperior === 'function') recordFormerSuperior(s, 'desert');   // v3.9.36 — 옛 상관(탈주) 기록
   state.superior = null;
   state.player.faction = '무소속';
   if (typeof v37FactionChanged === 'function') v37FactionChanged('무소속');   // v3.7 — 세력 변경 시 외교 보정
@@ -15827,6 +15849,273 @@ function superiorIndepOfferLater(){
   refreshSuperiorLine();
   saveGame(true);
   return true;
+}
+
+
+/* ============================================================================
+   v3.9.36 — 옛 상관 재회 이벤트 (#sv-reunion-modal · 친밀도 3단계)
+   · 기록: state.formerSuperiors = [{ id, name, faction, portId, trust, exitWay, exitDay, persona, portraitKey,
+        metCount, lastMetDay, patronClaimed, reconciled, alive }]
+     exitWay — indep_gift(총사령관 권유·전별 선물 독립) · indep(일반 독립 허가) · desert(야간 이탈 탈주) · coup_survived(하극상 생존)
+   · 발동: 입항(enterCurrentPort → checkFormerSuperiorReunion) 시 해당 항구에 머무는 옛 상관(alive!==false) · 60일 쿨다운 · 다른 모달 없을 때
+   · 등급: 은사(warm, 신뢰 75+) / 구면(neutral, 신뢰 40~74 · 화해 완료) / 앙금(hostile, 탈주·반란·신뢰 <40 미화해)
+============================================================================ */
+const SUPERIOR_REUNION_COOLDOWN_DAYS = 60;
+const SUPERIOR_REUNION_WARM_TRUST = 75;
+const SUPERIOR_REUNION_NEUTRAL_TRUST = 40;
+const SUPERIOR_REUNION_APOLOGY_COST = 300;
+const SUPERIOR_REUNION_APOLOGY_TRUST = 45;
+const SUPERIOR_REUNION_PATRON_SILVER = 200;
+const SUPERIOR_REUNION_DRINK_MORALE = 10;
+const SUPERIOR_REUNION_DRINK_SUPPLY = 60;
+const SUPERIOR_REUNION_COOP_REP = 8;
+const SUPERIOR_REUNION_COOP_DIPLO = 15;
+const SUPERIOR_REUNION_GREET_REP = 3;
+const SUPERIOR_REUNION_GREET_DIPLO = 5;
+const SUPERIOR_REUNION_APOLOGY_DIPLO = 20;
+const SUPERIOR_REUNION_DEFY_REP = 5;
+const SUPERIOR_REUNION_DEFY_DIPLO = -10;
+const SUPERIOR_REUNION_WITHDRAW_MORALE = 4;
+const SUPERIOR_REUNION_EXIT_WAYS = ['indep_gift', 'indep', 'desert', 'coup_survived'];
+let __fsReunionActiveId = null;
+let __fsReunionRetryTimer = null;
+
+function superiorReunionToday(){
+  if (!state) return 0;
+  // 경과 일수(state.dayCount) 기준 — 구 사양·구 세이브의 state.day 표기도 함께 수용
+  const dc = (state.dayCount != null) ? Number(state.dayCount) : 0;
+  const d = (state.day != null) ? Number(state.day) : 0;
+  return Math.max(dc, d);
+}
+function superiorReunionPortId(){
+  if (!state) return null;
+  return (state.player && state.player.curPort) || state.port || null;
+}
+function formerSuperiorKey(name, faction){ return String(name || '') + '|' + String(faction || '무소속'); }
+function formerSuperiorDiploEligible(fs){ return !!(fs && fs.faction && fs.faction !== '무소속' && fs.faction !== 'Independent'); }
+
+/* 옛 상관 기록 — 독립(선물/일반)·야간 이탈(탈주)·하극상 생존 시. 같은 인물(name+faction)은 중복 저장하지 않고 갱신 */
+function recordFormerSuperior(s, exitWay, opts){
+  if (!state || !s || !s.name) return null;
+  opts = opts || {};
+  state.formerSuperiors = state.formerSuperiors || [];
+  const way = SUPERIOR_REUNION_EXIT_WAYS.includes(exitWay) ? exitWay : 'indep';
+  const killed = !!(opts.killed || opts.dead || opts.alive === false) || !!(s.killed || s.dead) || s.alive === false;
+  const name = String(s.name);
+  const faction = String(s.faction || '무소속');
+  const key = formerSuperiorKey(name, faction);
+  const idx = state.formerSuperiors.findIndex(f => f && formerSuperiorKey(f.name, f.faction) === key);
+  const prev = idx >= 0 ? state.formerSuperiors[idx] : null;
+  let persona = s.persona || (prev && prev.persona) || null;
+  if (!persona && typeof personaFor === 'function'){ try { persona = personaFor(s.icon || null).arch || null; } catch (e){ persona = null; } }
+  const rec = {
+    id: (prev && prev.id) || ('fs_' + (s.icon || 'sup') + '_' + faction),
+    name, faction,
+    portId: opts.portId || s.portId || s.homePortId || (state.player && state.player.curPort) || (prev && prev.portId) || null,
+    trust: Math.round(Number(s.trust != null ? s.trust : (prev ? prev.trust : 0)) || 0),
+    exitWay: way,
+    exitDay: superiorReunionToday(),
+    persona,
+    portraitKey: s.icon || (prev && prev.portraitKey) || null,
+    metCount: prev ? (prev.metCount || 0) : 0,
+    lastMetDay: prev && prev.lastMetDay != null ? prev.lastMetDay : -999,
+    patronClaimed: prev ? !!prev.patronClaimed : false,
+    reconciled: prev ? !!prev.reconciled : false,
+    alive: !killed
+  };
+  if (prev) state.formerSuperiors[idx] = rec; else state.formerSuperiors.push(rec);
+  return rec;
+}
+
+/* 친밀도 등급 — 앙금(hostile) / 은사(warm) / 구면(neutral) */
+function formerSuperiorReunionTier(fs){
+  if (!fs) return 'neutral';
+  const trust = Number(fs.trust) || 0;
+  const way = fs.exitWay || 'indep';
+  if (fs.reconciled !== true && (way === 'desert' || way === 'coup_survived' || trust < SUPERIOR_REUNION_NEUTRAL_TRUST)) return 'hostile';
+  if (way !== 'desert' && way !== 'coup_survived' && trust >= SUPERIOR_REUNION_WARM_TRUST) return 'warm';
+  return 'neutral';
+}
+function formerSuperiorReunionReason(fs){
+  if (!fs) return '불화';
+  if (fs.exitWay === 'desert') return '탈주';
+  if (fs.exitWay === 'coup_survived') return '반란';
+  return '불화';
+}
+function formerSuperiorReunionBlocked(){ return !!document.querySelector('.modal-overlay.show'); }
+function superiorReunionScheduleRetry(){
+  if (__fsReunionRetryTimer) return;
+  const portAt = superiorReunionPortId();
+  let n = 0;
+  __fsReunionRetryTimer = setInterval(() => {
+    n++;
+    if (!state || superiorReunionPortId() !== portAt || n > 90){ clearInterval(__fsReunionRetryTimer); __fsReunionRetryTimer = null; return; }
+    if (formerSuperiorReunionBlocked()) return;
+    clearInterval(__fsReunionRetryTimer); __fsReunionRetryTimer = null;
+    checkFormerSuperiorReunion();
+  }, 1000);
+}
+function checkFormerSuperiorReunion(opts){
+  if (!state || !state.player) return false;
+  const list = state.formerSuperiors || [];
+  if (!list.length) return false;
+  const curPort = superiorReunionPortId();
+  if (!curPort) return false;
+  const curPorts = [curPort, state.port].filter(Boolean);
+  const nowDay = superiorReunionToday();
+  const curSup = state.superior || null;
+  const cands = list.filter(fs => {
+    if (!fs || fs.alive === false) return false;
+    if (!curPorts.includes(fs.portId)) return false;
+    if (curSup && curSup.name === fs.name && String(curSup.faction || '무소속') === String(fs.faction || '무소속')) return false;
+    const last = fs.lastMetDay != null ? fs.lastMetDay : -999;
+    return (nowDay - last) >= SUPERIOR_REUNION_COOLDOWN_DAYS;
+  });
+  if (!cands.length) return false;
+  cands.sort((a, b) => ((a.lastMetDay != null ? a.lastMetDay : -999) - (b.lastMetDay != null ? b.lastMetDay : -999)));
+  const fs = cands[0];
+  if (formerSuperiorReunionBlocked()){ if (opts && opts.retry) superiorReunionScheduleRetry(); return false; }
+  const el = document.getElementById('sv-reunion-modal');
+  if (el && el.classList.contains('show')) return false;
+  fs.lastMetDay = nowDay;
+  fs.metCount = (fs.metCount || 0) + 1;
+  return openSuperiorReunionModal(fs);
+}
+/* 보급 지원 — 적재 한도 안 최대 증분 (초과분은 안전 캡) */
+function superiorReunionSupplyFit(amt){
+  if (!state) return 0;
+  if (typeof supplyCargoWeight !== 'function' || typeof cargoCapNow !== 'function' || typeof cargoUsed !== 'function') return amt;
+  const room = Math.max(0, cargoCapNow() - cargoUsed());
+  if (room <= 0) return 0;
+  const baseW = supplyCargoWeight(state);
+  const fits = (a) => supplyCargoWeight({ rice: (state.rice || 0) + a, water: (state.water || 0) + a, powder: state.powder || 0 }) - baseW <= room;
+  if (fits(amt)) return amt;
+  let lo = 0, hi = amt;
+  while (lo < hi){ const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; }
+  return lo;
+}
+function superiorReunionActive(){
+  if (!state || !__fsReunionActiveId) return null;
+  return (state.formerSuperiors || []).find(f => f && f.id === __fsReunionActiveId) || null;
+}
+function superiorReunionBadgeHtml(fs, tier){
+  if (tier === 'warm') return `💖 은사 재회 · 당시 신뢰 ${Math.round(Number(fs.trust) || 0)}`;
+  if (tier === 'hostile') return `😠 앙금 대치 · ${formerSuperiorReunionReason(fs)}`;
+  return `🙂 옛 상관 · 당시 신뢰 ${Math.round(Number(fs.trust) || 0)}`;
+}
+function superiorReunionQuote(tier){
+  if (tier === 'warm') return '내 제자가 이제 당당한 제독이 되었구나! 한잔 나누고 가거라.';
+  if (tier === 'hostile') return '내 밑을 제멋대로 떠난 자가 감히 내 항구에 발을 들였나!';
+  return '잘 지내는 모양이군. 서로의 항로를 존중하지.';
+}
+function superiorReunionExitLabel(fs){
+  const w = fs && fs.exitWay;
+  if (w === 'desert') return '🏃 탈주 출신';
+  if (w === 'coup_survived') return '⚔ 하극상 출신';
+  if (w === 'indep_gift') return '🚢 전별 선물 독립';
+  return '🚢 독립 허가';
+}
+function superiorReunionHtml(fs){
+  const tier = formerSuperiorReunionTier(fs);
+  const icon = (typeof PORTRAITS !== 'undefined' && fs.portraitKey) ? (PORTRAITS[fs.portraitKey] || '') : '';
+  const diploOk = formerSuperiorDiploEligible(fs);
+  const head = `<div class="ps-head">
+      ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
+      <div class="ps-say"><p><b>${esc(fs.name)}</b> — 옛 상관${fs.faction ? ' · ' + esc(fs.faction) : ''}</p><p class="ps-quote" id="sv-ru-quote">“${esc(superiorReunionQuote(tier))}”</p></div>
+    </div>
+    <div class="ps-badges">
+      <span class="ps-badge${tier === 'hostile' ? ' warn' : ''}" id="sv-ru-badge">${esc(superiorReunionBadgeHtml(fs, tier))}</span>
+      ${superiorPersonaBadgeHtml({ icon: fs.portraitKey })}
+      <span class="ps-badge dark" id="sv-ru-exit">${esc(superiorReunionExitLabel(fs))} · 통산 ${fs.metCount || 1}회</span>
+    </div>`;
+  if (tier === 'warm'){
+    const patronDone = !!fs.patronClaimed;
+    return head + `<div class="ps-acts">
+      <button class="paper-btn ps-btn" id="sv-ru-drink" onclick="superiorReunionChoose('drink')"><b>🍶 한잔 나누기</b><div class="ps-sub ok">사기 +10 · 군량·식수 +60</div></button>
+      <button class="paper-btn ps-btn" id="sv-ru-coop" onclick="superiorReunionChoose('coop')"><b>🗺️ 정보·외교 협력</b><div class="ps-sub ok">명성 +8${diploOk ? ' · ' + esc(fs.faction) + ' 우호 +15' : ''}</div></button>
+      <button class="paper-btn ps-btn" id="sv-ru-patron" ${patronDone ? 'disabled' : ''} onclick="superiorReunionChoose('patron')"><b>💰 후견 요청</b><div class="ps-sub ${patronDone ? 'no' : 'ok'}">${patronDone ? '이미 후견 완료 (1회 한정)' : '은화 +200냥 · 1회 한정'}</div></button>
+    </div>`;
+  }
+  if (tier === 'hostile'){
+    const afford = (state.silver || 0) >= SUPERIOR_REUNION_APOLOGY_COST;
+    return head + `<div class="ps-acts">
+      <button class="paper-btn ps-btn" id="sv-ru-apology" ${afford ? '' : 'disabled'} onclick="superiorReunionChoose('apology')"><b>🎁 사죄·화해 시도</b><div class="ps-sub ${afford ? 'ok' : 'no'}">${afford ? '은화 −300냥 · 우호 +20 · 화해' : '은화 300냥 필요 (보유 ' + fmt(state.silver || 0) + '냥)'}</div></button>
+      <button class="paper-btn ps-btn" id="sv-ru-defy" onclick="superiorReunionChoose('defy')"><b>⚔ 당당히 맞서기</b><div class="ps-sub">명성 +5${diploOk ? ' · ' + esc(fs.faction) + ' 우호 −10' : ''}</div></button>
+      <button class="paper-btn ps-btn" id="sv-ru-withdraw" onclick="superiorReunionChoose('withdraw')"><b>🚶 조용히 철수</b><div class="ps-sub no">사기 −4</div></button>
+    </div>`;
+  }
+  return head + `<div class="ps-acts two">
+      <button class="paper-btn ps-btn" id="sv-ru-greet" onclick="superiorReunionChoose('greet')"><b>🤝 인사·정보 교환</b><div class="ps-sub ok">명성 +3${diploOk ? ' · ' + esc(fs.faction) + ' 우호 +5' : ''}</div></button>
+      <button class="paper-btn ps-btn" id="sv-ru-pass" onclick="superiorReunionChoose('pass')"><b>⛵ 가볍게 지나치기</b><div class="ps-sub">변화 없음</div></button>
+    </div>`;
+}
+function openSuperiorReunionModal(fs){
+  if (!state || !fs) return false;
+  const body = document.getElementById('sv-ru-body'); if (!body) return false;
+  __fsReunionActiveId = fs.id;
+  body.innerHTML = superiorReunionHtml(fs);
+  const ttl = document.getElementById('sv-ru-title'); if (ttl) ttl.textContent = '🤝 옛 상관 재회';
+  document.getElementById('sv-reunion-modal').classList.add('show');
+  sfx('bell');
+  return true;
+}
+function closeSuperiorReunionModal(){
+  const el = document.getElementById('sv-reunion-modal'); if (el) el.classList.remove('show');
+  __fsReunionActiveId = null;
+}
+function superiorReunionChoose(choice){
+  const fs = superiorReunionActive();
+  if (!fs) return null;
+  const tier = formerSuperiorReunionTier(fs);
+  const diploOk = formerSuperiorDiploEligible(fs);
+  const nm = fs.name;
+  let msg = '';
+  if (tier === 'warm'){
+    if (choice === 'drink'){
+      state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_DRINK_MORALE, 0, 100);
+      const add = superiorReunionSupplyFit(SUPERIOR_REUNION_DRINK_SUPPLY);
+      state.rice = (state.rice || 0) + add; state.water = (state.water || 0) + add;
+      msg = `🍶 ${nm}와 한잔 — 사기 +${SUPERIOR_REUNION_DRINK_MORALE}${add ? ` · 군량·식수 +${add}` : ' · 적재 한도로 보급은 생략'}`;
+    } else if (choice === 'coop'){
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_COOP_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_COOP_DIPLO);
+      msg = `🗺️ ${nm}와 정보·외교 협력 — 명성 +${SUPERIOR_REUNION_COOP_REP}${diploOk ? ` · ${fs.faction} 우호 +${SUPERIOR_REUNION_COOP_DIPLO}` : ''}`;
+    } else if (choice === 'patron'){
+      if (fs.patronClaimed){ toast('💰 후견은 이미 받았습니다 — 1회 한정', 2400); return null; }
+      fs.patronClaimed = true;
+      state.silver = (state.silver || 0) + SUPERIOR_REUNION_PATRON_SILVER;
+      msg = `💰 ${nm}의 후견 — 은화 +${fmt(SUPERIOR_REUNION_PATRON_SILVER)}냥 (1회 한정)`;
+    } else return null;
+  } else if (tier === 'hostile'){
+    if (choice === 'apology'){
+      if ((state.silver || 0) < SUPERIOR_REUNION_APOLOGY_COST){ toast(`🎁 은화 ${SUPERIOR_REUNION_APOLOGY_COST}냥이 필요합니다 (보유 ${fmt(state.silver || 0)}냥)`, 2400); return null; }
+      state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_REUNION_APOLOGY_COST);
+      fs.reconciled = true;
+      fs.trust = Math.max(Number(fs.trust) || 0, SUPERIOR_REUNION_APOLOGY_TRUST);
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_APOLOGY_DIPLO);
+      msg = `🎁 ${nm}에게 사죄·화해 — 은화 −${fmt(SUPERIOR_REUNION_APOLOGY_COST)}냥${diploOk ? ` · ${fs.faction} 우호 +${SUPERIOR_REUNION_APOLOGY_DIPLO}` : ''} · 앙금 해소 (다음 재회부터 구면)`;
+    } else if (choice === 'defy'){
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_DEFY_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_DEFY_DIPLO);
+      msg = `⚔ ${nm}에게 당당히 맞섬 — 명성 +${SUPERIOR_REUNION_DEFY_REP}${diploOk ? ` · ${fs.faction} 우호 ${SUPERIOR_REUNION_DEFY_DIPLO}` : ''} · 긴장 유지`;
+    } else if (choice === 'withdraw'){
+      state.morale = clamp((state.morale || 0) - SUPERIOR_REUNION_WITHDRAW_MORALE, 0, 100);
+      msg = `🚶 ${nm} 앞에서 조용히 철수 — 사기 −${SUPERIOR_REUNION_WITHDRAW_MORALE}`;
+    } else return null;
+  } else {
+    if (choice === 'greet'){
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_GREET_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_GREET_DIPLO);
+      msg = `🤝 ${nm}와 인사·정보 교환 — 명성 +${SUPERIOR_REUNION_GREET_REP}${diploOk ? ` · ${fs.faction} 우호 +${SUPERIOR_REUNION_GREET_DIPLO}` : ''}`;
+    } else if (choice === 'pass'){
+      msg = `⛵ ${nm}를 가볍게 지나침 — 변화 없음`;
+    } else return null;
+  }
+  closeSuperiorReunionModal();
+  addLog(msg);
+  toast(msg, 2600);
+  renderHUD(true); drawMap(); saveGame(true);
+  return { choice, tier, name: nm, msg };
 }
 
 /* ============================================================================
@@ -15963,6 +16252,16 @@ function superiorDelegateConfirm(){
 function superiorAfterLoad(){
   if (!state) return;
   state.superior = state.superior || null;
+  // v3.9.36 — 옛 상관 재회 기록 (구세이브 호환)
+  state.formerSuperiors = state.formerSuperiors || [];
+  state.formerSuperiors.forEach(fs => {
+    if (!fs) return;
+    if (fs.metCount == null) fs.metCount = 0;
+    if (fs.lastMetDay == null) fs.lastMetDay = -999;
+    if (fs.patronClaimed == null) fs.patronClaimed = false;
+    if (fs.reconciled == null) fs.reconciled = false;
+    if (fs.alive === undefined) fs.alive = true;
+  });
   if (state.superior){
     const s = state.superior;
     if (s.merit == null) s.merit = 0;
