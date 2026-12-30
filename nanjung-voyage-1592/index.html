@@ -154,11 +154,17 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 .bar-fill{height:100%;background:var(--blue);transition:width .2s}
 .bar-fill.red{background:var(--red)}.bar-fill.green{background:var(--green)}.bar-fill.gold{background:var(--gold)}
 
-.map-tools{position:absolute;right:8px;top:50%;transform:translateY(-55%);display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:12}
-.map-tools button{width:42px;height:42px;padding:0;font-size:16px;border-radius:9px;background:rgba(24,17,11,0.88)}
-.map-tools button.lbl{font-size:10.5px;line-height:1.05;letter-spacing:-0.3px;white-space:nowrap;width:auto;min-width:42px;padding:0 6px}
+.map-tools{position:absolute;right:8px;top:50%;transform:translateY(-51%);display:flex;flex-direction:column;align-items:flex-end;gap:4px;z-index:12}
+.map-tools button{width:38px;height:38px;padding:0;font-size:15px;border-radius:9px;background:rgba(24,17,11,0.88)}
+.map-tools button.lbl{font-size:9.5px;line-height:1.05;letter-spacing:-0.3px;white-space:nowrap;width:auto;min-width:38px;padding:0 5px}
 .map-tools button.on{background:var(--gold);color:#1b120b;border-color:#fff2cc}
 .map-tools button:disabled{opacity:.4}
+/* v3.9.40 — 항해 속도 버튼(1×/2×/4×) 직접 노출: 2× 이상 활성 금색, 4×는 테두리 한 겹 더 */
+.map-tools button#btn-sail-speed{font-weight:900;font-size:15px;letter-spacing:-0.5px}
+.map-tools button#btn-sail-speed.fast4{background:linear-gradient(180deg,#f4d67e,#d9a83a);color:#3a2405;border-color:#fff6d0;box-shadow:0 0 0 2px rgba(255,220,120,.5)}
+/* v3.9.40 — 하단 시트 속도 버튼도 같은 강조(2× 이상 금색, 4× 추가 테두리) */
+#sheet-body button.sheet-spd.on{background:var(--gold);color:#1b120b;border-color:#fff2cc}
+#sheet-body button.sheet-spd.fast4{box-shadow:0 0 0 2px rgba(201,154,62,.45)}
 
 #minimap{position:absolute;left:8px;bottom:8px;width:192px;height:109px;border:2px solid var(--gold);border-radius:6px;
   background:#0a1a24;z-index:11;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5);touch-action:none}
@@ -350,6 +356,7 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
   .map-tools{right:6px;top:44%;gap:4px}
   .map-tools button{width:38px;height:38px;font-size:15px}
   .map-tools button.lbl{font-size:9.5px;min-width:38px;padding:0 5px}
+  .map-tools button#btn-sail-speed{font-size:14px}
   #minimap{display:none}
   #region-chips{bottom:52px;max-width:calc(100vw - 16px)}
   #region-chips button{padding:4px 8px;font-size:11px;min-height:30px}
@@ -1301,6 +1308,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
         <button onclick="centerOnShip(true)" title="내 배로" aria-label="내 배로">⌖</button>
         <button onclick="resetMapView(true)" title="전세계" aria-label="전세계">🌍</button>
         <button onclick="doObserve()" id="btn-observe" title="망원경 관측" aria-label="망원경 관측">🔭</button>
+        <button id="btn-sail-speed" class="spd" onclick="cycleSailSpeed()" title="항해 속도 1배 (클릭: 2배)" aria-label="항해 속도 1배">1×</button>
         <button id="tm-sea" class="lbl on" onclick="setTravelMode('sea')" title="해로 이동">⛵해로</button>
         <button id="tm-land" class="lbl" onclick="setTravelMode('land')" title="육로 이동">🐎육로</button>
       </div>
@@ -3226,9 +3234,28 @@ function routeKmAndDays(route, fromIdx){
   }
   return { km: Math.round(km), days: Math.max(0.2, Math.round(days * 10) / 10) };
 }
+/* v3.9.40 — 항해 속도 버튼 표시 동기화: 지도 우측 툴바(#btn-sail-speed) + 하단 시트(#sheet-sail-speed) 양방향 */
+function syncSailSpeedUI(){
+  const sp = state ? (state.sailSpeed || 1) : 1;
+  const btn = document.getElementById('btn-sail-speed');
+  if (btn){
+    btn.textContent = sp + '×';
+    btn.classList.toggle('on', sp > 1);
+    btn.classList.toggle('fast4', sp >= 4);
+    btn.setAttribute('aria-label', `항해 속도 ${sp}배`);
+    btn.title = sp >= 4 ? '항해 속도 4배 (클릭: 1배)' : sp >= 2 ? '항해 속도 2배 (클릭: 4배)' : '항해 속도 1배 (클릭: 2배)';
+  }
+  const sbtn = document.getElementById('sheet-sail-speed');
+  if (sbtn){
+    sbtn.textContent = `속도 ${sp}×`;
+    sbtn.classList.toggle('on', sp > 1);
+    sbtn.classList.toggle('fast4', sp >= 4);
+  }
+}
 function cycleSailSpeed(){
+  if (!state) return;
   state.sailSpeed = ((state.sailSpeed || 1) >= 4) ? 1 : (state.sailSpeed || 1) * 2;
-  sfx('click'); renderHUD();
+  sfx('click'); syncSailSpeedUI(); renderHUD();
 }
 function explorationPct(){
   if (!fogSeaTotal) return 0;
@@ -9023,6 +9050,7 @@ function renderHUD(force){
     ((typeof ostAdEmergencyWaterVisible === 'function' && ostAdEmergencyWaterVisible()) ? `<div class="r"><button class="small paper-btn ost-ad-btn" id="ost-rd-water" onclick="ostRewardEmergencyWater()">📺 긴급 식수 +120</button></div>` : '');
   if (isMobileLayout()) renderSheet();
   updateChips();
+  syncSailSpeedUI();   // v3.9.40 — 항해 속도 버튼(지도 툴바·하단 시트)을 현재 state.sailSpeed 와 동기화
   const ob = document.getElementById('btn-observe'); if (ob) ob.disabled = (state.obsDay === state.dayCount);
 }
 function renderSheet(){
@@ -9047,7 +9075,7 @@ function renderSheet(){
       <span class="muted">${(state.logs || []).slice(0, 4).map(esc).join('<br>')}</span></div>
     <div class="wrap" style="margin-top:6px;">
       <button class="small paper-btn" onclick="openGoalModal()">목표 크게 보기</button>
-      <button class="small paper-btn" onclick="cycleSailSpeed()">속도 ${state.sailSpeed || 1}×</button>
+      <button class="small paper-btn sheet-spd${(state.sailSpeed || 1) > 1 ? ' on' : ''}${(state.sailSpeed || 1) >= 4 ? ' fast4' : ''}" id="sheet-sail-speed" onclick="cycleSailSpeed()">속도 ${state.sailSpeed || 1}×</button>
       <button class="small paper-btn" onclick="openShipChoiceModal()">⚓ 함대·여객선</button>
       <button class="small paper-btn" onclick="centerOnShip(true)">내 배로</button>
     </div>`;
