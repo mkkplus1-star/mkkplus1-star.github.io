@@ -1287,7 +1287,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <button id="sc-1592" onclick="setStartScenario(1592)">1592 War Begins</button>
       <button id="sc-1600" onclick="setStartScenario(1600)">1600 East India Co.</button>
     </div>
-    <div class="start-opt-note" id="start-mode-note">🫡 1589 · Start as a Midshipman under your superior — independence after Grand Admiral (Merit 1200 · 1200 days)</div>
+    <div class="start-opt-note" id="start-mode-note">🫡 1589 · Start as a Midshipman under your superior — independence after Grand Admiral (Merit 2000 · 730 days)</div>
     <div style="display:flex;gap:6px;margin-bottom:6px;">
       <button id="btn-mode-real" class="active" style="flex:1;" onclick="switchStartMode('real')">Historic Figure</button>
       <button id="btn-mode-custom" style="flex:1;" onclick="switchStartMode('custom')">Fictional Character</button>
@@ -13068,13 +13068,13 @@ function superiorPickFor(faction, heroId, yr){
 
 
 const SUPERIOR_RANKS = [
-  { min:0,    days:0,    name:'Midshipman', call:'Rookie',     mult:1.0,  line:'Not bad. Learn the ship first.' },
-  { min:100,  days:60,   name:'Captain',     call:'Captain',   mult:1.20, line:'Not bad. Now I\'ll put you in charge of the deck.' },
-  { min:300,  days:240,  name:'Commodore',       call:'Commodore',     mult:1.38, line:'One ship is easy for you. You may be called Commodore.' },
-  { min:650,  days:600,  name:'Admiral',     call:'Admiral',   mult:1.66, line:'You are my right arm. I entrust you with the fleet.' },
-  { min:1200, days:1200, name:'Grand Admiral',   call:'Grand Admiral', mult:1.95, line:'Now it is time for you to have your own ship. I grant your independence.' }
+  { min:0,    days:0,   name:'Midshipman', call:'Rookie',     mult:1.0,  line:'Not bad. Learn the ship first.' },
+  { min:180,  days:45,  name:'Captain',     call:'Captain',   mult:1.20, line:'Not bad. Now I\'ll put you in charge of the deck.' },
+  { min:550,  days:150, name:'Commodore',       call:'Commodore',     mult:1.38, line:'One ship is easy for you. You may be called Commodore.' },
+  { min:1100, days:360, name:'Admiral',     call:'Admiral',   mult:1.66, line:'You are my right arm. I entrust you with the fleet.' },
+  { min:2000, days:730, name:'Grand Admiral',   call:'Grand Admiral', mult:1.95, line:'Now it is time for you to have your own ship. I grant your independence.' }
 ];
-const SUPERIOR_MERIT_GOAL = 1200;        
+const SUPERIOR_MERIT_GOAL = 2000;        
 const SUPERIOR_INDEP_SILVER = 2500;      
 const SUPERIOR_INDEP_SILVER_MIN_IDX = 2; 
 function superiorServiceDays(s){
@@ -13289,7 +13289,7 @@ function superiorMainHtml(){
       <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 Night Desertion</span><span class="sub">Free Independence</span></button>
     </div>
     ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 Return to Superior (${esc(_supPortName)})</b><div class="ps-sub ok">Set course · travel — dock there to sail together again</div></button><div class="ps-note" id="sv-sup-away-note">⚠ Your superior is docked at <b>${esc(_supPortName)}</b> — return there to launch a Sail with Superior expedition.</div>` : ''}
-    ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>Solo missions (personal missions)</b> unlock at <b>Commodore</b> rank — Merit 300 · Service 240 days. For now build merit with <b>⚓ Sail with Superior (Expedition)</b>.</div>` : ''}
+    ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>Solo missions (personal missions)</b> unlock at <b>Commodore</b> rank — Merit ${SUPERIOR_RANKS[2].min} · Service ${SUPERIOR_RANKS[2].days} days. For now build merit with <b>⚓ Sail with Superior (Expedition)</b>.</div>` : ''}
     ${!_unlocked && m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>Midshipmen and Captains</b> receive no new personal missions — only completing/reporting a mission already in progress. Solo missions unlock at <b>Commodore</b> rank.</div>` : ''}
     ${_unlocked && !m ? `<div class="ps-note" id="sv-handdown-wait">📜 Awaiting a personal mission — sail together with <b>⚓ Sail with Superior</b>; the captain sometimes hands down a personal mission after port calls or battles.${_handReady ? ' (available now)' : ''}</div>` : ''}
     ${m ? `<div class="ps-note" id="sv-handdown-note">📜 Captain's Orders: <b>${esc(m.label)}</b> — progress and reporting continue while sailing with the superior.</div>` : ''}
@@ -14062,6 +14062,8 @@ function superiorCompleteCompanionVoyage(){
   const stopMerit = cv.stopMerit != null ? cv.stopMerit : Math.max(1, Math.round((cv.rewardMerit || 0) / Math.max(1, nStops)));   // v3.9.20
   s.companionVoyage = null;
   if (!(s.mission && s.mission.type === 'voyage')) s.accompanied = false;
+  // v3.9.30 — on escort completion, lock the superior's location to the current port (fixes the "Return to Superior" button after a parallel personal mission)
+  if (state.player && state.player.curPort){ s.portId = state.player.curPort; s.homePortId = state.player.curPort; }
   state.silver = (state.silver || 0) + (cv.rewardSilver || 0);
   s.trust = clamp((s.trust || 0) + (cv.trust || 3), 0, 100);
   state.stats = state.stats || {};
@@ -14301,6 +14303,8 @@ function superiorBlocksRoute(){
 
 function superiorAccompanied(){
   const s = state && state.superior; if (!s) return false;
+  // v3.9.30 — an active companion voyage means the same fleet even while a personal mission runs in parallel
+  if (s.companionVoyage) return true;
   // v3.9.27 — a personal mission (solo dispatch) is not sailing together, even if escort flags remain
   if (s.mission && s.mission.type !== 'voyage') return false;
   return !!(s.accompanied || (s.mission && s.mission.type === 'voyage'));
@@ -14423,6 +14427,8 @@ function superiorReportResolve(mode){
   state.silver = (state.silver || 0) + silver;
   s.trust = clamp((s.trust || 0) + trust, 0, 100);
   s.mission = null;
+  // v3.9.30 — a mission report filed from the same fleet (companion voyage / flagship) locks the superior's location to the current port
+  if (state.player && state.player.curPort && (superiorOnFlagship() || superiorAccompanied())){ s.portId = state.player.curPort; s.homePortId = state.player.curPort; }
   state.stats = state.stats || {};
   state.stats.superiorMissions = (state.stats.superiorMissions || 0) + 1;
   const _preRankIdx = superiorRankIdx(s.merit);
@@ -14572,6 +14578,8 @@ function superiorVoyage(){
 function superiorCompleteVoyage(){
   const s = state.superior, m = s && s.mission; if (!m) return;
   s.accompanied = false;
+  // v3.9.30 — on escort voyage completion, lock the superior's location to the current port
+  if (state.player && state.player.curPort){ s.portId = state.player.curPort; s.homePortId = state.player.curPort; }
   state.silver = (state.silver || 0) + m.rewardSilver;
   s.trust = clamp((s.trust || 0) + (m.trust || 3), 0, 100);
   s.mission = null;
@@ -14687,9 +14695,12 @@ function superiorCheckArrival(p){
   const s = state.superior; if (!s || !p) return;
   // v3.9.18 — superior location: the superior moves with the player only while sailing together; on solo trips stays docked at his port
   // v3.9.27 — during a personal mission (solo dispatch: trade·patrol·convoy·spy·assault) s.portId stays fixed even if escort flags remain
-  const _soloMission = !!(s.mission && s.mission.type !== 'voyage');
-  const _acc = !!(s.accompanied || (s.mission && s.mission.type === 'voyage') || s.companionVoyage) && !_soloMission;
-  if (_acc) s.portId = p.id;
+  // v3.9.30 — while a companion voyage (companionVoyage or a voyage mission) is active the superior travels with the player even if a personal mission runs in parallel,
+  //   so s.portId·homePortId follow every stop. (v3.9.27: only a pure solo personal mission without companion voyage keeps the superior's port fixed)
+  const _compActive = !!(s.companionVoyage || (s.mission && s.mission.type === 'voyage'));
+  const _soloMission = !!(s.mission && s.mission.type !== 'voyage') && !_compActive;
+  const _acc = _compActive || (!!s.accompanied && !_soloMission);
+  if (_acc){ s.portId = p.id; s.homePortId = p.id; }
   // v3.9.15 — parallel escort voyage stop handling — v3.9.18: dock briefly, [⚓ Depart for Next Stop] button
   if (s.companionVoyage && typeof superiorCompanionVoyageStopVisited === 'function') superiorCompanionVoyageStopVisited(s, p);
   if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
@@ -15004,6 +15015,16 @@ function superiorAfterLoad(){
     if (!s.meritGoal || s.meritGoal !== SUPERIOR_MERIT_GOAL) s.meritGoal = SUPERIOR_MERIT_GOAL;   
     if (s.startDay == null) s.startDay = 0;    
     if (s.rankIdx == null) s.rankIdx = superiorRankIdx(s.merit, superiorServiceDays(s));
+    // v3.9.30 — promotion thresholds raised (more merit, shorter service): one-time migration so an already-earned rank (s.rankIdx) is never demoted
+    if (!s.rankPolicy3930){
+      const _rk = SUPERIOR_RANKS[Math.min(s.rankIdx || 0, SUPERIOR_RANKS.length - 1)];
+      if (_rk){
+        if ((s.merit || 0) < _rk.min) s.merit = _rk.min;
+        const _needD = _rk.days || 0;
+        if (superiorServiceDays(s) < _needD && state.dayCount != null) s.startDay = Math.min(s.startDay, (state.dayCount || 0) - _needD);
+      }
+      s.rankPolicy3930 = true;
+    }
     if (s.trust == null) s.trust = 50;
     if (s.salary == null) s.salary = 30;
     if (s.source == null) s.source = 'start';

@@ -1313,7 +1313,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <button id="sc-1592" onclick="setStartScenario(1592)">1592 개전</button>
       <button id="sc-1600" onclick="setStartScenario(1600)">1600 동인도회사</button>
     </div>
-    <div class="start-opt-note" id="start-mode-note">🫡 1575년 · 상관 휘하 견습 항해원으로 출발 — 총사령관(공적 1200·복무 1200일) 후 독립</div>
+    <div class="start-opt-note" id="start-mode-note">🫡 1575년 · 상관 휘하 견습 항해원으로 출발 — 총사령관(공적 2000·복무 730일) 후 독립</div>
     <div style="display:flex;gap:6px;margin-bottom:6px;">
       <button id="btn-mode-real" class="active" style="flex:1;" onclick="switchStartMode('real')">실존 인물</button>
       <button id="btn-mode-custom" style="flex:1;" onclick="switchStartMode('custom')">가상 인물</button>
@@ -13118,20 +13118,20 @@ function superiorPickFor(faction, heroId, yr){
   return id ? (HEROES_MASTER.find(x => x.id === id) || null) : null;
 }
 
-/* ---------- 신분 사다리 5단계 (v3.8.3 — 공적 문턱 + 최소 복무 일수 · v3.9.4 — 필요 공적 완화) ----------
+/* ---------- 신분 사다리 5단계 (v3.8.3 — 공적 문턱 + 최소 복무 일수 · v3.9.4 — 필요 공적 완화 · v3.9.30 — 공적↑·기간↓ 리밸런싱) ----------
    실제 해군 조직처럼 공적(merit)과 복무 일수(service days, 부하로 출발한 날부터)를 모두 채워야 승진한다.
-   v3.9.4: 복무 일수(60/240/600/1200일)는 그대로, 필요 공적만 100/300/650/1200 으로 낮춤(승진 정체 완화).
-   목표 곡선: 갑판장 2~4개월 · 선장 6~12개월 · 부제독 1.5~2.5년 · 총사령관 3~5년 (BALANCE_SIM_v383.md). */
+   v3.9.30: 공적이 빨리 쌓이는 데 비해 복무 기간이 길다는 피드백으로 필요 공적을 약 1.7~1.8배 올리고 복무 기간을 25~40% 줄였다(갑판장 180·45일 / 선장 550·150일 / 부제독 1100·360일 / 총사령관 2000·730일).
+   목표 곡선: 갑판장 1.5개월~ · 선장 5개월~ · 부제독 1년~ · 총사령관 2년~ (BALANCE_SIM_v383.md). */
 const SUPERIOR_RANKS = [
-  { min:0,    days:0,    name:'견습 항해원', call:'신참',     mult:1.0,  line:'쓸 만하구나. 배부터 익혀라.' },
-  { min:100,  days:60,   name:'갑판장',     call:'갑판장',   mult:1.20, line:'제법이군. 이제 갑판을 맡기지.' },
-  { min:300,  days:240,  name:'선장',       call:'선장',     mult:1.38, line:'배 한 척은 거뜬하군. 선장이라 불러도 되겠어.' },
-  { min:650,  days:600,  name:'부제독',     call:'부제독',   mult:1.66, line:'내 오른팔이다. 함대를 맡기마.' },
-  { min:1200, days:1200, name:'총사령관',   call:'총사령관', mult:1.95, line:'이제 네 배를 가질 때가 됐다. 독립을 허락하지.' }
+  { min:0,    days:0,   name:'견습 항해원', call:'신참',     mult:1.0,  line:'쓸 만하구나. 배부터 익혀라.' },
+  { min:180,  days:45,  name:'갑판장',     call:'갑판장',   mult:1.20, line:'제법이군. 이제 갑판을 맡기지.' },
+  { min:550,  days:150, name:'선장',       call:'선장',     mult:1.38, line:'배 한 척은 거뜬하군. 선장이라 불러도 되겠어.' },
+  { min:1100, days:360, name:'부제독',     call:'부제독',   mult:1.66, line:'내 오른팔이다. 함대를 맡기마.' },
+  { min:2000, days:730, name:'총사령관',   call:'총사령관', mult:1.95, line:'이제 네 배를 가질 때가 됐다. 독립을 허락하지.' }
 ];
-const SUPERIOR_MERIT_GOAL = 1200;        // v3.9.4 — 총사령관(공적 1200 · 복무 1200일)과 동일 (구 2000 → 1200)
+const SUPERIOR_MERIT_GOAL = 2000;        // v3.9.30 — 총사령관(공적 2000 · 복무 730일)과 동일 (구 v3.9.4 1200)
 const SUPERIOR_INDEP_SILVER = 2500;      // v3.7 — 은화 루트(구 1,200은 봉급 누적만으로 닿았음)
-const SUPERIOR_INDEP_SILVER_MIN_IDX = 2; // v3.8.3 — 은화 루트도 선장(공적 300 · 복무 240일) 이상
+const SUPERIOR_INDEP_SILVER_MIN_IDX = 2; // v3.8.3 — 은화 루트도 선장(공적 550 · 복무 150일) 이상
 function superiorServiceDays(s){
   if (!s) return 0;
   const start = (s.startDay == null) ? 0 : s.startDay;
@@ -13344,7 +13344,7 @@ function superiorMainHtml(){
       <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 야간 이탈</span><span class="sub">자유 독립</span></button>
     </div>
     ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 상관에게 복귀 (${esc(_supPortName)})</b><div class="ps-sub ok">항로 설정 · 이동 — 입항하면 ⚓ 상관 동행 출항 가능</div></button><div class="ps-note" id="sv-sup-away-note">⚠ 상관은 지금 <b>${esc(_supPortName)}</b>에 정박 중 — 그 항구로 돌아가야 상관 동행 원정을 출항할 수 있다.</div>` : ''}
-    ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>단독 파견(개인 임무)</b>은 <b>선장</b> 승진 시 해금 — 공적 300 · 복무 240일. 지금은 <b>⚓ 상관 동행 (원정 출항)</b>으로 공적을 쌓으세요.</div>` : ''}
+    ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>단독 파견(개인 임무)</b>은 <b>선장</b> 승진 시 해금 — 공적 ${SUPERIOR_RANKS[2].min} · 복무 ${SUPERIOR_RANKS[2].days}일. 지금은 <b>⚓ 상관 동행 (원정 출항)</b>으로 공적을 쌓으세요.</div>` : ''}
     ${!_unlocked && m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>견습·갑판장</b>은 새 개인 임무가 하달되지 않는다 — 진행 중인 임무의 완료·보고만 가능. <b>선장</b> 승진 시 단독 파견 해금.</div>` : ''}
     ${_unlocked && !m ? `<div class="ps-note" id="sv-handdown-wait">📜 개인 임무 하달 대기 — <b>⚓ 상관 동행</b>으로 항구 기착·전투를 함께하면 함장이 가끔 개인 임무를 하달한다.${_handReady ? ' (지금 하달 가능)' : ''}</div>` : ''}
     ${m ? `<div class="ps-note" id="sv-handdown-note">📜 함장 하달: <b>${esc(m.label)}</b> — ⚓ 상관 동행 중에도 기착·보고가 그대로 진행된다.</div>` : ''}
@@ -14126,6 +14126,8 @@ function superiorCompleteCompanionVoyage(){
   const stopMerit = cv.stopMerit != null ? cv.stopMerit : Math.max(1, Math.round((cv.rewardMerit || 0) / Math.max(1, nStops)));   // v3.9.20
   s.companionVoyage = null;
   if (!(s.mission && s.mission.type === 'voyage')) s.accompanied = false;
+  // v3.9.30 — 동행 완료 보고 시점에 상관 위치를 현재 항구로 확정 동기화 (개인 임무 병행 중 개인 임무 때문에 위치가 고정돼 "상관에게 복귀" 버튼이 뜨던 버그)
+  if (state.player && state.player.curPort){ s.portId = state.player.curPort; s.homePortId = state.player.curPort; }
   state.silver = (state.silver || 0) + (cv.rewardSilver || 0);
   s.trust = clamp((s.trust || 0) + (cv.trust || 3), 0, 100);
   state.stats = state.stats || {};
@@ -14365,6 +14367,8 @@ function superiorBlocksRoute(){
 /* ---------- 보고 분기 (v3.8: 정직 보고 단일 · 상관 항구/동행 시에만 즉시 · 원거리 복귀/서면 보고) ---------- */
 function superiorAccompanied(){
   const s = state && state.superior; if (!s) return false;
+  // v3.9.30 — 동행 원정(companionVoyage)이 실제로 진행 중이면 개인 임무가 병행 중이어도 같은 함대(동행)다
+  if (s.companionVoyage) return true;
   // v3.9.27 — 개인 임무(단독 파견) 중에는 동행이 아니다 (동행 플래그가 남아 있어도)
   if (s.mission && s.mission.type !== 'voyage') return false;
   return !!(s.accompanied || (s.mission && s.mission.type === 'voyage'));
@@ -14487,6 +14491,8 @@ function superiorReportResolve(mode){
   state.silver = (state.silver || 0) + silver;
   s.trust = clamp((s.trust || 0) + trust, 0, 100);
   s.mission = null;
+  // v3.9.30 — 같은 함대(동행 원정·기함 탑승)에서 임무 보고를 마쳤으면 상관 위치를 현재 항구로 확정 동기화
+  if (state.player && state.player.curPort && (superiorOnFlagship() || superiorAccompanied())){ s.portId = state.player.curPort; s.homePortId = state.player.curPort; }
   state.stats = state.stats || {};
   state.stats.superiorMissions = (state.stats.superiorMissions || 0) + 1;
   const _preRankIdx = superiorRankIdx(s.merit);
@@ -14636,6 +14642,8 @@ function superiorVoyage(){
 function superiorCompleteVoyage(){
   const s = state.superior, m = s && s.mission; if (!m) return;
   s.accompanied = false;
+  // v3.9.30 — 동행 항해 완료 시점에 상관 위치를 현재 항구로 확정 동기화
+  if (state.player && state.player.curPort){ s.portId = state.player.curPort; s.homePortId = state.player.curPort; }
   state.silver = (state.silver || 0) + m.rewardSilver;
   s.trust = clamp((s.trust || 0) + (m.trust || 3), 0, 100);
   s.mission = null;
@@ -14753,9 +14761,12 @@ function superiorCheckArrival(p){
   // v3.9.18 — 상관 위치: 동행(동행 출항·동행 항해·병행 원정) 중일 때만 함께 기착지로 이동해 항상 위치 일치 유지
   //   단독 이동(개인 임무·여객선 등)에는 상관이 정박한 항구에 머문다 → 🧭 상관에게 복귀 필요
   // v3.9.27 — 개인 임무(단독 파견: trade·patrol·convoy·spy·assault) 중에는 동행 플래그·병행 원정이 남아 있어도 s.portId 고정!
-  const _soloMission = !!(s.mission && s.mission.type !== 'voyage');
-  const _acc = !!(s.accompanied || (s.mission && s.mission.type === 'voyage') || s.companionVoyage) && !_soloMission;
-  if (_acc) s.portId = p.id;
+  // v3.9.30 — 동행 원정(companionVoyage)·동행 항해(voyage 임무) 중에는 개인 임무가 병행 중이어도 상관과 함께 이동 중이므로
+  //   기착지마다 s.portId·homePortId 동기화. (v3.9.27 단독 개인 임무 — 동행 없음 — 일 때만 상관 항구 고정)
+  const _compActive = !!(s.companionVoyage || (s.mission && s.mission.type === 'voyage'));
+  const _soloMission = !!(s.mission && s.mission.type !== 'voyage') && !_compActive;
+  const _acc = _compActive || (!!s.accompanied && !_soloMission);
+  if (_acc){ s.portId = p.id; s.homePortId = p.id; }
   // v3.9.15 — 동행 항해(개인 임무 병행) 기착 처리 — v3.9.18: 자동 출발 제거 · 정박 후 [⚓ 다음 기착지 출항] 버튼
   if (s.companionVoyage && typeof superiorCompanionVoyageStopVisited === 'function') superiorCompanionVoyageStopVisited(s, p);
   if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
@@ -14901,7 +14912,7 @@ function superiorIndependenceReady(){
 function superiorIndependenceVia(){
   const s = state.superior; if (!s) return null;
   const idx = superiorRankIdx(s.merit || 0, superiorServiceDays(s));
-  if ((s.merit || 0) >= SUPERIOR_MERIT_GOAL && idx >= SUPERIOR_RANKS.length - 1) return 'merit';   // 총사령관(공적 1200 · 복무 1200일)
+  if ((s.merit || 0) >= SUPERIOR_MERIT_GOAL && idx >= SUPERIOR_RANKS.length - 1) return 'merit';   // 총사령관(공적 2000 · 복무 730일)
   if (idx >= SUPERIOR_INDEP_SILVER_MIN_IDX && (state.silver || 0) >= SUPERIOR_INDEP_SILVER) return 'silver';   // 선장 이상 + 은화 2,500
   return null;
 }
@@ -15071,6 +15082,16 @@ function superiorAfterLoad(){
     if (!s.meritGoal || s.meritGoal !== SUPERIOR_MERIT_GOAL) s.meritGoal = SUPERIOR_MERIT_GOAL;   // v3.5 — 100→450, v3.8.3 — 450→2000, v3.9.4 — 2000→1200 세이브 호환
     if (s.startDay == null) s.startDay = 0;    // v3.8.3 — 복무 일수 기산일 (이전 세이브는 출발일=0으로 보고 지금까지 복무로 인정)
     if (s.rankIdx == null) s.rankIdx = superiorRankIdx(s.merit, superiorServiceDays(s));
+    // v3.9.30 — 승급 기준 상향(공적↑·기간↓) 세이브 호환: 이미 달성한 직급(s.rankIdx)은 강등되지 않도록 1회 보정
+    if (!s.rankPolicy3930){
+      const _rk = SUPERIOR_RANKS[Math.min(s.rankIdx || 0, SUPERIOR_RANKS.length - 1)];
+      if (_rk){
+        if ((s.merit || 0) < _rk.min) s.merit = _rk.min;
+        const _needD = _rk.days || 0;
+        if (superiorServiceDays(s) < _needD && state.dayCount != null) s.startDay = Math.min(s.startDay, (state.dayCount || 0) - _needD);
+      }
+      s.rankPolicy3930 = true;
+    }
     if (s.trust == null) s.trust = 50;
     if (s.salary == null) s.salary = 30;
     if (s.source == null) s.source = 'start';
