@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex,follow" />
   <title>롱이냐 숏이냐 — 실제 차트 주식 게임 · 140종 12턴</title>
   <meta name="description" content="종목명을 가린 실제 과거 일봉 차트 140종, 12턴 안에 매수·롱2x·현금·숏2x로 살아남는 무료 주식 차트 게임. 시드 1,000만 원에서 시작해 티어와 엔딩 7종에 도전." />
   <meta name="keywords" content="주식 게임, 차트 게임, 주식 차트 게임, 익명 차트, 매매 시뮬레이션, 주식 시뮬레이션 게임, 롱 숏 게임, 무료 웹게임, 롱이냐 숏이냐" />
   <meta name="theme-color" content="#0b0f19" />
-  <link rel="canonical" href="https://mkkplus1-star.github.io/chart-survival/" />
+  <link rel="canonical" href="https://mkkplus1-star.github.io/chart-survival/onestore/" />
   <link rel="manifest" href="/chart-survival/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/chart-survival/apple-touch-icon.png" />
   <meta property="og:type" content="website" />
@@ -15,7 +16,7 @@
   <meta property="og:locale" content="ko_KR" />
   <meta property="og:title" content="롱이냐 숏이냐 — 종목명 가린 실제 차트 140종, 12턴 생존" />
   <meta property="og:description" content="실제 과거 일봉 차트 12턴, 매수·롱2x·현금·숏2x 중 선택. 12턴이 끝나야 어떤 종목이었는지 공개됩니다. 당신의 티어는?" />
-  <meta property="og:url" content="https://mkkplus1-star.github.io/chart-survival/" />
+  <meta property="og:url" content="https://mkkplus1-star.github.io/chart-survival/onestore/" />
   <meta property="og:image" content="https://mkkplus1-star.github.io/chart-survival/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -570,6 +571,18 @@
     .prologue-sub-btns a.btn-start { text-decoration: none; text-align: center; display: block; color: #111827; }
     .prologue-links { flex: none; margin-top: 6px; font-size: 0.68rem; color: var(--muted); line-height: 1.45; text-align: center; }
     .prologue-links a { color: #94a3b8; text-decoration: underline; }
+
+    /* ===== 익명 실적 등급(펀더멘털 버킷) · 2026-12-31 ===== */
+    .fund-bar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; flex: none; margin-bottom: 5px; }
+    .fund-pill { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 8px; padding: 3px 4px; text-align: center; line-height: 1.2; }
+    .fund-pill span { display: block; color: var(--muted); font-size: 0.55rem; margin-bottom: 0; letter-spacing: 0.2px; }
+    .fund-pill strong { display: block; font-size: 0.65rem; font-weight: 800; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (min-width: 470px) { .fund-bar { grid-template-columns: repeat(4, 1fr); } }
+    .fg-up { color: #fca5a5 !important; } .fg-dn { color: #93c5fd !important; } .fg-good { color: #6ee7b7 !important; } .fg-warn { color: #fcd34d !important; } .fg-mute { color: #94a3b8 !important; }
+    .fund-reveal { margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: rgba(59, 130, 246, 0.10); border: 1px solid rgba(96, 165, 250, 0.30); }
+    .fr-title { font-size: 0.7rem; font-weight: 800; color: #93c5fd; margin-bottom: 2px; }
+    .fr-line { font-size: 0.68rem; color: #cbd5e1; line-height: 1.38; }
+    .fr-src { font-size: 0.57rem; color: #64748b; margin-top: 2px; line-height: 1.3; }
   </style>
   <script type="application/ld+json">
   {
@@ -600,7 +613,7 @@
           {
             "@type": "Question",
             "name": "실제 주식 시세로 하는 게임인가요?",
-            "acceptedAnswer": { "@type": "Answer", "text": "네. 국내외 실제 상장 종목 140개의 과거 일봉(OHLCV)을 사용합니다. 종목명과 기간은 12턴이 끝나야 공개되며, 차트는 과거 데이터 기반이라 투자 조언이 아닙니다." }
+            "acceptedAnswer": { "@type": "Answer", "text": "네. 국내외 실제 상장 종목 140개의 과거 일봉(OHLCV)을 사용합니다. 종목명과 기간은 12턴이 끝나야 공개되며, 가상의 게임 머니로 즐기는 교육·오락용 과거 차트 시뮬레이션이며 실제 금전 거래·투자 권유가 아닙니다." }
           },
           {
             "@type": "Question",
@@ -636,7 +649,8 @@
         <div>💵 <strong>현금도 비용</strong> · 현금 보유 턴당 −0.45% (생활비·물가)</div>
         <div>🔥 <strong>연승 보너스</strong> · 2연승부터 적중 시 자산 +1% · 2x 수수료 턴당 0.25% · 진입가 ±30% 청산</div>
         <div>💰 <strong>초과수익 α</strong> · 단순 보유 대비 +10%p면 시드 +6%, −10%p면 −4%</div>
-        <div>🎉 <strong>실제 차트 공개</strong> · 12턴 뒤 실제 종목명·기간·수익률 공개</div>
+        <div>📊 <strong>익명 실적 등급</strong> · 매출 성장·수익성·밸류·재무 안정 4개 구간 등급만 표시 (금액·업종·연도·종목명 비공개)</div>
+        <div>🎉 <strong>실제 차트 공개</strong> · 12턴 뒤 실제 종목명·기간·수익률과 실제 실적·재무 수치 공개</div>
         <div id="ruleRewind" style="display:none;">↩️ <strong>되돌리기·전망</strong> · 광고를 보고 직전 1턴 복구 / 단기 전망 (판당 1회)</div>
       </div>
       <button class="btn-start" id="startBtn" onclick="enterGame()">🚀 1,000만 원 들고 실전 투입하기</button>
@@ -644,7 +658,7 @@
         <button class="btn-start" id="freshBtn" onclick="enterFresh()">🔄 처음부터하기</button>
       </div>
       <p id="collectionText" style="font-size:0.7rem;color:var(--accent);margin-top:8px;line-height:1.4;"></p>
-      <p style="font-size:0.68rem;color:var(--muted);margin-top:4px;line-height:1.45;">과거 실제 일봉 데이터 기반 게임 · 투자 조언 아님 (Naver Finance 일봉, 수정주가) · <a href="/privacy.html" target="_blank" rel="noopener" style="color:#94a3b8;text-decoration:underline;">개인정보처리방침</a></p>
+      <p style="font-size:0.64rem;color:var(--muted);margin-top:4px;line-height:1.35;">가상의 게임 머니로 즐기는 교육·오락용 과거 차트 시뮬레이션 · 실제 금전 거래·환전·투자 권유 아님 (Naver Finance 일봉, 수정주가) · <a href="/privacy.html" target="_blank" rel="noopener" style="color:#94a3b8;text-decoration:underline;">개인정보처리방침</a></p>
     </div>
   </div>
 
@@ -682,6 +696,13 @@
         <div class="health-pill" title="최근 5거래일 평균 거래량 ÷ 20거래일 평균 (보이는 캔들 기준)"><span>거래량 5일/20일</span><strong id="hpVol">-</strong></div>
         <div class="health-pill" title="5일 이동평균이 20일 이동평균보다 위(+)인지 아래(−)인지"><span>20일선 이격</span><strong id="hpMa">-</strong></div>
         <div class="health-pill" title="최근 30거래일 최고가 대비 현재가 위치"><span>30일 고점 대비</span><strong id="hpHigh">-</strong></div>
+      </div>
+
+      <div class="fund-bar" id="fundBar" aria-label="익명 실적 등급 (금액·업종·연도·종목명 비공개)">
+        <div class="fund-pill" title="기준 회계연도 매출액의 전년 대비 증가율 구간 (금액 비공개)"><span>매출 성장</span><strong id="fundRev">-</strong></div>
+        <div class="fund-pill" title="기준 회계연도 영업이익률·흑자 추이 구간 (금액 비공개)"><span>수익성</span><strong id="fundProf">-</strong></div>
+        <div class="fund-pill" title="기준 회계연도 말 PER·PBR 구간 (수치 비공개)"><span>밸류</span><strong id="fundVal">-</strong></div>
+        <div class="fund-pill" title="기준 회계연도 말 부채비율 구간 (수치 비공개)"><span>재무 안정</span><strong id="fundDebt">-</strong></div>
       </div>
 
       <div class="stats">
@@ -759,7 +780,7 @@
     </div>
 
     <div class="ad-banner" id="adBanner" style="display:none"></div>
-    <p style="font-size:0.7rem;color:var(--muted);text-align:center;">과거 실제 일봉 데이터 기반 게임 · 투자 조언 아님 · <a href="/privacy.html" target="_blank" rel="noopener" style="color:#94a3b8;text-decoration:underline;">개인정보처리방침</a></p>
+    <p style="font-size:0.6rem;color:var(--muted);text-align:center;line-height:1.3;">가상 게임 머니로 즐기는 교육·오락용 과거 차트 시뮬레이션 · 실제 금전 거래·환전·투자 권유 아님 · <a href="/privacy.html" target="_blank" rel="noopener" style="color:#94a3b8;text-decoration:underline;">개인정보처리방침</a></p>
   </div>
 
   <!-- 마진콜 모달 -->
@@ -797,6 +818,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="data-ohlcv.js"></script>
+  <script src="data-fundamentals.js"></script>
   <script>
     // ================= 롱이냐 숏이냐 · 실제 일봉 데이터 기반 (2026-12-31 보완판) =================
     let soundOn = true;
@@ -855,6 +877,69 @@
     const AD_STATE_KEY = "chart_survival_ad_state";
 
     const STOCKS = (window.CHART_DATA && Array.isArray(window.CHART_DATA.s)) ? window.CHART_DATA.s : [];
+
+    // ===== 익명 실적 등급(펀더멘털 버킷) — 실제 공시 재무 수치를 구간 등급으로만 노출 =====
+    // 플레이 중에는 금액·업종·연도·종목명을 절대 표시하지 않는다. 실제 수치는 12턴 종료 후 공개 화면에서만.
+    const FUND_DATA = (window.CHART_FUND && Array.isArray(window.CHART_FUND.s)) ? window.CHART_FUND.s : [];
+    const FUND_LABEL = {
+      rev: { "급성장": "급성장 (+30%↑)", "성장": "성장 (+10~30%)", "보합": "보합 (±10%)", "역성장": "역성장 (−10%↓)" },
+      prof: { "흑자 확대": "흑자 확대", "고수익": "고수익 (이익률 15%↑)", "흑자 유지": "흑자 유지", "흑자 전환": "흑자 전환", "적자 축소": "적자 축소", "적자 지속": "적자 지속", "적자 전환": "적자 전환" },
+      val: { "저평가권": "저평가권", "적정권": "적정권", "고평가권": "고평가권", "적자": "적자 (PER 산정불가)" },
+      debt: { "우량": "우량", "보통": "보통", "부담": "부담" }
+    };
+    const FUND_TONE = {
+      rev: { "급성장": "fg-up", "성장": "fg-up", "보합": "fg-mute", "역성장": "fg-dn" },
+      prof: { "흑자 확대": "fg-good", "고수익": "fg-good", "흑자 유지": "fg-good", "흑자 전환": "fg-good", "적자 축소": "fg-warn", "적자 지속": "fg-dn", "적자 전환": "fg-dn" },
+      val: { "저평가권": "fg-good", "적정권": "fg-mute", "고평가권": "fg-warn", "적자": "fg-dn" },
+      debt: { "우량": "fg-good", "보통": "fg-mute", "부담": "fg-warn" }
+    };
+    function getFund(idx) { const f = FUND_DATA[idx]; return (f && Array.isArray(f.b)) ? f : null; }
+    function renderFundBar() {
+      const f = getFund(currentStockIdx);
+      const elIds = { rev: "fundRev", prof: "fundProf", val: "fundVal", debt: "fundDebt" };
+      Object.keys(elIds).forEach((k, i) => {
+        const el = document.getElementById(elIds[k]);
+        if (!el) return;
+        const code = f ? f.b[i] : null;
+        el.textContent = code ? (FUND_LABEL[k][code] || code) : "—";
+        el.className = code ? (FUND_TONE[k][code] || "") : "fg-mute";
+      });
+    }
+    function fmtFundMoney(v, u) {
+      if (v === null || v === undefined) return "—";
+      if (u === "KR") return v >= 10000 ? (v / 10000).toFixed(1) + "조 원" : Math.round(v).toLocaleString() + "억 원";
+      const eok = v / 100;
+      if (eok >= 10000) return (eok / 10000).toFixed(2) + "조 달러";
+      return (eok >= 1000 ? Math.round(eok).toLocaleString() : eok.toFixed(1)) + "억 달러";
+    }
+    function fundRevealHtml(idx) {
+      const f = getFund(idx);
+      if (!f) {
+        return `<div class="fund-reveal"><div class="fr-title">📊 실제 실적·재무</div><div class="fr-line">이 종목은 공시 시점 차이로 기준 연도 연간 실적 대조가 되지 않아 확인 불가(—)로 표시했습니다.</div></div>`;
+      }
+      const kr = f.u === "KR";
+      const fyTxt = kr ? `${f.fy} 회계연도 연간 결산(공시 재무제표)` : `FY${f.fy} 회계연도 · 마감 ${f.pe || ""}`;
+      const signed = (x, d) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d) + "%";
+      const l1 = `매출 ${fmtFundMoney(f.rv, f.u)} (YoY ${signed(f.ry, 1)})` +
+        (f.op !== null && f.op !== undefined ? ` · 영업이익 ${fmtFundMoney(f.op, f.u)} (이익률 ${f.om.toFixed(1)}%)` : ` · 영업이익 미공시(금융지주)`);
+      const t = [];
+      if (f.eps !== null && f.eps !== undefined) t.push(`EPS ${kr ? Math.round(f.eps).toLocaleString() + "원" : "$" + f.eps.toFixed(2)}`);
+      t.push(f.per !== null && f.per !== undefined && f.per > 0 ? `PER ${f.per.toFixed(1)}배` : "PER —(적자·산정불가)");
+      if (f.pbr !== null && f.pbr !== undefined) t.push(`PBR ${f.pbr.toFixed(2)}배`);
+      t.push(f.debt !== null && f.debt !== undefined ? `부채비율 ${f.debt.toFixed(1)}%` + (f.b[3] ? "" : " (금융지주·등급 제외)") : "부채비율 —");
+      const srcTxt = f.src === "nv" ? "네이버금융 기업실적분석(연간 실적표)" : (f.src === "sc" ? "stockanalysis.com + SEC EDGAR 공시" : "stockanalysis.com(SEC·DART 공시 집계)");
+      const extra = f.pb === "net" ? `<div class="fr-line">※ 영업이익 미공시 금융지주 → 수익성 등급은 당기순이익 추이 기준</div>` : "";
+      return `<div class="fund-reveal"><div class="fr-title">📊 실제 실적·재무 · ${fyTxt}</div>` +
+        `<div class="fr-line">${l1}</div><div class="fr-line">${t.join(" · ")}</div>${extra}` +
+        `<div class="fr-src">출처: ${srcTxt} · 기준 연도는 차트 시작 직전 회계연도</div></div>`;
+    }
+
+    // 원스토어 브리지에서 광고가 실패·미완료로 끝나면 되돌리기/전망 버튼 상태를 풀어준다.
+    window.addEventListener("cs-ad-failed", () => {
+      rwPending = false;
+      updateAdButtons();
+      toast("광고를 끝까지 보지 않아 보상이 지급되지 않았습니다");
+    });
     const INITIAL_CANDLES = 30;
     const STEP_CANDLES = 5;
     const MAX_TURNS = 12;
@@ -1692,6 +1777,7 @@
         </div>
         <div class="alpha-line ${alphaCls}">${alphaLine}</div>
         <div class="fact-line">📈 실제 일봉 요약: 90거래일 ${f.rAll >= 0 ? "+" : ""}${f.rAll.toFixed(1)}% · 최대 낙폭 ${f.mdd.toFixed(1)}% · 거래량 5/20일 최대 ${f.maxVolRatio.toFixed(1)}배 · RSI ${f.rsiMin.toFixed(0)}~${f.rsiMax.toFixed(0)}</div>
+        ${fundRevealHtml(currentStockIdx)}
         <div class="collect-line">📚 종목 도감 ${collection.length}/${STOCKS.length}${r.newly ? " · 🆕 신규 등록!" : ""}</div>
       `;
       drawEquity();
@@ -1752,6 +1838,7 @@
       const gb = document.getElementById("guidanceBox"); if (gb) gb.style.display = "none";
       setButtonsDisabled(false);
       updateSeasonBar();
+      renderFundBar();
       updateUI();
       updateAdButtons();
       saveProgress();
@@ -1996,7 +2083,7 @@
       x.fillStyle = "#94a3b8"; x.font = `500 27px ${CF}`;
       x.fillText(buildChallengeUrl().replace(/^https?:\/\//, ""), 84, 978);
       x.fillStyle = "#64748b"; x.font = `500 22px ${CF}`;
-      x.fillText("과거 실제 일봉 데이터 기반 게임 · 투자 조언 아님", 84, 1024);
+      x.fillText("가상 게임 머니 교육·오락용 과거 차트 · 실제 거래·투자 권유 아님", 84, 1024);
       return cv;
     }
     function downloadBlob(blob, name) {
@@ -2130,5 +2217,7 @@
     });
 
   </script>
+<!-- 원스토어 Web 상품 전용 브리지 (원스토어 빌드에서만 로드) -->
+<script type="module" src="./one-bridge.js"></script>
 </body>
 </html>
