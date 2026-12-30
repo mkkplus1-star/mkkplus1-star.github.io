@@ -883,7 +883,7 @@
       for (let i = 0; i < rows.length; i++) {
         const z = rows[i].split(".");
         const o = prev + unzig(z[0]), h = prev + unzig(z[1]), l = prev + unzig(z[2]), c = prev + unzig(z[3]);
-        const v = parseInt(z[4], 36) * 1000;
+        const v = unzig(z[4]) * 1000;
         out.push({ o: +(o / sc).toFixed(3), h: +(h / sc).toFixed(3), l: +(l / sc).toFixed(3), c: +(c / sc).toFixed(3), v });
         prev = c;
       }
