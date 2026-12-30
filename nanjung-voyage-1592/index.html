@@ -171,7 +171,7 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 #region-chips button .ck{color:#7fe08a;font-weight:900;margin-left:2px}
 
 #toast{position:absolute;left:50%;top:74px;transform:translateX(-50%);background:rgba(20,14,9,0.9);color:#f8ecd2;
-  border:1.5px solid var(--gold);border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;z-index:25;pointer-events:none;
+  border:1.5px solid var(--gold);border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;z-index:300;pointer-events:none;
   opacity:0;transition:opacity .25s;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
 #toast.show{opacity:1}
 
@@ -1122,6 +1122,9 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 .cmd-cap-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px;min-width:0}
 .cmd-cap-row .ship-cap-sel{flex:1 1 120px;min-width:0;max-width:100%;height:30px;font-size:11px;padding:2px 4px;border-radius:6px;border:1px solid #b9a06a;background:#fffdf5;color:#2a2114}
 .cmd-fm-btn{flex:0 0 auto;font-size:11px;min-height:30px;padding:2px 7px;white-space:nowrap}
+/* v3.9.38 — locked dispatch button: transparent tap catcher over the disabled button (mobile toast feedback) */
+.cmd-fm-wrap{position:relative;display:inline-flex;flex:0 0 auto}
+.cmd-fm-wrap .cmd-fm-hit{position:absolute;inset:0;border-radius:6px;cursor:not-allowed;z-index:1}
 .cmd-cap-eff{font-size:10px;line-height:1.3;color:#4a3410;margin-top:2px;white-space:normal}
 .cmd-cap-eff.muted{color:#8a7a5c;font-weight:600}
 .fm-active{display:flex;flex-direction:column;gap:3px;margin:5px 0 2px}
@@ -19373,7 +19376,7 @@ function cmdShipCaptainHtml(i, nm, isFlag){
     return `<div class="cmd-cap-row" data-cap="locked">` +
       `<span class="tiny cap-at">👤 함장</span>` +
       `<select class="ship-cap-sel" id="ship-cap-${i}" disabled title="${_lk}"><option value="">— 선임할 함장 —</option></select>` +
-      `<button class="small paper-btn cmd-fm-btn" id="cmd-fm-${i}" disabled title="${_lk}">🛰 파견</button>` +
+      `<span class="cmd-fm-wrap"><button class="small paper-btn cmd-fm-btn" id="cmd-fm-${i}" disabled title="${_lk}">🛰 파견</button><span class="cmd-fm-hit" id="cmd-fm-hit-${i}" onclick="fleetMissionLockedToast(${i})" title="${_lk}"></span></span>` +
       `<span class="tiny cmd-admin-lock-txt" id="cmd-admin-lock-${i}">${_lk}</span></div>`;
   }
   const capName = (typeof shipCaptainOf === 'function') ? shipCaptainOf(i) : null;
@@ -19388,11 +19391,26 @@ function cmdShipCaptainHtml(i, nm, isFlag){
     `<span class="tiny cap-at">👤 함장</span>` +
     `<select class="ship-cap-sel" id="ship-cap-${i}" data-idx="${i}" onchange="assignShipCaptain(${i}, this.value)" title="이 배의 함장 지정 — 선실 겸임 불가 · 편대장 1척 / 부제독 3척">${opts}</select>` +
     warn +
-    `<button class="small paper-btn cmd-fm-btn" id="cmd-fm-${i}" onclick="openFleetMissionModal(${i})" ${_dispLock}>🛰 파견</button>` +
+    `<span class="cmd-fm-wrap"><button class="small paper-btn cmd-fm-btn" id="cmd-fm-${i}" onclick="openFleetMissionModal(${i})" ${_dispLock}>🛰 파견</button>${_admin ? '' : `<span class="cmd-fm-hit" id="cmd-fm-hit-${i}" onclick="fleetMissionLockedToast(${i})" title="🔒 부제독 이상·독립 후 해금 (파견)"></span>`}</span>` +
     `</div>` +
     (capName
       ? `<div class="tiny cmd-cap-eff" id="cmd-cap-eff-${i}">⚔ ${esc(shipCaptainBonusText(capName))}</div>`
       : `<div class="tiny cmd-cap-eff muted" id="cmd-cap-eff-${i}">함장을 선임하면 해전 보정 · 파견 미션이 열립니다</div>`);
+}
+/* v3.9.38 — 잠금 파견 버튼(disabled)을 모바일에서 탭하면 잠금 사유 토스트 (PC title 툴팁 대체 피드백) */
+function fleetMissionDispatchLockReason(){
+  if (!state) return '';
+  const s = state.superior; if (!s) return '';
+  const ri = (typeof superiorRankIdx === 'function') ? superiorRankIdx(s.merit || 0, superiorServiceDays(s)) : 0;
+  const cur = (typeof V36_COMMAND_RANK_LABEL !== 'undefined') ? (V36_COMMAND_RANK_LABEL[ri] || '') : '';
+  if (typeof v36CommandLimit === 'function' && v36CommandLimit(state) < 2) return `🔒 편대장 이상·독립 후 해금 — 함대 파견 (현재 ${cur})`;
+  if (typeof superiorHasFleetAdmin === 'function' && !superiorHasFleetAdmin(state)) return `🔒 부제독 이상·독립 후 해금 — 함대 파견 (현재 ${cur})`;
+  return '';
+}
+function fleetMissionLockedToast(idx){
+  const why = fleetMissionDispatchLockReason() || '🔒 편대장 이상·독립 후 해금 — 함대 파견';
+  toast(why, 2800);
+  return why;
 }
 function openCommandModal(){
   if (!state) return;
@@ -29852,6 +29870,9 @@ function openFleetMissionModal(idx){
   if (!chk.ok){ toast(`⚓ ${ship} — ${chk.why}`, 2400); return; }
   const capName = chk.captain;
   const lowLoy = officerLoyaltyOf(capName) < CREW_DESERT_LOYALTY;
+  // v3.9.38 — 파견 시 남은 함대 적재 한도 초과로 차단될 경우 모달 안에 미리 경고 (모바일에서도 이유가 보이게)
+  const cargoWarn = (typeof fleetCargoWouldOverflowAfterRemoving === 'function' && fleetCargoWouldOverflowAfterRemoving([idx]))
+    ? `<div class="fm-warn" id="fm-cargo-warn">📦 이 배를 파견하면 남은 함대의 적재 한도가 줄어 보급·화물이 넘칩니다 — 보급·화물을 먼저 줄여 주세요</div>` : '';
   __fmEscortPick = [];   // v3.9.28 — 모달을 열 때마다 호위선 선택 초기화
   const cards = FLEET_MISSION_ORDER.map(kind => {
     const d = FLEET_MISSION_KINDS[kind];
@@ -29865,6 +29886,7 @@ function openFleetMissionModal(idx){
   }).join('');
   const html = `<div class="fm-head"><b>${esc(ship)}</b> · 함장 <b>${esc(capName)}</b> ${loyaltyBadge(capName)}</div>` +
     (lowLoy ? `<div class="fm-warn">⚠ 함장 충성 ${officerLoyaltyOf(capName)} — 명령 불복·탈주 위험 (파견 중 배를 몰고 이탈할 수 있고, 귀환 시 충성 30 미만이면 탈주)</div>` : '') +
+    cargoWarn +
     fleetMissionEscortPickLineHtml(idx, ship) +
     `<div class="fm-list">${cards}</div>` +
     `<div class="sc-note">파견 중인 배는 함대에서 빠져 해전·유지비·적재에서 제외되고, 하루(항해 일수)마다 자동 진행된다. 완료되면 파견 보고가 도착한다. 호위선의 실효 스펙(개조 반영)과 호위 함장 능력치(충성 배율)만큼 미션이 달라진다 — 무함장은 배 스펙만 반영.</div>`;
