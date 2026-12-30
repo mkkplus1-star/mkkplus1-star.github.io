@@ -1202,6 +1202,31 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 .grow-player-line .grow-pill{font-size:8.5px;line-height:13px}
 @media (max-width:390px){ .grow-pill{font-size:8.5px} }
 
+/* ===== v3.9.31 — 함장 개인 임무 하달 팝업 (모바일 한눈에 읽기) ===== */
+.hd-box{max-width:560px}
+.hd-head{margin-bottom:6px}
+.hd-head .pt-md{width:54px;height:54px}
+.hd-say p{font-size:12.5px;line-height:1.4;margin:0}
+.hd-say #sv-hd-name{font-size:13px}
+.hd-card{border:2px solid var(--gold);border-radius:8px;background:#fff7e2;padding:6px 9px;margin:6px 0 6px;display:flex;flex-direction:column;gap:4px}
+.hd-row{display:flex;gap:7px;align-items:flex-start;font-size:12px;line-height:1.4}
+.hd-row .k{flex:0 0 auto;min-width:38px;color:#7a5a22;font-weight:800;white-space:nowrap}
+.hd-row .v{flex:1 1 auto;min-width:0;font-weight:800;color:var(--ink);overflow-wrap:anywhere;white-space:normal}
+.hd-penalty{color:#7a2a1a;background:#fbece4;border-color:#c8867a}
+.hd-penalty b{color:#a3241a}
+.hd-escort{color:#2c6a37;background:#e9f3e2;border-color:#8ab07a}
+.hd-acts{display:flex;flex-direction:column;gap:6px;margin-top:7px}
+.hd-acts .hd-accept{background:linear-gradient(180deg,#eaf5df,#cfe4bd);border-color:#7a9a5a;min-height:46px;padding:7px 6px}
+.hd-acts .hd-defer{background:linear-gradient(180deg,#fbeee8,#f0d8cf);border-color:#c8867a;min-height:46px;padding:7px 6px}
+.hd-acts .hd-defer b{color:#8a2a1a}
+.hd-acts .paper-btn b{font-size:13px;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip}
+.hd-acts .paper-btn .ps-sub{font-size:10px;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip}
+@media (max-width:700px){
+  .hd-acts .paper-btn b{font-size:12px}
+  .hd-acts .paper-btn .ps-sub{font-size:9px}
+  .hd-say p{font-size:11.5px}
+}
+
 </style>
 </head>
 <body>
@@ -1456,6 +1481,17 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <button class="small" onclick="closeSuperiorModal()">닫기</button>
     </div>
     <div id="sv-body"></div>
+  </div>
+</div>
+
+<!-- v3.9.31 — 함장 개인 임무 하달 팝업 (무음 자동 배정 폐지 · 수락/보류 선택) -->
+<div class="modal-overlay" id="sv-handdown-modal" onclick="if(event.target===this)closeHanddownModal()">
+  <div class="modal-box sv-box hd-box">
+    <div class="modal-head">
+      <h2 id="sv-hd-title" style="font-size:16px;">📜 함장 명령 하달</h2>
+      <button class="small" id="sv-hd-close" onclick="closeHanddownModal()">닫기</button>
+    </div>
+    <div id="sv-hd-body"></div>
   </div>
 </div>
 
@@ -4062,6 +4098,16 @@ function drawFleetAnchorMarker(c){
     c.fillStyle = col; c.fillText(tag, fs.x, ty);
   }
 }
+/* v3.9.31 — 지도 상관 마커 정보: 동행 중일 때만 내 배 옆에 표시, 비동행 시에는 상관이 정박한 항구 위치에만 표시 */
+function superiorMapMarkerInfo(){
+  const s = state && state.superior; if (!s) return null;
+  const _supAcc = (typeof superiorAccompanied === 'function') ? superiorAccompanied() : !!(s.companionVoyage || s.accompanied);
+  if (_supAcc) return { mode: 'ship', name: s.name };
+  const pid = s.portId;
+  const sp = pid ? getPort(pid) : null;
+  if (!sp) return null;
+  return { mode: 'port', name: s.name, portId: pid, portName: sp.name, x: sp.x, y: sp.y };
+}
 /* 플레이어 배·항적·상관 마커 — 공용 (flat: 항적을 world 변환으로 직접) */
 function drawShipAndMarkers(c, w, h, p, flat){
   const ps = worldToScreen(p.x, p.y);
@@ -4102,20 +4148,38 @@ function drawShipAndMarkers(c, w, h, p, flat){
     c.beginPath(); c.arc(wx2, wy2, 1.8, 0, Math.PI * 2); c.fillStyle = '#ffd76a'; c.fill();
     c.restore();
   }
-  // 🫡 v3.4 상관 함대 마커 (부하 모드 — 상관과 동행)
-  if (state.superior) {
-    const sx2 = ps.x + 27, sy2 = ps.y - 23;
-    c.beginPath(); c.moveTo(ps.x, ps.y); c.lineTo(sx2, sy2); c.strokeStyle = 'rgba(232,195,108,0.55)'; c.lineWidth = 1.6; c.setLineDash([4, 4]); c.stroke(); c.setLineDash([]);
-    c.beginPath(); c.arc(sx2, sy2, 11, 0, Math.PI * 2); c.fillStyle = 'rgba(22,15,9,0.92)'; c.fill();
-    c.strokeStyle = '#e8c36c'; c.lineWidth = 2.2; c.stroke();
-    c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffe9b0'; c.fillText('🫡', sx2, sy2 + 1);
-    if (screenPpd() > 10) {
-      c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-      const tag = '상관 ' + state.superior.name;
-      c.fillStyle = 'rgba(15,20,26,0.85)'; c.fillText(tag, sx2 + 1, sy2 - 15);
-      c.fillStyle = '#ffe9b0'; c.fillText(tag, sx2, sy2 - 16);
+  // 🫡 v3.9.31 상관 마커 — 동행 중일 때만 내 배 옆(점선+🫡+상관 이름) · 비동행 시에는 상관이 있는 항구 위치에 배지로 표시
+  (function(){
+    const mk = (typeof superiorMapMarkerInfo === 'function') ? superiorMapMarkerInfo() : null;
+    if (!mk) return;
+    if (mk.mode === 'ship'){
+      const sx2 = ps.x + 27, sy2 = ps.y - 23;
+      c.beginPath(); c.moveTo(ps.x, ps.y); c.lineTo(sx2, sy2); c.strokeStyle = 'rgba(232,195,108,0.55)'; c.lineWidth = 1.6; c.setLineDash([4, 4]); c.stroke(); c.setLineDash([]);
+      c.beginPath(); c.arc(sx2, sy2, 11, 0, Math.PI * 2); c.fillStyle = 'rgba(22,15,9,0.92)'; c.fill();
+      c.strokeStyle = '#e8c36c'; c.lineWidth = 2.2; c.stroke();
+      c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffe9b0'; c.fillText('🫡', sx2, sy2 + 1);
+      if (screenPpd() > 10) {
+        c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+        const tag = '상관 ' + state.superior.name;
+        c.fillStyle = 'rgba(15,20,26,0.85)'; c.fillText(tag, sx2 + 1, sy2 - 15);
+        c.fillStyle = '#ffe9b0'; c.fillText(tag, sx2, sy2 - 16);
+      }
+    } else if (mk.mode === 'port'){
+      const sps = worldToScreen(mk.x, mk.y); if (sps.vis === false) return;
+      if (sps.x < -60 || sps.x > mapW + 60 || sps.y < -40 || sps.y > mapH + 40) return;
+      const bx = sps.x, by = sps.y - 20;
+      c.beginPath(); c.arc(sps.x, sps.y, 13, 0, Math.PI * 2); c.strokeStyle = 'rgba(232,195,108,0.55)'; c.lineWidth = 1.6; c.setLineDash([3, 3]); c.stroke(); c.setLineDash([]);
+      c.beginPath(); c.arc(bx, by, 9, 0, Math.PI * 2); c.fillStyle = 'rgba(22,15,9,0.92)'; c.fill();
+      c.strokeStyle = '#e8c36c'; c.lineWidth = 2; c.stroke();
+      c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffe9b0'; c.fillText('🫡', bx, by + 1);
+      const tag = '상관 ' + mk.name;
+      c.font = 'bold 10.5px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      const tw = c.measureText(tag).width;
+      c.fillStyle = 'rgba(15,20,26,0.82)';
+      if (c.roundRect){ c.beginPath(); c.roundRect(bx - tw / 2 - 4, by - 26, tw + 8, 15, 4); c.fill(); } else c.fillRect(bx - tw / 2 - 4, by - 26, tw + 8, 15);
+      c.fillStyle = '#ffe9b0'; c.fillText(tag, bx, by - 14);
     }
-  }
+  })();
   // ⛓ v3.9.15 — 선상 포로: 적 호송선 마커(붉은 사슬 테두리 + 이름)
   if (state.captivity && (typeof prisonMode === 'function' ? prisonMode(state.captivity) : state.captivity.mode) === 'ship') {
     const cc = state.captivity;
@@ -8761,6 +8825,11 @@ function closeGenericModal(opts){
     if (state.superior && state.superior.mission && state.superior.mission.stage === 'report'
         && (typeof superiorCanReportNow !== 'function' || superiorCanReportNow())) superiorReportPrompt();
   }, 45);
+  // v3.9.31 — 다른 모달(동행 완료 결과창 등)이 닫히면 대기 중인 함장 하달 팝업을 띄운다 (무음 배정 없음)
+  setTimeout(() => {
+    if (!state || document.querySelector('.modal-overlay.show')) return;
+    if (typeof superiorHanddownFlushPending === 'function') superiorHanddownFlushPending();
+  }, 420);
   // v3.9.2 — 원스토어 전면광고: 해전/공성 결과창을 닫은 직후에만(텀 600초·일 3회·초반 보호·빈 지면 미호출)
   if (_wasBattleResult && typeof ostAdMaybeInterstitial === 'function') setTimeout(() => { ostAdMaybeInterstitial('battle_result'); }, 350);
 }
@@ -13309,7 +13378,9 @@ function superiorMainHtml(){
   const _compNextName = _compNext ? ((getPort(_compNext.id) || {}).name || '-') : '';
   const _compDocked = !!(_comp && _comp.dockedAt && _comp.dockedAt === state.player.curPort);
   const _compBrief = _compDocked ? superiorCompanionStopBrief(s, _comp, getPort(_comp.dockedAt)) : '';
-  const _handReady = (typeof superiorHandReady === 'function') ? superiorHandReady(s) : false;
+  // v3.9.31 — 하달 대기 후보(s.pendingHanddown)가 있으면 언제든 [📋 개인 임무]로 하달 팝업을 다시 열 수 있다
+  const _pendingHand = !!s.pendingHanddown;
+  const _handReady = ((typeof superiorHandReady === 'function') ? superiorHandReady(s) : false) || _pendingHand;
   const _missionSub = s.pendingReport ? '✉️ 서면 이동 중' : (m ? (m.stage === 'report' ? '📜 보고 대기 · 함장 하달' : '📜 함장 하달: ' + m.label) : (_handReady ? '📜 하달 대기 — 눌러 확인' : '⏳ 하달 대기 (동행 기착·전투 후)'));
   const _srcBadge = s.source === 'recruited' ? '등용 수락 출신' : (s.source === 'surrender' ? '항복 출신' : '자원 부하');
   const _voyageLb = _comp ? (_compNext ? `⚓ 다음 기착지 출항 (${_compNextName})` : `⚓ 원정 완료·보고 (보너스 +${_comp.bonusMerit || 0})`) : '⚓ 상관 동행 (원정 출항)';
@@ -13346,7 +13417,7 @@ function superiorMainHtml(){
     ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 상관에게 복귀 (${esc(_supPortName)})</b><div class="ps-sub ok">항로 설정 · 이동 — 입항하면 ⚓ 상관 동행 출항 가능</div></button><div class="ps-note" id="sv-sup-away-note">⚠ 상관은 지금 <b>${esc(_supPortName)}</b>에 정박 중 — 그 항구로 돌아가야 상관 동행 원정을 출항할 수 있다.</div>` : ''}
     ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>단독 파견(개인 임무)</b>은 <b>선장</b> 승진 시 해금 — 공적 ${SUPERIOR_RANKS[2].min} · 복무 ${SUPERIOR_RANKS[2].days}일. 지금은 <b>⚓ 상관 동행 (원정 출항)</b>으로 공적을 쌓으세요.</div>` : ''}
     ${!_unlocked && m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>견습·갑판장</b>은 새 개인 임무가 하달되지 않는다 — 진행 중인 임무의 완료·보고만 가능. <b>선장</b> 승진 시 단독 파견 해금.</div>` : ''}
-    ${_unlocked && !m ? `<div class="ps-note" id="sv-handdown-wait">📜 개인 임무 하달 대기 — <b>⚓ 상관 동행</b>으로 항구 기착·전투를 함께하면 함장이 가끔 개인 임무를 하달한다.${_handReady ? ' (지금 하달 가능)' : ''}</div>` : ''}
+    ${_unlocked && !m ? (_pendingHand ? `<div class="ps-note" id="sv-handdown-wait">📜 하달 대기 — <b>${esc(s.pendingHanddown.label)}</b> · <b>📋 개인 임무</b>를 눌러 수락·보류를 결정하라.</div>` : `<div class="ps-note" id="sv-handdown-wait">📜 개인 임무 하달 대기 — <b>⚓ 상관 동행</b>으로 항구 기착·전투를 함께하면 함장이 가끔 개인 임무를 하달한다.${_handReady ? ' (지금 하달 가능)' : ''}</div>`) : ''}
     ${m ? `<div class="ps-note" id="sv-handdown-note">📜 함장 하달: <b>${esc(m.label)}</b> — ⚓ 상관 동행 중에도 기착·보고가 그대로 진행된다.</div>` : ''}
     <div class="ps-note" id="sv-rule-note">활동 반경: <b>${(function(){ const i = _rankIdx; return i === 0 ? '근거리 (상관 권역 약 20일 — 갑판장 승진 시 확장)' : i === 1 ? '중거리 (인접 권역 약 35일 — 선장 승진 시 전 세계 해금)' : '전 세계 자유 항해'; })()}</b> · 기함 지휘: <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>독립 조건: <b>총사령관</b>(공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일, 지원금 +200냥) 또는 <b>선장 이상</b> + 은화 ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` 다음 승진 <b>${nextRank.name}</b>까지 공적 ${_nextMeritNeed} · 복무 ${_nextDaysNeed}일.` : ' 최고 직급 — 독립 허가 가능.'}</div>`;
 }
@@ -14064,13 +14135,26 @@ function superiorMissionMenu(type){
   if (s.mission && s.mission.stage === 'report' && !type){ closeSuperiorModal(); superiorReportPrompt(); return; }   // v3.8 후속 — 해전·육전 승리 후 결과창을 닫아도 상관 명령에서 바로 보고
   if (type){ s.mission = superiorMakeMission(type); }
   else if (!s.mission){
+    // v3.9.31 — 무음 자동 배정 폐지: 하달 대기 후보가 있으면(닫기로 보류해 둔 후보 포함) 그 하달 팝업을 다시 연다
+    if (s.pendingHanddown){
+      closeSuperiorModal();
+      if (superiorOpenHanddownModal(s.pendingHanddown)) return;
+      openSuperiorModal('main');
+      return;
+    }
     // v3.9.15 — 개인 임무는 함장이 가끔 하달한다 (동행 기착·전투 후 쿨다운 5~7일 경과 또는 ~25%) · v3.9.18 — 선장 이상만
-    if (typeof superiorHandReady === 'function' && superiorHandReady(s)) superiorMaybeHandPersonalMission({ force: true });
-    if (!s.mission){
+    if (typeof superiorHandReady === 'function' && superiorHandReady(s)){
+      closeSuperiorModal();
+      superiorMaybeHandPersonalMission({ force: true });
+      if (s.mission){ openSuperiorModal('mission'); return; }
+      if (s.pendingHanddown){ if (superiorOpenHanddownModal(s.pendingHanddown)) return; }
       toast('📜 아직 하달된 개인 임무가 없다 — ⚓ 상관 동행으로 항해하면 함장이 가끔 하달한다', 2600);
       openSuperiorModal('main');
       return;
     }
+    toast('📜 아직 하달된 개인 임무가 없다 — ⚓ 상관 동행으로 항해하면 함장이 가끔 하달한다', 2600);
+    openSuperiorModal('main');
+    return;
   }
   openSuperiorModal('mission');
 }
@@ -14086,11 +14170,94 @@ function superiorHandReady(s){
   }
   return day >= s.lastHandDay + superiorHandCooldown(s);
 }
+/* ===== v3.9.31 — 함장 개인 임무 하달 팝업 (무음 자동 배정 폐지 · 수락/보류 선택 · 보류 페널티) ===== */
+function superiorHanddownBlocks(){   // 다른 모달이 열려 있으면 지금 팝업을 띄울 수 없다 (하달 팝업 자신은 제외)
+  const list = document.querySelectorAll('.modal-overlay.show');
+  for (let i = 0; i < list.length; i++){ if (list[i].id !== 'sv-handdown-modal') return true; }
+  return false;
+}
+function superiorHanddownTargetText(m){
+  if (!m) return '';
+  if (m.type === 'patrol' && m.stops && m.stops.length) return m.stops.map(x => (getPort(x.id) || {}).name || '-').join(' · ');
+  if (m.type === 'trade'){
+    const rec = getPort(m.recPortId || m.buyPortId);
+    return `${goodName(m.goodId)} ${m.qty || 1}개` + (rec ? ` (추천: ${rec.name})` : '');
+  }
+  if (m.targetPortId){ const t = getPort(m.targetPortId); if (t) return t.name; }
+  if (m.type === 'assault') return '적 보급대';
+  return '';
+}
+function superiorHanddownDueDays(m){
+  if (!m) return null;
+  if (m.deadlineDays != null) return m.deadlineDays;
+  if (m.days != null) return m.days;
+  if (m.dueDay != null) return Math.max(0, m.dueDay - (state.dayCount || 0));
+  if (m.deadlineDay != null) return Math.max(0, m.deadlineDay - (state.dayCount || 0));
+  return null;
+}
+function superiorHanddownLine(s){
+  s = s || (state && state.superior); if (!s) return '';
+  return josa(s.name, '이/가') + ' 새 개인 임무를 하달한다.';
+}
+function superiorHanddownBodyHtml(m){
+  const s = state.superior;
+  const icon = PORTRAITS[s.icon] || '';
+  const target = superiorHanddownTargetText(m);
+  const due = superiorHanddownDueDays(m);
+  const n = (s.handdownRefusals || 0) + 1;   // 이번에 보류하면 연속 보류 횟수
+  const heavy = n >= 3;
+  const deferLb = heavy ? '⏸ 명령 보류 · 신뢰 -5 · 명성 -1' : '⏸ 명령 보류 · 신뢰 -3';
+  const deferSub = heavy ? '연이은 명령 사양 · 페널티 강화' : '보류 페널티 적용';
+  return `<div class="ps-head hd-head">
+      ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
+      <div class="ps-say hd-say"><p><b id="sv-hd-name">${esc(s.name)}</b></p><p id="sv-hd-say">“${esc(superiorHanddownLine(s))}”</p></div>
+    </div>
+    <div class="hd-card" id="sv-hd-card">
+      <div class="hd-row"><span class="k">임무</span><span class="v" id="sv-hd-label">${esc(m.label)}</span></div>
+      ${target ? `<div class="hd-row"><span class="k">목표</span><span class="v" id="sv-hd-target">${esc(target)}</span></div>` : ''}
+      <div class="hd-row"><span class="k">보상</span><span class="v" id="sv-hd-reward">봉급 ${m.rewardSilver}냥 · 공적 +${m.rewardMerit}</span></div>
+      <div class="hd-row"><span class="k">기한</span><span class="v" id="sv-hd-due">${due != null ? due + '일' : '-'}</span></div>
+    </div>
+    ${(typeof superiorAccompanied === 'function' && superiorAccompanied()) ? `<div class="ps-note ok hd-escort" id="sv-hd-escort">⚓ 동행 중에도 진행·보고 가능</div>` : ''}
+    <div class="ps-note hd-penalty" id="sv-hd-penalty">⏸ 보류하면 <b>신뢰 -3</b>${heavy ? ' · 연속 3회 이상 <b>신뢰 -5 · 명성 -1</b>' : ' (연속 3회부터 <b>신뢰 -5 · 명성 -1</b>)'}</div>
+    <div class="hd-acts" id="sv-hd-acts">
+      <button class="paper-btn ps-btn hd-accept" id="sv-hd-accept" onclick="superiorHanddownAccept()"><b>✅ 명령 수락</b><div class="ps-sub ok">개인 임무 수락 · 지금 시작</div></button>
+      <button class="paper-btn ps-btn hd-defer" id="sv-hd-defer" onclick="superiorHanddownDefer()"><b>${deferLb}</b><div class="ps-sub no">${deferSub}</div></button>
+    </div>`;
+}
+function superiorOpenHanddownModal(m){
+  const s = state && state.superior; if (!s || !m) return false;
+  if (superiorHanddownBlocks()) return false;
+  s.pendingHanddown = m;   // 수락·보류 전까지 후보 유지 — 닫기(X·ESC·바깥 클릭)해도 여기 남아 다시 열 수 있다
+  const title = document.getElementById('sv-hd-title');
+  if (title) title.textContent = '📜 함장 명령 하달';
+  const body = document.getElementById('sv-hd-body');
+  if (body) body.innerHTML = superiorHanddownBodyHtml(m);
+  document.getElementById('sv-handdown-modal').classList.add('show');
+  return true;
+}
+function closeHanddownModal(){
+  // v3.9.31 — 닫기(X·ESC·바깥 클릭)는 거절이 아니다: 페널티 0 · s.mission 불변(null) · pendingHanddown 유지
+  const el = document.getElementById('sv-handdown-modal');
+  if (el) el.classList.remove('show');
+}
+function superiorHanddownFlushPending(){
+  const s = state && state.superior; if (!s || !s.pendingHanddown) return false;
+  if (s.mission || s.pendingReport) return false;
+  if (!superiorPersonalMissionUnlocked(s)) return false;
+  if (superiorHanddownBlocks()) return false;
+  return superiorOpenHanddownModal(s.pendingHanddown);
+}
 function superiorMaybeHandPersonalMission(opts){
   opts = opts || {};
   const s = state && state.superior; if (!s) return null;
   if (!superiorPersonalMissionUnlocked(s)) return null;   // v3.9.18 — 견습·갑판장은 개인 임무 하달 없음
   if (s.mission || s.pendingReport) return null;
+  // v3.9.31 — 이미 제시된 하달 후보가 있으면 새로 만들지 않고 그 팝업을 다시 띄운다
+  if (s.pendingHanddown){
+    if (superiorHanddownBlocks()) return null;
+    return superiorOpenHanddownModal(s.pendingHanddown) ? s.pendingHanddown : null;
+  }
   const day = state.dayCount || 0;
   if (s.lastHandDay === day) return null;
   const ready = superiorHandReady(s);
@@ -14098,12 +14265,57 @@ function superiorMaybeHandPersonalMission(opts){
   if (!ready && !roll) return null;
   const type = (typeof superiorPickMissionType === 'function') ? superiorPickMissionType() : 'patrol';
   const m = superiorMakeMission(type);
-  s.mission = m;
   s.lastHandDay = day;
-  addLog('📜 함장 하달 — ' + m.label + ' · [상관 명령] > 📋 개인 임무');
-  toast('📜 함장 하달 — ' + m.label, 2800);
-  refreshSuperiorLine();
+  s.pendingHanddown = m;   // v3.9.31 — 무음 자동 배정(s.mission = m) 폐지 · [✅ 명령 수락]을 눌러야만 s.mission 대입
+  if (superiorHanddownBlocks()){
+    // 다른 모달(예: 동행 완료 결과창)이 열려 있으면 대기 큐에만 보관 — 모달이 닫히면 superiorHanddownFlushPending 이 띄운다
+    return m;
+  }
+  superiorOpenHanddownModal(m);
   return m;
+}
+function superiorHanddownAccept(){
+  const s = state && state.superior; if (!s) return false;
+  const m = s.pendingHanddown;
+  if (!m){ closeHanddownModal(); return false; }
+  s.mission = m;
+  s.pendingHanddown = null;
+  s.handdownRefusals = 0;   // v3.9.31 — 수락 시 연속 보류 횟수 리셋
+  addLog('📜 함장 하달 수락 — ' + m.label);
+  toast('📜 함장 하달 수락 — ' + m.label, 2800);
+  closeHanddownModal();
+  refreshSuperiorLine();
+  saveGame(true);
+  openSuperiorModal('mission');
+  return true;
+}
+function superiorHanddownDefer(){
+  const s = state && state.superior; if (!s) return false;
+  const m = s.pendingHanddown;
+  if (!m){ closeHanddownModal(); return false; }
+  const day = state.dayCount || 0;
+  const n = (s.handdownRefusals || 0) + 1;
+  s.handdownRefusals = n;
+  s.pendingHanddown = null;
+  s.lastHandDay = day;   // 같은 날 재발동 없음
+  if (n >= 3){
+    // v3.9.31 — 연속 3회 이상 보류: 신뢰 -5 · 명성 -1 (명성 = state.reputation)
+    s.trust = clamp((s.trust || 0) - 5, 0, 100);
+    if (state.player) state.player.fame = Math.max(0, (state.player.fame || 0) - 1);
+    state.reputation = Math.max(0, (state.reputation || 0) - 1);
+    addLog(`⏸ 명령 보류 — 신뢰 -5 · 명성 -1 · 연이은 명령 사양 (${s.name})`);
+    toast(`⏸ 명령 보류 — 신뢰 -5 · 명성 -1 · 연이은 명령 사양 (${s.name})`, 3200);
+  } else {
+    // v3.9.31 — 1~2회 보류: 신뢰 -3
+    s.trust = clamp((s.trust || 0) - 3, 0, 100);
+    addLog(`⏸ 명령 보류 — 신뢰 -3 (${josa(s.name, '이/가')} 못마땅해한다)`);
+    toast(`⏸ 명령 보류 — 신뢰 -3 (${josa(s.name, '이/가')} 못마땅해한다)`, 3000);
+  }
+  closeHanddownModal();
+  refreshSuperiorLine();
+  if (typeof renderHUD === 'function') renderHUD(true);
+  saveGame(true);
+  return false;
 }
 function superiorCompanionVoyageStopVisited(s, p){
   const cv = s && s.companionVoyage; if (!cv || !p) return;
@@ -14770,6 +14982,8 @@ function superiorCheckArrival(p){
   // v3.9.15 — 동행 항해(개인 임무 병행) 기착 처리 — v3.9.18: 자동 출발 제거 · 정박 후 [⚓ 다음 기착지 출항] 버튼
   if (s.companionVoyage && typeof superiorCompanionVoyageStopVisited === 'function') superiorCompanionVoyageStopVisited(s, p);
   if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
+  // v3.9.31 — 하달 후보가 모달 대기 중이면 항구 화면 진입 시 팝업을 띄운다
+  setTimeout(() => { if (typeof superiorHanddownFlushPending === 'function') superiorHanddownFlushPending(); }, 700);
   const m = s.mission;
   if (!m) return;
   // v3.8 후속 — 보고 대기 중 상관 항구(또는 동행 중)에 입항하면 보고 창을 자동으로 연다
@@ -15100,6 +15314,9 @@ function superiorAfterLoad(){
     s.homePortId = s.portId;   // v3.9.27 — 상관 위치 단일화 (s.portId 기준)
     if (s.accompanied == null) s.accompanied = false;
     if (s.pendingReport === undefined) s.pendingReport = null;
+    // v3.9.31 — 하달 팝업 대기 후보 · 연속 보류 횟수 (구세이브 안전 초기화)
+    if (s.pendingHanddown === undefined) s.pendingHanddown = null;
+    if (s.handdownRefusals == null) s.handdownRefusals = 0;
     if (!Array.isArray(s.recentStops)) s.recentStops = [];
     if (s.voyageBattle === undefined) s.voyageBattle = null;
     // v3.9.18 — 동행 원정(companionVoyage) 세이브 호환: 유형·완주 보너스·정박 상태 기본값
@@ -15143,6 +15360,16 @@ function superiorAfterLoad(){
   try { if (typeof renderStartHeroes === 'function') renderStartHeroes(); } catch (e) {}
   try { if (typeof refreshStartOptions === 'function') refreshStartOptions(); } catch (e) {}
 })();
+
+/* v3.9.31 — ESC 로 함장 하달 팝업 닫기 (거절 아님 · 페널티 0 · pendingHanddown 유지) */
+if (typeof window !== 'undefined' && window.addEventListener){
+  window.addEventListener('keydown', e => {
+    if (e && e.key === 'Escape'){
+      const hd = document.getElementById('sv-handdown-modal');
+      if (hd && hd.classList.contains('show')){ e.preventDefault(); closeHanddownModal(); }
+    }
+  });
+}
 
 
 /* ============================================================================
@@ -23546,6 +23773,7 @@ function celebArcListHtml(opts){
     const A = CELEB_ARCS[id]; const ar = state.celebArcs[id];
     const done = !!(ar && ar.status === 'done');
     const active = !!(ar && ar.status === 'active');
+    const atPort = (typeof celebAtNpcPort === 'function') ? celebAtNpcPort(id) : false;   // v3.9.31 — 해당 항구 입항 시에만 대화·진행
     const cls = done ? 'done' : active ? 'active' : 'locked';
     const ava = (A.portrait && PORTRAITS[A.portrait]) ? `<img class="celeb-pt" src="${PORTRAITS[A.portrait]}" alt="${esc(A.npc)}">` : `<div class="celeb-icon-ava">${A.icon}</div>`;
     if (!ar) return `<div class="celeb-card locked" data-celeb="${id}" data-status="locked">${ava}<div style="min-width:0;flex:1;"><div class="celeb-head"><b class="celeb-title">${esc(A.region)} · ${esc(A.city)} — 아직 만나지 못한 인연</b></div><div class="celeb-sub">${esc(A.city)}에 첫 입항하면 개시됩니다.</div></div></div>`;
@@ -23553,10 +23781,15 @@ function celebArcListHtml(opts){
     return `<div class="celeb-card ${cls}" data-celeb="${id}" data-status="${ar.status}" data-step="${ar.step}">${ava}<div style="min-width:0;flex:1;">
       <div class="celeb-head"><b class="celeb-title">${A.icon} ${esc(A.title)}</b><span class="celeb-sub">— ${esc(A.npc)}</span></div>
       <div class="celeb-sub">${done ? '✓ 완료' : `진행 중 ${ar.step + 1}/${A.steps.length}단계 — ${esc(step.ttl)}`}${done ? '' : ' · ' + esc(A.region)}</div>
-      ${(active && !opts.compact) ? `<div class="celeb-acts"><button class="small primary" onclick="celebOpenArc('${id}')">이어하기</button></div>` : ''}
-    </div>${(active && opts.compact) ? `<button class="small primary" id="celeb-open-${id}" onclick="celebOpenArc('${id}')">${ar.step + 1}/${A.steps.length}</button>` : (done ? '<span class="collab-done">✓</span>' : '')}</div>`;
+      ${(active && !opts.compact) ? `<div class="celeb-acts">${atPort ? `<button class="small primary" id="celeb-open-${id}" onclick="celebOpenArc('${id}')">이어하기</button>` : `<button class="small" id="celeb-open-${id}" disabled>📍 ${esc(A.city)} 입항 시 진행</button>`}</div>` : ''}
+    </div>${(active && opts.compact) ? (atPort ? `<button class="small primary" id="celeb-open-${id}" onclick="celebOpenArc('${id}')">${ar.step + 1}/${A.steps.length}</button>` : `<button class="small" id="celeb-open-${id}" disabled>📍 ${esc(A.city)}</button>`) : (done ? '<span class="collab-done">✓</span>' : '')}</div>`;
   }).join('');
   return `<div class="celeb-list" id="celeb-arc-list">${rows}</div>`;
+}
+/* v3.9.31 — 세계 인연은 해당 항구(도시)에 입항했을 때만 대화·진행 가능 (원격 대화 차단) */
+function celebAtNpcPort(id){
+  const A = CELEB_ARCS[id]; if (!A || !state || !state.player) return false;
+  return Array.isArray(A.portIds) && A.portIds.includes(state.player.curPort);
 }
 function openCelebArcList(){
   if (!state) return;
@@ -23607,9 +23840,14 @@ function celebStepSkipped(id, idx){
   if (st.branchOnly && ar.branch && !st.branchOnly.includes(ar.branch)) return true;
   return false;
 }
-function celebOpenArc(id){
+function celebOpenArc(id, opts){
   if (!state) return;
   const A = CELEB_ARCS[id]; if (!A) return;
+  // v3.9.31 — 해당 항구에 입항하지 않았으면 원격 대화 차단 (단계 선택 후 재렌더는 그 항구에서 호출되므로 정상)
+  if (!celebAtNpcPort(id)){
+    if (typeof toast === 'function') toast('📍 ' + A.city + '에 입항해야 ' + A.npc + '을(를) 만나 대화를 이어갈 수 있습니다.', 2800);
+    return;
+  }
   celebEnsureDefaults(state);
   const ar = state.celebArcs[id]; if (!ar) return;
   celebNormalizeStep(id);

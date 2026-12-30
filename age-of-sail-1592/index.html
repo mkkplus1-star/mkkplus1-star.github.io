@@ -1175,6 +1175,31 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 .grow-player-line .grow-pill{font-size:8.5px;line-height:13px}
 @media (max-width:390px){ .grow-pill{font-size:8.5px} }
 
+/* ===== v3.9.31 — captain's personal mission hand-down popup (readable on mobile at a glance) ===== */
+.hd-box{max-width:560px}
+.hd-head{margin-bottom:6px}
+.hd-head .pt-md{width:54px;height:54px}
+.hd-say p{font-size:12.5px;line-height:1.4;margin:0}
+.hd-say #sv-hd-name{font-size:13px}
+.hd-card{border:2px solid var(--gold);border-radius:8px;background:#fff7e2;padding:6px 9px;margin:6px 0 6px;display:flex;flex-direction:column;gap:4px}
+.hd-row{display:flex;gap:7px;align-items:flex-start;font-size:12px;line-height:1.4}
+.hd-row .k{flex:0 0 auto;min-width:52px;color:#7a5a22;font-weight:800;white-space:nowrap}
+.hd-row .v{flex:1 1 auto;min-width:0;font-weight:800;color:var(--ink);overflow-wrap:anywhere;white-space:normal}
+.hd-penalty{color:#7a2a1a;background:#fbece4;border-color:#c8867a}
+.hd-penalty b{color:#a3241a}
+.hd-escort{color:#2c6a37;background:#e9f3e2;border-color:#8ab07a}
+.hd-acts{display:flex;flex-direction:column;gap:6px;margin-top:7px}
+.hd-acts .hd-accept{background:linear-gradient(180deg,#eaf5df,#cfe4bd);border-color:#7a9a5a;min-height:46px;padding:7px 6px}
+.hd-acts .hd-defer{background:linear-gradient(180deg,#fbeee8,#f0d8cf);border-color:#c8867a;min-height:46px;padding:7px 6px}
+.hd-acts .hd-defer b{color:#8a2a1a}
+.hd-acts .paper-btn b{font-size:13px;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip}
+.hd-acts .paper-btn .ps-sub{font-size:10px;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip}
+@media (max-width:700px){
+  .hd-acts .paper-btn b{font-size:12px}
+  .hd-acts .paper-btn .ps-sub{font-size:9px}
+  .hd-say p{font-size:11.5px}
+}
+
 </style>
 </head>
 <body>
@@ -1430,6 +1455,17 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <button class="small" onclick="closeSuperiorModal()">Close</button>
     </div>
     <div id="sv-body"></div>
+  </div>
+</div>
+
+<!-- v3.9.31 — captain's personal mission hand-down popup (no silent auto-assignment · Accept/Defer) -->
+<div class="modal-overlay" id="sv-handdown-modal" onclick="if(event.target===this)closeHanddownModal()">
+  <div class="modal-box sv-box hd-box">
+    <div class="modal-head">
+      <h2 id="sv-hd-title" style="font-size:16px;">📜 New Command Order</h2>
+      <button class="small" id="sv-hd-close" onclick="closeHanddownModal()">Close</button>
+    </div>
+    <div id="sv-hd-body"></div>
   </div>
 </div>
 
@@ -4025,6 +4061,16 @@ function drawFleetAnchorMarker(c){
   }
 }
 
+/* v3.9.31 — map superior marker info: beside my ship only while actually sailing together; otherwise only at the superior's docked port */
+function superiorMapMarkerInfo(){
+  const s = state && state.superior; if (!s) return null;
+  const _supAcc = (typeof superiorAccompanied === 'function') ? superiorAccompanied() : !!(s.companionVoyage || s.accompanied);
+  if (_supAcc) return { mode: 'ship', name: s.name };
+  const pid = s.portId;
+  const sp = pid ? getPort(pid) : null;
+  if (!sp) return null;
+  return { mode: 'port', name: s.name, portId: pid, portName: sp.name, x: sp.x, y: sp.y };
+}
 function drawShipAndMarkers(c, w, h, p, flat){
   const ps = worldToScreen(p.x, p.y);
   if (flat && state.trail && state.trail.length > 1) {
@@ -4065,19 +4111,38 @@ function drawShipAndMarkers(c, w, h, p, flat){
     c.restore();
   }
   
-  if (state.superior) {
-    const sx2 = ps.x + 27, sy2 = ps.y - 23;
-    c.beginPath(); c.moveTo(ps.x, ps.y); c.lineTo(sx2, sy2); c.strokeStyle = 'rgba(232,195,108,0.55)'; c.lineWidth = 1.6; c.setLineDash([4, 4]); c.stroke(); c.setLineDash([]);
-    c.beginPath(); c.arc(sx2, sy2, 11, 0, Math.PI * 2); c.fillStyle = 'rgba(22,15,9,0.92)'; c.fill();
-    c.strokeStyle = '#e8c36c'; c.lineWidth = 2.2; c.stroke();
-    c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffe9b0'; c.fillText('🫡', sx2, sy2 + 1);
-    if (screenPpd() > 10) {
-      c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-      const tag = 'Superior ' + state.superior.name;
-      c.fillStyle = 'rgba(15,20,26,0.85)'; c.fillText(tag, sx2 + 1, sy2 - 15);
-      c.fillStyle = '#ffe9b0'; c.fillText(tag, sx2, sy2 - 16);
+  // 🫡 v3.9.31 superior marker — beside my ship only while sailing together (dashed line + 🫡 + name) · otherwise a badge at the superior's docked port
+  (function(){
+    const mk = (typeof superiorMapMarkerInfo === 'function') ? superiorMapMarkerInfo() : null;
+    if (!mk) return;
+    if (mk.mode === 'ship'){
+      const sx2 = ps.x + 27, sy2 = ps.y - 23;
+      c.beginPath(); c.moveTo(ps.x, ps.y); c.lineTo(sx2, sy2); c.strokeStyle = 'rgba(232,195,108,0.55)'; c.lineWidth = 1.6; c.setLineDash([4, 4]); c.stroke(); c.setLineDash([]);
+      c.beginPath(); c.arc(sx2, sy2, 11, 0, Math.PI * 2); c.fillStyle = 'rgba(22,15,9,0.92)'; c.fill();
+      c.strokeStyle = '#e8c36c'; c.lineWidth = 2.2; c.stroke();
+      c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffe9b0'; c.fillText('🫡', sx2, sy2 + 1);
+      if (screenPpd() > 10) {
+        c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+        const tag = 'Superior ' + state.superior.name;
+        c.fillStyle = 'rgba(15,20,26,0.85)'; c.fillText(tag, sx2 + 1, sy2 - 15);
+        c.fillStyle = '#ffe9b0'; c.fillText(tag, sx2, sy2 - 16);
+      }
+    } else if (mk.mode === 'port'){
+      const sps = worldToScreen(mk.x, mk.y); if (sps.vis === false) return;
+      if (sps.x < -60 || sps.x > mapW + 60 || sps.y < -40 || sps.y > mapH + 40) return;
+      const bx = sps.x, by = sps.y - 20;
+      c.beginPath(); c.arc(sps.x, sps.y, 13, 0, Math.PI * 2); c.strokeStyle = 'rgba(232,195,108,0.55)'; c.lineWidth = 1.6; c.setLineDash([3, 3]); c.stroke(); c.setLineDash([]);
+      c.beginPath(); c.arc(bx, by, 9, 0, Math.PI * 2); c.fillStyle = 'rgba(22,15,9,0.92)'; c.fill();
+      c.strokeStyle = '#e8c36c'; c.lineWidth = 2; c.stroke();
+      c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffe9b0'; c.fillText('🫡', bx, by + 1);
+      const tag = 'Superior ' + mk.name;
+      c.font = 'bold 10.5px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      const tw = c.measureText(tag).width;
+      c.fillStyle = 'rgba(15,20,26,0.82)';
+      if (c.roundRect){ c.beginPath(); c.roundRect(bx - tw / 2 - 4, by - 26, tw + 8, 15, 4); c.fill(); } else c.fillRect(bx - tw / 2 - 4, by - 26, tw + 8, 15);
+      c.fillStyle = '#ffe9b0'; c.fillText(tag, bx, by - 14);
     }
-  }
+  })();
   // ⛓ v3.9.15 — shipboard prisoner: captor transport marker (red chain ring + name)
   if (state.captivity && (typeof prisonMode === 'function' ? prisonMode(state.captivity) : state.captivity.mode) === 'ship') {
     const cc = state.captivity;
@@ -8720,6 +8785,11 @@ function closeGenericModal(opts){
     if (state.superior && state.superior.mission && state.superior.mission.stage === 'report'
         && (typeof superiorCanReportNow !== 'function' || superiorCanReportNow())) superiorReportPrompt();
   }, 45);
+  // v3.9.31 — when another modal (e.g. escort-completion result) closes, open any queued captain hand-down popup (no silent assignment)
+  setTimeout(() => {
+    if (!state || document.querySelector('.modal-overlay.show')) return;
+    if (typeof superiorHanddownFlushPending === 'function') superiorHanddownFlushPending();
+  }, 420);
   
   if (_wasBattleResult && typeof ostAdMaybeInterstitial === 'function') setTimeout(() => { ostAdMaybeInterstitial('battle_result'); }, 350);
 }
@@ -13254,7 +13324,9 @@ function superiorMainHtml(){
   const _compNextName = _compNext ? ((getPort(_compNext.id) || {}).name || '-') : '';
   const _compDocked = !!(_comp && _comp.dockedAt && _comp.dockedAt === state.player.curPort);
   const _compBrief = _compDocked ? superiorCompanionStopBrief(s, _comp, getPort(_comp.dockedAt)) : '';
-  const _handReady = (typeof superiorHandReady === 'function') ? superiorHandReady(s) : false;
+  // v3.9.31 — if a pending hand-down candidate exists, [📋 Personal Mission] can reopen the hand-down popup anytime
+  const _pendingHand = !!s.pendingHanddown;
+  const _handReady = ((typeof superiorHandReady === 'function') ? superiorHandReady(s) : false) || _pendingHand;
   const _missionSub = s.pendingReport ? '✉️ Written report in transit' : (m ? (m.stage === 'report' ? '📜 Awaiting Report · Captain\'s Orders' : '📜 Captain\'s Orders: ' + m.label) : (_handReady ? '📜 Awaiting Orders — press to check' : '⏳ Awaiting Orders (after escort stop/battle)'));
   const _srcBadge = s.source === 'recruited' ? 'recruited officer' : (s.source === 'surrender' ? 'from surrender' : 'volunteer subordinate');
   const _voyageLb = _comp ? (_compNext ? `⚓ Depart for Next Stop (${_compNextName})` : `⚓ Complete Expedition (bonus +${_comp.bonusMerit || 0})`) : '⚓ Sail with Superior (Expedition)';
@@ -13291,7 +13363,7 @@ function superiorMainHtml(){
     ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 Return to Superior (${esc(_supPortName)})</b><div class="ps-sub ok">Set course · travel — dock there to sail together again</div></button><div class="ps-note" id="sv-sup-away-note">⚠ Your superior is docked at <b>${esc(_supPortName)}</b> — return there to launch a Sail with Superior expedition.</div>` : ''}
     ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>Solo missions (personal missions)</b> unlock at <b>Commodore</b> rank — Merit ${SUPERIOR_RANKS[2].min} · Service ${SUPERIOR_RANKS[2].days} days. For now build merit with <b>⚓ Sail with Superior (Expedition)</b>.</div>` : ''}
     ${!_unlocked && m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>Midshipmen and Captains</b> receive no new personal missions — only completing/reporting a mission already in progress. Solo missions unlock at <b>Commodore</b> rank.</div>` : ''}
-    ${_unlocked && !m ? `<div class="ps-note" id="sv-handdown-wait">📜 Awaiting a personal mission — sail together with <b>⚓ Sail with Superior</b>; the captain sometimes hands down a personal mission after port calls or battles.${_handReady ? ' (available now)' : ''}</div>` : ''}
+    ${_unlocked && !m ? (_pendingHand ? `<div class="ps-note" id="sv-handdown-wait">📜 Pending order — <b>${esc(s.pendingHanddown.label)}</b> · press <b>📋 Personal Mission</b> to Accept or Defer.</div>` : `<div class="ps-note" id="sv-handdown-wait">📜 Awaiting a personal mission — sail together with <b>⚓ Sail with Superior</b>; the captain sometimes hands down a personal mission after port calls or battles.${_handReady ? ' (available now)' : ''}</div>`) : ''}
     ${m ? `<div class="ps-note" id="sv-handdown-note">📜 Captain's Orders: <b>${esc(m.label)}</b> — progress and reporting continue while sailing with the superior.</div>` : ''}
     <div class="ps-note" id="sv-rule-note">Operating radius:  <b>${(function(){ const i = _rankIdx; return i === 0 ? 'Short range (superior\'s region, about 20 days — expands on promotion to Captain)' : i === 1 ? 'Medium range (adjacent regions, about 35 days — worldwide on promotion to Commodore)' : 'Free sailing worldwide'; })()}</b>  · Flagship command:  <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>Independence conditions:  <b>Grand Admiral</b> (Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days, grant +200 Ducats) or  <b>Commodore or above</b>  + Ducats  ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` Next promotion <b>${nextRank.name}</b>more Merit ${_nextMeritNeed}  · Service  ${_nextDaysNeed} days.` : ' Highest rank — independence granted.'}</div>`;
 }
@@ -14000,13 +14072,26 @@ function superiorMissionMenu(type){
   if (s.mission && s.mission.stage === 'report' && !type){ closeSuperiorModal(); superiorReportPrompt(); return; }   
   if (type){ s.mission = superiorMakeMission(type); }
   else if (!s.mission){
+    // v3.9.31 — no silent auto-assignment: a pending candidate (including one dismissed with X) reopens the hand-down popup
+    if (s.pendingHanddown){
+      closeSuperiorModal();
+      if (superiorOpenHanddownModal(s.pendingHanddown)) return;
+      openSuperiorModal('main');
+      return;
+    }
     // v3.9.15 — personal missions are handed down occasionally by the captain (escort stop/battle cooldown 5~7 days or ~25%) · v3.9.18 — Commodore or above only
-    if (typeof superiorHandReady === 'function' && superiorHandReady(s)) superiorMaybeHandPersonalMission({ force: true });
-    if (!s.mission){
+    if (typeof superiorHandReady === 'function' && superiorHandReady(s)){
+      closeSuperiorModal();
+      superiorMaybeHandPersonalMission({ force: true });
+      if (s.mission){ openSuperiorModal('mission'); return; }
+      if (s.pendingHanddown){ if (superiorOpenHanddownModal(s.pendingHanddown)) return; }
       toast('📜 No personal mission handed down yet — sail with ⚓ Sail with Superior and the captain sometimes hands one down', 2600);
       openSuperiorModal('main');
       return;
     }
+    toast('📜 No personal mission handed down yet — sail with ⚓ Sail with Superior and the captain sometimes hands one down', 2600);
+    openSuperiorModal('main');
+    return;
   }
   openSuperiorModal('mission');
 }
@@ -14022,11 +14107,94 @@ function superiorHandReady(s){
   }
   return day >= s.lastHandDay + superiorHandCooldown(s);
 }
+/* ===== v3.9.31 — captain's personal mission hand-down popup (no silent auto-assignment · Accept/Defer · defer penalty) ===== */
+function superiorHanddownBlocks(){   // another modal is open, so the popup cannot open now (the hand-down popup itself excluded)
+  const list = document.querySelectorAll('.modal-overlay.show');
+  for (let i = 0; i < list.length; i++){ if (list[i].id !== 'sv-handdown-modal') return true; }
+  return false;
+}
+function superiorHanddownTargetText(m){
+  if (!m) return '';
+  if (m.type === 'patrol' && m.stops && m.stops.length) return m.stops.map(x => (getPort(x.id) || {}).name || '-').join(' · ');
+  if (m.type === 'trade'){
+    const rec = getPort(m.recPortId || m.buyPortId);
+    return `${goodName(m.goodId)} ${m.qty || 1} units` + (rec ? ` (suggested: ${rec.name})` : '');
+  }
+  if (m.targetPortId){ const t = getPort(m.targetPortId); if (t) return t.name; }
+  if (m.type === 'assault') return 'Enemy supply column';
+  return '';
+}
+function superiorHanddownDueDays(m){
+  if (!m) return null;
+  if (m.deadlineDays != null) return m.deadlineDays;
+  if (m.days != null) return m.days;
+  if (m.dueDay != null) return Math.max(0, m.dueDay - (state.dayCount || 0));
+  if (m.deadlineDay != null) return Math.max(0, m.deadlineDay - (state.dayCount || 0));
+  return null;
+}
+function superiorHanddownLine(s){
+  s = s || (state && state.superior); if (!s) return '';
+  return s.name + ' hands down a new personal mission.';
+}
+function superiorHanddownBodyHtml(m){
+  const s = state.superior;
+  const icon = PORTRAITS[s.icon] || '';
+  const target = superiorHanddownTargetText(m);
+  const due = superiorHanddownDueDays(m);
+  const n = (s.handdownRefusals || 0) + 1;   // consecutive refusals if deferred now
+  const heavy = n >= 3;
+  const deferLb = heavy ? '⏸ Defer Order · Trust -5 · Fame -1' : '⏸ Defer Order · Trust -3';
+  const deferSub = heavy ? 'Repeated refusal · heavier penalty' : 'Defer penalty applies';
+  return `<div class="ps-head hd-head">
+      ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
+      <div class="ps-say hd-say"><p><b id="sv-hd-name">${esc(s.name)}</b></p><p id="sv-hd-say">“${esc(superiorHanddownLine(s))}”</p></div>
+    </div>
+    <div class="hd-card" id="sv-hd-card">
+      <div class="hd-row"><span class="k">Mission</span><span class="v" id="sv-hd-label">${esc(m.label)}</span></div>
+      ${target ? `<div class="hd-row"><span class="k">Target</span><span class="v" id="sv-hd-target">${esc(target)}</span></div>` : ''}
+      <div class="hd-row"><span class="k">Reward</span><span class="v" id="sv-hd-reward">Salary ${m.rewardSilver} Ducats · Merit +${m.rewardMerit}</span></div>
+      <div class="hd-row"><span class="k">Deadline</span><span class="v" id="sv-hd-due">${due != null ? due + ' days' : '-'}</span></div>
+    </div>
+    ${(typeof superiorAccompanied === 'function' && superiorAccompanied()) ? `<div class="ps-note ok hd-escort" id="sv-hd-escort">⚓ Can progress and report while sailing together</div>` : ''}
+    <div class="ps-note hd-penalty" id="sv-hd-penalty">⏸ Deferring costs <b>Trust -3</b>${heavy ? ' · 3+ in a row <b>Trust -5 · Fame -1</b>' : ' (from 3 in a row: <b>Trust -5 · Fame -1</b>)'}</div>
+    <div class="hd-acts" id="sv-hd-acts">
+      <button class="paper-btn ps-btn hd-accept" id="sv-hd-accept" onclick="superiorHanddownAccept()"><b>✅ Accept Order</b><div class="ps-sub ok">Accept the personal mission · start now</div></button>
+      <button class="paper-btn ps-btn hd-defer" id="sv-hd-defer" onclick="superiorHanddownDefer()"><b>${deferLb}</b><div class="ps-sub no">${deferSub}</div></button>
+    </div>`;
+}
+function superiorOpenHanddownModal(m){
+  const s = state && state.superior; if (!s || !m) return false;
+  if (superiorHanddownBlocks()) return false;
+  s.pendingHanddown = m;   // candidate stays until accepted or deferred — X/ESC/backdrop keeps it for reopening
+  const title = document.getElementById('sv-hd-title');
+  if (title) title.textContent = '📜 New Command Order';
+  const body = document.getElementById('sv-hd-body');
+  if (body) body.innerHTML = superiorHanddownBodyHtml(m);
+  document.getElementById('sv-handdown-modal').classList.add('show');
+  return true;
+}
+function closeHanddownModal(){
+  // v3.9.31 — closing (X/ESC/backdrop) is NOT a refusal: no penalty · s.mission unchanged (null) · pendingHanddown kept
+  const el = document.getElementById('sv-handdown-modal');
+  if (el) el.classList.remove('show');
+}
+function superiorHanddownFlushPending(){
+  const s = state && state.superior; if (!s || !s.pendingHanddown) return false;
+  if (s.mission || s.pendingReport) return false;
+  if (!superiorPersonalMissionUnlocked(s)) return false;
+  if (superiorHanddownBlocks()) return false;
+  return superiorOpenHanddownModal(s.pendingHanddown);
+}
 function superiorMaybeHandPersonalMission(opts){
   opts = opts || {};
   const s = state && state.superior; if (!s) return null;
   if (!superiorPersonalMissionUnlocked(s)) return null;   // v3.9.18 — Midshipmen & Captains: no personal missions
   if (s.mission || s.pendingReport) return null;
+  // v3.9.31 — if a hand-down candidate is already presented, reopen its popup instead of rolling a new one
+  if (s.pendingHanddown){
+    if (superiorHanddownBlocks()) return null;
+    return superiorOpenHanddownModal(s.pendingHanddown) ? s.pendingHanddown : null;
+  }
   const day = state.dayCount || 0;
   if (s.lastHandDay === day) return null;
   const ready = superiorHandReady(s);
@@ -14034,12 +14202,57 @@ function superiorMaybeHandPersonalMission(opts){
   if (!ready && !roll) return null;
   const type = (typeof superiorPickMissionType === 'function') ? superiorPickMissionType() : 'patrol';
   const m = superiorMakeMission(type);
-  s.mission = m;
   s.lastHandDay = day;
-  addLog('📜 Captain\'s Orders handed down — ' + m.label + ' · [Superior\'s Orders] > 📋 Personal Mission');
-  toast('📜 Captain\'s Orders — ' + m.label, 2800);
-  refreshSuperiorLine();
+  s.pendingHanddown = m;   // v3.9.31 — silent auto-assignment (s.mission = m) removed · only [✅ Accept Order] assigns s.mission
+  if (superiorHanddownBlocks()){
+    // another modal (e.g. escort-completion result) is open: queue it only — superiorHanddownFlushPending opens it when the modal closes
+    return m;
+  }
+  superiorOpenHanddownModal(m);
   return m;
+}
+function superiorHanddownAccept(){
+  const s = state && state.superior; if (!s) return false;
+  const m = s.pendingHanddown;
+  if (!m){ closeHanddownModal(); return false; }
+  s.mission = m;
+  s.pendingHanddown = null;
+  s.handdownRefusals = 0;   // v3.9.31 — accept resets the consecutive-refusal streak
+  addLog('📜 Captain\'s order accepted — ' + m.label);
+  toast('📜 Captain\'s order accepted — ' + m.label, 2800);
+  closeHanddownModal();
+  refreshSuperiorLine();
+  saveGame(true);
+  openSuperiorModal('mission');
+  return true;
+}
+function superiorHanddownDefer(){
+  const s = state && state.superior; if (!s) return false;
+  const m = s.pendingHanddown;
+  if (!m){ closeHanddownModal(); return false; }
+  const day = state.dayCount || 0;
+  const n = (s.handdownRefusals || 0) + 1;
+  s.handdownRefusals = n;
+  s.pendingHanddown = null;
+  s.lastHandDay = day;   // no re-trigger the same day
+  if (n >= 3){
+    // v3.9.31 — 3+ refusals in a row: Trust -5 · Fame -1 (Fame = state.reputation)
+    s.trust = clamp((s.trust || 0) - 5, 0, 100);
+    if (state.player) state.player.fame = Math.max(0, (state.player.fame || 0) - 1);
+    state.reputation = Math.max(0, (state.reputation || 0) - 1);
+    addLog(`⏸ Order deferred — Trust -5 · Fame -1 · repeated refusal (${s.name})`);
+    toast(`⏸ Order deferred — Trust -5 · Fame -1 · repeated refusal (${s.name})`, 3200);
+  } else {
+    // v3.9.31 — 1~2 refusals: Trust -3
+    s.trust = clamp((s.trust || 0) - 3, 0, 100);
+    addLog(`⏸ Order deferred — Trust -3 (${s.name} disapproves)`);
+    toast(`⏸ Order deferred — Trust -3 (${s.name} disapproves)`, 3000);
+  }
+  closeHanddownModal();
+  refreshSuperiorLine();
+  if (typeof renderHUD === 'function') renderHUD(true);
+  saveGame(true);
+  return false;
 }
 function superiorCompanionVoyageStopVisited(s, p){
   const cv = s && s.companionVoyage; if (!cv || !p) return;
@@ -14704,6 +14917,8 @@ function superiorCheckArrival(p){
   // v3.9.15 — parallel escort voyage stop handling — v3.9.18: dock briefly, [⚓ Depart for Next Stop] button
   if (s.companionVoyage && typeof superiorCompanionVoyageStopVisited === 'function') superiorCompanionVoyageStopVisited(s, p);
   if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
+  // v3.9.31 — if a hand-down candidate is waiting for a modal, open the popup on port entry
+  setTimeout(() => { if (typeof superiorHanddownFlushPending === 'function') superiorHanddownFlushPending(); }, 700);
   const m = s.mission;
   if (!m) return;
   
@@ -15033,6 +15248,9 @@ function superiorAfterLoad(){
     s.homePortId = s.portId;   // v3.9.27 — single superior location (s.portId)
     if (s.accompanied == null) s.accompanied = false;
     if (s.pendingReport === undefined) s.pendingReport = null;
+    // v3.9.31 — pending hand-down candidate · consecutive refusal count (safe defaults for old saves)
+    if (s.pendingHanddown === undefined) s.pendingHanddown = null;
+    if (s.handdownRefusals == null) s.handdownRefusals = 0;
     if (!Array.isArray(s.recentStops)) s.recentStops = [];
     if (s.voyageBattle === undefined) s.voyageBattle = null;
     // v3.9.18 — companionVoyage save compatibility: route kind, completion bonus, dock state
@@ -15076,6 +15294,16 @@ function superiorAfterLoad(){
   try { if (typeof renderStartHeroes === 'function') renderStartHeroes(); } catch (e) {}
   try { if (typeof refreshStartOptions === 'function') refreshStartOptions(); } catch (e) {}
 })();
+
+/* v3.9.31 — ESC closes the captain hand-down popup (not a refusal · no penalty · pendingHanddown kept) */
+if (typeof window !== 'undefined' && window.addEventListener){
+  window.addEventListener('keydown', e => {
+    if (e && e.key === 'Escape'){
+      const hd = document.getElementById('sv-handdown-modal');
+      if (hd && hd.classList.contains('show')){ e.preventDefault(); closeHanddownModal(); }
+    }
+  });
+}
 
 
 
@@ -23479,6 +23707,7 @@ function celebArcListHtml(opts){
     const A = CELEB_ARCS[id]; const ar = state.celebArcs[id];
     const done = !!(ar && ar.status === 'done');
     const active = !!(ar && ar.status === 'active');
+    const atPort = (typeof celebAtNpcPort === 'function') ? celebAtNpcPort(id) : false;   // v3.9.31 — talk/progress only when docked at that port
     const cls = done ? 'done' : active ? 'active' : 'locked';
     const ava = (A.portrait && PORTRAITS[A.portrait]) ? `<img class="celeb-pt" src="${PORTRAITS[A.portrait]}" alt="${esc(A.npc)}">` : `<div class="celeb-icon-ava">${A.icon}</div>`;
     if (!ar) return `<div class="celeb-card locked" data-celeb="${id}" data-status="locked">${ava}<div style="min-width:0;flex:1;"><div class="celeb-head"><b class="celeb-title">${esc(A.region)} · ${esc(A.city)}  — a bond not yet made</b></div><div class="celeb-sub">${esc(A.city)} — starts on your first call there.</div></div></div>`;
@@ -23486,10 +23715,15 @@ function celebArcListHtml(opts){
     return `<div class="celeb-card ${cls}" data-celeb="${id}" data-status="${ar.status}" data-step="${ar.step}">${ava}<div style="min-width:0;flex:1;">
       <div class="celeb-head"><b class="celeb-title">${A.icon} ${esc(A.title)}</b><span class="celeb-sub">— ${esc(A.npc)}</span></div>
       <div class="celeb-sub">${done ? '✓ Complete' : `In Progress ${ar.step + 1}/${A.steps.length}step —  ${esc(step.ttl)}`}${done ? '' : ' · ' + esc(A.region)}</div>
-      ${(active && !opts.compact) ? `<div class="celeb-acts"><button class="small primary" onclick="celebOpenArc('${id}')">Continue</button></div>` : ''}
-    </div>${(active && opts.compact) ? `<button class="small primary" id="celeb-open-${id}" onclick="celebOpenArc('${id}')">${ar.step + 1}/${A.steps.length}</button>` : (done ? '<span class="collab-done">✓</span>' : '')}</div>`;
+      ${(active && !opts.compact) ? `<div class="celeb-acts">${atPort ? `<button class="small primary" id="celeb-open-${id}" onclick="celebOpenArc('${id}')">Continue</button>` : `<button class="small" id="celeb-open-${id}" disabled>📍 Continue after docking at ${esc(A.city)}</button>`}</div>` : ''}
+    </div>${(active && opts.compact) ? (atPort ? `<button class="small primary" id="celeb-open-${id}" onclick="celebOpenArc('${id}')">${ar.step + 1}/${A.steps.length}</button>` : `<button class="small" id="celeb-open-${id}" disabled>📍 ${esc(A.city)}</button>`) : (done ? '<span class="collab-done">✓</span>' : '')}</div>`;
   }).join('');
   return `<div class="celeb-list" id="celeb-arc-list">${rows}</div>`;
+}
+/* v3.9.31 — world-bond arcs can be talked through / advanced only when docked at the NPC's port (no remote talk) */
+function celebAtNpcPort(id){
+  const A = CELEB_ARCS[id]; if (!A || !state || !state.player) return false;
+  return Array.isArray(A.portIds) && A.portIds.includes(state.player.curPort);
 }
 function openCelebArcList(){
   if (!state) return;
@@ -23540,9 +23774,14 @@ function celebStepSkipped(id, idx){
   if (st.branchOnly && ar.branch && !st.branchOnly.includes(ar.branch)) return true;
   return false;
 }
-function celebOpenArc(id){
+function celebOpenArc(id, opts){
   if (!state) return;
   const A = CELEB_ARCS[id]; if (!A) return;
+  // v3.9.31 — block remote conversation unless docked at the NPC's port (re-renders after a step choice happen at that port)
+  if (!celebAtNpcPort(id)){
+    if (typeof toast === 'function') toast('📍 Dock at ' + A.city + ' to meet ' + A.npc + ' and continue the conversation.', 2800);
+    return;
+  }
   celebEnsureDefaults(state);
   const ar = state.celebArcs[id]; if (!ar) return;
   celebNormalizeStep(id);
