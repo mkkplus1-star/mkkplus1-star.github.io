@@ -1321,6 +1321,12 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 #modal-generic .modal-head h2{min-width:0;overflow-wrap:anywhere;line-height:1.25}
 #modal-generic #mg-close{flex-shrink:0;white-space:nowrap}
 
+/* ===== v3.9.45 — 세계 인연 미발견 ??? 실루엣 · 옛 상관 재회 닫기 버튼 ===== */
+.celeb-ava-unknown{width:46px;height:46px;border-radius:50%;border:2px solid #8a7a5e;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#3a3a44,#1c1c24);color:#d8d0bc;font-size:22px;font-weight:900;flex-shrink:0;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.celeb-rumor{font-style:italic;color:#6b5a44}
+#sv-reunion-modal .modal-head h2{min-width:0;overflow-wrap:anywhere}
+#sv-reunion-modal #sv-ru-close{flex-shrink:0;white-space:nowrap}
+
 </style>
 </head>
 <body>
@@ -4756,6 +4762,9 @@ mapCanvas.addEventListener('wheel', e => {
 }, { passive: false });
 mapCanvas.addEventListener('dblclick', e => { const r = mapCanvas.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, 1.6); if (state) drawMap(); });
 
+/* v3.9.45 — 원거리 NPC 즉시 대화/전투 차단: 지도 클릭 조우는 이 거리 안에서만. 멀면 대화 대신 그쪽으로 이동 */
+const ENC_CLICK_RANGE = 45;          // 해상 AI 함대 (world px) — 해상 근접 조우·교신 거리
+const LAND_NPC_CLICK_RANGE = 35;     // 육로 NPC 부대 (world px)
 function handleMapTap(cx, cy){
   if (!state) return;
   const rect = mapCanvas.getBoundingClientRect();
@@ -4768,7 +4777,23 @@ function handleMapTap(cx, cy){
     const _lu = landNpcEnsure();
     const hitR2 = clamp(20 / pxw, 8, 34);
     const hitU = _lu.find(u => isRevealed(u.x, u.y) && wDist(u.x, u.y, wx, wy) < hitR2);
-    if (hitU){ landNpcOpenModal(hitU.id); return; }
+    if (hitU){
+      // v3.9.45 — 가까이 있을 때만 조우. 멀면 대화창을 열지 않고 육로 모드면 그쪽으로 이동(아니면 안내)
+      const _dU = wDist(state.player.x, state.player.y, hitU.x, hitU.y);
+      if (_dU <= LAND_NPC_CLICK_RANGE){ landNpcOpenModal(hitU.id); return; }
+      if (travelMode === 'land'){
+        const _nnU = (typeof nearestLandNode === 'function') ? nearestLandNode(hitU.x, hitU.y) : null;
+        if (_nnU && _nnU.d < 30 && typeof setLandRouteTo === 'function'){
+          setLandRouteTo(_nnU.id); view.follow = true;
+          if (state.player.route && state.player.routeMode === 'land'){
+            toast('🚶 너무 멉니다 — 가까이 이동 중 (접근 시 조우)', 2200);
+            return;
+          }
+        }
+      }
+      toast('🚶 너무 멉니다 — 가까이 이동해 주세요' + (travelMode === 'land' ? '' : ' (🐎 육로 모드)'), 2200);
+      return;
+    }
   }
   let hitP = null, best = 1e9;
   portsForMap().forEach(p => {   // v3.8.6 — 시공의 섬 탭 가능
@@ -4799,7 +4824,17 @@ function handleMapTap(cx, cy){
     view.follow = true; return;
   }
   const hitF = state.aiFleets.find(f => (f.sideQuestId || isRevealed(f.x, f.y)) && wDist(f.x, f.y, wx, wy) < hitR);
-  if (hitF) { openEncounterModal(hitF, hitF.sideQuestId ? { force: true } : null); return; }
+  if (hitF) {
+    // v3.9.45 — 가까이 있을 때만 조우 모달. 멀면 대화창 대신 함대 쪽으로 항로를 잡고 접근 (도달 시 조우)
+    const _dF = wDist(state.player.x, state.player.y, hitF.x, hitF.y);
+    if (_dF <= ENC_CLICK_RANGE) { openEncounterModal(hitF, hitF.sideQuestId ? { force: true } : null); return; }
+    if (travelMode === 'land' && !(typeof mythAmphibFlagship === 'function' && mythAmphibFlagship())){
+      toast('🚶 너무 멉니다 — 가까이 이동해 주세요 (⛵ 해로 모드)', 2200); return;
+    }
+    setRouteTo(hitF.x, hitF.y, null); view.follow = true;
+    toast('🧭 너무 멉니다 — 가까이 이동 중 (접근 시 조우)', 2200);
+    return;
+  }
   if (isLand(wx, wy)) {
     // v3.8.9 — 수륙양용선 기함은 육지 클릭도 A* 직통 항로로
     if (typeof mythAmphibFlagship === 'function' && mythAmphibFlagship()) { setRouteTo(wx, wy, null); view.follow = true; return; }
@@ -6573,6 +6608,12 @@ function fleetPortrait(f){
 function openEncounterModal(f, opts){
   if (!state || !f) return;
   opts = opts || {};
+  // v3.9.45 — 다른 경로(콘솔 등)로 멀리서 직접 호출해도 즉시 조우하지 않도록 안전 가드 (강제·토벌 예외)
+  if (!opts.force && !f.sideQuestId && state.player && f.x != null && typeof wDist === 'function'
+      && typeof ENC_CLICK_RANGE !== 'undefined' && wDist(f.x, f.y, state.player.x, state.player.y) > ENC_CLICK_RANGE){
+    if (typeof toast === 'function') toast('🧭 너무 멉니다 — 가까이 이동해 주세요', 2000);
+    return;
+  }
   // v3.9.5 — 함대에 배정된 유명 함장이 수감·등용·사망·본인 이름과 겹치면 새로 매칭
   if (Array.isArray(state.aiFleets) && state.aiFleets.indexOf(f) >= 0 && typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();
   const _cool = f.sideQuestId ? 1 : 20;
@@ -6652,6 +6693,14 @@ function getPort(id){
 ============================================================================ */
 let curPortFac = 'market';
 let upgShipTarget = null;   // v3.9.25 — 조선소 개조 대상 배 인덱스 (null = 기함)
+
+/* v3.9.45 — 교역소·조선소의 [배 호출] 버튼: 육지(내륙 도시·육로 이동)에서는 차단 상태로 표시 */
+function portCallFleetBtnHtml(id){
+  const blk = (typeof fleetCallBlockedReason === 'function') ? fleetCallBlockedReason() : '';
+  return blk
+    ? `<button class="paper-btn call-fleet-btn blocked" id="${id}" title="${esc(blk)}" onclick="fleetPending=null;openShipChoiceModal()">🚫 배 호출 불가</button>`
+    : `<button class="paper-btn call-fleet-btn" id="${id}" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button>`;
+}
 
 function enterCurrentPort(preferredId){
   if (!state) return;
@@ -7073,7 +7122,7 @@ function renderMarket(el, p){
   const _tariffPct = Math.round(portTariffRate(p) * 1000) / 10;
   el.innerHTML = `<div class="card">
     <h3>${p.name} 교역소 <span>은화 <b>${fmt(state.silver)}</b>냥 · 적재 ${cargoUsed()}/${cargoCapNow()}${sep ? ' 행낭' : ` (보급 ${supplyCargoWeight(state)})`}</span></h3>
-    ${sep ? `<div class="fleet-lock">🚶 배를 ${esc(fName)}에 두고 왔습니다 — 소량 거래 가능 · 행낭 ${SATCHEL_CAP} <button class="paper-btn call-fleet-btn" id="mkt-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button></div>` : ''}
+    ${sep ? `<div class="fleet-lock">🚶 배를 ${esc(fName)}에 두고 왔습니다 — 소량 거래 가능 · 행낭 ${SATCHEL_CAP} ${portCallFleetBtnHtml('mkt-call-fleet')}</div>` : ''}
     ${_tm > 1 ? `<div class="diplo-tariff" id="mkt-tariff">⚠ ${esc(p.owner)} 불화 — 관세할증 +25% 적용 중 (매입 ↑ · 매각 ↓)</div>` : ''}
     <div class="mkt-head"><span>항구 발전도 <b>${Math.round(p.dev)}</b> · 관세 <b id="mkt-tariff-rate">${_tariffPct}%</b> · 점유율 <b>${influencePct(p)}%</b></span>
       <span>수출 ${prof.exports.map(goodName).join('·')} <span class="muted">(싸게)</span> / 수요 ${prof.demands.map(goodName).join('·')} <span class="muted">(비싸게)</span></span></div>
@@ -7383,7 +7432,7 @@ function renderShipyard(el, p){
   el.innerHTML = `<div class="card">
     <h3>${p.name} 조선소 <span>기함 ${state.player.ship} · 내구 ${state.shipHp}/${state.shipMaxHp}</span></h3>
     ${trainee ? `<div class="fleet-lock" id="shipyard-trainee-lock">⚠ 견습 항해원은 상관 기함 탑승 중 — 함선 건조·함대 편성은 갑판장 승진 시 해금</div>` : (!_fleetAdmin ? `<div class="fleet-lock" id="shipyard-admin-lock">🔒 부제독 이상·독립 후 해금 — 함선 신조·매각·보관</div>` : '')}
-    ${sep ? `<div class="fleet-lock" id="shipyard-sep-lock">🚶 배를 ${esc(fName)}에 두고 왔습니다 — ${_solo ? `내 배 보급·수리는 가능 · 이 항구에서 <b>새 배 건조</b>도 가능 (기존 함대는 ${esc(fName)} 계류 보관)` : `이 항구에서 <b>새 배 건조</b>는 가능 · 기존 함대 개조·수리는 ${esc(fName)}에서`} <button class="paper-btn call-fleet-btn" id="shipyard-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button></div>` : ''}
+    ${sep ? `<div class="fleet-lock" id="shipyard-sep-lock">🚶 배를 ${esc(fName)}에 두고 왔습니다 — ${_solo ? `내 배 보급·수리는 가능 · 이 항구에서 <b>새 배 건조</b>도 가능 (기존 함대는 ${esc(fName)} 계류 보관)` : `이 항구에서 <b>새 배 건조</b>는 가능 · 기존 함대 개조·수리는 ${esc(fName)}에서`} ${portCallFleetBtnHtml('shipyard-call-fleet')}</div>` : ''}
     ${_hereDock.length ? `<div class="dock-merge-bar" id="dock-merge-bar">${sep
       ? `⚓ 이 항구 계류 배 <b>${_hereDock.length}척</b> — 🚶 함대는 ${esc(fName)}에 있어 합류 불가 · 아래 <b>[⛵ 기함으로 교체 출항]</b> 가능`
       : `<button class="primary small" id="dock-merge-btn" onclick="dockMergeHere()">⚓ 정박 배 합류 (${_hereDock.length}척)</button><span class="tiny">계류 중: ${_hereDock.map(d => esc(d.name)).join(' · ')}</span>`}</div>` : ''}
@@ -9089,8 +9138,11 @@ function renderHUD(force){
   const fStolen = isFleetStolen();
   const _fNameNow = esc(fPortNow ? fPortNow.name : '-');
   const _dockAll = (state.dockedShips || []).length;
+  const _callBlkHud = (typeof fleetCallBlockedReason === 'function') ? fleetCallBlockedReason() : '';   // v3.9.45 — 육지/내륙에서 배 호출 차단 안내
   let fleetTxt = sepNow
-    ? (fStolen ? `🏴 도주한 배: ${_fNameNow}` : `🚶 배를 ${_fNameNow}에 두고 왔습니다<button class="small paper-btn call-fleet-btn" id="hud-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button>`) + (_dockAll ? ` <span class="dock-mini">📦 계류 ${_dockAll}척</span>` : '')
+    ? (fStolen ? `🏴 도주한 배: ${_fNameNow}` : `🚶 배를 ${_fNameNow}에 두고 왔습니다` + (_callBlkHud
+        ? ` <button class="small paper-btn call-fleet-btn blocked" id="hud-call-fleet" title="${esc(_callBlkHud)}" onclick="fleetPending=null;openShipChoiceModal()">🚫 배 호출 불가</button>`
+        : ` <button class="small paper-btn call-fleet-btn" id="hud-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ 배 호출</button>`)) + (_dockAll ? ` <span class="dock-mini">📦 계류 ${_dockAll}척</span>` : '')
     : '⚓ 함대: 동행' + (_dockAll ? ` <span class="dock-mini">📦 계류 ${_dockAll}척</span>` : '');
   if (typeof fleetMissionHudHtml === 'function') fleetTxt += fleetMissionHudHtml();   // v3.9.24 — 파견 중 배·남은 일수 배지
   document.getElementById('hud-tl').innerHTML = `${pt}<div class="who" style="min-width:0;">
@@ -9176,6 +9228,28 @@ function toggleSheet(){
 /* ===== v3.1 함대 정박 · 배 호출 / 여객선 / 육로 복귀 ===== */
 let fleetPending = null;
 
+/* v3.9.45 — 배 호출 가능 판정: 해안 항구에 정박 중일 때만. 육로 이동·내륙 도시·항해 중에는 차단 */
+function fleetCallBlockedReason(){
+  if (!state || !state.player) return '';
+  const p = state.player;
+  if (p.route && p.routeMode === 'land') return '🚶 육로 이동 중에는 배를 호출할 수 없습니다 — 해안 항구로 이동하세요';
+  if (p.route) return '⛵ 항해 중에는 배를 호출할 수 없습니다 — 항구에 정박한 뒤 호출하세요';
+  const cp = getPort(p.curPort);
+  if (!cp) return '⚓ 해안 항구에 정박 중일 때만 배를 호출할 수 있습니다';
+  if (cp.realInland) return '🏔 내륙 도시에는 배가 올 수 없습니다 — 인접 해안 항구로 이동하세요';
+  if (cp.inland && !(typeof mythAmphibFlagship === 'function' && mythAmphibFlagship())) return '🏔 전설의 내륙 도시에는 수륙양용선 기함이 있어야 배를 호출할 수 있습니다';
+  return '';
+}
+function passengerBlockedReason(){
+  if (!state || !state.player) return '';
+  const p = state.player;
+  if (p.route) return '🚶 이동 중에는 여객선을 탈 수 없습니다 — 항구에 정박한 뒤 이용하세요';
+  const cp = getPort(p.curPort);
+  if (cp && cp.realInland) return '🏔 내륙 도시에는 여객선 선착장이 없습니다 — 인접 해안 항구로 이동하세요';
+  if (cp && cp.inland) return '🏔 전설의 내륙 도시에는 여객선이 닿지 않습니다';
+  return '';
+}
+
 function ferryDestCandidates(){
   const cp = getPort(state.player.curPort); if (!cp) return [];
   const rid = regionOfPort(cp);
@@ -9186,6 +9260,8 @@ function ferryDestCandidates(){
 function openShipChoiceModal(){
   if (!state) return;
   if (!isFleetSeparated()) { toast('⚓ 함대가 함께 있습니다', 1600); return; }
+  const _callBlock = fleetCallBlockedReason();
+  if (_callBlock) toast(_callBlock, 2600);   // v3.9.45 — 육지(내륙·육로 이동)에서는 배 호출 불가 안내
   const fp = getPort(fleetPortIdNow());
   const pend = fleetPending || { from:'depart' };
   const stolenBy = fleetHolder();
@@ -9205,10 +9281,13 @@ function openShipChoiceModal(){
   const tierLabel = stolenBy ? '도주' : tier.tier === 'hire' ? '고용' : tier.label;
   const callBtn = stolenBy
     ? `<button class="paper-btn sc-btn" onclick="shipChoice('bounty')"><b>🪙 현상금 수배</b><div class="sc-sub">60냥 · 2일 · 새 소형선</div></button>`
-    : `<button class="primary sc-btn" onclick="shipChoice('call')"><b>⚓ 배 호출</b><div class="sc-sub">${callDays}일 · ${afford ? callCost + '냥' : '무료·지연'}</div></button>`;
+    : (_callBlock
+      ? `<button class="paper-btn sc-btn" id="sv-call-blocked" disabled><b>🚫 배 호출 불가</b><div class="sc-sub no">${esc(_callBlock)}</div></button>`
+      : `<button class="primary sc-btn" onclick="shipChoice('call')"><b>⚓ 배 호출</b><div class="sc-sub">${callDays}일 · ${afford ? callCost + '냥' : '무료·지연'}</div></button>`);
   const ferrySub = destPort ? (pq ? `${pq.fare}냥 · ${Math.max(1, Math.round(pq.days))}일` : '항로 없음') : '목적지 선택';
   const html =
     `<div class="sc-dest">${destPort ? '목적지: <b>' + esc(destPort.name) + '</b>' : '목적지: <span class="muted">지도에서 선택</span>'}</div>` +
+    (_callBlock ? `<div class="diplo-warn hostile" id="sc-call-blocked">${esc(_callBlock)}</div>` : '') +
     `<div class="sc-handler"><span class="sc-tier ${tierCls}">${tierLabel}</span> ${handlerTxt}</div>` +
     `<div class="sc-btns">` +
       callBtn +
@@ -9248,6 +9327,8 @@ function passDays(n){
 }
 function shipChoiceCall(){
   if (!state) return;
+  const _callBlock = fleetCallBlockedReason();   // v3.9.45 — 육로 이동·내륙 도시·항해 중이면 호출 차단
+  if (_callBlock){ toast(_callBlock, 2600); return null; }
   const pend = fleetPending; fleetPending = null;
   closeGenericModal();
   const cp = getPort(state.player.curPort);
@@ -9311,6 +9392,8 @@ function shipChoiceLand(){
   else toast(`🐎 육로 모드 — ${fp.name}은 육로 미연결`, 2400);
 }
 function openFerryDestPicker(){
+  const _pBlock = passengerBlockedReason();   // v3.9.45 — 육로 이동·내륙 도시에서는 여객선 탑승 불가
+  if (_pBlock){ toast(_pBlock, 2600); return; }
   const cp = getPort(state.player.curPort); if (!cp) return;
   const cands = ferryDestCandidates().map(p => ({ p, q: passengerQuote(p.id) })).filter(o => o.q);
   if (!cands.length) { toast('여객선 항로 없음'); return; }
@@ -9322,6 +9405,8 @@ function openFerryDestPicker(){
 }
 function doPassengerTo(destId){
   if (!state) return;
+  const _pBlock = passengerBlockedReason();   // v3.9.45 — 이동 중·내륙 도시에서는 여객선 탑승 불가
+  if (_pBlock){ toast(_pBlock, 2600); return; }
   const cp = getPort(state.player.curPort), dp = getPort(destId);
   if (!cp || !dp) return;
   const q = passengerQuote(destId);
@@ -16220,17 +16305,27 @@ const SUPERIOR_REUNION_WARM_TRUST = 75;
 const SUPERIOR_REUNION_NEUTRAL_TRUST = 40;
 const SUPERIOR_REUNION_APOLOGY_COST = 300;
 const SUPERIOR_REUNION_APOLOGY_TRUST = 45;
-const SUPERIOR_REUNION_PATRON_SILVER = 200;
-const SUPERIOR_REUNION_DRINK_MORALE = 10;
-const SUPERIOR_REUNION_DRINK_SUPPLY = 60;
-const SUPERIOR_REUNION_COOP_REP = 8;
+const SUPERIOR_REUNION_APOLOGY_DIPLO = 25;
+const SUPERIOR_REUNION_PATRON_SILVER = 350;
+const SUPERIOR_REUNION_PATRON_DONE_REP = 6;
+const SUPERIOR_REUNION_DRINK_MORALE = 15;
+const SUPERIOR_REUNION_DRINK_SUPPLY = 80;
+const SUPERIOR_REUNION_DRINK_TRUST = 5;
+const SUPERIOR_REUNION_COOP_REP = 10;
 const SUPERIOR_REUNION_COOP_DIPLO = 15;
-const SUPERIOR_REUNION_GREET_REP = 3;
-const SUPERIOR_REUNION_GREET_DIPLO = 5;
-const SUPERIOR_REUNION_APOLOGY_DIPLO = 20;
-const SUPERIOR_REUNION_DEFY_REP = 5;
-const SUPERIOR_REUNION_DEFY_DIPLO = -10;
-const SUPERIOR_REUNION_WITHDRAW_MORALE = 4;
+const SUPERIOR_REUNION_COOP_TREASURE = 120;
+const SUPERIOR_REUNION_GREET_REP = 5;
+const SUPERIOR_REUNION_GREET_DIPLO = 8;
+const SUPERIOR_REUNION_GIFT_COST = 50;
+const SUPERIOR_REUNION_GIFT_MORALE = 8;
+const SUPERIOR_REUNION_GIFT_REP = 6;
+const SUPERIOR_REUNION_GIFT_DIPLO = 12;
+const SUPERIOR_REUNION_DUEL_REP = 8;
+const SUPERIOR_REUNION_DUEL_DIPLO = -12;
+const SUPERIOR_REUNION_DUEL_LOSE_MORALE = 6;
+const SUPERIOR_REUNION_DEFY_REP = 8;
+const SUPERIOR_REUNION_DEFY_DIPLO = -12;
+const SUPERIOR_REUNION_WITHDRAW_MORALE = 5;
 const SUPERIOR_REUNION_EXIT_WAYS = ['indep_gift', 'indep', 'desert', 'coup_survived'];
 let __fsReunionActiveId = null;
 let __fsReunionRetryTimer = null;
@@ -16593,10 +16688,291 @@ function superiorReunionExitLabel(fs){
   if (w === 'indep_gift') return '🚢 전별 선물 독립';
   return '🚢 독립 허가';
 }
+
+/* ---------- v3.9.45 — 옛 상관 재회 대화극 (장면 비트 · 도트 · 화자 배지 · 선택지 · 반응 비트) ---------- */
+let __fsReunionPlay = { id: null, phase: 'main', beat: 0, choice: null, extra: null };
+const FSR_ME = '나';
+
+function fseruNameOf(fs){ return (fs && fs.name) || '옛 상관'; }
+function fseruTierTitle(tier){
+  if (tier === 'warm') return '💖 옛 상관 재회 — 은사';
+  if (tier === 'hostile') return '😠 옛 상관 재회 — 앙금';
+  return '🙂 옛 상관 재회 — 구면';
+}
+function fseruExitKind(fs){
+  const w = fs && fs.exitWay;
+  if (w === 'desert') return 'desert';
+  if (w === 'coup_survived') return 'coup';
+  return 'grudge';
+}
+/* 등급별 본편 대화 비트 — metCount 2회 이상이면 재회 횟수 분기, 앙금은 exitWay 별 대사 분기 */
+function fseruMainBeats(fs, tier){
+  const nm = fseruNameOf(fs);
+  const metN = Number(fs.metCount) || 1;
+  const met = metN >= 2;
+  const nth = metN >= 3 ? `벌써 ${metN}번째인가` : '벌써 두 번째인가';
+  if (tier === 'warm'){
+    return [
+      { tag:'🍶 항구 선술집 · 낯익은 제복',
+        scene:'선술집 문이 열리자 낯익은 제복이 들어선다. 옛 상관은 자리를 벌떡 일어나 팔을 벌린다.',
+        lines:[
+          { s:'npc', t: met ? `또 만났군! ${nth} — 자네 얼굴은 볼수록 반갑구나.` : '허허, 이게 누구인가! 내 제자가 당당한 선장이 되어 돌아왔군.' },
+          { s:'me', t: met ? `또 뵙게 되었습니다, ${nm}. 이 항구에서 마주칠 줄은 몰랐습니다.` : `오랜만이옵니다, ${nm}. 그동안 평안하셨습니까?` }
+        ] },
+      { tag:'⚓ 옛 근무지 · 제복 깃의 훈장',
+        scene:'옛 상관은 술잔을 채우며 제복 깃의 낡은 훈장을 쓸어내린다. 그 밑엔 함께 보낸 항해의 날들이 새겨져 있다.',
+        lines:[
+          { s:'npc', t:'이 훈장은 자네와 함께 바다를 지키던 때의 것이지. 휘하에 둔 제자 중 자네가 제일 무모했는데…' },
+          { s:'me', t:'무모했던 덕에 지금도 살아서 이 자리에 있습니다.' }
+        ] },
+      { tag:'🌊 전우애 · 항구의 밤바람',
+        scene:'선창에 밤바람이 들어온다. 옛 상관은 잔을 내려놓고 자네의 눈을 똑바로 본다.',
+        lines:[
+          { s:'npc', t:'자네가 떠난 뒤로도 그 배는 기억한다네. 내가 키운 제자가 이제 나와 어깨를 나란히 하는구나.' },
+          { s:'me', t:'상관님이 세워 주신 돛이 아니었으면 지금의 저도 없었습니다.' }
+        ] },
+      { tag:'🤝 자, 오늘은 어떻게 하겠나',
+        scene:'옛 상관이 빈 잔을 들어 보이며 웃는다. 이 밤을 어떻게 보낼 것인가.',
+        lines:[
+          { s:'npc', t:'한잔 나누든, 옛 이야기를 꺼내든 — 오늘은 자네 뜻대로 하게.' }
+        ] }
+    ];
+  }
+  if (tier === 'hostile'){
+    const kind = fseruExitKind(fs);
+    const accuse = kind === 'desert' ? '밤중에 배를 몰아 떠난 자! 감히 내 눈앞에 나타났나!'
+      : kind === 'coup' ? '내 등에 칼을 꽂고 살아남은 자! 감히 내 항구에 발을 들였나!'
+      : '내 밑에서 받은 은혜를 벌써 잊었나! 감히 내 앞에 얼굴을 들이미는가!';
+    const sinLine = kind === 'desert' ? '배를 끌고 밤바다로 사라진 배신자를 내가 어떻게 잊겠나.'
+      : kind === 'coup' ? '내 배를 빼앗아 떠난 반란자를 어떻게 잊겠나.'
+      : '내가 쌓아 준 공적과 신뢰를 한순간에 무너뜨린 자를.';
+    const feud = kind === 'desert' ? '옛 상관은 손가락으로 자네를 가리키며 숨을 몰아쉰다. 그날 밤의 일이 다시 얼굴에 떠올랐다.'
+      : kind === 'coup' ? '옛 상관은 검자루를 쥔 손에 힘을 준다. 그날의 일기토가 아직도 생생하다.'
+      : '옛 상관은 차가운 목소리로 옛 신뢰를 되묻는다. 말 한마디면 칼이 뽑힐 분위기다.';
+    return [
+      { tag:'⚔ 항구 선창 · 싸늘한 시선',
+        scene:'발걸음을 멈춘 순간, 옛 상관의 눈이 날카롭게 번뜩인다. 주위 사내들도 손을 칼자루로 옮긴다.',
+        lines:[
+          { s:'npc', t: accuse },
+          { s:'me', t: met ? `또 뵙게 되었군요. ${nth} — 피할 수 없는 인연인가 봅니다.` : '피할 수 없는 곳에서 뵙게 되었군요.' }
+        ] },
+      { tag:'🔥 들끓는 앙금 · 옛 원한',
+        scene: feud,
+        lines:[
+          { s:'npc', t: sinLine },
+          { s:'me', t:'…무슨 말도 변명이 되지 않겠지요.' }
+        ] },
+      { tag:'⚔ 결판을 낼 것인가',
+        scene:'옛 상관이 한 걸음 다가선다. 사내들이 원을 그리고, 손끝에 칼바람이 스친다.',
+        lines:[
+          { s:'npc', t:'여기서 감히 목소리를 높여 보겠나? 아니면 무릎이라도 꿇겠나.' }
+        ] }
+    ];
+  }
+  return [
+    { tag:'⚓ 항구 선착장 · 스쳐 가는 인사',
+      scene:'부두에서 옛 얼굴이 멈춰 선다. 서로의 이름을 확인하듯 짧게 눈맞춤한다.',
+      lines:[
+        { s:'npc', t: met ? `또 만났군. ${nth} — 이 항구엔 인연이 있나 보지.` : '잘 지내는 모양이군. 자네 소문은 바다 건너에서도 들리더구먼.' },
+        { s:'me', t:'상관님도 한결 같은 모습이십니다. 서로의 항로를 존중하지요.' }
+      ] },
+    { tag:'🗺 항구 주점 · 세력권 소식',
+      scene:'옛 상관은 주점 창가에 기대어 지도를 펴 보인다. 잔은 나란히 놓였지만 아직 비어 있다.',
+      lines:[
+        { s:'npc', t:'요즘 이 바다 사정이 심상치 않아. 상단 배가 뜨는 시각이며, 값이 오르는 품목이며…' },
+        { s:'me', t:'티끌 같은 소식이라도 이 바다에선 귀한 정보입니다.' }
+      ] },
+    { tag:'🤝 짧게, 그러나 살아 있는 재회',
+      scene:'옛 상관은 지도를 접고 잔을 들어 보인다. 오래 머물러도, 그냥 지나쳐도 좋다는 눈빛이다.',
+      lines:[
+        { s:'npc', t:'오늘은 내 일이 있어 이만 가보네. 자네도 무리 말고.' }
+      ] }
+  ];
+}
+/* 선택지별 반응 비트 (2장면) */
+function fseruReplyBeats(fs, tier, choice, extra){
+  extra = extra || {};
+  const fac = fs.faction || '세력';
+  if (tier === 'warm'){
+    if (choice === 'drink') return [
+      { tag:'🍶 잔이 부딪히는 소리',
+        scene:'두 잔이 마주치며 맑은 소리가 난다. 옛 상관이 호탕하게 웃으며 술잔을 기울인다.',
+        lines:[
+          { s:'npc', t:'그래, 이 한 잔을 위해 몇 해를 기다렸는지 모르겠군! 제자와 마시는 술이 이리 좋을 줄이야.' },
+          { s:'me', t:'상관님의 술은 여전히 독하군요. 사기 +15 · 군량·식수 +80, 감사히 받겠습니다.' }
+        ] },
+      { tag:'📦 옛 일화 한 컷 · 보급 상자',
+        scene:'옛 상관은 주방을 불러 군량과 식수를 싣게 하고, 옛 근무지에서의 일화 한 편을 꺼낸다.',
+        lines:[
+          { s:'npc', t:'자네가 처음 배에 올랐을 때 밧줄도 제대로 못 묶어 배를 댕댕 띄운 일을 기억하나? 그날 사흘을 굶겼지.' },
+          { s:'me', t:'그 은혜 잊지 않았습니다. 다음에 또 마주치면 제가 먼저 잔을 들겠습니다.' }
+        ] }
+    ];
+    if (choice === 'advice') return [
+      { tag:'🗺️ 탁자에 펼쳐진 해도',
+        scene:'옛 상관은 제복 안주머니에서 접힌 해도를 꺼내 탁자에 펼친다. 잉크가 흐릿한 옛 표식이 가득하다.',
+        lines:[
+          { s:'npc', t:'이곳은 내가 오래 항해하며 적어 둔 곳이지. 자네라면 읽을 수 있겠지.' },
+          { s:'me', t: extra.hint && extra.hint.got ? `…이 표식이면 아직 밝히지 못한 해역의 단서가 되겠습니다.` : '이 해도와 보물 상자, 모두 귀하게 쓰겠습니다.' }
+        ] },
+      { tag:'🖋️ 옛 스승의 조언',
+        scene:'옛 상관은 해도를 접어 자네 손에 쥐여 주고, 오랜 경험에서 우러난 말을 보탠다.',
+        lines:[
+          { s:'npc', t:'바다는 욕심을 부리는 자부터 삼킨다. 보급을 아끼고, 날씨를 읽고, 무엇보다 배보다 선원을 먼저 챙겨라.' },
+          { s:'me', t:'명심하겠습니다. 명성 +10, 잊지 않겠습니다.' }
+        ] }
+    ];
+    if (choice === 'patron'){
+      if (extra.patronRepeat) return [
+        { tag:'🤝 합동 교역 특가 정보',
+          scene:'옛 상관은 세력권 상단의 창고를 관리하는 아는 얼굴을 불러오게 한다.',
+          lines:[
+            { s:'npc', t:'후견은 이미 한 번 줬지. 대신 상단의 특가 정보를 넘기겠네 — 들고 가면 사람들이 날 알아보겠지.' },
+            { s:'me', t:'명성 +6, 덕분에 이 세력권에서 발을 붙이겠습니다.' }
+          ] },
+        { tag:'📜 시세 표 한 장',
+          scene:'옛 상관은 거래장의 노인이 적어 둔 시세 표를 펼쳐 보인다.',
+          lines:[
+            { s:'npc', t:'다음에 값이 오를 품목이 적혀 있네. 잘 읽어 보게.' },
+            { s:'me', t:'귀한 정보 감사합니다, 상관님.' }
+          ] }
+      ];
+      return [
+        { tag:'💰 옛 상관의 후견',
+          scene:'옛 상관은 창고지기를 불러 뭉툭한 은자루를 내어 온다.',
+          lines:[
+            { s:'npc', t:'내 제자의 항해에 보태 쓰게. 딱 한 번이네 — 그 뒤로는 자네 힘으로 벌어야지.' },
+            { s:'me', t:'은화 +350냥… 기대에 어긋나지 않게 하겠습니다.' }
+          ] },
+        { tag:'🤝 넉넉한 배웅',
+          scene:'옛 상관은 자네 배가 떠날 때까지 부두에 서서 손을 흔들겠다고 약속한다.',
+          lines:[
+            { s:'npc', t:'다음에도 이 항구에 들르면 한잔 사는 걸로 하세.' },
+            { s:'me', t:'반드시 다시 뵙겠습니다.' }
+          ] }
+      ];
+    }
+  }
+  if (tier === 'hostile'){
+    if (choice === 'apology') return [
+      { tag:'🎁 무릎을 꿇고',
+        scene:'옛 상관 앞에 은화 자루를 내려놓고 고개를 깊이 숙인다. 선창의 소음이 잠시 멎는다.',
+        lines:[
+          { s:'npc', t:'…이것으로 지난 일이 씻겨질 줄 아는가?' },
+          { s:'me', t:'씻겨지지 않아도 좋습니다. 제 마음이 부족했음을 상관님께 아뢰고 싶었습니다.' }
+        ] },
+      { tag:'🕊️ 앙금이 풀리는 순간',
+        scene:'옛 상관은 한참을 노려보다가, 은자루를 발로 툭 밀어놓고 한숨을 내쉰다.',
+        lines:[
+          { s:'npc', t:'…다음에 이 항구에 들르면, 그때는 제자로 대하지 않겠다. 손님으로 받아 주지.' },
+          { s:'me', t:'감사합니다, 상관님. 다음 재회는 구면으로 뵙겠습니다.' }
+        ] }
+    ];
+    if (choice === 'withdraw') return [
+      { tag:'🚶 눈을 피해 돌아서자',
+        scene:'고개를 돌려 선창을 빠져나오려는데, 등 뒤에서 옛 상관의 목소리가 따라온다.',
+        lines:[
+          { s:'npc', t:'도망치는군! 내 항구에서 다시 얼굴을 비비지 마라!' },
+          { s:'me', t:'…' }
+        ] },
+      { tag:'⚠️ 추격 경고',
+        scene:'사내 몇이 자네 배 쪽을 노려보며 부두를 지켜선다. 오래 머물면 좋은 일은 없겠다.',
+        lines:[
+          { s:'npc', t:'다음에 이 항구에서 마주치면 그땐 칼로 이야기하겠다.' }
+        ] }
+    ];
+  }
+  if (tier === 'neutral'){
+    if (choice === 'greet') return [
+      { tag:'🗺️ 부두의 소문',
+        scene:'옛 상관은 지도를 접어 두고 바다 쪽을 바라본다.',
+        lines:[
+          { s:'npc', t:'요즘 이 해역은 상단 배가 늘었지. 향신료와 비단 값이 오를 때다.' },
+          { s:'me', t:'그 말씀만으로도 이 항구에 들른 보람이 있습니다.' }
+        ] },
+      { tag:'🤝 짧은 작별',
+        scene:'옛 상관은 턱으로 배를 가리키며 작별 인사를 한다.',
+        lines:[
+          { s:'npc', t:'잘 지내라. 다음에 이 항구에서 마주치면 그땐 오래 앉아 있지.' },
+          { s:'me', t:'그때를 기약하지요.' }
+        ] }
+    ];
+    if (choice === 'gift') return [
+      { tag:'🎁 낡은 인연의 표식',
+        scene:'주점 창고에서 옛 부품을 꺼내 서로 바꾼다. 오래된 나침반의 바늘이 같아 보인다.',
+        lines:[
+          { s:'npc', t:'자네가 쓴 나침반과 내 것이 같은 공방의 것이군. 이걸 주겠네.' },
+          { s:'me', t:'이 값어치로는 모자라지만… 은화 50냥을 보태 받으십시오.' }
+        ] },
+      { tag:'🍶 잔을 부딪히며',
+        scene:'바꿔 든 기념품을 휘저으며 두 사람이 옅게 웃는다.',
+        lines:[
+          { s:'npc', t:'오래된 동료란 이런 게지. 잘 팔고 가게.' },
+          { s:'me', t:'감사합니다. 다음엔 더 나은 선물을 들고 오지요.' }
+        ] }
+    ];
+    if (choice === 'pass') return [
+      { tag:'🚶 짧은 목례',
+        scene:'옛 상관에게 고개만 살짝 숙이고 돌아선다. 옛 상관도 침묵으로 답한다.',
+        lines:[
+          { s:'npc', t:'…그저 바다가 잔잔하길.' },
+          { s:'me', t:'상관님도.' }
+        ] }
+    ];
+  }
+  return [];
+}
+/* 등급별 선택지 HTML */
+function fseruChoicesHtml(fs, tier){
+  const diploOk = formerSuperiorDiploEligible(fs);
+  const fac = diploOk ? esc(fs.faction) : '';
+  const chBtn = (key, id, b, sub, bad) => `<button class="paper-btn sc-btn celeb-choice" id="${id}" ${bad ? 'disabled' : ''} onclick="superiorReunionChoose('${key}')"><b>${b}</b><div class="sc-sub ${bad ? 'no' : 'ok'}">${sub}</div></button>`;
+  if (tier === 'warm'){
+    const patronDone = !!fs.patronClaimed;
+    return `<div class="celeb-acts" id="sv-ru-choices" style="display:grid;grid-template-columns:1fr;gap:5px;">` +
+      chBtn('drink', 'sv-ru-drink', '🍶 함께 축배를 든다', `사기 +${SUPERIOR_REUNION_DRINK_MORALE} · 군량·식수 +${SUPERIOR_REUNION_DRINK_SUPPLY} (적재 한도 내) · 우호도 ↑`) +
+      chBtn('advice', 'sv-ru-advice', '🗺️ 옛 스승의 조언·비밀 해도를 청한다', `명성 +${SUPERIOR_REUNION_COOP_REP}${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_COOP_DIPLO}` : ''} · 탐험 단서/소형 보물`) +
+      (patronDone
+        ? chBtn('patron', 'sv-ru-patron', '🤝 합동 교역 특가 정보를 받는다', `명성 +${SUPERIOR_REUNION_PATRON_DONE_REP} · 이미 후견을 받음`)
+        : chBtn('patron', 'sv-ru-patron', '💰 후견을 부탁한다 (1회 한정)', `은화 +${fmt(SUPERIOR_REUNION_PATRON_SILVER)}냥 · 1회 한정`)) +
+      `</div>`;
+  }
+  if (tier === 'hostile'){
+    const afford = (state.silver || 0) >= SUPERIOR_REUNION_APOLOGY_COST;
+    return `<div class="celeb-acts" id="sv-ru-choices" style="display:grid;grid-template-columns:1fr;gap:5px;">` +
+      chBtn('duel', 'sv-ru-duel', '⚔️ 당당히 맞선다 — 일기토', `진짜 일기토 · 승리 시 명성 +${SUPERIOR_REUNION_DUEL_REP}${diploOk ? ` · ${fac} 우호 ${SUPERIOR_REUNION_DUEL_DIPLO}` : ''} / 패배 시 사기 −${SUPERIOR_REUNION_DUEL_LOSE_MORALE}`) +
+      chBtn('apology', 'sv-ru-apology', '🎁 은화를 바치고 깊이 사죄한다', afford ? `은화 −${fmt(SUPERIOR_REUNION_APOLOGY_COST)}냥${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_APOLOGY_DIPLO}` : ''} · 화해 (다음 재회 구면)` : `은화 ${fmt(SUPERIOR_REUNION_APOLOGY_COST)}냥 필요 (보유 ${fmt(state.silver || 0)}냥)`, !afford) +
+      chBtn('withdraw', 'sv-ru-withdraw', '🚶 눈을 피해 조용히 철수한다', `사기 −${SUPERIOR_REUNION_WITHDRAW_MORALE} · 추격 경고`) +
+      `</div>`;
+  }
+  const affordGift = (state.silver || 0) >= SUPERIOR_REUNION_GIFT_COST;
+  return `<div class="celeb-acts" id="sv-ru-choices" style="display:grid;grid-template-columns:1fr;gap:5px;">` +
+    chBtn('greet', 'sv-ru-greet', '🤝 안부를 나누고 세력권 소식을 교환한다', `명성 +${SUPERIOR_REUNION_GREET_REP}${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_GREET_DIPLO}` : ''} · 해역 동향 힌트`) +
+    chBtn('gift', 'sv-ru-gift', '🎁 옛 인연 기념 선물을 교환한다', affordGift ? `은화 −${SUPERIOR_REUNION_GIFT_COST}냥 · 사기 +${SUPERIOR_REUNION_GIFT_MORALE} · 명성 +${SUPERIOR_REUNION_GIFT_REP}${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_GIFT_DIPLO}` : ''}` : `은화 ${SUPERIOR_REUNION_GIFT_COST}냥 필요 (보유 ${fmt(state.silver || 0)}냥)`, !affordGift) +
+    chBtn('pass', 'sv-ru-pass', '🚶 짧게 목례하고 지나친다', '변화 없음') +
+    `</div>`;
+}
+/* 대화극 카드 + 현재 비트/선택지/반응 비트 렌더 */
 function superiorReunionHtml(fs){
   const tier = formerSuperiorReunionTier(fs);
   const icon = (typeof PORTRAITS !== 'undefined' && fs.portraitKey) ? (PORTRAITS[fs.portraitKey] || '') : '';
-  const diploOk = formerSuperiorDiploEligible(fs);
+  if (!__fsReunionPlay || __fsReunionPlay.id !== fs.id){
+    __fsReunionPlay = { id: fs.id, phase: 'main', beat: 0, choice: null, extra: null };
+  }
+  const play = __fsReunionPlay;
+  const isReply = play.phase === 'reply' && !!play.choice;
+  const beats = isReply ? fseruReplyBeats(fs, tier, play.choice, play.extra) : fseruMainBeats(fs, tier);
+  const bi = Math.max(0, Math.min(beats.length - 1, play.beat || 0));
+  play.beat = bi;
+  const bt = beats[bi] || { tag:'', scene:'', lines:[] };
+  const last = bi >= beats.length - 1;
+  const npcShort = fseruNameOf(fs);
+  const dots = beats.map((_, i) => `<i class="${i <= bi ? 'on' : ''}${i === bi ? ' now' : ''}"></i>`).join('');
+  const lines = (bt.lines || []).map(l => {
+    const me = l.s === 'me';
+    const who = me ? FSR_ME : npcShort;
+    return `<div class="celeb-say${me ? ' me' : ''}"><b class="celeb-who">${esc(who)}</b><span>${esc(l.t)}</span></div>`;
+  }).join('');
   const head = `<div class="ps-head">
       ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
       <div class="ps-say"><p><b>${esc(fs.name)}</b> — 옛 상관${fs.faction ? ' · ' + esc(fs.faction) : ''}</p><p class="ps-quote" id="sv-ru-quote">“${esc(superiorReunionQuote(tier))}”</p></div>
@@ -16607,33 +16983,41 @@ function superiorReunionHtml(fs){
       <span class="ps-badge dark" id="sv-ru-exit">${esc(superiorReunionExitLabel(fs))} · 통산 ${fs.metCount || 1}회</span>
       <span class="ps-badge dark" id="sv-ru-status">${esc(formerSuperiorStatusText(fs))}</span>
     </div>`;
-  if (tier === 'warm'){
-    const patronDone = !!fs.patronClaimed;
-    return head + `<div class="ps-acts">
-      <button class="paper-btn ps-btn" id="sv-ru-drink" onclick="superiorReunionChoose('drink')"><b>🍶 한잔 나누기</b><div class="ps-sub ok">사기 +10 · 군량·식수 +60</div></button>
-      <button class="paper-btn ps-btn" id="sv-ru-coop" onclick="superiorReunionChoose('coop')"><b>🗺️ 정보·외교 협력</b><div class="ps-sub ok">명성 +8${diploOk ? ' · ' + esc(fs.faction) + ' 우호 +15' : ''}</div></button>
-      <button class="paper-btn ps-btn" id="sv-ru-patron" ${patronDone ? 'disabled' : ''} onclick="superiorReunionChoose('patron')"><b>💰 후견 요청</b><div class="ps-sub ${patronDone ? 'no' : 'ok'}">${patronDone ? '이미 후견 완료 (1회 한정)' : '은화 +200냥 · 1회 한정'}</div></button>
+  const dlg = `<div class="celeb-dlg" id="sv-ru-dlg" data-tier="${tier}" data-phase="${isReply ? 'reply' : 'main'}" data-beat="${bi + 1}" data-total="${beats.length}">
+      <div class="celeb-dlg-top"><span class="celeb-scene-tag" id="sv-ru-scene-tag">${esc(bt.tag || '')}</span><span class="celeb-dots" id="sv-ru-dots" role="img" aria-label="대화 ${bi + 1}/${beats.length}">${dots}</span></div>
+      ${bt.scene ? `<p class="celeb-scene" id="sv-ru-scene">${esc(bt.scene)}</p>` : ''}
+      <div class="celeb-lines" id="sv-ru-lines">${lines}</div>
     </div>`;
+  let tail = '';
+  if (!last){
+    tail = `<div class="celeb-acts" style="justify-content:flex-end;"><button class="primary sc-btn" id="sv-ru-next" onclick="superiorReunionBeatNext()"><b>다음 ▶</b><div class="sc-sub ok">대화 ${bi + 1}/${beats.length}</div></button></div>`;
+  } else if (isReply){
+    tail = `<div class="celeb-epilogue" id="sv-ru-result">${esc(play.extra && play.extra.msg ? play.extra.msg : '')}</div>` +
+      `<div class="celeb-acts" style="justify-content:flex-end;"><button class="primary sc-btn" id="sv-ru-done" onclick="superiorReunionFinish()"><b>대화 마치기</b><div class="sc-sub ok">${esc(npcShort)}</div></button></div>`;
+  } else {
+    tail = fseruChoicesHtml(fs, tier);
   }
-  if (tier === 'hostile'){
-    const afford = (state.silver || 0) >= SUPERIOR_REUNION_APOLOGY_COST;
-    return head + `<div class="ps-acts">
-      <button class="paper-btn ps-btn" id="sv-ru-apology" ${afford ? '' : 'disabled'} onclick="superiorReunionChoose('apology')"><b>🎁 사죄·화해 시도</b><div class="ps-sub ${afford ? 'ok' : 'no'}">${afford ? '은화 −300냥 · 우호 +20 · 화해' : '은화 300냥 필요 (보유 ' + fmt(state.silver || 0) + '냥)'}</div></button>
-      <button class="paper-btn ps-btn" id="sv-ru-defy" onclick="superiorReunionChoose('defy')"><b>⚔ 당당히 맞서기</b><div class="ps-sub">명성 +5${diploOk ? ' · ' + esc(fs.faction) + ' 우호 −10' : ''}</div></button>
-      <button class="paper-btn ps-btn" id="sv-ru-withdraw" onclick="superiorReunionChoose('withdraw')"><b>🚶 조용히 철수</b><div class="ps-sub no">사기 −4</div></button>
-    </div>`;
-  }
-  return head + `<div class="ps-acts two">
-      <button class="paper-btn ps-btn" id="sv-ru-greet" onclick="superiorReunionChoose('greet')"><b>🤝 인사·정보 교환</b><div class="ps-sub ok">명성 +3${diploOk ? ' · ' + esc(fs.faction) + ' 우호 +5' : ''}</div></button>
-      <button class="paper-btn ps-btn" id="sv-ru-pass" onclick="superiorReunionChoose('pass')"><b>⛵ 가볍게 지나치기</b><div class="ps-sub">변화 없음</div></button>
-    </div>`;
+  return head + dlg + tail;
 }
-function openSuperiorReunionModal(fs){
+function fseruRender(fs){
+  const body = document.getElementById('sv-ru-body'); if (!body) return;
+  const tier = formerSuperiorReunionTier(fs);
+  body.innerHTML = superiorReunionHtml(fs);
+}
+function openSuperiorReunionModal(fs, opts){
   if (!state || !fs) return false;
+  opts = opts || {};
   const body = document.getElementById('sv-ru-body'); if (!body) return false;
   __fsReunionActiveId = fs.id;
-  body.innerHTML = superiorReunionHtml(fs);
-  const ttl = document.getElementById('sv-ru-title'); if (ttl) ttl.textContent = '🤝 옛 상관 재회';
+  const tier = formerSuperiorReunionTier(fs);
+  if (opts.atChoices){
+    const beats = fseruMainBeats(fs, tier);
+    __fsReunionPlay = { id: fs.id, phase: 'main', beat: Math.max(0, beats.length - 1), choice: null, extra: null };
+  } else {
+    __fsReunionPlay = { id: fs.id, phase: 'main', beat: 0, choice: null, extra: null };
+  }
+  fseruRender(fs);
+  const ttl = document.getElementById('sv-ru-title'); if (ttl) ttl.textContent = fseruTierTitle(tier);
   document.getElementById('sv-reunion-modal').classList.add('show');
   sfx('bell');
   return true;
@@ -16641,39 +17025,122 @@ function openSuperiorReunionModal(fs){
 function closeSuperiorReunionModal(){
   const el = document.getElementById('sv-reunion-modal'); if (el) el.classList.remove('show');
   __fsReunionActiveId = null;
+  __fsReunionPlay = { id: null, phase: 'main', beat: 0, choice: null, extra: null };
+}
+function superiorReunionBeatNext(){
+  const fs = superiorReunionActive(); if (!fs) return;
+  const tier = formerSuperiorReunionTier(fs);
+  const isReply = __fsReunionPlay.phase === 'reply' && __fsReunionPlay.choice;
+  const beats = isReply ? fseruReplyBeats(fs, tier, __fsReunionPlay.choice, __fsReunionPlay.extra) : fseruMainBeats(fs, tier);
+  if ((__fsReunionPlay.beat || 0) < beats.length - 1){
+    __fsReunionPlay.beat = (__fsReunionPlay.beat || 0) + 1;
+    sfx('click');
+    fseruRender(fs);
+  }
+}
+function superiorReunionFinish(){
+  const fs = superiorReunionActive();
+  const msg = __fsReunionPlay && __fsReunionPlay.extra ? __fsReunionPlay.extra.msg : '';
+  closeSuperiorReunionModal();
+  renderHUD(true); drawMap(); saveGame(true);
+  return msg;
+}
+/* 앙금 — 일기토 결판 결과 */
+function superiorReunionDuelAfter(fid, win, cancelled){
+  if (!state) return;
+  const list = state.formerSuperiors || [];
+  const fs = list.find(f => f && f.id === fid) || null;
+  if (cancelled){
+    if (fs) openSuperiorReunionModal(fs, { atChoices: true });
+    return;
+  }
+  const nm = fs ? fseruNameOf(fs) : '옛 상관';
+  const diploOk = fs ? formerSuperiorDiploEligible(fs) : false;
+  let msg = '';
+  let line = '';
+  if (win){
+    state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_DUEL_REP;
+    if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_DUEL_DIPLO);
+    msg = `⚔ ${nm}와의 일기토 승리 — 명성 +${SUPERIOR_REUNION_DUEL_REP}${diploOk ? ` · ${fs.faction} 우호 ${SUPERIOR_REUNION_DUEL_DIPLO}` : ''}`;
+    line = '…이번엔 네가 이겼군. 하지만 다음에 마주치면 다르다.';
+    if (typeof sfx === 'function') sfx('win');
+  } else {
+    state.morale = clamp((state.morale || 0) - SUPERIOR_REUNION_DUEL_LOSE_MORALE, 0, 100);
+    msg = `⚔ ${nm}와의 일기토 패배 — 사기 −${SUPERIOR_REUNION_DUEL_LOSE_MORALE}`;
+    line = '옛 상관은 검을 거두며 차갑게 웃는다. "아직 멀었군."';
+    if (typeof sfx === 'function') sfx('lose');
+  }
+  addLog(msg); toast(msg, 2800);
+  renderHUD(true); drawMap(); saveGame(true);
+  openSimpleModal(`⚔️ 옛 상관과의 결판 — ${win ? '승리' : '패배'}`, `<div class="bt-res ps-result" id="sv-ru-duel-result" data-win="${win ? '1' : '0'}">
+      <div class="bt-res-hero">⚔ <b>${esc(nm)}</b>와의 일기토 — ${win ? '승리' : '패배'}</div>
+      <div class="bt-res-loot">${esc(msg)}</div>
+      <div class="bt-res-loot ps-quote-line">${esc(nm)}: “${esc(line)}”</div>
+      <div style="margin-top:6px;text-align:center;"><button class="primary" id="sv-ru-duel-close" onclick="closeGenericModal()">계속 항해</button></div>
+    </div>`);
+  return { choice: 'duel', win: !!win, msg };
 }
 function superiorReunionChoose(choice){
   const fs = superiorReunionActive();
   if (!fs) return null;
+  if (choice === 'coop') choice = 'advice';   // 구 선택 키 호환
   const tier = formerSuperiorReunionTier(fs);
   const diploOk = formerSuperiorDiploEligible(fs);
   const nm = fs.name;
   let msg = '';
+  let extra = null;
   if (tier === 'warm'){
     if (choice === 'drink'){
       state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_DRINK_MORALE, 0, 100);
       const add = superiorReunionSupplyFit(SUPERIOR_REUNION_DRINK_SUPPLY);
       state.rice = (state.rice || 0) + add; state.water = (state.water || 0) + add;
-      msg = `🍶 ${nm}와 한잔 — 사기 +${SUPERIOR_REUNION_DRINK_MORALE}${add ? ` · 군량·식수 +${add}` : ' · 적재 한도로 보급은 생략'}`;
-    } else if (choice === 'coop'){
+      fs.trust = clamp((Number(fs.trust) || 0) + SUPERIOR_REUNION_DRINK_TRUST, 0, 100);
+      msg = `🍶 ${nm}와 축배 — 사기 +${SUPERIOR_REUNION_DRINK_MORALE}${add ? ` · 군량·식수 +${add}` : ' · 적재 한도로 보급은 생략'} · 우호도 ↑`;
+    } else if (choice === 'advice'){
       state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_COOP_REP;
       if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_COOP_DIPLO);
-      msg = `🗺️ ${nm}와 정보·외교 협력 — 명성 +${SUPERIOR_REUNION_COOP_REP}${diploOk ? ` · ${fs.faction} 우호 +${SUPERIOR_REUNION_COOP_DIPLO}` : ''}`;
+      let hintTxt = '';
+      let got = false;
+      try {
+        if (typeof collabGrantDiscoveryHint === 'function'){
+          const d = collabGrantDiscoveryHint();
+          if (d){ got = true; hintTxt = ` · 🗺 비밀 해도 — ‘${d.name}’ 부근 (지도에 단서 표시)`; }
+        }
+      } catch (e){}
+      if (!got){
+        state.silver = (state.silver || 0) + SUPERIOR_REUNION_COOP_TREASURE;
+        hintTxt = ` · 소형 보물 상자 +${fmt(SUPERIOR_REUNION_COOP_TREASURE)}냥`;
+      }
+      msg = `🗺️ ${nm}의 조언·비밀 해도 — 명성 +${SUPERIOR_REUNION_COOP_REP}${diploOk ? ` · ${fs.faction} 우호 +${SUPERIOR_REUNION_COOP_DIPLO}` : ''}${hintTxt}`;
+      extra = { hint: { got } };
     } else if (choice === 'patron'){
-      if (fs.patronClaimed){ toast('💰 후견은 이미 받았습니다 — 1회 한정', 2400); return null; }
-      fs.patronClaimed = true;
-      state.silver = (state.silver || 0) + SUPERIOR_REUNION_PATRON_SILVER;
-      msg = `💰 ${nm}의 후견 — 은화 +${fmt(SUPERIOR_REUNION_PATRON_SILVER)}냥 (1회 한정)`;
+      const already = !!fs.patronClaimed;
+      if (!already){
+        fs.patronClaimed = true;
+        state.silver = (state.silver || 0) + SUPERIOR_REUNION_PATRON_SILVER;
+        msg = `💰 ${nm}의 후견 — 은화 +${fmt(SUPERIOR_REUNION_PATRON_SILVER)}냥 (1회 한정)`;
+      } else {
+        state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_PATRON_DONE_REP;
+        msg = `🤝 ${nm}의 합동 교역 특가 정보 — 명성 +${SUPERIOR_REUNION_PATRON_DONE_REP}`;
+      }
+      extra = { patronRepeat: already };
     } else return null;
   } else if (tier === 'hostile'){
-    if (choice === 'apology'){
+    if (choice === 'duel'){
+      // v3.9.45 — 진짜 일기토(startDuel) — 승리 시 명성 +8 · 세력 우호 −12 / 패배 시 사기 −6
+      const fid = fs.id;
+      const snap = { name: fs.name, portraitKey: fs.portraitKey, faction: fs.faction };
+      closeSuperiorReunionModal();
+      startDuel(snap.name, { img: snap.portraitKey, kind: 'superior', faction: snap.faction || null, after: (win, cancelled) => superiorReunionDuelAfter(fid, win, cancelled) });
+      return { choice: 'duel', tier, name: nm, msg: `⚔ ${nm}와의 일기토`, duel: true };
+    } else if (choice === 'apology'){
       if ((state.silver || 0) < SUPERIOR_REUNION_APOLOGY_COST){ toast(`🎁 은화 ${SUPERIOR_REUNION_APOLOGY_COST}냥이 필요합니다 (보유 ${fmt(state.silver || 0)}냥)`, 2400); return null; }
       state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_REUNION_APOLOGY_COST);
       fs.reconciled = true;
       fs.trust = Math.max(Number(fs.trust) || 0, SUPERIOR_REUNION_APOLOGY_TRUST);
       if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_APOLOGY_DIPLO);
       msg = `🎁 ${nm}에게 사죄·화해 — 은화 −${fmt(SUPERIOR_REUNION_APOLOGY_COST)}냥${diploOk ? ` · ${fs.faction} 우호 +${SUPERIOR_REUNION_APOLOGY_DIPLO}` : ''} · 앙금 해소 (다음 재회부터 구면)`;
-    } else if (choice === 'defy'){
+    } else if (choice === 'defy' || choice === 'duel_noop'){
       state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_DEFY_REP;
       if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_DEFY_DIPLO);
       msg = `⚔ ${nm}에게 당당히 맞섬 — 명성 +${SUPERIOR_REUNION_DEFY_REP}${diploOk ? ` · ${fs.faction} 우호 ${SUPERIOR_REUNION_DEFY_DIPLO}` : ''} · 긴장 유지`;
@@ -16685,15 +17152,28 @@ function superiorReunionChoose(choice){
     if (choice === 'greet'){
       state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_GREET_REP;
       if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_GREET_DIPLO);
-      msg = `🤝 ${nm}와 인사·정보 교환 — 명성 +${SUPERIOR_REUNION_GREET_REP}${diploOk ? ` · ${fs.faction} 우호 +${SUPERIOR_REUNION_GREET_DIPLO}` : ''}`;
+      msg = `🤝 ${nm}와 안부·세력권 소식 교환 — 명성 +${SUPERIOR_REUNION_GREET_REP}${diploOk ? ` · ${fs.faction} 우호 +${SUPERIOR_REUNION_GREET_DIPLO}` : ''} · 🌊 해역 동향 힌트`;
+    } else if (choice === 'gift'){
+      if ((state.silver || 0) < SUPERIOR_REUNION_GIFT_COST){ toast(`🎁 은화 ${SUPERIOR_REUNION_GIFT_COST}냥이 필요합니다 (보유 ${fmt(state.silver || 0)}냥)`, 2200); return null; }
+      state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_REUNION_GIFT_COST);
+      state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_GIFT_MORALE, 0, 100);
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_GIFT_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_GIFT_DIPLO);
+      msg = `🎁 ${nm}와 기념 선물 교환 — 은화 −${SUPERIOR_REUNION_GIFT_COST}냥 · 사기 +${SUPERIOR_REUNION_GIFT_MORALE} · 명성 +${SUPERIOR_REUNION_GIFT_REP}${diploOk ? ` · ${fs.faction} 우호 +${SUPERIOR_REUNION_GIFT_DIPLO}` : ''}`;
     } else if (choice === 'pass'){
-      msg = `⛵ ${nm}를 가볍게 지나침 — 변화 없음`;
+      msg = `⛵ ${nm}에게 짧게 목례하고 지나침 — 변화 없음`;
     } else return null;
   }
-  closeSuperiorReunionModal();
+  // 선택 즉시 효과 적용 → 반응 비트(2장면) 표시. 마지막 반응 비트에서 [대화 마치기]
+  __fsReunionPlay.phase = 'reply';
+  __fsReunionPlay.choice = choice;
+  __fsReunionPlay.beat = 0;
+  __fsReunionPlay.extra = Object.assign({ msg }, extra || {});
   addLog(msg);
   toast(msg, 2600);
   renderHUD(true); drawMap(); saveGame(true);
+  sfx('click');
+  fseruRender(fs);
   return { choice, tier, name: nm, msg };
 }
 
@@ -25226,6 +25706,7 @@ const CELEB_ARCS = {
     region:'유럽', city:'베네치아', portIds:['venice'], title:'망원경 유리 렌즈 의뢰',
     activeFrom:1592, activeTo:1632, deathYear:1642, heroId:'galileo', encounterMode:'port',
     locations:[{from:1592,to:1610, portIds:['venice'], seaZone:'eu', label:'베네치아'}, {from:1611,to:1632, portIds:['genoa'], seaZone:'eu', label:'피렌체·제노바'}],
+    rumor:'밤하늘의 달을 들여다보려 유리 렌즈를 깎는 학자가 있다는 소문…',
     epitaph:'“그래도 지구는 돌고 있다.” — 피렌체 근교 아르체트리에서 눈을 감았다.',
     steps:[
       { key:'intro', ttl:'첫 만남',
@@ -25318,6 +25799,7 @@ const CELEB_ARCS = {
     region:'유럽', city:'런던', portIds:['london'], title:'해상 모험담 취재',
     activeFrom:1594, activeTo:1613, deathYear:1616, heroId:null, encounterMode:'port',
     locations:[{from:1594,to:1613, portIds:['london'], seaZone:'eu', label:'런던'}],
+    rumor:'바다 너머 항해담을 무대에 올리려는 극작가가 있다는 소문…',
     epitaph:'1616년 스트랫퍼드에서 별세. 무대는 그가 남긴 대사를 아직도 읊는다.',
     steps:[
       { key:'intro', ttl:'첫 만남',
@@ -25474,6 +25956,7 @@ const CELEB_ARCS = {
     region:'인도양', city:'콜카타', portIds:['kolkata'], title:'관용의 칙령과 향신료 분쟁',
     activeFrom:1562, activeTo:1586, deathYear:1586, heroId:'birbal', encounterMode:'port',
     locations:[{from:1562,to:1586, portIds:['kolkata'], seaZone:'in', label:'콜카타'}],
+    rumor:'대륙의 궁정에서 향신료와 신앙의 다툼을 지혜로 풀어낸다는 신하가 있다는 소문…',
     epitaph:'1586년 북서 변경 원정에서 실종되었다. 궁정의 지혜는 설화로 남았다.',
     steps:[
       { key:'intro', ttl:'첫 만남',
@@ -25589,6 +26072,7 @@ const CELEB_ARCS = {
     region:'중동·아프리카', city:'이스탄불', portIds:['istanbul'], title:'지중해 해적 소탕 의뢰',
     activeFrom:1571, activeTo:1587, deathYear:1587, heroId:'uluch_ali', encounterMode:'port_sea', fleetCaptainId:'uluch_ali',
     locations:[{from:1571,to:1587, portIds:['istanbul'], seaZone:'eu', label:'이스탄불·동지중해'}],
+    rumor:'내해의 해적선을 쫓아 이름을 떨친다는 늙은 제독이 있다는 소문…',
     epitaph:'1587년 이스탄불에서 별세. 레판토에서 살려 낸 함대가 그의 이름을 남겼다.',
     seaTag:'🌊 동지중해 해상 · 오스만 갤리 함대', seaScene:'붉은 깃발의 갤리선이 노를 맞춰 다가온다. 갑판에서 오래된 흉터의 노제독이 손을 든다.', seaLine:'잠깐 노를 멈추시오! 레판토의 바다를 아는 제독이 할 말이 있소.',
     steps:[
@@ -25681,6 +26165,7 @@ const CELEB_ARCS = {
     region:'동아시아', city:'마카오', portIds:['macao'], title:'동서 세계지도 교환',
     activeFrom:1583, activeTo:1610, deathYear:1610, heroId:'matteoricci', encounterMode:'port',
     locations:[{from:1583,to:1600, portIds:['macao'], seaZone:'ea', label:'마카오'}, {from:1601,to:1610, portIds:['tianjin'], seaZone:'ea', label:'베이징·톈진'}],
+    rumor:'동쪽과 서쪽의 바다를 한 장에 그리려는 수도사가 있다는 소문…',
     epitaph:'1610년 베이징에서 별세. 곤여만국전도가 동서의 바다를 한 장에 남겼다.',
     steps:[
       { key:'intro', ttl:'첫 만남',
@@ -25770,6 +26255,7 @@ const CELEB_ARCS = {
     region:'대서양·아메리카', city:'카야오(리마)', portIds:['callao'], title:'안데스 은선 사건',
     activeFrom:1590, activeTo:1596, deathYear:1609, heroId:null, encounterMode:'port',
     locations:[{from:1590,to:1596, portIds:['callao'], seaZone:'am', label:'카야오(리마)'}],
+    rumor:'신대륙의 은선단을 감독한다는 총독이 있다는 소문…',
     epitaph:'1609년 리마에서 별세. 페루 부왕의 장부에 포토시의 은이 다시 오르기 시작했다.',
     steps:[
       { key:'intro', ttl:'첫 만남',
@@ -25891,6 +26377,7 @@ const CELEB_ARCS = {
       {from:1581,to:1588, portIds:['london'], seaZone:'eu', label:'런던·영국 해협'},
       {from:1589,to:1596, portIds:['cartagena','santodomingo','portobelo'], seaZone:'am', label:'카리브·파나마'}
     ],
+    rumor:'여왕의 인장을 품고 바다를 가로지르는 사략 선장이 있다는 소문…',
     epitaph:'1596년 1월 파나마 포르토벨로 앞바다에서 이질로 숨졌다. 바다가 그의 무덤이 되었다.',
     seaTag:'🌊 카리브 해상 · 검은 돛의 사략선', seaScene:'바람을 가르던 배가 속도를 늦추고 나란히 붙는다. 갑판 위에서 붉은 수염의 사내가 손을 흔든다.', seaLine:'잠깐 돛을 낮추시오! 여왕의 허가장을 든 사략선장이오.',
     steps:[
@@ -26010,6 +26497,7 @@ const CELEB_ARCS = {
       {from:1592,to:1594, portIds:['london'], seaZone:'eu', label:'런던·대서양'},
       {from:1595,to:1603, portIds:['havana'], seaZone:'am', label:'아바나·오리노코'}
     ],
+    rumor:'황금 도시를 찾아 미지의 강을 향하는 모험가가 있다는 소문…',
     epitaph:'1618년 런던탑에서 목이 잘렸다. 마지막까지 황금도시를 꿈꾸었다.',
     seaTag:'🌊 카리브 해상 · 붉은 십자 깃발', seaScene:'돛을 반쯤 접은 갤리온이 가까이 다가온다. 갑판에서 화려한 옷을 걸친 사내가 모자를 벗어 든다.', seaLine:'말 한마디 나누겠소? 황금도시로 가는 길을 묻는 중이오.',
     steps:[
@@ -26129,6 +26617,7 @@ const CELEB_ARCS = {
       {from:1575,to:1580, portIds:['naples'], seaZone:'eu', label:'나폴리·지중해'},
       {from:1581,to:1616, portIds:['seville'], seaZone:'eu', label:'세비야'}
     ],
+    rumor:'한쪽 팔을 잃고도 포로 생활을 견디며 이야기를 쓰는 병사가 있다는 소문…',
     epitaph:'1616년 마드리드에서 별세. 레판토의 한쪽 팔은 최고의 소설을 쥐었다.',
     steps:[
       { key:'intro', ttl:'첫 만남',
@@ -26247,6 +26736,7 @@ const CELEB_ARCS = {
       {from:1576,to:1597, portIds:['copenhagen'], seaZone:'eu', label:'코펜하겐(우라니보르)'},
       {from:1598,to:1601, portIds:['hamburg'], seaZone:'eu', label:'함부르크(프라하로 가는 길)'}
     ],
+    rumor:'하늘에 떠 있는 별들의 자리를 정확히 재려는 귀족 학자가 있다는 소문…',
     epitaph:'1601년 프라하에서 별세. 스무 해의 관측 기록이 케플러의 손에 넘어갔다.',
     steps:[
       { key:'intro', ttl:'첫 만남',
@@ -26364,6 +26854,7 @@ const CELEB_ARCS = {
     locations:[
       {from:1587,to:1602, portIds:['kolkata'], seaZone:'in', label:'콜카타'}
     ],
+    rumor:'제국의 역사서에 바다 장을 남기려는 궁정 서기관이 있다는 소문…',
     epitaph:'1602년 궁정의 음모로 변방에서 살해되었다. 아크바르나마는 남았다.',
     steps:[
       { key:'intro', ttl:'첫 만남',
@@ -26481,6 +26972,7 @@ const CELEB_ARCS = {
     locations:[
       {from:1588,to:1629, portIds:['hormuz'], seaZone:'mea', label:'호르무즈'}
     ],
+    rumor:'실크와 진주가 오가는 해협을 지키려는 젊은 왕이 있다는 소문…',
     epitaph:'1629년 카즈빈에서 별세. 사파비의 중흥을 이끌었으나 후계의 피를 남겼다.',
     steps:[
       { key:'intro', ttl:'첫 만남',
@@ -26598,6 +27090,7 @@ const CELEB_ARCS = {
     locations:[
       {from:1591,to:1595, portIds:['istanbul'], seaZone:'eu', label:'이스탄불·동지중해'}
     ],
+    rumor:'에게해를 누비는 갤리 함대를 이끈다는 제독이 있다는 소문…',
     epitaph:'1605년 헝가리 전선에서 별세. 제노바의 피가 오스만의 바다를 지켰다.',
     seaTag:'🌊 지중해 해상 · 오스만 갤리 함대', seaScene:'붉은 깃발을 단 갤리선들이 노를 맞춰 나란히 선다. 기함 갑판에서 흰 터번의 제독이 손을 든다.', seaLine:'노를 멈춰라! 오스만의 바다를 지키는 제독이 할 말이 있소.',
     steps:[
@@ -26716,6 +27209,7 @@ const CELEB_ARCS = {
     locations:[
       {from:1596,to:1627, portIds:['danzig'], seaZone:'eu', label:'그단스크(중부유럽)'}
     ],
+    rumor:'별들의 궤도를 계산해 뱃사람의 성표를 만들려는 수학자가 있다는 소문…',
     epitaph:'1630년 레겐스부르크에서 별세. 행성의 법칙이 하늘의 문법이 되었다.',
     steps:[
       { key:'intro', ttl:'첫 만남',
@@ -26833,6 +27327,7 @@ const CELEB_ARCS = {
     locations:[
       {from:1567,to:1586, portIds:['fuzhou'], seaZone:'ea', label:'푸저우·동중국해'}
     ],
+    rumor:'동쪽 바다의 왜구를 막으려 독특한 진법을 짜는 장수가 있다는 소문…',
     epitaph:'1588년 등주에서 병사했다. 남긴 『기효신서』는 동아시아 수군의 교범이 되었다.',
     seaTag:'🌊 동중국해 · 명 수군 전선', seaScene:'붉은 기가 달린 전선들이 쐐기 대형으로 나란히 선다. 갑판에서 갑옷을 입은 장수가 손을 든다.', seaLine:'전선을 멈춰라! 왜구를 막는 장수가 자네와 말을 나누겠소.',
     steps:[
@@ -26951,6 +27446,7 @@ const CELEB_ARCS = {
     locations:[
       {from:1569,to:1583, portIds:['malacca'], seaZone:'sea', label:'말라카·동남아'}
     ],
+    rumor:'향신료 섬을 떠돌며 여행기를 남긴다는 모험가가 있다는 소문…',
     epitaph:'1583년 포르투갈에서 별세. 『동방 편력기』가 동양의 바다를 유럽에 알렸다.',
     seaTag:'🌊 말라카 해협 · 포르투갈 배', seaScene:'말라카 해협을 지나던 배가 속도를 늦춘다. 갑판에서 해풍에 그을린 사내가 손을 흔든다.', seaLine:'잠깐! 향신료 섬의 길을 묻는 중이오. 함께 얘기 좀 하지.',
     steps:[
@@ -27154,6 +27650,10 @@ function celebArcActiveCount(){ let n = 0; celebArcOrder().forEach(id => { if (s
 function celebAvaHtml(A){
   return (A.portrait && PORTRAITS[A.portrait]) ? `<img class="celeb-pt" src="${PORTRAITS[A.portrait]}" alt="${esc(A.npc)}">` : `<div class="celeb-icon-ava">${A.icon}</div>`;
 }
+/* v3.9.45 — 미발견(locked) 인연은 초상화 대신 ??? 실루엣 */
+function celebUnknownAvaHtml(){
+  return `<div class="celeb-ava-unknown" aria-label="???"><span>?</span></div>`;
+}
 
 function celebArcListHtml(opts){
   opts = opts || {};
@@ -27197,9 +27697,10 @@ function celebArcListHtml(opts){
       ${opts.compact ? '' : `<div class="celeb-acts">${btn}</div>`}</div>${opts.compact ? btn : ''}</div>`);
       return;
     }
-    rows.push(`<div class="celeb-card locked" data-celeb="${id}" data-status="locked">${ava}<div style="min-width:0;flex:1;">
-      <div class="celeb-head"><b class="celeb-title">${A.icon} ${esc(A.region)} · ${esc(where)} — 아직 만나지 못한 인연</b></div>
-      <div class="celeb-sub">${esc(A.npc)} · 활동기 ${esc(span)} · ${celebIsSeaMode(A) ? `${esc(where)} 입항 또는 인근 해상 조우 시 개시` : `${esc(where)} 첫 입항 시 개시`}</div></div></div>`);
+    // v3.9.45 — 미발견(locked) 스포일러 방지: 초상화·실명·미션 제목·정확한 항구·활동기 숨김 → ??? 실루엣 + 권역 + 소문 1줄
+    rows.push(`<div class="celeb-card locked" data-celeb="${id}" data-status="locked">${celebUnknownAvaHtml()}<div style="min-width:0;flex:1;">
+      <div class="celeb-head"><b class="celeb-title">❓ ${esc(A.region)} · ???</b><span class="celeb-sub">— 아직 만나지 못한 인연</span></div>
+      <div class="celeb-sub celeb-rumor" id="celeb-rumor-${id}">${esc(A.rumor || '어디선가 누군가의 소문이 바람에 실려 온다…')}</div></div></div>`);
   });
   if (!rows.length) rows.push(`<p class="tiny" id="celeb-list-empty">지금 활동 중인 인연이 없습니다.${hidden ? ` (활동기 지난 인연 ${hidden}명 숨김)` : ''}</p>`);
   const note = hidden ? `<p class="tiny" id="celeb-list-hidden">활동기가 지났거나 이미 별세한 인연 ${hidden}명은 숨겼습니다.</p>` : '';
@@ -31216,6 +31717,13 @@ function landNpcPortraitImg(u){
 }
 function landNpcOpenModal(id){
   const u = landNpcById(id); if (!u) return;
+  // v3.9.45 — 원거리 직접 호출 안전 가드 (모달 내 '돌아가기' 재호출은 제외)
+  if (state && state.player && typeof wDist === 'function' && typeof LAND_NPC_CLICK_RANGE !== 'undefined'
+      && typeof document !== 'undefined' && !document.querySelector('.modal-overlay.show')
+      && wDist(u.x, u.y, state.player.x, state.player.y) > LAND_NPC_CLICK_RANGE){
+    if (typeof toast === 'function') toast('🚶 너무 멉니다 — 가까이 이동해 주세요', 2000);
+    return;
+  }
   __lnpcPending = id; window.__lnpcPending = id;
   const hostile = landNpcIsHostile(u);
   const tradeable = u.kind === 'caravan' || (u.kind === 'patrol' && !hostile);

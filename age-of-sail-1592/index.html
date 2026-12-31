@@ -1294,6 +1294,12 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 #modal-generic .modal-head h2{min-width:0;overflow-wrap:anywhere;line-height:1.25}
 #modal-generic #mg-close{flex-shrink:0;white-space:nowrap}
 
+/* ===== v3.9.45 — unknown world-bond ??? silhouette · reunion close button ===== */
+.celeb-ava-unknown{width:46px;height:46px;border-radius:50%;border:2px solid #8a7a5e;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#3a3a44,#1c1c24);color:#d8d0bc;font-size:22px;font-weight:900;flex-shrink:0;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.celeb-rumor{font-style:italic;color:#6b5a44}
+#sv-reunion-modal .modal-head h2{min-width:0;overflow-wrap:anywhere}
+#sv-reunion-modal #sv-ru-close{flex-shrink:0;white-space:nowrap}
+
 </style>
 </head>
 <body>
@@ -4698,6 +4704,9 @@ mapCanvas.addEventListener('wheel', e => {
 }, { passive: false });
 mapCanvas.addEventListener('dblclick', e => { const r = mapCanvas.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, 1.6); if (state) drawMap(); });
 
+/* v3.9.45 — block distant instant encounters: map-click encounters only within this range. Farther clicks set course instead */
+const ENC_CLICK_RANGE = 45;          // sea AI fleets (world px)
+const LAND_NPC_CLICK_RANGE = 35;     // land NPC bands (world px)
 function handleMapTap(cx, cy){
   if (!state) return;
   const rect = mapCanvas.getBoundingClientRect();
@@ -4710,7 +4719,23 @@ function handleMapTap(cx, cy){
     const _lu = landNpcEnsure();
     const hitR2 = clamp(20 / pxw, 8, 34);
     const hitU = _lu.find(u => isRevealed(u.x, u.y) && wDist(u.x, u.y, wx, wy) < hitR2);
-    if (hitU){ landNpcOpenModal(hitU.id); return; }
+    if (hitU){
+      // v3.9.45 — encounter only when close. Farther: no modal — walk closer in land mode, otherwise hint
+      const _dU = wDist(state.player.x, state.player.y, hitU.x, hitU.y);
+      if (_dU <= LAND_NPC_CLICK_RANGE){ landNpcOpenModal(hitU.id); return; }
+      if (travelMode === 'land'){
+        const _nnU = (typeof nearestLandNode === 'function') ? nearestLandNode(hitU.x, hitU.y) : null;
+        if (_nnU && _nnU.d < 30 && typeof setLandRouteTo === 'function'){
+          setLandRouteTo(_nnU.id); view.follow = true;
+          if (state.player.route && state.player.routeMode === 'land'){
+            toast('🚶 Too far — moving closer (encounter on approach)', 2200);
+            return;
+          }
+        }
+      }
+      toast('🚶 Too far — move closer first' + (travelMode === 'land' ? '' : ' (🐎 Land mode)'), 2200);
+      return;
+    }
   }
   let hitP = null, best = 1e9;
   portsForMap().forEach(p => {   
@@ -4740,7 +4765,17 @@ function handleMapTap(cx, cy){
     view.follow = true; return;
   }
   const hitF = state.aiFleets.find(f => (f.sideQuestId || isRevealed(f.x, f.y)) && wDist(f.x, f.y, wx, wy) < hitR);
-  if (hitF) { openEncounterModal(hitF, hitF.sideQuestId ? { force: true } : null); return; }
+  if (hitF) {
+    // v3.9.45 — encounter modal only when close. Otherwise set course toward the fleet and hail on approach
+    const _dF = wDist(state.player.x, state.player.y, hitF.x, hitF.y);
+    if (_dF <= ENC_CLICK_RANGE) { openEncounterModal(hitF, hitF.sideQuestId ? { force: true } : null); return; }
+    if (travelMode === 'land' && !(typeof mythAmphibFlagship === 'function' && mythAmphibFlagship())){
+      toast('🚶 Too far — move closer first (⛵ Sea mode)', 2200); return;
+    }
+    setRouteTo(hitF.x, hitF.y, null); view.follow = true;
+    toast('🧭 Too far — sailing closer to hail', 2200);
+    return;
+  }
   if (isLand(wx, wy)) {
     
     if (typeof mythAmphibFlagship === 'function' && mythAmphibFlagship()) { setRouteTo(wx, wy, null); view.follow = true; return; }
@@ -6515,6 +6550,12 @@ function fleetPortrait(f){
 function openEncounterModal(f, opts){
   if (!state || !f) return;
   opts = opts || {};
+  // v3.9.45 — safety guard: a direct call from afar (console etc.) does not open instantly (forced/hunt excepted)
+  if (!opts.force && !f.sideQuestId && state.player && f.x != null && typeof wDist === 'function'
+      && typeof ENC_CLICK_RANGE !== 'undefined' && wDist(f.x, f.y, state.player.x, state.player.y) > ENC_CLICK_RANGE){
+    if (typeof toast === 'function') toast('🧭 Too far — move closer first', 2000);
+    return;
+  }
   
   if (Array.isArray(state.aiFleets) && state.aiFleets.indexOf(f) >= 0 && typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();
   const _cool = f.sideQuestId ? 1 : 20;
@@ -6594,6 +6635,14 @@ function getPort(id){
 
 let curPortFac = 'market';
 let upgShipTarget = null;   // v3.9.25 — refit target ship index (null = flagship)
+
+/* v3.9.45 — [Call Ship] button in market · shipyard: shows a blocked state on land (inland city · land travel) */
+function portCallFleetBtnHtml(id){
+  const blk = (typeof fleetCallBlockedReason === 'function') ? fleetCallBlockedReason() : '';
+  return blk
+    ? `<button class="paper-btn call-fleet-btn blocked" id="${id}" title="${esc(blk)}" onclick="fleetPending=null;openShipChoiceModal()">🚫 Cannot Call Ship</button>`
+    : `<button class="paper-btn call-fleet-btn" id="${id}" onclick="fleetPending=null;openShipChoiceModal()">⚓ Call Ship</button>`;
+}
 
 function enterCurrentPort(preferredId){
   if (!state) return;
@@ -7013,7 +7062,7 @@ function renderMarket(el, p){
   const _tariffPct = Math.round(portTariffRate(p) * 1000) / 10;
   el.innerHTML = `<div class="card">
     <h3>${p.name} Market <span>Ducats  <b>${fmt(state.silver)}</b> · Cargo  ${cargoUsed()}/${cargoCapNow()}${sep ? ' satchel' : ` (supplies ${supplyCargoWeight(state)})`}</span></h3>
-    ${sep ? `<div class="fleet-lock">🚶 You left your ship at  ${esc(fName)} — small trades only · satchel  ${SATCHEL_CAP} <button class="paper-btn call-fleet-btn" id="mkt-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ Call Ship</button></div>` : ''}
+    ${sep ? `<div class="fleet-lock">🚶 You left your ship at  ${esc(fName)} — small trades only · satchel  ${SATCHEL_CAP} ${portCallFleetBtnHtml('mkt-call-fleet')}</div>` : ''}
     ${_tm > 1 ? `<div class="diplo-tariff" id="mkt-tariff">⚠ ${esc(p.owner)} Discord — +25% tariff surcharge in effect (buy ↑ · sell ↓)</div>` : ''}
     <div class="mkt-head"><span>Port Development  <b>${Math.round(p.dev)}</b>  · Tariff  <b id="mkt-tariff-rate">${_tariffPct}%</b>  · Share  <b>${influencePct(p)}%</b></span>
       <span>Export ${prof.exports.map(goodName).join('·')} <span class="muted">(cheap)</span>  / Demand  ${prof.demands.map(goodName).join('·')} <span class="muted">(high price)</span></span></div>
@@ -7322,7 +7371,7 @@ function renderShipyard(el, p){
   el.innerHTML = `<div class="card">
     <h3>${p.name} Shipyard <span>Flagship ${state.player.ship}  · Hull  ${state.shipHp}/${state.shipMaxHp}</span></h3>
     ${trainee ? `<div class="fleet-lock" id="shipyard-trainee-lock">⚠ Midshipmen sail aboard the superior's flagship — shipbuilding and fleet formation unlock on promotion to Deck Officer</div>` : (!_fleetAdmin ? `<div class="fleet-lock" id="shipyard-admin-lock">🔒 Admiral or higher / after independence — new builds, sales and storage</div>` : '')}
-    ${sep ? `<div class="fleet-lock" id="shipyard-sep-lock">🚶 You left your ship at ${esc(fName)} — ${_solo ? "<b>Building a new ship</b> is available here too (old fleet stored at " + esc(fName) + ")" : "<b>Building a new ship</b> is available here · refit and repair of the old fleet only at " + esc(fName)} <button class="paper-btn call-fleet-btn" id="shipyard-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ Call Ship</button></div>` : ''}
+    ${sep ? `<div class="fleet-lock" id="shipyard-sep-lock">🚶 You left your ship at ${esc(fName)} — ${_solo ? "<b>Building a new ship</b> is available here too (old fleet stored at " + esc(fName) + ")" : "<b>Building a new ship</b> is available here · refit and repair of the old fleet only at " + esc(fName)} ${portCallFleetBtnHtml('shipyard-call-fleet')}</div>` : ''}
     ${_hereDock.length ? `<div class="dock-merge-bar" id="dock-merge-bar">${sep ? `⚓ ${_hereDock.length} ship(s) docked here — 🚶 fleet is at ${esc(fName)}, cannot merge · use <b>[⛵ Take as Flagship]</b> below` : `<button class="primary small" id="dock-merge-btn" onclick="dockMergeHere()">⚓ Merge Docked Ships (${_hereDock.length})</button><span class="tiny">Docked: ${_hereDock.map(d => esc(d.name)).join(' · ')}</span>`}</div>` : ''}
     <div class="wrap">
       <button class="small" id="btn-repair" ${_repLocked ? 'disabled' : ''} onclick="quickRepair()">${_repCost > 0 ? `Repair ${_repCost} Ducats` : 'Repair not needed'}</button>
@@ -9032,7 +9081,9 @@ function renderHUD(force){
   const _fNameNow = esc(fPortNow ? fPortNow.name : '-');
   const _dockAll = (state.dockedShips || []).length;
   let fleetTxt = sepNow
-    ? (fStolen ? `🏴 Ship that fled:  ${_fNameNow}` : `🚶 You left your ship at  ${_fNameNow} <button class="small paper-btn call-fleet-btn" id="hud-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ Call Ship</button>`) + (_dockAll ? ` <span class="dock-mini">📦 Docked ${_dockAll}</span>` : '')
+    ? (fStolen ? `🏴 Ship that fled:  ${_fNameNow}` : `🚶 You left your ship at  ${_fNameNow} ` + ((typeof fleetCallBlockedReason === 'function' && fleetCallBlockedReason())
+        ? `<button class="small paper-btn call-fleet-btn blocked" id="hud-call-fleet" title="${esc(fleetCallBlockedReason())}" onclick="fleetPending=null;openShipChoiceModal()">🚫 Cannot Call Ship</button>`
+        : `<button class="small paper-btn call-fleet-btn" id="hud-call-fleet" onclick="fleetPending=null;openShipChoiceModal()">⚓ Call Ship</button>`)) + (_dockAll ? ` <span class="dock-mini">📦 Docked ${_dockAll}</span>` : '')
     : '⚓ Fleet: With You' + (_dockAll ? ` <span class="dock-mini">📦 Docked ${_dockAll}</span>` : '');
   if (typeof fleetMissionHudHtml === 'function') fleetTxt += fleetMissionHudHtml();   // v3.9.24 — ships on mission & days left
   document.getElementById('hud-tl').innerHTML = `${pt}<div class="who" style="min-width:0;">
@@ -9118,6 +9169,28 @@ function toggleSheet(){
 
 let fleetPending = null;
 
+/* v3.9.45 — can the ship be called? Only while docked at a coastal port. Blocked on land travel, inland cities and at sea */
+function fleetCallBlockedReason(){
+  if (!state || !state.player) return '';
+  const p = state.player;
+  if (p.route && p.routeMode === 'land') return '🚶 Cannot call your ship while travelling by land — head to a coastal port';
+  if (p.route) return '⛵ Cannot call your ship at sea — dock at a port first';
+  const cp = getPort(p.curPort);
+  if (!cp) return '⚓ You can call your ship only while docked at a coastal port';
+  if (cp.realInland) return '🏔 Ships cannot reach an inland city — travel to a neighbouring coastal port';
+  if (cp.inland && !(typeof mythAmphibFlagship === 'function' && mythAmphibFlagship())) return '🏔 A legendary inland city needs the amphibious flagship to call the fleet';
+  return '';
+}
+function passengerBlockedReason(){
+  if (!state || !state.player) return '';
+  const p = state.player;
+  if (p.route) return '🚶 Cannot take a ferry while travelling — dock at a port first';
+  const cp = getPort(p.curPort);
+  if (cp && cp.realInland) return '🏔 No ferry pier in an inland city — travel to a neighbouring coastal port';
+  if (cp && cp.inland) return '🏔 Ferries do not reach a legendary inland city';
+  return '';
+}
+
 function ferryDestCandidates(){
   const cp = getPort(state.player.curPort); if (!cp) return [];
   const rid = regionOfPort(cp);
@@ -9128,6 +9201,8 @@ function ferryDestCandidates(){
 function openShipChoiceModal(){
   if (!state) return;
   if (!isFleetSeparated()) { toast('⚓ The fleet is with you', 1600); return; }
+  const _callBlock = fleetCallBlockedReason();   // v3.9.45 — no ship call on land (inland city · land travel)
+  if (_callBlock) toast(_callBlock, 2600);
   const fp = getPort(fleetPortIdNow());
   const pend = fleetPending || { from:'depart' };
   const stolenBy = fleetHolder();
@@ -9147,10 +9222,13 @@ function openShipChoiceModal(){
   const tierLabel = stolenBy ? 'Fled' : tier.tier === 'hire' ? 'Hired' : tier.label;
   const callBtn = stolenBy
     ? `<button class="paper-btn sc-btn" onclick="shipChoice('bounty')"><b>🪙 Bounty Hunt</b><div class="sc-sub">60 Ducats · 2 days · new small ship</div></button>`
-    : `<button class="primary sc-btn" onclick="shipChoice('call')"><b>⚓ Call Ship</b><div class="sc-sub">${callDays} ·  ${afford ? callCost + ' Ducats' : 'Free · delayed'}</div></button>`;
+    : (_callBlock
+      ? `<button class="paper-btn sc-btn" id="sv-call-blocked" disabled><b>🚫 Cannot Call Ship</b><div class="sc-sub no">${esc(_callBlock)}</div></button>`
+      : `<button class="primary sc-btn" onclick="shipChoice('call')"><b>⚓ Call Ship</b><div class="sc-sub">${callDays} ·  ${afford ? callCost + ' Ducats' : 'Free · delayed'}</div></button>`);
   const ferrySub = destPort ? (pq ? `${pq.fare} Ducats ·  ${Math.max(1, Math.round(pq.days))} days` : 'No route') : 'Choose Destination';
   const html =
     `<div class="sc-dest">${destPort ? 'Destination: <b>' + esc(destPort.name) + '</b>' : 'Destination: <span class="muted">select on map</span>'}</div>` +
+    (_callBlock ? `<div class="diplo-warn hostile" id="sc-call-blocked">${esc(_callBlock)}</div>` : '') +
     `<div class="sc-handler"><span class="sc-tier ${tierCls}">${tierLabel}</span> ${handlerTxt}</div>` +
     `<div class="sc-btns">` +
       callBtn +
@@ -9190,6 +9268,8 @@ function passDays(n){
 }
 function shipChoiceCall(){
   if (!state) return;
+  const _callBlock = fleetCallBlockedReason();   // v3.9.45 — blocked in land travel · inland city · at sea
+  if (_callBlock){ toast(_callBlock, 2600); return null; }
   const pend = fleetPending; fleetPending = null;
   closeGenericModal();
   const cp = getPort(state.player.curPort);
@@ -9253,6 +9333,8 @@ function shipChoiceLand(){
   else toast(`🐎 Land Route Mode —  ${fp.name} has no land route`, 2400);
 }
 function openFerryDestPicker(){
+  const _pBlock = passengerBlockedReason();   // v3.9.45 — no ferry during land travel or in an inland city
+  if (_pBlock){ toast(_pBlock, 2600); return; }
   const cp = getPort(state.player.curPort); if (!cp) return;
   const cands = ferryDestCandidates().map(p => ({ p, q: passengerQuote(p.id) })).filter(o => o.q);
   if (!cands.length) { toast('No ferry route'); return; }
@@ -9264,6 +9346,8 @@ function openFerryDestPicker(){
 }
 function doPassengerTo(destId){
   if (!state) return;
+  const _pBlock = passengerBlockedReason();   // v3.9.45 — no ferry while travelling or in an inland city
+  if (_pBlock){ toast(_pBlock, 2600); return; }
   const cp = getPort(state.player.curPort), dp = getPort(destId);
   if (!cp || !dp) return;
   const q = passengerQuote(destId);
@@ -16136,17 +16220,27 @@ const SUPERIOR_REUNION_WARM_TRUST = 75;
 const SUPERIOR_REUNION_NEUTRAL_TRUST = 40;
 const SUPERIOR_REUNION_APOLOGY_COST = 300;
 const SUPERIOR_REUNION_APOLOGY_TRUST = 45;
-const SUPERIOR_REUNION_PATRON_SILVER = 200;
-const SUPERIOR_REUNION_DRINK_MORALE = 10;
-const SUPERIOR_REUNION_DRINK_SUPPLY = 60;
-const SUPERIOR_REUNION_COOP_REP = 8;
+const SUPERIOR_REUNION_APOLOGY_DIPLO = 25;
+const SUPERIOR_REUNION_PATRON_SILVER = 350;
+const SUPERIOR_REUNION_PATRON_DONE_REP = 6;
+const SUPERIOR_REUNION_DRINK_MORALE = 15;
+const SUPERIOR_REUNION_DRINK_SUPPLY = 80;
+const SUPERIOR_REUNION_DRINK_TRUST = 5;
+const SUPERIOR_REUNION_COOP_REP = 10;
 const SUPERIOR_REUNION_COOP_DIPLO = 15;
-const SUPERIOR_REUNION_GREET_REP = 3;
-const SUPERIOR_REUNION_GREET_DIPLO = 5;
-const SUPERIOR_REUNION_APOLOGY_DIPLO = 20;
-const SUPERIOR_REUNION_DEFY_REP = 5;
-const SUPERIOR_REUNION_DEFY_DIPLO = -10;
-const SUPERIOR_REUNION_WITHDRAW_MORALE = 4;
+const SUPERIOR_REUNION_COOP_TREASURE = 120;
+const SUPERIOR_REUNION_GREET_REP = 5;
+const SUPERIOR_REUNION_GREET_DIPLO = 8;
+const SUPERIOR_REUNION_GIFT_COST = 50;
+const SUPERIOR_REUNION_GIFT_MORALE = 8;
+const SUPERIOR_REUNION_GIFT_REP = 6;
+const SUPERIOR_REUNION_GIFT_DIPLO = 12;
+const SUPERIOR_REUNION_DUEL_REP = 8;
+const SUPERIOR_REUNION_DUEL_DIPLO = -12;
+const SUPERIOR_REUNION_DUEL_LOSE_MORALE = 6;
+const SUPERIOR_REUNION_DEFY_REP = 8;
+const SUPERIOR_REUNION_DEFY_DIPLO = -12;
+const SUPERIOR_REUNION_WITHDRAW_MORALE = 5;
 const SUPERIOR_REUNION_EXIT_WAYS = ['indep_gift', 'indep', 'desert', 'coup_survived'];
 let __fsReunionActiveId = null;
 let __fsReunionRetryTimer = null;
@@ -16505,10 +16599,290 @@ function superiorReunionExitLabel(fs){
   if (w === 'indep_gift') return '🚢 Parting Gift Independence';
   return '🚢 Independence Granted';
 }
+
+/* ---------- v3.9.45 — former superior reunion as a dialogue drama (scene beats · dots · speaker badges · choices · reply beats) ---------- */
+let __fsReunionPlay = { id: null, phase: 'main', beat: 0, choice: null, extra: null };
+const FSR_ME = 'Me';
+
+function fseruNameOf(fs){ return (fs && fs.name) || 'Former Superior'; }
+function fseruTierTitle(tier){
+  if (tier === 'warm') return '💖 Reunion — Mentor';
+  if (tier === 'hostile') return '😠 Reunion — Bitter Standoff';
+  return '🙂 Reunion — Acquaintance';
+}
+function fseruExitKind(fs){
+  const w = fs && fs.exitWay;
+  if (w === 'desert') return 'desert';
+  if (w === 'coup_survived') return 'coup';
+  return 'grudge';
+}
+/* Main beats by tier — metCount 2+ branches the reunion lines, hostile branches by exitWay */
+function fseruMainBeats(fs, tier){
+  const nm = fseruNameOf(fs);
+  const metN = Number(fs.metCount) || 1;
+  const met = metN >= 2;
+  const nth = metN >= 3 ? `Already the ${metN}th time` : 'Already the second time';
+  if (tier === 'warm'){
+    return [
+      { tag:'🍶 Port tavern · a familiar uniform',
+        scene:'The tavern door swings open on a uniform you know. Your old superior leaps up and spreads his arms.',
+        lines:[
+          { s:'npc', t: met ? `We meet again! ${nth} — your face grows dearer with every sight.` : 'Ha ha, who is this! My protégé returns a full-fledged captain.' },
+          { s:'me', t: met ? `We meet again, ${nm}. I never thought we would cross paths in this port.` : `It has been long, ${nm}. Have you been well?` }
+        ] },
+      { tag:'⚓ Old post · a medal on the collar',
+        scene:'Your old superior pours a drink and brushes an old medal on his collar. Beneath it lie the voyages you shared.',
+        lines:[
+          { s:'npc', t:'This medal is from the days we watched the sea together. Of all my protégés, you were the most reckless…' },
+          { s:'me', t:'Being reckless is why I still stand here alive.' }
+        ] },
+      { tag:'🌊 Comradeship · night wind on the quay',
+        scene:'Night wind slips into the dock. Your old superior sets down his cup and looks you straight in the eye.',
+        lines:[
+          { s:'npc', t:'Even after you left, that ship remembers. The protégé I raised now stands shoulder to shoulder with me.' },
+          { s:'me', t:'Without the sails you set for me, there would be no me today.' }
+        ] },
+      { tag:'🤝 So, what will it be tonight',
+        scene:'Your old superior raises an empty cup and grins. How will you spend this night?',
+        lines:[
+          { s:'npc', t:'Share a drink, or trade old tales — tonight is yours to decide.' }
+        ] }
+    ];
+  }
+  if (tier === 'hostile'){
+    const kind = fseruExitKind(fs);
+    const accuse = kind === 'desert' ? 'You who slipped away with the ship in the dead of night! You dare show your face before me!'
+      : kind === 'coup' ? 'You who planted a blade in my back and lived! You dare set foot in my port!'
+      : 'Have you already forgotten the grace you received under me! You dare thrust your face before me!';
+    const sinLine = kind === 'desert' ? 'How could I forget the traitor who stole a ship into the night sea.'
+      : kind === 'coup' ? 'How could I forget the rebel who seized my ship and left.'
+      : 'The one who shattered in a moment the merit and trust I piled up for you.';
+    const feud = kind === 'desert' ? 'Your old superior jabs a finger at you, breathing hard. That night flares up in his face again.'
+      : kind === 'coup' ? 'Your old superior tightens his grip on the hilt. That duel still burns in his memory.'
+      : 'Your old superior coldly recalls the old trust. One wrong word and steel will leave its sheath.';
+    return [
+      { tag:'⚔ Port quay · a freezing stare',
+        scene:'The moment you halt, your old superior\'s eyes flash. The men around him shift their hands to their hilts.',
+        lines:[
+          { s:'npc', t: accuse },
+          { s:'me', t: met ? `We meet again. ${nth} — a bond that cannot be avoided, it seems.` : 'We meet where we cannot avoid each other.' }
+        ] },
+      { tag:'🔥 Seething grudge · an old wound',
+        scene: feud,
+        lines:[
+          { s:'npc', t: sinLine },
+          { s:'me', t:'…No words of mine could excuse it.' }
+        ] },
+      { tag:'⚔ Settle it here?',
+        scene:'Your old superior takes one step closer. The men form a ring, and the air at their fingertips tastes of steel.',
+        lines:[
+          { s:'npc', t:'Will you dare raise your voice here? Or will you drop to your knees?' }
+        ] }
+    ];
+  }
+  return [
+    { tag:'⚓ Port quay · a passing greeting',
+      scene:'An old face stops on the wharf. You share a brief look, as if confirming each other\'s names.',
+      lines:[
+        { s:'npc', t: met ? `We meet again. ${nth} — this port must hold some fate for us.` : 'You seem to fare well. Word of you crosses the sea to my ears.' },
+        { s:'me', t:'You look just the same. Let us respect each other\'s course.' }
+      ] },
+    { tag:'🗺 Port tavern · news of the faction',
+      scene:'Your old superior leans at the tavern window and unfolds a chart. Two cups sit side by side, still empty.',
+      lines:[
+        { s:'npc', t:'These waters are restless lately. Which merchant ships sail, which goods rise in price…' },
+        { s:'me', t:'Even a speck of news is precious out here.' }
+      ] },
+    { tag:'🤝 Brief, yet alive',
+      scene:'Your old superior folds the chart and lifts a cup. His eyes say you may stay long or simply pass by.',
+      lines:[
+        { s:'npc', t:'I have my own errands today. Take care of yourself.' }
+      ] }
+  ];
+}
+/* Reply beats for each choice (two scenes) */
+function fseruReplyBeats(fs, tier, choice, extra){
+  extra = extra || {};
+  if (tier === 'warm'){
+    if (choice === 'drink') return [
+      { tag:'🍶 Cups meet',
+        scene:'Two cups touch with a clear ring. Your old superior laughs heartily and tips his cup.',
+        lines:[
+          { s:'npc', t:'For this one cup I have waited years! How sweet it is to drink with my own protégé.' },
+          { s:'me', t:'Your drink is still strong. Morale +15 and supplies +80 — I accept gladly.' }
+        ] },
+      { tag:'📦 An old anecdote · a supply crate',
+        scene:'Your old superior calls the steward to load rice and water, and draws out one anecdote from your old post.',
+        lines:[
+          { s:'npc', t:'Remember your first day aboard, when you could not tie a rope and set the ship drifting? I starved you three days for it.' },
+          { s:'me', t:'I have not forgotten that kindness. Next time we meet, I raise the first cup.' }
+        ] }
+    ];
+    if (choice === 'advice') return [
+      { tag:'🗺️ A chart spread on the table',
+        scene:'Your old superior pulls a folded chart from his breast pocket and spreads it out. Faded old markings cover it.',
+        lines:[
+          { s:'npc', t:'I charted these waters over long years. You should be able to read them.' },
+          { s:'me', t: extra.hint && extra.hint.got ? '…With these marks, I can find a clue to seas yet uncharted.' : 'This chart and the small treasure — I shall put them to good use.' }
+        ] },
+      { tag:'🖋️ A mentor\'s advice',
+        scene:'Your old superior folds the chart into your hands and adds a word born of long experience.',
+        lines:[
+          { s:'npc', t:'The sea swallows the greedy first. Mind your supplies, read the weather, and above all care for your crew before your ship.' },
+          { s:'me', t:'I will remember it. Renown +10, and your words stay with me.' }
+        ] }
+    ];
+    if (choice === 'patron'){
+      if (extra.patronRepeat) return [
+        { tag:'🤝 Joint trade tip',
+          scene:'Your old superior calls over a familiar face who runs the faction\'s warehouse.',
+          lines:[
+            { s:'npc', t:'I already gave you patronage once. Instead, take this trade tip — carry it far and people will know my name through you.' },
+            { s:'me', t:'Renown +6. With this I can find my footing in this region.' }
+          ] },
+        { tag:'📜 A price sheet',
+          scene:'Your old superior spreads out a price sheet kept by an old man of the market.',
+          lines:[
+            { s:'npc', t:'It lists goods that will rise in a few days. Read it well.' },
+            { s:'me', t:'Thank you for the precious word, sir.' }
+          ] }
+      ];
+      return [
+        { tag:'💰 Patronage',
+          scene:'Your old superior calls the warehouseman to bring out a heavy pouch of silver.',
+          lines:[
+            { s:'npc', t:'Put this toward your voyage. Just once — after that you earn it yourself.' },
+            { s:'me', t:'Ducats +350… I will not fall short of your trust.' }
+          ] },
+        { tag:'🤝 A generous send-off',
+          scene:'Your old superior promises to stand on the quay waving until your ship is out of sight.',
+          lines:[
+            { s:'npc', t:'Next time you call at this port, the drink is on you.' },
+            { s:'me', t:'I will surely come back.' }
+          ] }
+      ];
+    }
+  }
+  if (tier === 'hostile'){
+    if (choice === 'apology') return [
+      { tag:'🎁 On one knee',
+        scene:'You set a pouch of silver before your old superior and bow deeply. The noise of the quay falls still.',
+        lines:[
+          { s:'npc', t:'…Do you think that washes away what happened?' },
+          { s:'me', t:'It need not be washed away. I only wished to tell you that my heart fell short.' }
+        ] },
+      { tag:'🕊️ The grudge loosens',
+        scene:'Your old superior glares for a long moment, then nudges the pouch aside with his boot and sighs.',
+        lines:[
+          { s:'npc', t:'…Call at this port again, and I will not treat you as a protégé. I will receive you as a guest.' },
+          { s:'me', t:'Thank you, sir. Next reunion, I will come as an acquaintance.' }
+        ] }
+    ];
+    if (choice === 'withdraw') return [
+      { tag:'🚶 Turning away, eyes averted',
+        scene:'You turn to slip out of the quay, and your old superior\'s voice follows at your back.',
+        lines:[
+          { s:'npc', t:'Running away! Do not show your face in my port again!' },
+          { s:'me', t:'…' }
+        ] },
+      { tag:'⚠️ A warning of pursuit',
+        scene:'A few men eye your ship and bar the quay. Nothing good will come of staying long.',
+        lines:[
+          { s:'npc', t:'Cross me in this port again and the next talk will be with steel.' }
+        ] }
+    ];
+  }
+  if (tier === 'neutral'){
+    if (choice === 'greet') return [
+      { tag:'🗺️ Whispers on the quay',
+        scene:'Your old superior folds the chart and looks out to sea.',
+        lines:[
+          { s:'npc', t:'Merchant ships have grown many in these waters. Spice and silk are rising in price.' },
+          { s:'me', t:'That word alone makes the call here worthwhile.' }
+        ] },
+      { tag:'🤝 A brief farewell',
+        scene:'Your old superior tilts his chin toward your ship in farewell.',
+        lines:[
+          { s:'npc', t:'Fare well. Next time we meet in this port, we sit a while.' },
+          { s:'me', t:'Until then.' }
+        ] }
+    ];
+    if (choice === 'gift') return [
+      { tag:'🎁 A token of an old bond',
+        scene:'From the tavern storeroom you bring out old parts and exchange them. The needles of two old compasses look alike.',
+        lines:[
+          { s:'npc', t:'Your compass and mine came from the same workshop. Take this one.' },
+          { s:'me', t:'This alone will not match its worth… let me add 50 ducats.' }
+        ] },
+      { tag:'🍶 Cups lightly touch',
+        scene:'You turn the exchanged tokens in your hands and share a faint smile.',
+        lines:[
+          { s:'npc', t:'Old comrades are like this. Sell well and go.' },
+          { s:'me', t:'Thank you. Next time I will bring a finer gift.' }
+        ] }
+    ];
+    if (choice === 'pass') return [
+      { tag:'🚶 A brief nod',
+        scene:'You dip your head slightly to your old superior and turn away. He answers with silence.',
+        lines:[
+          { s:'npc', t:'…May the sea stay calm for you.' },
+          { s:'me', t:'And for you.' }
+        ] }
+    ];
+  }
+  return [];
+}
+/* Choice buttons by tier */
+function fseruChoicesHtml(fs, tier){
+  const diploOk = formerSuperiorDiploEligible(fs);
+  const fac = diploOk ? esc(fs.faction) : '';
+  const chBtn = (key, id, b, sub, bad) => `<button class="paper-btn sc-btn celeb-choice" id="${id}" ${bad ? 'disabled' : ''} onclick="superiorReunionChoose('${key}')"><b>${b}</b><div class="sc-sub ${bad ? 'no' : 'ok'}">${sub}</div></button>`;
+  if (tier === 'warm'){
+    const patronDone = !!fs.patronClaimed;
+    return `<div class="celeb-acts" id="sv-ru-choices" style="display:grid;grid-template-columns:1fr;gap:5px;">` +
+      chBtn('drink', 'sv-ru-drink', '🍶 Share a toast', `Morale +${SUPERIOR_REUNION_DRINK_MORALE} · Rice & Water +${SUPERIOR_REUNION_DRINK_SUPPLY} (within cargo cap) · Trust ↑`) +
+      chBtn('advice', 'sv-ru-advice', '🗺️ Ask your mentor for counsel or a secret chart', `Renown +${SUPERIOR_REUNION_COOP_REP}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_COOP_DIPLO}` : ''} · exploration clue / small treasure`) +
+      (patronDone
+        ? chBtn('patron', 'sv-ru-patron', '🤝 Receive a joint trade tip', `Renown +${SUPERIOR_REUNION_PATRON_DONE_REP} · patronage already taken`)
+        : chBtn('patron', 'sv-ru-patron', '💰 Ask for patronage (once)', `Ducats +${fmt(SUPERIOR_REUNION_PATRON_SILVER)} · one time only`)) +
+      `</div>`;
+  }
+  if (tier === 'hostile'){
+    const afford = (state.silver || 0) >= SUPERIOR_REUNION_APOLOGY_COST;
+    return `<div class="celeb-acts" id="sv-ru-choices" style="display:grid;grid-template-columns:1fr;gap:5px;">` +
+      chBtn('duel', 'sv-ru-duel', '⚔️ Face him squarely — duel', `A real duel · win: Renown +${SUPERIOR_REUNION_DUEL_REP}${diploOk ? ` · ${fac} ${SUPERIOR_REUNION_DUEL_DIPLO}` : ''} / lose: Morale −${SUPERIOR_REUNION_DUEL_LOSE_MORALE}`) +
+      chBtn('apology', 'sv-ru-apology', '🎁 Offer silver and apologize deeply', afford ? `Ducats −${fmt(SUPERIOR_REUNION_APOLOGY_COST)}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_APOLOGY_DIPLO}` : ''} · reconcile (next reunion: acquaintance)` : `Need ${fmt(SUPERIOR_REUNION_APOLOGY_COST)} Ducats (you have ${fmt(state.silver || 0)})`, !afford) +
+      chBtn('withdraw', 'sv-ru-withdraw', '🚶 Avert your eyes and withdraw quietly', `Morale −${SUPERIOR_REUNION_WITHDRAW_MORALE} · warning of pursuit`) +
+      `</div>`;
+  }
+  const affordGift = (state.silver || 0) >= SUPERIOR_REUNION_GIFT_COST;
+  return `<div class="celeb-acts" id="sv-ru-choices" style="display:grid;grid-template-columns:1fr;gap:5px;">` +
+    chBtn('greet', 'sv-ru-greet', '🤝 Exchange greetings and faction news', `Renown +${SUPERIOR_REUNION_GREET_REP}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_GREET_DIPLO}` : ''} · sea tidings hint`) +
+    chBtn('gift', 'sv-ru-gift', '🎁 Exchange keepsake gifts', affordGift ? `Ducats −${SUPERIOR_REUNION_GIFT_COST} · Morale +${SUPERIOR_REUNION_GIFT_MORALE} · Renown +${SUPERIOR_REUNION_GIFT_REP}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_GIFT_DIPLO}` : ''}` : `Need ${SUPERIOR_REUNION_GIFT_COST} Ducats (you have ${fmt(state.silver || 0)})`, !affordGift) +
+    chBtn('pass', 'sv-ru-pass', '🚶 Give a brief nod and pass by', 'No change') +
+    `</div>`;
+}
+/* Dialogue card + current beat / choices / reply beats */
 function superiorReunionHtml(fs){
   const tier = formerSuperiorReunionTier(fs);
   const icon = (typeof PORTRAITS !== 'undefined' && fs.portraitKey) ? (PORTRAITS[fs.portraitKey] || '') : '';
-  const diploOk = formerSuperiorDiploEligible(fs);
+  if (!__fsReunionPlay || __fsReunionPlay.id !== fs.id){
+    __fsReunionPlay = { id: fs.id, phase: 'main', beat: 0, choice: null, extra: null };
+  }
+  const play = __fsReunionPlay;
+  const isReply = play.phase === 'reply' && !!play.choice;
+  const beats = isReply ? fseruReplyBeats(fs, tier, play.choice, play.extra) : fseruMainBeats(fs, tier);
+  const bi = Math.max(0, Math.min(beats.length - 1, play.beat || 0));
+  play.beat = bi;
+  const bt = beats[bi] || { tag:'', scene:'', lines:[] };
+  const last = bi >= beats.length - 1;
+  const npcShort = fseruNameOf(fs);
+  const dots = beats.map((_, i) => `<i class="${i <= bi ? 'on' : ''}${i === bi ? ' now' : ''}"></i>`).join('');
+  const lines = (bt.lines || []).map(l => {
+    const me = l.s === 'me';
+    const who = me ? FSR_ME : npcShort;
+    return `<div class="celeb-say${me ? ' me' : ''}"><b class="celeb-who">${esc(who)}</b><span>${esc(l.t)}</span></div>`;
+  }).join('');
   const head = `<div class="ps-head">
       ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
       <div class="ps-say"><p><b>${esc(fs.name)}</b> — Former Superior${fs.faction ? ' · ' + esc(fs.faction) : ''}</p><p class="ps-quote" id="sv-ru-quote">“${esc(superiorReunionQuote(tier))}”</p></div>
@@ -16519,33 +16893,40 @@ function superiorReunionHtml(fs){
       <span class="ps-badge dark" id="sv-ru-exit">${esc(superiorReunionExitLabel(fs))} · Meetings: ${fs.metCount || 1}</span>
       <span class="ps-badge dark" id="sv-ru-status">${esc(formerSuperiorStatusText(fs))}</span>
     </div>`;
-  if (tier === 'warm'){
-    const patronDone = !!fs.patronClaimed;
-    return head + `<div class="ps-acts">
-      <button class="paper-btn ps-btn" id="sv-ru-drink" onclick="superiorReunionChoose('drink')"><b>🍶 Share a Drink</b><div class="ps-sub ok">Morale +10 · Rice &amp; Water +60</div></button>
-      <button class="paper-btn ps-btn" id="sv-ru-coop" onclick="superiorReunionChoose('coop')"><b>🗺️ Intel &amp; Diplomacy</b><div class="ps-sub ok">Renown +8${diploOk ? ' · ' + esc(fs.faction) + ' +15' : ''}</div></button>
-      <button class="paper-btn ps-btn" id="sv-ru-patron" ${patronDone ? 'disabled' : ''} onclick="superiorReunionChoose('patron')"><b>💰 Request Patronage</b><div class="ps-sub ${patronDone ? 'no' : 'ok'}">${patronDone ? 'Patronage already received (one time)' : 'Ducats +200 · one time only'}</div></button>
+  const dlg = `<div class="celeb-dlg" id="sv-ru-dlg" data-tier="${tier}" data-phase="${isReply ? 'reply' : 'main'}" data-beat="${bi + 1}" data-total="${beats.length}">
+      <div class="celeb-dlg-top"><span class="celeb-scene-tag" id="sv-ru-scene-tag">${esc(bt.tag || '')}</span><span class="celeb-dots" id="sv-ru-dots" role="img" aria-label="Dialogue ${bi + 1}/${beats.length}">${dots}</span></div>
+      ${bt.scene ? `<p class="celeb-scene" id="sv-ru-scene">${esc(bt.scene)}</p>` : ''}
+      <div class="celeb-lines" id="sv-ru-lines">${lines}</div>
     </div>`;
+  let tail = '';
+  if (!last){
+    tail = `<div class="celeb-acts" style="justify-content:flex-end;"><button class="primary sc-btn" id="sv-ru-next" onclick="superiorReunionBeatNext()"><b>Next ▶</b><div class="sc-sub ok">Dialogue ${bi + 1}/${beats.length}</div></button></div>`;
+  } else if (isReply){
+    tail = `<div class="celeb-epilogue" id="sv-ru-result">${esc(play.extra && play.extra.msg ? play.extra.msg : '')}</div>` +
+      `<div class="celeb-acts" style="justify-content:flex-end;"><button class="primary sc-btn" id="sv-ru-done" onclick="superiorReunionFinish()"><b>End conversation</b><div class="sc-sub ok">${esc(npcShort)}</div></button></div>`;
+  } else {
+    tail = fseruChoicesHtml(fs, tier);
   }
-  if (tier === 'hostile'){
-    const afford = (state.silver || 0) >= SUPERIOR_REUNION_APOLOGY_COST;
-    return head + `<div class="ps-acts">
-      <button class="paper-btn ps-btn" id="sv-ru-apology" ${afford ? '' : 'disabled'} onclick="superiorReunionChoose('apology')"><b>🎁 Apologize &amp; Reconcile</b><div class="ps-sub ${afford ? 'ok' : 'no'}">${afford ? 'Ducats −300 · Relations +20 · Reconcile' : 'Need 300 Ducats (you have ' + fmt(state.silver || 0) + ')'}</div></button>
-      <button class="paper-btn ps-btn" id="sv-ru-defy" onclick="superiorReunionChoose('defy')"><b>⚔ Stand Your Ground</b><div class="ps-sub">Renown +5${diploOk ? ' · ' + esc(fs.faction) + ' −10' : ''}</div></button>
-      <button class="paper-btn ps-btn" id="sv-ru-withdraw" onclick="superiorReunionChoose('withdraw')"><b>🚶 Withdraw Quietly</b><div class="ps-sub no">Morale −4</div></button>
-    </div>`;
-  }
-  return head + `<div class="ps-acts two">
-      <button class="paper-btn ps-btn" id="sv-ru-greet" onclick="superiorReunionChoose('greet')"><b>🤝 Greet &amp; Exchange News</b><div class="ps-sub ok">Renown +3${diploOk ? ' · ' + esc(fs.faction) + ' +5' : ''}</div></button>
-      <button class="paper-btn ps-btn" id="sv-ru-pass" onclick="superiorReunionChoose('pass')"><b>⛵ Sail On By</b><div class="ps-sub">No change</div></button>
-    </div>`;
+  return head + dlg + tail;
 }
-function openSuperiorReunionModal(fs){
+function fseruRender(fs){
+  const body = document.getElementById('sv-ru-body'); if (!body) return;
+  body.innerHTML = superiorReunionHtml(fs);
+}
+function openSuperiorReunionModal(fs, opts){
   if (!state || !fs) return false;
+  opts = opts || {};
   const body = document.getElementById('sv-ru-body'); if (!body) return false;
   __fsReunionActiveId = fs.id;
-  body.innerHTML = superiorReunionHtml(fs);
-  const ttl = document.getElementById('sv-ru-title'); if (ttl) ttl.textContent = '🤝 Reunion with a Former Superior';
+  const tier = formerSuperiorReunionTier(fs);
+  if (opts.atChoices){
+    const beats = fseruMainBeats(fs, tier);
+    __fsReunionPlay = { id: fs.id, phase: 'main', beat: Math.max(0, beats.length - 1), choice: null, extra: null };
+  } else {
+    __fsReunionPlay = { id: fs.id, phase: 'main', beat: 0, choice: null, extra: null };
+  }
+  fseruRender(fs);
+  const ttl = document.getElementById('sv-ru-title'); if (ttl) ttl.textContent = fseruTierTitle(tier);
   document.getElementById('sv-reunion-modal').classList.add('show');
   sfx('bell');
   return true;
@@ -16553,38 +16934,121 @@ function openSuperiorReunionModal(fs){
 function closeSuperiorReunionModal(){
   const el = document.getElementById('sv-reunion-modal'); if (el) el.classList.remove('show');
   __fsReunionActiveId = null;
+  __fsReunionPlay = { id: null, phase: 'main', beat: 0, choice: null, extra: null };
+}
+function superiorReunionBeatNext(){
+  const fs = superiorReunionActive(); if (!fs) return;
+  const tier = formerSuperiorReunionTier(fs);
+  const isReply = __fsReunionPlay.phase === 'reply' && __fsReunionPlay.choice;
+  const beats = isReply ? fseruReplyBeats(fs, tier, __fsReunionPlay.choice, __fsReunionPlay.extra) : fseruMainBeats(fs, tier);
+  if ((__fsReunionPlay.beat || 0) < beats.length - 1){
+    __fsReunionPlay.beat = (__fsReunionPlay.beat || 0) + 1;
+    sfx('click');
+    fseruRender(fs);
+  }
+}
+function superiorReunionFinish(){
+  const fs = superiorReunionActive();
+  const msg = __fsReunionPlay && __fsReunionPlay.extra ? __fsReunionPlay.extra.msg : '';
+  closeSuperiorReunionModal();
+  renderHUD(true); drawMap(); saveGame(true);
+  return msg;
+}
+/* Bitter standoff — duel outcome */
+function superiorReunionDuelAfter(fid, win, cancelled){
+  if (!state) return;
+  const list = state.formerSuperiors || [];
+  const fs = list.find(f => f && f.id === fid) || null;
+  if (cancelled){
+    if (fs) openSuperiorReunionModal(fs, { atChoices: true });
+    return;
+  }
+  const nm = fs ? fseruNameOf(fs) : 'Former Superior';
+  const diploOk = fs ? formerSuperiorDiploEligible(fs) : false;
+  let msg = '';
+  let line = '';
+  if (win){
+    state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_DUEL_REP;
+    if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_DUEL_DIPLO);
+    msg = `⚔ Duel victory over ${nm} — Renown +${SUPERIOR_REUNION_DUEL_REP}${diploOk ? ` · ${fs.faction} ${SUPERIOR_REUNION_DUEL_DIPLO}` : ''}`;
+    line = '…This time you win. But cross me again and it will be different.';
+    if (typeof sfx === 'function') sfx('win');
+  } else {
+    state.morale = clamp((state.morale || 0) - SUPERIOR_REUNION_DUEL_LOSE_MORALE, 0, 100);
+    msg = `⚔ Duel defeat against ${nm} — Morale −${SUPERIOR_REUNION_DUEL_LOSE_MORALE}`;
+    line = 'Your old superior sheathes his blade with a cold smile. "Not yet."';
+    if (typeof sfx === 'function') sfx('lose');
+  }
+  addLog(msg); toast(msg, 2800);
+  renderHUD(true); drawMap(); saveGame(true);
+  openSimpleModal(`⚔️ Duel with a Former Superior — ${win ? 'Victory' : 'Defeat'}`, `<div class="bt-res ps-result" id="sv-ru-duel-result" data-win="${win ? '1' : '0'}">
+      <div class="bt-res-hero">⚔ Duel with <b>${esc(nm)}</b> — ${win ? 'Victory' : 'Defeat'}</div>
+      <div class="bt-res-loot">${esc(msg)}</div>
+      <div class="bt-res-loot ps-quote-line">${esc(nm)}: “${esc(line)}”</div>
+      <div style="margin-top:6px;text-align:center;"><button class="primary" id="sv-ru-duel-close" onclick="closeGenericModal()">Sail on</button></div>
+    </div>`);
+  return { choice: 'duel', win: !!win, msg };
 }
 function superiorReunionChoose(choice){
   const fs = superiorReunionActive();
   if (!fs) return null;
+  if (choice === 'coop') choice = 'advice';   // old choice key compatibility
   const tier = formerSuperiorReunionTier(fs);
   const diploOk = formerSuperiorDiploEligible(fs);
   const nm = fs.name;
   let msg = '';
+  let extra = null;
   if (tier === 'warm'){
     if (choice === 'drink'){
       state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_DRINK_MORALE, 0, 100);
       const add = superiorReunionSupplyFit(SUPERIOR_REUNION_DRINK_SUPPLY);
       state.rice = (state.rice || 0) + add; state.water = (state.water || 0) + add;
-      msg = `🍶 A drink with ${nm} — Morale +${SUPERIOR_REUNION_DRINK_MORALE}${add ? ` · Rice & Water +${add}` : ' · Supplies skipped (cargo full)'}`;
-    } else if (choice === 'coop'){
+      fs.trust = clamp((Number(fs.trust) || 0) + SUPERIOR_REUNION_DRINK_TRUST, 0, 100);
+      msg = `🍶 A toast with ${nm} — Morale +${SUPERIOR_REUNION_DRINK_MORALE}${add ? ` · Rice & Water +${add}` : ' · Supplies skipped (cargo full)'} · Trust ↑`;
+    } else if (choice === 'advice'){
       state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_COOP_REP;
       if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_COOP_DIPLO);
-      msg = `🗺️ Intel & diplomacy with ${nm} — Renown +${SUPERIOR_REUNION_COOP_REP}${diploOk ? ` · ${fs.faction} +${SUPERIOR_REUNION_COOP_DIPLO}` : ''}`;
+      let hintTxt = '';
+      let got = false;
+      try {
+        if (typeof collabGrantDiscoveryHint === 'function'){
+          const d = collabGrantDiscoveryHint();
+          if (d){ got = true; hintTxt = ` · 🗺 Secret chart — near ‘${d.name}’ (clue marked on the map)`; }
+        }
+      } catch (e){}
+      if (!got){
+        state.silver = (state.silver || 0) + SUPERIOR_REUNION_COOP_TREASURE;
+        hintTxt = ` · Small treasure chest +${fmt(SUPERIOR_REUNION_COOP_TREASURE)} Ducats`;
+      }
+      msg = `🗺️ Counsel & secret chart from ${nm} — Renown +${SUPERIOR_REUNION_COOP_REP}${diploOk ? ` · ${fs.faction} +${SUPERIOR_REUNION_COOP_DIPLO}` : ''}${hintTxt}`;
+      extra = { hint: { got } };
     } else if (choice === 'patron'){
-      if (fs.patronClaimed){ toast('💰 Patronage already received — one time only', 2400); return null; }
-      fs.patronClaimed = true;
-      state.silver = (state.silver || 0) + SUPERIOR_REUNION_PATRON_SILVER;
-      msg = `💰 Patronage from ${nm} — Ducats +${fmt(SUPERIOR_REUNION_PATRON_SILVER)} (one time only)`;
+      const already = !!fs.patronClaimed;
+      if (!already){
+        fs.patronClaimed = true;
+        state.silver = (state.silver || 0) + SUPERIOR_REUNION_PATRON_SILVER;
+        msg = `💰 Patronage from ${nm} — Ducats +${fmt(SUPERIOR_REUNION_PATRON_SILVER)} (one time only)`;
+      } else {
+        state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_PATRON_DONE_REP;
+        msg = `🤝 Joint trade tip from ${nm} — Renown +${SUPERIOR_REUNION_PATRON_DONE_REP}`;
+      }
+      extra = { patronRepeat: already };
     } else return null;
   } else if (tier === 'hostile'){
-    if (choice === 'apology'){
+    if (choice === 'duel'){
+      // v3.9.45 — real duel (startDuel): win Renown +8 · faction −12 / lose Morale −6
+      const fid = fs.id;
+      const snap = { name: fs.name, portraitKey: fs.portraitKey, faction: fs.faction };
+      closeSuperiorReunionModal();
+      startDuel(snap.name, { img: snap.portraitKey, kind: 'superior', faction: snap.faction || null, after: (win, cancelled) => superiorReunionDuelAfter(fid, win, cancelled) });
+      return { choice: 'duel', tier, name: nm, msg: `⚔ Duel with ${nm}`, duel: true };
+    } else if (choice === 'apology'){
       if ((state.silver || 0) < SUPERIOR_REUNION_APOLOGY_COST){ toast(`🎁 You need ${SUPERIOR_REUNION_APOLOGY_COST} Ducats (you have ${fmt(state.silver || 0)})`, 2400); return null; }
       state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_REUNION_APOLOGY_COST);
       fs.reconciled = true;
       fs.trust = Math.max(Number(fs.trust) || 0, SUPERIOR_REUNION_APOLOGY_TRUST);
       if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_APOLOGY_DIPLO);
-      msg = `🎁 Apologized to ${nm} — Ducats −${fmt(SUPERIOR_REUNION_APOLOGY_COST)}${diploOk ? ` · ${fs.faction} +${SUPERIOR_REUNION_APOLOGY_DIPLO}` : ''} · reconciled (next reunion: neutral)`;
+      msg = `🎁 Apologized to ${nm} — Ducats −${fmt(SUPERIOR_REUNION_APOLOGY_COST)}${diploOk ? ` · ${fs.faction} +${SUPERIOR_REUNION_APOLOGY_DIPLO}` : ''} · reconciled (next reunion: acquaintance)`;
     } else if (choice === 'defy'){
       state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_DEFY_REP;
       if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_DEFY_DIPLO);
@@ -16597,15 +17061,28 @@ function superiorReunionChoose(choice){
     if (choice === 'greet'){
       state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_GREET_REP;
       if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_GREET_DIPLO);
-      msg = `🤝 Greetings & news exchanged with ${nm} — Renown +${SUPERIOR_REUNION_GREET_REP}${diploOk ? ` · ${fs.faction} +${SUPERIOR_REUNION_GREET_DIPLO}` : ''}`;
+      msg = `🤝 Greetings & faction news with ${nm} — Renown +${SUPERIOR_REUNION_GREET_REP}${diploOk ? ` · ${fs.faction} +${SUPERIOR_REUNION_GREET_DIPLO}` : ''} · 🌊 sea tidings hint`;
+    } else if (choice === 'gift'){
+      if ((state.silver || 0) < SUPERIOR_REUNION_GIFT_COST){ toast(`🎁 You need ${SUPERIOR_REUNION_GIFT_COST} Ducats (you have ${fmt(state.silver || 0)})`, 2200); return null; }
+      state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_REUNION_GIFT_COST);
+      state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_GIFT_MORALE, 0, 100);
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_GIFT_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fs.faction, SUPERIOR_REUNION_GIFT_DIPLO);
+      msg = `🎁 Keepsake gifts exchanged with ${nm} — Ducats −${SUPERIOR_REUNION_GIFT_COST} · Morale +${SUPERIOR_REUNION_GIFT_MORALE} · Renown +${SUPERIOR_REUNION_GIFT_REP}${diploOk ? ` · ${fs.faction} +${SUPERIOR_REUNION_GIFT_DIPLO}` : ''}`;
     } else if (choice === 'pass'){
-      msg = `⛵ Sailed on past ${nm} — no change`;
+      msg = `⛵ A brief nod to ${nm} and sail on — no change`;
     } else return null;
   }
-  closeSuperiorReunionModal();
+  // Apply the effect at once, then show the reply beats (two scenes). Last reply beat has [End conversation]
+  __fsReunionPlay.phase = 'reply';
+  __fsReunionPlay.choice = choice;
+  __fsReunionPlay.beat = 0;
+  __fsReunionPlay.extra = Object.assign({ msg }, extra || {});
   addLog(msg);
   toast(msg, 2600);
   renderHUD(true); drawMap(); saveGame(true);
+  sfx('click');
+  fseruRender(fs);
   return { choice, tier, name: nm, msg };
 }
 
@@ -25141,6 +25618,7 @@ const CELEB_ARCS = {
     region:'Europe', city:'Venice', portIds:['venice'], title:'Telescope Glass Lens Request',
     activeFrom:1592, activeTo:1632, deathYear:1642, heroId:'galileo', encounterMode:'port',
     locations:[{from:1592,to:1610, portIds:['venice'], seaZone:'eu', label:'Venice'}, {from:1611,to:1632, portIds:['genoa'], seaZone:'eu', label:'Florence · Genoa'}],
+    rumor:'Rumor has it a scholar is grinding glass lenses to peer at the Moon in the night sky…',
     epitaph:'“And yet it moves.” — he closed his eyes at Arcetri, outside Florence.',
     steps:[
       { key:'intro', ttl:'First Meeting',
@@ -25235,6 +25713,7 @@ const CELEB_ARCS = {
     region:'Europe', city:'London', portIds:['london'], title:'Cover a Sea Adventure',
     activeFrom:1594, activeTo:1613, deathYear:1616, heroId:null, encounterMode:'port',
     locations:[{from:1594,to:1613, portIds:['london'], seaZone:'eu', label:'London'}],
+    rumor:'Word is a playwright hopes to stage tales of the sea upon the boards…',
     epitaph:'Died at Stratford in 1616. The stage still speaks the lines he left behind.',
     steps:[
       { key:'intro', ttl:'First Meeting',
@@ -25391,6 +25870,7 @@ const CELEB_ARCS = {
     region:'Indian Ocean', city:'Calcutta', portIds:['kolkata'], title:'The Edict of Tolerance and the Spice Dispute',
     activeFrom:1562, activeTo:1586, deathYear:1586, heroId:'birbal', encounterMode:'port',
     locations:[{from:1562,to:1586, portIds:['kolkata'], seaZone:'in', label:'Calcutta'}],
+    rumor:'They say a courtier settles disputes of spice and faith with rare wit…',
     epitaph:'Lost on a north-west frontier campaign in 1586. His wit lived on as legend.',
     steps:[
       { key:'intro', ttl:'First Meeting',
@@ -25506,6 +25986,7 @@ const CELEB_ARCS = {
     region:'Middle East & Africa', city:'Istanbul', portIds:['istanbul'], title:'Mediterranean Pirate Sweep Request',
     activeFrom:1571, activeTo:1587, deathYear:1587, heroId:'uluch_ali', encounterMode:'port_sea', fleetCaptainId:'uluch_ali',
     locations:[{from:1571,to:1587, portIds:['istanbul'], seaZone:'eu', label:'Istanbul · East Med'}],
+    rumor:'Tales tell of an old admiral famed for hunting pirates across the inland sea…',
     epitaph:'Died at Istanbul in 1587. The fleet he saved at Lepanto kept his name.',
     seaTag:'🌊 East Mediterranean · Ottoman galleys', seaScene:'Red-flagged galleys pull alongside in rhythm. From the flagship deck an old scarred admiral raises his hand.', seaLine:'Hold your oars! An admiral who knows the sea of Lepanto has a word for you.',
     steps:[
@@ -25600,6 +26081,7 @@ const CELEB_ARCS = {
     region:'East Asia', city:'Macao', portIds:['macao'], title:'Exchange of East–West World Maps',
     activeFrom:1583, activeTo:1610, deathYear:1610, heroId:'matteoricci', encounterMode:'port',
     locations:[{from:1583,to:1600, portIds:['macao'], seaZone:'ea', label:'Macao'}, {from:1601,to:1610, portIds:['tianjin'], seaZone:'ea', label:'Beijing · Tianjin'}],
+    rumor:'They whisper of a monk who would draw East and West seas upon a single sheet…',
     epitaph:'Died at Beijing in 1610. His great world map left East and West on one sheet.',
     steps:[
       { key:'intro', ttl:'First Meeting',
@@ -25691,6 +26173,7 @@ const CELEB_ARCS = {
     region:'Atlantic & Americas', city:'Callao (Lima)', portIds:['callao'], title:'The Andes Silver Ship Affair',
     activeFrom:1590, activeTo:1596, deathYear:1609, heroId:null, encounterMode:'port',
     locations:[{from:1590,to:1596, portIds:['callao'], seaZone:'am', label:'Callao (Lima)'}],
+    rumor:'Rumor speaks of a governor who oversees the silver galleons of the new continent…',
     epitaph:'Died at Lima in 1609. The silver of Potosí began to enter the Viceroy’s ledgers again.',
     steps:[
       { key:'intro', ttl:'First Meeting',
@@ -25812,6 +26295,7 @@ const CELEB_ARCS = {
       {from:1581,to:1588, portIds:['london'], seaZone:'eu', label:'London · English Channel'},
       {from:1589,to:1596, portIds:['cartagena','santodomingo','portobelo'], seaZone:'am', label:'Caribbean · Panama'}
     ],
+    rumor:'They say a privateer sails the seas bearing the queen\'s seal…',
     epitaph:'He died of dysentery off Portobelo in January 1596. The sea became his grave.',
     seaTag:'🌊 Caribbean Sea · A black-sailed privateer', seaScene:'A ship that was cutting through the swell slows and pulls alongside. From her deck a red-bearded man waves his hand.', seaLine:'Lower your sails a moment! A privateer with the Queen’s licence has a word for you.',
     steps:[
@@ -25931,6 +26415,7 @@ const CELEB_ARCS = {
       {from:1592,to:1594, portIds:['london'], seaZone:'eu', label:'London · Atlantic'},
       {from:1595,to:1603, portIds:['havana'], seaZone:'am', label:'Havana · Orinoco'}
     ],
+    rumor:'Word tells of an adventurer chasing a golden city up an uncharted river…',
     epitaph:'Beheaded at the Tower of London in 1618. He dreamed of El Dorado to the last.',
     seaTag:'🌊 Caribbean Sea · A red-cross banner', seaScene:'A galleon with half its sails furled draws near. On her deck a richly dressed man lifts his hat.', seaLine:'A word with you? I am asking after the road to the golden city.',
     steps:[
@@ -26050,6 +26535,7 @@ const CELEB_ARCS = {
       {from:1575,to:1580, portIds:['naples'], seaZone:'eu', label:'Naples · Mediterranean'},
       {from:1581,to:1616, portIds:['seville'], seaZone:'eu', label:'Seville'}
     ],
+    rumor:'They say a one-armed soldier, once held captive, now writes tales…',
     epitaph:'Died at Madrid in 1616. The one arm left at Lepanto held the greatest novel of all.',
     steps:[
       { key:'intro', ttl:'First Meeting',
@@ -26168,6 +26654,7 @@ const CELEB_ARCS = {
       {from:1576,to:1597, portIds:['copenhagen'], seaZone:'eu', label:'Copenhagen (Uraniborg)'},
       {from:1598,to:1601, portIds:['hamburg'], seaZone:'eu', label:'Hamburg (road to Prague)'}
     ],
+    rumor:'Word is a noble scholar measures the exact places of the stars…',
     epitaph:'Died at Prague in 1601. Twenty years of star records passed into Kepler’s hands.',
     steps:[
       { key:'intro', ttl:'First Meeting',
@@ -26285,6 +26772,7 @@ const CELEB_ARCS = {
     locations:[
       {from:1587,to:1602, portIds:['kolkata'], seaZone:'in', label:'Calcutta'}
     ],
+    rumor:'They say a court chronicler is writing the sea chapter of an imperial history…',
     epitaph:'Slain by court intrigue on a frontier posting in 1602. The Akbarnama remained.',
     steps:[
       { key:'intro', ttl:'First Meeting',
@@ -26402,6 +26890,7 @@ const CELEB_ARCS = {
     locations:[
       {from:1588,to:1629, portIds:['hormuz'], seaZone:'mea', label:'Hormuz'}
     ],
+    rumor:'Rumor tells of a young king guarding the strait where silk and pearls pass…',
     epitaph:'Died at Qazvin in 1629. He restored Safavid Persia but left the blood of his heirs behind.',
     steps:[
       { key:'intro', ttl:'First Meeting',
@@ -26519,6 +27008,7 @@ const CELEB_ARCS = {
     locations:[
       {from:1591,to:1595, portIds:['istanbul'], seaZone:'eu', label:'Istanbul · East Med'}
     ],
+    rumor:'Tales speak of an admiral commanding a galley fleet in the Aegean…',
     epitaph:'Died on the Hungarian front in 1605. Genoese blood guarded the Ottoman sea.',
     seaTag:'🌊 Mediterranean Sea · Ottoman galley fleet', seaScene:'Red-flagged galleys pull abreast in rhythm. From the flagship deck a white-turbaned admiral raises his hand.', seaLine:'Hold your oars! The admiral who guards the Ottoman sea has a word for you.',
     steps:[
@@ -26637,6 +27127,7 @@ const CELEB_ARCS = {
     locations:[
       {from:1596,to:1627, portIds:['danzig'], seaZone:'eu', label:'Danzig (Central Europe)'}
     ],
+    rumor:'Word is a mathematician would chart the planets\' courses for sailors\' star tables…',
     epitaph:'Died at Regensburg in 1630. The laws of the planets became the grammar of the sky.',
     steps:[
       { key:'intro', ttl:'First Meeting',
@@ -26754,6 +27245,7 @@ const CELEB_ARCS = {
     locations:[
       {from:1567,to:1586, portIds:['fuzhou'], seaZone:'ea', label:'Fuzhou · East China Sea'}
     ],
+    rumor:'They say a general drills a curious formation to hold the eastern coast against raiders…',
     epitaph:'Died at Dengzhou in 1588. His Jixiao Xinshu became a manual of East Asian navies.',
     seaTag:'🌊 East China Sea · Ming war junks', seaScene:'Red-flagged war junks form a wedge abreast. From the deck an armoured general raises his hand.', seaLine:'Hold your squadron! A general who keeps the wokou back would speak with you.',
     steps:[
@@ -26872,6 +27364,7 @@ const CELEB_ARCS = {
     locations:[
       {from:1569,to:1583, portIds:['malacca'], seaZone:'sea', label:'Malacca · Southeast Asia'}
     ],
+    rumor:'Rumor has it a wanderer drifts among spice islands and writes of his travels…',
     epitaph:'Died in Portugal in 1583. His Peregrinação showed the Eastern seas to Europe.',
     seaTag:'🌊 Strait of Malacca · A Portuguese ship', seaScene:'A ship passing through the Strait of Malacca slows. From the deck a weather-beaten man waves his hand.', seaLine:'A moment! I am asking after the road to the Spice Islands. Let us talk a while.',
     steps:[
@@ -27075,6 +27568,10 @@ function celebArcActiveCount(){ let n = 0; celebArcOrder().forEach(id => { if (s
 function celebAvaHtml(A){
   return (A.portrait && PORTRAITS[A.portrait]) ? `<img class="celeb-pt" src="${PORTRAITS[A.portrait]}" alt="${esc(A.npc)}">` : `<div class="celeb-icon-ava">${A.icon}</div>`;
 }
+/* v3.9.45 — unknown (locked) bonds show a ??? silhouette instead of the portrait */
+function celebUnknownAvaHtml(){
+  return `<div class="celeb-ava-unknown" aria-label="???"><span>?</span></div>`;
+}
 
 function celebArcListHtml(opts){
   opts = opts || {};
@@ -27118,9 +27615,10 @@ function celebArcListHtml(opts){
       ${opts.compact ? '' : `<div class="celeb-acts">${btn}</div>`}</div>${opts.compact ? btn : ''}</div>`);
       return;
     }
-    rows.push(`<div class="celeb-card locked" data-celeb="${id}" data-status="locked">${ava}<div style="min-width:0;flex:1;">
-      <div class="celeb-head"><b class="celeb-title">${A.icon} ${esc(A.region)} · ${esc(where)} — a bond not yet made</b></div>
-      <div class="celeb-sub">${esc(A.npc)} · active ${esc(span)} · ${celebIsSeaMode(A) ? `starts on docking at ${esc(where)} or meeting at sea nearby` : `starts on your first call at ${esc(where)}`}</div></div></div>`);
+    // v3.9.45 — no spoilers for an unknown (locked) bond: no portrait, name, arc title, exact port or active span — only ??? silhouette + region + one rumor line
+    rows.push(`<div class="celeb-card locked" data-celeb="${id}" data-status="locked">${celebUnknownAvaHtml()}<div style="min-width:0;flex:1;">
+      <div class="celeb-head"><b class="celeb-title">❓ ${esc(A.region)} · ???</b><span class="celeb-sub">— a bond not yet made</span></div>
+      <div class="celeb-sub celeb-rumor" id="celeb-rumor-${id}">${esc(A.rumor || 'Somewhere, a rumor about someone drifts on the wind…')}</div></div></div>`);
   });
   if (!rows.length) rows.push(`<p class="tiny" id="celeb-list-empty">No bonds are active this year.${hidden ? ` (${hidden} whose span has passed hidden)` : ''}</p>`);
   const note = hidden ? `<p class="tiny" id="celeb-list-hidden">${hidden} bonds whose active span has passed or who have died are hidden.</p>` : '';
@@ -30036,6 +30534,13 @@ function landNpcPortraitImg(u){
 }
 function landNpcOpenModal(id){
   const u = landNpcById(id); if (!u) return;
+  // v3.9.45 — safety guard for a far direct call (the modal's own back button is exempt)
+  if (state && state.player && typeof wDist === 'function' && typeof LAND_NPC_CLICK_RANGE !== 'undefined'
+      && typeof document !== 'undefined' && !document.querySelector('.modal-overlay.show')
+      && wDist(u.x, u.y, state.player.x, state.player.y) > LAND_NPC_CLICK_RANGE){
+    if (typeof toast === 'function') toast('🚶 Too far — move closer first', 2000);
+    return;
+  }
   __lnpcPending = id; window.__lnpcPending = id;
   const hostile = landNpcIsHostile(u);
   const tradeable = u.kind === 'caravan' || (u.kind === 'patrol' && !hostile);
