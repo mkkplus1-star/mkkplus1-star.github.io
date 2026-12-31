@@ -1,0 +1,44 @@
+{
+  "id": "./",
+  "name": "매장 운영 매니저",
+  "short_name": "매장매니저",
+  "description": "카페·자영업 매장 운영 관리 — 시간대별 매출 분석, 알바 시간표, 2027 최저임금 기준 급여·주휴수당, 손익분기점, 세금·4대보험 체크리스트, 재고·발주 시트. 데이터는 기기에만 저장.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/store-manager/",
+  "scope": "/store-manager/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#1BC8C3",
+  "theme_color": "#1c1917",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    {
+      "src": "./screenshots/screenshot-01-sales-1920x1080.png",
+      "sizes": "1920x1080", "type": "image/png", "form_factor": "wide",
+      "label": "매출 분석 — 시간대·요일·플랫폼별 매출과 월별 추이"
+    },
+    {
+      "src": "./screenshots/screenshot-02-pnl-1920x1080.png",
+      "sizes": "1920x1080", "type": "image/png", "form_factor": "wide",
+      "label": "월 예상 손익과 손익분기점 계산"
+    },
+    {
+      "src": "./screenshots/screenshot-03-pnl-720x1280.png",
+      "sizes": "720x1280", "type": "image/png", "form_factor": "narrow",
+      "label": "월 예상 손익 — 모바일 화면"
+    },
+    {
+      "src": "./screenshots/screenshot-04-inventory-720x1280.png",
+      "sizes": "720x1280", "type": "image/png", "form_factor": "narrow",
+      "label": "재고·발주 — 안전재고 이하 품목과 주간 발주액"
+    }
+  ]
+}

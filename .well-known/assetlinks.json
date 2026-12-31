@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.dailysimlab.storemanager",
+      "sha256_cert_fingerprints": [
+        "A6:A8:13:6A:39:C5:DA:6B:CC:52:FB:45:CA:0B:E9:FB:94:9E:2D:AE:13:BC:17:4C:99:78:C4:37:88:83:2E:FD"
+      ]
+    }
+  }
+]
