@@ -139,7 +139,7 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 .bar-fill{height:100%;background:var(--blue);transition:width .2s}
 .bar-fill.red{background:var(--red)}.bar-fill.green{background:var(--green)}.bar-fill.gold{background:var(--gold)}
 
-.map-tools{position:absolute;right:8px;top:50%;transform:translateY(-51%);display:flex;flex-direction:column;align-items:flex-end;gap:4px;z-index:12}
+.map-tools{position:absolute;right:8px;top:calc(50% + 10px);transform:translateY(-51%);display:flex;flex-direction:column;align-items:flex-end;gap:4px;z-index:12}
 .map-tools button{width:38px;height:38px;padding:0;font-size:15px;border-radius:9px;background:rgba(24,17,11,0.88)}
 .map-tools button.lbl{font-size:9.5px;line-height:1.05;letter-spacing:-0.3px;white-space:nowrap;width:auto;min-width:38px;padding:0 5px}
 .map-tools button.on{background:var(--gold);color:#1b120b;border-color:#fff2cc}
@@ -1277,6 +1277,35 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 .sv-del-pv-row .tiny.ok{color:#2c5a2a}
 .sv-del-pv-row .tiny.bad{color:#8a2a2a}
 
+/* ===== v3.9.44 — 대항해시대식 메인 스토리 캠페인 + 항해 중간 이벤트 ===== */
+#campaign-banner{display:flex;align-items:center;gap:6px;padding:3px 10px;background:linear-gradient(90deg,#16304a,#234a66,#16304a);color:#f6e3b4;border-bottom:1.5px solid var(--gold);font-size:11.5px;font-weight:800;line-height:1.35;flex-shrink:0;cursor:pointer;min-width:0}
+#campaign-banner:hover{background:linear-gradient(90deg,#1e4160,#2e6082,#1e4160)}
+#campaign-banner-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#campaign-banner .cmp-b-hint{flex-shrink:0;font-size:9.5px;font-weight:800;color:#f0cb72;border:1px solid rgba(240,203,114,.55);border-radius:8px;padding:0 5px;line-height:1.5;white-space:nowrap}
+@media (max-width:700px){ #campaign-banner{padding:3px 6px;font-size:10.5px;gap:4px} #campaign-banner .cmp-b-hint{font-size:8.5px;padding:0 4px} }
+.cmp-modal{font-size:12px;line-height:1.45}
+.cmp-head-card{display:flex;gap:8px;align-items:flex-start;background:#fff9eb;border:1.5px solid var(--border);border-left:5px solid #c99a3e;border-radius:7px;padding:6px 8px;margin-bottom:5px}
+.cmp-head-card img.celeb-pt{width:42px;height:42px;border-radius:50%;border:2px solid var(--gold);object-fit:cover;object-position:top center;flex-shrink:0}
+.cmp-head-card .celeb-icon-ava{width:42px;height:42px}
+.cmp-ttl{font-weight:900;font-size:13px;line-height:1.25;color:#2a1d12;word-break:keep-all;overflow-wrap:break-word}
+.cmp-prog{font-size:10.5px;font-weight:800;color:#6b4a1c;line-height:1.35}
+.cmp-info{font-size:11px;line-height:1.45;color:#4a3410;background:#fbf3df;border:1px solid #e0c37f;border-radius:6px;padding:3px 7px;margin:3px 0;word-break:keep-all;overflow-wrap:break-word}
+.cmp-info.clue{color:#1d4e6b;background:#eef5fb;border-color:#9ec4dc}
+.cmp-info.reward{color:#2c5a2a;background:#eef6e6;border-color:#9cc48c}
+.cmp-acts{display:flex;gap:5px;justify-content:flex-end;margin-top:6px}
+.cmp-acts button{min-height:40px}
+.cmp-acts .primary{flex:1 1 auto}
+.cmp-ev .celeb-dlg{margin-bottom:4px}
+.cmp-ev-acts{display:grid;grid-template-columns:1fr;gap:5px;margin:4px 0}
+.cmp-ev-acts button{min-height:44px;text-align:left;padding:6px 9px;white-space:normal}
+.cmp-ev-acts button b{display:block;font-size:12.5px;line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:break-word}
+.cmp-ev-acts button .sc-sub{display:block;font-size:10.5px;line-height:1.35;margin-top:2px;white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:break-word;color:#4a3410;opacity:1}
+.cmp-ending-head{font-size:15px;font-weight:900;color:#8a2f2f;text-align:center;margin:3px 0 6px;line-height:1.3}
+#cmp-close-btn,#campaign-next-btn,#cmp-begin-btn,#campaign-ending-close,#cmp-voyage-close{min-height:40px}
+
+#modal-generic .modal-head h2{min-width:0;overflow-wrap:anywhere;line-height:1.25}
+#modal-generic #mg-close{flex-shrink:0;white-space:nowrap}
+
 </style>
 </head>
 <body>
@@ -1294,6 +1323,11 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <button class="small" onclick="openMenu()">☰ 메뉴</button>
     </div>
   </header>
+
+  <div id="campaign-banner" role="button" tabindex="0" onclick="openCampaignModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCampaignModal();}" title="메인 스토리 캠페인 열기">
+    <span id="campaign-banner-text">📜 메인 스토리 캠페인 — 출항 준비</span>
+    <span class="cmp-b-hint">자세히 ▸</span>
+  </div>
 
   <div id="quest-bar">
     <span id="quest-text">📜 첫 항해를 준비하라</span>
@@ -3097,7 +3131,8 @@ function sailInfoAt(vx, vy, x, y){
   const _sailLv = (typeof shipFlagUpgrade === 'function') ? shipFlagUpgrade('sail') : ((state.upgrades && state.upgrades.sail) || 0);   // v3.9.25 — 기함의 개별 돛 개조
   const crewMult = (1 + 0.06 * cabinPower('navigator')) * (1 + _sailLv * 0.07);
   const collabMult = (typeof collabSpeedMult === 'function') ? collabSpeedMult() : 1;   // v3.8.6 — 시공의 섬 방오 코팅 항속 +5% (180일)
-  const knots = (ship.knots || 5) * windMult * hullMult * crewMult * collabMult;
+  const _cmpMult = (typeof campaignSailMult === 'function') ? campaignSailMult() : 1;   // v3.9.44 — 항해 중간 이벤트 항속 버프 (+8%)
+  const knots = (ship.knots || 5) * windMult * hullMult * crewMult * collabMult * _cmpMult;
   const dailyKm = knots * 1.852 * SAIL_HOURS_PER_DAY;   // v3.8 — 하루 항해 시간(24h)
   return { ship, wind, dot, windMult, knots, dailyKm, dailyPx: dailyKm / scale, scale };
 }
@@ -6289,6 +6324,10 @@ function advanceDay(){
       if (Math.random() < 0.035 && (state.rice + state.water) > 0 && state.dayCount - (state.lastLandDay ?? -99) > 8) { state.lastLandDay = state.dayCount; landHappening(); return; }
     } else if (Math.random() < 0.02 && (state.rice + state.water) > 0 && state.dayCount - (state.lastHappenDay ?? -99) > 14) { state.lastHappenDay = state.dayCount; seaHappening(); return; }
   }
+  // v3.9.44 — 항해 중간 미션·이벤트 (출항 2일 보호 · 12일 쿨다운 · 장거리 보장) — p27_campaign.js
+  if (!quietAdvance && typeof campaignVoyageEventTick === 'function' && campaignVoyageEventTick()) return;
+  // v3.9.44 — 캠페인 목표 판정 (명성 등) — p27_campaign.js
+  if (!quietAdvance && typeof campaignTick === 'function') campaignTick();
   // v3.9.24 — 부하 배 파견 미션 진행 · 완료 보고 — p25_crew.js
   if (typeof fleetMissionDayTick === 'function') fleetMissionDayTick();
   renderHUD();
@@ -6428,6 +6467,7 @@ function discoverOne(d){
   toast('🧭 발견: ' + d.name + (d.desc ? ' — ' + d.desc : '') + ' · 명성 +1' + _inlandBonus, 3000);
   renderHUD(); drawMap();
   if (typeof sqOnDiscover === 'function') sqOnDiscover();   // v3.9.3 — 의뢰(발견물 탐사) 진행 동기화
+  if (typeof campaignOnDiscover === 'function') campaignOnDiscover(d);   // v3.9.44 — 메인 스토리 캠페인 문서·단서 수집
   if (typeof growthOnDiscover === 'function') growthOnDiscover(d);   // v3.9.29 — 발견: 지략 XP
 }
 function hearRumor(){
@@ -6666,6 +6706,7 @@ function enterCurrentPort(preferredId){
   setTimeout(() => checkBetrayerAtPort(), 480);
   if (p.virtual && !p.realInland && typeof collabOnEnterIsland === 'function') collabOnEnterIsland(p);   // v3.8.6 — 시공의 섬 입항 시 7인 콜라보 모달
   if (typeof celebTriggerOnPortEnter === 'function') celebTriggerOnPortEnter(p.id);    // v3.9.2 — 대륙별 유명인 연계 미션 트리거
+  if (typeof campaignOnPortEnter === 'function') campaignOnPortEnter(p.id);           // v3.9.44 — 메인 스토리 캠페인 입항 판정
   if (typeof ostAdNotePortEntered === 'function') ostAdNotePortEntered();              // v3.9.2 — 원스토어 전면광고 훅(입항 완료 직후 · 조건 충족 시에만)
   if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons();      // v3.9.2 — 리워드 광고 버튼(지면 있을 때만 표시)
   if (typeof dockedPortNotice === 'function') dockedPortNotice(p);                      // v3.9.21 — 이 항구 계류 배 알림
@@ -6955,6 +6996,7 @@ function trade(id, qty){
   // v3.8.7 — 교역 조달 임무: 필요한 품목을 채우면(어느 항구에서 사든) 즉시 '납품·보고' 단계로
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);
   if (typeof sqCargoSync === 'function') sqCargoSync();   // v3.9.3 — 외부 의뢰 조달·납품 수량 동기화
+  if (typeof campaignOnTrade === 'function') campaignOnTrade(qty > 0 ? 1 : -1);   // v3.9.44 — 캠페인 교역 목표 진행
   renderHUD(); renderPortBody();
   setTimeout(() => checkMission(), 40);
   autoSave();
@@ -7938,6 +7980,7 @@ function loadStateFromJsonText(rawText, fromFile){
     if (typeof endingEnsureDefaults === 'function') endingEnsureDefaults(state);   // v3.8.5 — 엔딩·가문 세대·선대 기록 기본값
     if (typeof collabAfterLoad === 'function') collabAfterLoad(state);              // v3.8.6 — 시공의 섬 주입 · 콜라보 기본값
     if (typeof celebEnsureDefaults === 'function') celebEnsureDefaults(state);      // v3.9.2 — 유명인 연계 미션 기본값
+    if (typeof campaignEnsureDefaults === 'function') campaignEnsureDefaults(state);   // v3.9.44 — 메인 스토리 캠페인 복원·구세이브 자동 초기화
     if (typeof sqAfterLoad === 'function') sqAfterLoad();                          // v3.9.3 — 외부 의뢰 복원·만료·적장 중복 정리
     if (typeof ostAdNoteGameStart === 'function') ostAdNoteGameStart(false);       // v3.9.2 — 원스토어 광고 초반 보호 시각(미설정 시에만)
     document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
@@ -8710,6 +8753,7 @@ function beginPrologue(){
   if (typeof aiFleetEnsure === 'function') aiFleetEnsure();       // v3.9.5 — 유명 함장 AI 함대 매칭
   if (typeof collabEnsureDefaults === 'function') collabEnsureDefaults(state);   // v3.8.6 — 시공의 섬 콜라보 기본값
   if (typeof celebEnsureDefaults === 'function') celebEnsureDefaults(state);     // v3.9.2 — 유명인 연계 미션 기본값
+  if (typeof campaignEnsureDefaults === 'function') campaignEnsureDefaults(state);   // v3.9.44 — 메인 스토리 캠페인 초기화
   if (typeof sqEnsureDefaults === 'function') sqEnsureDefaults(state);           // v3.9.3 — 외부 의뢰 기본값
   if (typeof ostAdNoteGameStart === 'function') ostAdNoteGameStart(true);       // v3.9.2 — 새 게임: 첫 3분·첫 입항 2회 광고 보호 시작
   if (typeof startRoleApplyOnBegin === 'function') startRoleApplyOnBegin();   // v3.8 후속 — 연도·인물별 부하/독립 출발
@@ -9012,6 +9056,7 @@ function renderHUD(force){
   document.getElementById('ui-res').innerHTML =
     `<span title="선단·선원 유지비 ${typeof dailyUpkeepSilver === 'function' ? dailyUpkeepSilver() : 0}냥/일">은화 <b>${fmt(state.silver)}</b></span> <span class="${sup < 5 ? 'low' : ''}">군량 <b>${Math.round(state.rice)}</b></span> <span class="${sup < 5 ? 'low' : ''}">식수 <b>${Math.round(state.water)}</b></span> <span>화약 <b>${Math.round(state.powder)}</b></span> <span>병력 <b>${Math.round(state.troops)}</b></span> <span>사기 <b>${Math.round(state.morale)}</b></span>`;
   const qtxt = document.getElementById('quest-text'); qtxt.textContent = missionBannerText(); qtxt.classList.toggle('clickable', !!(state.mission && !state.mission.accepted && state.mission.stage !== 'done')); qtxt.onclick = () => reopenMissionIfNeeded();
+  if (typeof campaignRenderBanner === 'function') campaignRenderBanner();   // v3.9.44 — 상단 1줄 캠페인 목표 배너
   document.getElementById('btn-enter-port').style.display = (state.captivity || document.getElementById('port-view').classList.contains('show')) ? 'none' : '';
   const _bp = document.getElementById('btn-prison'); if (_bp) _bp.style.display = state.captivity ? '' : 'none';
   document.getElementById('hud-tl').classList.toggle('sub', !!state.superior);
@@ -9501,6 +9546,7 @@ function closeGenericModal(opts){
     if (state.pendingSuperiorDeath && typeof openSuperiorDeathModal === 'function') { openSuperiorDeathModal(); return; }
     if (state.pendingCapture) { openCaptureModal(); return; }
     if (state._celebPendingOpen && typeof celebOpenArc === 'function'){ const _cid = state._celebPendingOpen; state._celebPendingOpen = null; celebOpenArc(_cid); return; }
+    if (state._campaignPending && typeof campaignTick === 'function'){ state._campaignPending = false; if (campaignTick(true)) return; }   // v3.9.44 — 대기 중인 캠페인 완료 팝업
     // v3.8 후속 — 자동 보고 재팝업은 지금 즉시 보고가 가능할 때(상관 항구·동행 중)만
     // v3.9.24 — 부하 배 파견 완료 보고가 남아 있으면 먼저 띄운다
     if (state.fleetMissionReports && state.fleetMissionReports.length && typeof openFleetMissionReportModal === 'function'){ openFleetMissionReportModal(); return; }
@@ -9569,6 +9615,7 @@ function openMenu(){
       <button onclick="openStartModal(true)">🌅 새 게임</button>
       <button id="menu-chronicle" onclick="openChronicle()">📜 연대기 결산</button>
       ${typeof celebArcListHtml === 'function' ? `<button id="menu-celeb-arcs" onclick="openCelebArcList()">🌍 세계 인연 연계 (${celebArcDoneCount()}/${celebArcOrder().length})</button>` : ''}
+      ${typeof campaignMenuLabel === 'function' ? `<button id="menu-campaign" onclick="openCampaignModal()">${esc(campaignMenuLabel())}</button>` : ''}
       ${typeof sqOpenModal === 'function' ? `<button id="menu-side-quests" onclick="sqOpenModal()">📜 외부 의뢰 (${typeof sqCapLabel === 'function' ? sqCapLabel() : (sqActiveCount() + '/' + SQ_MAX_ACTIVE)})</button>` : ''}
       <button onclick="openCaptivesModal()">⛓ 포로 관리 (${(state.captives || []).length})</button>
       <button id="menu-diplomacy" onclick="openDiplomacyPanel()">📜 외교·수배 (${typeof diploWantedCount === 'function' ? diploWantedCount() : 0})</button>
@@ -32859,6 +32906,1308 @@ function fleetMissionLineText(){
   const list = (state && state.fleetMissions) || [];
   if (!list.length) return '';
   return list.map(m => { const def = FLEET_MISSION_KINDS[m.kind] || { name: m.kind }; const ec = (Array.isArray(m.escorts) && m.escorts.length) ? `(호위 ${m.escorts.length})` : ''; return `${m.ship}${ec} ${def.name} D-${fleetMissionRemain(m)}`; }).join(' · ');
+}
+
+
+/* ============================================================================
+   part 27 (v3.9.44) — 《대항해시대 2·4》식 메인 스토리 캠페인 + 항해 중간 미션·이벤트
+   · 핵심 6인 전용 5장 캠페인 (이순신·고니시·드레이크·롤리·마테오 리치·마우리츠) — 전 세계 3~4개 권역 순회
+   · 나머지 실존·가상(커스텀) 캐릭터 전원 공용 5장 《대항해의 증표 : 네 바다의 기록》
+     (출발 권역에 따라 다른 권역부터 동적으로 순회 — 동아시아→동남아·인도양→중동·유럽→아메리카→출발 권역 귀환)
+   · 상단 HUD 1줄 배너(📜 제2장 · 말라카 입항) → 탭하면 챕터 카드 모달(진행도·서사·목표·힌트·보상·다음 단서·[닫기])
+   · 항해 중간 이벤트 12종 (보호 2일 · 쿨다운 12일 · 장거리 항해 보장) — p3_sail advanceDay 훅
+   · 상태: state.campaign / state.campaignVoyage (세이브 자동 호환 — 구세이브 자동 제1장 초기화)
+   · UI 는 v3.9.41/v3.9.43 대화극 카드(.celeb-dlg·.celeb-scene-tag·.celeb-dots·.celeb-say) 재활용
+============================================================================ */
+const CAMPAIGN_ME = '나';
+const CAMPAIGN_NARR = '해설';
+const CAMPAIGN_STAT_LABEL = { lead:'통솔', naval:'항해', land:'육전', wit:'지력', diplo:'외교' };
+const CAMPAIGN_CORE_IDS = ['yisunsin', 'konishi', 'drake', 'ralegh', 'matteoricci', 'maurits'];
+const CAMPAIGN_RING = ['east', 'south', 'west', 'america'];
+const CAMPAIGN_VOYAGE_COOLDOWN = 12;       // 이벤트 간 최소 쿨다운(일)
+const CAMPAIGN_VOYAGE_GUARD_DAYS = 2;      // 출항 직후 보호(일)
+const CAMPAIGN_PORT_FALLBACK = {
+  yeosu:'여수', tongyeong:'통영', busan:'부산포', tsushima:'대마도', nagasaki:'나가사키', macao:'마카오',
+  malacca:'말라카', goa:'고아', hormuz:'호르무즈', lisbon:'리스본', seville:'세비야', london:'런던',
+  amsterdam:'암스테르담', havana:'아바나', santodomingo:'산토도밍고', cartagena:'카르타헤나',
+  portobelo:'포르토벨로', callao:'카야오', acapulco:'아카풀코', capetown:'케이프타운', zanzibar:'잔지바르',
+  venice:'베네치아', caboverde:'카보베르데', tianjin:'톈진', beijing:'베이징', naha:'나하', batavia:'자카르타',
+  istanbul:'이스탄불', hakata:'하카타', manila:'마닐라'
+};
+
+/* ============================================================================
+   핵심 6인 전용 5장 캠페인 — 실제 항구 ID · 실제 지리/항로 · 역사적 분위기
+============================================================================ */
+const CAMPAIGN_CORE = {
+  /* ------------------------------------------------------------------ 이순신 */
+  yisunsin: {
+    id:'yisunsin', heroId:'yisunsin', icon:'⚓', title:'바다를 넘어선 거북선',
+    subtitle:'이순신의 대항해 — 여수에서 네 바다로',
+    ending:{ title:'평화의 항로', text:'여수에서 출발해 마카오·말라카와 고아·호르무즈를 거쳐 남해로 돌아왔다. 서양의 화포와 조선술을 익혀 거북선의 항로를 세계로 넓힌 이순신의 항해가 완성되었다.' },
+    chapters: [
+      { n:1, ttl:'여수·한산 — 기초 수군 정비', short:'여수·한산', banner:'통영(한산도) 입항',
+        beats:[
+          { tag:'🌅 전라좌수영 · 여수 포구', scene:'새벽 물안개 속에서 판옥선들이 돛을 올린다. 수군들이 갑판을 닦으며 출항을 기다린다.', lines:[
+            { s:'npc', who:'수군 장수', t:'통영 앞바다가 한산도 수군의 본영이오. 먼저 찾아가 정비를 마쳐야 합니다.' },
+            { s:'me', t:'배와 군량부터 손보겠다. 남해의 물길이 곧 나라의 목줄이다.' } ] },
+          { tag:'⚓ 한산도 앞바다 · 통영', scene:'통영 포구에 닻이 내려진다. 한산도 너머로 왜선의 돛이 점점이 보인다.', lines:[
+            { s:'npc', who:'수군 장수', t:'전선의 노와 화포를 고르면, 이제 바다는 넓어집니다.' },
+            { s:'me', t:'서양의 화포와 조선술도 눈여겨봐야 한다. 남쪽 항로부터 살펴보자.' } ] }
+        ],
+        clearScene:'한산도 수영의 판옥선이 나란히 돛을 올린다. 노와 화포가 가지런히 정비됐다.',
+        clearSay:{ who:'수군 장수', t:'전선과 군량이 모두 준비되었습니다. 이제 남쪽 바다로 나섭시다.' },
+        goal:{ kind:'visit', portIds:['tongyeong'], mode:'all' },
+        reward:{ silver:150, rep:5 }, rewardText:'은화 +150냥 · 명성 +5',
+        hint:'여수에서 출항해 동쪽 통영(한산도)에 입항하면 된다.',
+        clue:'다음 단서 — 마카오·말라카. 붉은 머리 서양 배들이 화포를 싣고 온다는 소문이다.' },
+      { n:2, ttl:'마카오·말라카 — 서양 화포의 단서', short:'마카오·말라카', banner:'마카오·말라카 입항',
+        beats:[
+          { tag:'🏛 마카오 포구 · 남만항', scene:'포르투갈 카락선의 검은 돛이 내려진다. 홍이포를 닦는 포르투갈 포술사가 고개를 끄덕인다.', lines:[
+            { s:'npc', who:'포르투갈 포술사', t:'이 화포는 청동으로도, 철로도 부어요. 열만 견디면 배를 통째로 뚫지요.' },
+            { s:'me', t:'배에 실어 본다면, 우리 수군도 화력을 바꿀 수 있겠군.' } ] },
+          { tag:'🌊 말라카 해협 · 동서 교역로', scene:'향신료 창고가 늘어선 해협에 배들이 줄지어 들어온다. 술탄의 관세 징수관이 장부를 펼친다.', lines:[
+            { s:'npc', who:'말라카 상인', t:'동쪽의 배와 서쪽의 배가 여기서 만나오. 화포 다음은 이 항로의 지도요.' },
+            { s:'me', t:'화포와 뱃길을 눈에 담고, 다음은 인도양의 조선소를 찾아가야겠다.' } ] }
+        ],
+        clearScene:'마카오의 홍이포 도면과 말라카의 해도를 배 안에 함께 실었다.',
+        clearSay:{ who:'수군 장수', t:'서양 화포의 크기와 쇠의 두께를 눈에 담았습니다.' },
+        goal:{ kind:'visit', portIds:['macao','malacca'], mode:'all' },
+        reward:{ silver:250, rep:6, stat:{ naval:1 } }, rewardText:'은화 +250냥 · 명성 +6 · 항해 +1',
+        hint:'동아시아 마카오와 동남아시아 말라카를 차례로 입항한다.',
+        clue:'다음 단서 — 고아·호르무즈. 인도양 서쪽의 조선소와 화약 공방이 소문을 속삭인다.' },
+      { n:3, ttl:'고아·호르무즈 — 조선·화약 지식', short:'고아·호르무즈', banner:'고아·호르무즈 입항 · 단서 1점',
+        beats:[
+          { tag:'⚙ 고아 조선소 · 인도양 서안', scene:'포르투갈 조선소에서 갤리온의 늑골이 세워진다. 목수들이 배의 굽이를 손가락으로 짚는다.', lines:[
+            { s:'npc', who:'고아 조선 장인', t:'대양을 견디려면 뱃배의 굽이부터 달라야 하오. 이 도면을 보시오.' },
+            { s:'me', t:'거북선에 대양의 뱃길을 더한다면… 빈 바다도 두렵지 않겠군.' } ] },
+          { tag:'💥 호르무즈 해협 · 화약 창고', scene:'페르시아만 입구의 요새에 화약 통이 쌓여 있다. 짙은 유황 냄새가 해협 바람에 실려 온다.', lines:[
+            { s:'npc', who:'페르시아 상인', t:'동서양의 조선과 화약 비방이 여기서 오가오. 다만 문서는 둘도 비싸니 조심하시오.' },
+            { s:'me', t:'조선 도면과 화약 문서를 손에 넣으면, 다음은 남해로 돌아가 제해권을 다져야지.' } ] }
+        ],
+        clearScene:'고아의 조선 도면과 호르무즈의 화약 문서가 손에 들어왔다.',
+        clearSay:{ who:'수군 장수', t:'동서양의 조선과 화약 지식 — 이제 남해로 돌아갈 준비가 됐습니다.' },
+        goal:{ kind:'all', parts:[ { kind:'visit', portIds:['goa','hormuz'], mode:'all' }, { kind:'relic', need:1 } ] },
+        reward:{ silver:300, rep:8, stat:{ wit:1 }, powder:30 }, rewardText:'은화 +300냥 · 명성 +8 · 지력 +1 · 화약 +30',
+        hint:'고아와 호르무즈에 모두 입항하고, 해역 발견물이나 항해 이벤트로 문서·단서를 1점 모은다.',
+        clue:'다음 단서 — 부산·대마도·나가사키. 남해로 돌아가는 왜선들의 그림자가 짙어졌다.' },
+      { n:4, ttl:'부산·대마도·나가사키 — 동남해 제해권', short:'부산·대마도', banner:'남해 항구 입항 · 해전 승리 2회',
+        beats:[
+          { tag:'⚔ 남해 · 왜선 대열', scene:'부산과 대마도 사이 바다에 왜선의 돛이 가득하다. 수군 학생들이 창을 고쳐 든다.', lines:[
+            { s:'npc', who:'수군 장수', t:'왜선들이 부산·대마도·나가사키로 오가고 있습니다. 바다를 끊어야 합니다.' },
+            { s:'me', t:'학익진으로 몰아넣겠다. 이 해역을 넘보는 배는 모두 우리가 막는다.' } ] },
+          { tag:'🔥 학익진 · 불타는 돛', scene:'쇠사슬을 건 왜선들이 뱃머리를 돌린다. 쏟아지는 조총 소리를 뒤로 판옥선이 날개를 폈다.', lines:[
+            { s:'npc', who:'수군 장수', t:'적 수군이 달아나기 시작했습니다! 해상 부대의 사기가 하늘을 찌릅니다.' },
+            { s:'me', t:'물러서서 화를 내고는, 이제 여수·한산으로 배를 돌리자.' } ] }
+        ],
+        clearScene:'부산과 대마도 사이 바다에 왜선의 돛이 사라졌다. 바다가 조용해졌다.',
+        clearSay:{ who:'수군 장수', t:'동남해 제해권을 되찾았습니다! 이제 여수와 한산도로 귀환합니다.' },
+        goal:{ kind:'all', parts:[ { kind:'visit', portIds:['busan','tsushima','nagasaki'], mode:'any' }, { kind:'battle', need:2 } ] },
+        reward:{ silver:350, rep:10, stat:{ naval:1 }, powder:30 }, rewardText:'은화 +350냥 · 명성 +10 · 항해 +1 · 화약 +30',
+        hint:'부산·대마도·나가사키 중 한 곳에 입항하고, 해전에서 2번 승리한다.',
+        clue:'다음 단서 — 여수·한산 귀환. 두 항구에 닻을 내리면 평화의 항로가 열린다.' },
+      { n:5, ttl:'여수·한산 귀환 — 평화의 항로', short:'여수·한산 귀환', banner:'여수·통영 귀환',
+        beats:[
+          { tag:'🕊 여수 포구 · 조용한 아침', scene:'전선의 화포를 덮고, 포구에 아이들의 웃음소리가 돌아왔다. 수군들이 갑판 위로 모인다.', lines:[
+            { s:'npc', who:'여수 백성', t:'장군! 우리 바다에 다시 고기잡이 배가 나갑니다.' },
+            { s:'me', t:'이 평화는 쉽게 온 것이 아니다. 바다 끝까지 두 눈을 떠 두겠다.' } ] },
+          { tag:'⚓ 한산도 수영 · 평화의 깃발', scene:'통영 앞바다에 흰 깃발이 펄럭인다. 한산도 수영의 종소리가 긴 여운을 남긴다.', lines:[
+            { s:'npc', who:'수군 장수', t:'여수와 한산도, 두 항구에 모두 닻을 내렸습니다.' },
+            { s:'me', t:'대양에서 배운 것을 남해에 심었다. 이제 이 항로를 지키는 일만 남았다.' } ] }
+        ],
+        clearScene:'여수와 한산도, 두 항구에 평화의 깃발이 나란히 걸렸다.',
+        clearSay:{ who:'여수 백성', t:'장군, 다시 우리 바다에 고기잡이 배가 나갑니다.' },
+        goal:{ kind:'visit', portIds:['yeosu','tongyeong'], mode:'all' },
+        reward:{ silver:800, rep:20, stat:{ naval:2, lead:1 }, title:'평화의 항로' },
+        rewardText:'은화 +800냥 · 명성 +20 · 항해 +2 · 통솔 +1 · 🏅 칭호 「평화의 항로」',
+        hint:'여수와 통영(한산도)에 차례로 입항해 귀환하라.',
+        clue:'완주 — 「평화의 항로」. 거북선의 항해가 바다 끝까지 이어졌다.' }
+    ]
+  },
+  /* ------------------------------------------------------------------ 고니시 유키나가 */
+  konishi: {
+    id:'konishi', heroId:'konishi', icon:'🪙', title:'황금과 화친의 무역로',
+    subtitle:'고니시 유키나가의 대항해 — 조선과 유럽을 잇는 상관',
+    ending:{ title:'대항해 상인왕', text:'조총과 은화로 시작해 마카오·마닐라의 남만 상단, 믈라카·고아의 향신료 루트, 리스본·세비야의 화친까지 — 고니시의 무역로가 나가사키로 돌아와 황금과 화친의 항로를 완성했다.' },
+    chapters: [
+      { n:1, ttl:'대마도·하카타 — 조총·은화 무역 자본', short:'대마도·하카타', banner:'교역 3회',
+        beats:[
+          { tag:'🏮 대마도 이즈하라 포구', scene:'조선과 일본을 오가는 상선들 사이로 조총 상자가 옮겨진다. 부지깽이 같은 상인이 장부를 든다.', lines:[
+            { s:'npc', who:'대마도 상인', t:'조총과 은화는 여기서 오가고, 하카타 시장이 그 값을 받지요. 자본부터 굴려야 합니다.' },
+            { s:'me', t:'장사는 발이 빠른 자의 몫이다. 먼저 시장에 내 값을 새겨 넣겠다.' } ] },
+          { tag:'🌆 하카타 시장 · 저녁 새우', scene:'하카타 포구의 저잣거리에 비단과 조총이 나란히 놓인다. 은화가 정산 소리를 낸다.', lines:[
+            { s:'npc', who:'하카타 상인', t:'거래는 세 번만 이어져도 배가 불러요. 남만 상단의 물건은 마카오에서 오지요.' },
+            { s:'me', t:'조총과 은화로 밑천을 모았다. 이제 남쪽 바다로 눈길을 돌리자.' } ] }
+        ],
+        clearScene:'하카타와 대마도의 장부에 첫 이익이 검게 찍혔다.',
+        clearSay:{ who:'하카타 상인', t:'거래가 제법 능숙하군요. 남만 상단을 노려 볼 만합니다.' },
+        goal:{ kind:'trade', need:3 },
+        reward:{ silver:200, rep:3 }, rewardText:'은화 +200냥 · 명성 +3',
+        hint:'아무 항구의 교역소에서 사고팔기(매입·매각)를 3회 하면 된다.',
+        clue:'다음 단서 — 마카오·마닐라. 남만 상단이 조총과 비단을 실어 나른다.' },
+      { n:2, ttl:'마카오·마닐라 — 남만 상단 직거래', short:'마카오·마닐라', banner:'마카오·마닐라 입항',
+        beats:[
+          { tag:'⛪ 마카오 · 남만 상단 창고', scene:'포르투갈 상단의 공증인이 조약을 편다. 비단과 조총이 창고를 가득 채운다.', lines:[
+            { s:'npc', who:'포르투갈 상단장', t:'종이 한 장이면 손해도 한 번은 덜지요. 마닐라 갈레온과 거래할 수 있게 해 드리죠.' },
+            { s:'me', t:'조총이 생선 값이 되지 않게 하려면, 중간 상인의 몫을 줄여야 한다.' } ] },
+          { tag:'⛵ 마닐라만 · 갈레온의 돛', scene:'마닐라의 갈레온에 은화 상자가 실린다. 태평양을 건너는 배의 돛이 바람을 먹는다.', lines:[
+            { s:'npc', who:'마닐라 상인', t:'여기서 은화와 비단을 바꾸면, 다음은 말라카와 고아의 향신료입니다.' },
+            { s:'me', t:'남만 상단과 직접 손을 잡았다. 향신료 항로로 이어 가자.' } ] }
+        ],
+        clearScene:'마카오와 마닐라의 남만 상단과 직접 손을 맞잡았다.',
+        clearSay:{ who:'포르투갈 상단장', t:'이제 당신의 도장이 우리 계약서에 찍혀 있소.' },
+        goal:{ kind:'visit', portIds:['macao','manila'], mode:'all' },
+        reward:{ silver:260, rep:5, stat:{ diplo:1 } }, rewardText:'은화 +260냥 · 명성 +5 · 외교 +1',
+        hint:'마카오와 마닐라에 차례로 입항한다.',
+        clue:'다음 단서 — 말라카·고아. 향신료와 비단이 오가는 동서 항로의 목이 잠겨 있다.' },
+      { n:3, ttl:'말라카·고아 — 향신료·비단 루트 개척', short:'말라카·고아', banner:'교역 4회',
+        beats:[
+          { tag:'🌿 말라카 · 향신료 창고', scene:'후추와 정향의 향기가 항구 골목을 채운다. 상단들이 값을 쥐고 다툰다.', lines:[
+            { s:'npc', who:'말라카 향신료 상인', t:'향신료는 하루면 값이 빗나가요. 손이 빠른 상인만 남지요.' },
+            { s:'me', t:'비단과 향신료를 맞바꿔 보자. 이 항로가 금맥이다.' } ] },
+          { tag:'🏰 고아 항구 · 비단 루트', scene:'고아 항구에 포르투갈령 인도의 깃발이 나부낀다. 비단과 향신료 상자가 나란히 쌓인다.', lines:[
+            { s:'npc', who:'고아 상관', t:'여기서 거래를 마치면, 리스본의 창고도 열 수 있을 겁니다.' },
+            { s:'me', t:'배에 화물이 넘쳐나게 하겠다. 이제는 유럽으로 직접 가는 것이다.' } ] }
+        ],
+        clearScene:'말라카와 고아의 향신료·비단 루트가 배 안에서 맞물렸다.',
+        clearSay:{ who:'고아 상관', t:'향신료와 비단이 오가는 항로가 열렸군요. 크게 벌었습니다.' },
+        goal:{ kind:'trade', need:4 },
+        reward:{ silver:350, rep:5, stat:{ diplo:1 } }, rewardText:'은화 +350냥 · 명성 +5 · 외교 +1',
+        hint:'말라카·고아 해역에서 교역을 4회 하며 향신료·비단 루트를 개척한다.',
+        clue:'다음 단서 — 리스본·세비야. 유럽 상관들이 화친 사절을 기다린다는 소문이다.' },
+      { n:4, ttl:'리스본·세비야 — 유럽 교역소 화친 외교', short:'리스본·세비야', banner:'리스본·세비야 입항',
+        beats:[
+          { tag:'🌊 리스본 테주강 · 상관', scene:'대서양의 끝, 리스본 항구에 지중해의 보물이 쏟아진다. 서기관이 조약문을 준비한다.', lines:[
+            { s:'npc', who:'리스본 상관', t:'조선과 일본의 사절이 오다니. 화친의 증표만 있으면 문은 열려 있지요.' },
+            { s:'me', t:'전쟁 말고도 손을 맞잡는 법을 알아야 한다. 조약을 적어 두겠다.' } ] },
+          { tag:'🏰 세비야 과달키비르강 · 관세청', scene:'세비야의 관세청에 은 상자가 쌓였다. 스페인 관리들이 사절의 명패를 살핀다.', lines:[
+            { s:'npc', who:'스페인 사절', t:'남방의 바다 길을 알려 주시겠어요? 은화와 화친, 무엇이든 나누어 보지요.' },
+            { s:'me', t:'유럽의 교역소에 우리 이름을 걸었다. 고향 나가사키로 돌아갈 날이다.' } ] }
+        ],
+        clearScene:'리스본과 세비야의 상관이 화친의 문서에 도장을 찍었다.',
+        clearSay:{ who:'리스본 상관', t:'유럽의 문이 열렸습니다. 이제 고향으로 돌아가세요.' },
+        goal:{ kind:'visit', portIds:['lisbon','seville'], mode:'any' },
+        reward:{ silver:400, rep:10, diplo:{ '포르투갈':8, '스페인':6 } }, rewardText:'은화 +400냥 · 명성 +10 · 포르투갈 우호 +8 · 스페인 우호 +6',
+        hint:'리스본 또는 세비야 중 한 곳에 입항해 화친 외교를 마친다.',
+        clue:'다음 단서 — 나가사키 귀환. 조선과 유럽을 잇는 멋진 항로가 열리려 한다.' },
+      { n:5, ttl:'나가사키 귀환 — 대항해 상인왕', short:'나가사키 귀환', banner:'나가사키 귀환',
+        beats:[
+          { tag:'⚓ 나가사키 · 남만항', scene:'나가사키 포구에 카락선과 조선의 배가 나란히 들어온다. 포르투갈 상관이 줄지어 내린다.', lines:[
+            { s:'npc', who:'나가사키 상관', t:'고니시 님, 당신의 이름이 유럽 상관의 장부에 올랐습니다!' },
+            { s:'me', t:'조총과 은화로 시작한 항해가 맞은 산이다. 이제 바다는 우리 장부 위에 있다.' } ] },
+          { tag:'🪙 나가사키 시장 · 황금의 항로', scene:'조선과 남만의 물건이 항구에 가득하다. 상인들이 그 이름을 부르며 허리를 숙인다.', lines:[
+            { s:'npc', who:'나가사키 상인', t:'이 항로의 주인은 바로 당신이지요. 은화는 물론 명성도 함께 왔습니다.' },
+            { s:'me', t:'황금과 화친의 항로 — 이 길을 계속 열어 두겠다.' } ] }
+        ],
+        clearScene:'나가사키 포구의 장부 첫 줄에 고니시의 이름이 가장 크게 적혔다.',
+        clearSay:{ who:'나가사키 상관', t:'황금과 화친의 무역로 — 이 항로는 이제 당신의 것입니다.' },
+        goal:{ kind:'visit', portIds:['nagasaki'], mode:'all' },
+        reward:{ silver:1000, rep:20, stat:{ diplo:2, wit:1 }, title:'대항해 상인왕' },
+        rewardText:'은화 +1000냥 · 명성 +20 · 외교 +2 · 지력 +1 · 🏅 칭호 「대항해 상인왕」',
+        hint:'나가사키에 입항해 귀환하라.',
+        clue:'완주 — 「대항해 상인왕」. 조선과 일본을 잇는 황금과 화친의 무역로가 완성되었다.' }
+    ]
+  },
+  /* ------------------------------------------------------------------ 프랜시스 드레이크 */
+  drake: {
+    id:'drake', heroId:'drake', icon:'🦌', title:'황금 암사슴의 세계일주',
+    subtitle:'프랜시스 드레이크의 대항해 — 런던에서 세계를 한 바퀴',
+    ending:{ title:'세계 일주', text:'런던에서 여왕의 사략 칙허를 받아 카리브의 은항, 태평양을 건너 동방의 향신료 해역까지 — 황금 암사슴이 세계를 한 바퀴 돌아 런던으로 돌아왔다.' },
+    chapters: [
+      { n:1, ttl:'런던 — 여왕의 사략 칙허', short:'런던', banner:'명성 55 달성',
+        beats:[
+          { tag:'👑 그리니치 궁정 · 여왕의 서재', scene:'엘리자베스 1세가 사략칙허장에 밀랍을 찍는다. 창밖으로 템스강 안개가 걷힌다.', lines:[
+            { s:'npc', who:'엘리자베스 1세', t:'스페인 은선단의 길을 끊어라. 그대의 이름만으로도 충분히 값지지.' },
+            { s:'me', t:'폐하, 이 칙허는 금화 이상의 가치가 있습니다. 반드시 대양을 돌아오겠습니다.' } ] },
+          { tag:'⚓ 런던항 · 암사슴의 돛', scene:'갤리온의 포문이 열린다. 선원들이 사략 허가장을 갑판에 걸고 함성을 낸다.', lines:[
+            { s:'npc', who:'부함장', t:'이제 이름이 퍼져야 배가 모입니다. 항구를 돌며 명성을 세우십시오.' },
+            { s:'me', t:'카리브의 은선단이 기다린다. 돛을 올려라!' } ] }
+        ],
+        clearScene:'사략칙허장의 밀랍이 굳었다. 런던의 이름난 선원들이 갑판에 모인다.',
+        clearSay:{ who:'부함장', t:'여왕의 칙허가 있으니 이제 배와 사람이 모입니다.' },
+        goal:{ kind:'rep', need:55 },
+        reward:{ silver:200, rep:5 }, rewardText:'은화 +200냥 · 명성 +5',
+        hint:'새 항구 개척·해전·의뢰로 명성을 55 이상 올린다.',
+        clue:'다음 단서 — 카르타헤나·포르토벨로. 스페인 은선단이 파나마를 지난다.' },
+      { n:2, ttl:'카르타헤나·포르토벨로 — 카리브·파나마 항로', short:'카르타헤나', banner:'카르타헤나·포르토벨로 입항',
+        beats:[
+          { tag:'🏴 카르타헤나 · 은의 항구', scene:'성이 빽빽한 카르타헤나 항구. 은화 상자가 갤리온으로 옮겨진다.', lines:[
+            { s:'npc', who:'잉글랜드 선원', t:'은선단이 포르토벨로를 거쳐 파나마로 간답니다. 한 번에 노리면 큽니다.' },
+            { s:'me', t:'성벽의 포문보다 우리 돛이 빠르다. 항로를 확인하자.' } ] },
+          { tag:'🗺 포르토벨로 · 파나마 지협', scene:'파나마 지협의 좁은 포구에 노새들이 은화를 실어 나른다. 밤바다에 횃불이 오간다.', lines:[
+            { s:'npc', who:'포르토벨로 정찰병', t:'은을 나르는 길은 이 좁은 길뿐입니다. 다음은 남미의 태평양 쪽이지요.' },
+            { s:'me', t:'카리브를 놓쳤다면 태평양으로 넘어간다. 지구는 둥그니까.' } ] }
+        ],
+        clearScene:'카르타헤나의 성벽과 포르토벨로의 은길을 지도에 표시했다.',
+        clearSay:{ who:'잉글랜드 선원', t:'은선단의 길을 확인했습니다! 이제 태평양 쪽입니다.' },
+        goal:{ kind:'visit', portIds:['cartagena','portobelo'], mode:'all' },
+        reward:{ silver:320, rep:6, stat:{ naval:1 } }, rewardText:'은화 +320냥 · 명성 +6 · 항해 +1',
+        hint:'카르타헤나와 포르토벨로에 모두 입항한다.',
+        clue:'다음 단서 — 카야오·아카풀코. 남미 서해안의 태평양 은항이 열린다.' },
+      { n:3, ttl:'카야오·아카풀코 — 남미·태평양 횡단', short:'카야오·아카풀코', banner:'카야오·아카풀코 입항',
+        beats:[
+          { tag:'🌊 카야오 · 태평양 은항', scene:'리마 앞바다에 정박한 스페인 은선단. 안데스의 은이 배에 실린다.', lines:[
+            { s:'npc', who:'카야오 조타수', t:'여기서 서쪽으로 가면 아카풀코입니다. 태평양이 이제 우리 것입니까?' },
+            { s:'me', t:'그래, 이제 태평양을 건넌다. 두려워 말고 돛을 펴라.' } ] },
+          { tag:'⛵ 아카풀코 · 마닐라 갈레온의 길', scene:'아카풀코 항구에 마닐라로 가는 갈레온이 닻을 올린다. 태평양의 바람이 돛을 부풀린다.', lines:[
+            { s:'npc', who:'아카풀코 상인', t:'저 갈레온은 마닐라로 가오. 동방의 향신료가 기다리고 있지요.' },
+            { s:'me', t:'태평양을 건너 동방으로 향한다. 세상의 끝까지 항해하겠다.' } ] }
+        ],
+        clearScene:'카야오의 은항과 아카풀코의 갈레온 길을 넘어 태평양을 건넜다.',
+        clearSay:{ who:'카야오 조타수', t:'태평양이 열렸습니다. 동방의 향신료가 기다립니다.' },
+        goal:{ kind:'visit', portIds:['callao','acapulco'], mode:'all' },
+        reward:{ silver:360, rep:8, stat:{ naval:1 } }, rewardText:'은화 +360냥 · 명성 +8 · 항해 +1',
+        hint:'카야오와 아카풀코에 모두 입항한다.',
+        clue:'다음 단서 — 마닐라·말라카·고아. 동방의 향신료 해역이 세계일주의 마지막 장이다.' },
+      { n:4, ttl:'마닐라·말라카·고아 — 동방 향신료 해역', short:'마닐라·고아', banner:'마닐라·말라카·고아 입항',
+        beats:[
+          { tag:'🌿 마닐라만 · 향신료 갈레온', scene:'마닐라의 창고마다 향신료와 비단이 넘친다. 온 바다에 스페인과 포르투갈 깃발이 보인다.', lines:[
+            { s:'npc', who:'마닐라 선원', t:'향신료 함대가 말라카와 고아를 오간답니다. 사이를 끊어야 하지요.' },
+            { s:'me', t:'동방의 향신료 해역에도 황금 암사슴의 이름을 남기겠다.' } ] },
+          { tag:'⚔ 말라카 해협 · 고아 앞바다', scene:'해협에 닻을 내린 배들이 일제히 포문을 연다. 불길이 향신료 창고를 붉게 물들인다.', lines:[
+            { s:'npc', who:'고아 조타수', t:'동방의 향신료를 실었습니다! 이제 서쪽으로 돛을 돌릴 날만 남았군요.' },
+            { s:'me', t:'희망봉을 돌아 런던으로 간다. 지구 한 바퀴가 거의 끝났다.' } ] }
+        ],
+        clearScene:'마닐라·말라카·고아의 향신료 해역이 황금 암사슴의 항로 위에 놓였다.',
+        clearSay:{ who:'고아 조타수', t:'동방의 향신료를 실었습니다! 이제 서쪽으로 돛을 돌립시다.' },
+        goal:{ kind:'visit', portIds:['manila','malacca','goa'], mode:'all' },
+        reward:{ silver:420, rep:8, stat:{ naval:1 }, powder:30 }, rewardText:'은화 +420냥 · 명성 +8 · 항해 +1 · 화약 +30',
+        hint:'마닐라·말라카·고아에 모두 입항한다.',
+        clue:'다음 단서 — 런던 귀환. 희망봉을 넘어 고향 항구로 돌아가자.' },
+      { n:5, ttl:'런던 귀환 — 세계 일주 완성', short:'런던 귀환', banner:'런던 귀환',
+        beats:[
+          { tag:'🏴 런던항 · 안개의 항구', scene:'안개 속 런던항에 검게 탄 갤리온이 들어온다. 갑판에 향신료 냄새가 배어 있다.', lines:[
+            { s:'npc', who:'런던 군중', t:'드레이크가 돌아왔다! 세상을 한 바퀴 돌아 왔다!' },
+            { s:'me', t:'여왕 폐하께 보고하겠다. 황금 암사슴이 세계를 돌아왔다.' } ] },
+          { tag:'👑 그리니치 궁정 · 연회', scene:'여왕이 황금 사슬을 내건다. 연회장에 갤리온의 이야기가 넘쳐난다.', lines:[
+            { s:'npc', who:'엘리자베스 1세', t:'그대는 바다를 두려워하지 않는 법을 잉글랜드에 가르쳤소.' },
+            { s:'me', t:'다음 항해도 준비해 두겠습니다. 바다는 아직 넓습니다.' } ] }
+        ],
+        clearScene:'런던항에 돌아온 갤리온의 갑판에 세계의 향신료가 어려 있다.',
+        clearSay:{ who:'런던 군중', t:'세계를 한 바퀴 돌아왔다! 드레이크의 귀환이다!' },
+        goal:{ kind:'visit', portIds:['london'], mode:'all' },
+        reward:{ silver:1200, rep:25, stat:{ naval:2, wit:1 }, title:'세계 일주' },
+        rewardText:'은화 +1200냥 · 명성 +25 · 항해 +2 · 지력 +1 · 🏅 칭호 「세계 일주」',
+        hint:'런던에 입항해 세계 일주를 마무리하라.',
+        clue:'완주 — 「세계 일주」. 황금 암사슴의 항해가 세계를 한 바퀴 돌아 완성되었다.' }
+    ]
+  },
+  /* ------------------------------------------------------------------ 월터 롤리 */
+  ralegh: {
+    id:'ralegh', heroId:'ralegh', icon:'🗺', title:'미지의 신대륙과 바다의 제국',
+    subtitle:'월터 롤리의 대항해 — 신대륙의 해도를 그리다',
+    ending:{ title:'대항해 기록', text:'런던에서 출발해 카보베르데와 카리브, 남미 해안의 전설을 추적하고 리스본·베네치아의 해도로 검증했다. 미지의 신대륙과 바다의 제국이 한 권의 기록으로 남았다.' },
+    chapters: [
+      { n:1, ttl:'런던 — 탐험 후원 확보', short:'런던', banner:'명성 55 달성',
+        beats:[
+          { tag:'🏰 런던 · 궁정 회랑', scene:'신대륙의 지도를 펼치자 궁정 귀족들이 고개를 모은다. 여왕의 눈빛이 지도 위를 훑는다.', lines:[
+            { s:'npc', who:'엘리자베스 1세', t:'황금의 도시가 있다는 황무지에 배를 보내시겠다고? 명성이 따르지 않으면 후원도 없소.' },
+            { s:'me', t:'폐하, 바다 너머의 땅을 찾아 오겠습니다. 이름을 먼저 세우겠습니다.' } ] },
+          { tag:'⚓ 템스강 · 탐험 준비', scene:'항해 도구와 식량이 배에 오른다. 측량사가 새 해도를 펼쳐 보인다.', lines:[
+            { s:'npc', who:'측량사', t:'대서양 건너의 땅이요? 카리브의 거점부터 살펴보는 것이 좋겠습니다.' },
+            { s:'me', t:'좋다. 먼저 카리브로 향한다. 미지의 바다에는 준비된 자만이 닿는다.' } ] }
+        ],
+        clearScene:'궁정 회랑의 지도 위에 여왕의 손가락이 신대륙을 가리켰다.',
+        clearSay:{ who:'측량사', t:'후원이 결정됐습니다. 이제 대서양을 건너면 됩니다.' },
+        goal:{ kind:'rep', need:55 },
+        reward:{ silver:200, rep:5 }, rewardText:'은화 +200냥 · 명성 +5',
+        hint:'새 항구 개척·해전·의뢰로 명성을 55 이상 올린다.',
+        clue:'다음 단서 — 카보베르데·아바나·산토도밍고. 카리브로 가는 대서양의 사다리다.' },
+      { n:2, ttl:'카보베르데·아바나·산토도밍고 — 카리브 거점', short:'카보베르데·카리브', banner:'카보베르데·아바나·산토도밍고 입항',
+        beats:[
+          { tag:'🌴 대서양 · 카보베르데', scene:'카보베르데 섬의 염전에서 식수와 소금을 채운다. 대서양 무역풍이 돛을 밀어 준다.', lines:[
+            { s:'npc', who:'카보베르데 선장', t:'이 섬은 대서양을 건너는 자들의 사다리요. 서쪽으로 가면 카리브가 나오지요.' },
+            { s:'me', t:'중간 기착지를 확보했다. 이제 신대륙의 거점을 살펴보자.' } ] },
+          { tag:'🏰 아바나 · 산토도밍고', scene:'아바나 항구에 스페인 보물선단의 돛이 늘어섰다. 산토도밍고의 대성당이 물가에 비친다.', lines:[
+            { s:'npc', who:'산토도밍고 관리', t:'스페인령의 심장부에 오시다니. 카리브의 항로는 이미 저희 손에 있습니다.' },
+            { s:'me', t:'보물이 아니라 땅을 찾는 길이다. 남미 해안의 전설을 추적하자.' } ] }
+        ],
+        clearScene:'카보베르데의 사다리를 딛고 아바나와 산토도밍고의 거점을 살폈다.',
+        clearSay:{ who:'탐험대 서기', t:'카리브의 거점을 파악했습니다. 남미 해안으로 가시지요.' },
+        goal:{ kind:'visit', portIds:['caboverde','havana','santodomingo'], mode:'all' },
+        reward:{ silver:300, rep:6 }, rewardText:'은화 +300냥 · 명성 +6',
+        hint:'카보베르데·아바나·산토도밍고에 모두 입항한다.',
+        clue:'다음 단서 — 남미 해안과 내륙. 황금의 도시를 찾는 단서가 흩어져 있다.' },
+      { n:3, ttl:'남미 내륙·해안 — 전설 단서 추적', short:'남미 해안', banner:'문서·단서 2점',
+        beats:[
+          { tag:'🌋 오리노코 강 · 황금의 도시 소문', scene:'짙은 열대우림 사이로 강이 굽이친다. 배 위에서 전설의 황금 도시 이야기를 듣는다.', lines:[
+            { s:'npc', who:'오리노코 어부', t:'황금의 도시는 안데스 너머, 강 상류에 있다고들 하오. 다만 증표를 찾아야지요.' },
+            { s:'me', t:'전설은 증표로 증명한다. 해안의 발견물과 옛 문서를 모으자.' } ] },
+          { tag:'📜 카리브 해안 · 옛 항해 일지', scene:'해안 동굴과 폐허에서 옛 항해 일지 조각이 나온다. 종이에서 소금과 썩은 냄새가 난다.', lines:[
+            { s:'npc', who:'탐험대 서기', t:'발견물과 항해 이벤트로 단서를 2점 모으면 전설의 길이 보입니다.' },
+            { s:'me', t:'이 단서들을 잘 보관해 두라. 신대륙의 지도가 조금씩 완성된다.' } ] }
+        ],
+        clearScene:'오리노코 강과 카리브 해안의 옛 문서를 묶어 단서를 손에 넣었다.',
+        clearSay:{ who:'탐험대 서기', t:'전설의 길을 가리키는 단서입니다. 구대륙의 해도로 검증해 보지요.' },
+        goal:{ kind:'relic', need:2 },
+        reward:{ silver:300, rep:6, stat:{ wit:1 } }, rewardText:'은화 +300냥 · 명성 +6 · 지력 +1',
+        hint:'해역 발견물을 찾거나 항해 이벤트에서 문서·단서를 얻어 2점을 모은다.',
+        clue:'다음 단서 — 리스본·베네치아. 구대륙의 해도관에서 이 지도를 검증해야 한다.' },
+      { n:4, ttl:'리스본·베네치아 — 구대륙 해도 검증', short:'리스본·베네치아', banner:'리스본·베네치아 입항',
+        beats:[
+          { tag:'📚 리스본 해도관 · 항해 지도실', scene:'리스본 해도관의 선반마다 대서양 지도가 쌓였다. 학자가 새 지도를 켜켜이 살핀다.', lines:[
+            { s:'npc', who:'리스본 지도 제작자', t:'이 해안선은 새로울 뿐더러, 우리 지도와 어긋나 있습니다. 같은 지도를 만들어야지요.' },
+            { s:'me', t:'대서양의 지도가 여기 있고, 동방의 지도는 베네치아에 있다고 들었다.' } ] },
+          { tag:'🚢 베네치아 · 아르세날', scene:'베네치아의 조선소 아르세날에서 측량가들이 원형 지도 기구를 돌린다.', lines:[
+            { s:'npc', who:'베네치아 측량가', t:'지중해의 해도와 대서양을 맞춰 보니, 당신의 항로가 옳았습니다.' },
+            { s:'me', t:'구대륙의 해도를 검증했다. 이제 런던으로 돌아가 기록을 완성하겠다.' } ] }
+        ],
+        clearScene:'리스본의 해도관과 베네치아의 측량가가 새 지도를 확인했다.',
+        clearSay:{ who:'베네치아 측량가', t:'당신의 항로가 옳았습니다. 이 지도는 진짜입니다.' },
+        goal:{ kind:'visit', portIds:['lisbon','venice'], mode:'all' },
+        reward:{ silver:380, rep:8, stat:{ wit:1 } }, rewardText:'은화 +380냥 · 명성 +8 · 지력 +1',
+        hint:'리스본과 베네치아에 모두 입항한다.',
+        clue:'다음 단서 — 런던 귀환. 바다의 제국을 증명할 기록이 완성된다.' },
+      { n:5, ttl:'런던 귀환 — 대항해 기록 완성', short:'런던 귀환', banner:'런던 귀환',
+        beats:[
+          { tag:'🏰 런던 · 왕실 서고', scene:'런던 서고에 새 지도와 일지가 펼쳐진다. 궁정 학자들이 숨을 죽이고 지도를 본다.', lines:[
+            { s:'npc', who:'궁정 학자', t:'신대륙의 해도가 완성됐습니다. 이 기록은 백 년을 갈 것입니다.' },
+            { s:'me', t:'전설은 찾지 못했으나, 전설보다 큰 지도를 남겼다.' } ] },
+          { tag:'🗺 그리니치 · 대항해 기록', scene:'여왕이 새 지도의 제목을 묻는다. 런던의 안개 너머로 돛이 보인다.', lines:[
+            { s:'npc', who:'엘리자베스 1세', t:'미지의 바다에 길을 그은 자만이 이름을 남기오. 참으로 대단하오.' },
+            { s:'me', t:'이 지도 위에 잉글랜드의 배를 띄우겠습니다.' } ] }
+        ],
+        clearScene:'런던 서고의 새 지도에 대서양과 신대륙이 한 장으로 들어왔다.',
+        clearSay:{ who:'궁정 학자', t:'이 기록은 백 년을 갑니다. 대항해의 기록이 완성됐습니다.' },
+        goal:{ kind:'visit', portIds:['london'], mode:'all' },
+        reward:{ silver:1100, rep:22, stat:{ wit:2, diplo:1 }, title:'대항해 기록' },
+        rewardText:'은화 +1100냥 · 명성 +22 · 지력 +2 · 외교 +1 · 🏅 칭호 「대항해 기록」',
+        hint:'런던에 입항해 대항해 기록을 완성하라.',
+        clue:'완주 — 「대항해 기록」. 미지의 신대륙과 바다의 제국이 기록으로 완성되었다.' }
+    ]
+  },
+  /* ------------------------------------------------------------------ 마테오 리치 */
+  matteoricci: {
+    id:'matteoricci', heroId:'matteoricci', icon:'🌏', title:'곤여만국전도를 그려라',
+    subtitle:'마테오 리치의 대항해 — 동방의 해도로 천하를 담다',
+    ending:{ title:'곤여만국전도', text:'마카오의 해도 초안에서 시작해 고아·호르무즈의 천문 관측, 리스본·베네치아의 지도학, 아바나·카야오의 경위도 실측을 거쳐 톈진·베이징에서 곤여만국전도가 완성되었다.' },
+    chapters: [
+      { n:1, ttl:'마카오 — 동방 해도 초안', short:'마카오', banner:'문서·단서 1점',
+        beats:[
+          { tag:'⛪ 마카오 · 예수회 서원', scene:'서원의 탁자에 동양의 해도가 펼쳐진다. 리치가 먹을 갈며 해안선을 헤아린다.', lines:[
+            { s:'npc', who:'예수회 동료', t:'리치 신부, 동방의 해도가 여기 있습니다. 다만 낯선 해역은 아직 비어 있지요.' },
+            { s:'me', t:'빈 곳은 발로 채워야 하겠습니다. 먼저 가까운 해역의 단서를 모으겠습니다.' } ] },
+          { tag:'🔭 마카오 해안 · 별자리 초안', scene:'밤하늘에 별자리가 떠오르자 해도 초안에 경위선이 그려진다.', lines:[
+            { s:'npc', who:'예수회 동료', t:'발견물 하나, 또는 항해 중 얻은 해도 한 장이면 초안이 완성됩니다.' },
+            { s:'me', t:'동방의 해도는 이렇게 시작되는군요. 더 넓은 바다로 눈을 돌려야겠습니다.' } ] }
+        ],
+        clearScene:'마카오 해도의 빈 곳에 처음으로 경위선 한 줄이 그어졌다.',
+        clearSay:{ who:'예수회 동료', t:'동방 해도의 첫 초안이군요. 이제 인도양으로 가시지요.' },
+        goal:{ kind:'relic', need:1 },
+        reward:{ silver:150, rep:4, stat:{ wit:1 } }, rewardText:'은화 +150냥 · 명성 +4 · 지력 +1',
+        hint:'마카오 근해의 발견물을 찾거나 항해 이벤트로 문서·단서를 1점 모은다.',
+        clue:'다음 단서 — 고아·호르무즈. 인도양에서 천문 관측을 이어 가자.' },
+      { n:2, ttl:'고아·호르무즈 — 인도양 천문 관측', short:'고아·호르무즈', banner:'고아·호르무즈 입항',
+        beats:[
+          { tag:'⭐ 고아 · 천문대 지붕', scene:'인도양의 밤하늘이 탁 트였다. 리치가 사분의를 들어 별의 고도를 잰다.', lines:[
+            { s:'npc', who:'고아 천문학자', t:'인도양의 별은 북쪽 하늘과 다르게 보입니다. 관측 기록을 남겨 두지요.' },
+            { s:'me', t:'위도를 알면 뱃길이 보입니다. 계속 서쪽으로 가 호르무즈의 해협을 보겠습니다.' } ] },
+          { tag:'🧭 호르무즈 · 페르시아만 입구', scene:'페르시아만 입구의 해협을 지나며 리치가 항해 일지를 정리한다.', lines:[
+            { s:'npc', who:'호르무즈 상인', t:'서양의 신부님이 해도를 그린다니 신기하군요. 유럽의 지도관은 리스본과 베네치아에 있지요.' },
+            { s:'me', t:'동서양의 하늘이 같은지 확인하러 유럽의 지도관으로 가겠습니다.' } ] }
+        ],
+        clearScene:'고아와 호르무즈에서 잰 별의 고도가 해도 여백에 적혔다.',
+        clearSay:{ who:'고아 천문학자', t:'인도양의 하늘이 기록되었습니다. 유럽의 지도관으로 가 보지요.' },
+        goal:{ kind:'visit', portIds:['goa','hormuz'], mode:'all' },
+        reward:{ silver:260, rep:6, stat:{ wit:1 } }, rewardText:'은화 +260냥 · 명성 +6 · 지력 +1',
+        hint:'고아와 호르무즈에 모두 입항한다.',
+        clue:'다음 단서 — 리스본·베네치아. 유럽의 지도학을 손에 넣자.' },
+      { n:3, ttl:'리스본·베네치아 — 유럽 지도학 수집', short:'리스본·베네치아', banner:'리스본·베네치아 입항',
+        beats:[
+          { tag:'📚 리스본 · 해도관', scene:'리스본 해도관의 선반에 대서양 지도가 가득하다. 먼지 낀 지도가 한 장씩 펼쳐진다.', lines:[
+            { s:'npc', who:'리스본 지도 제작자', t:'동방에서 오신 신부님께는 이 지도를 드리지요. 다만 신대륙의 실측은 아직 없습니다.' },
+            { s:'me', t:'그 실측을 제가 하겠습니다. 베네치아의 지도학도 확인하고자 합니다.' } ] },
+          { tag:'🚢 베네치아 · 지도 공방', scene:'베네치아의 지도 공방에서 해도가 판에 새겨진다. 리치가 동방의 지도를 나란히 놓는다.', lines:[
+            { s:'npc', who:'베네치아 지도학자', t:'동방과 서방의 해도를 합친다면, 정말 끝이 없는 지도가 되겠군요.' },
+            { s:'me', t:'이제는 신대륙의 경위도를 직접 재어야 할 차례입니다.' } ] }
+        ],
+        clearScene:'리스본과 베네치아의 지도가 리치의 해도와 한데 겹쳐졌다.',
+        clearSay:{ who:'베네치아 지도학자', t:'동서의 해도가 겹쳐졌습니다. 신대륙을 재야 할 차례입니다.' },
+        goal:{ kind:'visit', portIds:['lisbon','venice'], mode:'all' },
+        reward:{ silver:360, rep:7, stat:{ wit:1 } }, rewardText:'은화 +360냥 · 명성 +7 · 지력 +1',
+        hint:'리스본과 베네치아에 모두 입항한다.',
+        clue:'다음 단서 — 아바나·카야오. 신대륙의 경위도를 실측하자.' },
+      { n:4, ttl:'아바나·카야오 — 신대륙 경위도 실측', short:'아바나·카야오', banner:'아바나·카야오 입항',
+        beats:[
+          { tag:'🌴 아바나 · 하늘 관측', scene:'아바나의 밤하늘에서 리치가 별의 위치를 잰다. 열대의 별이 또렷하다.', lines:[
+            { s:'npc', who:'아바나 항해자', t:'이 위도를 재면 유럽과도 이어질 수 있겠습니까?' },
+            { s:'me', t:'하나의 지도로 이어집니다. 남쪽 카야오의 나라로 가서 계속 재겠습니다.' } ] },
+          { tag:'⛰ 카야오 · 안데스의 위선', scene:'카야오 앞바다에서 리치가 안데스 산맥의 그림자를 바라보며 위선을 기록한다.', lines:[
+            { s:'npc', who:'카야오 천문학자', t:'태평양과 대서양, 이제 경위의 두 축이 여기서 만납니다.' },
+            { s:'me', t:'지도의 뼈대가 맞춰졌습니다. 이제는 톈진과 베이징으로 돌아가 전도를 완성하겠습니다.' } ] }
+        ],
+        clearScene:'아바나와 카야오의 하늘에서 잰 경위도가 지도의 뼈대를 맞췄다.',
+        clearSay:{ who:'카야오 천문학자', t:'경위의 두 축이 맞았습니다. 이제 베이징으로 돌아가시지요.' },
+        goal:{ kind:'visit', portIds:['havana','callao'], mode:'all' },
+        reward:{ silver:400, rep:8, stat:{ wit:1 } }, rewardText:'은화 +400냥 · 명성 +8 · 지력 +1',
+        hint:'아바나와 카야오에 모두 입항한다.',
+        clue:'다음 단서 — 톈진·베이징. 곤여만국전도를 완성할 때가 왔다.' },
+      { n:5, ttl:'톈진·베이징 — 곤여만국전도 완성', short:'톈진·베이징', banner:'톈진·베이징 입항',
+        beats:[
+          { tag:'🏯 베이징 · 자금성 서고', scene:'리치가 육 척이 넘는 세계지도를 탁자 위에 펼친다. 학자들이 둘러앉아 경위를 짚는다.', lines:[
+            { s:'npc', who:'명나라 학자', t:'천하의 지도가 이토록 넓다니! 조선과 일본도, 신대륙도 한 장 안에 있군요.' },
+            { s:'me', t:'세상은 하나의 지도 안에 있습니다. 이로써 동서양이 같은 좌표를 쓰게 되었습니다.' } ] },
+          { tag:'📜 곤여만국전도 · 완성', scene:'먹 냄새가 서고에 퍼진다. 리치가 지도 가장자리에 마지막 해안선을 그린다.', lines:[
+            { s:'npc', who:'예수회 동료', t:'곤여만국전도가 완성되었습니다, 신부님.' },
+            { s:'me', t:'출발한 마카오의 해도가 드디어 천하를 덮었습니다.' } ] }
+        ],
+        clearScene:'곤여만국전도의 마지막 해안선이 베이징 서고에서 완성됐다.',
+        clearSay:{ who:'명나라 학자', t:'천하가 한 장의 지도 안에 들어왔습니다!' },
+        goal:{ kind:'visit', portIds:['tianjin','beijing'], mode:'all' },
+        reward:{ silver:1000, rep:20, stat:{ wit:2, diplo:1 }, title:'곤여만국전도' },
+        rewardText:'은화 +1000냥 · 명성 +20 · 지력 +2 · 외교 +1 · 🏅 칭호 「곤여만국전도」',
+        hint:'톈진에 입항한 뒤 육로로 베이징에 들어가면 된다.',
+        clue:'완주 — 「곤여만국전도」. 동방의 해도가 천하를 하나의 지도로 담아냈다.' }
+    ]
+  },
+  /* ------------------------------------------------------------------ 마우리츠 판 나사우 */
+  maurits: {
+    id:'maurits', heroId:'maurits', icon:'⚓', title:'해상 공화국의 신항로',
+    subtitle:'마우리츠의 대항해 — 암스테르담에서 동인도로',
+    ending:{ title:'황금시대', text:'암스테르담에서 출정해 희망봉·잔지바르의 아프리카 항로, 고아·말라카의 향신료 독점망, 마카오·나가사키의 극동 거점을 거쳐 — 해상 공화국의 신항로가 황금시대를 열었다.' },
+    chapters: [
+      { n:1, ttl:'암스테르담 — 동인도 항해 출정', short:'암스테르담', banner:'교역 3회',
+        beats:[
+          { tag:'⚓ 암스테르담 · 운하의 아침', scene:'운하의 창고마다 플루이트 배가 닻을 올린다. 뱃사람들이 동인도의 소문을 나눈다.', lines:[
+            { s:'npc', who:'암스테르담 상인', t:'포르투갈이 향신료를 독점하지만, 네덜란드 배가 가면 판이 바뀌지요.' },
+            { s:'me', t:'출정 자금부터 모으겠다. 배는 발이 아니라 장부에서 나오니까.' } ] },
+          { tag:'🧭 암스테르담 거래소', scene:'거래소의 장부에 은화가 오간다. 장사꾼들이 목소리를 키운다.', lines:[
+            { s:'npc', who:'상단 서기', t:'거래를 세 번 채우면 출정 자금은 충분합니다. 아프리카 남단으로 가는 길이 멀지요.' },
+            { s:'me', t:'장부를 채웠다. 이제 희망봉 너머의 항로를 열어 보겠다.' } ] }
+        ],
+        clearScene:'암스테르담 거래소의 장부에 출정 자금이 가득 찼다.',
+        clearSay:{ who:'상단 서기', t:'출정 자금이 모였습니다. 희망봉으로 가시지요.' },
+        goal:{ kind:'trade', need:3 },
+        reward:{ silver:200, rep:3 }, rewardText:'은화 +200냥 · 명성 +3',
+        hint:'아무 항구의 교역소에서 사고팔기(매입·매각)를 3회 하면 된다.',
+        clue:'다음 단서 — 희망봉·잔지바르. 아프리카 남단의 항로가 동인도로 이어진다.' },
+      { n:2, ttl:'희망봉·잔지바르 — 아프리카 항로 개척', short:'희망봉·잔지바르', banner:'희망봉·잔지바르 입항',
+        beats:[
+          { tag:'🌊 희망봉 · 폭풍의 곶', scene:'거대한 파도가 곶의 바위에 부딪친다. 플루이트가 흔들리며 남쪽 끝을 돌아간다.', lines:[
+            { s:'npc', who:'네덜란드 조타수', t:'희망봉을 돌았습니다! 보급을 채우면 동아프리카의 잔지바르가 가깝습니다.' },
+            { s:'me', t:'이 항로가 열리면 유럽과 동방의 거리가 반으로 줄어든다.' } ] },
+          { tag:'🏝 잔지바르 · 향신료 섬', scene:'잔지바르의 계피와 정향 창고가 펼쳐진다. 동아프리카 해안의 배들이 모여든다.', lines:[
+            { s:'npc', who:'잔지바르 상인', t:'여기서 인도양을 건너면 고아와 말라카가 나옵니다. 향신료 독점망이 기다리지요.' },
+            { s:'me', t:'좋다. 이제 동인도의 심장부로 들어간다.' } ] }
+        ],
+        clearScene:'희망봉의 파도를 넘어 잔지바르의 향신료 섬에 닿았다.',
+        clearSay:{ who:'잔지바르 상인', t:'아프리카 항로가 열렸습니다. 이제 인도양입니다.' },
+        goal:{ kind:'visit', portIds:['capetown','zanzibar'], mode:'all' },
+        reward:{ silver:300, rep:6, stat:{ naval:1 } }, rewardText:'은화 +300냥 · 명성 +6 · 항해 +1',
+        hint:'희망봉(케이프타운)과 잔지바르에 모두 입항한다.',
+        clue:'다음 단서 — 고아·말라카. 포르투갈의 향신료 독점망을 돌파하자.' },
+      { n:3, ttl:'고아·말라카 — 향신료 독점망 돌파', short:'고아·말라카', banner:'고아·말라카 입항',
+        beats:[
+          { tag:'🌿 말라카 해협 · 향신료 함대', scene:'포르투갈의 향신료 함대가 해협을 지키고 있다. 사방에 깃발이 나부낀다.', lines:[
+            { s:'npc', who:'네덜란드 선장', t:'향신료 독점망을 뚫으려면 고아까지 이어지는 항로를 손에 넣어야 합니다.' },
+            { s:'me', t:'두 항구를 오가며 지도를 완성하겠다. 돌파는 실력으로 증명한다.' } ] },
+          { tag:'⚓ 고아 · 포르투갈 요새 앞', scene:'고아의 요새가 포문을 열고 경고의 북을 울린다. 플루이트는 흔들리지 않고 해안을 잰다.', lines:[
+            { s:'npc', who:'고아 상관', t:'여기는 포르투갈 땅이오! 어서 물러가시오!' },
+            { s:'me', t:'바다는 누구의 땅도 아니다. 향신료 창고는 우리 항로로 들어온다.' } ] }
+        ],
+        clearScene:'고아와 말라카의 향신료 독점망에 균열이 생겼다.',
+        clearSay:{ who:'네덜란드 선장', t:'포르투갈의 독점이 흔들립니다! 극동으로 가시지요.' },
+        goal:{ kind:'visit', portIds:['goa','malacca'], mode:'all' },
+        reward:{ silver:380, rep:8, stat:{ naval:1 }, powder:30 }, rewardText:'은화 +380냥 · 명성 +8 · 항해 +1 · 화약 +30',
+        hint:'고아와 말라카에 모두 입항한다.',
+        clue:'다음 단서 — 마카오·나가사키. 극동의 교역 거점을 확보하자.' },
+      { n:4, ttl:'마카오·나가사키 — 극동 교역 거점', short:'마카오·나가사키', banner:'교역 4회',
+        beats:[
+          { tag:'⛪ 마카오 · 남만항', scene:'마카오의 포르투갈 창고 앞에 네덜란드 배가 닻을 내린다. 조선과 차가 기다린다.', lines:[
+            { s:'npc', who:'마카오 상인', t:'네덜란드라니! 비단과 차를 사 가겠소? 나가사키에도 같은 물건이 있지요.' },
+            { s:'me', t:'극동의 교역 거점을 넓히겠다. 실컷 사고팔아 항로를 굳힌다.' } ] },
+          { tag:'⚓ 나가사키 · 남만항', scene:'나가사키 포구에 조선과 일본의 배들이 모인다. 은화와 비단 상자가 오간다.', lines:[
+            { s:'npc', who:'나가사키 상관', t:'네덜란드 배가 극동에 자리 잡으면 판도가 달라지겠군요.' },
+            { s:'me', t:'교역 거점이 잡혔다. 이제 암스테르담으로 돌아가 황금시대를 열겠다.' } ] }
+        ],
+        clearScene:'마카오와 나가사키의 창고가 네덜란드 선원들로 붐빈다.',
+        clearSay:{ who:'나가사키 상관', t:'극동의 거점이 잡혔습니다. 이제 암스테르담으로 돌아가세요.' },
+        goal:{ kind:'trade', need:4 },
+        reward:{ silver:420, rep:7, stat:{ naval:1, diplo:1 } }, rewardText:'은화 +420냥 · 명성 +7 · 항해 +1 · 외교 +1',
+        hint:'마카오·나가사키 해역에서 교역을 4회 하며 극동 거점을 굳힌다.',
+        clue:'다음 단서 — 암스테르담 귀환. 황금시대의 항로가 완성된다.' },
+      { n:5, ttl:'암스테르담 귀환 — 황금시대 완성', short:'암스테르담 귀환', banner:'암스테르담 귀환',
+        beats:[
+          { tag:'⚓ 암스테르담 · 운하의 축하', scene:'항구에 돌아온 플루이트의 갑판에 향신료 냄새가 배어 있다. 사람들이 운하에 몰려나온다.', lines:[
+            { s:'npc', who:'암스테르담 시민', t:'동인도에서 돌아왔다! 향신료 값이 절반으로 떨어졌어요!' },
+            { s:'me', t:'우리의 항로가 열렸다. 이제 공화국의 황금시대를 만들 차례다.' } ] },
+          { tag:'🏛 암스테르담 거래소 · 황금시대', scene:'거래소가 환호로 들썩인다. 마우리츠의 이름과 함께 새 항로가 장부에 오른다.', lines:[
+            { s:'npc', who:'동인도 상회 이사', t:'해상 공화국의 신항로가 완성되었습니다. 이 항로의 이름을 남겨 두시지요.' },
+            { s:'me', t:'향신료와 함께 황금시대가 암스테르담에 왔다.' } ] }
+        ],
+        clearScene:'암스테르담 운하에 향신료를 실은 플루이트가 줄지어 들어온다.',
+        clearSay:{ who:'동인도 상회 이사', t:'황금시대의 항로가 완성되었습니다!' },
+        goal:{ kind:'visit', portIds:['amsterdam'], mode:'all' },
+        reward:{ silver:1300, rep:22, stat:{ naval:2, wit:1 }, title:'황금시대' },
+        rewardText:'은화 +1300냥 · 명성 +22 · 항해 +2 · 지력 +1 · 🏅 칭호 「황금시대」',
+        hint:'암스테르담에 입항해 귀환하라.',
+        clue:'완주 — 「황금시대」. 해상 공화국의 신항로가 세계를 잇다.' }
+    ]
+  }
+};
+
+/* ============================================================================
+   공용 5장 캠페인 — 《대항해의 증표 : 네 바다의 기록》 (나머지 실존 + 가상/커스텀 전원)
+   출발 권역과 다른 권역부터 동적으로 순회: 동아시아 → 동남아·인도양 → 중동·유럽 → 아메리카·태평양 → 출발 권역 귀환
+============================================================================ */
+const CAMPAIGN_COMMON = {
+  id:'common', icon:'🧭', title:'대항해의 증표 : 네 바다의 기록',
+  subtitle:'네 바다를 한 바퀴 도는 공용 대항해 캠페인',
+  ending:{ title:'대항해의 증표', text:'동남아·인도양, 중동·유럽, 아메리카·태평양 — 네 바다의 증표를 모두 모아 출발한 항구로 돌아왔다. 네 바다를 가로지른 항해자에게 「대항해의 증표」 칭호가 주어졌다.' },
+  groups:{
+    east:{ name:'동아시아', ports:['macao','nagasaki','naha'],
+      beat:{ tag:'🏮 동아시아 해역 · 나침반의 첫 점', scene:'정박한 포구의 등불이 물에 흔들린다. 동방 항로의 해도가 펼쳐진다.', lines:[
+        { s:'npc', who:'항해사', t:'마카오·나가사키·나하 중 한 곳에 닿았습니다. 동방의 증표를 찾았군요.' },
+        { s:'me', t:'증표 하나를 얻었다. 나침반 바늘을 다음 바다로 돌리자.' } ] } },
+    south:{ name:'동남아·인도양', ports:['malacca','goa','batavia'],
+      beat:{ tag:'🌿 동남아·인도양 · 향신료 바람', scene:'후추와 정향 냄새가 항구를 채운다. 향신료 배들이 해협을 오간다.', lines:[
+        { s:'npc', who:'항해사', t:'말라카·고아·자카르타 중 한 곳에 닿았습니다. 향신료 항로의 증표지요.' },
+        { s:'me', t:'인도양의 바람을 손에 넣었다. 서쪽 바다로 나아가자.' } ] } },
+    west:{ name:'중동·유럽', ports:['lisbon','venice','istanbul'],
+      beat:{ tag:'🏰 중동·유럽 · 대서양의 끝', scene:'리스본과 베네치아, 이스탄불의 포구가 지중해와 대서양을 잇는다.', lines:[
+        { s:'npc', who:'항해사', t:'리스본·베네치아·이스탄불 중 한 곳에 닿았습니다. 서방의 증표입니다.' },
+        { s:'me', t:'유럽의 관문을 지났다. 이제 신대륙으로 돛을 돌리자.' } ] } },
+    america:{ name:'아메리카·태평양', ports:['havana','callao','acapulco'],
+      beat:{ tag:'🌴 아메리카·태평양 · 신대륙의 해안', scene:'아바나의 야자수와 카야오의 안데스, 아카풀코의 태평양이 펼쳐진다.', lines:[
+        { s:'npc', who:'항해사', t:'아바나·카야오·아카풀코 중 한 곳에 닿았습니다. 신대륙의 증표입니다.' },
+        { s:'me', t:'태평양까지 왔다. 이제 고향 바다로 돌아갈 차례다.' } ] } }
+  },
+  themes:[
+    { key:'compass', name:'나침반 단서', icon:'🧭',
+      beat:{ tag:'🧭 나침반 바늘 · 새 항로', scene:'{group}의 바다에 닻을 내리자 나침반 바늘이 떨린다. 첫 번째 증표가 손에 들어온다.', lines:[
+        { s:'npc', who:'항해사', t:'{group}의 증표를 찾았습니다. 두 번째 수수께끼는 해도 조각이지요.' },
+        { s:'me', t:'첫 증표를 챙겼다. 다음 바다로 나침반을 돌리자.' } ] },
+      clearScene:'{group}의 첫 증표를 손에 넣었다. 해도에 새 바다가 그려졌다.',
+      clearSay:{ who:'항해사', t:'{group}의 증표를 얻었습니다. 다음 바다로 나침반을 돌리지요.' },
+      clue:'다음 단서 — {g2}로 향하는 해도 조각. 두 번째 바다가 기다린다.' },
+    { key:'chart', name:'해도 조각', icon:'🗺',
+      beat:{ tag:'🗺 해도 조각 · 이어 붙인 바다', scene:'{group}에서 얻은 해도 조각을 배 안 탁자에 펼친다. 해안선이 서로 맞물린다.', lines:[
+        { s:'npc', who:'항해사', t:'{group}의 해도 조각이 맞았습니다. 마지막은 신대륙 항해 일지지요.' },
+        { s:'me', t:'지도가 절반 완성됐다. 남은 바다를 향해 돛을 올리자.' } ] },
+      clearScene:'{group}의 해도 조각이 맞물려 지도가 절반 완성됐다.',
+      clearSay:{ who:'항해사', t:'{group}의 해도 조각을 얻었습니다. 이제 마지막 바다입니다.' },
+      clue:'다음 단서 — {g3}의 신대륙 항해 일지. 세 번째 바다가 마지막 증표다.' },
+    { key:'log', name:'신대륙 항해 일지', icon:'📜',
+      beat:{ tag:'📜 항해 일지 · 마지막 증표', scene:'{group}에서 받은 항해 일지에 지금까지의 뱃길이 빽빽하다. 증표 세 개가 모두 모였다.', lines:[
+        { s:'npc', who:'항해사', t:'{group}의 일지까지 받았습니다! 이제 출발한 항구로 돌아가 오지요.' },
+        { s:'me', t:'네 바다의 기록이 완성됐다. 고향 바다로 돌아가자.' } ] },
+      clearScene:'{group}의 항해 일지까지 받아 네 바다의 기록이 모두 모였다.',
+      clearSay:{ who:'항해사', t:'마지막 증표를 얻었습니다! 이제 출발한 항구로 돌아갑시다.' },
+      clue:'다음 단서 — {home} 귀환. 네 바다의 증표를 모두 모아 출발한 항구로 돌아가라.' }
+  ],
+  ch1:{ ttl:'출항 — 첫 원정 자금', short:'출항', banner:'인근 항구 교역 2회',
+    beats:[
+      { tag:'🌅 {home} 포구 · 출항', scene:'{home} 포구의 안개가 걷힌다. 새로 떠나는 배의 돛이 바람을 받는다.', lines:[
+        { s:'npc', who:'노련한 선원', t:'먼저 인근 항구에서 교역하며 자금을 마련하십시오. 긴 항해에는 돈이 듭니다.' },
+        { s:'me', t:'두 번의 거래로 배를 채우고, 네 바다로 나서겠다.' } ] },
+      { tag:'📜 대항해의 증표 — 네 바다의 기록', scene:'낡은 해도에 네 바다의 이름이 적혀 있다. 출항의 종이 울린다.', lines:[
+        { s:'npc', who:'항구의 서기', t:'동남아·인도양, 중동·유럽, 아메리카·태평양 — 네 바다를 돌아 돌아오시오.' },
+        { s:'me', t:'증표를 모두 모아 이 항구로 돌아오겠다.' } ] }
+    ],
+    clearScene:'첫 교역을 마치고 배에 원정 자금이 실렸다. 돛을 올릴 때가 됐다.',
+    clearSay:{ who:'노련한 선원', t:'자금이 준비됐습니다. 이제 먼 바다로 나설 수 있습니다.' },
+    goal:{ kind:'trade', need:2 }, reward:{ silver:150, rep:4 }, rewardText:'은화 +150냥 · 명성 +4',
+    hint:'아무 항구의 교역소에서 매입·매각을 2회 하면 된다.',
+    clue:'다음 단서 — {g1}로 향하는 나침반. 네 바다의 증표를 모으는 항해가 시작된다.' },
+  ch5:{ ttl:'{home} 귀환 — 대항해의 증표', short:'{home} 귀환', banner:'{home} 귀환',
+    beats:[
+      { tag:'⚓ {home} 귀환 · 오래 기다린 포구', scene:'{home} 포구에 멀리서 돌아온 배의 돛이 보인다. 사람들이 부두로 몰려나온다.', lines:[
+        { s:'npc', who:'항구의 서기', t:'네 바다의 증표를 모두 모았군요! 당신의 이름이 기록에 남습니다.' },
+        { s:'me', t:'세계를 한 바퀴 돌아 고향 항구로 돌아왔다.' } ] },
+      { tag:'🏅 대항해의 증표 · 완성', scene:'네 권역의 증표가 탁자 위에 펼쳐진다. 항구 사람들이 모두 이름을 부른다.', lines:[
+        { s:'npc', who:'항구의 서기', t:'대항해의 증표가 완성되었습니다. 이 증표의 주인은 당신이오.' },
+        { s:'me', t:'바다가 더 넓어 보인다. 다음 항해는 어디로 갈까.' } ] }
+    ],
+    clearScene:'네 권역의 증표가 {home} 포구의 탁자 위에 나란히 놓였다.',
+    clearSay:{ who:'항구의 서기', t:'대항해의 증표를 완성하셨습니다! 이 항해는 기록에 남습니다.' },
+    goal:{ kind:'visit', portIds:[], mode:'all' }, reward:{ silver:1000, rep:25, stat:{ naval:1, wit:1 }, title:'대항해의 증표' },
+    rewardText:'은화 +1000냥 · 명성 +25 · 항해 +1 · 지력 +1 · 🏅 칭호 「대항해의 증표」',
+    hint:'출발했던 {home} 항구에 입항해 귀환하라.',
+    clue:'완주 — 「대항해의 증표」. 네 바다의 기록이 한 사람의 항해 일지로 남았다.' }
+};
+
+/* ============================================================================
+   항해 중간 미션·이벤트 12종 — 짧은 2~3선택지 (보호 2일 · 쿨다운 12일 · 장거리 보장)
+============================================================================ */
+const VOYAGE_EVENTS = [
+  { id:'drift_ship', ttl:'표류 상선 구조', tag:'🌊 파도 위 · 부서진 돛', scene:'돛대가 꺾인 상선이 파도에 흔들린다. 선원들이 손을 흔들며 살려 달라고 외친다.', lines:[
+      { s:'npc', who:'갑판장', t:'저 상선, 식수와 군량이 떨어져 보입니다. 구조하시겠습니까?' } ],
+    choices:[
+      { label:'구조한다', sub:'군량 −12 · 식수 −8 → 은화 +60 · 명성 +3 · 단서 +1', fx:{ rice:-12, water:-8, silver:60, rep:3, relic:1 }, result:'상선 선원들이 보답으로 은화와 낡은 항해 문서를 건넸다.' },
+      { label:'물자만 건넨다', sub:'군량 −6 → 명성 +1', fx:{ rice:-6, rep:1 }, result:'상선은 간신히 항구로 향했다. 선원들이 고개를 숙였다.' },
+      { label:'지나친다', sub:'변화 없음', fx:{}, result:'상선의 외침이 파도에 잦아들었다.' }
+    ] },
+  { id:'smuggler', ttl:'밀수 상단의 거래 제안', tag:'🏴 밤바다 · 검은 돛', scene:'등불을 끈 배가 나란히 붙어 향신료 상자를 내민다. 밀수 상단의 두목이 웃고 있다.', lines:[
+      { s:'npc', who:'밀수 상단 두목', t:'관세 없이 싸게 넘기지요. 입만 다물면 되지요.' } ],
+    choices:[
+      { label:'향신료를 산다', sub:'은화 −60 → 향신료 8개', fx:{ silver:-60, goods:{ id:'spice', qty:8 } }, result:'향신료 상자 8개가 갑판에 내려졌다. 값은 항구보다 훨씬 쌌다.' },
+      { label:'절반만 사고 나눈다', sub:'은화 −30 → 향신료 4개', fx:{ silver:-30, goods:{ id:'spice', qty:4 } }, result:'향신료 4개만 받고 밀수 상단의 이름은 묻지 않았다.' },
+      { label:'밀수 상단을 단속한다', sub:'명성 +4 · 사기 −2', fx:{ rep:4, morale:-2 }, result:'관청에 알렸다. 상단은 달아났지만 선원들은 씁쓸해했다.' }
+    ] },
+  { id:'fog_flow', ttl:'짙은 해무와 기류', tag:'🌫 해무 · 회색 수평선', scene:'앞이 보이지 않는 해무가 배를 덮친다. 돛대 위에서 기류가 거세게 흔들린다.', lines:[
+      { s:'npc', who:'항해사', t:'해무를 우회하면 안전하지만 늦어집니다. 뚫으면 빠르지요.' } ],
+    choices:[
+      { label:'우회한다', sub:'식수 −6 · 안전한 항로', fx:{ water:-6 }, result:'해무를 피해 돌아갔다. 시야가 열리며 다시 항로가 보였다.' },
+      { label:'해무를 뚫는다', sub:'내구 −6 · 3일 항속 +8%', fx:{ shipHp:-6, speed:3 }, result:'젖은 돛이 무거웠지만 기류를 타고 배가 미끄러지듯 나아갔다.' }
+    ] },
+  { id:'hidden_isle', ttl:'잊힌 섬의 식수와 약초', tag:'🏝 무인도 · 하얀 모래', scene:'지도에 없는 작은 섬이 보인다. 바위 틈에 약초가 자라고 담수도 들린다.', lines:[
+      { s:'npc', who:'갑판장', t:'들러서 채우면 하루가 늦어집니다. 어쩌시겠습니까?' } ],
+    choices:[
+      { label:'식수와 약초를 채집한다', sub:'식수 +30 · 사기 +3 · 피로 −4', fx:{ water:30, morale:3, fatigue:-4 }, result:'식수통을 채우고 약초를 말렸다. 선원들의 얼굴에 핏기가 돌았다.' },
+      { label:'이슬만 받아 간다', sub:'식수 +10', fx:{ water:10 }, result:'돛천에 맺힌 이슬과 빗물을 짜서 식수를 조금 늘렸다.' },
+      { label:'항로를 서두른다', sub:'변화 없음', fx:{}, result:'섬은 금세 뒤로 멀어졌다. 아쉬움은 파도가 삼켰다.' }
+    ] },
+  { id:'wanderer_chart', ttl:'떠돌이 항해사의 낡은 해도', tag:'📜 작은 포구 · 등불 아래', scene:'낡은 해도를 든 떠돌이 항해사가 배를 불러 세운다. 해도 가장자리에 새 표시가 있다.', lines:[
+      { s:'npc', who:'떠돌이 항해사', t:'이 해도는 목숨을 걸고 얻은 것이오. 값을 치러야 건네지요.' } ],
+    choices:[
+      { label:'해도를 산다', sub:'은화 −40 → 문서·단서 +1', fx:{ silver:-40, relic:1 }, result:'해도에 새 항로 표시가 그려져 있었다. 항로의 단서가 한 점 늘었다.' },
+      { label:'항해 일지를 교환한다', sub:'군량 −8 → 문서·단서 +1', fx:{ rice:-8, relic:1 }, result:'항해 일지를 주고 해도를 받았다. 서로의 바람 기록이 부풀었다.' },
+      { label:'지나친다', sub:'변화 없음', fx:{}, result:'항해사는 해도를 접고 어둠 속으로 사라졌다.' }
+    ] },
+  { id:'pirate_scout', ttl:'해적 척후병 조우', tag:'🏴 해적 척후선 · 외해', scene:'빠른 척후선이 배 주위를 맴돈다. 해적들이 노를 멈추고 돛을 살핀다.', lines:[
+      { s:'npc', who:'갑판장', t:'해적입니다! 은화로 보내거나, 싸우거나, 피해야 합니다.' } ],
+    choices:[
+      { label:'은화로 회유한다', sub:'은화 −50 · 무사 통과', fx:{ silver:-50 }, result:'은화 주머니를 던져 주자 해적들은 사라졌다.' },
+      { label:'돛을 돌려 피한다', sub:'사기 −3 · 내구 −4', fx:{ morale:-3, shipHp:-4 }, result:'급히 돛을 돌리다 선체가 부딪혔다. 해적의 웃음이 뒤로 멀어졌다.' },
+      { label:'맞서 싸운다', sub:'내구 −8 · 명성 +4 · 은화 +30', fx:{ shipHp:-8, rep:4, silver:30 }, result:'포격 한 번에 해적 척후선이 달아났다. 노획물에서 은화가 나왔다.' }
+    ] },
+  { id:'crew_morale', ttl:'갑판 위 선원들의 사기 저하', tag:'🍲 갑판 · 저녁 종소리', scene:'며칠째 같은 건어와 마른 빵이다. 선원들이 갑판에 기대어 말수가 줄었다.', lines:[
+      { s:'npc', who:'보급관', t:'만찬을 한 번 베풀면 사람들이 살아납니다. 군량이 넉넉지는 않지만요.' } ],
+    choices:[
+      { label:'주점식 만찬을 베푼다', sub:'군량 −10 · 사기 +8', fx:{ rice:-10, morale:8 }, result:'고기와 술이 돌자 갑판에 노랫소리가 돌아왔다.' },
+      { label:'강행한다', sub:'사기 −4 · 피로 +3', fx:{ morale:-4, fatigue:3 }, result:'선원들은 조용히 작업을 이어 갔다. 공기는 무거웠다.' }
+    ] },
+  { id:'foreign_merchant', ttl:'동방·서방 상인과의 교환', tag:'🛶 외해 · 낯선 배 한 척', scene:'낯선 화물을 실은 상선이 나란히 붙는다. 선원이 익숙한 말로 값을 부른다.', lines:[
+      { s:'npc', who:'낯선 상인', t:'유리를 주면 차를 드리지요. 차를 주면 비단을 드리고.' } ],
+    choices:[
+      { label:'유리를 건네고 차를 받는다', sub:'은화 −30 → 차 6개', fx:{ silver:-30, goods:{ id:'tea', qty:6 } }, result:'유리·거울과 차(茶) 상자를 맞바꿨다.' },
+      { label:'차를 주고 비단을 받는다', sub:'은화 −20 → 비단 3개', fx:{ silver:-20, goods:{ id:'silk', qty:3 } }, result:'차 상자와 비단 세 필을 맞바꿨다.' },
+      { label:'거래를 사양한다', sub:'변화 없음', fx:{}, result:'상선은 곧 다른 돛을 향해 떠났다.' }
+    ] },
+  { id:'star_gaze', ttl:'별자리 관측의 호기', tag:'🌌 밤하늘 · 맑은 물결', scene:'구름이 걷히고 쏟아질 듯한 별이 수평선 위를 덮었다. 항해사들이 하늘을 올려다본다.', lines:[
+      { s:'npc', who:'항해사', t:'저 별자리면 위도를 알 수 있습니다. 관측해 두시겠습니까?' } ],
+    choices:[
+      { label:'밤새 별자리를 관측한다', sub:'항해 경험 +2 · 2일 항속 +8%', fx:{ xp:{ stat:'naval', amount:2 }, speed:2 }, result:'별자리표가 완성됐다. 돛의 각을 다듬자 배가 더 빨리 나아갔다.' },
+      { label:'고도만 재고 잠든다', sub:'지력 경험 +1 · 피로 −2', fx:{ xp:{ stat:'wit', amount:1 }, fatigue:-2 }, result:'고도를 적어 두고 일찍 잠들었다. 아침 공기가 가벼웠다.' }
+    ] },
+  { id:'storm_omen', ttl:'폭풍 전조와 화물 선택', tag:'⛈ 검은 구름 · 거세진 바람', scene:'서쪽 하늘에서 검은 구름이 밀려온다. 돛대가 삐걱거리며 화물이 뒤흔들린다.', lines:[
+      { s:'npc', who:'갑판장', t:'폭풍입니다! 화물을 버리면 배가 가볍지만, 짐은 물속으로 갑니다.' } ],
+    choices:[
+      { label:'무거운 화물을 버리고 가볍게 한다', sub:'화물 −4 · 내구 −2', fx:{ dropCargo:4, shipHp:-2 }, result:'화물 몇 개를 바다에 던졌다. 배가 가벼워져 폭풍을 헤쳐 냈다.' },
+      { label:'고정하고 그대로 돌파한다', sub:'내구 −10 · 사기 +2', fx:{ shipHp:-10, morale:2 }, result:'거친 파도에 선체가 울었지만 버텼다. 선원들이 서로를 다독였다.' }
+    ] },
+  { id:'fishing_advice', ttl:'어부의 항구 소문', tag:'🎣 작은 포구 · 어부의 배', scene:'작은 어부 배가 배 옆에 붙어 환하게 웃는다. 손에는 방금 잡은 고기가 들려 있다.', lines:[
+      { s:'npc', who:'늙은 어부', t:'바다 일 이야기를 나누면, 앞 항구 소식을 알려 드리지요.' } ],
+    choices:[
+      { label:'소문을 듣는다', sub:'은화 −10 · 명성 +1 · 문서·단서 +1', fx:{ silver:-10, rep:1, relic:1 }, result:'어부의 말 속에서 다음 항구의 소문과 작은 쪽지 한 장을 얻었다.' },
+      { label:'생선을 사서 나눈다', sub:'은화 −15 · 사기 +4', fx:{ silver:-15, morale:4 }, result:'싱싱한 생선이 갑판에 오르자 저녁의 웃음소리가 커졌다.' },
+      { label:'손을 흔들고 지나친다', sub:'변화 없음', fx:{}, result:'어부는 배를 돌려 고기잡이로 돌아갔다.' }
+    ] },
+  { id:'tide_race', ttl:'해협의 조수와 물살', tag:'🌊 좁은 해협 · 소용돌이', scene:'좁은 해협에 조수가 밀려든다. 물살이 뱃머리를 밀어내고 소용돌이가 하얗게 부서진다.', lines:[
+      { s:'npc', who:'항해사', t:'조수를 기다리면 안전합니다. 물살을 타면 하루를 벌지요.' } ],
+    choices:[
+      { label:'조수를 기다린다', sub:'식수 −5 · 피로 −2', fx:{ water:-5, fatigue:-2 }, result:'조수가 잠잠해지자 배가 미끄러지듯 해협을 빠져나갔다.' },
+      { label:'물살을 타고 돌파한다', sub:'내구 −5 · 2일 항속 +8%', fx:{ shipHp:-5, speed:2 }, result:'소용돌이에 선체가 긁혔지만 단숨에 해협을 통과했다.' }
+    ] }
+];
+
+/* ============================================================================
+   기본값 · 상태 · 캠페인 해석
+============================================================================ */
+function campaignPortName(id){
+  const p = (typeof getPort === 'function') ? getPort(id) : null;
+  return p && p.name ? p.name : (CAMPAIGN_PORT_FALLBACK[id] || id);
+}
+function campaignGroupOfRegion(rid){
+  if (rid === 'ea' || rid === 'oc') return 'east';
+  if (rid === 'sea' || rid === 'in') return 'south';
+  if (rid === 'mea' || rid === 'eu') return 'west';
+  return 'america';
+}
+function campaignCommonOrder(startGroup){
+  const i = CAMPAIGN_RING.indexOf(startGroup);
+  const o = [];
+  for (let k = 1; k < 4; k++) o.push(CAMPAIGN_RING[(i < 0 ? 0 : i + k) % 4]);
+  return o;
+}
+function campaignResolveCid(st){
+  const hid = st && st.player && st.player.heroId;
+  return (hid && CAMPAIGN_CORE[hid]) ? hid : 'common';
+}
+function campaignEnsureDefaults(st){
+  st = st || state;
+  if (!st || !st.player) return;
+  const cid = campaignResolveCid(st);
+  if (!st.campaign || typeof st.campaign !== 'object' || Array.isArray(st.campaign)) st.campaign = null;
+  if (!st.campaign){
+    const C = { cid: cid, heroId: (st.player.heroId || null), chapter: 0, status: 'active', cleared: false,
+      seen: [], trade: 0, battle: 0, relic: 0, seals: 0, titles: [], doneChapters: [],
+      startedDay: st.dayCount || 0, doneDay: 0, homePort: null, startGroup: null, order: null };
+    if (cid === 'common'){
+      const pid = st.player.curPort || 'yeosu';
+      const p = (typeof getPort === 'function') ? getPort(pid) : null;
+      const reg = p && typeof regionOfPort === 'function' ? regionOfPort(p) : 'ea';
+      C.startGroup = campaignGroupOfRegion(reg);
+      C.homePort = pid;
+      C.order = campaignCommonOrder(C.startGroup);
+    }
+    st.campaign = C;
+  } else {
+    const C = st.campaign;
+    if (!Array.isArray(C.seen)) C.seen = [];
+    if (C.trade == null) C.trade = 0;
+    if (C.battle == null) C.battle = 0;
+    if (C.relic == null) C.relic = 0;
+    if (C.seals == null) C.seals = 0;
+    if (!Array.isArray(C.titles)) C.titles = [];
+    if (!Array.isArray(C.doneChapters)) C.doneChapters = [];
+    if (!C.cid || (C.cid !== 'common' && !CAMPAIGN_CORE[C.cid])) C.cid = cid;   // v3.9.44 — 알 수 없는 cid 는 현재 영웅 기준으로 재판정
+    if (C.cleared === undefined) C.cleared = false;
+    C.chapter = clamp(Number(C.chapter) || 0, 0, 4);
+    if (!C.status) C.status = 'active';
+    if (!C.startedDay) C.startedDay = st.dayCount || 0;
+    if (C.cid === 'common'){
+      if (!C.homePort) C.homePort = st.player.curPort || 'yeosu';
+      if (!C.startGroup){
+        const p = (typeof getPort === 'function') ? getPort(C.homePort) : null;
+        C.startGroup = campaignGroupOfRegion((p && typeof regionOfPort === 'function') ? regionOfPort(p) : 'ea');
+      }
+      if (!Array.isArray(C.order) || C.order.length !== 3) C.order = campaignCommonOrder(C.startGroup);
+    }
+  }
+  // 항해 중간 이벤트 상태
+  if (!st.campaignVoyage || typeof st.campaignVoyage !== 'object' || Array.isArray(st.campaignVoyage)){
+    st.campaignVoyage = { lastDay:-999, legKey:'', legStartDay:0, legEvents:0, legKm0:0, lastId:null, speedUntilDay:0, count:0 };
+  } else {
+    const ve = st.campaignVoyage;
+    if (ve.lastDay == null) ve.lastDay = -999;
+    if (ve.legKey == null) ve.legKey = '';
+    if (ve.legStartDay == null) ve.legStartDay = 0;
+    if (ve.legEvents == null) ve.legEvents = 0;
+    if (ve.legKm0 == null) ve.legKm0 = 0;
+    if (ve.lastId === undefined) ve.lastId = null;
+    if (ve.speedUntilDay == null) ve.speedUntilDay = 0;
+    if (ve.count == null) ve.count = 0;
+  }
+  if (st._campaignPending === undefined) st._campaignPending = false;
+}
+function campaignVoyageEnsure(){
+  if (!state) return null;
+  campaignEnsureDefaults(state);
+  return state.campaignVoyage;
+}
+function campaignMeta(){
+  const C = state && state.campaign;
+  if (C && C.cid !== 'common' && CAMPAIGN_CORE[C.cid]) return CAMPAIGN_CORE[C.cid];
+  return CAMPAIGN_COMMON;
+}
+function campaignFullTitle(meta){ return meta ? meta.title : ''; }
+function campaignChapterTitle(ch){ return ch ? ('제' + ch.n + '장 · ' + ch.ttl) : ''; }
+
+/* 공용 캠페인 — 출발 권역 기준 동적 5장 생성 */
+function campaignCommonChapters(C){
+  const P = CAMPAIGN_COMMON;
+  const gname = k => P.groups[k].name;
+  const homePort = C.homePort || (C.homePort = (state && state.player && state.player.curPort) || 'yeosu');
+  const homeName = campaignPortName(homePort);
+  const order = (Array.isArray(C.order) && C.order.length === 3) ? C.order : campaignCommonOrder(C.startGroup || 'east');
+  const g1 = gname(order[0]), g2 = gname(order[1]), g3 = gname(order[2]);
+  const fillStr = s => String(s == null ? '' : s)
+    .replace(/\{home\}/g, homeName).replace(/\{g1\}/g, g1).replace(/\{g2\}/g, g2).replace(/\{g3\}/g, g3);
+  const fillBeat = (b, groupName) => {
+    const f = s => String(s == null ? '' : s).replace(/\{home\}/g, homeName).replace(/\{group\}/g, groupName || '');
+    return { tag: f(b.tag), scene: f(b.scene), lines: (b.lines || []).map(l => ({ s: l.s, who: l.who ? f(l.who) : undefined, t: f(l.t) })) };
+  };
+  const chs = [];
+  // 제1장 출항
+  chs.push({
+    n: 1, ttl: fillStr(P.ch1.ttl), short: P.ch1.short, banner: P.ch1.banner,
+    beats: P.ch1.beats.map(b => fillBeat(b, '')),
+    clearScene: fillStr(P.ch1.clearScene), clearSay: { who: P.ch1.clearSay.who, t: fillStr(P.ch1.clearSay.t) },
+    goal: P.ch1.goal, reward: P.ch1.reward, rewardText: P.ch1.rewardText,
+    hint: P.ch1.hint, clue: fillStr(P.ch1.clue)
+  });
+  // 제2~4장 — 출발 권역과 다른 세 권역을 순서대로 (나침반 단서 → 해도 조각 → 신대륙 항해 일지)
+  const midRewards = [
+    { reward:{ silver:250, rep:6 }, rewardText:'은화 +250냥 · 명성 +6' },
+    { reward:{ silver:350, rep:8, stat:{ wit:1 } }, rewardText:'은화 +350냥 · 명성 +8 · 지력 +1' },
+    { reward:{ silver:450, rep:10, stat:{ naval:1 } }, rewardText:'은화 +450냥 · 명성 +10 · 항해 +1' }
+  ];
+  for (let i = 0; i < 3; i++){
+    const gk = order[i]; const G = P.groups[gk]; const T = P.themes[i];
+    const gName = G.name;
+    const pnames = G.ports.map(campaignPortName).join('·');
+    chs.push({
+      n: i + 2, ttl: gName + ' — ' + T.name, short: gName,
+      banner: campaignPortName(G.ports[0]) + ' 입항',
+      beats: [ fillBeat(G.beat, gName), fillBeat(T.beat, gName) ],
+      clearScene: fillStr(T.clearScene.replace(/\{group\}/g, gName)),
+      clearSay: { who: T.clearSay.who, t: fillStr(T.clearSay.t.replace(/\{group\}/g, gName)) },
+      goal: { kind:'visit', portIds: G.ports.slice(), mode:'any' },
+      reward: midRewards[i].reward, rewardText: midRewards[i].rewardText,
+      hint: pnames + ' 중 한 곳에 입항하면 된다.',
+      clue: fillStr(T.clue)
+    });
+  }
+  // 제5장 출발 권역 귀환
+  chs.push({
+    n: 5, ttl: fillStr(P.ch5.ttl), short: fillStr(P.ch5.short), banner: campaignPortName(homePort) + ' 귀환',
+    beats: P.ch5.beats.map(b => fillBeat(b, '')),
+    clearScene: fillStr(P.ch5.clearScene), clearSay: { who: P.ch5.clearSay.who, t: fillStr(P.ch5.clearSay.t) },
+    goal: { kind:'visit', portIds:[homePort], mode:'all' },
+    reward: P.ch5.reward, rewardText: P.ch5.rewardText, hint: fillStr(P.ch5.hint), clue: fillStr(P.ch5.clue)
+  });
+  return chs;
+}
+function campaignChapters(){
+  const C = state && state.campaign; if (!C) return [];
+  if (C.cid !== 'common' && CAMPAIGN_CORE[C.cid]) return CAMPAIGN_CORE[C.cid].chapters;
+  return campaignCommonChapters(C);
+}
+function campaignCurrentChapter(){
+  const chs = campaignChapters(); if (!chs.length) return null;
+  const C = state.campaign;
+  return chs[Math.min(Math.max(0, C.chapter || 0), chs.length - 1)];
+}
+
+/* ============================================================================
+   목표 판정 · 보상
+============================================================================ */
+function campaignGoalStatus(goal){
+  const C = state && state.campaign;
+  if (!goal || !C) return { ok:true, text:'' };
+  const part = g => {
+    if (!g) return { ok:true, text:'' };
+    if (g.kind === 'visit'){
+      const ids = g.portIds || []; const mode = g.mode || 'all';
+      const seen = ids.filter(id => (C.seen || []).includes(id));
+      const names = ids.map(campaignPortName).join('·');
+      if (mode === 'any'){ const ok = seen.length >= 1; return { ok: ok, text: '📍 ' + names + ' 중 1곳 입항 ' + (ok ? 1 : 0) + '/1' }; }
+      const ok = ids.length > 0 && seen.length >= ids.length;
+      return { ok: ok, text: '📍 ' + names + ' 입항 ' + seen.length + '/' + ids.length };
+    }
+    if (g.kind === 'trade'){ const have = Math.min(C.trade || 0, g.need); return { ok: (C.trade || 0) >= g.need, text: '⚖️ 교역 ' + have + '/' + g.need + '회' }; }
+    if (g.kind === 'battle'){ const have = Math.min(C.battle || 0, g.need); return { ok: (C.battle || 0) >= g.need, text: '⚔️ 해전 승리 ' + have + '/' + g.need }; }
+    if (g.kind === 'relic'){ const have = Math.min(C.relic || 0, g.need); return { ok: (C.relic || 0) >= g.need, text: '🗺 문서·단서 ' + have + '/' + g.need + '점' }; }
+    if (g.kind === 'rep'){ const rep = Math.round(state.reputation || 0); return { ok: rep >= g.need, text: '⭐ 명성 ' + Math.min(rep, g.need) + '/' + g.need }; }
+    return { ok:true, text:'' };
+  };
+  if (goal.kind === 'all'){
+    const parts = (goal.parts || []).map(part);
+    return { ok: parts.every(p => p.ok), text: parts.map(p => p.text).join(' · ') };
+  }
+  return part(goal);
+}
+function campaignGoalMet(){
+  const ch = campaignCurrentChapter(); if (!ch) return false;
+  return campaignGoalStatus(ch.goal).ok;
+}
+function campaignApplyReward(rw){
+  const lines = []; if (!rw) return lines;
+  const C = state.campaign;
+  if (rw.silver){ state.silver = (state.silver || 0) + rw.silver; lines.push('은화 +' + rw.silver + '냥'); }
+  if (rw.rep){ state.reputation = clamp((state.reputation || 0) + rw.rep, 0, 1000); lines.push('명성 +' + rw.rep); }
+  if (rw.powder){ state.powder = Math.max(0, (state.powder || 0) + rw.powder); lines.push('화약 +' + rw.powder); }
+  if (rw.rice){ state.rice = Math.max(0, (state.rice || 0) + rw.rice); lines.push('군량 +' + rw.rice); }
+  if (rw.water){ state.water = Math.max(0, (state.water || 0) + rw.water); lines.push('식수 +' + rw.water); }
+  if (rw.stat){
+    Object.keys(rw.stat).forEach(k => {
+      const lbl = CAMPAIGN_STAT_LABEL[k] || k;
+      state.player[k] = clamp((Number(state.player[k]) || 0) + rw.stat[k], 0, 100);
+      lines.push(lbl + ' +' + rw.stat[k]);
+    });
+  }
+  if (rw.diplo){
+    Object.keys(rw.diplo).forEach(f => {
+      if (typeof diploAdjust === 'function') diploAdjust(f, rw.diplo[f]);
+      lines.push(f + ' 우호 +' + rw.diplo[f]);
+    });
+  }
+  if (rw.title){
+    if (C && Array.isArray(C.titles) && !C.titles.includes(rw.title)) C.titles.push(rw.title);
+    lines.push('🏅 칭호 「' + rw.title + '」');
+  }
+  return lines;
+}
+
+/* ============================================================================
+   상단 HUD 1줄 배너 · 챕터 카드 모달
+============================================================================ */
+let _cmpView = { mode:'view', beat:0 };
+
+function campaignBannerText(){
+  if (!state || !state.campaign) return '📜 메인 스토리 캠페인 — 출항 준비';
+  const C = state.campaign; const meta = campaignMeta(); const chs = campaignChapters();
+  if (C.status === 'done') return '📜 ' + campaignFullTitle(meta) + ' — 완주 🏅 ' + meta.ending.title;
+  const ch = chs[Math.min(C.chapter || 0, chs.length - 1)];
+  if (C.cleared) return '📜 제' + ch.n + '장 완료 — 탭하여 다음 장';
+  return '📜 제' + ch.n + '장 · ' + ch.banner;
+}
+function campaignRenderBanner(){
+  const el = document.getElementById('campaign-banner'); if (!el) return;
+  if (!state || !state.campaign){ el.dataset.chapter = ''; el.dataset.cid = ''; el.dataset.status = ''; return; }
+  const txt = campaignBannerText();
+  const tx = document.getElementById('campaign-banner-text');
+  if (tx) tx.textContent = txt; else el.textContent = txt;
+  el.dataset.chapter = String(state.campaign.chapter || 0);
+  el.dataset.cid = state.campaign.cid || '';
+  el.dataset.status = state.campaign.status || 'active';
+  el.title = txt;
+}
+function campaignMenuLabel(){
+  if (!state || !state.campaign) return '📜 메인 스토리 캠페인';
+  const C = state.campaign;
+  if (C.status === 'done') return '📜 메인 스토리 캠페인 (완주 🏅)';
+  return '📜 메인 스토리 캠페인 (' + (C.chapter + 1) + '/5장)';
+}
+function campaignDialogueLinesHtml(lines){
+  return (lines || []).map(l => {
+    const me = l.s === 'me';
+    const who = me ? CAMPAIGN_ME : (l.who || CAMPAIGN_NARR);
+    return `<div class="celeb-say${me ? ' me' : ''}"><b class="celeb-who">${esc(who)}</b><span>${esc(l.t)}</span></div>`;
+  }).join('');
+}
+function campaignHeadCardHtml(meta, ch, prog, total){
+  const C = state.campaign;
+  const img = (C.cid !== 'common' && PORTRAITS[C.cid]) ? `<img class="celeb-pt" src="${PORTRAITS[C.cid]}" alt="">` : `<div class="celeb-icon-ava">${meta.icon || '🧭'}</div>`;
+  return `<div class="cmp-head-card" id="cmp-head">${img}<div style="min-width:0;flex:1">
+      <div class="cmp-ttl" id="cmp-title">${esc(campaignChapterTitle(ch))}</div>
+      <div class="cmp-prog" id="cmp-progress">진행도 ${prog}/${total} · ${esc(meta.subtitle || '')}</div>
+    </div></div>`;
+}
+function campaignRenderModal(){
+  if (!state) return;
+  campaignEnsureDefaults(state);
+  const C = state.campaign; const meta = campaignMeta(); const chs = campaignChapters();
+  const total = chs.length; const done = C.status === 'done';
+  const idx = Math.min(Math.max(0, C.chapter || 0), total - 1);
+  const ch = chs[idx];
+  const mode = _cmpView.mode || 'view';
+  const prog = done ? total : idx + 1;
+  const chips = chs.map((c, i) => {
+    const cls = done ? 'done' : (i < idx || (i === idx && C.cleared) ? 'done' : i === idx ? 'on' : '');
+    return `<span class="celeb-step-chip ${cls}" data-ch="${i}">${i + 1}. ${esc(c.short)}</span>`;
+  }).join('');
+  const title = '📜 ' + campaignFullTitle(meta);
+  let body = '';
+  if (done){
+    body = campaignHeadCardHtml(meta, ch, total, total) +
+      `<div class="celeb-step-chips" id="cmp-chips">${chips}</div>
+      <div class="celeb-dlg" id="cmp-ending"><div class="celeb-dlg-top"><span class="celeb-scene-tag">🏅 완주 — ${esc(meta.ending.title)}</span></div>
+        <p class="celeb-scene" id="cmp-ending-text">${esc(meta.ending.text)}</p></div>
+      <div class="cmp-info reward" id="cmp-reward">🎁 최종 칭호 — 🏅 ${esc(meta.ending.title)} · 다섯 장 완주</div>
+      <div class="cmp-acts"><button class="paper-btn" id="cmp-close-btn" onclick="closeGenericModal()">닫기</button></div>`;
+  } else if (C.cleared){
+    body = campaignHeadCardHtml(meta, ch, prog, total) +
+      `<div class="celeb-step-chips" id="cmp-chips">${chips}</div>
+      <div class="celeb-dlg" id="cmp-clear"><div class="celeb-dlg-top"><span class="celeb-scene-tag">✅ 제${ch.n}장 완료</span></div>
+        <p class="celeb-scene">${esc(ch.clearScene)}</p>
+        <div class="celeb-lines">${campaignDialogueLinesHtml([{ s:'npc', who: ch.clearSay.who, t: ch.clearSay.t }])}</div></div>
+      <div class="cmp-info clue" id="cmp-clue">🧭 ${esc(ch.clue)}</div>
+      <div class="cmp-acts"><button class="primary" id="campaign-next-btn" onclick="campaignAdvanceChapter()">${idx === total - 1 ? '🌅 대항해 완주' : '다음 장 ▶'}</button>
+        <button class="paper-btn" id="cmp-close-btn" onclick="closeGenericModal()">닫기</button></div>`;
+  } else {
+    const beats = ch.beats || [];
+    const bi = Math.max(0, Math.min(beats.length - 1, _cmpView.beat || 0));
+    _cmpView.beat = bi;
+    const bt = beats[bi] || {};
+    const dots = beats.map((_, i) => `<i class="${i <= bi ? 'on' : ''}${i === bi ? ' now' : ''}"></i>`).join('');
+    const isLast = bi >= beats.length - 1;
+    const dlg = `<div class="celeb-dlg" id="cmp-dialogue" data-beat="${bi + 1}" data-total="${beats.length}">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag" id="cmp-scene-tag">${esc(bt.tag || ch.ttl)}</span><span class="celeb-dots" id="cmp-dots" role="img" aria-label="서사 ${bi + 1}/${beats.length}">${dots}</span></div>
+        ${bt.scene ? `<p class="celeb-scene" id="cmp-scene">${esc(bt.scene)}</p>` : ''}
+        <div class="celeb-lines" id="cmp-lines">${campaignDialogueLinesHtml(bt.lines)}</div>
+      </div>`;
+    if (mode === 'intro'){
+      body = campaignHeadCardHtml(meta, ch, prog, total) +
+        `<div class="celeb-step-chips" id="cmp-chips">${chips}</div>` + dlg +
+        (isLast
+          ? `<div class="cmp-acts"><button class="primary" id="cmp-begin-btn" onclick="closeGenericModal()">⛵ 이 장을 시작한다</button></div>`
+          : `<div class="celeb-acts"><button class="primary sc-btn" id="cmp-next-beat" onclick="campaignModalNextBeat()"><b>다음 ▶</b><div class="sc-sub ok">서사 ${bi + 1}/${beats.length}</div></button></div>`) +
+        `<div class="cmp-info reward" id="cmp-reward">🎯 목표 — ${esc(campaignGoalStatus(ch.goal).text)} · 🎁 ${esc(ch.rewardText)}</div>`;
+    } else {
+      const st = campaignGoalStatus(ch.goal);
+      body = campaignHeadCardHtml(meta, ch, prog, total) +
+        `<div class="celeb-step-chips" id="cmp-chips">${chips}</div>` + dlg +
+        (isLast ? '' : `<div class="celeb-acts"><button class="primary sc-btn" id="cmp-next-beat" onclick="campaignModalNextBeat()"><b>다음 ▶</b><div class="sc-sub ok">서사 ${bi + 1}/${beats.length}</div></button></div>`) +
+        `<div class="celeb-goal${st.ok ? ' ok' : ''}" id="cmp-goal">🎯 목표 — ${esc(st.text)}</div>
+        <div class="cmp-info" id="cmp-hint">💡 ${esc(ch.hint)}</div>
+        <div class="cmp-info clue" id="cmp-clue">🧭 ${esc(ch.clue)}</div>
+        <div class="cmp-info reward" id="cmp-reward">🎁 완료 보상 — ${esc(ch.rewardText)}</div>
+        <div class="cmp-acts"><button class="paper-btn" id="cmp-close-btn" onclick="closeGenericModal()">닫기</button></div>`;
+    }
+  }
+  openSimpleModal(title, `<div id="campaign-modal" class="cmp-modal" data-cid="${esc(C.cid || '')}" data-chapter="${idx}" data-status="${esc(C.status)}" data-mode="${mode}" data-cleared="${C.cleared ? 1 : 0}">${body}</div>`);
+}
+function openCampaignModal(){
+  if (!state) return;
+  campaignEnsureDefaults(state);
+  _cmpView = { mode:'view', beat:0 };
+  campaignRenderModal();
+}
+function campaignModalNextBeat(){
+  _cmpView.beat = (_cmpView.beat || 0) + 1;
+  if (typeof sfx === 'function') sfx('click');
+  campaignRenderModal();
+}
+function campaignOpenChapterIntro(){
+  _cmpView = { mode:'intro', beat:0 };
+  campaignRenderModal();
+}
+
+/* ============================================================================
+   완료 → 보상 → 다음 장 서사 → 제5장 완주 엔딩
+============================================================================ */
+function campaignOpenComplete(){
+  const C = state.campaign; const chs = campaignChapters(); if (!C || !chs.length) return false;
+  const idx = Math.min(C.chapter || 0, chs.length - 1);
+  const ch = chs[idx];
+  if (C.cleared) return false;
+  const isLast = idx === chs.length - 1;
+  const lines = campaignApplyReward(ch.reward);
+  C.cleared = true; C.clearedDay = state.dayCount || 0;
+  addLog('📜 캠페인 — ' + campaignChapterTitle(ch) + ' 완료 (' + lines.join(' · ') + ')');
+  if (typeof v35History === 'function') v35History('campaign', '📜 ' + campaignChapterTitle(ch) + ' 완료');
+  if (typeof sfx === 'function') sfx('win');
+  renderHUD(true);
+  const html = `<div id="campaign-complete" class="cmp-modal" data-cid="${esc(C.cid || '')}" data-chapter="${idx}" data-last="${isLast ? 1 : 0}">
+      ${campaignHeadCardHtml(campaignMeta(), ch, idx + 1, chs.length)}
+      <div class="celeb-dlg" id="cmp-clear-dlg">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag">✅ 제${ch.n}장 완료</span><span class="celeb-dots"><i class="on now"></i></span></div>
+        <p class="celeb-scene">${esc(ch.clearScene)}</p>
+        <div class="celeb-lines">${campaignDialogueLinesHtml([{ s:'npc', who: ch.clearSay.who, t: ch.clearSay.t }])}</div>
+      </div>
+      <div class="celeb-epilogue" id="cmp-reward-lines"><b>🎁 완료 보상</b> — ${lines.map(esc).join(' · ')}</div>
+      <div class="cmp-info clue" id="cmp-next-clue">🧭 ${esc(ch.clue)}</div>
+      <div class="cmp-acts"><button class="primary" id="campaign-next-btn" onclick="campaignAdvanceChapter()">${isLast ? '🌅 대항해 완주' : '다음 장 ▶'}</button></div>
+    </div>`;
+  openSimpleModal('📜 ' + campaignChapterTitle(ch) + ' — 완료', html);
+  saveGame(true);
+  return true;
+}
+function campaignOpenEnding(){
+  const meta = campaignMeta(); const C = state.campaign;
+  const html = `<div id="campaign-ending" class="cmp-modal" data-cid="${esc(C.cid || '')}" data-status="done">
+      <div class="cmp-ending-head">🏅 ${esc(meta.ending.title)}</div>
+      <div class="celeb-dlg" id="cmp-ending-dlg">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag">📜 ${esc(meta.title)} — 다섯 장 완주</span><span class="celeb-dots"><i class="on now"></i></span></div>
+        <p class="celeb-scene" id="cmp-ending-text">${esc(meta.ending.text)}</p>
+      </div>
+      <div class="celeb-epilogue" id="cmp-ending-title">🏅 칭호 「${esc(meta.ending.title)}」 획득 — 대항해 캠페인 완주!</div>
+      <div class="cmp-acts"><button class="primary" id="campaign-ending-close" onclick="closeGenericModal()">계속 항해</button></div>
+    </div>`;
+  openSimpleModal('🏅 대항해 완주 — ' + meta.ending.title, html);
+  saveGame(true);
+}
+function campaignAdvanceChapter(){
+  if (!state || !state.campaign) return;
+  const C = state.campaign; const chs = campaignChapters(); if (!chs.length) return;
+  if (C.status === 'done') return;
+  if (!C.cleared) return;   // 완료 팝업을 거쳐야만 다음 장으로
+  const idx = Math.min(C.chapter || 0, chs.length - 1);
+  const isLast = idx === chs.length - 1;
+  C.seals = Math.min(chs.length, (C.seals || 0) + 1);
+  C.doneChapters = C.doneChapters || [];
+  C.doneChapters.push({ n: idx + 1, day: state.dayCount || 0, year: state.year });
+  C.cleared = false;
+  if (isLast){
+    C.status = 'done'; C.doneDay = state.dayCount || 0;
+    const meta = campaignMeta();
+    addLog('🏅 대항해 캠페인 완주 — ' + campaignFullTitle(meta) + ' 🏅 ' + meta.ending.title);
+    if (typeof v35History === 'function') v35History('campaign', '🏅 ' + campaignFullTitle(meta) + ' 완주 — ' + meta.ending.title);
+    if (typeof sfx === 'function') sfx('win');
+    renderHUD(true); saveGame(true);
+    campaignOpenEnding();
+    return;
+  }
+  C.chapter = idx + 1; C.seen = []; C.trade = 0; C.battle = 0; C.relic = 0;
+  renderHUD(true); saveGame(true);
+  campaignOpenChapterIntro();
+}
+
+/* ============================================================================
+   훅 — 입항 · 교역 · 해전 · 발견 · 일일 판정
+============================================================================ */
+function campaignTick(force){
+  if (!state) return false;
+  campaignEnsureDefaults(state);
+  const C = state.campaign;
+  if (C.status === 'done' || C.cleared){ campaignRenderBanner(); return false; }
+  const ch = campaignCurrentChapter();
+  if (!ch) return false;
+  if (!campaignGoalStatus(ch.goal).ok){ campaignRenderBanner(); return false; }
+  if (document.querySelector('.modal-overlay.show')){ state._campaignPending = true; campaignRenderBanner(); return false; }
+  state._campaignPending = false;
+  return campaignOpenComplete();
+}
+function campaignOnPortEnter(portId){
+  if (!state || !portId) return;
+  campaignEnsureDefaults(state);
+  const C = state.campaign;
+  if (C.status === 'done'){ campaignRenderBanner(); return; }
+  if (!C.seen.includes(portId)) C.seen.push(portId);
+  campaignTick(true);
+}
+function campaignOnTrade(qty){
+  if (!state) return;
+  campaignEnsureDefaults(state);
+  const C = state.campaign;
+  if (C.status === 'done' || C.cleared) return;
+  C.trade = (C.trade || 0) + 1;
+  campaignTick(true);
+}
+function campaignOnNavalFinish(b, win){
+  if (!state || !win) return;
+  campaignEnsureDefaults(state);
+  const C = state.campaign;
+  if (C.status === 'done' || C.cleared) return;
+  C.battle = (C.battle || 0) + 1;
+  campaignTick(true);
+}
+function campaignOnDiscover(d){
+  if (!state) return;
+  campaignEnsureDefaults(state);
+  const C = state.campaign;
+  if (C.status === 'done' || C.cleared) return;
+  C.relic = (C.relic || 0) + 1;
+  if (campaignGoalMet()) state._campaignPending = true;
+  campaignRenderBanner();
+}
+
+/* ============================================================================
+   항해 중간 미션·이벤트 — 쿨다운 · 보호 · 선택지 · 보상/페널티
+============================================================================ */
+function campaignSailMult(){
+  const ve = state && state.campaignVoyage;
+  return (ve && ve.speedUntilDay && (state.dayCount || 0) < ve.speedUntilDay) ? 1.08 : 1;
+}
+function campaignPickVoyageEvent(){
+  const ve = campaignVoyageEnsure();
+  const pool = VOYAGE_EVENTS.filter(e => e.id !== ve.lastId);
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : VOYAGE_EVENTS[0];
+}
+function campaignVoyageEventTick(){
+  if (!state || !state.player) return false;
+  const p = state.player;
+  if (!p.route || p.routeMode !== 'sea' || p.passenger) return false;
+  if (state.captivity) return false;
+  if (document.querySelector('.modal-overlay.show')) return false;
+  const ve = campaignVoyageEnsure();
+  const dc = state.dayCount || 0;
+  const legKey = p.target ? ((p.target.portId || '') + '@' + Math.round(p.target.x) + ',' + Math.round(p.target.y)) : 'leg';
+  if (ve.legKey !== legKey){ ve.legKey = legKey; ve.legStartDay = dc; ve.legEvents = 0; ve.legKm0 = (state.stats && state.stats.distanceKm) || 0; }
+  if (dc - ve.legStartDay < CAMPAIGN_VOYAGE_GUARD_DAYS) return false;   // 출항 직후 첫 2일 보호
+  if (dc - (ve.lastDay == null ? -999 : ve.lastDay) < CAMPAIGN_VOYAGE_COOLDOWN) return false;   // 이벤트 간 12일 쿨다운
+  const eta = Number(p.etaDays) || 0;
+  const legKm = ((state.stats && state.stats.distanceKm) || 0) - (ve.legKm0 || 0);
+  const longVoyage = eta >= 8 || legKm >= 1200;
+  const prob = longVoyage ? 0.34 : 0.15;
+  const evN = ve.legEvents || 0;
+  const forceDay = evN === 0 ? 14 : 28;   // 장거리 항해 보장: 14일째 첫 이벤트 · 28일째 최대 2회
+  const force = longVoyage && evN < 2 && (dc - ve.legStartDay) >= forceDay;
+  if (!force && Math.random() > prob) return false;
+  return campaignOpenVoyageEvent();
+}
+function campaignOpenVoyageEvent(forceId){
+  if (!state) return false;
+  const ve = campaignVoyageEnsure();
+  const E = forceId ? VOYAGE_EVENTS.find(e => e.id === forceId) : campaignPickVoyageEvent();
+  if (!E) return false;
+  state._voyageEvId = E.id;
+  ve.lastId = E.id;
+  ve.lastDay = state.dayCount || 0;
+  ve.legEvents = (ve.legEvents || 0) + 1;
+  ve.count = (ve.count || 0) + 1;
+  const lines = campaignDialogueLinesHtml(E.lines || []);
+  const btns = (E.choices || []).map((c, i) =>
+    `<button class="paper-btn" id="cmp-ev-choice-${i}" data-idx="${i}" onclick="campaignVoyagePick(${i})"><b>${esc(c.label)}</b><span class="sc-sub">${esc(c.sub || '')}</span></button>`).join('');
+  const html = `<div class="cmp-ev" id="cmp-voyage-event" data-ev="${esc(E.id)}">
+      <div class="celeb-dlg">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag">${esc(E.tag || ('🧭 ' + E.ttl))}</span><span class="celeb-dots"><i class="on now"></i></span></div>
+        <p class="celeb-scene">${esc(E.scene)}</p>
+        <div class="celeb-lines">${lines}</div>
+      </div>
+      <div class="cmp-ev-acts">${btns}</div>
+    </div>`;
+  openSimpleModal('🧭 항해 중 이벤트 — ' + E.ttl, html);
+  if (typeof sfx === 'function') sfx('bell');
+  addLog('🧭 항해 중 이벤트 — ' + E.ttl);
+  saveGame(true);
+  return true;
+}
+function campaignApplyVoyageFx(fx){
+  fx = fx || {};
+  const ve = campaignVoyageEnsure();
+  const parts = [];
+  if (fx.silver){ state.silver = Math.max(0, (state.silver || 0) + fx.silver); parts.push('은화 ' + (fx.silver > 0 ? '+' : '') + fx.silver + '냥'); }
+  if (fx.rice){ state.rice = Math.max(0, (state.rice || 0) + fx.rice); parts.push('군량 ' + (fx.rice > 0 ? '+' : '') + fx.rice); }
+  if (fx.water){ state.water = Math.max(0, (state.water || 0) + fx.water); parts.push('식수 ' + (fx.water > 0 ? '+' : '') + fx.water); }
+  if (fx.powder){ state.powder = Math.max(0, (state.powder || 0) + fx.powder); parts.push('화약 ' + (fx.powder > 0 ? '+' : '') + fx.powder); }
+  if (fx.morale){ state.morale = clamp((state.morale || 0) + fx.morale, 0, 100); parts.push('사기 ' + (fx.morale > 0 ? '+' : '') + fx.morale); }
+  if (fx.rep){ state.reputation = clamp((state.reputation || 0) + fx.rep, 0, 1000); parts.push('명성 ' + (fx.rep > 0 ? '+' : '') + fx.rep); }
+  if (fx.fatigue){ state.fatigue = clamp((state.fatigue || 0) + fx.fatigue, 0, 100); parts.push('피로 ' + (fx.fatigue > 0 ? '+' : '') + fx.fatigue); }
+  if (fx.shipHp){ const maxHp = state.shipMaxHp || 120; state.shipHp = clamp((state.shipHp || maxHp) + fx.shipHp, 20, maxHp); parts.push('내구 ' + (fx.shipHp > 0 ? '+' : '') + fx.shipHp); }
+  if (fx.relic){
+    state.campaign.relic = (state.campaign.relic || 0) + fx.relic;
+    parts.push('문서·단서 +' + fx.relic);
+    if (typeof toast === 'function') toast('🗺 문서·단서 +' + fx.relic, 2200);
+  }
+  if (fx.xp && fx.xp.stat && fx.xp.amount && typeof playerXpAdd === 'function'){
+    playerXpAdd(fx.xp.stat, fx.xp.amount, 'voyage-event', { silent:true });
+    parts.push((CAMPAIGN_STAT_LABEL[fx.xp.stat] || fx.xp.stat) + ' 경험 +' + fx.xp.amount);
+  }
+  if (fx.speed){
+    ve.speedUntilDay = Math.max(ve.speedUntilDay || 0, (state.dayCount || 0) + fx.speed);
+    parts.push(fx.speed + '일 항속 +8%');
+  }
+  if (fx.goods && fx.goods.id){
+    const room = Math.max(0, cargoCapNow() - cargoUsed());
+    const q = Math.min(fx.goods.qty || 0, room);
+    if (q > 0){
+      state.cargo = state.cargo || {}; state.cargoCost = state.cargoCost || {};
+      const gid = fx.goods.id;
+      const unit = (typeof tradePrice === 'function' && getPort(state.player.curPort)) ? tradePrice(getPort(state.player.curPort), gid, 1) : 0;
+      const own = state.cargo[gid] || 0;
+      const oldAvg = state.cargoCost[gid] != null ? state.cargoCost[gid] : unit;
+      state.cargoCost[gid] = (oldAvg * own + unit * q) / (own + q);
+      state.cargo[gid] = own + q;
+      parts.push((typeof goodName === 'function' ? goodName(gid) : gid) + ' +' + q + '개');
+    } else {
+      parts.push('화물칸 가득 — 상자를 싣지 못했다');
+    }
+  }
+  if (fx.dropCargo){
+    let left = fx.dropCargo, dropped = 0;
+    const ids = Object.keys(state.cargo || {}).filter(id => (state.cargo[id] || 0) > 0);
+    for (const id of ids){
+      if (left <= 0) break;
+      const take = Math.min(left, state.cargo[id]);
+      state.cargo[id] -= take; left -= take; dropped += take;
+      if (state.cargo[id] <= 0){ delete state.cargo[id]; if (state.cargoCost) delete state.cargoCost[id]; }
+    }
+    parts.push(dropped > 0 ? '화물 −' + dropped : '버릴 화물 없음');
+  }
+  return { parts: parts, text: parts.join(' · ') };
+}
+function campaignVoyagePick(idx){
+  if (!state) return;
+  const E = VOYAGE_EVENTS.find(e => e.id === state._voyageEvId);
+  if (!E) return;
+  const ch = E.choices && E.choices[idx]; if (!ch) return;
+  const res = campaignApplyVoyageFx(ch.fx || {});
+  addLog('🧭 ' + E.ttl + ' — ' + ch.label + (res.text ? ' (' + res.text + ')' : ''));
+  const html = `<div class="cmp-ev" id="cmp-voyage-result" data-ev="${esc(E.id)}" data-choice="${idx}">
+      <div class="celeb-dlg">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag">${esc(E.tag || E.ttl)}</span><span class="celeb-dots"><i class="on now"></i></span></div>
+        <p class="celeb-scene" id="cmp-ev-result">${esc(ch.result)}</p>
+        <div class="celeb-epilogue" id="cmp-ev-fx"><b>결과</b> — ${esc(res.text || '변화 없음')}</div>
+      </div>
+      <div class="cmp-acts"><button class="primary" id="cmp-voyage-close" onclick="closeGenericModal()">계속 항해</button></div>
+    </div>`;
+  openSimpleModal('🧭 항해 중 이벤트 — ' + E.ttl, html);
+  if (typeof sfx === 'function') sfx('coin');
+  renderHUD(true); if (typeof drawMap === 'function') drawMap(); saveGame(true);
+  // 문서·단서 목표를 채웠다면 결과창을 닫을 때 완료 팝업이 뜨도록 대기 표시
+  if (state.campaign && !state.campaign.cleared && state.campaign.status !== 'done' && campaignGoalMet()) state._campaignPending = true;
 }
 
 </script>

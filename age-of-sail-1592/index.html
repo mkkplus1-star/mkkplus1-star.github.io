@@ -136,7 +136,7 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 .bar-fill{height:100%;background:var(--blue);transition:width .2s}
 .bar-fill.red{background:var(--red)}.bar-fill.green{background:var(--green)}.bar-fill.gold{background:var(--gold)}
 
-.map-tools{position:absolute;right:8px;top:50%;transform:translateY(-51%);display:flex;flex-direction:column;align-items:flex-end;gap:4px;z-index:12}
+.map-tools{position:absolute;right:8px;top:calc(50% + 10px);transform:translateY(-51%);display:flex;flex-direction:column;align-items:flex-end;gap:4px;z-index:12}
 .map-tools button{width:38px;height:38px;padding:0;font-size:15px;border-radius:9px;background:rgba(24,17,11,0.88)}
 .map-tools button.lbl{font-size:9.5px;line-height:1.05;letter-spacing:-0.3px;white-space:nowrap;width:auto;min-width:38px;padding:0 5px}
 .map-tools button.on{background:var(--gold);color:#1b120b;border-color:#fff2cc}
@@ -1265,6 +1265,35 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 .sv-del-pv-row .tiny.ok{color:#2c5a2a}
 .sv-del-pv-row .tiny.bad{color:#8a2a2a}
 
+/* ===== v3.9.44 — main story campaigns + mid-voyage events ===== */
+#campaign-banner{display:flex;align-items:center;gap:6px;padding:3px 10px;background:linear-gradient(90deg,#16304a,#234a66,#16304a);color:#f6e3b4;border-bottom:1.5px solid var(--gold);font-size:11.5px;font-weight:800;line-height:1.35;flex-shrink:0;cursor:pointer;min-width:0}
+#campaign-banner:hover{background:linear-gradient(90deg,#1e4160,#2e6082,#1e4160)}
+#campaign-banner-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#campaign-banner .cmp-b-hint{flex-shrink:0;font-size:9.5px;font-weight:800;color:#f0cb72;border:1px solid rgba(240,203,114,.55);border-radius:8px;padding:0 5px;line-height:1.5;white-space:nowrap}
+@media (max-width:700px){ #campaign-banner{padding:3px 6px;font-size:10.5px;gap:4px} #campaign-banner .cmp-b-hint{font-size:8.5px;padding:0 4px} }
+.cmp-modal{font-size:12px;line-height:1.45}
+.cmp-head-card{display:flex;gap:8px;align-items:flex-start;background:#fff9eb;border:1.5px solid var(--border);border-left:5px solid #c99a3e;border-radius:7px;padding:6px 8px;margin-bottom:5px}
+.cmp-head-card img.celeb-pt{width:42px;height:42px;border-radius:50%;border:2px solid var(--gold);object-fit:cover;object-position:top center;flex-shrink:0}
+.cmp-head-card .celeb-icon-ava{width:42px;height:42px}
+.cmp-ttl{font-weight:900;font-size:13px;line-height:1.25;color:#2a1d12;word-break:keep-all;overflow-wrap:break-word}
+.cmp-prog{font-size:10.5px;font-weight:800;color:#6b4a1c;line-height:1.35}
+.cmp-info{font-size:11px;line-height:1.45;color:#4a3410;background:#fbf3df;border:1px solid #e0c37f;border-radius:6px;padding:3px 7px;margin:3px 0;word-break:keep-all;overflow-wrap:break-word}
+.cmp-info.clue{color:#1d4e6b;background:#eef5fb;border-color:#9ec4dc}
+.cmp-info.reward{color:#2c5a2a;background:#eef6e6;border-color:#9cc48c}
+.cmp-acts{display:flex;gap:5px;justify-content:flex-end;margin-top:6px}
+.cmp-acts button{min-height:40px}
+.cmp-acts .primary{flex:1 1 auto}
+.cmp-ev .celeb-dlg{margin-bottom:4px}
+.cmp-ev-acts{display:grid;grid-template-columns:1fr;gap:5px;margin:4px 0}
+.cmp-ev-acts button{min-height:44px;text-align:left;padding:6px 9px;white-space:normal}
+.cmp-ev-acts button b{display:block;font-size:12.5px;line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:break-word}
+.cmp-ev-acts button .sc-sub{display:block;font-size:10.5px;line-height:1.35;margin-top:2px;white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:break-word;color:#4a3410;opacity:1}
+.cmp-ending-head{font-size:15px;font-weight:900;color:#8a2f2f;text-align:center;margin:3px 0 6px;line-height:1.3}
+#cmp-close-btn,#campaign-next-btn,#cmp-begin-btn,#campaign-ending-close,#cmp-voyage-close{min-height:40px}
+
+#modal-generic .modal-head h2{min-width:0;overflow-wrap:anywhere;line-height:1.25}
+#modal-generic #mg-close{flex-shrink:0;white-space:nowrap}
+
 </style>
 </head>
 <body>
@@ -1282,6 +1311,11 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <button class="small" onclick="openMenu()">☰ Menu</button>
     </div>
   </header>
+
+  <div id="campaign-banner" role="button" tabindex="0" onclick="openCampaignModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCampaignModal();}" title="Open the main story campaign">
+    <span id="campaign-banner-text">📜 Main Story Campaign — prepare to sail</span>
+    <span class="cmp-b-hint">Details ▸</span>
+  </div>
 
   <div id="quest-bar">
     <span id="quest-text">📜 Prepare Your First Voyage</span>
@@ -3064,7 +3098,8 @@ function sailInfoAt(vx, vy, x, y){
   const _sailLv = (typeof shipFlagUpgrade === 'function') ? shipFlagUpgrade('sail') : ((state.upgrades && state.upgrades.sail) || 0);   // v3.9.25 — flagship's own sail refit
   const crewMult = (1 + 0.06 * cabinPower('navigator')) * (1 + _sailLv * 0.07);
   const collabMult = (typeof collabSpeedMult === 'function') ? collabSpeedMult() : 1;   
-  const knots = (ship.knots || 5) * windMult * hullMult * crewMult * collabMult;
+  const _cmpMult = (typeof campaignSailMult === 'function') ? campaignSailMult() : 1;   // v3.9.44 — mid-voyage event speed buff (+8%)
+  const knots = (ship.knots || 5) * windMult * hullMult * crewMult * collabMult * _cmpMult;
   const dailyKm = knots * 1.852 * SAIL_HOURS_PER_DAY;   
   return { ship, wind, dot, windMult, knots, dailyKm, dailyPx: dailyKm / scale, scale };
 }
@@ -6246,6 +6281,10 @@ function advanceDay(){
       if (Math.random() < 0.035 && (state.rice + state.water) > 0 && state.dayCount - (state.lastLandDay ?? -99) > 8) { state.lastLandDay = state.dayCount; landHappening(); return; }
     } else if (Math.random() < 0.02 && (state.rice + state.water) > 0 && state.dayCount - (state.lastHappenDay ?? -99) > 14) { state.lastHappenDay = state.dayCount; seaHappening(); return; }
   }
+  // v3.9.44 — mid-voyage mission events (2-day guard, 12-day cooldown, long-voyage guarantee) — p27_campaign.js
+  if (!quietAdvance && typeof campaignVoyageEventTick === 'function' && campaignVoyageEventTick()) return;
+  // v3.9.44 — campaign goal check (renown etc.) — p27_campaign.js
+  if (!quietAdvance && typeof campaignTick === 'function') campaignTick();
   // v3.9.24 — fleet mission progress & completion report — p25_crew.js
   if (typeof fleetMissionDayTick === 'function') fleetMissionDayTick();
   renderHUD();
@@ -6385,6 +6424,7 @@ function discoverOne(d){
   toast('🧭 Discovered: ' + d.name + (d.desc ? ' — ' + d.desc : '') + ' · Renown +1' + _inlandBonus, 3000);
   renderHUD(); drawMap();
   if (typeof sqOnDiscover === 'function') sqOnDiscover();   
+  if (typeof campaignOnDiscover === 'function') campaignOnDiscover(d);   // v3.9.44 — main story campaign document / clue collection
   if (typeof growthOnDiscover === 'function') growthOnDiscover(d);   // v3.9.29 — discovery: Wits XP
 }
 function hearRumor(){
@@ -6622,6 +6662,7 @@ function enterCurrentPort(preferredId){
   setTimeout(() => checkBetrayerAtPort(), 480);
   if (p.virtual && !p.realInland && typeof collabOnEnterIsland === 'function') collabOnEnterIsland(p);   
   if (typeof celebTriggerOnPortEnter === 'function') celebTriggerOnPortEnter(p.id);    
+  if (typeof campaignOnPortEnter === 'function') campaignOnPortEnter(p.id);           // v3.9.44 — main story campaign dock check
   if (typeof ostAdNotePortEntered === 'function') ostAdNotePortEntered();              
   if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons();      
   if (typeof dockedPortNotice === 'function') dockedPortNotice(p);                      // v3.9.21 — docked-ships notice at this port
@@ -6910,6 +6951,7 @@ function trade(id, qty){
   
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);
   if (typeof sqCargoSync === 'function') sqCargoSync();   
+  if (typeof campaignOnTrade === 'function') campaignOnTrade(qty > 0 ? 1 : -1);   // v3.9.44 — campaign trade goal progress
   renderHUD(); renderPortBody();
   setTimeout(() => checkMission(), 40);
   autoSave();
@@ -7880,6 +7922,7 @@ function loadStateFromJsonText(rawText, fromFile){
     if (typeof endingEnsureDefaults === 'function') endingEnsureDefaults(state);   
     if (typeof collabAfterLoad === 'function') collabAfterLoad(state);              
     if (typeof celebEnsureDefaults === 'function') celebEnsureDefaults(state);      
+    if (typeof campaignEnsureDefaults === 'function') campaignEnsureDefaults(state);   // v3.9.44 — main story campaign restore / old-save auto init
     if (typeof sqAfterLoad === 'function') sqAfterLoad();                          
     if (typeof ostAdNoteGameStart === 'function') ostAdNoteGameStart(false);       
     document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
@@ -8667,6 +8710,7 @@ function beginPrologue(){
   if (typeof aiFleetEnsure === 'function') aiFleetEnsure();       
   if (typeof collabEnsureDefaults === 'function') collabEnsureDefaults(state);   
   if (typeof celebEnsureDefaults === 'function') celebEnsureDefaults(state);     
+  if (typeof campaignEnsureDefaults === 'function') campaignEnsureDefaults(state);   // v3.9.44 — main story campaign init
   if (typeof sqEnsureDefaults === 'function') sqEnsureDefaults(state);           
   if (typeof ostAdNoteGameStart === 'function') ostAdNoteGameStart(true);       
   if (typeof startRoleApplyOnBegin === 'function') startRoleApplyOnBegin();   
@@ -8969,6 +9013,7 @@ function renderHUD(force){
   document.getElementById('ui-res').innerHTML =
     `<span title="Fleet & crew upkeep ${typeof dailyUpkeepSilver === 'function' ? dailyUpkeepSilver() : 0} Ducats/day">Ducats  <b>${fmt(state.silver)}</b></span> <span class="${sup < 5 ? 'low' : ''}">Rations <b>${Math.round(state.rice)}</b></span> <span class="${sup < 5 ? 'low' : ''}">Water <b>${Math.round(state.water)}</b></span> <span>Gunpowder <b>${Math.round(state.powder)}</b></span> <span>Troops <b>${Math.round(state.troops)}</b></span> <span>Morale <b>${Math.round(state.morale)}</b></span>`;
   const qtxt = document.getElementById('quest-text'); qtxt.textContent = missionBannerText(); qtxt.classList.toggle('clickable', !!(state.mission && !state.mission.accepted && state.mission.stage !== 'done')); qtxt.onclick = () => reopenMissionIfNeeded();
+  if (typeof campaignRenderBanner === 'function') campaignRenderBanner();   // v3.9.44 — top one-line campaign goal banner
   document.getElementById('btn-enter-port').style.display = (state.captivity || document.getElementById('port-view').classList.contains('show')) ? 'none' : '';
   const _bp = document.getElementById('btn-prison'); if (_bp) _bp.style.display = state.captivity ? '' : 'none';
   document.getElementById('hud-tl').classList.toggle('sub', !!state.superior);
@@ -9458,6 +9503,7 @@ function closeGenericModal(opts){
     if (state.pendingSuperiorDeath && typeof openSuperiorDeathModal === 'function') { openSuperiorDeathModal(); return; }
     if (state.pendingCapture) { openCaptureModal(); return; }
     if (state._celebPendingOpen && typeof celebOpenArc === 'function'){ const _cid = state._celebPendingOpen; state._celebPendingOpen = null; celebOpenArc(_cid); return; }
+    if (state._campaignPending && typeof campaignTick === 'function'){ state._campaignPending = false; if (campaignTick(true)) return; }   // v3.9.44 — queued campaign completion popup
     
     // v3.9.24 — show a pending fleet-mission completion report first
     if (state.fleetMissionReports && state.fleetMissionReports.length && typeof openFleetMissionReportModal === 'function'){ openFleetMissionReportModal(); return; }
@@ -9526,6 +9572,7 @@ function openMenu(){
       <button onclick="openStartModal(true)">🌅 New Game</button>
       <button id="menu-chronicle" onclick="openChronicle()">📜 Chronicle Ledger</button>
       ${typeof celebArcListHtml === 'function' ? `<button id="menu-celeb-arcs" onclick="openCelebArcList()">🌍 World Bond link (${celebArcDoneCount()}/${celebArcOrder().length})</button>` : ''}
+      ${typeof campaignMenuLabel === 'function' ? `<button id="menu-campaign" onclick="openCampaignModal()">${esc(campaignMenuLabel())}</button>` : ''}
       ${typeof sqOpenModal === 'function' ? `<button id="menu-side-quests" onclick="sqOpenModal()">📜 Side Requests (${typeof sqCapLabel === 'function' ? sqCapLabel() : (sqActiveCount() + '/' + SQ_MAX_ACTIVE)})</button>` : ''}
       <button onclick="openCaptivesModal()">⛓ Prisoner Management (${(state.captives || []).length})</button>
       <button id="menu-diplomacy" onclick="openDiplomacyPanel()">📜 Diplomacy · Wanted (${typeof diploWantedCount === 'function' ? diploWantedCount() : 0})</button>
@@ -31699,6 +31746,1303 @@ function fleetMissionLineText(){
   const list = (state && state.fleetMissions) || [];
   if (!list.length) return '';
   return list.map(m => { const def = FLEET_MISSION_KINDS[m.kind] || { name: m.kind }; const ec = (Array.isArray(m.escorts) && m.escorts.length) ? `(escort ${m.escorts.length})` : ''; return `${m.ship}${ec} ${def.name} D-${fleetMissionRemain(m)}`; }).join(' · ');
+}
+
+
+/* ============================================================================
+   part 27 (v3.9.44) — Uncharted-style main story campaigns + mid-voyage missions and events
+   · 6 core heroes with their own 5-chapter campaign (Yi Sun-sin, Konishi, Drake, Raleigh, Matteo Ricci, Maurits)
+     spanning 3-4 world regions
+   · Everyone else (real + custom characters) shares the 5-chapter campaign "Seal of the Great Voyage: Chronicle of Four Seas"
+     (dynamic order: starting region first, then the other three regions around the ring, then back to the home port)
+   · Top HUD one-line banner (📜 Chapter 2 · Dock at Malacca) -> tap for the chapter card modal
+   · 12 short mid-voyage events (2-day guard, 12-day cooldown, long-voyage guarantee) hooked into p3_sail advanceDay
+   · State: state.campaign / state.campaignVoyage (old saves auto-initialise chapter 1 for the current character)
+   · Reuses the v3.9.41 / v3.9.43 dialogue card UI (.celeb-dlg, .celeb-scene-tag, .celeb-dots, .celeb-say)
+============================================================================ */
+const CAMPAIGN_ME = 'You';
+const CAMPAIGN_NARR = 'Narrator';
+const CAMPAIGN_STAT_LABEL = { lead:'Lead', naval:'Naval', land:'Land', wit:'Wit', diplo:'Diplomacy' };
+const CAMPAIGN_CORE_IDS = ['yisunsin', 'konishi', 'drake', 'ralegh', 'matteoricci', 'maurits'];
+const CAMPAIGN_RING = ['east', 'south', 'west', 'america'];
+const CAMPAIGN_VOYAGE_COOLDOWN = 12;
+const CAMPAIGN_VOYAGE_GUARD_DAYS = 2;
+const CAMPAIGN_PORT_FALLBACK = {
+  yeosu:'Yeosu', tongyeong:'Tongyeong', busan:'Busanpo', tsushima:'Tsushima', nagasaki:'Nagasaki', macao:'Macao',
+  malacca:'Malacca', goa:'Goa', hormuz:'Hormuz', lisbon:'Lisbon', seville:'Seville', london:'London',
+  amsterdam:'Amsterdam', havana:'Havana', santodomingo:'Santo Domingo', cartagena:'Cartagena',
+  portobelo:'Portobelo', callao:'Callao', acapulco:'Acapulco', capetown:'Cape Town', zanzibar:'Zanzibar',
+  venice:'Venice', caboverde:'Cape Verde', tianjin:'Tianjin', beijing:'Beijing', naha:'Naha', batavia:'Jakarta',
+  istanbul:'Istanbul', hakata:'Hakata', manila:'Manila'
+};
+
+/* ============================================================================
+   Core 6 hero campaigns — real port ids, real geography and historical mood
+============================================================================ */
+const CAMPAIGN_CORE = {
+  /* ------------------------------------------------------------------ Yi Sun-sin */
+  yisunsin: {
+    id:'yisunsin', heroId:'yisunsin', icon:'⚓', title:'The Turtle Ship Beyond the Seas',
+    subtitle:'Yi Sun-sin sails from Yeosu to the four seas',
+    ending:{ title:'Road of Peace', text:'From Yeosu he sailed to Macao and Malacca, then Goa and Hormuz, and returned to the southern sea. Yi Sun-sin mastered Western cannon and shipbuilding and carried the turtle ship across the world.' },
+    chapters: [
+      { n:1, ttl:'Yeosu · Hansan — Rebuilding the Fleet', short:'Yeosu · Hansan', banner:'Dock at Tongyeong (Hansan)',
+        beats:[
+          { tag:'🌅 Jeolla Left Naval Station · Yeosu Harbour', scene:'In the dawn mist the panokseon raise sail. Sailors scrub the decks, waiting for the tide to turn.', lines:[
+            { s:'npc', who:'Naval officer', t:'Hansan Island is the main base of the Tongyeong fleet. Go there first and finish the refit.' },
+            { s:'me', t:'Ships and grain first. The waters of the south are the lifeline of the nation.' } ] },
+          { tag:'⚓ Hansan Roadstead · Tongyeong', scene:'Anchor drops at Tongyeong. Beyond Hansan Island the sails of Japanese ships dot the horizon.', lines:[
+            { s:'npc', who:'Naval officer', t:'Once oars and cannon are readied, the sea opens before us.' },
+            { s:'me', t:'Western cannon and shipbuilding too. Let us look south first.' } ] }
+        ],
+        clearScene:'The panokseon of Hansan station raise sail in line, oars and cannon ready.',
+        clearSay:{ who:'Naval officer', t:'The ships and grain are ready. Let us sail south.' },
+        goal:{ kind:'visit', portIds:['tongyeong'], mode:'all' },
+        reward:{ silver:150, rep:5 }, rewardText:'Ducats +150 · Renown +5',
+        hint:'Sail from Yeosu and dock at Tongyeong (Hansan Island) to the east.',
+        clue:'Next clue — Macao and Malacca. Red-haired Western ships are said to trade in cannon.' },
+      { n:2, ttl:'Macao · Malacca — Clue of Western Cannon', short:'Macao · Malacca', banner:'Dock at Macao and Malacca',
+        beats:[
+          { tag:'🏛 Macao Harbour · Southern Port', scene:'Black sails of Portuguese carracks come down. A gunner polishing a culverin nods at you.', lines:[
+            { s:'npc', who:'Portuguese gunner', t:'Bronze or iron, a cannon is cast with heat. Handle it well and it pierces a hull.' },
+            { s:'me', t:'Load those aboard and our fleet can change its firepower.' } ] },
+          { tag:'🌊 Strait of Malacca · East-West Trade', scene:'Ships crowd the strait lined with spice warehouses. The Sultan customs clerk opens his ledger.', lines:[
+            { s:'npc', who:'Malacca merchant', t:'East ships meet West ships here. First cannon, then the charts of this route.' },
+            { s:'me', t:'Note cannon and sea lane. Next, the shipyards of the Indian Ocean.' } ] }
+        ],
+        clearScene:'Culverin plans from Macao and charts from Malacca lie together in the cabin.',
+        clearSay:{ who:'Naval officer', t:'We have seen the size of Western cannon and the thickness of their iron.' },
+        goal:{ kind:'visit', portIds:['macao','malacca'], mode:'all' },
+        reward:{ silver:250, rep:6, stat:{ naval:1 } }, rewardText:'Ducats +250 · Renown +6 · Naval +1',
+        hint:'Dock in order at Macao in East Asia and Malacca in Southeast Asia.',
+        clue:'Next clue — Goa and Hormuz. Shipyards and powder works of the west Indian Ocean whisper.' },
+      { n:3, ttl:'Goa · Hormuz — Shipbuilding and Gunpowder', short:'Goa · Hormuz', banner:'Dock at Goa · Hormuz + 1 document',
+        beats:[
+          { tag:'⚙ Goa Shipyard · Western India', scene:'At the Portuguese yard a galleon keel rises. Carpenters run their fingers along the curve of the hull.', lines:[
+            { s:'npc', who:'Goa master shipwright', t:'To carry across oceans the hull curve must change first. Look at these plans.' },
+            { s:'me', t:'Add ocean hull lines to the turtle ship and no empty sea will frighten us.' } ] },
+          { tag:'💥 Strait of Hormuz · Powder Store', scene:'Powder kegs are stacked in the fortress at the Persian Gulf mouth. Sharp sulfur drifts on the wind.', lines:[
+            { s:'npc', who:'Persian merchant', t:'Shipbuilding and powder secrets pass through here. Paper is costly, so hold it tight.' },
+            { s:'me', t:'With those plans and powder papers, we go back south and hold the sea lanes.' } ] }
+        ],
+        clearScene:'Goa shipbuilding plans and Hormuz powder papers are in your hands.',
+        clearSay:{ who:'Naval officer', t:'Eastern and Western craft — now we are ready to return south.' },
+        goal:{ kind:'all', parts:[ { kind:'visit', portIds:['goa','hormuz'], mode:'all' }, { kind:'relic', need:1 } ] },
+        reward:{ silver:300, rep:8, stat:{ wit:1 }, powder:30 }, rewardText:'Ducats +300 · Renown +8 · Wit +1 · Powder +30',
+        hint:'Dock at both Goa and Hormuz, and collect 1 document clue from discoveries or voyage events.',
+        clue:'Next clue — Busan, Tsushima and Nagasaki. The shadows of Japanese ships thicken in the south.' },
+      { n:4, ttl:'Busan · Tsushima · Nagasaki — Southern Sea Command', short:'Busan · Tsushima', banner:'Dock in the south · win 2 sea battles',
+        beats:[
+          { tag:'⚔ Southern Sea · Japanese Line', scene:'Between Busan and Tsushima the sails of Japanese ships fill the sea. Cadets lift their spears anew.', lines:[
+            { s:'npc', who:'Naval officer', t:'Japanese ships run among Busan, Tsushima and Nagasaki. We must cut the sea.' },
+            { s:'me', t:'I will fold them into the crane wing. No enemy ship will cross this water.' } ] },
+          { tag:'🔥 Crane Wing · Burning Sails', scene:'Chained Japanese ships turn their bows. Ahead of the matchlock volleys the panokseon spread their wings.', lines:[
+            { s:'npc', who:'Naval officer', t:'They are breaking! The spirit of the fleet soars to the sky.' },
+            { s:'me', t:'They fall back in fury. Now turn the ships home to Yeosu and Hansan.' } ] }
+        ],
+        clearScene:'Between Busan and Tsushima the Japanese sails have vanished. The sea is quiet.',
+        clearSay:{ who:'Naval officer', t:'The southern sea command is ours again! Now return to Yeosu and Hansan.' },
+        goal:{ kind:'all', parts:[ { kind:'visit', portIds:['busan','tsushima','nagasaki'], mode:'any' }, { kind:'battle', need:2 } ] },
+        reward:{ silver:350, rep:10, stat:{ naval:1 }, powder:30 }, rewardText:'Ducats +350 · Renown +10 · Naval +1 · Powder +30',
+        hint:'Dock at any of Busan, Tsushima or Nagasaki, and win 2 naval battles.',
+        clue:'Next clue — Return to Yeosu and Hansan. Anchor at both to open the Road of Peace.' },
+      { n:5, ttl:'Return to Yeosu · Hansan — Road of Peace', short:'Return home', banner:'Return to Yeosu · Tongyeong',
+        beats:[
+          { tag:'🕊 Yeosu Harbour · Quiet Morning', scene:'Cannon are covered and children laugh at the harbour again. The sailors gather on deck.', lines:[
+            { s:'npc', who:'People of Yeosu', t:'Admiral! Fishing boats sail our sea again.' },
+            { s:'me', t:'This peace was not easily won. I will keep watch to the end of the sea.' } ] },
+          { tag:'⚓ Hansan Station · Flag of Peace', scene:'A white banner streams off Tongyeong. The bell of Hansan station leaves a long echo.', lines:[
+            { s:'npc', who:'Naval officer', t:'Yeosu and Hansan Island — anchors down at both.' },
+            { s:'me', t:'What the ocean taught is planted in the south. Now we guard this route.' } ] }
+        ],
+        clearScene:'At both Yeosu and Hansan, flags of peace fly side by side.',
+        clearSay:{ who:'People of Yeosu', t:'Admiral, fishing boats go out on our sea again.' },
+        goal:{ kind:'visit', portIds:['yeosu','tongyeong'], mode:'all' },
+        reward:{ silver:800, rep:20, stat:{ naval:2, lead:1 }, title:'Road of Peace' },
+        rewardText:'Ducats +800 · Renown +20 · Naval +2 · Lead +1 · 🏅 Title "Road of Peace"',
+        hint:'Return by docking at Yeosu and Tongyeong (Hansan) in turn.',
+        clue:'Complete — "Road of Peace." The voyage of the turtle ship reached the ends of the sea.' }
+    ]
+  },
+  /* ------------------------------------------------------------------ Konishi Yukinaga */
+  konishi: {
+    id:'konishi', heroId:'konishi', icon:'🪙', title:'Trade Route of Gold and Amity',
+    subtitle:'Konishi Yukinaga sails from Tsushima to Europe',
+    ending:{ title:'Merchant King of the Great Voyage', text:'Starting with matchlocks and silver, Konishi traded with the southern traders of Macao and Manila, opened the spice and silk route through Malacca and Goa, and sealed amity in Lisbon and Seville. His route returned to Nagasaki as a road of gold and friendship.' },
+    chapters: [
+      { n:1, ttl:'Tsushima · Hakata — Matchlock and Silver Capital', short:'Tsushima · Hakata', banner:'Trade 3 times',
+        beats:[
+          { tag:'🏮 Izuhara Harbour · Tsushima', scene:'Between ships crossing to Joseon, matchlock crates are carried ashore. A lean merchant holds his ledger.', lines:[
+            { s:'npc', who:'Tsushima merchant', t:'Matchlocks and silver change hands here and Hakata market sets the price. Capital comes first.' },
+            { s:'me', t:'Trade belongs to the swift. First I will learn the prices of this market.' } ] },
+          { tag:'🌆 Hakata Market · Evening Shrimp', scene:'Silk and matchlocks lie side by side in the Hakata market. Silver coins chime as accounts settle.', lines:[
+            { s:'npc', who:'Hakata merchant', t:'Three deals in a row and the purse swells. The southern traders bring goods from Macao.' },
+            { s:'me', t:'Matchlocks and silver gave me capital. Now turn my eyes to the southern sea.' } ] }
+        ],
+        clearScene:'The first profit is inked dark in the ledgers of Hakata and Tsushima.',
+        clearSay:{ who:'Hakata merchant', t:'You drive a fine bargain. The southern traders are worth a look.' },
+        goal:{ kind:'trade', need:3 },
+        reward:{ silver:200, rep:3 }, rewardText:'Ducats +200 · Renown +3',
+        hint:'Buy and sell (2 transactions) at any port market 3 times in total.',
+        clue:'Next clue — Macao and Manila. The southern traders carry matchlocks and silk.' },
+      { n:2, ttl:'Macao · Manila — Direct Southern Trade', short:'Macao · Manila', banner:'Dock at Macao and Manila',
+        beats:[
+          { tag:'⛪ Macao · Southern Traders Warehouse', scene:'A notary of the Portuguese traders unrolls a contract. Silk and matchlocks fill the warehouse.', lines:[
+            { s:'npc', who:'Portuguese trader', t:'One sheet of paper saves a loss or two. I will open the Manila galleon trade to you.' },
+            { s:'me', t:'If matchlocks are not to cost as much as fish, the middlemen must give up their share.' } ] },
+          { tag:'⛵ Manila Bay · Galleon Sails', scene:'Silver chests are loaded on the Manila galleon. Its sails drink the wind that crosses the Pacific.', lines:[
+            { s:'npc', who:'Manila merchant', t:'Trade silver and silk here and next come the spices of Malacca and Goa.' },
+            { s:'me', t:'The southern traders are my partners now. On to the spice route.' } ] }
+        ],
+        clearScene:'You shook hands directly with the southern traders of Macao and Manila.',
+        clearSay:{ who:'Portuguese trader', t:'Your seal is on our contract now.' },
+        goal:{ kind:'visit', portIds:['macao','manila'], mode:'all' },
+        reward:{ silver:260, rep:5, stat:{ diplo:1 } }, rewardText:'Ducats +260 · Renown +5 · Diplomacy +1',
+        hint:'Dock at Macao and then at Manila.',
+        clue:'Next clue — Malacca and Goa. The choke point of the East-West spice and silk route is locked.' },
+      { n:3, ttl:'Malacca · Goa — Spice and Silk Route', short:'Malacca · Goa', banner:'Trade 4 times',
+        beats:[
+          { tag:'🌿 Malacca · Spice Warehouse', scene:'The scent of pepper and clove fills the harbour lanes. Traders wrestle over prices.', lines:[
+            { s:'npc', who:'Malacca spice merchant', t:'Spice prices drift within a day. Only the swift survive here.' },
+            { s:'me', t:'Let us trade silk for spice. This route is a vein of gold.' } ] },
+          { tag:'🏰 Goa Harbour · Silk Route', scene:'The Portuguese flag of India flies over Goa. Silk and spice crates are stacked side by side.', lines:[
+            { s:'npc', who:'Goa official', t:'Finish your trade here and the warehouses of Lisbon will open to you.' },
+            { s:'me', t:'I will fill the hold and sail straight for Europe.' } ] }
+        ],
+        clearScene:'The spice and silk route of Malacca and Goa locks together in your hold.',
+        clearSay:{ who:'Goa official', t:'The route of spice and silk is open. You have done well.' },
+        goal:{ kind:'trade', need:4 },
+        reward:{ silver:350, rep:5, stat:{ diplo:1 } }, rewardText:'Ducats +350 · Renown +5 · Diplomacy +1',
+        hint:'Trade 4 times around Malacca and Goa to develop the spice and silk route.',
+        clue:'Next clue — Lisbon and Seville. European officials await an envoy of amity.' },
+      { n:4, ttl:'Lisbon · Seville — Amity with Europe', short:'Lisbon · Seville', banner:'Dock at Lisbon or Seville',
+        beats:[
+          { tag:'🌊 Lisbon · Tagus Quay', scene:'At the edge of the Atlantic, Lisbon harbour pours out the treasures of the Mediterranean. A clerk prepares a treaty.', lines:[
+            { s:'npc', who:'Lisbon official', t:'An envoy from Joseon and Japan! With a token of amity the door is already open.' },
+            { s:'me', t:'I should know how to join hands without war. I will write the treaty.' } ] },
+          { tag:'🏰 Seville · Guadalquivir Customs', scene:'Silver chests pile up at the customs house of Seville. Spanish officers study your envoy badge.', lines:[
+            { s:'npc', who:'Spanish envoy', t:'Will you share the sea roads of the south? Silver and friendship, we trade both.' },
+            { s:'me', t:'Our name stands in European exchanges. Time to sail home to Nagasaki.' } ] }
+        ],
+        clearScene:'The officials of Lisbon and Seville have sealed the treaty of amity.',
+        clearSay:{ who:'Lisbon official', t:'Europe is open to you. Now go home in peace.' },
+        goal:{ kind:'visit', portIds:['lisbon','seville'], mode:'any' },
+        reward:{ silver:400, rep:10, diplo:{ 'Portugal':8, 'Spain':6 } }, rewardText:'Ducats +400 · Renown +10 · Portugal +8 · Spain +6',
+        hint:'Dock at either Lisbon or Seville to finish the amity mission.',
+        clue:'Next clue — Return to Nagasaki. A fine route linking Joseon and Europe is about to open.' },
+      { n:5, ttl:'Return to Nagasaki — Merchant King', short:'Return to Nagasaki', banner:'Return to Nagasaki',
+        beats:[
+          { tag:'⚓ Nagasaki · Southern Port', scene:'Carracks and Joseon ships enter Nagasaki together. Portuguese officials file down the gangway.', lines:[
+            { s:'npc', who:'Nagasaki official', t:'Lord Konishi, your name is in the ledgers of Europe!' },
+            { s:'me', t:'A voyage begun with matchlocks and silver has reached its peak. The sea lies in our ledger.' } ] },
+          { tag:'🪙 Nagasaki Market · Golden Route', scene:'Goods of Joseon and the south fill the harbour. Merchants bow, calling your name.', lines:[
+            { s:'npc', who:'Nagasaki merchant', t:'You own this route, and silver and renown came with it.' },
+            { s:'me', t:'The route of gold and amity — I will keep it open.' } ] }
+        ],
+        clearScene:'In the first line of the Nagasaki ledger, Konishi is written largest of all.',
+        clearSay:{ who:'Nagasaki official', t:'The trade road of gold and amity is yours.' },
+        goal:{ kind:'visit', portIds:['nagasaki'], mode:'all' },
+        reward:{ silver:1000, rep:20, stat:{ diplo:2, wit:1 }, title:'Merchant King of the Great Voyage' },
+        rewardText:'Ducats +1000 · Renown +20 · Diplomacy +2 · Wit +1 · 🏅 Title "Merchant King of the Great Voyage"',
+        hint:'Return by docking at Nagasaki.',
+        clue:'Complete — "Merchant King of the Great Voyage." The road of gold and amity between Joseon and Japan is finished.' }
+    ]
+  },
+  /* ------------------------------------------------------------------ Francis Drake */
+  drake: {
+    id:'drake', heroId:'drake', icon:'🦌', title:'Golden Hind Around the World',
+    subtitle:'Francis Drake sails from London around the globe',
+    ending:{ title:'Circumnavigation', text:'With the Queen of England charter as a privateer, Drake raided the silver ports of the Caribbean, crossed the Pacific to the spice seas of the East, and the Golden Hind carried him home to London around the world.' },
+    chapters: [
+      { n:1, ttl:'London — The Queen Privateer Charter', short:'London', banner:'Reach Renown 55',
+        beats:[
+          { tag:'👑 Greenwich Court · The Study', scene:'Elizabeth I presses wax on the letter of marque. Outside the window the Thames mist lifts.', lines:[
+            { s:'npc', who:'Queen Elizabeth I', t:'Cut the road of the Spanish silver fleet. Your name alone is worth it.' },
+            { s:'me', t:'Your Majesty, this charter is worth more than gold. I will sail round the ocean.' } ] },
+          { tag:'⚓ London Port · Sails of the Hind', scene:'The galleon gun ports open. Sailors hang the letter of marque on deck and cheer.', lines:[
+            { s:'npc', who:'First mate', t:'Now our name must spread. Visit ports and build renown.' },
+            { s:'me', t:'The silver fleet of the Caribbean waits. Hoist the sails!' } ] }
+        ],
+        clearScene:'The wax of the letter of marque has set. London sailors gather on deck.',
+        clearSay:{ who:'First mate', t:'With the Queen charter, ships and men will come.' },
+        goal:{ kind:'rep', need:55 },
+        reward:{ silver:200, rep:5 }, rewardText:'Ducats +200 · Renown +5',
+        hint:'Raise Renown to 55 or more through new ports, sea battles and missions.',
+        clue:'Next clue — Cartagena and Portobelo. The Spanish silver fleet passes Panama.' },
+      { n:2, ttl:'Cartagena · Portobelo — Caribbean and Panama', short:'Cartagena', banner:'Dock at Cartagena and Portobelo',
+        beats:[
+          { tag:'🏴 Cartagena · City of Silver', scene:'Cartagena harbour is ringed with walls. Silver chests are carried onto the galleons.', lines:[
+            { s:'npc', who:'English sailor', t:'The silver fleet goes through Portobelo to Panama. One strike there is worth much.' },
+            { s:'me', t:'Our sails are faster than the fortress guns. Let us check the route.' } ] },
+          { tag:'🗺 Portobelo · Isthmus of Panama', scene:'Mules haul silver through the narrow bay of the isthmus. Torches move over the night water.', lines:[
+            { s:'npc', who:'Portobelo scout', t:'This is the only road for the silver. Next would be the Pacific side of South America.' },
+            { s:'me', t:'If we missed the Caribbean, we cross to the Pacific. The world is round.' } ] }
+        ],
+        clearScene:'The walls of Cartagena and the silver road of Portobelo are marked on your chart.',
+        clearSay:{ who:'English sailor', t:'The silver route is confirmed. Now the Pacific side.' },
+        goal:{ kind:'visit', portIds:['cartagena','portobelo'], mode:'all' },
+        reward:{ silver:320, rep:6, stat:{ naval:1 } }, rewardText:'Ducats +320 · Renown +6 · Naval +1',
+        hint:'Dock at both Cartagena and Portobelo.',
+        clue:'Next clue — Callao and Acapulco. The Pacific silver ports of South America open.' },
+      { n:3, ttl:'Callao · Acapulco — Pacific Crossing', short:'Callao · Acapulco', banner:'Dock at Callao and Acapulco',
+        beats:[
+          { tag:'🌊 Callao · Pacific Silver Port', scene:'Spanish silver ships ride at anchor off Lima. Andean silver is loaded aboard.', lines:[
+            { s:'npc', who:'Callao helmsman', t:'West from here lies Acapulco. Is the Pacific ours now?' },
+            { s:'me', t:'Yes, we cross the Pacific now. Fear nothing, spread the sails.' } ] },
+          { tag:'⛵ Acapulco · Manila Galleon Road', scene:'At Acapulco a galleon bound for Manila weighs anchor. Pacific wind fills its sails.', lines:[
+            { s:'npc', who:'Acapulco merchant', t:'That galleon sails for Manila. The spices of the East are waiting.' },
+            { s:'me', t:'Cross the Pacific to the East. I will sail to the ends of the world.' } ] }
+        ],
+        clearScene:'You passed the silver port of Callao and the galleon road of Acapulco to cross the Pacific.',
+        clearSay:{ who:'Callao helmsman', t:'The Pacific has opened. The spices of the East await.' },
+        goal:{ kind:'visit', portIds:['callao','acapulco'], mode:'all' },
+        reward:{ silver:360, rep:8, stat:{ naval:1 } }, rewardText:'Ducats +360 · Renown +8 · Naval +1',
+        hint:'Dock at both Callao and Acapulco.',
+        clue:'Next clue — Manila, Malacca and Goa. The Eastern spice sea is the last chapter of the circumnavigation.' },
+      { n:4, ttl:'Manila · Malacca · Goa — Eastern Spice Sea', short:'Manila · Goa', banner:'Dock at Manila · Malacca · Goa',
+        beats:[
+          { tag:'🌿 Manila Bay · Spice Galleon', scene:'The warehouses of Manila overflow with spice and silk. Spanish and Portuguese flags fly on every side.', lines:[
+            { s:'npc', who:'Manila sailor', t:'Spice fleets run between Malacca and Goa. We should cut between them.' },
+            { s:'me', t:'The Golden Hind will leave its name on the Eastern spice sea too.' } ] },
+          { tag:'⚔ Strait of Malacca · Off Goa', scene:'Ships at anchor in the strait open fire at once. Flames paint the spice warehouses red.', lines:[
+            { s:'npc', who:'Goa helmsman', t:'We have the Eastern spices aboard! Now only the turn west is left.' },
+            { s:'me', t:'Round the Cape of Good Hope to London. The circle is nearly closed.' } ] }
+        ],
+        clearScene:'The spice sea of Manila, Malacca and Goa lies along the path of the Golden Hind.',
+        clearSay:{ who:'Goa helmsman', t:'Eastern spices aboard! Now turn the sails west.' },
+        goal:{ kind:'visit', portIds:['manila','malacca','goa'], mode:'all' },
+        reward:{ silver:420, rep:8, stat:{ naval:1 }, powder:30 }, rewardText:'Ducats +420 · Renown +8 · Naval +1 · Powder +30',
+        hint:'Dock at all of Manila, Malacca and Goa.',
+        clue:'Next clue — Return to London. Cross the Cape of Good Hope to the home port.' },
+      { n:5, ttl:'Return to London — Circumnavigation', short:'Return to London', banner:'Return to London',
+        beats:[
+          { tag:'🏴 London Port · Harbour of Mist', scene:'Out of the mist a scorched galleon enters London harbour. The deck smells of spice.', lines:[
+            { s:'npc', who:'People of London', t:'Drake is back! He sailed all the way around the world!' },
+            { s:'me', t:'I will report to the Queen. The Golden Hind has come round the world.' } ] },
+          { tag:'👑 Greenwich Court · Banquet', scene:'The Queen hangs a golden chain on you. The hall brims with tales of the galleon.', lines:[
+            { s:'npc', who:'Queen Elizabeth I', t:'You taught England not to fear the sea.' },
+            { s:'me', t:'I will ready the next voyage. The sea is still wide.' } ] }
+        ],
+        clearScene:'The spices of the world are stowed on the deck of the galleon back in London.',
+        clearSay:{ who:'People of London', t:'Around the world! Drake has returned!' },
+        goal:{ kind:'visit', portIds:['london'], mode:'all' },
+        reward:{ silver:1200, rep:25, stat:{ naval:2, wit:1 }, title:'Circumnavigation' },
+        rewardText:'Ducats +1200 · Renown +25 · Naval +2 · Wit +1 · 🏅 Title "Circumnavigation"',
+        hint:'Return to London to finish the voyage around the world.',
+        clue:'Complete — "Circumnavigation." The voyage of the Golden Hind has gone round the world.' }
+    ]
+  },
+  /* ------------------------------------------------------------------ Walter Raleigh */
+  ralegh: {
+    id:'ralegh', heroId:'ralegh', icon:'🗺', title:'The Unknown New World and a Sea Empire',
+    subtitle:'Walter Raleigh charts the New World',
+    ending:{ title:'Great Voyage Record', text:'From London he crossed to Cape Verde and the Caribbean, followed the legends of the South American coast, and verified the charts in Lisbon and Venice. The unknown New World and a sea empire remain in one written record.' },
+    chapters: [
+      { n:1, ttl:'London — Securing a Patron', short:'London', banner:'Reach Renown 55',
+        beats:[
+          { tag:'🏰 London · Court Corridor', scene:'Unroll a chart of the New World and courtiers crowd round. The Queen eyes sweep over the map.', lines:[
+            { s:'npc', who:'Queen Elizabeth I', t:'A ship to a wilderness rumoured to hold a golden city? Without renown there is no patron.' },
+            { s:'me', t:'Your Majesty, I will find the land beyond the sea. I will make my name first.' } ] },
+          { tag:'⚓ Thames · Fitting Out', scene:'Instruments and provisions come aboard. A surveyor spreads a new chart.', lines:[
+            { s:'npc', who:'Surveyor', t:'Land across the Atlantic? Best to look first at the Caribbean bases.' },
+            { s:'me', t:'Good. We sail for the Caribbean first. Only the prepared reach unknown seas.' } ] }
+        ],
+        clearScene:'In the court corridor the Queen finger points at the New World.',
+        clearSay:{ who:'Surveyor', t:'The patron is agreed. Now we only need to cross the Atlantic.' },
+        goal:{ kind:'rep', need:55 },
+        reward:{ silver:200, rep:5 }, rewardText:'Ducats +200 · Renown +5',
+        hint:'Raise Renown to 55 or more through new ports, sea battles and missions.',
+        clue:'Next clue — Cape Verde, Havana and Santo Domingo. The Atlantic ladder to the Caribbean.' },
+      { n:2, ttl:'Cape Verde · Havana · Santo Domingo — Caribbean Bases', short:'Cape Verde · Caribbean', banner:'Dock at Cape Verde · Havana · Santo Domingo',
+        beats:[
+          { tag:'🌴 Atlantic · Cape Verde', scene:'At the salt pans of Cape Verde you fill water and salt. The Atlantic trades wind the sails.', lines:[
+            { s:'npc', who:'Cape Verde captain', t:'This island is a ladder for those who cross the Atlantic. West lies the Caribbean.' },
+            { s:'me', t:'The stepping stone is secured. Now let us look at the New World bases.' } ] },
+          { tag:'🏰 Havana · Santo Domingo', scene:'Spanish treasure ships crowd Havana. The cathedral of Santo Domingo reflects in the water.', lines:[
+            { s:'npc', who:'Santo Domingo clerk', t:'Visiting the heart of Spanish rule? The Caribbean routes are already ours.' },
+            { s:'me', t:'I seek land, not treasure. Let us follow the legends of the South American coast.' } ] }
+        ],
+        clearScene:'By the ladder of Cape Verde you surveyed the bases of Havana and Santo Domingo.',
+        clearSay:{ who:'Expedition clerk', t:'The Caribbean bases are clear. Let us go to the South American coast.' },
+        goal:{ kind:'visit', portIds:['caboverde','havana','santodomingo'], mode:'all' },
+        reward:{ silver:300, rep:6 }, rewardText:'Ducats +300 · Renown +6',
+        hint:'Dock at all of Cape Verde, Havana and Santo Domingo.',
+        clue:'Next clue — The South American coast and inland. Clues to the golden city lie scattered.' },
+      { n:3, ttl:'South America — Tracing the Legend', short:'South American Coast', banner:'Collect 2 documents',
+        beats:[
+          { tag:'🌋 Orinoco River · Rumours of Gold', scene:'A river bends through dense rainforest. From the ships you hear tales of a golden city.', lines:[
+            { s:'npc', who:'Orinoco fisherman', t:'The golden city lies beyond the Andes, upriver they say. But you need proof to find it.' },
+            { s:'me', t:'Legends are proven by tokens. Let us gather discoveries and old papers of the coast.' } ] },
+          { tag:'📜 Caribbean Coast · Old Journals', scene:'Fragments of old voyage journals come out of caves and ruins. The paper smells of salt and decay.', lines:[
+            { s:'npc', who:'Expedition clerk', t:'Collect 2 clues from discoveries and voyage events and the road of the legend will show.' },
+            { s:'me', t:'Keep these clues safe. The map of the New World is taking shape.' } ] }
+        ],
+        clearScene:'Old papers from the Orinoco and the Caribbean coast are bound into a set of clues.',
+        clearSay:{ who:'Expedition clerk', t:'These clues point to the legend. Let us verify them with the Old World charts.' },
+        goal:{ kind:'relic', need:2 },
+        reward:{ silver:300, rep:6, stat:{ wit:1 } }, rewardText:'Ducats +300 · Renown +6 · Wit +1',
+        hint:'Find sea discoveries or get documents from voyage events to collect 2 clues.',
+        clue:'Next clue — Lisbon and Venice. Verify this chart in the map rooms of the Old World.' },
+      { n:4, ttl:'Lisbon · Venice — Verifying the Old World Charts', short:'Lisbon · Venice', banner:'Dock at Lisbon and Venice',
+        beats:[
+          { tag:'📚 Lisbon Map Room · Navigation Hall', scene:'Shelves of Atlantic charts pile up in the Lisbon map room. A scholar examines the new chart closely.', lines:[
+            { s:'npc', who:'Lisbon mapmaker', t:'This coastline is new, and it disagrees with our charts. We must make one map of both.' },
+            { s:'me', t:'Atlantic charts are here; Eastern charts I hear are in Venice.' } ] },
+          { tag:'🚢 Venice · The Arsenale', scene:'At the Arsenale surveyors turn a round mapping instrument and compare longitudes.', lines:[
+            { s:'npc', who:'Venetian surveyor', t:'Set the Mediterranean chart beside the Atlantic and your route proves true.' },
+            { s:'me', t:'The Old World charts are verified. Now return to London and complete the record.' } ] }
+        ],
+        clearScene:'The map room of Lisbon and the surveyors of Venice confirm the new chart.',
+        clearSay:{ who:'Venetian surveyor', t:'Your route was right. This chart is genuine.' },
+        goal:{ kind:'visit', portIds:['lisbon','venice'], mode:'all' },
+        reward:{ silver:380, rep:8, stat:{ wit:1 } }, rewardText:'Ducats +380 · Renown +8 · Wit +1',
+        hint:'Dock at both Lisbon and Venice.',
+        clue:'Next clue — Return to London. The record that proves a sea empire nears completion.' },
+      { n:5, ttl:'Return to London — The Great Voyage Record', short:'Return to London', banner:'Return to London',
+        beats:[
+          { tag:'🏰 London · Royal Library', scene:'In the London library new charts and journals spread out. Court scholars hold their breath over the map.', lines:[
+            { s:'npc', who:'Court scholar', t:'The chart of the New World is finished. This record will last a hundred years.' },
+            { s:'me', t:'I found no legend, but I left a map larger than any legend.' } ] },
+          { tag:'🗺 Greenwich · Great Voyage Record', scene:'The Queen asks the title of the new chart. Sails show beyond the London mist.', lines:[
+            { s:'npc', who:'Queen Elizabeth I', t:'Only those who draw roads on unknown seas leave a name. Truly remarkable.' },
+            { s:'me', t:'I will float the ships of England on this chart.' } ] }
+        ],
+        clearScene:'In the London library the Atlantic and the New World enter one chart.',
+        clearSay:{ who:'Court scholar', t:'This record will last a hundred years. The Great Voyage Record is complete.' },
+        goal:{ kind:'visit', portIds:['london'], mode:'all' },
+        reward:{ silver:1100, rep:22, stat:{ wit:2, diplo:1 }, title:'Great Voyage Record' },
+        rewardText:'Ducats +1100 · Renown +22 · Wit +2 · Diplomacy +1 · 🏅 Title "Great Voyage Record"',
+        hint:'Return to London to complete the Great Voyage Record.',
+        clue:'Complete — "Great Voyage Record." The unknown New World and a sea empire live in one record.' }
+    ]
+  },
+  /* ------------------------------------------------------------------ Matteo Ricci */
+  matteoricci: {
+    id:'matteoricci', heroId:'matteoricci', icon:'🌏', title:'Draw the Kunyu Wanguo Quantu',
+    subtitle:'Matteo Ricci maps the world from the East',
+    ending:{ title:'Kunyu Wanguo Quantu', text:'From the first draft of the Eastern chart in Macao, through astronomy in Goa and Hormuz, cartography in Lisbon and Venice, and latitude surveys in Havana and Callao, the great world map was completed in Tianjin and Beijing.' },
+    chapters: [
+      { n:1, ttl:'Macao — First Draft of the Eastern Chart', short:'Macao', banner:'Collect 1 document',
+        beats:[
+          { tag:'⛪ Macao · Jesuit Residence', scene:'An Eastern chart spreads over the table of the residence. Ricci grinds ink and counts the coastline.', lines:[
+            { s:'npc', who:'Jesuit brother', t:'Father Ricci, here is the Eastern chart. Only the unknown seas are still blank.' },
+            { s:'me', t:'Blank spaces must be filled on foot. First let me gather clues near home.' } ] },
+          { tag:'🔭 Macao Shore · First Star Draft', scene:'As constellations rise, latitude and longitude lines are drawn across the draft.', lines:[
+            { s:'npc', who:'Jesuit brother', t:'One discovery, or one chart gained on a voyage, finishes this draft.' },
+            { s:'me', t:'So the Eastern chart begins. Now turn my eyes to a wider sea.' } ] }
+        ],
+        clearScene:'On the blank of the Macao chart, the first line of latitude is drawn.',
+        clearSay:{ who:'Jesuit brother', t:'The first draft of the Eastern chart. Now to the Indian Ocean.' },
+        goal:{ kind:'relic', need:1 },
+        reward:{ silver:150, rep:4, stat:{ wit:1 } }, rewardText:'Ducats +150 · Renown +4 · Wit +1',
+        hint:'Find a discovery near Macao or get 1 document clue from a voyage event.',
+        clue:'Next clue — Goa and Hormuz. Continue the astronomical observations in the Indian Ocean.' },
+      { n:2, ttl:'Goa · Hormuz — Indian Ocean Astronomy', short:'Goa · Hormuz', banner:'Dock at Goa and Hormuz',
+        beats:[
+          { tag:'⭐ Goa · Observatory Roof', scene:'The night sky over the Indian Ocean opens wide. Ricci raises a quadrant to measure a star.', lines:[
+            { s:'npc', who:'Goa astronomer', t:'The stars here differ from the northern sky. Let us keep the records.' },
+            { s:'me', t:'Know the latitude and the sea road appears. West to the strait of Hormuz.' } ] },
+          { tag:'🧭 Hormuz · Mouth of the Persian Gulf', scene:'Passing the strait at the mouth of the Persian Gulf, Ricci sorts his voyage journal.', lines:[
+            { s:'npc', who:'Hormuz merchant', t:'A Western priest drawing charts! The map rooms of Europe are in Lisbon and Venice.' },
+            { s:'me', t:'Let us go to the map rooms of Europe and see whether East and West share one sky.' } ] }
+        ],
+        clearScene:'Star altitudes measured in Goa and Hormuz are written in the margin of the chart.',
+        clearSay:{ who:'Goa astronomer', t:'The skies of the Indian Ocean are recorded. Let us visit the European map rooms.' },
+        goal:{ kind:'visit', portIds:['goa','hormuz'], mode:'all' },
+        reward:{ silver:260, rep:6, stat:{ wit:1 } }, rewardText:'Ducats +260 · Renown +6 · Wit +1',
+        hint:'Dock at both Goa and Hormuz.',
+        clue:'Next clue — Lisbon and Venice. Take up the cartography of Europe.' },
+      { n:3, ttl:'Lisbon · Venice — European Cartography', short:'Lisbon · Venice', banner:'Dock at Lisbon and Venice',
+        beats:[
+          { tag:'📚 Lisbon · Map Room', scene:'Shelves of Atlantic charts fill the Lisbon map room. Dusty charts are unrolled one by one.', lines:[
+            { s:'npc', who:'Lisbon mapmaker', t:'For a priest from the East, take this chart. But the New World is not yet surveyed.' },
+            { s:'me', t:'Then I will survey it. First let me consult the cartography of Venice.' } ] },
+          { tag:'🚢 Venice · Chart Workshop', scene:'In a Venetian chart workshop maps are engraved on plates. Ricci lays the Eastern chart beside them.', lines:[
+            { s:'npc', who:'Venetian cartographer', t:'Join the Eastern and Western charts and you would have a map without end.' },
+            { s:'me', t:'Now it is time to measure the latitude of the New World myself.' } ] }
+        ],
+        clearScene:'The charts of Lisbon and Venice overlap with the chart of Ricci.',
+        clearSay:{ who:'Venetian cartographer', t:'East and West charts meet. Now the New World must be measured.' },
+        goal:{ kind:'visit', portIds:['lisbon','venice'], mode:'all' },
+        reward:{ silver:360, rep:7, stat:{ wit:1 } }, rewardText:'Ducats +360 · Renown +7 · Wit +1',
+        hint:'Dock at both Lisbon and Venice.',
+        clue:'Next clue — Havana and Callao. Survey the latitude of the New World.' },
+      { n:4, ttl:'Havana · Callao — New World Latitude Survey', short:'Havana · Callao', banner:'Dock at Havana and Callao',
+        beats:[
+          { tag:'🌴 Havana · Sky Observation', scene:'Under the Havana night sky Ricci measures the position of the stars. Tropical stars are sharp.', lines:[
+            { s:'npc', who:'Havana voyager', t:'If you take this latitude, can it connect with Europe?' },
+            { s:'me', t:'It joins in one map. Let us go south to Callao and keep measuring.' } ] },
+          { tag:'⛰ Callao · Parallel of the Andes', scene:'Off Callao, Ricci watches the shadow of the Andes and records the line of latitude.', lines:[
+            { s:'npc', who:'Callao astronomer', t:'Pacific and Atlantic — the two axes of longitude and latitude meet here.' },
+            { s:'me', t:'The frame of the map aligns. Now return to Tianjin and Beijing to finish the world map.' } ] }
+        ],
+        clearScene:'Latitudes measured under Havana and Callao skies align the frame of the map.',
+        clearSay:{ who:'Callao astronomer', t:'The two axes are aligned. Now return to Beijing.' },
+        goal:{ kind:'visit', portIds:['havana','callao'], mode:'all' },
+        reward:{ silver:400, rep:8, stat:{ wit:1 } }, rewardText:'Ducats +400 · Renown +8 · Wit +1',
+        hint:'Dock at both Havana and Callao.',
+        clue:'Next clue — Tianjin and Beijing. Time to complete the Kunyu Wanguo Quantu.' },
+      { n:5, ttl:'Tianjin · Beijing — The Kunyu Wanguo Quantu', short:'Tianjin · Beijing', banner:'Dock at Tianjin · Beijing',
+        beats:[
+          { tag:'🏯 Beijing · Forbidden City Library', scene:'Ricci spreads a world map over six feet wide on the table. Scholars lean in and trace the degrees.', lines:[
+            { s:'npc', who:'Ming scholar', t:'The map of the world is this wide! Joseon and Japan, and the New World, all on one sheet.' },
+            { s:'me', t:'The world is one map. East and West now share the same coordinates.' } ] },
+          { tag:'📜 Kunyu Wanguo Quantu · Complete', scene:'The smell of ink spreads through the library. Ricci draws the last coastline at the edge.', lines:[
+            { s:'npc', who:'Jesuit brother', t:'The Kunyu Wanguo Quantu is complete, Father.' },
+            { s:'me', t:'The chart begun in Macao finally covers the whole world.' } ] }
+        ],
+        clearScene:'The last coastline of the great world map is finished in the Beijing library.',
+        clearSay:{ who:'Ming scholar', t:'The whole world has come into a single map!' },
+        goal:{ kind:'visit', portIds:['tianjin','beijing'], mode:'all' },
+        reward:{ silver:1000, rep:20, stat:{ wit:2, diplo:1 }, title:'Kunyu Wanguo Quantu' },
+        rewardText:'Ducats +1000 · Renown +20 · Wit +2 · Diplomacy +1 · 🏅 Title "Kunyu Wanguo Quantu"',
+        hint:'Dock at Tianjin, then travel overland into Beijing.',
+        clue:'Complete — "Kunyu Wanguo Quantu." The Eastern chart has gathered the whole world into one map.' }
+    ]
+  },
+  /* ------------------------------------------------------------------ Maurits van Nassau */
+  maurits: {
+    id:'maurits', heroId:'maurits', icon:'⚓', title:'New Route of the Maritime Republic',
+    subtitle:'Maurits sails from Amsterdam to the East Indies',
+    ending:{ title:'Golden Age', text:'From Amsterdam he sailed the African route past Cape Town and Zanzibar, broke the Portuguese spice monopoly at Goa and Malacca, secured Macao and Nagasaki in the Far East, and returned home — the new route of the maritime republic opened a Golden Age.' },
+    chapters: [
+      { n:1, ttl:'Amsterdam — Fitting Out for the East Indies', short:'Amsterdam', banner:'Trade 3 times',
+        beats:[
+          { tag:'⚓ Amsterdam · Canal Morning', scene:'Along the canals fluyts weigh anchor by the warehouse. Sailors trade rumours of the East Indies.', lines:[
+            { s:'npc', who:'Amsterdam merchant', t:'Portugal monopolises spice, but once Dutch ships arrive the board changes.' },
+            { s:'me', t:'First raise the expedition fund. Ships come from the ledger, not from the feet.' } ] },
+          { tag:'🧭 Amsterdam Exchange', scene:'Silver changes hands in the ledger of the exchange. Dealers raise their voices.', lines:[
+            { s:'npc', who:'Company clerk', t:'Three trades fill an expedition fund. The southern tip of Africa is not far.' },
+            { s:'me', t:'The ledger is full. Now open the route beyond the Cape of Good Hope.' } ] }
+        ],
+        clearScene:'The ledger of the Amsterdam exchange is full of expedition capital.',
+        clearSay:{ who:'Company clerk', t:'The fund is ready. On to the Cape of Good Hope.' },
+        goal:{ kind:'trade', need:3 },
+        reward:{ silver:200, rep:3 }, rewardText:'Ducats +200 · Renown +3',
+        hint:'Buy and sell at any port market 3 times in total.',
+        clue:'Next clue — Cape Town and Zanzibar. The southern African route leads to the East Indies.' },
+      { n:2, ttl:'Cape Town · Zanzibar — Opening the African Route', short:'Cape Town · Zanzibar', banner:'Dock at Cape Town and Zanzibar',
+        beats:[
+          { tag:'🌊 Cape of Good Hope · Cape of Storms', scene:'Huge waves break on the rocks of the cape. The fluyt rolls as it rounds the southern tip.', lines:[
+            { s:'npc', who:'Dutch helmsman', t:'We have rounded the Cape! Restock and Zanzibar is close on the east coast.' },
+            { s:'me', t:'Once this route opens, Europe halves its distance to the East.' } ] },
+          { tag:'🏝 Zanzibar · Spice Island', scene:'Warehouses of cinnamon and clove open across Zanzibar. Ships of the east African coast gather.', lines:[
+            { s:'npc', who:'Zanzibar merchant', t:'Cross the Indian Ocean from here and Goa and Malacca appear. The spice monopoly waits.' },
+            { s:'me', t:'Good. Now enter the heart of the East Indies.' } ] }
+        ],
+        clearScene:'Beyond the waves of the Cape you reach the spice island of Zanzibar.',
+        clearSay:{ who:'Zanzibar merchant', t:'The African route is open. Now the Indian Ocean.' },
+        goal:{ kind:'visit', portIds:['capetown','zanzibar'], mode:'all' },
+        reward:{ silver:300, rep:6, stat:{ naval:1 } }, rewardText:'Ducats +300 · Renown +6 · Naval +1',
+        hint:'Dock at both Cape Town and Zanzibar.',
+        clue:'Next clue — Goa and Malacca. Break the Portuguese spice monopoly.' },
+      { n:3, ttl:'Goa · Malacca — Breaking the Spice Monopoly', short:'Goa · Malacca', banner:'Dock at Goa and Malacca',
+        beats:[
+          { tag:'🌿 Strait of Malacca · Spice Fleet', scene:'Portuguese spice fleets guard the strait. Flags stream on every side.', lines:[
+            { s:'npc', who:'Dutch captain', t:'To break the monopoly we must take the route up to Goa.' },
+            { s:'me', t:'I will complete the chart between the two ports. Breakthrough is proven by skill.' } ] },
+          { tag:'⚓ Goa · Before the Portuguese Fort', scene:'The fort of Goa opens its gun ports and beats a warning drum. The fluyt holds steady and surveys the shore.', lines:[
+            { s:'npc', who:'Goa official', t:'This is Portuguese land! Withdraw at once!' },
+            { s:'me', t:'The sea belongs to no one. The spice warehouses come to our route.' } ] }
+        ],
+        clearScene:'A crack has opened in the spice monopoly of Goa and Malacca.',
+        clearSay:{ who:'Dutch captain', t:'The Portuguese monopoly is shaking! On to the Far East.' },
+        goal:{ kind:'visit', portIds:['goa','malacca'], mode:'all' },
+        reward:{ silver:380, rep:8, stat:{ naval:1 }, powder:30 }, rewardText:'Ducats +380 · Renown +8 · Naval +1 · Powder +30',
+        hint:'Dock at both Goa and Malacca.',
+        clue:'Next clue — Macao and Nagasaki. Secure the trading bases of the Far East.' },
+      { n:4, ttl:'Macao · Nagasaki — Far Eastern Trading Bases', short:'Macao · Nagasaki', banner:'Trade 4 times',
+        beats:[
+          { tag:'⛪ Macao · Southern Port', scene:'A Dutch ship anchors before the Portuguese warehouse of Macao. Porcelain and tea await.', lines:[
+            { s:'npc', who:'Macao merchant', t:'Dutch! You want silk and tea? Nagasaki carries the same goods.' },
+            { s:'me', t:'I will widen the Far Eastern bases. Trade hard and fix the route.' } ] },
+          { tag:'⚓ Nagasaki · Southern Port', scene:'Ships of Joseon and Japan gather at Nagasaki. Silver and silk chests pass back and forth.', lines:[
+            { s:'npc', who:'Nagasaki official', t:'If Dutch ships settle in the Far East, the balance will change.' },
+            { s:'me', t:'The bases are set. Now return to Amsterdam and open the Golden Age.' } ] }
+        ],
+        clearScene:'The warehouses of Macao and Nagasaki bustle with Dutch sailors.',
+        clearSay:{ who:'Nagasaki official', t:'The Far Eastern base is set. Now return to Amsterdam.' },
+        goal:{ kind:'trade', need:4 },
+        reward:{ silver:420, rep:7, stat:{ naval:1, diplo:1 } }, rewardText:'Ducats +420 · Renown +7 · Naval +1 · Diplomacy +1',
+        hint:'Trade 4 times around Macao and Nagasaki to secure the Far Eastern base.',
+        clue:'Next clue — Return to Amsterdam. The route of the Golden Age is complete.' },
+      { n:5, ttl:'Return to Amsterdam — The Golden Age', short:'Return to Amsterdam', banner:'Return to Amsterdam',
+        beats:[
+          { tag:'⚓ Amsterdam · Canal Celebration', scene:'Spice scent clings to the deck of the fluyt home from the East. Crowds pour out along the canal.', lines:[
+            { s:'npc', who:'Citizen of Amsterdam', t:'Back from the East Indies! The price of spice has fallen by half!' },
+            { s:'me', t:'Our route is open. Now to build the Golden Age of the republic.' } ] },
+          { tag:'🏛 Amsterdam Exchange · Golden Age', scene:'The exchange roars. With the name of Maurits a new route enters the books.', lines:[
+            { s:'npc', who:'East India director', t:'The new route of the maritime republic is complete. Let it bear your name.' },
+            { s:'me', t:'With spice came the Golden Age to Amsterdam.' } ] }
+        ],
+        clearScene:'Fluits laden with spice enter the canals of Amsterdam one after another.',
+        clearSay:{ who:'East India director', t:'The route of the Golden Age is complete!' },
+        goal:{ kind:'visit', portIds:['amsterdam'], mode:'all' },
+        reward:{ silver:1300, rep:22, stat:{ naval:2, wit:1 }, title:'Golden Age' },
+        rewardText:'Ducats +1300 · Renown +22 · Naval +2 · Wit +1 · 🏅 Title "Golden Age"',
+        hint:'Return by docking at Amsterdam.',
+        clue:'Complete — "Golden Age." The new route of the maritime republic joins the world.' }
+    ]
+  }
+};
+
+/* ============================================================================
+   Shared 5-chapter campaign — "Seal of the Great Voyage: Chronicle of Four Seas"
+   (all other real + custom characters; dynamic rotation by starting region)
+============================================================================ */
+const CAMPAIGN_COMMON = {
+  id:'common', icon:'🧭', title:'Seal of the Great Voyage: Chronicle of Four Seas',
+  subtitle:'A shared grand voyage around the four seas',
+  ending:{ title:'Seal of the Great Voyage', text:'Southeast Asia and the Indian Ocean, the Middle East and Europe, the Americas and the Pacific — with the seals of all four seas gathered, you returned to the harbour you left. The harbour gave you the title Seal of the Great Voyage.' },
+  groups:{
+    east:{ name:'East Asia', ports:['macao','nagasaki','naha'],
+      beat:{ tag:'🏮 East Asian Waters · First Point of the Compass', scene:'Lanterns of the harbour waver on the water. The chart of the Eastern route unrolls.', lines:[
+        { s:'npc', who:'Navigator', t:'You have reached one of Macao, Nagasaki and Naha. The seal of the East is found.' },
+        { s:'me', t:'One seal in hand. Turn the compass needle to the next sea.' } ] } },
+    south:{ name:'Southeast Asia and the Indian Ocean', ports:['malacca','goa','batavia'],
+      beat:{ tag:'🌿 Southeast Asia · Spice Wind', scene:'The smell of pepper and clove fills the harbour. Spice ships cross the strait back and forth.', lines:[
+        { s:'npc', who:'Navigator', t:'You have reached one of Malacca, Goa and Jakarta. The seal of the spice route.' },
+        { s:'me', t:'The wind of the Indian Ocean is ours. On to the western sea.' } ] } },
+    west:{ name:'Middle East and Europe', ports:['lisbon','venice','istanbul'],
+      beat:{ tag:'🏰 Middle East and Europe · Edge of the Atlantic', scene:'The harbours of Lisbon, Venice and Istanbul link the Mediterranean and the Atlantic.', lines:[
+        { s:'npc', who:'Navigator', t:'You have reached one of Lisbon, Venice and Istanbul. The seal of the West.' },
+        { s:'me', t:'Past the gate of Europe. Now turn the sails to the New World.' } ] } },
+    america:{ name:'The Americas and the Pacific', ports:['havana','callao','acapulco'],
+      beat:{ tag:'🌴 Americas and Pacific · Shores of the New World', scene:'Palms of Havana, the Andes above Callao, the Pacific at Acapulco all spread before you.', lines:[
+        { s:'npc', who:'Navigator', t:'You have reached one of Havana, Callao and Acapulco. The seal of the New World.' },
+        { s:'me', t:'All the way to the Pacific. Now it is time to sail home.' } ] } }
+  },
+  themes:[
+    { key:'compass', name:'Compass Clue', icon:'🧭',
+      beat:{ tag:'🧭 Compass Needle · New Route', scene:'As you anchor in the waters of {group} the compass needle trembles. The first seal comes to hand.', lines:[
+        { s:'npc', who:'Navigator', t:'The seal of {group} is found. The second riddle is a piece of the chart.' },
+        { s:'me', t:'First seal secured. Turn the compass to the next sea.' } ] },
+      clearScene:'The first seal of {group} is in hand. A new sea appears on the chart.',
+      clearSay:{ who:'Navigator', t:'The seal of {group} is ours. Turn the compass to the next sea.' },
+      clue:'Next clue — a piece of the chart pointing to {g2}. The second sea awaits.' },
+    { key:'chart', name:'Chart Piece', icon:'🗺',
+      beat:{ tag:'🗺 Chart Piece · Joined Seas', scene:'The chart pieces from {group} spread on the cabin table. The coastlines fit together.', lines:[
+        { s:'npc', who:'Navigator', t:'The chart piece of {group} fits. The last one is the New World voyage journal.' },
+        { s:'me', t:'Half the map is done. Hoist the sails for the remaining sea.' } ] },
+      clearScene:'The chart piece of {group} fits and half the map is complete.',
+      clearSay:{ who:'Navigator', t:'We have the chart piece of {group}. Now the last sea.' },
+      clue:'Next clue — the New World voyage journal of {g3}. The third sea holds the last seal.' },
+    { key:'log', name:'New World Voyage Journal', icon:'📜',
+      beat:{ tag:'📜 Voyage Journal · Last Seal', scene:'The journal from {group} is crowded with every track sailed so far. Three seals are gathered.', lines:[
+        { s:'npc', who:'Navigator', t:'We even have the journal of {group}! Now sail back to the harbour we left.' },
+        { s:'me', t:'The record of four seas is complete. Home to the harbour we left.' } ] },
+      clearScene:'With the journal of {group} in hand, the record of all four seas is gathered.',
+      clearSay:{ who:'Navigator', t:'The last seal is ours! Now back to the harbour we left.' },
+      clue:'Next clue — return to {home}. Gather all four seals and sail back to your starting harbour.' }
+  ],
+  ch1:{ ttl:'Setting Sail — First Expedition Fund', short:'Setting Sail', banner:'Trade at nearby ports 2 times',
+    beats:[
+      { tag:'🌅 {home} Harbour · Setting Sail', scene:'The mist lifts over {home} harbour. Sails of the new ship catch the wind.', lines:[
+        { s:'npc', who:'Veteran sailor', t:'First trade at nearby ports to raise funds. A long voyage needs money.' },
+        { s:'me', t:'Two trades to fill the ship, then out to the four seas.' } ] },
+      { tag:'📜 Seal of the Great Voyage — Chronicle of Four Seas', scene:'An old chart bears the names of four seas. The harbour bell rings for departure.', lines:[
+        { s:'npc', who:'Harbour clerk', t:'Southeast Asia and the Indian Ocean, the Middle East and Europe, the Americas and the Pacific — sail the four seas and come back.' },
+        { s:'me', t:'I will gather every seal and return to this harbour.' } ] }
+    ],
+    clearScene:'After the first trades the expedition fund is aboard. It is time to raise sail.',
+    clearSay:{ who:'Veteran sailor', t:'The fund is ready. Now we can sail the distant seas.' },
+    goal:{ kind:'trade', need:2 }, reward:{ silver:150, rep:4 }, rewardText:'Ducats +150 · Renown +4',
+    hint:'Buy and sell 2 times at any port market.',
+    clue:'Next clue — the compass pointing to {g1}. A voyage for the four seals begins.' },
+  ch5:{ ttl:'Return to {home} — Seal of the Great Voyage', short:'Return to {home}', banner:'Return to {home}',
+    beats:[
+      { tag:'⚓ {home} · The Long-Awaited Harbour', scene:'Sails of the returning ship appear far off {home}. People pour down to the quay.', lines:[
+        { s:'npc', who:'Harbour clerk', t:'You gathered the seals of all four seas! Your name enters the record.' },
+        { s:'me', t:'Around the world, and back to the harbour I left.' } ] },
+      { tag:'🏅 Seal of the Great Voyage · Complete', scene:'The seals of four regions spread on the table. Everyone in the harbour calls your name.', lines:[
+        { s:'npc', who:'Harbour clerk', t:'The Seal of the Great Voyage is complete. Its owner is you.' },
+        { s:'me', t:'The sea looks wider now. Where shall the next voyage go.' } ] }
+    ],
+    clearScene:'The seals of four regions lie side by side on a table in {home} harbour.',
+    clearSay:{ who:'Harbour clerk', t:'You completed the Seal of the Great Voyage! This voyage enters the record.' },
+    goal:{ kind:'visit', portIds:[], mode:'all' }, reward:{ silver:1000, rep:25, stat:{ naval:1, wit:1 }, title:'Seal of the Great Voyage' },
+    rewardText:'Ducats +1000 · Renown +25 · Naval +1 · Wit +1 · 🏅 Title "Seal of the Great Voyage"',
+    hint:'Return by docking at the harbour you first sailed from: {home}.',
+    clue:'Complete — "Seal of the Great Voyage." The chronicle of four seas remains as one voyager journal.' }
+};
+
+/* ============================================================================
+   12 mid-voyage events — short 2-3 choice events (2-day guard, 12-day cooldown, long-voyage guarantee)
+============================================================================ */
+const VOYAGE_EVENTS = [
+  { id:'drift_ship', ttl:'Adrift Merchant Ship', tag:'🌊 On the Waves · Broken Sail', scene:'A merchant ship with a snapped mast rolls on the waves. Sailors wave and shout for rescue.', lines:[
+      { s:'npc', who:'Deck officer', t:'That merchantman looks short on water and food. Shall we rescue them?' } ],
+    choices:[
+      { label:'Rescue them', sub:'Rice -12 · Water -8 -> Ducats +60 · Renown +3 · Clue +1', fx:{ rice:-12, water:-8, silver:60, rep:3, relic:1 }, result:'In thanks the crew hands over silver and an old voyage document.' },
+      { label:'Hand over some supplies', sub:'Rice -6 -> Renown +1', fx:{ rice:-6, rep:1 }, result:'The merchant ship barely made for port. The crew bowed their heads.' },
+      { label:'Sail past', sub:'No change', fx:{}, result:'Their shouts fade into the waves.' }
+    ] },
+  { id:'smuggler', ttl:'Smuggler Offer', tag:'🏴 Night Sea · Black Sails', scene:'A ship with its lanterns out pulls alongside and shows a crate of spice. The smuggler chief grins.', lines:[
+      { s:'npc', who:'Smuggler chief', t:'Cheap, no customs. You just keep your mouth shut.' } ],
+    choices:[
+      { label:'Buy the spice', sub:'Ducats -60 -> Spice +8', fx:{ silver:-60, goods:{ id:'spice', qty:8 } }, result:'Eight crates of spice come down on deck, far cheaper than in port.' },
+      { label:'Buy half and split it', sub:'Ducats -30 -> Spice +4', fx:{ silver:-30, goods:{ id:'spice', qty:4 } }, result:'You take four crates and never ask the smuggler name.' },
+      { label:'Crack down on the smugglers', sub:'Renown +4 · Morale -2', fx:{ rep:4, morale:-2 }, result:'You report them to the officials. They flee, but the crew is bitter.' }
+    ] },
+  { id:'fog_flow', ttl:'Thick Fog and Air Currents', tag:'🌫 Fog · Grey Horizon', scene:'Blind fog swallows the ship. High on the mast the air current shakes hard.', lines:[
+      { s:'npc', who:'Navigator', t:'Going round the fog is safe but slow. Pushing through is faster.' } ],
+    choices:[
+      { label:'Go around it', sub:'Water -6 · Safe route', fx:{ water:-6 }, result:'You turn round the fog. The view opens and the route shows again.' },
+      { label:'Push through the fog', sub:'Hull -6 · Speed +8% for 3 days', fx:{ shipHp:-6, speed:3 }, result:'Wet sails are heavy, but the air current carries the ship on fast.' }
+    ] },
+  { id:'hidden_isle', ttl:'Water and Herbs on a Forgotten Isle', tag:'🏝 Uninhabited Island · White Sand', scene:'A small island missing from the chart appears. Herbs grow in rock cracks and fresh water trickles.', lines:[
+      { s:'npc', who:'Deck officer', t:'Stopping to gather costs a day. What shall we do?' } ],
+    choices:[
+      { label:'Gather water and herbs', sub:'Water +30 · Morale +3 · Fatigue -4', fx:{ water:30, morale:3, fatigue:-4 }, result:'Water casks filled and herbs dried. Colour returns to the faces of the crew.' },
+      { label:'Take only some dew', sub:'Water +10', fx:{ water:10 }, result:'Wringing dew and rain from the sails adds a little water.' },
+      { label:'Hurry on the route', sub:'No change', fx:{}, result:'The island falls astern at once. The waves swallow the regret.' }
+    ] },
+  { id:'wanderer_chart', ttl:'Wandering Sailor Old Chart', tag:'📜 Small Port · Under a Lantern', scene:'A wandering sailor with an old chart hails the ship. New marks are drawn along the margins.', lines:[
+      { s:'npc', who:'Wandering sailor', t:'I won this chart at the risk of my life. It costs to take it.' } ],
+    choices:[
+      { label:'Buy the chart', sub:'Ducats -40 -> Document / Clue +1', fx:{ silver:-40, relic:1 }, result:'New route marks are drawn on the chart. One more clue to the route.' },
+      { label:'Trade a voyage journal', sub:'Rice -8 -> Document / Clue +1', fx:{ rice:-8, relic:1 }, result:'You give the journal and take the chart. Wind records grow on both sides.' },
+      { label:'Sail on', sub:'No change', fx:{}, result:'The sailor folds the chart and vanishes into the dark.' }
+    ] },
+  { id:'pirate_scout', ttl:'Pirate Scout Encounter', tag:'🏴 Pirate Scout · Open Sea', scene:'A fast scout circles the ship. The pirates stop rowing and examine your sails.', lines:[
+      { s:'npc', who:'Deck officer', t:'Pirates! We can buy them off with silver, fight, or flee.' } ],
+    choices:[
+      { label:'Pay them off with silver', sub:'Ducats -50 · Safe passage', fx:{ silver:-50 }, result:'You toss them a pouch of silver and the pirates vanish.' },
+      { label:'Turn the sails and flee', sub:'Morale -3 · Hull -4', fx:{ morale:-3, shipHp:-4 }, result:'Turning hard the hull scrapes. Pirate laughter fades astern.' },
+      { label:'Stand and fight', sub:'Hull -8 · Renown +4 · Ducats +30', fx:{ shipHp:-8, rep:4, silver:30 }, result:'One broadside sends the scout running. Silver comes out of the plunder.' }
+    ] },
+  { id:'crew_morale', ttl:'Crew Morale Drops on Deck', tag:'🍲 Deck · Evening Bell', scene:'Days of the same dried fish and hard bread. Sailors lean on the rail and speak little.', lines:[
+      { s:'npc', who:'Quartermaster', t:'One feast would bring them back. Though food is not plentiful.' } ],
+    choices:[
+      { label:'Hold a tavern-style feast', sub:'Rice -10 · Morale +8', fx:{ rice:-10, morale:8 }, result:'With meat and drink came singing on deck again.' },
+      { label:'Push them on', sub:'Morale -4 · Fatigue +3', fx:{ morale:-4, fatigue:3 }, result:'The crew work in silence. The air is heavy.' }
+    ] },
+  { id:'foreign_merchant', ttl:'Trade with Eastern and Western Merchants', tag:'🛶 Open Sea · One Strange Ship', scene:'A merchant ship with strange cargo comes alongside. A sailor calls prices in a familiar tongue.', lines:[
+      { s:'npc', who:'Strange merchant', t:'Glass for tea. Tea for silk.' } ],
+    choices:[
+      { label:'Trade glass for tea', sub:'Ducats -30 -> Tea +6', fx:{ silver:-30, goods:{ id:'tea', qty:6 } }, result:'Glass and mirrors change hands for chests of tea.' },
+      { label:'Trade for silk', sub:'Ducats -20 -> Silk +3', fx:{ silver:-20, goods:{ id:'silk', qty:3 } }, result:'Tea chests turn into three bolts of silk.' },
+      { label:'Decline the trade', sub:'No change', fx:{}, result:'The merchant ship soon sails on to other sails.' }
+    ] },
+  { id:'star_gaze', ttl:'Curiosity of Star Observation', tag:'🌌 Night Sky · Calm Waves', scene:'The clouds clear and a sky full of stars pours over the horizon. The navigators look up.', lines:[
+      { s:'npc', who:'Navigator', t:'That constellation gives our latitude. Shall we take observations?' } ],
+    choices:[
+      { label:'Observe the stars all night', sub:'Naval XP +2 · Speed +8% for 2 days', fx:{ xp:{ stat:'naval', amount:2 }, speed:2 }, result:'The star chart is done. Trimming the sails, the ship runs faster.' },
+      { label:'Measure altitude and sleep', sub:'Wit XP +1 · Fatigue -2', fx:{ xp:{ stat:'wit', amount:1 }, fatigue:-2 }, result:'You note the altitude and sleep early. The morning air is light.' }
+    ] },
+  { id:'storm_omen', ttl:'Storm Omen and the Cargo Choice', tag:'⛈ Black Clouds · Rising Wind', scene:'Black clouds roll in from the west. The mast creaks and the cargo shifts on deck.', lines:[
+      { s:'npc', who:'Deck officer', t:'Storm! Dumping cargo lightens the ship, but the goods go to the sea.' } ],
+    choices:[
+      { label:'Dump heavy cargo to lighten ship', sub:'Cargo -4 · Hull -2', fx:{ dropCargo:4, shipHp:-2 }, result:'A few crates go over the side. Lighter, the ship rides out the storm.' },
+      { label:'Lash it down and push through', sub:'Hull -10 · Morale +2', fx:{ shipHp:-10, morale:2 }, result:'The hull groans in the waves but holds. The crew steady one another.' }
+    ] },
+  { id:'fishing_advice', ttl:'Fisherman Harbour Rumour', tag:'🎣 Small Port · Fishing Boat', scene:'A small fishing boat comes alongside with a bright smile. Fresh fish still hang from the hand.', lines:[
+      { s:'npc', who:'Old fisherman', t:'Share a word of the sea and I will tell you news of the ports ahead.' } ],
+    choices:[
+      { label:'Listen to the rumour', sub:'Ducats -10 · Renown +1 · Document / Clue +1', fx:{ silver:-10, rep:1, relic:1 }, result:'In the fisherman words you find news of the next port and a small note.' },
+      { label:'Buy fish to share', sub:'Ducats -15 · Morale +4', fx:{ silver:-15, morale:4 }, result:'Fresh fish hits the deck and the evening laughter grows louder.' },
+      { label:'Wave and sail on', sub:'No change', fx:{}, result:'The fisherman turns the boat back to fishing.' }
+    ] },
+  { id:'tide_race', ttl:'Tide and Current in the Strait', tag:'🌊 Narrow Strait · Whirlpool', scene:'The tide rushes into the narrow strait. The current shoves the bow and whirlpools break white.', lines:[
+      { s:'npc', who:'Navigator', t:'Waiting for the tide is safe. Riding the current saves a day.' } ],
+    choices:[
+      { label:'Wait for the tide', sub:'Water -5 · Fatigue -2', fx:{ water:-5, fatigue:-2 }, result:'When the tide calms the ship slips out of the strait.' },
+      { label:'Ride the current through', sub:'Hull -5 · Speed +8% for 2 days', fx:{ shipHp:-5, speed:2 }, result:'The hull scrapes on the whirlpool, but the strait is passed in one breath.' }
+    ] }
+];
+
+/* ============================================================================
+   Defaults · state · campaign resolution
+============================================================================ */
+function campaignPortName(id){
+  const p = (typeof getPort === 'function') ? getPort(id) : null;
+  return p && p.name ? p.name : (CAMPAIGN_PORT_FALLBACK[id] || id);
+}
+function campaignGroupOfRegion(rid){
+  if (rid === 'ea' || rid === 'oc') return 'east';
+  if (rid === 'sea' || rid === 'in') return 'south';
+  if (rid === 'mea' || rid === 'eu') return 'west';
+  return 'america';
+}
+function campaignCommonOrder(startGroup){
+  const i = CAMPAIGN_RING.indexOf(startGroup);
+  const o = [];
+  for (let k = 1; k < 4; k++) o.push(CAMPAIGN_RING[(i < 0 ? 0 : i + k) % 4]);
+  return o;
+}
+function campaignResolveCid(st){
+  const hid = st && st.player && st.player.heroId;
+  return (hid && CAMPAIGN_CORE[hid]) ? hid : 'common';
+}
+function campaignEnsureDefaults(st){
+  st = st || state;
+  if (!st || !st.player) return;
+  const cid = campaignResolveCid(st);
+  if (!st.campaign || typeof st.campaign !== 'object' || Array.isArray(st.campaign)) st.campaign = null;
+  if (!st.campaign){
+    const C = { cid: cid, heroId: (st.player.heroId || null), chapter: 0, status: 'active', cleared: false,
+      seen: [], trade: 0, battle: 0, relic: 0, seals: 0, titles: [], doneChapters: [],
+      startedDay: st.dayCount || 0, doneDay: 0, homePort: null, startGroup: null, order: null };
+    if (cid === 'common'){
+      const pid = st.player.curPort || 'yeosu';
+      const p = (typeof getPort === 'function') ? getPort(pid) : null;
+      const reg = p && typeof regionOfPort === 'function' ? regionOfPort(p) : 'ea';
+      C.startGroup = campaignGroupOfRegion(reg);
+      C.homePort = pid;
+      C.order = campaignCommonOrder(C.startGroup);
+    }
+    st.campaign = C;
+  } else {
+    const C = st.campaign;
+    if (!Array.isArray(C.seen)) C.seen = [];
+    if (C.trade == null) C.trade = 0;
+    if (C.battle == null) C.battle = 0;
+    if (C.relic == null) C.relic = 0;
+    if (C.seals == null) C.seals = 0;
+    if (!Array.isArray(C.titles)) C.titles = [];
+    if (!Array.isArray(C.doneChapters)) C.doneChapters = [];
+    if (!C.cid || (C.cid !== 'common' && !CAMPAIGN_CORE[C.cid])) C.cid = cid;   // v3.9.44 — re-resolve an unknown cid from the current hero
+    if (C.cleared === undefined) C.cleared = false;
+    C.chapter = clamp(Number(C.chapter) || 0, 0, 4);
+    if (!C.status) C.status = 'active';
+    if (!C.startedDay) C.startedDay = st.dayCount || 0;
+    if (C.cid === 'common'){
+      if (!C.homePort) C.homePort = st.player.curPort || 'yeosu';
+      if (!C.startGroup){
+        const p = (typeof getPort === 'function') ? getPort(C.homePort) : null;
+        C.startGroup = campaignGroupOfRegion((p && typeof regionOfPort === 'function') ? regionOfPort(p) : 'ea');
+      }
+      if (!Array.isArray(C.order) || C.order.length !== 3) C.order = campaignCommonOrder(C.startGroup);
+    }
+  }
+  if (!st.campaignVoyage || typeof st.campaignVoyage !== 'object' || Array.isArray(st.campaignVoyage)){
+    st.campaignVoyage = { lastDay:-999, legKey:'', legStartDay:0, legEvents:0, legKm0:0, lastId:null, speedUntilDay:0, count:0 };
+  } else {
+    const ve = st.campaignVoyage;
+    if (ve.lastDay == null) ve.lastDay = -999;
+    if (ve.legKey == null) ve.legKey = '';
+    if (ve.legStartDay == null) ve.legStartDay = 0;
+    if (ve.legEvents == null) ve.legEvents = 0;
+    if (ve.legKm0 == null) ve.legKm0 = 0;
+    if (ve.lastId === undefined) ve.lastId = null;
+    if (ve.speedUntilDay == null) ve.speedUntilDay = 0;
+    if (ve.count == null) ve.count = 0;
+  }
+  if (st._campaignPending === undefined) st._campaignPending = false;
+}
+function campaignVoyageEnsure(){
+  if (!state) return null;
+  campaignEnsureDefaults(state);
+  return state.campaignVoyage;
+}
+function campaignMeta(){
+  const C = state && state.campaign;
+  if (C && C.cid !== 'common' && CAMPAIGN_CORE[C.cid]) return CAMPAIGN_CORE[C.cid];
+  return CAMPAIGN_COMMON;
+}
+function campaignFullTitle(meta){ return meta ? meta.title : ''; }
+function campaignChapterTitle(ch){ return ch ? ('Chapter ' + ch.n + ' · ' + ch.ttl) : ''; }
+
+function campaignCommonChapters(C){
+  const P = CAMPAIGN_COMMON;
+  const gname = k => P.groups[k].name;
+  const homePort = C.homePort || (C.homePort = (state && state.player && state.player.curPort) || 'yeosu');
+  const homeName = campaignPortName(homePort);
+  const order = (Array.isArray(C.order) && C.order.length === 3) ? C.order : campaignCommonOrder(C.startGroup || 'east');
+  const g1 = gname(order[0]), g2 = gname(order[1]), g3 = gname(order[2]);
+  const fillStr = s => String(s == null ? '' : s)
+    .replace(/\{home\}/g, homeName).replace(/\{g1\}/g, g1).replace(/\{g2\}/g, g2).replace(/\{g3\}/g, g3);
+  const fillBeat = (b, groupName) => {
+    const f = s => String(s == null ? '' : s).replace(/\{home\}/g, homeName).replace(/\{group\}/g, groupName || '');
+    return { tag: f(b.tag), scene: f(b.scene), lines: (b.lines || []).map(l => ({ s: l.s, who: l.who ? f(l.who) : undefined, t: f(l.t) })) };
+  };
+  const chs = [];
+  chs.push({
+    n: 1, ttl: fillStr(P.ch1.ttl), short: P.ch1.short, banner: P.ch1.banner,
+    beats: P.ch1.beats.map(b => fillBeat(b, '')),
+    clearScene: fillStr(P.ch1.clearScene), clearSay: { who: P.ch1.clearSay.who, t: fillStr(P.ch1.clearSay.t) },
+    goal: P.ch1.goal, reward: P.ch1.reward, rewardText: P.ch1.rewardText,
+    hint: P.ch1.hint, clue: fillStr(P.ch1.clue)
+  });
+  const midRewards = [
+    { reward:{ silver:250, rep:6 }, rewardText:'Ducats +250 · Renown +6' },
+    { reward:{ silver:350, rep:8, stat:{ wit:1 } }, rewardText:'Ducats +350 · Renown +8 · Wit +1' },
+    { reward:{ silver:450, rep:10, stat:{ naval:1 } }, rewardText:'Ducats +450 · Renown +10 · Naval +1' }
+  ];
+  for (let i = 0; i < 3; i++){
+    const gk = order[i]; const G = P.groups[gk]; const T = P.themes[i];
+    const gName = G.name;
+    const pnames = G.ports.map(campaignPortName).join(' · ');
+    chs.push({
+      n: i + 2, ttl: gName + ' — ' + T.name, short: gName,
+      banner: campaignPortName(G.ports[0]) + ' dock',
+      beats: [ fillBeat(G.beat, gName), fillBeat(T.beat, gName) ],
+      clearScene: fillStr(T.clearScene.replace(/\{group\}/g, gName)),
+      clearSay: { who: T.clearSay.who, t: fillStr(T.clearSay.t.replace(/\{group\}/g, gName)) },
+      goal: { kind:'visit', portIds: G.ports.slice(), mode:'any' },
+      reward: midRewards[i].reward, rewardText: midRewards[i].rewardText,
+      hint: 'Dock at any one of ' + pnames + '.',
+      clue: fillStr(T.clue)
+    });
+  }
+  chs.push({
+    n: 5, ttl: fillStr(P.ch5.ttl), short: fillStr(P.ch5.short), banner: campaignPortName(homePort) + ' return',
+    beats: P.ch5.beats.map(b => fillBeat(b, '')),
+    clearScene: fillStr(P.ch5.clearScene), clearSay: { who: P.ch5.clearSay.who, t: fillStr(P.ch5.clearSay.t) },
+    goal: { kind:'visit', portIds:[homePort], mode:'all' },
+    reward: P.ch5.reward, rewardText: P.ch5.rewardText, hint: fillStr(P.ch5.hint), clue: fillStr(P.ch5.clue)
+  });
+  return chs;
+}
+function campaignChapters(){
+  const C = state && state.campaign; if (!C) return [];
+  if (C.cid !== 'common' && CAMPAIGN_CORE[C.cid]) return CAMPAIGN_CORE[C.cid].chapters;
+  return campaignCommonChapters(C);
+}
+function campaignCurrentChapter(){
+  const chs = campaignChapters(); if (!chs.length) return null;
+  const C = state.campaign;
+  return chs[Math.min(Math.max(0, C.chapter || 0), chs.length - 1)];
+}
+
+/* ============================================================================
+   Goals · rewards
+============================================================================ */
+function campaignGoalStatus(goal){
+  const C = state && state.campaign;
+  if (!goal || !C) return { ok:true, text:'' };
+  const part = g => {
+    if (!g) return { ok:true, text:'' };
+    if (g.kind === 'visit'){
+      const ids = g.portIds || []; const mode = g.mode || 'all';
+      const seen = ids.filter(id => (C.seen || []).includes(id));
+      const names = ids.map(campaignPortName).join(' · ');
+      if (mode === 'any'){ const ok = seen.length >= 1; return { ok: ok, text: '📍 Dock at 1 of ' + names + ' ' + (ok ? 1 : 0) + '/1' }; }
+      const ok = ids.length > 0 && seen.length >= ids.length;
+      return { ok: ok, text: '📍 Dock at ' + names + ' ' + seen.length + '/' + ids.length };
+    }
+    if (g.kind === 'trade'){ const have = Math.min(C.trade || 0, g.need); return { ok: (C.trade || 0) >= g.need, text: '⚖️ Trade ' + have + '/' + g.need }; }
+    if (g.kind === 'battle'){ const have = Math.min(C.battle || 0, g.need); return { ok: (C.battle || 0) >= g.need, text: '⚔️ Sea battle wins ' + have + '/' + g.need }; }
+    if (g.kind === 'relic'){ const have = Math.min(C.relic || 0, g.need); return { ok: (C.relic || 0) >= g.need, text: '🗺 Documents / clues ' + have + '/' + g.need }; }
+    if (g.kind === 'rep'){ const rep = Math.round(state.reputation || 0); return { ok: rep >= g.need, text: '⭐ Renown ' + Math.min(rep, g.need) + '/' + g.need }; }
+    return { ok:true, text:'' };
+  };
+  if (goal.kind === 'all'){
+    const parts = (goal.parts || []).map(part);
+    return { ok: parts.every(p => p.ok), text: parts.map(p => p.text).join(' · ') };
+  }
+  return part(goal);
+}
+function campaignGoalMet(){
+  const ch = campaignCurrentChapter(); if (!ch) return false;
+  return campaignGoalStatus(ch.goal).ok;
+}
+function campaignApplyReward(rw){
+  const lines = []; if (!rw) return lines;
+  const C = state.campaign;
+  if (rw.silver){ state.silver = (state.silver || 0) + rw.silver; lines.push('Ducats +' + rw.silver); }
+  if (rw.rep){ state.reputation = clamp((state.reputation || 0) + rw.rep, 0, 1000); lines.push('Renown +' + rw.rep); }
+  if (rw.powder){ state.powder = Math.max(0, (state.powder || 0) + rw.powder); lines.push('Powder +' + rw.powder); }
+  if (rw.rice){ state.rice = Math.max(0, (state.rice || 0) + rw.rice); lines.push('Rice +' + rw.rice); }
+  if (rw.water){ state.water = Math.max(0, (state.water || 0) + rw.water); lines.push('Water +' + rw.water); }
+  if (rw.stat){
+    Object.keys(rw.stat).forEach(k => {
+      const lbl = CAMPAIGN_STAT_LABEL[k] || k;
+      state.player[k] = clamp((Number(state.player[k]) || 0) + rw.stat[k], 0, 100);
+      lines.push(lbl + ' +' + rw.stat[k]);
+    });
+  }
+  if (rw.diplo){
+    Object.keys(rw.diplo).forEach(f => {
+      if (typeof diploAdjust === 'function') diploAdjust(f, rw.diplo[f]);
+      lines.push(f + ' +' + rw.diplo[f]);
+    });
+  }
+  if (rw.title){
+    if (C && Array.isArray(C.titles) && !C.titles.includes(rw.title)) C.titles.push(rw.title);
+    lines.push('🏅 Title "' + rw.title + '"');
+  }
+  return lines;
+}
+
+/* ============================================================================
+   Top HUD one-line banner · chapter card modal
+============================================================================ */
+let _cmpView = { mode:'view', beat:0 };
+
+function campaignBannerText(){
+  if (!state || !state.campaign) return '📜 Main Story Campaign — prepare to sail';
+  const C = state.campaign; const meta = campaignMeta(); const chs = campaignChapters();
+  if (C.status === 'done') return '📜 ' + campaignFullTitle(meta) + ' — Complete 🏅 ' + meta.ending.title;
+  const ch = chs[Math.min(C.chapter || 0, chs.length - 1)];
+  if (C.cleared) return '📜 Chapter ' + ch.n + ' complete — tap for the next chapter';
+  return '📜 Chapter ' + ch.n + ' · ' + ch.banner;
+}
+function campaignRenderBanner(){
+  const el = document.getElementById('campaign-banner'); if (!el) return;
+  if (!state || !state.campaign){ el.dataset.chapter = ''; el.dataset.cid = ''; el.dataset.status = ''; return; }
+  const txt = campaignBannerText();
+  const tx = document.getElementById('campaign-banner-text');
+  if (tx) tx.textContent = txt; else el.textContent = txt;
+  el.dataset.chapter = String(state.campaign.chapter || 0);
+  el.dataset.cid = state.campaign.cid || '';
+  el.dataset.status = state.campaign.status || 'active';
+  el.title = txt;
+}
+function campaignMenuLabel(){
+  if (!state || !state.campaign) return '📜 Main Story Campaign';
+  const C = state.campaign;
+  if (C.status === 'done') return '📜 Main Story Campaign (Complete 🏅)';
+  return '📜 Main Story Campaign (' + (C.chapter + 1) + '/5)';
+}
+function campaignDialogueLinesHtml(lines){
+  return (lines || []).map(l => {
+    const me = l.s === 'me';
+    const who = me ? CAMPAIGN_ME : (l.who || CAMPAIGN_NARR);
+    return `<div class="celeb-say${me ? ' me' : ''}"><b class="celeb-who">${esc(who)}</b><span>${esc(l.t)}</span></div>`;
+  }).join('');
+}
+function campaignHeadCardHtml(meta, ch, prog, total){
+  const C = state.campaign;
+  const img = (C.cid !== 'common' && PORTRAITS[C.cid]) ? `<img class="celeb-pt" src="${PORTRAITS[C.cid]}" alt="">` : `<div class="celeb-icon-ava">${meta.icon || '🧭'}</div>`;
+  return `<div class="cmp-head-card" id="cmp-head">${img}<div style="min-width:0;flex:1">
+      <div class="cmp-ttl" id="cmp-title">${esc(campaignChapterTitle(ch))}</div>
+      <div class="cmp-prog" id="cmp-progress">Progress ${prog}/${total} · ${esc(meta.subtitle || '')}</div>
+    </div></div>`;
+}
+function campaignRenderModal(){
+  if (!state) return;
+  campaignEnsureDefaults(state);
+  const C = state.campaign; const meta = campaignMeta(); const chs = campaignChapters();
+  const total = chs.length; const done = C.status === 'done';
+  const idx = Math.min(Math.max(0, C.chapter || 0), total - 1);
+  const ch = chs[idx];
+  const mode = _cmpView.mode || 'view';
+  const prog = done ? total : idx + 1;
+  const chips = chs.map((c, i) => {
+    const cls = done ? 'done' : (i < idx || (i === idx && C.cleared) ? 'done' : i === idx ? 'on' : '');
+    return `<span class="celeb-step-chip ${cls}" data-ch="${i}">${i + 1}. ${esc(c.short)}</span>`;
+  }).join('');
+  const title = '📜 ' + campaignFullTitle(meta);
+  let body = '';
+  if (done){
+    body = campaignHeadCardHtml(meta, ch, total, total) +
+      `<div class="celeb-step-chips" id="cmp-chips">${chips}</div>
+      <div class="celeb-dlg" id="cmp-ending"><div class="celeb-dlg-top"><span class="celeb-scene-tag">🏅 Complete — ${esc(meta.ending.title)}</span></div>
+        <p class="celeb-scene" id="cmp-ending-text">${esc(meta.ending.text)}</p></div>
+      <div class="cmp-info reward" id="cmp-reward">🎁 Final title — 🏅 ${esc(meta.ending.title)} · all five chapters complete</div>
+      <div class="cmp-acts"><button class="paper-btn" id="cmp-close-btn" onclick="closeGenericModal()">Close</button></div>`;
+  } else if (C.cleared){
+    body = campaignHeadCardHtml(meta, ch, prog, total) +
+      `<div class="celeb-step-chips" id="cmp-chips">${chips}</div>
+      <div class="celeb-dlg" id="cmp-clear"><div class="celeb-dlg-top"><span class="celeb-scene-tag">✅ Chapter ${ch.n} complete</span></div>
+        <p class="celeb-scene">${esc(ch.clearScene)}</p>
+        <div class="celeb-lines">${campaignDialogueLinesHtml([{ s:'npc', who: ch.clearSay.who, t: ch.clearSay.t }])}</div></div>
+      <div class="cmp-info clue" id="cmp-clue">🧭 ${esc(ch.clue)}</div>
+      <div class="cmp-acts"><button class="primary" id="campaign-next-btn" onclick="campaignAdvanceChapter()">${idx === total - 1 ? '🌅 Finish the Grand Voyage' : 'Next chapter ▶'}</button>
+        <button class="paper-btn" id="cmp-close-btn" onclick="closeGenericModal()">Close</button></div>`;
+  } else {
+    const beats = ch.beats || [];
+    const bi = Math.max(0, Math.min(beats.length - 1, _cmpView.beat || 0));
+    _cmpView.beat = bi;
+    const bt = beats[bi] || {};
+    const dots = beats.map((_, i) => `<i class="${i <= bi ? 'on' : ''}${i === bi ? ' now' : ''}"></i>`).join('');
+    const isLast = bi >= beats.length - 1;
+    const dlg = `<div class="celeb-dlg" id="cmp-dialogue" data-beat="${bi + 1}" data-total="${beats.length}">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag" id="cmp-scene-tag">${esc(bt.tag || ch.ttl)}</span><span class="celeb-dots" id="cmp-dots" role="img" aria-label="Story ${bi + 1}/${beats.length}">${dots}</span></div>
+        ${bt.scene ? `<p class="celeb-scene" id="cmp-scene">${esc(bt.scene)}</p>` : ''}
+        <div class="celeb-lines" id="cmp-lines">${campaignDialogueLinesHtml(bt.lines)}</div>
+      </div>`;
+    if (mode === 'intro'){
+      body = campaignHeadCardHtml(meta, ch, prog, total) +
+        `<div class="celeb-step-chips" id="cmp-chips">${chips}</div>` + dlg +
+        (isLast
+          ? `<div class="cmp-acts"><button class="primary" id="cmp-begin-btn" onclick="closeGenericModal()">⛵ Begin this chapter</button></div>`
+          : `<div class="celeb-acts"><button class="primary sc-btn" id="cmp-next-beat" onclick="campaignModalNextBeat()"><b>Next ▶</b><div class="sc-sub ok">Story ${bi + 1}/${beats.length}</div></button></div>`) +
+        `<div class="cmp-info reward" id="cmp-reward">🎯 Goal — ${esc(campaignGoalStatus(ch.goal).text)} · 🎁 ${esc(ch.rewardText)}</div>`;
+    } else {
+      const st = campaignGoalStatus(ch.goal);
+      body = campaignHeadCardHtml(meta, ch, prog, total) +
+        `<div class="celeb-step-chips" id="cmp-chips">${chips}</div>` + dlg +
+        (isLast ? '' : `<div class="celeb-acts"><button class="primary sc-btn" id="cmp-next-beat" onclick="campaignModalNextBeat()"><b>Next ▶</b><div class="sc-sub ok">Story ${bi + 1}/${beats.length}</div></button></div>`) +
+        `<div class="celeb-goal${st.ok ? ' ok' : ''}" id="cmp-goal">🎯 Goal — ${esc(st.text)}</div>
+        <div class="cmp-info" id="cmp-hint">💡 ${esc(ch.hint)}</div>
+        <div class="cmp-info clue" id="cmp-clue">🧭 ${esc(ch.clue)}</div>
+        <div class="cmp-info reward" id="cmp-reward">🎁 Reward — ${esc(ch.rewardText)}</div>
+        <div class="cmp-acts"><button class="paper-btn" id="cmp-close-btn" onclick="closeGenericModal()">Close</button></div>`;
+    }
+  }
+  openSimpleModal(title, `<div id="campaign-modal" class="cmp-modal" data-cid="${esc(C.cid || '')}" data-chapter="${idx}" data-status="${esc(C.status)}" data-mode="${mode}" data-cleared="${C.cleared ? 1 : 0}">${body}</div>`);
+}
+function openCampaignModal(){
+  if (!state) return;
+  campaignEnsureDefaults(state);
+  _cmpView = { mode:'view', beat:0 };
+  campaignRenderModal();
+}
+function campaignModalNextBeat(){
+  _cmpView.beat = (_cmpView.beat || 0) + 1;
+  if (typeof sfx === 'function') sfx('click');
+  campaignRenderModal();
+}
+function campaignOpenChapterIntro(){
+  _cmpView = { mode:'intro', beat:0 };
+  campaignRenderModal();
+}
+
+/* ============================================================================
+   Complete -> reward -> next chapter story -> final ending
+============================================================================ */
+function campaignOpenComplete(){
+  const C = state.campaign; const chs = campaignChapters(); if (!C || !chs.length) return false;
+  const idx = Math.min(C.chapter || 0, chs.length - 1);
+  const ch = chs[idx];
+  if (C.cleared) return false;
+  const isLast = idx === chs.length - 1;
+  const lines = campaignApplyReward(ch.reward);
+  C.cleared = true; C.clearedDay = state.dayCount || 0;
+  addLog('📜 Campaign — ' + campaignChapterTitle(ch) + ' complete (' + lines.join(' · ') + ')');
+  if (typeof v35History === 'function') v35History('campaign', '📜 ' + campaignChapterTitle(ch) + ' complete');
+  if (typeof sfx === 'function') sfx('win');
+  renderHUD(true);
+  const html = `<div id="campaign-complete" class="cmp-modal" data-cid="${esc(C.cid || '')}" data-chapter="${idx}" data-last="${isLast ? 1 : 0}">
+      ${campaignHeadCardHtml(campaignMeta(), ch, idx + 1, chs.length)}
+      <div class="celeb-dlg" id="cmp-clear-dlg">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag">✅ Chapter ${ch.n} complete</span><span class="celeb-dots"><i class="on now"></i></span></div>
+        <p class="celeb-scene">${esc(ch.clearScene)}</p>
+        <div class="celeb-lines">${campaignDialogueLinesHtml([{ s:'npc', who: ch.clearSay.who, t: ch.clearSay.t }])}</div>
+      </div>
+      <div class="celeb-epilogue" id="cmp-reward-lines"><b>🎁 Reward</b> — ${lines.map(esc).join(' · ')}</div>
+      <div class="cmp-info clue" id="cmp-next-clue">🧭 ${esc(ch.clue)}</div>
+      <div class="cmp-acts"><button class="primary" id="campaign-next-btn" onclick="campaignAdvanceChapter()">${isLast ? '🌅 Finish the Grand Voyage' : 'Next chapter ▶'}</button></div>
+    </div>`;
+  openSimpleModal('📜 ' + campaignChapterTitle(ch) + ' — Complete', html);
+  saveGame(true);
+  return true;
+}
+function campaignOpenEnding(){
+  const meta = campaignMeta(); const C = state.campaign;
+  const html = `<div id="campaign-ending" class="cmp-modal" data-cid="${esc(C.cid || '')}" data-status="done">
+      <div class="cmp-ending-head">🏅 ${esc(meta.ending.title)}</div>
+      <div class="celeb-dlg" id="cmp-ending-dlg">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag">📜 ${esc(meta.title)} — all five chapters</span><span class="celeb-dots"><i class="on now"></i></span></div>
+        <p class="celeb-scene" id="cmp-ending-text">${esc(meta.ending.text)}</p>
+      </div>
+      <div class="celeb-epilogue" id="cmp-ending-title">🏅 Title "${esc(meta.ending.title)}" earned — main story campaign complete!</div>
+      <div class="cmp-acts"><button class="primary" id="campaign-ending-close" onclick="closeGenericModal()">Keep sailing</button></div>
+    </div>`;
+  openSimpleModal('🏅 Grand Voyage Complete — ' + meta.ending.title, html);
+  saveGame(true);
+}
+function campaignAdvanceChapter(){
+  if (!state || !state.campaign) return;
+  const C = state.campaign; const chs = campaignChapters(); if (!chs.length) return;
+  if (C.status === 'done') return;
+  if (!C.cleared) return;
+  const idx = Math.min(C.chapter || 0, chs.length - 1);
+  const isLast = idx === chs.length - 1;
+  C.seals = Math.min(chs.length, (C.seals || 0) + 1);
+  C.doneChapters = C.doneChapters || [];
+  C.doneChapters.push({ n: idx + 1, day: state.dayCount || 0, year: state.year });
+  C.cleared = false;
+  if (isLast){
+    C.status = 'done'; C.doneDay = state.dayCount || 0;
+    const meta = campaignMeta();
+    addLog('🏅 Main story campaign complete — ' + campaignFullTitle(meta) + ' 🏅 ' + meta.ending.title);
+    if (typeof v35History === 'function') v35History('campaign', '🏅 ' + campaignFullTitle(meta) + ' complete — ' + meta.ending.title);
+    if (typeof sfx === 'function') sfx('win');
+    renderHUD(true); saveGame(true);
+    campaignOpenEnding();
+    return;
+  }
+  C.chapter = idx + 1; C.seen = []; C.trade = 0; C.battle = 0; C.relic = 0;
+  renderHUD(true); saveGame(true);
+  campaignOpenChapterIntro();
+}
+
+/* ============================================================================
+   Hooks — dock · trade · naval win · discovery · daily check
+============================================================================ */
+function campaignTick(force){
+  if (!state) return false;
+  campaignEnsureDefaults(state);
+  const C = state.campaign;
+  if (C.status === 'done' || C.cleared){ campaignRenderBanner(); return false; }
+  const ch = campaignCurrentChapter();
+  if (!ch) return false;
+  if (!campaignGoalStatus(ch.goal).ok){ campaignRenderBanner(); return false; }
+  if (document.querySelector('.modal-overlay.show')){ state._campaignPending = true; campaignRenderBanner(); return false; }
+  state._campaignPending = false;
+  return campaignOpenComplete();
+}
+function campaignOnPortEnter(portId){
+  if (!state || !portId) return;
+  campaignEnsureDefaults(state);
+  const C = state.campaign;
+  if (C.status === 'done'){ campaignRenderBanner(); return; }
+  if (!C.seen.includes(portId)) C.seen.push(portId);
+  campaignTick(true);
+}
+function campaignOnTrade(qty){
+  if (!state) return;
+  campaignEnsureDefaults(state);
+  const C = state.campaign;
+  if (C.status === 'done' || C.cleared) return;
+  C.trade = (C.trade || 0) + 1;
+  campaignTick(true);
+}
+function campaignOnNavalFinish(b, win){
+  if (!state || !win) return;
+  campaignEnsureDefaults(state);
+  const C = state.campaign;
+  if (C.status === 'done' || C.cleared) return;
+  C.battle = (C.battle || 0) + 1;
+  campaignTick(true);
+}
+function campaignOnDiscover(d){
+  if (!state) return;
+  campaignEnsureDefaults(state);
+  const C = state.campaign;
+  if (C.status === 'done' || C.cleared) return;
+  C.relic = (C.relic || 0) + 1;
+  if (campaignGoalMet()) state._campaignPending = true;
+  campaignRenderBanner();
+}
+
+/* ============================================================================
+   Mid-voyage events — cooldown · guard · choices · reward / penalty
+============================================================================ */
+function campaignSailMult(){
+  const ve = state && state.campaignVoyage;
+  return (ve && ve.speedUntilDay && (state.dayCount || 0) < ve.speedUntilDay) ? 1.08 : 1;
+}
+function campaignPickVoyageEvent(){
+  const ve = campaignVoyageEnsure();
+  const pool = VOYAGE_EVENTS.filter(e => e.id !== ve.lastId);
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : VOYAGE_EVENTS[0];
+}
+function campaignVoyageEventTick(){
+  if (!state || !state.player) return false;
+  const p = state.player;
+  if (!p.route || p.routeMode !== 'sea' || p.passenger) return false;
+  if (state.captivity) return false;
+  if (document.querySelector('.modal-overlay.show')) return false;
+  const ve = campaignVoyageEnsure();
+  const dc = state.dayCount || 0;
+  const legKey = p.target ? ((p.target.portId || '') + '@' + Math.round(p.target.x) + ',' + Math.round(p.target.y)) : 'leg';
+  if (ve.legKey !== legKey){ ve.legKey = legKey; ve.legStartDay = dc; ve.legEvents = 0; ve.legKm0 = (state.stats && state.stats.distanceKm) || 0; }
+  if (dc - ve.legStartDay < CAMPAIGN_VOYAGE_GUARD_DAYS) return false;
+  if (dc - (ve.lastDay == null ? -999 : ve.lastDay) < CAMPAIGN_VOYAGE_COOLDOWN) return false;
+  const eta = Number(p.etaDays) || 0;
+  const legKm = ((state.stats && state.stats.distanceKm) || 0) - (ve.legKm0 || 0);
+  const longVoyage = eta >= 8 || legKm >= 1200;
+  const prob = longVoyage ? 0.34 : 0.15;
+  const evN = ve.legEvents || 0;
+  const forceDay = evN === 0 ? 14 : 28;
+  const force = longVoyage && evN < 2 && (dc - ve.legStartDay) >= forceDay;
+  if (!force && Math.random() > prob) return false;
+  return campaignOpenVoyageEvent();
+}
+function campaignOpenVoyageEvent(forceId){
+  if (!state) return false;
+  const ve = campaignVoyageEnsure();
+  const E = forceId ? VOYAGE_EVENTS.find(e => e.id === forceId) : campaignPickVoyageEvent();
+  if (!E) return false;
+  state._voyageEvId = E.id;
+  ve.lastId = E.id;
+  ve.lastDay = state.dayCount || 0;
+  ve.legEvents = (ve.legEvents || 0) + 1;
+  ve.count = (ve.count || 0) + 1;
+  const lines = campaignDialogueLinesHtml(E.lines || []);
+  const btns = (E.choices || []).map((c, i) =>
+    `<button class="paper-btn" id="cmp-ev-choice-${i}" data-idx="${i}" onclick="campaignVoyagePick(${i})"><b>${esc(c.label)}</b><span class="sc-sub">${esc(c.sub || '')}</span></button>`).join('');
+  const html = `<div class="cmp-ev" id="cmp-voyage-event" data-ev="${esc(E.id)}">
+      <div class="celeb-dlg">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag">${esc(E.tag || ('🧭 ' + E.ttl))}</span><span class="celeb-dots"><i class="on now"></i></span></div>
+        <p class="celeb-scene">${esc(E.scene)}</p>
+        <div class="celeb-lines">${lines}</div>
+      </div>
+      <div class="cmp-ev-acts">${btns}</div>
+    </div>`;
+  openSimpleModal('🧭 Mid-Voyage Event — ' + E.ttl, html);
+  if (typeof sfx === 'function') sfx('bell');
+  addLog('🧭 Mid-voyage event — ' + E.ttl);
+  saveGame(true);
+  return true;
+}
+function campaignApplyVoyageFx(fx){
+  fx = fx || {};
+  const ve = campaignVoyageEnsure();
+  const parts = [];
+  if (fx.silver){ state.silver = Math.max(0, (state.silver || 0) + fx.silver); parts.push('Ducats ' + (fx.silver > 0 ? '+' : '') + fx.silver); }
+  if (fx.rice){ state.rice = Math.max(0, (state.rice || 0) + fx.rice); parts.push('Rice ' + (fx.rice > 0 ? '+' : '') + fx.rice); }
+  if (fx.water){ state.water = Math.max(0, (state.water || 0) + fx.water); parts.push('Water ' + (fx.water > 0 ? '+' : '') + fx.water); }
+  if (fx.powder){ state.powder = Math.max(0, (state.powder || 0) + fx.powder); parts.push('Powder ' + (fx.powder > 0 ? '+' : '') + fx.powder); }
+  if (fx.morale){ state.morale = clamp((state.morale || 0) + fx.morale, 0, 100); parts.push('Morale ' + (fx.morale > 0 ? '+' : '') + fx.morale); }
+  if (fx.rep){ state.reputation = clamp((state.reputation || 0) + fx.rep, 0, 1000); parts.push('Renown ' + (fx.rep > 0 ? '+' : '') + fx.rep); }
+  if (fx.fatigue){ state.fatigue = clamp((state.fatigue || 0) + fx.fatigue, 0, 100); parts.push('Fatigue ' + (fx.fatigue > 0 ? '+' : '') + fx.fatigue); }
+  if (fx.shipHp){ const maxHp = state.shipMaxHp || 120; state.shipHp = clamp((state.shipHp || maxHp) + fx.shipHp, 20, maxHp); parts.push('Hull ' + (fx.shipHp > 0 ? '+' : '') + fx.shipHp); }
+  if (fx.relic){
+    state.campaign.relic = (state.campaign.relic || 0) + fx.relic;
+    parts.push('Document / clue +' + fx.relic);
+    if (typeof toast === 'function') toast('🗺 Document / clue +' + fx.relic, 2200);
+  }
+  if (fx.xp && fx.xp.stat && fx.xp.amount && typeof playerXpAdd === 'function'){
+    playerXpAdd(fx.xp.stat, fx.xp.amount, 'voyage-event', { silent:true });
+    parts.push((CAMPAIGN_STAT_LABEL[fx.xp.stat] || fx.xp.stat) + ' XP +' + fx.xp.amount);
+  }
+  if (fx.speed){
+    ve.speedUntilDay = Math.max(ve.speedUntilDay || 0, (state.dayCount || 0) + fx.speed);
+    parts.push('Speed +8% for ' + fx.speed + ' days');
+  }
+  if (fx.goods && fx.goods.id){
+    const room = Math.max(0, cargoCapNow() - cargoUsed());
+    const q = Math.min(fx.goods.qty || 0, room);
+    if (q > 0){
+      state.cargo = state.cargo || {}; state.cargoCost = state.cargoCost || {};
+      const gid = fx.goods.id;
+      const unit = (typeof tradePrice === 'function' && getPort(state.player.curPort)) ? tradePrice(getPort(state.player.curPort), gid, 1) : 0;
+      const own = state.cargo[gid] || 0;
+      const oldAvg = state.cargoCost[gid] != null ? state.cargoCost[gid] : unit;
+      state.cargoCost[gid] = (oldAvg * own + unit * q) / (own + q);
+      state.cargo[gid] = own + q;
+      parts.push((typeof goodName === 'function' ? goodName(gid) : gid) + ' +' + q);
+    } else {
+      parts.push('Cargo hold full — crate not loaded');
+    }
+  }
+  if (fx.dropCargo){
+    let left = fx.dropCargo, dropped = 0;
+    const ids = Object.keys(state.cargo || {}).filter(id => (state.cargo[id] || 0) > 0);
+    for (const id of ids){
+      if (left <= 0) break;
+      const take = Math.min(left, state.cargo[id]);
+      state.cargo[id] -= take; left -= take; dropped += take;
+      if (state.cargo[id] <= 0){ delete state.cargo[id]; if (state.cargoCost) delete state.cargoCost[id]; }
+    }
+    parts.push(dropped > 0 ? 'Cargo -' + dropped : 'No cargo to dump');
+  }
+  return { parts: parts, text: parts.join(' · ') };
+}
+function campaignVoyagePick(idx){
+  if (!state) return;
+  const E = VOYAGE_EVENTS.find(e => e.id === state._voyageEvId);
+  if (!E) return;
+  const ch = E.choices && E.choices[idx]; if (!ch) return;
+  const res = campaignApplyVoyageFx(ch.fx || {});
+  addLog('🧭 ' + E.ttl + ' — ' + ch.label + (res.text ? ' (' + res.text + ')' : ''));
+  const html = `<div class="cmp-ev" id="cmp-voyage-result" data-ev="${esc(E.id)}" data-choice="${idx}">
+      <div class="celeb-dlg">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag">${esc(E.tag || E.ttl)}</span><span class="celeb-dots"><i class="on now"></i></span></div>
+        <p class="celeb-scene" id="cmp-ev-result">${esc(ch.result)}</p>
+        <div class="celeb-epilogue" id="cmp-ev-fx"><b>Result</b> — ${esc(res.text || 'No change')}</div>
+      </div>
+      <div class="cmp-acts"><button class="primary" id="cmp-voyage-close" onclick="closeGenericModal()">Keep sailing</button></div>
+    </div>`;
+  openSimpleModal('🧭 Mid-Voyage Event — ' + E.ttl, html);
+  if (typeof sfx === 'function') sfx('coin');
+  renderHUD(true); if (typeof drawMap === 'function') drawMap(); saveGame(true);
+  if (state.campaign && !state.campaign.cleared && state.campaign.status !== 'done' && campaignGoalMet()) state._campaignPending = true;
 }
 
 </script>
