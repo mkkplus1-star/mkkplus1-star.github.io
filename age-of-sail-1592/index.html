@@ -6377,6 +6377,7 @@ function advanceDay(){
   if (typeof superiorServiceCheck === 'function') superiorServiceCheck();   
   if (typeof superiorDeadlineCheck === 'function') superiorDeadlineCheck();
   if (typeof royalEdictTick === 'function') royalEdictTick();   // v3.9.60 — royal edict deadline · cooldown · offer refresh
+  if (typeof cpVerdictTick === 'function') cpVerdictTick();   // v3.9.61 — HQ courier notice for escorted captains' verdicts
   if (typeof sqAdvanceDayCheck === 'function') sqAdvanceDayCheck();   
   if (!quietAdvance && typeof superiorPendingReportCheck === 'function') superiorPendingReportCheck();   
   
@@ -12637,6 +12638,9 @@ function finishBattle(win, opts){
     const _allyHtml = `${b.allyTrophyLine ? `<div class="bt-res-loot" id="bt-res-ally-prize">${esc(b.allyTrophyLine)}</div><div class="tiny" id="bt-res-ally-prize-note">allied fleet prize — no superior hand-over · reserve fleet · my prisoners 0</div>` : ''}${(b.stats.sunkAlly || 0) ? `<div class="bt-res-loot" id="bt-res-ally-sunk">🤝 Allied fleet (${esc(_allyFac)}) sank ${b.stats.sunkAlly} ship(s) — allied kill</div>` : ''}`;
     // v3.9.59 — one-line auto hand-over · ship grant offer when eligible (none for allied prizes)
     const _surrAutoHtml = (surr && state.superior && b.surrenderAutoLine && !_allyBy) ? `<div class="bt-res-loot" id="bt-auto-handover-ships">${b.surrenderAutoLine}</div>` : '';
+    // v3.9.61 — follow-up verdict on the handed-over surrender captain (immediate while sailing together / HQ courier pending otherwise)
+    const _hvEntry = (surr && state.superior && !_allyBy && b.surrenderCmd === 'handover' && typeof cpHanoverEntryByName === 'function') ? cpHanoverEntryByName((b.surrenderCaptive || {}).name || '') : null;
+    const _surrVerdictHtml = _hvEntry ? ((_hvEntry.verdictMode === 'immediate' && _hvEntry.verdict) ? `<div class="bt-res-loot" id="bt-res-verdict" data-verdict="${esc(_hvEntry.verdict)}" data-mode="immediate">${esc(cpVerdictResultLine(_hvEntry))}</div>` : (_hvEntry.verdictPending === true ? `<div class="bt-res-loot" id="bt-res-verdict" data-mode="dispatch">${esc(cpVerdictPendingLine(_hvEntry))}</div>` : '')) : '';
     const _grantOfferHtml = (surr && state.superior && b.surrenderReward && !_allyBy && typeof superiorShipGrantOfferHtml === 'function') ? superiorShipGrantOfferHtml() : '';
     const _resTitle = surr ? ('🏳 Enemy Surrender Accepted — ' + b.enemyName) : (fled ? '🏳 Enemy Fleet Fled — Line Held' : ('🏆 Naval Victory — ' + b.enemyName));
     if (!(opts && opts.skipModal)) openSimpleModal(_resTitle, `<div class="bt-res" id="bt-result" data-win="1"${fled ? ' data-enemy-fled="1"' : ''}${surr ? ' data-surrender="1"' : ''}>
@@ -12653,7 +12657,7 @@ function finishBattle(win, opts){
       </div>
       <div class="bt-res-loot"><b>Loot </b> — ${lootParts.join(' · ')}<br>Renown ${repNet >= 0 ? '+' + repNet : repNet}  · Battle status +${warPt}  · Wins  ${state.stats.wins} times</div>
       ${(b.fleetType && b.fleetType !== 'combat') ? `<div class="tiny bt-res-sub" id="bt-res-type">${btFleetTypeLabel(b.fleetType)} — silver ×${(_fti.silverMul || 1).toFixed(2)} · loot ×${(_fti.lootMul || 1).toFixed(2)}</div>` : ''}
-      ${_surrHtml}${_allyHtml}${_surrAutoHtml}${_grantOfferHtml}
+      ${_surrHtml}${_allyHtml}${_surrAutoHtml}${_surrVerdictHtml}${_grantOfferHtml}
       ${_v37Html}
       ${_growthHtml}
       ${rankNote}
@@ -15149,6 +15153,7 @@ function superiorMainHtml(){
     ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 In progress —  ${esc(m.label)}</b><span>Salary ${m.rewardSilver} Ducats · Merit +${m.rewardMerit}${m.deadlineDay ? ' · Deadline ' + Math.max(0, m.deadlineDay - state.dayCount) + ' days' : ''}</span>${superiorDelegateCardHtml(m)}</div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
     ${s.pendingReport ? `<div class="sv-mission" id="sv-pending-report"><b>✉️ ${esc(superiorPendingReportLine())}</b><span>${esc(s.pendingReport.label)} · D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}</span></div><div class="ps-note" id="sv-pending-note">✉️ Written report in transit (D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}) — new missions available after settlement</div>` : ''}
     ${(typeof royalEdictSuperiorHtml === 'function') ? royalEdictSuperiorHtml() : ''}
+    ${(typeof superiorVerdictRecentHtml === 'function') ? superiorVerdictRecentHtml() : ''}
     <div class="sv-acts">
       <button class="paper-btn sv-act" id="sv-act-voyage" ${_voyageDis} onclick="superiorVoyage()"><span class="lb">${esc(_voyageLb)}</span><span class="sub ${_voyageDis ? 'no' : 'ok'}">${esc(_voyageSub)}</span></button>
       ${(_unlocked || m) ? `<button class="paper-btn sv-act" id="sv-act-mission" ${(!_unlocked ? false : (s.pendingReport || (!m && !_handReady))) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">${_unlocked ? '📋 Personal Mission' : '📋 Active Mission'}</span><span class="sub">${esc(_missionSub)}</span></button>` : ''}
@@ -16394,8 +16399,9 @@ function superiorReportLetterQuote(){
     else if (here) { const r = findSeaRoute(state.player.x, state.player.y, hp.dockX, hp.dockY); km = r ? seaRouteKmDays(r).km : 0; }
     if (!km) km = Math.round(wDist(state.player.x, state.player.y, hp.dockX, hp.dockY) * kmPerPxAt(state.player.x, state.player.y));
   }
-  const days = clamp(Math.ceil(km / 500), 3, 15);
-  const cost = clamp(Math.round(km / 150), 15, 50);
+  // v3.9.61 — realistic 16th-century express courier: 180 km/day · min 4 days · max 60 days · fee per 120 km (15~100 Ducats)
+  const days = clamp(Math.ceil(km / 180), 4, 60);
+  const cost = clamp(Math.round(km / 120), 15, 100);
   return { km, days, cost };
 }
 function superiorReportBadges(m){
@@ -17685,7 +17691,11 @@ function checkFormerSuperiorSeaReunion(opts){
   list.forEach(fs => {
     if (!fs || fs.alive === false) return;
     if (curSup && curSup.name === fs.name && String(curSup.faction || 'Independent') === String(fs.faction || 'Independent')) return;
-    const last = fs.lastMetDay != null ? fs.lastMetDay : -999;
+    // v3.9.61 — sea encounter also counts the 60-day cooldown from the independence/exit day (exitDay)
+    const last = Math.max(
+      fs.lastMetDay != null ? fs.lastMetDay : -999,
+      fs.exitDay != null ? fs.exitDay : -999
+    );
     if ((nowDay - last) < SUPERIOR_REUNION_COOLDOWN_DAYS) return;
     const pos = formerSuperiorPos(fs, nowDay);
     if (!pos) return;
@@ -17760,7 +17770,11 @@ function checkFormerSuperiorReunion(opts){
     if (fs.targetPortId) return false;   // v3.9.38 — not docked while sailing
     if (!curPorts.includes(fs.portId)) return false;
     if (curSup && curSup.name === fs.name && String(curSup.faction || 'Independent') === String(fs.faction || 'Independent')) return false;
-    const last = fs.lastMetDay != null ? fs.lastMetDay : -999;
+    // v3.9.61 — 60-day cooldown counts from the independence/exit day (exitDay) as well; ignoring it fired a same-day reunion right after independence
+    const last = Math.max(
+      fs.lastMetDay != null ? fs.lastMetDay : -999,
+      fs.exitDay != null ? fs.exitDay : -999
+    );
     return (nowDay - last) >= SUPERIOR_REUNION_COOLDOWN_DAYS;
   });
   if (!cands.length) return false;
@@ -21678,10 +21692,17 @@ function cpAutoHandoverNow(c){
   if (!state || !c || !state.superior) return '';
   const rw = cpHandoverReward(c);
   state.pendingCapture = c;
-  captureHandover(c, { silent: true, auto: true });
+  const vres = captureHandover(c, { silent: true, auto: true });
   const line = cpSubAutoHandoverLine(c, rw);
-  if (typeof toast === 'function') toast(line, 2800);
-  return `<div class="bt-res-loot" id="cp-auto-handover" data-name="${esc(c.name)}">${line}</div>`;
+  let html = `<div class="bt-res-loot" id="cp-auto-handover" data-name="${esc(c.name)}">${line}</div>`;
+  if (vres && vres.mode === 'immediate' && vres.entry && vres.entry.verdict){
+    // v3.9.61 — sailing together / docked: immediate verdict (result line + verdict toast + chronicle)
+    html += `<div class="bt-res-loot" id="cp-auto-verdict" data-name="${esc(c.name)}" data-verdict="${esc(vres.entry.verdict)}" data-mode="immediate">${esc(cpVerdictResultLine(vres.entry))}</div>`;
+    if (typeof toast === 'function') toast(vres.line, 3800);
+  } else {
+    if (typeof toast === 'function') toast(line, 2800);
+  }
+  return html;
 }
 
 
@@ -21918,6 +21939,207 @@ function captureHold(c){
 }
 
 
+/* ---------- v3.9.61 — follow-up verdict on escorted enemy captains (recruit · imprison · ransom · execute) ----------
+   · Sailing together (superiorIsFleetAccompanied) or docked at the superior's port (superiorReportAtHome) -> immediate (0 days) verdict
+   · Solo / remote -> verdictPending + verdictDueDay (written-report courier distance days + 2~3 HQ deliberation days, cap 60) -> HQ courier notice in the advanceDay tick
+   · Old saves (no verdict fields) are quietly treated as past cases (verdictNotified:true) — zero spam popups ---------- */
+const CP_VERDICTS = ['recruit', 'imprison', 'ransom', 'execute'];
+function cpVerdictLabel(v){
+  return v === 'recruit' ? '🤝 Recruited' : v === 'imprison' ? '⛓ Imprisoned' : v === 'ransom' ? '💰 Ransomed' : v === 'execute' ? '⚔ Executed' : '⏳ Verdict pending';
+}
+function cpVerdictBadge(entry){
+  if (!entry) return '';
+  if (entry.verdictPending === true){
+    const left = Math.max(0, (entry.verdictDueDay || 0) - (state.dayCount || 0));
+    return `⏳ Verdict pending D-${left}`;
+  }
+  if (entry.verdict) return cpVerdictLabel(entry.verdict);
+  return '📜 Past handover';
+}
+function cpVerdictIsPirateLike(c){
+  if (!c) return false;
+  const kind = String(c.kind || '');
+  if (kind === 'pirate' || kind === 'bandit') return true;
+  const fac = String(c.faction || '').toLowerCase();
+  return fac.indexOf('pirate') >= 0 || fac.indexOf('bandit') >= 0;
+}
+/* verdict weights from superior disposition, captain notoriety, relations and renown */
+function cpVerdictWeights(c){
+  c = c || {};
+  const s = (state && state.superior) || {};
+  const w = { recruit: 22, imprison: 38, ransom: 25, execute: 15 };
+  if (cpVerdictIsPirateLike(c)){ w.execute += 30; w.recruit -= 16; w.ransom -= 8; w.imprison -= 6; }
+  let tier = 0; try { tier = (typeof cpFameTier === 'function') ? cpFameTier(c) : 0; } catch (e){ tier = 0; }
+  if (tier >= 2){ w.execute += 10; w.recruit += 4; w.imprison += 4; }
+  if (Number(c.size) >= 3){ w.execute += 6; w.ransom += 8; }
+  let rel = 0; try { rel = (typeof diploRel === 'function') ? (diploRel(c.faction) || 0) : 0; } catch (e){ rel = 0; }
+  if (rel <= -60){ w.execute += 20; w.recruit -= 12; w.ransom -= 8; w.imprison -= 2; }
+  else if (rel >= 40){ w.ransom += 10; w.recruit += 8; w.execute -= 8; }
+  const dip = (Number(s.diplo) || 50) - 50;
+  w.recruit += dip * 0.35; w.ransom += dip * 0.5; w.execute -= dip * 0.3; w.imprison -= dip * 0.2;
+  const rep = Number(state.reputation) || 0;
+  if (rep < 30) w.recruit -= 10; else w.recruit += Math.min(12, (rep - 30) * 0.3);
+  const wl = (state.wanted && state.wanted[c.faction] && state.wanted[c.faction].level) || 0;
+  if (wl){ w.execute += wl * 3; w.recruit -= wl * 3; }
+  CP_VERDICTS.forEach(k => { w[k] = Math.max(1, w[k]); });
+  return w;
+}
+function cpDecideVerdict(c, opts){
+  opts = opts || {};
+  if (opts.force && CP_VERDICTS.indexOf(opts.force) >= 0) return opts.force;
+  const w = cpVerdictWeights(c || {});
+  const total = CP_VERDICTS.reduce((a, k) => a + w[k], 0);
+  let r = (typeof opts.r01 === 'number' ? opts.r01 : Math.random()) * total;
+  for (const k of CP_VERDICTS){ r -= w[k]; if (r < 0) return k; }
+  return 'imprison';
+}
+/* distance-based HQ courier days (same basis as the written report courier) + 2~3 HQ deliberation days · cap 60 */
+function cpVerdictDelayDays(c, entry){
+  let base = 4;
+  try { if (typeof superiorReportLetterQuote === 'function'){ const q = superiorReportLetterQuote(); if (q && q.days) base = q.days; } } catch (e){}
+  const seed = 'cv:' + ((entry && entry.name) || (c && c.name) || '') + ':' + ((state && state.dayCount) || 0);
+  const mind = 2 + Math.floor(hash01(seed) * 2);
+  return Math.min(60, Math.max(4, base + mind));
+}
+function cpApplyVerdictEffects(entry, verdict){
+  const s = (state && state.superior) || {};
+  const out = { silver: 0, rel: 0 };
+  if (!entry || !state) return out;
+  if (verdict === 'recruit'){
+    s.retainedCaptains = Array.isArray(s.retainedCaptains) ? s.retainedCaptains : [];
+    if (s.retainedCaptains.indexOf(entry.name) < 0) s.retainedCaptains.push(entry.name);
+  } else if (verdict === 'imprison'){
+    s.imprisonedCaptains = Array.isArray(s.imprisonedCaptains) ? s.imprisonedCaptains : [];
+    if (s.imprisonedCaptains.indexOf(entry.name) < 0) s.imprisonedCaptains.push(entry.name);
+  } else if (verdict === 'ransom'){
+    const gain = Math.max(10, Math.round((Number(entry.ransom) || 100) * 0.15));
+    state.silver = (state.silver || 0) + gain;
+    out.silver = gain;
+    if (entry.faction && typeof diploAdjust === 'function'){ try { diploAdjust(entry.faction, 2); out.rel = 2; } catch (e){} }
+  } else if (verdict === 'execute'){
+    registerDeadHero({ id: entry.img || entry.kindId || undefined, name: entry.name, faction: entry.faction || 'Independent' }, 'Executed at superior HQ');
+    state.fear = (state.fear || 0) + 1;
+    state.stats = state.stats || {};
+    state.stats.superiorExecuted = (state.stats.superiorExecuted || 0) + 1;
+  }
+  return out;
+}
+function cpVerdictSentence(entry, dispatch){
+  const sn = (state && state.superior && state.superior.name) || 'the superior';
+  const nm = (entry && entry.name) || 'the captain';
+  const v = entry && entry.verdict;
+  const tail = entry.verdictSilver ? ` (Ducats +${fmt(entry.verdictSilver)} · ${entry.faction || 'faction'} good will +${entry.verdictRel || 2})` : '';
+  if (dispatch){
+    if (v === 'recruit') return `${sn} recruited ${nm}, sent under escort, into his command.`;
+    if (v === 'imprison') return `${sn} imprisoned ${nm} in the HQ cells.`;
+    if (v === 'ransom') return `${sn} sent ${nm} home under a negotiation.${tail}`;
+    if (v === 'execute') return `${sn} had ${nm} executed at HQ by military law.`;
+  } else {
+    if (v === 'recruit') return `Superior ${sn} persuaded ${nm}, sent under escort, and took him into his service as an officer.`;
+    if (v === 'imprison') return `${nm} was imprisoned in the HQ cells.`;
+    if (v === 'ransom') return `${nm} was sent home under a negotiation.${tail}`;
+    if (v === 'execute') return `${nm} was executed at HQ by military law.`;
+  }
+  return `${nm} awaits the superior's verdict.`;
+}
+function cpVerdictDetail(entry){
+  const v = entry && entry.verdict;
+  if (v === 'recruit') return 'taken into his service';
+  if (v === 'imprison') return 'imprisoned at HQ';
+  if (v === 'ransom') return `ransomed home${entry.verdictSilver ? ' · +' + fmt(entry.verdictSilver) + ' Ducats' : ''}`;
+  if (v === 'execute') return 'executed at HQ';
+  return 'verdict pending';
+}
+function cpVerdictToastLine(entry, dispatch){
+  if (dispatch) return `✉️ HQ courier — ${cpVerdictSentence(entry, true)}`;
+  const sn = (state && state.superior && state.superior.name) || 'Superior';
+  return `⚖️ Superior ${sn} verdict — ${entry.name} ${cpVerdictDetail(entry)}`;
+}
+function cpVerdictHistoryLine(entry, dispatch){
+  if (dispatch) return cpVerdictToastLine(entry, true);
+  const sn = (state && state.superior && state.superior.name) || 'Superior';
+  return `⚖️ Superior ${sn} verdict — ${cpVerdictSentence(entry, false)}`;
+}
+function cpVerdictResultLine(entry){ return `⚖️ Verdict — ${cpVerdictSentence(entry, false)}`; }
+function cpVerdictPendingLine(entry){
+  const left = Math.max(0, ((entry && entry.verdictDueDay) || 0) - (state.dayCount || 0));
+  return `⏳ Verdict pending — HQ courier due in D-${left} day(s)`;
+}
+function cpResolveHandoverVerdict(entry, opts){
+  opts = opts || {};
+  if (!state || !entry) return null;
+  const verdict = cpDecideVerdict(entry, opts);
+  entry.verdict = verdict;
+  const fx = cpApplyVerdictEffects(entry, verdict);
+  entry.verdictSilver = fx.silver || 0;
+  entry.verdictRel = fx.rel || 0;
+  entry.verdictPending = false;
+  entry.verdictNotified = true;
+  entry.verdictDay = state.dayCount || 0;
+  const dispatch = !!opts.dispatch;
+  entry.verdictMode = entry.verdictMode || (dispatch ? 'dispatch' : 'immediate');
+  const s = state.superior || {};
+  s.recentVerdict = { name: entry.name, verdict: entry.verdict, day: state.dayCount || 0, dispatch: dispatch, text: cpVerdictHistoryLine(entry, dispatch) };
+  if (typeof v35History === 'function') v35History('verdict', cpVerdictHistoryLine(entry, dispatch));
+  return { entry, verdict: entry.verdict, line: cpVerdictToastLine(entry, dispatch), sentence: cpVerdictSentence(entry, dispatch) };
+}
+/* advanceDay tick — HQ courier notice for escorted captains whose verdict is due */
+function cpVerdictTick(){
+  if (!state || !Array.isArray(state.handedOver) || !state.handedOver.length) return 0;
+  const now = state.dayCount || 0;
+  let n = 0, lastLine = '';
+  state.handedOver.forEach(e => {
+    if (!e || e.verdictPending !== true) return;
+    if (now < (e.verdictDueDay || 0)) return;
+    const res = cpResolveHandoverVerdict(e, { dispatch: true });
+    if (res){ n++; lastLine = res.line; }
+  });
+  if (n){
+    if (typeof toast === 'function' && lastLine) toast(lastLine, 3800);
+    if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
+    if (typeof renderHUD === 'function') renderHUD(true);
+    saveGame(true);
+  }
+  return n;
+}
+function cpHanoverEntryByName(name){
+  if (!state || !name || !Array.isArray(state.handedOver)) return null;
+  return state.handedOver.find(e => e && e.name === name) || null;
+}
+/* old-save compatibility — entries without verdict fields are quietly treated as past cases */
+function cpVerdictNormalizeLoaded(){
+  if (!state || !Array.isArray(state.handedOver)) return;
+  state.handedOver.forEach(e => {
+    if (!e) return;
+    if (e.verdictPending === undefined && e.verdict === undefined && e.verdictNotified === undefined){
+      e.verdictPending = false; e.verdict = null; e.verdictNotified = true;
+      e.verdictMode = e.verdictMode || 'dispatch'; e.verdictDueDay = e.verdictDueDay || null;
+    }
+  });
+}
+/* superior modal line — latest verdict + pending couriers */
+function superiorVerdictRecentHtml(){
+  if (!state || !state.superior) return '';
+  const s = state.superior;
+  const pend = (state.handedOver || []).filter(e => e && e.verdictPending === true);
+  let html = '';
+  if (pend.length){
+    const nextDue = Math.min.apply(null, pend.map(e => e.verdictDueDay || 0));
+    const left = Math.max(0, nextDue - (state.dayCount || 0));
+    html += `<div class="ps-note" id="sv-verdict-pending">⏳ Escorted captains awaiting verdict: ${pend.length} — next HQ courier D-${left}</div>`;
+  }
+  if (s.recentVerdict && s.recentVerdict.text){
+    html += `<div class="ps-note" id="sv-verdict-recent">${esc(s.recentVerdict.text)}</div>`;
+  }
+  return html;
+}
+/* prisoner management (codex) — captains handed over to the superior with verdict badges */
+function cpHandedOverListHtml(){
+  const list = (state && state.handedOver) || [];
+  if (!list.length) return '';
+  const rows = list.slice().reverse().slice(0, 20).map(e => `<div class="cp-handed-row" data-name="${esc(e.name)}" data-verdict="${esc(e.verdict || '')}" data-pending="${e.verdictPending === true ? '1' : '0'}" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:3px 0;border-bottom:1px dashed #e2d6c0;"><b>${esc(e.name)}</b> <span class="tiny">${esc(e.faction || '')}</span> <span class="loy lt-mid">${esc(cpVerdictBadge(e))}</span></div>`).join('');
+  return `<div class="sect-t" id="cp-handedover-ttl">🫡 Captains handed over to the superior (${list.length})</div><div class="cp-handedover-list" id="cp-handedover-list">${rows}</div>`;
+}
 /* ---------- v3.9.56 — hand over to superior (default while serving) · recommend recruitment ---------- */
 function cpHandoverReward(c){
   const tier = cpFameTier(c);
@@ -21931,8 +22153,8 @@ function cpHandoverReward(c){
 function captureHandover(c, opts){
   opts = opts || {};
   c = c || (state && state.pendingCapture);
-  if (!state || !c) return;
-  if (!state.superior){ toast('No superior — dispose of him yourself as an independent captain', 2200); return; }
+  if (!state || !c) return null;
+  if (!state.superior){ toast('No superior — dispose of him yourself as an independent captain', 2200); return null; }
   const s = state.superior;
   const rw = cpHandoverReward(c);
   const up = (typeof superiorAddMerit === 'function') ? superiorAddMerit(rw.merit) : null;
@@ -21940,7 +22162,25 @@ function captureHandover(c, opts){
   state.reputation = (state.reputation || 0) + rw.rep;
   state.silver = (state.silver || 0) + rw.silver;
   state.handedOver = state.handedOver || [];
-  if (!state.handedOver.some(x => x && x.name === c.name)) state.handedOver.push({ name: c.name, img: c.img || null, kindId: c.kindId || null, faction: c.faction || null, day: state.dayCount || 0 });
+  let entry = state.handedOver.find(x => x && x.name === c.name) || null;
+  if (!entry){
+    entry = { name: c.name, img: c.img || null, kindId: c.kindId || null, faction: c.faction || null, day: state.dayCount || 0,
+      kind: c.kind || null, role: c.role || null, ransom: c.ransom || 100, loyalty: (c.loyalty != null ? c.loyalty : null), size: c.size || 1 };
+    state.handedOver.push(entry);
+  }
+  // v3.9.61 — follow-up verdict: sailing together (superiorIsFleetAccompanied) or docked at superior port (superiorReportAtHome) -> immediate (0 days)
+  //            solo / remote -> verdictPending + HQ courier (distance basis + 2~3 deliberation days, cap 60)
+  const _immVerdict = ((typeof superiorIsFleetAccompanied === 'function' && superiorIsFleetAccompanied()) ||
+                       (typeof superiorReportAtHome === 'function' && superiorReportAtHome()));
+  let vres = null;
+  if (_immVerdict){
+    entry.verdictMode = 'immediate'; entry.verdictPending = false; entry.verdictDueDay = state.dayCount || 0;
+    entry.verdict = null; entry.verdictNotified = false;
+  } else {
+    entry.verdictMode = 'dispatch'; entry.verdictPending = true;
+    entry.verdictDueDay = (state.dayCount || 0) + cpVerdictDelayDays(c, entry);
+    entry.verdict = null; entry.verdictNotified = false;
+  }
   state.captives = (state.captives || []).filter(x => x.name !== c.name);   // no private confinement
   if (state.pendingCapture && state.pendingCapture.name === c.name) state.pendingCapture = null;
   if (typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();
@@ -21948,6 +22188,10 @@ function captureHandover(c, opts){
   v35History('handover', opts.afterRecommendFail
     ? `📜 Recommendation refused — ${c.name} (${Math.round(opts.pct || 0)}%) · 🫡 handed over to superior ${s.name} — Merit +${rw.merit} · Trust +${rw.trust} · Renown +${rw.rep} · +${rw.silver} Ducats`
     : `🫡 Enemy captain ${c.name} handed over to superior ${s.name} — Merit +${rw.merit} · Trust +${rw.trust} · Renown +${rw.rep} · +${rw.silver} Ducats`);
+  if (_immVerdict){
+    vres = cpResolveHandoverVerdict(entry, { force: opts.forceVerdict, r01: opts.r01 });
+    if (vres && !opts.auto && !opts.noToast && typeof toast === 'function') toast(vres.line, 3400);
+  }
   if (up && typeof checkRank === 'function') checkRank(true);
   if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
   if (typeof refreshCommandLine === 'function') refreshCommandLine();
@@ -21961,11 +22205,13 @@ function captureHandover(c, opts){
         <div><span>Renown</span><b>+${rw.rep}</b></div>
         <div><span>Reward Ducats</span><b>+${fmt(rw.silver)}</b></div>
         <div><span>Superior</span><b>${esc(s.name)}</b></div>
-        <div><span>Disposal</span><b>Superior's judgment</b></div>
+        <div><span>Verdict</span><b id="cp-handover-verdict-badge">${esc(cpVerdictBadge(entry))}</b></div>
       </div>
-      <div class="bt-res-loot" id="cp-handover-note">${opts.afterRecommendFail ? `The recommendation was refused, so the refusal alone is recorded and he is handed to <b>${esc(s.name)}</b>. ` : ''}His fate is now in the hands of <b>${esc(s.name)}</b> — he is not put in your own prison pen.</div>
+      <div class="bt-res-loot" id="cp-handover-verdict" data-mode="${esc(entry.verdictMode || '')}" data-verdict="${esc(entry.verdict || '')}">${entry.verdictMode === 'immediate' ? esc(cpVerdictResultLine(entry)) : esc(cpVerdictPendingLine(entry))}</div>
+      <div class="bt-res-loot" id="cp-handover-note">${opts.afterRecommendFail ? `The recommendation was refused, so the refusal alone is recorded and he is handed to <b>${esc(s.name)}</b>. ` : ''}His fate is now in the hands of <b>${esc(s.name)}</b> — he is not put in your own prison pen.${entry.verdictMode === 'immediate' ? ' Sailing together, the superior gave his verdict on the spot.' : ' Handed over alone, the verdict notice arrives by HQ courier.'}</div>
     </div>`);
   renderHUD(true); saveGame(true);
+  return { entry, mode: entry.verdictMode, verdict: entry.verdict, line: vres ? vres.line : '', sentence: vres ? vres.sentence : '' };
 }
 function captureDispose(how){
   const c = state.pendingCapture; if (!c) return;
@@ -22049,7 +22295,7 @@ function openCaptivesModal(){
   const deadTxt = dead.length ? dead.slice(-12).map(d => `<span class="dead-chip">🪦 ${esc(d.name)} <span class="tiny">(${esc(d.cause)})</span></span>`).join(' ') : '<span class="muted">None</span>';
   openSimpleModal('⛓ Prisoner Management (' + list.length + ')',
     `<div class="sect-t" style="margin-top:0;">Prisoners Held  ${list.length} men</div>${state._cpFailNote ? `<div class="ps-note" id="cp-fail-note">${esc(state._cpFailNote)}</div>` : ''}${rows}` +
-    `<div class="sect-t">🪦 Roll of the Dead (${dead.length})</div><div class="dead-list">${deadTxt}</div>`);
+    `<div class="sect-t">🪦 Roll of the Dead (${dead.length})</div><div class="dead-list">${deadTxt}</div>` + ((typeof cpHandedOverListHtml === 'function') ? cpHandedOverListHtml() : ''));
 }
 
 function captiveById(id){ return (state.captives || []).find(c => c.id === id) || null; }
@@ -22477,6 +22723,7 @@ function v35AfterLoad(){
   if (typeof v37AfterLoad === 'function') v37AfterLoad();   
   state.captives = state.captives || [];
   state.handedOver = state.handedOver || [];   // v3.9.56 — captains handed over to the superior
+  if (typeof cpVerdictNormalizeLoaded === 'function') cpVerdictNormalizeLoaded();   // v3.9.61 — old saves without verdict fields treated as past cases
   state.deadHeroes = state.deadHeroes || [];
   state.pendingCapture = state.pendingCapture || null;
   state.pendingDeath = state.pendingDeath || null;

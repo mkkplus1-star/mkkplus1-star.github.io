@@ -6436,6 +6436,7 @@ function advanceDay(){
   if (typeof superiorServiceCheck === 'function') superiorServiceCheck();   // v3.8.3 — 복무 일수 충족 시 승진
   if (typeof superiorDeadlineCheck === 'function') superiorDeadlineCheck();
   if (typeof royalEdictTick === 'function') royalEdictTick();   // v3.9.60 — 왕명·칙령 기한·쿨다운·하달 갱신
+  if (typeof cpVerdictTick === 'function') cpVerdictTick();   // v3.9.61 — 압송 적장 후속 처분 본진 파발 통지
   if (typeof sqAdvanceDayCheck === 'function') sqAdvanceDayCheck();   // v3.9.3 — 외부 의뢰 기한 만료·진행 동기화
   if (!quietAdvance && typeof superiorPendingReportCheck === 'function') superiorPendingReportCheck();   // v3.8 — 서면 보고 도착 정산
   // v3.5 — 상관 동행 항해 중 돌발 이벤트 (폭풍·밀수단·난파선·해적·발견 단서)
@@ -12702,6 +12703,9 @@ function finishBattle(win, opts){
     const _allyHtml = `${b.allyTrophyLine ? `<div class="bt-res-loot" id="bt-res-ally-prize">${esc(b.allyTrophyLine)}</div><div class="tiny" id="bt-res-ally-prize-note">동맹군 전리품 — 상관 인계·예비 함대·내 포로 0</div>` : ''}${(b.stats.sunkAlly || 0) ? `<div class="bt-res-loot" id="bt-res-ally-sunk">🤝 동맹군(${esc(_allyFac)})이 격침 ${b.stats.sunkAlly}척 — 동맹군 전과</div>` : ''}`;
     // v3.9.59 — 나포선 자동 인계 1줄 · 자격 충족 시 🎁 함선 하사 제안 (동맹군 전리품일 때는 자동 인계·하사 제안 없음)
     const _surrAutoHtml = (surr && state.superior && b.surrenderAutoLine && !_allyBy) ? `<div class="bt-res-loot" id="bt-auto-handover-ships">${b.surrenderAutoLine}</div>` : '';
+    // v3.9.61 — 항복 적장 압송·인계 후속 처분 (동행·정박 즉시 / 단독 본진 파발 대기)
+    const _hvEntry = (surr && state.superior && !_allyBy && b.surrenderCmd === 'handover' && typeof cpHanoverEntryByName === 'function') ? cpHanoverEntryByName((b.surrenderCaptive || {}).name || '') : null;
+    const _surrVerdictHtml = _hvEntry ? ((_hvEntry.verdictMode === 'immediate' && _hvEntry.verdict) ? `<div class="bt-res-loot" id="bt-res-verdict" data-verdict="${esc(_hvEntry.verdict)}" data-mode="immediate">${esc(cpVerdictResultLine(_hvEntry))}</div>` : (_hvEntry.verdictPending === true ? `<div class="bt-res-loot" id="bt-res-verdict" data-mode="dispatch">${esc(cpVerdictPendingLine(_hvEntry))}</div>` : '')) : '';
     const _grantOfferHtml = (surr && state.superior && b.surrenderReward && !_allyBy && typeof superiorShipGrantOfferHtml === 'function') ? superiorShipGrantOfferHtml() : '';
     const _resTitle = surr ? ('🏳 적 항복 수용 — ' + b.enemyName) : (fled ? '🏳 적 함대 도주 — 전선 확보' : ('🏆 해전 승리 — ' + b.enemyName));
     if (!(opts && opts.skipModal)) openSimpleModal(_resTitle, `<div class="bt-res" id="bt-result" data-win="1"${fled ? ' data-enemy-fled="1"' : ''}${surr ? ' data-surrender="1"' : ''}>
@@ -12718,7 +12722,7 @@ function finishBattle(win, opts){
       </div>
       <div class="bt-res-loot"><b>전리품</b> — ${lootParts.join(' · ')}<br>명성 ${repNet >= 0 ? '+' + repNet : repNet} · 전황 +${warPt} · 승리 ${state.stats.wins}회</div>
       ${(b.fleetType && b.fleetType !== 'combat') ? `<div class="tiny bt-res-sub" id="bt-res-type">${btFleetTypeLabel(b.fleetType)} — 은화 ×${(_fti.silverMul || 1).toFixed(2)} · 전리품 ×${(_fti.lootMul || 1).toFixed(2)}</div>` : ''}
-      ${_surrHtml}${_allyHtml}${_surrAutoHtml}${_grantOfferHtml}
+      ${_surrHtml}${_allyHtml}${_surrAutoHtml}${_surrVerdictHtml}${_grantOfferHtml}
       ${_v37Html}
       ${_growthHtml}
       ${rankNote}
@@ -15218,6 +15222,7 @@ function superiorMainHtml(){
     ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 수행 중 — ${esc(m.label)}</b><span>봉급 ${m.rewardSilver}냥 · 공적 +${m.rewardMerit}${m.deadlineDay ? ' · 기한 ' + Math.max(0, m.deadlineDay - state.dayCount) + '일' : ''}</span>${superiorDelegateCardHtml(m)}</div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
     ${s.pendingReport ? `<div class="sv-mission" id="sv-pending-report"><b>✉️ ${esc(superiorPendingReportLine())}</b><span>${esc(s.pendingReport.label)} · D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}</span></div><div class="ps-note" id="sv-pending-note">✉️ 서면 보고서 이동 중 (D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}) — 정산 후 새 임무 가능</div>` : ''}
     ${(typeof royalEdictSuperiorHtml === 'function') ? royalEdictSuperiorHtml() : ''}
+    ${(typeof superiorVerdictRecentHtml === 'function') ? superiorVerdictRecentHtml() : ''}
     <div class="sv-acts">
       <button class="paper-btn sv-act" id="sv-act-voyage" ${_voyageDis} onclick="superiorVoyage()"><span class="lb">${esc(_voyageLb)}</span><span class="sub ${_voyageDis ? 'no' : 'ok'}">${esc(_voyageSub)}</span></button>
       ${(_unlocked || m) ? `<button class="paper-btn sv-act" id="sv-act-mission" ${(!_unlocked ? false : (s.pendingReport || (!m && !_handReady))) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">${_unlocked ? '📋 개인 임무' : '📋 진행 중 임무'}</span><span class="sub">${esc(_missionSub)}</span></button>` : ''}
@@ -16477,8 +16482,9 @@ function superiorReportLetterQuote(){
     else if (here) { const r = findSeaRoute(state.player.x, state.player.y, hp.dockX, hp.dockY); km = r ? seaRouteKmDays(r).km : 0; }
     if (!km) km = Math.round(wDist(state.player.x, state.player.y, hp.dockX, hp.dockY) * kmPerPxAt(state.player.x, state.player.y));
   }
-  const days = clamp(Math.ceil(km / 500), 3, 15);
-  const cost = clamp(Math.round(km / 150), 15, 50);
+  // v3.9.61 — 16세기 급행 파발 현실 기준: 180km/일 · 최소 4일 · 최대 60일 · 파발비 120km당 1냥 (15~100냥)
+  const days = clamp(Math.ceil(km / 180), 4, 60);
+  const cost = clamp(Math.round(km / 120), 15, 100);
   return { km, days, cost };
 }
 function superiorReportBadges(m){
@@ -17772,7 +17778,11 @@ function checkFormerSuperiorSeaReunion(opts){
   list.forEach(fs => {
     if (!fs || fs.alive === false) return;
     if (curSup && curSup.name === fs.name && String(curSup.faction || '무소속') === String(fs.faction || '무소속')) return;
-    const last = fs.lastMetDay != null ? fs.lastMetDay : -999;
+    // v3.9.61 — 해상 조우도 독립·이탈 당일(exitDay)부터 60일 쿨다운
+    const last = Math.max(
+      fs.lastMetDay != null ? fs.lastMetDay : -999,
+      fs.exitDay != null ? fs.exitDay : -999
+    );
     if ((nowDay - last) < SUPERIOR_REUNION_COOLDOWN_DAYS) return;
     const pos = formerSuperiorPos(fs, nowDay);
     if (!pos) return;
@@ -17848,7 +17858,11 @@ function checkFormerSuperiorReunion(opts){
     if (fs.targetPortId) return false;   // v3.9.38 — 항해 중에는 항구에 정박해 있지 않다
     if (!curPorts.includes(fs.portId)) return false;
     if (curSup && curSup.name === fs.name && String(curSup.faction || '무소속') === String(fs.faction || '무소속')) return false;
-    const last = fs.lastMetDay != null ? fs.lastMetDay : -999;
+    // v3.9.61 — 독립·이탈 당일(exitDay)부터 60일 쿨다운 (exitDay 무시 시 독립 직후 같은 항구에서 당일 재회 발동 버그)
+    const last = Math.max(
+      fs.lastMetDay != null ? fs.lastMetDay : -999,
+      fs.exitDay != null ? fs.exitDay : -999
+    );
     return (nowDay - last) >= SUPERIOR_REUNION_COOLDOWN_DAYS;
   });
   if (!cands.length) return false;
@@ -21763,10 +21777,17 @@ function cpAutoHandoverNow(c){
   if (!state || !c || !state.superior) return '';
   const rw = cpHandoverReward(c);
   state.pendingCapture = c;
-  captureHandover(c, { silent: true, auto: true });
+  const vres = captureHandover(c, { silent: true, auto: true });
   const line = cpSubAutoHandoverLine(c, rw);
-  if (typeof toast === 'function') toast(line, 2800);
-  return `<div class="bt-res-loot" id="cp-auto-handover" data-name="${esc(c.name)}">${line}</div>`;
+  let html = `<div class="bt-res-loot" id="cp-auto-handover" data-name="${esc(c.name)}">${line}</div>`;
+  if (vres && vres.mode === 'immediate' && vres.entry && vres.entry.verdict){
+    // v3.9.61 — 동행·정박 중: 같은 자리에서 즉시 처분 (결과창 1줄 + 처분 토스트 + 연대기)
+    html += `<div class="bt-res-loot" id="cp-auto-verdict" data-name="${esc(c.name)}" data-verdict="${esc(vres.entry.verdict)}" data-mode="immediate">${esc(cpVerdictResultLine(vres.entry))}</div>`;
+    if (typeof toast === 'function') toast(vres.line, 3800);
+  } else {
+    if (typeof toast === 'function') toast(line, 2800);
+  }
+  return html;
 }
 
 /* ---------- 생포 모달 ---------- */
@@ -22004,6 +22025,207 @@ function captureHold(c){
   renderHUD(true); saveGame(true);
 }
 
+/* ---------- v3.9.61 — 압송 적장 후속 처분 (등용 recruit · 수감 imprison · 송환 ransom · 처형 execute) ----------
+   · 동행 중(superiorIsFleetAccompanied) 또는 상관 항구 정박 중(superiorReportAtHome) → 즉시(0일) 처분 결정
+   · 단독·원거리 → verdictPending + verdictDueDay(서면 보고 파발 거리 일수 + 본진 심리 2~3일 · 상한 60일) → advanceDay 틱에서 본진 파발 통지
+   · 구세이브(verdict 필드 없음)는 과거 건(verdictNotified:true)으로 조용히 취급 — 스팸 팝업 0 ---------- */
+const CP_VERDICTS = ['recruit', 'imprison', 'ransom', 'execute'];
+function cpVerdictLabel(v){
+  return v === 'recruit' ? '🤝 등용' : v === 'imprison' ? '⛓ 수감' : v === 'ransom' ? '💰 송환' : v === 'execute' ? '⚔ 처형' : '⏳ 판결 대기';
+}
+function cpVerdictBadge(entry){
+  if (!entry) return '';
+  if (entry.verdictPending === true){
+    const left = Math.max(0, (entry.verdictDueDay || 0) - (state.dayCount || 0));
+    return `⏳ 판결 대기 D-${left}`;
+  }
+  if (entry.verdict) return cpVerdictLabel(entry.verdict);
+  return '📜 과거 압송';
+}
+function cpVerdictIsPirateLike(c){
+  if (!c) return false;
+  const kind = String(c.kind || '');
+  if (kind === 'pirate' || kind === 'bandit') return true;
+  const fac = String(c.faction || '');
+  return fac === '해적' || fac === '산적';
+}
+/* 상관 성향·적장 등급·관계·명성 반영 처분 확률 가중치 (현실감) */
+function cpVerdictWeights(c){
+  c = c || {};
+  const s = (state && state.superior) || {};
+  const w = { recruit: 22, imprison: 38, ransom: 25, execute: 15 };
+  if (cpVerdictIsPirateLike(c)){ w.execute += 30; w.recruit -= 16; w.ransom -= 8; w.imprison -= 6; }   // 해적·산적 → 처형 비중 ↑
+  let tier = 0; try { tier = (typeof cpFameTier === 'function') ? cpFameTier(c) : 0; } catch (e){ tier = 0; }
+  if (tier >= 2){ w.execute += 10; w.recruit += 4; w.imprison += 4; }                                    // 악명 높은 명장·충신
+  if (Number(c.size) >= 3){ w.execute += 6; w.ransom += 8; }
+  let rel = 0; try { rel = (typeof diploRel === 'function') ? (diploRel(c.faction) || 0) : 0; } catch (e){ rel = 0; }
+  if (rel <= -60){ w.execute += 20; w.recruit -= 12; w.ransom -= 8; w.imprison -= 2; }                    // 적대 세력 적장
+  else if (rel >= 40){ w.ransom += 10; w.recruit += 8; w.execute -= 8; }                                   // 우호 세력 적장
+  const dip = (Number(s.diplo) || 50) - 50;                                                               // 상관 성향: 외교형 → 송환·등용 / 강경형 → 수감·처형
+  w.recruit += dip * 0.35; w.ransom += dip * 0.5; w.execute -= dip * 0.3; w.imprison -= dip * 0.2;
+  const rep = Number(state.reputation) || 0;
+  if (rep < 30) w.recruit -= 10; else w.recruit += Math.min(12, (rep - 30) * 0.3);                         // 명성 30 이상에서 설득 등용
+  const wl = (state.wanted && state.wanted[c.faction] && state.wanted[c.faction].level) || 0;
+  if (wl){ w.execute += wl * 3; w.recruit -= wl * 3; }
+  CP_VERDICTS.forEach(k => { w[k] = Math.max(1, w[k]); });
+  return w;
+}
+function cpDecideVerdict(c, opts){
+  opts = opts || {};
+  if (opts.force && CP_VERDICTS.indexOf(opts.force) >= 0) return opts.force;
+  const w = cpVerdictWeights(c || {});
+  const total = CP_VERDICTS.reduce((a, k) => a + w[k], 0);
+  let r = (typeof opts.r01 === 'number' ? opts.r01 : Math.random()) * total;
+  for (const k of CP_VERDICTS){ r -= w[k]; if (r < 0) return k; }
+  return 'imprison';
+}
+/* 거리 기반 본진 파발 일수(서면 보고 파발과 같은 기준) + 본진 심리 2~3일 · 상한 60일 */
+function cpVerdictDelayDays(c, entry){
+  let base = 4;
+  try { if (typeof superiorReportLetterQuote === 'function'){ const q = superiorReportLetterQuote(); if (q && q.days) base = q.days; } } catch (e){}
+  const seed = 'cv:' + ((entry && entry.name) || (c && c.name) || '') + ':' + ((state && state.dayCount) || 0);
+  const mind = 2 + Math.floor(hash01(seed) * 2);   // 2~3일
+  return Math.min(60, Math.max(4, base + mind));
+}
+function cpApplyVerdictEffects(entry, verdict){
+  const s = (state && state.superior) || {};
+  const out = { silver: 0, rel: 0 };
+  if (!entry || !state) return out;
+  if (verdict === 'recruit'){
+    s.retainedCaptains = Array.isArray(s.retainedCaptains) ? s.retainedCaptains : [];
+    if (s.retainedCaptains.indexOf(entry.name) < 0) s.retainedCaptains.push(entry.name);
+  } else if (verdict === 'imprison'){
+    s.imprisonedCaptains = Array.isArray(s.imprisonedCaptains) ? s.imprisonedCaptains : [];
+    if (s.imprisonedCaptains.indexOf(entry.name) < 0) s.imprisonedCaptains.push(entry.name);
+  } else if (verdict === 'ransom'){
+    const gain = Math.max(10, Math.round((Number(entry.ransom) || 100) * 0.15));
+    state.silver = (state.silver || 0) + gain;
+    out.silver = gain;
+    if (entry.faction && typeof diploAdjust === 'function'){ try { diploAdjust(entry.faction, 2); out.rel = 2; } catch (e){} }
+  } else if (verdict === 'execute'){
+    registerDeadHero({ id: entry.img || entry.kindId || undefined, name: entry.name, faction: entry.faction || '무소속' }, '상관 본진 군법 처형');
+    state.fear = (state.fear || 0) + 1;
+    state.stats = state.stats || {};
+    state.stats.superiorExecuted = (state.stats.superiorExecuted || 0) + 1;
+  }
+  return out;
+}
+function cpVerdictSentence(entry, dispatch){
+  const sn = (state && state.superior && state.superior.name) || '상관';
+  const nm = (entry && entry.name) || '적장';
+  const v = entry && entry.verdict;
+  const tail = entry.verdictSilver ? ` (은화 +${fmt(entry.verdictSilver)}냥 · ${entry.faction || '세력'} 우호 +${entry.verdictRel || 2})` : '';
+  if (dispatch){
+    if (v === 'recruit') return `${sn}${josaPart(sn, '이/가')} 압송한 ${nm}${josaPart(nm, '을/를')} 등용해 휘하에 편입했다.`;
+    if (v === 'imprison') return `${sn}${josaPart(sn, '이/가')} 압송한 ${nm}${josaPart(nm, '을/를')} 본진 옥사에 수감했다.`;
+    if (v === 'ransom') return `${sn}${josaPart(sn, '이/가')} 압송한 ${nm}${josaPart(nm, '을/를')} 협상으로 본국에 송환했다.${tail}`;
+    if (v === 'execute') return `${sn}${josaPart(sn, '이/가')} 압송한 ${nm}${josaPart(nm, '을/를')} 군법에 따라 본진에서 효수했다.`;
+  } else {
+    if (v === 'recruit') return `상관 ${sn}${josaPart(sn, '이/가')} 압송한 ${nm}${josaPart(nm, '을/를')} 설득해 휘하 장수로 편입했다.`;
+    if (v === 'imprison') return `${nm}${josaPart(nm, '이/가')} 본진 옥사에 수감되었다.`;
+    if (v === 'ransom') return `${nm}${josaPart(nm, '이/가')} 협상으로 본국에 송환되었다.${tail}`;
+    if (v === 'execute') return `${nm}${josaPart(nm, '이/가')} 군법에 따라 본진에서 효수되었다.`;
+  }
+  return `${nm}${josaPart(nm, '은/는')} 상관의 처분을 기다린다.`;
+}
+function cpVerdictDetail(entry){
+  const v = entry && entry.verdict;
+  if (v === 'recruit') return '휘하 장수로 편입';
+  if (v === 'imprison') return '본진 옥사 수감';
+  if (v === 'ransom') return `협상 송환${entry.verdictSilver ? ' · 은화 +' + fmt(entry.verdictSilver) + '냥' : ''}`;
+  if (v === 'execute') return '군법 효수';
+  return '판결 대기';
+}
+function cpVerdictToastLine(entry, dispatch){
+  if (dispatch) return `✉️ 본진 파발 — ${cpVerdictSentence(entry, true)}`;
+  const sn = (state && state.superior && state.superior.name) || '상관';
+  return `⚖️ 상관 ${sn} 처분 — ${entry.name} ${cpVerdictDetail(entry)}`;
+}
+function cpVerdictHistoryLine(entry, dispatch){
+  if (dispatch) return cpVerdictToastLine(entry, true);
+  const sn = (state && state.superior && state.superior.name) || '상관';
+  return `⚖️ 상관 ${sn} 처분 — ${cpVerdictSentence(entry, false)}`;
+}
+function cpVerdictResultLine(entry){ return `⚖️ 처분 — ${cpVerdictSentence(entry, false)}`; }
+function cpVerdictPendingLine(entry){
+  const left = Math.max(0, ((entry && entry.verdictDueDay) || 0) - (state.dayCount || 0));
+  return `⏳ 처분 대기 — 본진 파발 D-${left}일 후 도착 예정`;
+}
+function cpResolveHandoverVerdict(entry, opts){
+  opts = opts || {};
+  if (!state || !entry) return null;
+  const verdict = cpDecideVerdict(entry, opts);
+  entry.verdict = verdict;
+  const fx = cpApplyVerdictEffects(entry, verdict);
+  entry.verdictSilver = fx.silver || 0;
+  entry.verdictRel = fx.rel || 0;
+  entry.verdictPending = false;
+  entry.verdictNotified = true;
+  entry.verdictDay = state.dayCount || 0;
+  const dispatch = !!opts.dispatch;
+  entry.verdictMode = entry.verdictMode || (dispatch ? 'dispatch' : 'immediate');
+  const s = state.superior || {};
+  s.recentVerdict = { name: entry.name, verdict: entry.verdict, day: state.dayCount || 0, dispatch: dispatch, text: cpVerdictHistoryLine(entry, dispatch) };
+  if (typeof v35History === 'function') v35History('verdict', cpVerdictHistoryLine(entry, dispatch));
+  return { entry, verdict: entry.verdict, line: cpVerdictToastLine(entry, dispatch), sentence: cpVerdictSentence(entry, dispatch) };
+}
+/* advanceDay 틱 — 판결 예정일이 된 압송 적장에게 본진 파발 통지 */
+function cpVerdictTick(){
+  if (!state || !Array.isArray(state.handedOver) || !state.handedOver.length) return 0;
+  const now = state.dayCount || 0;
+  let n = 0, lastLine = '';
+  state.handedOver.forEach(e => {
+    if (!e || e.verdictPending !== true) return;   // 구세이브(필드 없음)는 대상 아님 — 스팸 0
+    if (now < (e.verdictDueDay || 0)) return;
+    const res = cpResolveHandoverVerdict(e, { dispatch: true });
+    if (res){ n++; lastLine = res.line; }
+  });
+  if (n){
+    if (typeof toast === 'function' && lastLine) toast(lastLine, 3800);
+    if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
+    if (typeof renderHUD === 'function') renderHUD(true);
+    saveGame(true);
+  }
+  return n;
+}
+function cpHanoverEntryByName(name){
+  if (!state || !name || !Array.isArray(state.handedOver)) return null;
+  return state.handedOver.find(e => e && e.name === name) || null;
+}
+/* 구세이브 호환 — verdict 필드가 없는 압송 기록은 과거 건으로 조용히 정리 */
+function cpVerdictNormalizeLoaded(){
+  if (!state || !Array.isArray(state.handedOver)) return;
+  state.handedOver.forEach(e => {
+    if (!e) return;
+    if (e.verdictPending === undefined && e.verdict === undefined && e.verdictNotified === undefined){
+      e.verdictPending = false; e.verdict = null; e.verdictNotified = true;
+      e.verdictMode = e.verdictMode || 'dispatch'; e.verdictDueDay = e.verdictDueDay || null;
+    }
+  });
+}
+/* 상관 명령 모달 1줄 — 최근 처분 + 판결 대기 */
+function superiorVerdictRecentHtml(){
+  if (!state || !state.superior) return '';
+  const s = state.superior;
+  const pend = (state.handedOver || []).filter(e => e && e.verdictPending === true);
+  let html = '';
+  if (pend.length){
+    const nextDue = Math.min.apply(null, pend.map(e => e.verdictDueDay || 0));
+    const left = Math.max(0, nextDue - (state.dayCount || 0));
+    html += `<div class="ps-note" id="sv-verdict-pending">⏳ 압송 적장 처분 대기 ${pend.length}건 — 다음 본진 파발 D-${left}</div>`;
+  }
+  if (s.recentVerdict && s.recentVerdict.text){
+    html += `<div class="ps-note" id="sv-verdict-recent">${esc(s.recentVerdict.text)}</div>`;
+  }
+  return html;
+}
+/* 포로 관리(도감) — 상관께 압송한 적장 목록 + 처분 상태 배지 */
+function cpHandedOverListHtml(){
+  const list = (state && state.handedOver) || [];
+  if (!list.length) return '';
+  const rows = list.slice().reverse().slice(0, 20).map(e => `<div class="cp-handed-row" data-name="${esc(e.name)}" data-verdict="${esc(e.verdict || '')}" data-pending="${e.verdictPending === true ? '1' : '0'}" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:3px 0;border-bottom:1px dashed #e2d6c0;"><b>${esc(e.name)}</b> <span class="tiny">${esc(e.faction || '')}</span> <span class="loy lt-mid">${esc(cpVerdictBadge(e))}</span></div>`).join('');
+  return `<div class="sect-t" id="cp-handedover-ttl">🫡 상관께 압송한 적장 (${list.length}명)</div><div class="cp-handedover-list" id="cp-handedover-list">${rows}</div>`;
+}
 /* ---------- v3.9.56 — 상관께 압송·인계(부하 신분 기본) · 등용 건의 ---------- */
 function cpHandoverReward(c){
   const tier = cpFameTier(c);
@@ -22017,8 +22239,8 @@ function cpHandoverReward(c){
 function captureHandover(c, opts){
   opts = opts || {};
   c = c || (state && state.pendingCapture);
-  if (!state || !c) return;
-  if (!state.superior){ toast('상관이 없습니다 — 독립 항해자로서 직접 처분하세요', 2200); return; }
+  if (!state || !c) return null;
+  if (!state.superior){ toast('상관이 없습니다 — 독립 항해자로서 직접 처분하세요', 2200); return null; }
   const s = state.superior;
   const rw = cpHandoverReward(c);
   const up = (typeof superiorAddMerit === 'function') ? superiorAddMerit(rw.merit) : null;
@@ -22026,7 +22248,25 @@ function captureHandover(c, opts){
   state.reputation = (state.reputation || 0) + rw.rep;
   state.silver = (state.silver || 0) + rw.silver;
   state.handedOver = state.handedOver || [];
-  if (!state.handedOver.some(x => x && x.name === c.name)) state.handedOver.push({ name: c.name, img: c.img || null, kindId: c.kindId || null, faction: c.faction || null, day: state.dayCount || 0 });
+  let entry = state.handedOver.find(x => x && x.name === c.name) || null;
+  if (!entry){
+    entry = { name: c.name, img: c.img || null, kindId: c.kindId || null, faction: c.faction || null, day: state.dayCount || 0,
+      kind: c.kind || null, role: c.role || null, ransom: c.ransom || 100, loyalty: (c.loyalty != null ? c.loyalty : null), size: c.size || 1 };
+    state.handedOver.push(entry);
+  }
+  // v3.9.61 — 압송 후속 처분: 동행 중(superiorIsFleetAccompanied) 또는 상관 항구 정박 중(superiorReportAtHome) → 즉시(0일)
+  //            단독·원거리 → verdictPending + 본진 파발(거리 기반 + 심리 2~3일 · 상한 60일) 후 통지
+  const _immVerdict = ((typeof superiorIsFleetAccompanied === 'function' && superiorIsFleetAccompanied()) ||
+                       (typeof superiorReportAtHome === 'function' && superiorReportAtHome()));
+  let vres = null;
+  if (_immVerdict){
+    entry.verdictMode = 'immediate'; entry.verdictPending = false; entry.verdictDueDay = state.dayCount || 0;
+    entry.verdict = null; entry.verdictNotified = false;
+  } else {
+    entry.verdictMode = 'dispatch'; entry.verdictPending = true;
+    entry.verdictDueDay = (state.dayCount || 0) + cpVerdictDelayDays(c, entry);
+    entry.verdict = null; entry.verdictNotified = false;
+  }
   state.captives = (state.captives || []).filter(x => x.name !== c.name);   // 사적 수감 금지
   if (state.pendingCapture && state.pendingCapture.name === c.name) state.pendingCapture = null;
   if (typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();
@@ -22034,6 +22274,10 @@ function captureHandover(c, opts){
   v35History('handover', opts.afterRecommendFail
     ? `📜 등용 건의 거부 — ${c.name} (${Math.round(opts.pct || 0)}%) · 🫡 상관 ${s.name}에게 압송·인계 — 공적 +${rw.merit} · 신뢰 +${rw.trust} · 명성 +${rw.rep} · 포상 은화 +${rw.silver}냥`
     : `🫡 적장 ${c.name} 상관 ${s.name}에게 압송·인계 — 공적 +${rw.merit} · 신뢰 +${rw.trust} · 명성 +${rw.rep} · 포상 은화 +${rw.silver}냥`);
+  if (_immVerdict){
+    vres = cpResolveHandoverVerdict(entry, { force: opts.forceVerdict, r01: opts.r01 });
+    if (vres && !opts.auto && !opts.noToast && typeof toast === 'function') toast(vres.line, 3400);
+  }
   if (up && typeof checkRank === 'function') checkRank(true);
   if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
   if (typeof refreshCommandLine === 'function') refreshCommandLine();
@@ -22047,11 +22291,13 @@ function captureHandover(c, opts){
         <div><span>명성</span><b>+${rw.rep}</b></div>
         <div><span>포상 은화</span><b>+${fmt(rw.silver)}냥</b></div>
         <div><span>상관</span><b>${esc(s.name)}</b></div>
-        <div><span>처분</span><b>상관 판단</b></div>
+        <div><span>처분</span><b id="cp-handover-verdict-badge">${esc(cpVerdictBadge(entry))}</b></div>
       </div>
-      <div class="bt-res-loot" id="cp-handover-note">${opts.afterRecommendFail ? `등용 건의가 거절되어 거절만 기록하고 <b>${esc(s.name)}</b>에게 넘겼다. ` : ''}적장의 처분은 이제 <b>${esc(s.name)}</b>의 몫이다 — 이 바다의 포로막에는 넣지 않는다.</div>
+      <div class="bt-res-loot" id="cp-handover-verdict" data-mode="${esc(entry.verdictMode || '')}" data-verdict="${esc(entry.verdict || '')}">${entry.verdictMode === 'immediate' ? esc(cpVerdictResultLine(entry)) : esc(cpVerdictPendingLine(entry))}</div>
+      <div class="bt-res-loot" id="cp-handover-note">${opts.afterRecommendFail ? `등용 건의가 거절되어 거절만 기록하고 <b>${esc(s.name)}</b>에게 넘겼다. ` : ''}적장의 처분은 이제 <b>${esc(s.name)}</b>의 몫이다 — 이 바다의 포로막에는 넣지 않는다.${entry.verdictMode === 'immediate' ? ' 동행 중이어서 상관이 그 자리에서 처분을 내렸다.' : ' 단독 압송이라 처분 통지는 본진 파발로 도착한다.'}</div>
     </div>`);
   renderHUD(true); saveGame(true);
+  return { entry, mode: entry.verdictMode, verdict: entry.verdict, line: vres ? vres.line : '', sentence: vres ? vres.sentence : '' };
 }
 /* ---------- 처형·추방 ---------- */
 function captureDispose(how){
@@ -22136,7 +22382,7 @@ function openCaptivesModal(){
   const deadTxt = dead.length ? dead.slice(-12).map(d => `<span class="dead-chip">🪦 ${esc(d.name)} <span class="tiny">(${esc(d.cause)})</span></span>`).join(' ') : '<span class="muted">없음</span>';
   openSimpleModal('⛓ 포로 관리 (' + list.length + '명)',
     `<div class="sect-t" style="margin-top:0;">보유 포로 ${list.length}명</div>${state._cpFailNote ? `<div class="ps-note" id="cp-fail-note">${esc(state._cpFailNote)}</div>` : ''}${rows}` +
-    `<div class="sect-t">🪦 전사자 명부 (${dead.length}명)</div><div class="dead-list">${deadTxt}</div>`);
+    `<div class="sect-t">🪦 전사자 명부 (${dead.length}명)</div><div class="dead-list">${deadTxt}</div>` + ((typeof cpHandedOverListHtml === 'function') ? cpHandedOverListHtml() : ''));
 }
 
 function captiveById(id){ return (state.captives || []).find(c => c.id === id) || null; }
@@ -22564,6 +22810,7 @@ function v35AfterLoad(){
   if (typeof v37AfterLoad === 'function') v37AfterLoad();   // v3.7 — 외교 우호도·수배 기본값 보충
   state.captives = state.captives || [];
   state.handedOver = state.handedOver || [];   // v3.9.56 — 상관께 압송·인계한 적장
+  if (typeof cpVerdictNormalizeLoaded === 'function') cpVerdictNormalizeLoaded();   // v3.9.61 — 구세이브(처분 필드 없음) 과거 건으로 정리
   state.deadHeroes = state.deadHeroes || [];
   state.pendingCapture = state.pendingCapture || null;
   state.pendingDeath = state.pendingDeath || null;
