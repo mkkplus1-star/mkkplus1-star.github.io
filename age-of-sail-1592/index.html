@@ -6399,6 +6399,7 @@ function openEvent(e){
     `<p class="ev-text">${esc(e.text)}</p>` +
     `<div class="ev-choices">` + e.choices.map((ch, i) => `<button class="paper-btn" onclick="chooseEvent('${e.id}',${i})">${esc(ch.label)}</button>`).join('') + `</div>`;
   document.getElementById('modal-generic').classList.add('show');
+  if (typeof ostAdMarkModal === 'function') ostAdMarkModal('history_event');   // v3.9.53 — history event modal closed -> interstitial candidate
   sfx('drum'); addLog('📜 ' + e.title);
 }
 function applyEventFx(fx){
@@ -6767,7 +6768,7 @@ function enterCurrentPort(preferredId){
   if (p.virtual && !p.realInland && typeof collabOnEnterIsland === 'function') collabOnEnterIsland(p);   
   if (typeof celebTriggerOnPortEnter === 'function') celebTriggerOnPortEnter(p.id);    
   if (typeof campaignOnPortEnter === 'function') campaignOnPortEnter(p.id);           // v3.9.44 — main story campaign dock check
-  if (typeof ostAdNotePortEntered === 'function') ostAdNotePortEntered();              
+  if (typeof ostAdNotePortEntered === 'function') ostAdNotePortEntered();              /* v3.9.53 — counter only (no interstitial on port entry; early 2-entry protection) */
   if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons();      
   if (typeof dockedPortNotice === 'function') dockedPortNotice(p);                      // v3.9.21 — docked-ships notice at this port
   if (typeof crewPortEntryDesertCheck === 'function') crewPortEntryDesertCheck(p);     // v3.9.26 — port-entry desertion check for officers pending at sea
@@ -9622,15 +9623,18 @@ function betrayerDeal(b){
 }
 
 
-function openSimpleModal(title, html){
+function openSimpleModal(title, html, opts){
   document.getElementById('mg-title').textContent = title;
   document.getElementById('mg-body').innerHTML = html;
   const cb = document.getElementById('mg-close'); if (cb) cb.style.display = '';
-  document.getElementById('modal-generic').classList.add('show');
+  const _mg = document.getElementById('modal-generic');
+  if (_mg.dataset) _mg.dataset.adReason = (opts && opts.adReason) ? opts.adReason : '';   // v3.9.53 — interstitial reason marker (cleared when empty)
+  _mg.classList.add('show');
 }
 function closeGenericModal(opts){
   const _mgb = document.getElementById('mg-body');
   const _wasBattleResult = !!(_mgb && _mgb.querySelector('#bt-result, #lb-result'));   
+  const _adMarked = (typeof ostAdTakeModalReason === 'function') ? ostAdTakeModalReason() : '';   // v3.9.53 — duel / history event / chapter clear marker (read & cleared)
   document.getElementById('modal-generic').classList.remove('show');
   const cb = document.getElementById('mg-close'); if (cb) cb.style.display = '';
   fleetPending = null;
@@ -9659,7 +9663,12 @@ function closeGenericModal(opts){
     if (typeof checkFormerSuperiorReunion === 'function') checkFormerSuperiorReunion({ retry: true });
   }, 420);
   
-  if (_wasBattleResult && typeof ostAdMaybeInterstitial === 'function') setTimeout(() => { ostAdMaybeInterstitial('battle_result'); }, 350);
+  // v3.9.53 — interstitial only right after naval/siege result, duel result, history event, chapter clear modal closes
+  //   (no port entry · re-check busy 600ms later · 600s gap / 3 per day / early protection / empty placement never called)
+  if (typeof ostAdScheduleInterstitial === 'function'){
+    const _adReason = _wasBattleResult ? 'battle_result' : _adMarked;
+    if (_adReason) ostAdScheduleInterstitial(_adReason, 600);
+  }
 }
 function openGoalModal(intro){
   const rows = REGIONS.map(r => {
@@ -9977,12 +9986,12 @@ function endDuel(){
     const preRank = state.rankIdx || 0; checkRank(true);
     const rankNote = (state.rankIdx || 0) > preRank ? ' · 🎖 ' + RANKS[state.rankIdx].name : '';
     sfx('win');
-    openSimpleModal('🤺 Duel Won', `<p>${esc(nm)}  commander defeated!</p><p class="tiny" style="margin-top:5px;">Ducats +80 · Renown +4 · battle status +3 ·  ${state.stats.duels} wins${rankNote}</p>${_v37Html}`);
+    openSimpleModal('🤺 Duel Won', `<p>${esc(nm)}  commander defeated!</p><p class="tiny" style="margin-top:5px;">Ducats +80 · Renown +4 · battle status +3 ·  ${state.stats.duels} wins${rankNote}</p>${_v37Html}`, { adReason: 'duel_end' });
     if (typeof v35DuelWinCapture === 'function') v35DuelWinCapture(nm, dkind, dimg, dcmd, dfac);
   } else {
     state.morale = clamp(state.morale - 8, 0, 100); sfx('lose');
     if (typeof tryPlayerDeath === 'function' && tryPlayerDeath('Duel — Mortal Wound', 3)) { renderHUD(true); saveGame(true); return; }
-    openSimpleModal('🤺 Duel Lost', `<p>The enemy captain's blade struck first. (Morale -8)</p>${_v37Html}`);
+    openSimpleModal('🤺 Duel Lost', `<p>The enemy captain's blade struck first. (Morale -8)</p>${_v37Html}`, { adReason: 'duel_end' });
   }
   checkRegions(); renderHUD(true); saveGame(true);
 }
@@ -10650,12 +10659,12 @@ function startNavalBattle(enemyName, portId, opts = {}){
   const _btEnBadge = document.getElementById('bt-en-badge');
   if (_btEnBadge) _btEnBadge.innerHTML = (typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: enemyCom.name, kindId: enemyCom.kindId, img: enemyCom.img || opts.img, faction: enemyCom.faction, poolKey: enemyCom.poolKey }) : '';
   document.getElementById('bt-speed').textContent = '1×';
-  // v3.9.47 — enemy fleet type badge line (type · ships · difficulty · renown/merit grade · conditions)
+  // v3.9.53 — one-line badge trimmed for 390px (nowrap kept · no ellipsis): type · ships · difficulty · first condition (+N). Renown/merit grade stays in the encounter modal
   const _ftEl = document.getElementById('bt-fleet-type');
   if (_ftEl){
-    const _gr = BT_FAME_GRADE_LABEL[comp.grade] || '';
-    const _cn = (comp.cond && comp.cond.notes && comp.cond.notes.length) ? ' · ' + comp.cond.notes.join('·') : '';
-    _ftEl.textContent = `${_ti.icon} ${_ti.name} · ${comp.total} ships · Difficulty ${btDiffStars(comp.diff)} ${BT_DIFF_LABEL[clamp(comp.diff, 1, 5) - 1]} · Renown ${comp.fame} · Merit ${comp.merit} (${_gr})${_cn}`;
+    const _notes = (comp.cond && comp.cond.notes) ? comp.cond.notes : [];
+    const _cn = _notes.length ? ' · ' + _notes[0] + (_notes.length > 1 ? '+' + (_notes.length - 1) : '') : '';
+    _ftEl.textContent = `${_ti.icon} ${_ti.name} · ${comp.total} ships · Difficulty ${BT_DIFF_LABEL[clamp(comp.diff, 1, 5) - 1]}${_cn}`;
     _ftEl.style.display = '';
   }
   document.getElementById('modal-battle').classList.add('show');
@@ -18136,7 +18145,7 @@ function superiorReunionDuelAfter(fid, win, cancelled){
       <div class="bt-res-loot">${esc(msg)}</div>
       <div class="bt-res-loot ps-quote-line">${esc(nm)}: “${esc(line)}”</div>
       <div style="margin-top:6px;text-align:center;"><button class="primary" id="sv-ru-duel-close" onclick="closeGenericModal()">Sail on</button></div>
-    </div>`);
+    </div>`, { adReason: 'duel_end' });
   return { choice: 'duel', win: !!win, msg };
 }
 function superiorReunionChoose(choice){
@@ -22669,7 +22678,7 @@ function v36NextSuperiorCandidate(pd){
 }
 
 
-function v36SuccFinish(html, title, historyText, type){
+function v36SuccFinish(html, title, historyText, type, opts){
   const pd = state.pendingSuperiorDeath;
   closeSuperiorDeathModal();
   state.pendingSuperiorDeath = null;
@@ -22683,7 +22692,7 @@ function v36SuccFinish(html, title, historyText, type){
   renderHUD(true);
   try { drawMap(); } catch (e) {}
   saveGame(true);
-  openSimpleModal(title, html);
+  openSimpleModal(title, html, opts);
 }
 function v36GrantLegacy(pd, frac, mode){
   const L = pd.legacy || {};
@@ -22776,7 +22785,7 @@ function succDuelAfter(win, cancelled){
     const g = v36GrantLegacy(pd, 1, { branch: 'B', act: 'duel' });
     const rvName = pd.rival ? pd.rival.name : 'Rival';
     const txt = `⚔ ${rvName} — defeated and inherited  ${pd.name} takes over the fleet — Ducats +${g.silver}  · Troops +${g.troops}  · Ships  ${g.ship || '—'}  · Strongholds  ${g.ports.length} strongholds · Officer  ${g.officer ? g.officer.name : '—'}  · Renown +${g.rep}`;
-    v36SuccFinish(v36LegacyHtml(pd, g, { branch: 'B', act: 'duel' }, `<b>⚔ Duel Victory</b> — ${esc(rvName)} and proved your right to succeed. <b>⚓ Direct command of the entire fleet unlocked!</b>`), `⚔ Duel Victory —  ${pd.name} takes over`, txt, 'succession');
+    v36SuccFinish(v36LegacyHtml(pd, g, { branch: 'B', act: 'duel' }, `<b>⚔ Duel Victory</b> — ${esc(rvName)} and proved your right to succeed. <b>⚓ Direct command of the entire fleet unlocked!</b>`), `⚔ Duel Victory —  ${pd.name} takes over`, txt, 'succession', { adReason: 'duel_end' });
     sfx('win');
   } else {
     const sev = v36SeveranceHtml(pd, 'duel-lose');
@@ -22791,7 +22800,7 @@ function succDuelAfter(win, cancelled){
         </div>
         <div class="bt-res-loot"><b>⚓ Direct command of the entire fleet unlocked!</b>  — you yielded the succession, but the ships and men are still in your hands.</div>
       </div>`;
-    v36SuccFinish(body, '⚔ Duel lost — severance 250 Ducats · independence', `⚔ Succession contest lost — severance 250 Ducats · Renown +3 · independent (no inheritance)`, 'succession');
+    v36SuccFinish(body, '⚔ Duel lost — severance 250 Ducats · independence', `⚔ Succession contest lost — severance 250 Ducats · Renown +3 · independent (no inheritance)`, 'succession', { adReason: 'duel_end' });
     sfx('lose');
   }
 }
@@ -24840,6 +24849,7 @@ function ev38InstallEventEngine(){
         return `<button class="paper-btn ev-choice${c.loc ? ' ev-loc' : ''}" id="ev-choice-${i}" ${dis ? 'disabled' : ''} onclick="chooseEvent('${e.id}',${i})">${esc(c.label)}${extra}</button>`;
       }).join('') + `</div>`;
     document.getElementById('modal-generic').classList.add('show');
+    if (typeof ostAdMarkModal === 'function') ostAdMarkModal('history_event');   // v3.9.53 — history event modal closed -> interstitial candidate
     sfx('drum'); addLog('📜 ' + e.title);
     return null;
   };
@@ -30359,6 +30369,9 @@ const OST_AD_INTERSTITIAL_DAILY_MAX = 3;
 const OST_AD_FIRST_PROTECT_MS = 180000;       
 const OST_AD_PROTECT_ENTRIES = 2;             
 const OST_AD_REWARDED_DAILY_MAX = 5;          
+/* v3.9.53 — interstitial timings: port_enter removed -> battle/siege result, duel, history event, chapter clear */
+const OST_AD_INTERSTITIAL_REASONS = ['battle_result', 'duel_end', 'history_event', 'chapter_clear'];
+const OST_AD_TRIGGER_DELAY_MS = 600;          // re-check busy 600ms after the result modal closes
 
 function ostAdTodayKey(){
   const d = new Date();
@@ -30410,7 +30423,7 @@ function ostAdInterstitialStatus(reason){
   const s = ostAdState();
   const now = Date.now();
   const hasPlacement = ostAdInterstitialAvailable();
-  const okReason = (reason === 'port_enter' || reason === 'battle_result');
+  const okReason = OST_AD_INTERSTITIAL_REASONS.indexOf(reason) >= 0;   // v3.9.53 — port_enter removed; only the 4 result reasons
   const elapsed = s.startedAt ? now - s.startedAt : 0;
   const protectTime = elapsed >= OST_AD_FIRST_PROTECT_MS;
   const protectEntry = (s.entries || 0) >= OST_AD_PROTECT_ENTRIES;
@@ -30440,14 +30453,29 @@ function ostAdMaybeInterstitial(reason){
   try { Promise.resolve(b.showInterstitial({ placementId: pid })).catch(() => {}); } catch (e){}
   return true;
 }
+/* v3.9.53 — schedule 600ms after the result modal closes (re-checks busy) · ignores a duplicate schedule for the same reason */
+const _ostAdLastScheduled = { reason: '', at: 0 };
+function ostAdScheduleInterstitial(reason, delayMs){
+  const now = Date.now();
+  if (_ostAdLastScheduled.reason === reason && (now - _ostAdLastScheduled.at) < 1200) return null;
+  _ostAdLastScheduled.reason = reason; _ostAdLastScheduled.at = now;
+  const d = (typeof delayMs === 'number' && delayMs >= 0) ? delayMs : OST_AD_TRIGGER_DELAY_MS;
+  return setTimeout(() => { try { ostAdMaybeInterstitial(reason); } catch (e){} }, d);
+}
+/* mark the interstitial reason on the result modal (openSimpleModal / openEvent write, closeGenericModal reads and clears) */
+function ostAdMarkModal(reason){
+  try { const m = document.getElementById('modal-generic'); if (m && m.dataset) m.dataset.adReason = reason || ''; } catch (e){}
+}
+function ostAdTakeModalReason(){
+  try { const m = document.getElementById('modal-generic'); if (m && m.dataset && m.dataset.adReason){ const r = m.dataset.adReason; m.dataset.adReason = ''; return r; } } catch (e){}
+  return '';
+}
+/* v3.9.53 — no interstitial on port entry; only count entries for the early 2-entry protection */
 function ostAdNotePortEntered(){
   const s = ostAdState();
   if (!s.startedAt) s.startedAt = Date.now();
   s.entries = (s.entries || 0) + 1;
   ostAdSaveState(s);
-  if (ostAdInterstitialAvailable()){
-    setTimeout(() => { ostAdMaybeInterstitial('port_enter'); }, 650);   
-  }
   return s.entries;
 }
 
@@ -35505,6 +35533,7 @@ function campaignOpenComplete(){
       <div class="cmp-acts"><button class="primary" id="campaign-next-btn" onclick="campaignAdvanceChapter()">${isLast ? '🌅 Finish the Grand Voyage' : 'Next chapter ▶'}</button></div>
     </div>`;
   openSimpleModal('📜 ' + campaignChapterTitle(ch) + ' — Complete', html);
+  if (typeof ostAdMarkModal === 'function') ostAdMarkModal('chapter_clear');   // v3.9.53 — chapter complete modal closed -> interstitial candidate
   saveGame(true);
   return true;
 }
@@ -35541,11 +35570,13 @@ function campaignAdvanceChapter(){
     if (typeof sfx === 'function') sfx('win');
     renderHUD(true); saveGame(true);
     campaignOpenEnding();
+    if (typeof ostAdMarkModal === 'function') ostAdMarkModal('chapter_clear');   // v3.9.53 — also count the finale ending modal as chapter clear
     return;
   }
   C.chapter = idx + 1; C.seen = []; C.trade = 0; C.battle = 0; C.relic = 0;
   renderHUD(true); saveGame(true);
   campaignOpenChapterIntro();
+  if (typeof ostAdMarkModal === 'function') ostAdMarkModal('chapter_clear');   // v3.9.53 — next-chapter intro modal also belongs to the chapter clear flow
 }
 
 /* ============================================================================

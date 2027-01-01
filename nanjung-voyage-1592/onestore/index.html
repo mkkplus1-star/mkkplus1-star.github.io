@@ -6442,6 +6442,7 @@ function openEvent(e){
     `<p class="ev-text">${esc(e.text)}</p>` +
     `<div class="ev-choices">` + e.choices.map((ch, i) => `<button class="paper-btn" onclick="chooseEvent('${e.id}',${i})">${esc(ch.label)}</button>`).join('') + `</div>`;
   document.getElementById('modal-generic').classList.add('show');
+  if (typeof ostAdMarkModal === 'function') ostAdMarkModal('history_event');   // v3.9.53 — 역사 이벤트 모달 닫힘 → 전면광고 후보
   sfx('drum'); addLog('📜 ' + e.title);
 }
 function applyEventFx(fx){
@@ -6811,7 +6812,7 @@ function enterCurrentPort(preferredId){
   if (p.virtual && !p.realInland && typeof collabOnEnterIsland === 'function') collabOnEnterIsland(p);   // v3.8.6 — 시공의 섬 입항 시 7인 콜라보 모달
   if (typeof celebTriggerOnPortEnter === 'function') celebTriggerOnPortEnter(p.id);    // v3.9.2 — 대륙별 유명인 연계 미션 트리거
   if (typeof campaignOnPortEnter === 'function') campaignOnPortEnter(p.id);           // v3.9.44 — 메인 스토리 캠페인 입항 판정
-  if (typeof ostAdNotePortEntered === 'function') ostAdNotePortEntered();              // v3.9.2 — 원스토어 전면광고 훅(입항 완료 직후 · 조건 충족 시에만)
+  if (typeof ostAdNotePortEntered === 'function') ostAdNotePortEntered();              // v3.9.53 — 입항 카운터만(전면광고 없음 · 첫 2입항 보호용)
   if (typeof ostAdRefreshPortButtons === 'function') ostAdRefreshPortButtons();      // v3.9.2 — 리워드 광고 버튼(지면 있을 때만 표시)
   if (typeof dockedPortNotice === 'function') dockedPortNotice(p);                      // v3.9.21 — 이 항구 계류 배 알림
   if (typeof crewPortEntryDesertCheck === 'function') crewPortEntryDesertCheck(p);     // v3.9.26 — 해상 불만 누적 부하 입항 시 탈주 판정
@@ -9666,15 +9667,18 @@ function betrayerDeal(b){
 }
 
 /* ===== 모달 · 메뉴 · 도감 · 목표 ===== */
-function openSimpleModal(title, html){
+function openSimpleModal(title, html, opts){
   document.getElementById('mg-title').textContent = title;
   document.getElementById('mg-body').innerHTML = html;
   const cb = document.getElementById('mg-close'); if (cb) cb.style.display = '';
-  document.getElementById('modal-generic').classList.add('show');
+  const _mg = document.getElementById('modal-generic');
+  if (_mg.dataset) _mg.dataset.adReason = (opts && opts.adReason) ? opts.adReason : '';   // v3.9.53 — 전면광고 사유 표식(없으면 지움)
+  _mg.classList.add('show');
 }
 function closeGenericModal(opts){
   const _mgb = document.getElementById('mg-body');
   const _wasBattleResult = !!(_mgb && _mgb.querySelector('#bt-result, #lb-result'));   // v3.9.2 — 해전/공성 결과창 닫기 판정
+  const _adMarked = (typeof ostAdTakeModalReason === 'function') ? ostAdTakeModalReason() : '';   // v3.9.53 — 일기토·역사 이벤트·챕터 완료 표식(읽고 지움)
   document.getElementById('modal-generic').classList.remove('show');
   const cb = document.getElementById('mg-close'); if (cb) cb.style.display = '';
   fleetPending = null;
@@ -9702,8 +9706,12 @@ function closeGenericModal(opts){
     // v3.9.36 — 대기 중인 옛 상관 재회 팝업
     if (typeof checkFormerSuperiorReunion === 'function') checkFormerSuperiorReunion({ retry: true });
   }, 420);
-  // v3.9.2 — 원스토어 전면광고: 해전/공성 결과창을 닫은 직후에만(텀 600초·일 3회·초반 보호·빈 지면 미호출)
-  if (_wasBattleResult && typeof ostAdMaybeInterstitial === 'function') setTimeout(() => { ostAdMaybeInterstitial('battle_result'); }, 350);
+  // v3.9.53 — 원스토어 전면광고: 해전·공성 결과 / 일기토 결과 / 역사 이벤트 / 챕터 완료 모달을 닫은 직후에만
+  //   (입항 제외 · 600ms 뒤 busy 재검사 — 그 사이 다른 모달이 떠 있으면 건너뜀 · 텀 600초·일 3회·초반 보호·빈 지면 미호출)
+  if (typeof ostAdScheduleInterstitial === 'function'){
+    const _adReason = _wasBattleResult ? 'battle_result' : _adMarked;
+    if (_adReason) ostAdScheduleInterstitial(_adReason, 600);
+  }
 }
 function openGoalModal(intro){
   const rows = REGIONS.map(r => {
@@ -10023,12 +10031,12 @@ function endDuel(){
     const preRank = state.rankIdx || 0; checkRank(true);
     const rankNote = (state.rankIdx || 0) > preRank ? ' · 🎖 ' + RANKS[state.rankIdx].name : '';
     sfx('win');
-    openSimpleModal('🤺 일기토 승리', `<p>${esc(nm)} 함장 격파!</p><p class="tiny" style="margin-top:5px;">은화 +80 · 명성 +4 · 전황 +3 · ${state.stats.duels}승${rankNote}</p>${_v37Html}`);
+    openSimpleModal('🤺 일기토 승리', `<p>${esc(nm)} 함장 격파!</p><p class="tiny" style="margin-top:5px;">은화 +80 · 명성 +4 · 전황 +3 · ${state.stats.duels}승${rankNote}</p>${_v37Html}`, { adReason: 'duel_end' });
     if (typeof v35DuelWinCapture === 'function') v35DuelWinCapture(nm, dkind, dimg, dcmd, dfac);
   } else {
     state.morale = clamp(state.morale - 8, 0, 100); sfx('lose');
     if (typeof tryPlayerDeath === 'function' && tryPlayerDeath('일기토 치명상', 3)) { renderHUD(true); saveGame(true); return; }
-    openSimpleModal('🤺 일기토 패배', `<p>적장의 칼이 먼저 닿았다. (사기 -8)</p>${_v37Html}`);
+    openSimpleModal('🤺 일기토 패배', `<p>적장의 칼이 먼저 닿았다. (사기 -8)</p>${_v37Html}`, { adReason: 'duel_end' });
   }
   checkRegions(); renderHUD(true); saveGame(true);
 }
@@ -10700,12 +10708,12 @@ function startNavalBattle(enemyName, portId, opts = {}){
   const _btEnBadge = document.getElementById('bt-en-badge');
   if (_btEnBadge) _btEnBadge.innerHTML = (typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: enemyCom.name, kindId: enemyCom.kindId, img: enemyCom.img || opts.img, faction: enemyCom.faction, poolKey: enemyCom.poolKey }) : '';
   document.getElementById('bt-speed').textContent = '1×';
-  // v3.9.47 — 적 함대 유형 배지 1줄 (유형 · 척수 · 난이도 · 명성/공적 등급 · 조건)
+  // v3.9.53 — 390px 1줄 축약(nowrap 유지 · 말줄임 0): 유형 · 척수 · 난이도 · 조건(첫 1개 + 나머지 개수). 명성/공적 등급은 조우 모달에서
   const _ftEl = document.getElementById('bt-fleet-type');
   if (_ftEl){
-    const _gr = BT_FAME_GRADE_LABEL[comp.grade] || '';
-    const _cn = (comp.cond && comp.cond.notes && comp.cond.notes.length) ? ' · ' + comp.cond.notes.join('·') : '';
-    _ftEl.textContent = `${_ti.icon} ${_ti.name} · 적 ${comp.total}척 · 난이도 ${btDiffStars(comp.diff)} ${BT_DIFF_LABEL[clamp(comp.diff, 1, 5) - 1]} · 명성 ${comp.fame} · 공적 ${comp.merit} (${_gr})${_cn}`;
+    const _notes = (comp.cond && comp.cond.notes) ? comp.cond.notes : [];
+    const _cn = _notes.length ? ' · ' + _notes[0] + (_notes.length > 1 ? '+' + (_notes.length - 1) : '') : '';
+    _ftEl.textContent = `${_ti.icon} ${_ti.name} · ${comp.total}척 · 난이도 ${BT_DIFF_LABEL[clamp(comp.diff, 1, 5) - 1]}${_cn}`;
     _ftEl.style.display = '';
   }
   document.getElementById('modal-battle').classList.add('show');
@@ -18210,7 +18218,7 @@ function superiorReunionDuelAfter(fid, win, cancelled){
       <div class="bt-res-loot">${esc(msg)}</div>
       <div class="bt-res-loot ps-quote-line">${esc(nm)}: “${esc(line)}”</div>
       <div style="margin-top:6px;text-align:center;"><button class="primary" id="sv-ru-duel-close" onclick="closeGenericModal()">계속 항해</button></div>
-    </div>`);
+    </div>`, { adReason: 'duel_end' });
   return { choice: 'duel', win: !!win, msg };
 }
 function superiorReunionChoose(choice){
@@ -22738,7 +22746,7 @@ function v36NextSuperiorCandidate(pd){
 }
 
 /* ---------- 결과 공통 마무리 ---------- */
-function v36SuccFinish(html, title, historyText, type){
+function v36SuccFinish(html, title, historyText, type, opts){
   const pd = state.pendingSuperiorDeath;
   closeSuperiorDeathModal();
   state.pendingSuperiorDeath = null;
@@ -22752,7 +22760,7 @@ function v36SuccFinish(html, title, historyText, type){
   renderHUD(true);
   try { drawMap(); } catch (e) {}
   saveGame(true);
-  openSimpleModal(title, html);
+  openSimpleModal(title, html, opts);
 }
 function v36GrantLegacy(pd, frac, mode){
   const L = pd.legacy || {};
@@ -22845,7 +22853,7 @@ function succDuelAfter(win, cancelled){
     const g = v36GrantLegacy(pd, 1, { branch: 'B', act: 'duel' });
     const rvName = pd.rival ? pd.rival.name : '라이벌';
     const txt = `⚔ ${rvName}을 꺾고 ${pd.name}의 뒤를 이어 함대 계승 — 은화 +${g.silver} · 병력 +${g.troops} · 함선 ${g.ship || '—'} · 거점 ${g.ports.length}곳 · 부관 ${g.officer ? g.officer.name : '—'} · 명성 +${g.rep}`;
-    v36SuccFinish(v36LegacyHtml(pd, g, { branch: 'B', act: 'duel' }, `<b>⚔ 일기토 승리</b> — ${esc(rvName)}을(를) 꺾고 후계를 증명했다. <b>⚓ 전 함대 직접 지휘 해금!</b>`), `⚔ 일기토 승리 — ${pd.name}의 뒤를 이어`, txt, 'succession');
+    v36SuccFinish(v36LegacyHtml(pd, g, { branch: 'B', act: 'duel' }, `<b>⚔ 일기토 승리</b> — ${esc(rvName)}을(를) 꺾고 후계를 증명했다. <b>⚓ 전 함대 직접 지휘 해금!</b>`), `⚔ 일기토 승리 — ${pd.name}의 뒤를 이어`, txt, 'succession', { adReason: 'duel_end' });
     sfx('win');
   } else {
     const sev = v36SeveranceHtml(pd, 'duel-lose');
@@ -22860,7 +22868,7 @@ function succDuelAfter(win, cancelled){
         </div>
         <div class="bt-res-loot"><b>⚓ 전 함대 직접 지휘 해금!</b> — 후계는 내주었지만, 배와 사람은 아직 내 손에 있다.</div>
       </div>`;
-    v36SuccFinish(body, '⚔ 일기토 패배 — 퇴직금 250냥 · 독립', `⚔ 후계 다툼 패배 — 퇴직금 250냥 · 명성 +3 · 독립 (유산 없음)`, 'succession');
+    v36SuccFinish(body, '⚔ 일기토 패배 — 퇴직금 250냥 · 독립', `⚔ 후계 다툼 패배 — 퇴직금 250냥 · 명성 +3 · 독립 (유산 없음)`, 'succession', { adReason: 'duel_end' });
     sfx('lose');
   }
 }
@@ -24910,6 +24918,7 @@ function ev38InstallEventEngine(){
         return `<button class="paper-btn ev-choice${c.loc ? ' ev-loc' : ''}" id="ev-choice-${i}" ${dis ? 'disabled' : ''} onclick="chooseEvent('${e.id}',${i})">${esc(c.label)}${extra}</button>`;
       }).join('') + `</div>`;
     document.getElementById('modal-generic').classList.add('show');
+    if (typeof ostAdMarkModal === 'function') ostAdMarkModal('history_event');   // v3.9.53 — 역사 이벤트 모달 닫힘 → 전면광고 후보
     sfx('drum'); addLog('📜 ' + e.title);
     return null;
   };
@@ -30406,7 +30415,8 @@ function celebOnNavalFinish(b, win){
    part 20 (v3.9.2) — 원스토어 광고 텀 훅 사전 탑재
    · 사용자 확정: 전면광고 최소 600초(10분) 간격 · 하루 최대 3회
    · 초반 보호: 게임 시작 후 첫 3분(180초) + 첫 입항 2회 완료 전 무광고
-   · 노출 시점: 입항 완료 직후 / 해전·공성 결과창 닫기 직후에만 (항해·전투·일기토 중·오클릭 금지)
+   · 노출 시점(v3.9.53): 해전·공성 결과 · 일기토 결과 · 역사 이벤트 · 캠페인 챕터 완료 모달을 닫은 직후에만
+     (항구 입항 제외 · 모든 훅 600ms 뒤 busy 재검사 · 항해·전투·일기토 중·오클릭 금지)
    · 리워드(자발 시청, 하루 최대 5회) 3곳: ① 항구 무료 보급/수리 ② 대양 긴급 식수 ③ 해전 패배 재도전 1회
    · window.__ONESTORE_ADS__.placements 값이 비어 있으면 버튼 숨김 + 광고 요청 절대 금지(웹/미발급 상태에서 에러 0)
    · one-bridge.js 의 PLACEMENTS 빈 값 규칙은 그대로 유지한다.
@@ -30417,6 +30427,9 @@ const OST_AD_INTERSTITIAL_DAILY_MAX = 3;      // 하루 최대 3회
 const OST_AD_FIRST_PROTECT_MS = 180000;       // 게임 시작 후 첫 3분(180초) 무광고
 const OST_AD_PROTECT_ENTRIES = 2;             // 첫 입항 2회 완료 전 무광고
 const OST_AD_REWARDED_DAILY_MAX = 5;          // 리워드 하루 최대 5회
+/* v3.9.53 — 전면광고 허용 시점: 입항(port_enter) 제거 → 해전·공성 결과 · 일기토 · 역사 이벤트 · 챕터 완료 */
+const OST_AD_INTERSTITIAL_REASONS = ['battle_result', 'duel_end', 'history_event', 'chapter_clear'];
+const OST_AD_TRIGGER_DELAY_MS = 600;          // 결과 모달이 닫힌 뒤 busy 재검사까지의 지연(500~700ms)
 
 function ostAdTodayKey(){
   const d = new Date();
@@ -30468,7 +30481,7 @@ function ostAdInterstitialStatus(reason){
   const s = ostAdState();
   const now = Date.now();
   const hasPlacement = ostAdInterstitialAvailable();
-  const okReason = (reason === 'port_enter' || reason === 'battle_result');
+  const okReason = OST_AD_INTERSTITIAL_REASONS.indexOf(reason) >= 0;   // v3.9.53 — 입항 제외 · 4종 결과 직후만
   const elapsed = s.startedAt ? now - s.startedAt : 0;
   const protectTime = elapsed >= OST_AD_FIRST_PROTECT_MS;
   const protectEntry = (s.entries || 0) >= OST_AD_PROTECT_ENTRIES;
@@ -30498,14 +30511,29 @@ function ostAdMaybeInterstitial(reason){
   try { Promise.resolve(b.showInterstitial({ placementId: pid })).catch(() => {}); } catch (e){}
   return true;
 }
+/* ---------- v3.9.53 — 결과 모달이 닫힌 뒤 예약(600ms 후 busy 재검사) · 같은 결과창 중복 예약 방지 ---------- */
+const _ostAdLastScheduled = { reason: '', at: 0 };
+function ostAdScheduleInterstitial(reason, delayMs){
+  const now = Date.now();
+  if (_ostAdLastScheduled.reason === reason && (now - _ostAdLastScheduled.at) < 1200) return null;   // 이중 클릭·중복 닫기 방지
+  _ostAdLastScheduled.reason = reason; _ostAdLastScheduled.at = now;
+  const d = (typeof delayMs === 'number' && delayMs >= 0) ? delayMs : OST_AD_TRIGGER_DELAY_MS;
+  return setTimeout(() => { try { ostAdMaybeInterstitial(reason); } catch (e){} }, d);
+}
+/* 결과 모달에 전면광고 사유를 표시한다(openSimpleModal·openEvent 가 기록, closeGenericModal 이 읽고 지운다) */
+function ostAdMarkModal(reason){
+  try { const m = document.getElementById('modal-generic'); if (m && m.dataset) m.dataset.adReason = reason || ''; } catch (e){}
+}
+function ostAdTakeModalReason(){
+  try { const m = document.getElementById('modal-generic'); if (m && m.dataset && m.dataset.adReason){ const r = m.dataset.adReason; m.dataset.adReason = ''; return r; } } catch (e){}
+  return '';
+}
+/* v3.9.53 — 입항에서는 전면광고를 띄우지 않는다. 초반 2입항 보호(OST_AD_PROTECT_ENTRIES) 카운터만 센다 */
 function ostAdNotePortEntered(){
   const s = ostAdState();
   if (!s.startedAt) s.startedAt = Date.now();
   s.entries = (s.entries || 0) + 1;
   ostAdSaveState(s);
-  if (ostAdInterstitialAvailable()){
-    setTimeout(() => { ostAdMaybeInterstitial('port_enter'); }, 650);   // 입항 완료 직후
-  }
   return s.entries;
 }
 
@@ -36670,6 +36698,7 @@ function campaignOpenComplete(){
       <div class="cmp-acts"><button class="primary" id="campaign-next-btn" onclick="campaignAdvanceChapter()">${isLast ? '🌅 대항해 완주' : '다음 장 ▶'}</button></div>
     </div>`;
   openSimpleModal('📜 ' + campaignChapterTitle(ch) + ' — 완료', html);
+  if (typeof ostAdMarkModal === 'function') ostAdMarkModal('chapter_clear');   // v3.9.53 — 챕터 완료 모달 닫힘 → 전면광고 후보
   saveGame(true);
   return true;
 }
@@ -36706,11 +36735,13 @@ function campaignAdvanceChapter(){
     if (typeof sfx === 'function') sfx('win');
     renderHUD(true); saveGame(true);
     campaignOpenEnding();
+    if (typeof ostAdMarkModal === 'function') ostAdMarkModal('chapter_clear');   // v3.9.53 — 완주 엔딩 모달을 닫을 때도 챕터 완료로 판정
     return;
   }
   C.chapter = idx + 1; C.seen = []; C.trade = 0; C.battle = 0; C.relic = 0;
   renderHUD(true); saveGame(true);
   campaignOpenChapterIntro();
+  if (typeof ostAdMarkModal === 'function') ostAdMarkModal('chapter_clear');   // v3.9.53 — 다음 장 도입 모달을 닫을 때도 챕터 완료로 판정
 }
 
 /* ============================================================================
