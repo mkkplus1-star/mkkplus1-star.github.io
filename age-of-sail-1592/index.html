@@ -16287,7 +16287,12 @@ function superiorHomePort(){
   s.homePortId = s.portId;
   return getPort(s.portId) || null;
 }
-function superiorReportAtHome(){ const hp = superiorCurrentPort(); return !!(hp && state.player.curPort === hp.id); }   // v3.9.27 — s.portId only
+function superiorReportAtHome(){
+  const hp = superiorCurrentPort(); if (!hp) return false;
+  // v3.9.58 — only while actually docked at the superior's port (state.docked) — stops an instant report at sea with curPort = departure port
+  if (typeof playerDockedAtPort === 'function') return playerDockedAtPort(hp.id);
+  return !!(state.player.curPort === hp.id && state.docked === true);
+}
 function superiorCanReportNow(){ return superiorOnFlagship() || superiorAccompanied() || superiorReportAtHome(); }
 function superiorPendingReportLine(){
   const s = state && state.superior; const pr = s && s.pendingReport; if (!pr) return '';
@@ -16391,6 +16396,8 @@ function superiorPendingReportCheck(){
 }
 function superiorReportResolve(mode){
   const s = state.superior; if (!s || !s.mission) return;
+  // v3.9.58 — instant report guard: block 📜 instant reporting unless docked at the superior's port or in the same fleet (✉️ written report stays available)
+  if (!superiorCanReportNow()){ toast("Return to your superior's port to report in person.", 2600); return false; }
   const m = s.mission;
   // v3.9.57 — fix whether this is the same fleet (sailing together) before clearing s.mission
   const _syncSupPort = !!(s.companionVoyage || m.type === 'voyage' || superiorOnFlagship());

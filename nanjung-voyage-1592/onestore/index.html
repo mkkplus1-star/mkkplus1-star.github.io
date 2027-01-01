@@ -16350,7 +16350,12 @@ function superiorHomePort(){
   s.homePortId = s.portId;
   return getPort(s.portId) || null;
 }
-function superiorReportAtHome(){ const hp = superiorCurrentPort(); return !!(hp && state.player.curPort === hp.id); }   // v3.9.27 — s.portId 단일 기준
+function superiorReportAtHome(){
+  const hp = superiorCurrentPort(); if (!hp) return false;
+  // v3.9.58 — 상관 항구에 실제로 정박 중(state.docked)일 때만(항해 중 curPort=출발 항구로 원격 즉시 보고되던 문제 방지)
+  if (typeof playerDockedAtPort === 'function') return playerDockedAtPort(hp.id);
+  return !!(state.player.curPort === hp.id && state.docked === true);
+}
 function superiorCanReportNow(){ return superiorOnFlagship() || superiorAccompanied() || superiorReportAtHome(); }
 function superiorPendingReportLine(){
   const s = state && state.superior; const pr = s && s.pendingReport; if (!pr) return '';
@@ -16454,6 +16459,8 @@ function superiorPendingReportCheck(){
 }
 function superiorReportResolve(mode){
   const s = state.superior; if (!s || !s.mission) return;
+  // v3.9.58 — 즉시 보고 가드: 상관 항구 정박·같은 함대(동행·기함)가 아니면 📜 즉시 임무 보고를 막는다 (✉️ 서면 보고는 그대로 가능)
+  if (!superiorCanReportNow()){ toast('상관 항구로 복귀해 직접 보고해야 합니다', 2600); return false; }
   const m = s.mission;
   // v3.9.57 — s.mission = null 로 비우기 전에 같은 함대(동행)인지 확정해 둔다
   const _syncSupPort = !!(s.companionVoyage || m.type === 'voyage' || superiorOnFlagship());
