@@ -1331,6 +1331,32 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 #sv-reunion-modal .modal-head h2{min-width:0;overflow-wrap:anywhere}
 #sv-reunion-modal #sv-ru-close{flex-shrink:0;white-space:nowrap}
 
+/* ===== v3.9.54 — succession rank review · death tribute · rival badge ===== */
+.succ-judge{background:#fff8e8;border:1.5px solid #c9a04a;border-radius:7px;padding:5px 7px;margin-bottom:5px;min-width:0}
+.succ-judge .sect-t{margin-top:0}
+.succ-judge .sj-row{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr);gap:4px;align-items:center;font-size:11px;line-height:1.4;padding:2px 0;border-top:1px dashed #e0cfa4}
+.succ-judge .sj-head{border-top:none;font-size:10px;color:#6a5334;padding-top:0}
+.succ-judge .sj-k{font-weight:800;color:#6a5334;white-space:nowrap}
+.succ-judge .sj-me,.succ-judge .sj-rv{font-weight:800;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.succ-judge .sj-me-win .sj-me,.succ-judge .sj-tie .sj-me{color:#1d6a3a}
+.succ-judge .sj-rival-win .sj-rv,.succ-judge .sj-tie .sj-rv{color:#8a2a1a}
+.succ-judge .sj-verdict{font-size:11px;font-weight:800;color:#3a2620;margin-top:3px;line-height:1.4;overflow-wrap:anywhere}
+.death-tribute{background:#f3ead8;border:1.5px solid #a06a52;border-left:4px solid #3a2620;border-radius:7px;padding:7px 9px;margin:6px 0;min-width:0}
+.death-tribute .dt-top{display:flex;gap:7px;align-items:center;margin-bottom:4px;min-width:0}
+.death-tribute .dt-pt{width:46px;height:46px;flex-shrink:0}
+.death-tribute .dt-name{min-width:0}
+.death-tribute .dt-name b{display:block;font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+.death-tribute .dt-name span{display:block;font-size:10px;color:#6a5334;line-height:1.35;overflow-wrap:anywhere}
+.death-tribute .dt-lines p{font-size:11.5px;line-height:1.5;color:#3a2a1a;margin:2px 0;overflow-wrap:anywhere}
+.death-tribute .dt-quote{margin-top:5px;background:#fffaf0;border:1px solid #c9a04a;border-radius:6px;padding:5px 7px;min-width:0}
+.death-tribute .dt-q{font-size:12px;font-weight:800;color:#3a2620;line-height:1.45;overflow-wrap:anywhere}
+.death-tribute .dt-epitaph{background:#f8f0e0;border-style:dashed}
+.death-tribute .dt-epitaph .dt-q{font-weight:700;color:#5a4310}
+.death-tribute .dt-by{font-size:10px;color:#6a5334;line-height:1.4;margin-top:2px;overflow-wrap:anywhere}
+.death-tribute .dt-note{font-size:10px;color:#6a5334;line-height:1.4;margin-top:4px;font-style:italic;overflow-wrap:anywhere}
+.rv-badge{display:block;font-size:9px;font-weight:800;color:#8a2a1a;background:#f6dfd6;border:1px solid #c8867a;border-radius:10px;padding:0 5px;line-height:1.5;margin-top:2px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps-badge.rival{background:#f6dfd6;color:#8a2a1a;border-color:#c8867a}
+
 </style>
 </head>
 <body>
@@ -8156,6 +8182,7 @@ function renderStartHeroes(){
         <div class="tiny">${esc(heroLifeSpanText(h))}</div>
         <div class="st"><span>LDR${growthStartDisp(h.lead)}</span><span>NAV${growthStartDisp(h.naval)}</span><span>LND${growthStartDisp(h.land)}</span><span>INT${growthStartDisp(h.wit)}</span><span>DIP${growthStartDisp(h.diplo)}</span></div>
         <div class="sk">${esc(h.skill)}</div>
+        ${(() => { const _rv = (typeof heroRivalName === 'function') ? heroRivalName(h.id, _year) : ''; return _rv ? `<div class="rv-badge" id="rv-badge-${h.id}">⚔ Rival: ${esc(_rv)}</div>` : ''; })()}
       </div>
     </div>`;
   }).join('');
@@ -14382,7 +14409,7 @@ const HERO_ROLE_BY_ID = {
   'won_gyun':'navy',
   'leeeokgi':'navy',
   'na_daeyong':'navy',
-  'bae_seol':'diplomat',
+  'bae_seol':'navy',   // v3.9.54 — Bae Seol was a naval officer (Gyeongsang right naval station)
   'ryuseongryong':'diplomat',
   'yi_hangbok':'diplomat',
   'seonjo':'army',
@@ -14449,71 +14476,75 @@ const HERO_ROLE_BY_ID = {
   'sulayman':'army'
 };
 /* v3.9.49 — per-hero preferred superiors (priority order) — superiorPickFor filters by same faction · alive year · not self */
+/* v3.9.49 — per-hero preferred superiors (priority order) — superiorPickFor filters by same faction · alive year · not self */
+/* v3.9.54 — full historical rewrite: no reversed / feuding / treacherous pairs (e.g. Yi Sun-sin -> Won Gyun removed).
+   For a real hero this table is the whole chain: if no candidate is alive and available, the hero starts independent.
+   The role pools below are only for custom (fictional) characters. */
 const HERO_SUPERIOR_MAP = {
-  'yisunsin':['won_gyun','leeeokgi','na_daeyong'],
-  'won_gyun':['yisunsin','leeeokgi','na_daeyong'],
-  'leeeokgi':['yisunsin','won_gyun','na_daeyong'],
-  'na_daeyong':['yisunsin','won_gyun','leeeokgi'],
-  'kwonyul':['kim_deongnyeong','kwakjaeu','jeonggiryeong','sin_rip','hwang_jin','kimsimin'],
-  'kwakjaeu':['kwonyul','kim_deongnyeong','jeonggiryeong','hwang_jin','kimsimin'],
-  'kimsimin':['kwonyul','kwakjaeu','jeonggiryeong','hwang_jin','sin_rip'],
-  'jeonggiryeong':['kwonyul','kwakjaeu','kim_deongnyeong','hwang_jin'],
-  'song_sanghyeon':['kwonyul','sin_rip','jeong_bal','kimsimin','hwang_jin'],
-  'jeong_bal':['song_sanghyeon','kwonyul','sin_rip','hwang_jin'],
-  'sin_rip':['kwonyul','jeonggiryeong','kwakjaeu','hwang_jin'],
-  'hwang_jin':['kwonyul','sin_rip','jeonggiryeong','song_sanghyeon'],
-  'kim_deongnyeong':['kwonyul','kwakjaeu','jeonggiryeong','hwang_jin'],
-  'bae_seol':['ryuseongryong','yi_hangbok'],
-  'ryuseongryong':['yi_hangbok','bae_seol'],
-  'yi_hangbok':['ryuseongryong','bae_seol'],
-  'seonjo':['yisunsin','kwonyul','ryuseongryong'],
-  'wakizaka':['kuki','mori'],
-  'kuki':['wakizaka','mori'],
-  'mori':['wakizaka','kuki'],
-  'konishi':['kato','shimazu','ukita','ieyasu'],
-  'kato':['konishi','shimazu','ukita','date'],
-  'shimazu':['kato','konishi','date','ukita'],
-  'date':['kato','konishi','shimazu','ieyasu'],
-  'ukita':['konishi','kato','ishida','mori'],
-  'ieyasu':['ishida','kato','konishi','mori'],
-  'ishida':['ieyasu','konishi','kato'],
-  'akechi':['oda','ieyasu','mori'],
-  'oda':['akechi','ieyasu','mori'],
-  'hideyoshi':['konishi','kato','ieyasu','mori'],
-  'chenlin':['dengzilong','qi_jiguang'],
+  'yisunsin':['ryuseongryong','yi_hangbok','kwonyul'],
+  'won_gyun':['ryuseongryong','yi_hangbok'],
+  'kwonyul':['ryuseongryong','yi_hangbok'],
+  'kwakjaeu':['kwonyul','ryuseongryong','yi_hangbok'],
+  'kim_deongnyeong':['ryuseongryong','yi_hangbok'],
+  'leeeokgi':['yisunsin','ryuseongryong'],
+  'na_daeyong':['yisunsin','ryuseongryong','kwakjaeu'],
+  'bae_seol':['yisunsin','ryuseongryong'],
+  'kimsimin':['kwonyul','ryuseongryong'],
+  'jeonggiryeong':['kwonyul','ryuseongryong','kwakjaeu'],
+  'song_sanghyeon':['kwonyul','ryuseongryong'],
+  'jeong_bal':['kwonyul','ryuseongryong'],
+  'sin_rip':['kwonyul','ryuseongryong'],
+  'hwang_jin':['kwonyul','ryuseongryong'],
+  'ryuseongryong':[],
+  'yi_hangbok':['ryuseongryong'],
+  'seonjo':[],
+  'oda':[],
+  'akechi':['oda'],
+  'ieyasu':['oda'],
+  'ukita':[],
+  'mori':[],
+  'konishi':['ukita','mori'],
+  'kato':['ukita','mori'],
+  'shimazu':['ukita','mori'],
+  'date':['ukita','mori'],
+  'wakizaka':['kuki','mori','ukita'],
+  'kuki':['mori','ukita'],
+  'ishida':[],
+  'hideyoshi':[],
+  'lirusong':['li_chengliang','qi_jiguang'],
+  'li_chengliang':[],
+  'qi_jiguang':[],
+  'chenlin':['qi_jiguang'],
   'dengzilong':['chenlin','qi_jiguang'],
-  'qi_jiguang':['chenlin','li_chengliang','lirusong','yang_hao'],
-  'lirusong':['li_chengliang','qi_jiguang','yang_hao'],
-  'li_chengliang':['qi_jiguang','lirusong','yang_hao'],
-  'yang_hao':['li_chengliang','lirusong','qi_jiguang'],
-  'shen_weijing':['qi_jiguang','lirusong','li_chengliang'],
-  'wanli':['lirusong','chenlin','qi_jiguang'],
-  'drake':['hawkins','ralegh','adams','hudson'],
-  'hawkins':['drake','ralegh','adams'],
-  'ralegh':['drake','hawkins','adams','hudson'],
-  'adams':['hawkins','hudson','ralegh','drake'],
-  'hudson':['ralegh','adams','hawkins','drake'],
+  'shen_weijing':['lirusong','qi_jiguang'],
+  'yang_hao':[],
+  'wanli':[],
+  'hawkins':[],
+  'drake':['hawkins'],
+  'ralegh':['hawkins'],
+  'adams':['drake','hawkins','ralegh'],
+  'hudson':['ralegh','drake','hawkins'],
   'elizabeth':['hawkins','drake','ralegh'],
-  'alvaro_bazan':['juan_austria','cervantes'],
-  'juan_austria':['alvaro_bazan','cervantes'],
-  'cervantes':['juan_austria','alvaro_bazan'],
+  'juan_austria':[],
+  'alvaro_bazan':['juan_austria'],
+  'cervantes':['alvaro_bazan','juan_austria'],
   'felipe':['alvaro_bazan','juan_austria','cervantes'],
-  'felipe3':['cervantes'],
-  'mendes_pinto':['matteoricci','joao_rodrigues'],
+  'felipe3':[],
+  'mendes_pinto':[],
   'matteoricci':['mendes_pinto','joao_rodrigues'],
   'joao_rodrigues':['matteoricci','mendes_pinto'],
-  'barentsz':['van_neck','william_orange','maurits'],
-  'william_orange':['barentsz','maurits'],
-  'maurits':['barentsz','van_neck','william_orange'],
-  'van_neck':['barentsz','maurits'],
-  'coen':['maurits','van_neck','barentsz'],
+  'william_orange':[],
+  'maurits':['william_orange'],
+  'barentsz':['william_orange','maurits'],
+  'van_neck':['barentsz'],
+  'coen':['maurits','van_neck'],
+  'sokollu':[],
   'uluch_ali':['sokollu'],
-  'sokollu':['uluch_ali'],
   'murad':['uluch_ali','sokollu'],
   'mehmed3':['uluch_ali','sokollu'],
+  'birbal':[],
+  'malik_ambar':[],
   'akbar':['malik_ambar','birbal'],
-  'birbal':['malik_ambar'],
-  'malik_ambar':['birbal'],
   'venier':[],
   'galileo':['venier'],
   'henri':['champlain'],
@@ -14527,11 +14558,82 @@ const HERO_SUPERIOR_MAP = {
   'tycho_brahe':[],
   'al_mansur':[],
   'idris_alooma':[],
-  'sulayman':[]
+  'sulayman':[],
 };
+/* v3.9.54 — historical rivals — first pick for the succession review contest + relation badge (⚔ Rival) */
+/*   Only a living, un-captured, un-recruited rival of the same faction can contest the succession. Rivals never serve each other. */
+const HERO_RIVAL_MAP = {
+  'yisunsin':['won_gyun'],
+  'won_gyun':['yisunsin'],
+  'kwakjaeu':['kim_deongnyeong'],
+  'kim_deongnyeong':['kwakjaeu'],
+  'konishi':['kato'],
+  'kato':['konishi'],
+  'ieyasu':['ishida'],
+  'ishida':['ieyasu'],
+  'oda':['akechi'],
+  'hideyoshi':['ieyasu'],
+  'mori':['ieyasu'],
+  'lirusong':['yang_hao'],
+  'yang_hao':['lirusong'],
+  'drake':['ralegh'],
+  'ralegh':['drake'],
+  'maurits':['van_neck'],
+  'van_neck':['maurits'],
+};
+/* v3.9.54 — pairs that can never be a superior (subordinate · junior · foe) — guarded again by isSuperiorForbiddenPair */
+const SUPERIOR_FORBIDDEN_PAIRS = {
+  'yisunsin':['won_gyun','leeeokgi','na_daeyong','bae_seol'],
+  'ryuseongryong':['bae_seol','yisunsin','kwonyul'],
+  'kwonyul':['kwakjaeu','kim_deongnyeong'],
+  'konishi':['kato'],
+  'kato':['konishi'],
+  'ieyasu':['ishida'],
+  'oda':['akechi','ieyasu'],
+  'lirusong':['yang_hao'],
+  'yang_hao':['lirusong'],
+  'li_chengliang':['lirusong'],
+  'chenlin':['dengzilong'],
+  'qi_jiguang':['chenlin','dengzilong'],
+  'alvaro_bazan':['cervantes'],
+  'juan_austria':['cervantes'],
+  'felipe3':['cervantes'],
+  'william_orange':['barentsz','maurits'],
+  'hawkins':['drake'],
+  'sokollu':['uluch_ali'],
+  'drake':['ralegh'],
+  'ralegh':['drake'],
+  'maurits':['van_neck'],
+  'van_neck':['maurits'],
+};
+
+function isSuperiorForbiddenPair(heroId, candId){
+  if (!heroId || !candId || heroId === candId) return true;
+  if (superiorForbiddenId(candId)) return true;
+  if (typeof HERO_RIVAL_MAP !== 'undefined' && HERO_RIVAL_MAP[heroId] && HERO_RIVAL_MAP[heroId].indexOf(candId) >= 0) return true;
+  if (SUPERIOR_FORBIDDEN_PAIRS[heroId] && SUPERIOR_FORBIDDEN_PAIRS[heroId].indexOf(candId) >= 0) return true;
+  return false;
+}
+/* v3.9.54 — living historical rival for the given year (hero card / superior screen badge) — null if none
+   (p5 start screen init may run before p8, so guard the later const bindings with try/catch against TDZ) */
+function heroRivalHero(heroId, year){
+  try {
+    if (!heroId || !HERO_RIVAL_MAP[heroId]) return null;
+    const yv = year || (typeof startYear !== 'undefined' && startYear) || (state && state.year) || 1580;
+    for (const id of HERO_RIVAL_MAP[heroId]){
+      const h = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === id) : null;
+      if (!h) continue;
+      if (typeof isHeroAliveInYear === 'function' && !isHeroAliveInYear(h, yv)) continue;
+      return h;
+    }
+  } catch (e){ return null; }
+  return null;
+}
+function heroRivalName(heroId, year){ const r = heroRivalHero(heroId, year); return r ? r.name : ''; }
+
 /* v3.9.49 — faction × role superior pool (when every per-hero candidate is dead or unavailable) */
 const SUPERIOR_ROLE_POOL = {
-  'Joseon':{ navy:['yisunsin','won_gyun','leeeokgi','na_daeyong'],army:['kwonyul','kim_deongnyeong','jeonggiryeong','kwakjaeu','sin_rip','kimsimin','hwang_jin','song_sanghyeon','jeong_bal'],diplomat:['ryuseongryong','yi_hangbok','bae_seol'],merchant:['ryuseongryong','bae_seol','na_daeyong'],privateer:['won_gyun','leeeokgi','kwakjaeu'] },
+  'Joseon':{ navy:['yisunsin','won_gyun','leeeokgi','na_daeyong','bae_seol'],army:['kwonyul','kim_deongnyeong','jeonggiryeong','kwakjaeu','sin_rip','kimsimin','hwang_jin','song_sanghyeon','jeong_bal'],diplomat:['ryuseongryong','yi_hangbok'],merchant:['ryuseongryong','na_daeyong','yi_hangbok'],privateer:['won_gyun','leeeokgi','kwakjaeu'] },
   'Japan':{ navy:['wakizaka','kuki','mori'],army:['konishi','kato','shimazu','date','ukita','akechi'],diplomat:['ieyasu','ishida','akechi','konishi'],merchant:['konishi','ieyasu','mori'],privateer:['kuki','mori','wakizaka'] },
   'Ming':{ navy:['chenlin','dengzilong','qi_jiguang'],army:['qi_jiguang','li_chengliang','lirusong','yang_hao'],diplomat:['shen_weijing','qi_jiguang','lirusong'],merchant:['shen_weijing','yang_hao','li_chengliang'],privateer:['dengzilong','chenlin'] },
   'England':{ navy:['drake','hawkins','ralegh','adams','hudson'],army:['ralegh','drake','hawkins','hudson','adams'],diplomat:['ralegh','adams','hawkins'],merchant:['hawkins','adams','ralegh'],privateer:['drake','ralegh','hawkins','hudson'] },
@@ -14576,6 +14678,7 @@ function superiorCanServe(h, faction, yr, heroId){
   if (superiorForbiddenId(h.id)) return false;
   if (faction && h.faction !== faction) return false;
   if (heroId && h.id === heroId) return false;
+  if (heroId && typeof isSuperiorForbiddenPair === 'function' && isSuperiorForbiddenPair(heroId, h.id)) return false;   // v3.9.54
   if (typeof isHeroAliveInYear === 'function' && !isHeroAliveInYear(h, yr || startYear)) return false;
   return true;
 }
@@ -14583,17 +14686,25 @@ function superiorPickFor(faction, heroId, yr){
   const yv = yr || startYear || (state && state.year) || 1580;
   const ph = (heroId && typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === heroId) : null;
   const fac = faction || (ph && ph.faction) || (state && state.player && state.player.faction) || '';
-  if (!fac || fac === 'Independent') return null;   // free ports / unaffiliated — independent captain with no superior
+  if (!fac || fac === 'Independent') return null;   // free ports — independent captain with no superior
   const role = superiorRoleFor(fac, heroId);
   const ok = id => {
     if (!id || id === heroId) return false;
     if (superiorForbiddenId(id)) return false;
+    if (heroId && isSuperiorForbiddenPair(heroId, id)) return false;   // v3.9.54 — no reversed / feuding / rival pairs
     const h = HEROES_MASTER.find(x => x.id === id);
-    if (!h || h.faction !== fac) return false;   // same faction only — no foreign assignment
+    if (!h || h.faction !== fac) return false;   // same faction only
     return (typeof isHeroAliveInYear === 'function') ? isHeroAliveInYear(h, yv) : true;
   };
+  // v3.9.54 — a real hero uses the verified HERO_SUPERIOR_MAP only; no candidate alive -> independent commander (no pool fallback).
+  if (heroId && HERO_SUPERIOR_MAP[heroId]){
+    for (const id of HERO_SUPERIOR_MAP[heroId]){
+      if (ok(id)) return HEROES_MASTER.find(x => x.id === id) || null;
+    }
+    return null;
+  }
+  // custom (fictional) character — faction x role pool fallback
   const lists = [];
-  if (heroId && HERO_SUPERIOR_MAP[heroId]) lists.push(HERO_SUPERIOR_MAP[heroId]);
   const rp = SUPERIOR_ROLE_POOL[fac];
   if (rp){
     if (rp[role]) lists.push(rp[role]);
@@ -14605,13 +14716,13 @@ function superiorPickFor(faction, heroId, yr){
     if (yb[key]) lists.push(yb[key]);
     [1580, 1589, 1592, 1600].forEach(k => { if (yb[k]) lists.push(yb[k]); });
   }
-  lists.push(HEROES_MASTER.filter(h => h.faction === fac && !superiorForbiddenId(h.id)).map(h => h.id));   // last fallback — any deployable field commander of the same faction
+  lists.push(HEROES_MASTER.filter(h => h.faction === fac && !superiorForbiddenId(h.id)).map(h => h.id));   // last fallback — any sailing commander of the faction
   for (const ids of lists){
     for (const id of (ids || [])){
       if (ok(id)) return HEROES_MASTER.find(x => x.id === id) || null;
     }
   }
-  return null;   // no field commander (only monarchs/scholars) — depart independent
+  return null;   // no field commander available (only monarchs/scholars/none alive) — depart independent
 }
 /* v3.9.49 — legacy saves / other paths: if a monarch or scholar is stored as superior, hand over to a field commander (or clean up to independent) */
 function superiorObjForbidden(s){
@@ -14889,6 +15000,7 @@ function superiorMainHtml(){
       <span class="ps-badge">📍 ${esc(port ? port.name : '-')}</span>
       <span class="ps-badge ${(s.source === 'surrender' || s.source === 'recruited') ? 'warn' : ''}">${_srcBadge}</span>
       <span class="ps-badge" id="sv-activity-radius">Operating radius:  ${esc(superiorActivityRadiusLabel(s))}</span>
+      ${(() => { const _rn = (typeof heroRivalName === 'function') ? heroRivalName(state.player && state.player.heroId, state.year) : ''; return _rn ? `<span class="ps-badge rival" id="sv-rival-badge">⚔ Rival: ${esc(_rn)}</span>` : ''; })()}
     </div>
     <div class="cmd-badge-line" id="sv-stat-badge">${(typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: s.name, img: s.icon, faction: s.faction }) : ''}</div>
     <div class="tiny" id="sv-gov-escort" style="margin:2px 0 3px;font-weight:700;color:#5a4310;">${(typeof govEscortModalText === 'function') ? esc(govEscortModalText()) : ''}</div>
@@ -20125,6 +20237,7 @@ function finishLandBattle(win){
       ${_growthHtml}
       ${rankNote}
       ${fate && fate.deathText ? `<div class="bt-res-loot" id="lb-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 Killed in Action </b> — ${esc(fate.deathText)}</div>` : ''}
+      ${fate && fate.tributeHtml ? fate.tributeHtml : ''}
       ${fate && fate.capture ? (typeof captureCtaHtml === 'function' ? captureCtaHtml(fate.capture) : '') : ''}
     </div>`;
     openSimpleModal((b.siege ? (defMode ? '🏆 Defense Won — ' : '🏆 Siege Won — ') : '🏆 Land Battle Won — ') + b.enemyName, html);
@@ -21429,7 +21542,7 @@ function captureDispose(how){
           <div><span>Reason</span><b>${refused ? 'Refusal execution (prior refusals ' + refusals + ')' : 'Execute'}</b></div>
           <div><span>Date</span><b>${esc(rec.dayLabel)}</b></div>
         </div>
-        <div class="bt-res-loot" id="cp-dead-note"><b>🪦 ${esc(c.name)}</b>${josaPart(c.name, 'is')}  will never rise on this sea again. His name enters the Roll of the Dead and  <b>🪦 Killed in Action </b>  badge is attached.${refused ? ' <b>Prior refusals ' + refusals + '</b> ended the endless persuasion — reduced Renown penalty (−' + repLoss + ').' : ' <b>Cold-blooded execution</b> — Renown −' + repLoss + '.'}</div>
+        <div class="bt-res-loot" id="cp-dead-note"><b>🪦 ${esc(c.name)}</b>${josaPart(c.name, 'is')}  will never rise on this sea again. His name enters the Roll of the Dead and  <b>🪦 Killed in Action </b>  badge is attached.${refused ? ' <b>Prior refusals ' + refusals + '</b> ended the endless persuasion — reduced Renown penalty (−' + repLoss + ').' : ' <b>Cold-blooded execution</b> — Renown −' + repLoss + '.'}</div>${(typeof heroDeathTributeHtml === 'function') ? heroDeathTributeHtml(c.name) : ''}
       </div>`);
   } else {
     const gain = 20 + randInt(0, 25);
@@ -21532,7 +21645,8 @@ function registerDeadHero(o, cause){
   if (state.captives) state.captives = state.captives.filter(c => c.name !== name);
   if (state.pendingCapture && state.pendingCapture.name === name) state.pendingCapture = null;
   if (typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();   
-  v35History('death', `🪦 ${name} Killed in Action —  ${rec.cause} (${rec.dayLabel})`);
+  const _trib = (typeof heroDeathTributeLine === 'function') ? heroDeathTributeLine(name) : '';   // v3.9.54 — one line of last words in the chronicle
+  v35History('death', `🪦 ${name} Killed in Action —  ${rec.cause} (${rec.dayLabel})` + (_trib ? ` · ${_trib}` : ''));
   return rec;
 }
 
@@ -21587,7 +21701,7 @@ function v35NavalWinCapture(b){
   const pct = (b.stats && b.stats.fireships) ? 9 : 6;
   if (Math.random() * 100 < pct){
     const rec = registerDeadHero({ id: c.kindId || c.img || undefined, name: c.name, faction: c.faction }, (b.stats && b.stats.fireships) ? 'Fire Ship explodes · Flagship sunk' : 'Flagship Sunk');
-    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="bt-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 Killed in Action </b>  — enemy captain  <b>${esc(c.name)}</b>${josaPart(c.name, 'is')} ${(b.stats && b.stats.fireships) ? 'Fire Ship exploded' : 'Flagship Sunk'} sank together into the sea. The fleet will long remember that name.</div>`);
+    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="bt-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 Killed in Action </b>  — enemy captain  <b>${esc(c.name)}</b>${josaPart(c.name, 'is')} ${(b.stats && b.stats.fireships) ? 'Fire Ship exploded' : 'Flagship Sunk'} sank together into the sea. The fleet will long remember that name.</div>` + ((typeof heroDeathTributeHtml === 'function') ? heroDeathTributeHtml(c.name) : ''));
     return null;
   }
   return null;
@@ -21603,7 +21717,7 @@ function v35LandWinFate(b){
   const pct = b.siege ? 8 : 6;                               
   if (Math.random() * 100 < pct){
     registerDeadHero({ id: com.kindId || com.img || undefined, name: com.name, faction: com.faction }, b.siege ? 'Fell in a Siege' : 'Fell on the Battlefield');
-    return { deathText: `${josa(com.name, 'is')} ${b.siege ? 'fall of the fortress' : 'Battlefield'} fell in battle. The name is written in the records.` };
+    return { deathText: `${josa(com.name, 'is')} ${b.siege ? 'fall of the fortress' : 'Battlefield'} fell in battle. The name is written in the records.`, tributeHtml: ((typeof heroDeathTributeHtml === 'function') ? heroDeathTributeHtml(com.name) : '') };
   }
   const info = makeCaptiveInfo({ name: com.name, faction: com.faction, img: com.img || null, kind: b.kind, role: com.role || 'General', size: b.boss ? 3 : 1, source: b.siege ? 'siege' : 'land', moraleLow: !!(b.stats && b.stats.routed > 0) });
   state.pendingCapture = info;
@@ -21625,7 +21739,7 @@ function v35DuelWinCapture(name, kind, img, commander, factionArg){
   const body = document.getElementById('mg-body');
   if (Math.random() * 100 < 8){                              
     registerDeadHero({ id: ckindId || (img || undefined), name: nm, faction }, 'Duel — Mortal Wound');
-    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="duel-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 Killed in Action </b> — <b>${esc(nm)}</b>${josaPart(nm, 'is')}  took a fatal wound in the duel and died. The duel ended there.</div>`);
+    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="duel-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 Killed in Action </b> — <b>${esc(nm)}</b>${josaPart(nm, 'is')}  took a fatal wound in the duel and died. The duel ended there.</div>` + ((typeof heroDeathTributeHtml === 'function') ? heroDeathTributeHtml(nm) : ''));
     return null;
   }
   const info = makeCaptiveInfo({ name: nm, faction, img: cimg, kind, role: 'General', source: 'duel' });
@@ -22319,6 +22433,44 @@ const V36_DEATH_INFO = {
   shen_weijing:  { y:1597, m:9,  born:1537, cause:'Executed', note:'His false peace exposed, he met the Ming axe.', words:'“This too… was a lie of the sea.”' },
   yang_hao:      { y:1629, m:1,  born:null, cause:'Executed', note:'He bore the defeat at Sarhu to the end.', words:'“The wind of Liaodong… turns cold again.”' }
 };
+const HERO_DEATH_TRIBUTE = { "yisunsin": { "title": "Commander of the Joseon Fleet · 19 Nov 1598, Noryang", "lines": [ "In the roadstead of Noryang, holding the withdrawing Japanese fleet to the last, he was struck in the chest by a musket ball.", "When his son burst into tears, he told them the battle was urgent and to hide his death — he was thinking of the sailors whose morale would break.", "The day ended in victory for the Joseon–Ming fleet, and the sea war of the Imjin War closed with it." ], "quote": "The battle is urgent — do not speak of my death (戰方急 愼勿言我死)", "quoteBy": "— his dying words as recorded in the Jingbirok and the Collected Writings of Yi Chungmugong; later widely retold as \"Do not let the enemy know of my death.\"", "short": "The battle is urgent — do not speak of my death" }, "kwonyul": { "title": "Grand Commander · 1599", "lines": [ "The Grand Commander who held Haengju fortress against ten times his number met his end not on a battlefield but before a court still arguing over honors.", "Even after the war he watched the court quarrel over merit until he died; chroniclers wrote his defense as one never broken." ], "epitaph": "The fortress did not fall — he held it.", "short": "The fortress did not fall — he held it" }, "ryuseongryong": { "title": "Chief State Councillor · 1607", "lines": [ "The minister who held the centre of the government through seven years of war.", "He recognized Yi Sun-sin and recommended him to command, and in retirement wrote the Jingbirok so that it would never happen this way again." ], "quote": "Jing (懲) is to take warning from past faults; bi (毖) is to guard against what comes after", "quoteBy": "— the meaning of the book's title, as he explains it in the preface to the Jingbirok", "short": "Take warning from the past, guard against what comes after" }, "kwakjaeu": { "title": "The Red-Robed Righteous Army Leader · 1617", "lines": [ "When war broke out he shaved his head, put on red robes and raised a volunteer army.", "At Hwawangsan he sheltered thousands and was called the \"General of the Red Robe\"; after the war he gave up office and went home." ], "epitaph": "A scholar who held the country with one red robe.", "short": "A scholar who held the country with one red robe" }, "kimsimin": { "title": "Magistrate of Jinju · Nov 1592", "lines": [ "At Jinju fortress he held the walls against thirty thousand Japanese troops.", "The fortress stood, but the wound he took in the fight would not heal, and he died at Jinju that winter — victory cost this much." ], "epitaph": "Jinju fortress stood — because he stood it.", "short": "Jinju fortress stood — because he stood it" }, "oda": { "title": "Lord of Owari and the Capital · 21 Jun 1582, Honnō-ji", "lines": [ "Told that the troops surrounding Honnō-ji were Akechi Mitsuhide's, he said only a few words.", "When his bowstring snapped and his spear broke, he took his own life inside the burning hall — forty-eight years old, with the realm almost in his hand." ], "quote": "是非に及ばず — There is no use in debating it now", "quoteBy": "— as recorded in the Shinchō Kōki of his former retainer Ōta Gyūichi, from the testimony of survivors", "short": "是非に及ばず — There is no use in debating it now" }, "hideyoshi": { "title": "Kampaku and Taikō · 18 Aug 1598", "lines": [ "The man who ordered the invasion of Korea died in Kyoto without ever setting foot on its shore.", "His last verse likened his own life to dew that gathers and vanishes." ], "quote": "Like dew I appear and like dew I vanish — my life was a dream, and Naniwa's affairs a dream within a dream", "quoteBy": "— Toyotomi Hideyoshi's death poem (jisei), as handed down in the Taikōki tradition", "short": "Like dew I appear and like dew I vanish — a dream within a dream" }, "ieyasu": { "title": "First Shogun of Edo · 1616", "lines": [ "The man who was beaten out of several campaigns and won the last one.", "He took the realm at Sekigahara and laid 260 years of Edo on that ground. No certain last words survive, but the order he built outlived him." ], "epitaph": "He waited longest and won — and Edo remembered.", "short": "He waited longest and won — and Edo remembered" }, "konishi": { "title": "Vanguard of Ukita's Army · Nov 1600", "lines": [ "The general who led the first landing in Korea did not flee when the western army broke at Sekigahara.", "He would not take his own life, and was taken and beheaded; the record of that end survives." ], "epitaph": "The vanguard stood in the front rank to the end.", "short": "The vanguard stood in the front rank to the end" }, "ishida": { "title": "Commissioner (Bugyō) · 1 Dec 1600", "lines": [ "The administrator who had propped up the Toyotomi regime staked out the western cause at Sekigahara and lost.", "Records say he defended the duty of a retainer to the scaffold, but no words are certain enough to call his last." ], "epitaph": "The cause fell; he did not run.", "short": "The cause fell; he did not run" }, "qi_jiguang": { "title": "General of the Mandarin Duck Formation · 1588", "lines": [ "He reorganized drill, firearms and formations to break the wako's edge and left the Jixiao Xinshu behind.", "The Joseon court wished it had \"one more general like Qi Jiguang\" — his name had crossed the sea. He died in Shandong after a lean old age." ], "epitaph": "The Mandarin Duck formation and the Jixiao Xinshu — a teacher of war left behind.", "short": "The Mandarin Duck formation and the Jixiao Xinshu — a teacher of war" }, "lirusong": { "title": "Ming Commander · 1598", "lines": [ "The Ming commander who retook Pyongyang.", "After the war he went back to Liaodong, fought the northern riders and was killed in 1598 — the general who won back Korea's battlefields died on his own frontier." ], "epitaph": "Retook Pyongyang; fell at Liaodong.", "short": "Retook Pyongyang; fell at Liaodong" }, "dengzilong": { "title": "Veteran Admiral of the Ming Fleet · 19 Nov 1598, Noryang", "lines": [ "A seventy-year-old veteran fought beside Yi Sun-sin at Noryang.", "He fell to a Japanese cannon shot on the very day Yi Sun-sin went down." ], "epitaph": "Seventy years old, laid down in the sea at Noryang.", "short": "Seventy years old, laid down in the sea at Noryang" }, "drake": { "title": "Privateer Admiral of England · 28 Jan 1596, off Portobelo", "lines": [ "The privateer who sailed round the world, broke the Armada's road and hunted Spanish silver.", "Off Panama he fell ill with dysentery and died aboard his ship at fifty-six. He was buried at sea in a lead-lined coffin." ], "note": "No last words were recorded. Legend, however, says that Drake's drum sounds of its own accord when England is in peril, and that he returns.", "epitaph": "Buried in a lead coffin, asleep in the sea he had sailed round.", "short": "Buried in a lead coffin, asleep in the sea he had sailed round" }, "elizabeth": { "title": "Queen of England · 24 Mar 1603", "lines": [ "In forty-five years she faced Spain, buried the Armada at sea and made privateers into admirals.", "As death neared she lost her speech; asked who should succeed her, she only moved a hand around her head like a crown — and that gesture was recorded as naming James of Scotland." ], "note": "\"All my possessions for a moment of time\" was retold for centuries, but she had already lost her speech, and the line cannot be traced to any contemporary record.", "epitaph": "One silent gesture toward a crown — and the succession was decided.", "short": "One silent gesture toward a crown — and the succession was decided" }, "william_orange": { "title": "Stadtholder of Orange · 10 Jul 1584, Delft", "lines": [ "The \"Father of the Fatherland\" who defied Spain and raised the flag of Orange.", "On the stair of the Prinsenhof in Delft an assassin's pistol struck his chest. The last words of the man Philip II had put a price on were entered in the minutes of the States-General." ], "quote": "My God, have pity on my soul; my God, have pity on this poor people", "quoteBy": "— noted in the margin of the States-General minutes of 10 July 1584 (some accounts say he died at once)", "short": "My God, have pity on this poor people" }, "alvaro_bazan": { "title": "Marqués de Santa Cruz · Feb 1588, Lisbon", "lines": [ "The great admiral who won at Lepanto and Ponta Delgada and designed the Armada.", "He died in Lisbon before the Armada ever sailed, and the fleet was given to another commander instead." ], "epitaph": "After it lost him, the Armada did not come home.", "short": "After it lost him, the Armada did not come home" }, "felipe": { "title": "King of Spain · 13 Sep 1598, El Escorial", "lines": [ "The king who ruled the empire on which the sun never set for forty years took into his hands the crucifix his father had held.", "He asked for the family already gone and worried about the empire's faith to the last, then closed his eyes." ], "quote": "I die a good Catholic, in faith and obedience to the holy Roman Church", "quoteBy": "— from the 1598 account of his illness and last words, printed in London in 1599", "short": "I die a good Catholic, in faith and obedience to the holy Roman Church" }, "akbar": { "title": "Emperor of the Mughals · 1605", "lines": [ "He set Hindu, Muslim and Christian in his court side by side and built an empire of sulh-i-kul — peace with all.", "In his last years he faced his son's rebellion, and amid rumours of poison he died at Fatehpur Sikri." ], "epitaph": "Sulh-i-kul — an empire at peace with every faith.", "short": "Sulh-i-kul — an empire at peace with every faith" } };
+
+/* v3.9.54 — death tribute narrative and recorded last words for great historical figures (no invented quotes: an epitaph tone when no record survives) */
+function heroDeathTributeOf(nameOrId){
+  if (!nameOrId || typeof HERO_DEATH_TRIBUTE === 'undefined') return null;
+  const key = String(nameOrId);
+  if (HERO_DEATH_TRIBUTE[key]) return Object.assign({ id: key }, HERO_DEATH_TRIBUTE[key]);
+  if (typeof HEROES_MASTER !== 'undefined'){
+    const h = HEROES_MASTER.find(x => x.id === key || x.name === key);
+    if (h && HERO_DEATH_TRIBUTE[h.id]) return Object.assign({ id: h.id }, HERO_DEATH_TRIBUTE[h.id]);
+  }
+  return null;
+}
+function heroDeathTributeHtml(nameOrId, opts){
+  const t = heroDeathTributeOf(nameOrId);
+  if (!t) return '';
+  const h = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === t.id) : null;
+  const nm = (h && h.name) || t.id;
+  const img = (typeof PORTRAITS !== 'undefined' && PORTRAITS[t.id]) ? PORTRAITS[t.id] : '';
+  const lines = (t.lines || []).map(x => `<p>${esc(x)}</p>`).join('');
+  const quote = t.quote
+    ? `<div class="dt-quote" id="dt-quote"><div class="dt-q">“${esc(t.quote)}”</div>${t.quoteBy ? `<div class="dt-by">${esc(t.quoteBy)}</div>` : ''}</div>`
+    : (t.epitaph ? `<div class="dt-quote dt-epitaph" id="dt-epitaph"><div class="dt-q">${esc(t.epitaph)}</div></div>` : '');
+  const note = t.note ? `<div class="dt-note">${esc(t.note)}</div>` : '';
+  return `<div class="death-tribute" id="death-tribute" data-hero="${esc(t.id)}">
+      <div class="dt-top">${img ? `<img class="pt-md dt-pt" src="${img}" alt="${esc(nm)}">` : '<div class="pt-md pt-icon-fallback">🕯</div>'}
+        <div class="dt-name"><b>🕯 ${esc(nm)}</b><span>${esc(t.title || '')}</span></div></div>
+      <div class="dt-lines">${lines}</div>${quote}${note}
+    </div>`;
+}
+function heroDeathTributeLine(nameOrId){
+  const t = heroDeathTributeOf(nameOrId);
+  if (!t) return '';
+  const h = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === t.id) : null;
+  const nm = (h && h.name) || t.id;
+  if (t.quote) return `🕯 ${nm} — “${t.short || t.quote}”`;
+  return `🕯 ${nm} — ${t.short || t.epitaph || ''}`;
+}
 function v36DeathInfo(sup){
   if (!sup) return null;
   const key = sup.icon || sup.heroId || '';
@@ -22344,15 +22496,28 @@ function v36PickRival(sup){
   const fac = (sup && sup.faction) || 'Independent';
   const exName = sup && sup.name;
   const pName = state && state.player ? state.player.name : '';
-  
-  let pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== exName && h.name !== pName && !isDeadHero(h.name) && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year)) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
+  const pHero = state && state.player ? state.player.heroId : null;
+  // v3.9.54 — monarchs, scholars, self, dead, captive, recruited excluded (only a living officer of the same faction)
+  const avail = h => !!(h && h.id && h.faction === fac && h.name !== exName && h.id !== (sup && sup.icon)
+    && h.name !== pName && h.id !== pHero && !superiorForbiddenId(h.id) && !isDeadHero(h.name) && !isDeadHero(h.id)
+    && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year))
+    && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name)));
+  // v3.9.54 — priority 1: the late superior's historical rival (HERO_RIVAL_MAP) -> priority 2: my own rival when I am a real hero
+  const pref = [];
+  const addPref = id => { if (id && typeof HERO_RIVAL_MAP !== 'undefined' && HERO_RIVAL_MAP[id]) HERO_RIVAL_MAP[id].forEach(x => { if (pref.indexOf(x) < 0) pref.push(x); }); };
+  addPref(sup && sup.icon); addPref(pHero);
+  for (const rid of pref){
+    const h = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === rid) : null;
+    if (avail(h)) return { id: h.id, name: h.name, img: h.id, role: 'Rival', skill: h.skill || '', real: true };
+  }
+  let pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(avail) : [];
   if (pool.length){
     const h = pool[Math.floor(Math.random() * pool.length)];
-    return { name: h.name, img: h.id, role: 'Chief', skill: h.skill || '', real: true };
+    return { id: h.id, name: h.name, img: h.id, role: 'Chief', skill: h.skill || '', real: true };
   }
-  const names = (typeof NAMES_BY_FACTION !== 'undefined' && NAMES_BY_FACTION[fac]) || ['Gang Hae-ryong', 'Yoon So-dam', 'Park Jin-ho'];
+  const names = (typeof NAMES_BY_FACTION !== 'undefined' && NAMES_BY_FACTION[fac]) || ['James Hartley', 'Thomas Reed', 'John Mason'];
   const nm = pick(names.filter(n => n !== pName)) || pick(names);
-  return { name: nm, img: null, role: 'Chief', skill: 'Fleet Adjutant', real: false };
+  return { name: nm, img: null, role: 'Chief', skill: 'Fleet chief', real: false };
 }
 function v36PickFreeOfficer(sup){
   const fac = (sup && sup.faction) || state.player.faction;
@@ -22399,10 +22564,137 @@ function v36SuccessionBranch(pd){
   if (merit >= 80 || trust >= 50) return 'B';
   return 'C';
 }
-function v36PersuadeChance(){
-  const p = state.player || {};
-  const d = (p.diplo != null ? p.diplo : 50), w = (p.wit != null ? p.wit : 50), rep = state.reputation || 0;
-  return Math.round(clamp(42 + (d - 50) * 0.55 + (w - 50) * 0.25 + (rep - 45) * 0.25, 10, 95));
+
+/* ============================================================================
+   v3.9.54 — Succession rank review (duel & persuasion removed -> rank, then merit, then trust)
+   · A rival's standing is derived from renown (fame) and merit (btFameProfile)
+   · My merit is on the fleet merit scale (0~2000); the rival's merit is converted to the same scale (x1.6)
+   · Rank first, then merit, then trust — the first differing line decides. A perfect tie goes to the rival (senior).
+============================================================================ */
+function v36RivalReview(rv){
+  const r = rv || {};
+  const hid = r.id || r.img || null;
+  let h = (hid && typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === hid) : null;
+  if (!h && r.name && typeof HEROES_MASTER !== 'undefined') h = HEROES_MASTER.find(x => x.name === r.name) || null;
+  let fame = r.fame, merit = r.merit;
+  if (h && (fame == null || merit == null)){
+    let p = null;
+    try { if (typeof btFameProfile === 'function') p = btFameProfile({ img: h.id, name: h.name, heroId: h.id, kindId: h.id }); } catch (e){ p = null; }
+    if (!p){
+      const f0 = clamp(Math.round(0.5 * (h.naval || 60) + 0.3 * (h.lead || 60) + 0.2 * (h.wit || 60)), 0, 99);
+      const m0 = clamp(Math.round(0.4 * (h.land || 60) + 0.3 * (h.lead || 60) + 0.3 * (h.naval || 60)), 0, 99);
+      p = { fame: f0, merit: m0 };
+    }
+    fame = (fame == null) ? p.fame : fame; merit = (merit == null) ? p.merit : merit;
+  }
+  if (fame == null) fame = 55; if (merit == null) merit = 55;
+  const f = Number(fame) || 0, rawM = Number(merit) || 0;
+  const sc = f * 0.6 + rawM * 0.4;
+  const rankIdx = sc >= 90 ? 3 : (sc >= 82 ? 2 : (sc >= 75 ? 1 : 0));   // Vice Admiral / Squadron Leader / Deck Officer / apprentice
+  return {
+    id: h ? h.id : (r.id || r.img || null), name: (h && h.name) || r.name || 'Chief', real: !!h,
+    fame: Math.round(f), rawMerit: Math.round(rawM),
+    merit: Math.max(20, Math.round(rawM * 1.6)),      // converted to the same merit scale
+    trust: clamp(Math.round(f * 0.85), 35, 95),
+    rankIdx, rankName: (SUPERIOR_RANKS[rankIdx] || SUPERIOR_RANKS[0]).name
+  };
+}
+function v36SuccReview(pd){
+  const rv = v36RivalReview((pd && pd.rival) || {});
+  const me = { rankIdx: (pd && pd.rankIdx) || 0, merit: Math.round((pd && pd.merit) || 0), trust: Math.round((pd && pd.trust) || 0) };
+  me.rankName = (SUPERIOR_RANKS[me.rankIdx] || SUPERIOR_RANKS[0]).name;
+  let lead = 'rival';
+  if (me.rankIdx !== rv.rankIdx) lead = me.rankIdx > rv.rankIdx ? 'me' : 'rival';
+  else if (me.merit !== rv.merit) lead = me.merit > rv.merit ? 'me' : 'rival';
+  else if (me.trust !== rv.trust) lead = me.trust > rv.trust ? 'me' : 'rival';
+  const w = (a, b) => (a > b ? 'me' : (a < b ? 'rival' : 'tie'));
+  return { me, rv, lead, rows: [
+    { key: 'rank',  label: 'Rank',  meTxt: me.rankName,   rvTxt: rv.rankName,   win: w(me.rankIdx, rv.rankIdx) },
+    { key: 'merit', label: 'Merit', meTxt: fmt(me.merit), rvTxt: fmt(rv.merit), win: w(me.merit, rv.merit) },
+    { key: 'trust', label: 'Trust', meTxt: String(me.trust), rvTxt: String(rv.trust), win: w(me.trust, rv.trust) }
+  ] };
+}
+function v36SuccJudgeHtml(jd){
+  if (!jd) return '';
+  const rows = (jd.rows || []).map(r => `<div class="sj-row sj-${r.win}" data-k="${r.key}"><span class="sj-k">${esc(r.label)}</span><b class="sj-me">${esc(r.meTxt)}</b><b class="sj-rv">${esc(r.rvTxt)}</b></div>`).join('');
+  return `<div class="succ-judge" id="succ-judge" data-lead="${jd.lead}">
+      <div class="sect-t">⚖ Rank Review — Rank → Merit → Trust</div>
+      <div class="sj-row sj-head"><span class="sj-k">Line</span><b class="sj-me">Me</b><b class="sj-rv">${esc(jd.rv.name)}</b></div>
+      ${rows}
+      <div class="sj-verdict" id="succ-verdict">→ ${jd.lead === 'me' ? '<b>I am ahead — inherit fleet & rank</b>' : `<b>${esc(jd.rv.name)} is ahead — takes command</b>`}</div>
+    </div>`;
+}
+/* the rival (or next senior) to serve if I stay on */
+function v36RivalStayTarget(pd){
+  const rv = v36RivalReview((pd && pd.rival) || {});
+  const fac = pd ? pd.faction : null;
+  const h = (rv && rv.id && typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === rv.id) : null;
+  if (h && !superiorForbiddenId(h.id) && (!fac || h.faction === fac)
+      && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year))
+      && !isDeadHero(h.name) && !isDeadHero(h.id)) return h;
+  const next = v36NextSuperiorCandidate(pd);
+  return (next && next.hero) ? next.hero : null;
+}
+/* ---------- B1. Rank review succession (I am ahead) ---------- */
+function succReviewInherit(){
+  const pd = state.pendingSuperiorDeath; if (!pd) return;
+  const jd = v36SuccReview(pd);
+  state.stats = state.stats || {};
+  state.stats.superiorInherits = (state.stats.superiorInherits || 0) + 1;
+  const g = v36GrantLegacy(pd, 1, { branch: 'B', act: 'review' });
+  const txt = `👑 ${pd.name} — succession by rank review, ahead of ${jd.rv.name} — Ducats +${g.silver} · Troops +${g.troops} · Ship ${g.ship || '—'} · Strongholds ${g.ports.length} · Officer ${g.officer ? g.officer.name : '—'} · Renown +${g.rep}`;
+  v36SuccFinish(v36LegacyHtml(pd, g, { branch: 'B', act: 'review' }, `<b>👑 Succession by Rank Review</b> — ahead of <b>${esc(jd.rv.name)}</b> on rank, merit and trust. <b>⚓ Full fleet direct command unlocked!</b>`), `👑 Rank Review Succession — succeeding ${pd.name}`, txt, 'succession');
+  sfx('win');
+}
+/* ---------- B2. Rival takes command — stay on as his officer (partial merit carry) ---------- */
+function succRivalStay(){
+  const pd = state.pendingSuperiorDeath; if (!pd) return;
+  const h = v36RivalStayTarget(pd);
+  if (!h){ succRivalSolo(); return; }
+  const carry = Math.max(0, Math.round((pd.merit || 0) * 0.5));
+  const carryDays = Math.max(0, Math.round(pd.serviceDays || 0));
+  state.superior = superiorBuildFromHero(h, 'succession');
+  state.superior.source = 'succession';
+  state.superior.merit = carry;
+  state.superior.startDay = Math.max(0, (state.dayCount || 0) - carryDays);
+  state.superior.trust = 50;
+  state.superior.rankIdx = superiorRankIdx(carry, carryDays);
+  state.superior.salary = Math.round(30 * (SUPERIOR_RANKS[state.superior.rankIdx] || { mult: 1 }).mult * 10) / 10;
+  state.superior.portId = state.player.curPort;
+  state.stats = state.stats || {};
+  state.stats.superiorDeaths = state.stats.superiorDeaths || 0;
+  const body = `<div class="bt-res cp-res succ-res" id="succ-result" data-branch="B" data-act="stay">
+      <div class="bt-res-hero">🫡 Under <b>${esc(h.name)}</b> — serving the new commander</div>
+      <div class="bt-res-grid">
+        <div><span>New commander</span><b>${esc(h.name)} (${esc(h.faction)})</b></div>
+        <div><span>Status</span><b>${esc(superiorRankOf(state.superior).name)}</b></div>
+        <div><span>Merit carried</span><b>${fmt(carry)} (half of ${fmt(pd.merit)})</b></div>
+        <div><span>Trust</span><b>50</b></div>
+        <div><span>Salary</span><b>${state.superior.salary} Ducats</b></div>
+        <div><span>Command limit</span><b>${getCommandLimit(state) === Infinity ? 'Whole fleet' : getCommandLimit(state) + ' ships'}</b></div>
+      </div>
+      <div class="bt-res-loot">🫡 <b>${esc(h.name)}</b> was ahead in the rank review and takes command. You stay on and carry over <b>${fmt(carry)}</b> merit.</div>
+    </div>`;
+  v36SuccFinish(body, `🫡 New commander ${h.name} — staying on`, `🫡 After ${pd.name}'s death, ${h.name} took command by rank review — stayed on · Merit ${carry} carried (half)`, 'succession');
+  sfx('bell');
+}
+/* ---------- B3. Leave the rival to command — sail independent (no penalty, no inheritance) ---------- */
+function succRivalSolo(){
+  const pd = state.pendingSuperiorDeath; if (!pd) return;
+  const jd = v36SuccReview(pd);
+  const body = `<div class="bt-res cp-res succ-res" id="succ-result" data-branch="B" data-act="solo">
+      <div class="bt-res-hero">⛵ Outranked in the review — <b>${esc(jd.rv.name)}</b> takes command; I sail independent</div>
+      <div class="bt-res-grid">
+        <div><span>New commander</span><b>${esc(jd.rv.name)}</b></div>
+        <div><span>Inheritance</span><b>None</b></div>
+        <div><span>Penalty</span><b>None</b></div>
+        <div><span>Renown</span><b>Unchanged</b></div>
+        <div><span>Status</span><b>Free Captain</b></div>
+      </div>
+      <div class="bt-res-loot"><b>⚓ Full fleet direct command unlocked!</b> — empty-handed, but owing nothing. Now sail free on the map.</div>
+    </div>`;
+  v36SuccFinish(body, '⛵ Sail Independent — Free Captain', `⛵ After ${pd.name}'s death, outranked by ${jd.rv.name} in the review and sailed independent — no penalty, no inheritance`, 'succession');
+  sfx('wave');
 }
 
 
@@ -22624,7 +22916,7 @@ function v36SuccHtml(pd){
       <span class="ps-badge">💰 Ducats  ${fmt(state.silver || 0)}</span>
       <span class="ps-badge">⚓ Ships ${(state.ships || []).length} ships</span>
       <span class="ps-badge">👥 Troops  ${fmt(state.troops || 0)}</span>
-    </div>`;
+    </div>${(typeof heroDeathTributeHtml === 'function') ? heroDeathTributeHtml(pd.icon || pd.name) : ''}`;
   const L = pd.legacy || {};
   if (branch === 'A'){
     return `<div class="succ-card" data-branch="A" id="succ-card">${head}
@@ -22638,28 +22930,44 @@ function v36SuccHtml(pd){
   }
   if (branch === 'B'){
     const rv = pd.rival || { name: 'Chief', role: 'Chief', img: null };
-    const chance = v36PersuadeChance();
-    return `<div class="succ-card" data-branch="B" id="succ-card">${head}
-      <div class="succ-branch"><b>⚔ Succession Contest with Rival</b> — ${esc(pd.name)} — an officer is after the succession.</div>
-      <div class="succ-rival" id="succ-rival">
+    const jd = v36SuccReview(pd);
+    const rvName = jd.rv.name;
+    const rivalCard = `<div class="succ-rival" id="succ-rival">
         ${v36PortHtml(rv.img, '⚔️')}
-        <div class="succ-rival-say"><div class="nm">${esc(rv.name)} <span class="tiny">(${esc(rv.role || 'Chief')}${rv.real ? ' · ' + esc(rv.skill || '') : ''})</span></div>
+        <div class="succ-rival-say"><div class="nm">${esc(rvName)} <span class="tiny">(${esc(rv.role || 'Chief')}${rv.real ? ' · ' + esc(rv.skill || '') : ''})</span></div>
           <p>“${esc(pd.name)} — I will take his place. You dare…?”</p></div>
-      </div>
+      </div>`;
+    const judge = v36SuccJudgeHtml(jd);
+    if (jd.lead === 'me'){
+      return `<div class="succ-card" data-branch="B" data-lead="me" id="succ-card">${head}
+      <div class="succ-branch"><b>⚖ Succession Rank Review</b> — rivals are settled by seniority, not by duels or persuasion: rank, merit, then trust.</div>
+      ${rivalCard}
+      ${judge}
       ${v36LegacyPreviewHtml(pd, 1)}
-      <div class="ps-acts" style="margin-top:7px;">
-        <button class="paper-btn cp-btn succ-btn" id="succ-duel" onclick="succDuel()"><b>⚔️ Prove It by Duel</b><div class="ps-sub ok">Win: inherit everything · Lose: severance 250 Ducats</div></button>
-        <button class="paper-btn cp-btn succ-btn" id="succ-persuade" onclick="succPersuade()"><b>🗣 Persuade by Merit & Diplomacy</b><div class="ps-sub ok">Success ${chance}% — on failure: half inheritance</div></button>
-        <button class="paper-btn cp-btn succ-btn" id="succ-yield" onclick="succYield()"><b>🤝 Yield and Declare Independence</b><div class="ps-sub">severance +250 Ducats · Renown +3 · independent</div></button>
+      <div class="ps-acts one" style="margin-top:7px;">
+        <button class="paper-btn cp-btn succ-btn" id="succ-review-inherit" onclick="succReviewInherit()"><b>👑 Rank Review Succession — Fleet & Status</b><div class="ps-sub ok">I am ahead · full inheritance · Renown +15 · full fleet direct command unlocked</div></button>
       </div>
-      <div class="ps-note">⚔ <b>Duel</b>: win to inherit everything; lose to take only the 250-Ducat severance and go independent. 🗣  <b>Persuade</b>: Diplomacy·Intellect·Renown check (success  ${chance}%) — on success: full inheritance; on failure: half inheritance (half silver & troops · 1 stronghold · Renown +5) then independence. 🤝 <b>Yield</b>: severance 250 Ducats · Renown +3 · independence.</div>
+      <div class="ps-note">Ahead of <b>${esc(rvName)}</b> on rank, merit and trust. Inheriting ${esc(pd.name)}'s fleet and rank with the full legacy (Ducats +${fmt(L.silver || 0)} · Troops +${L.troops || 0} · Ship ${esc(L.ship || '-')} · Strongholds ${(L.ports || []).length} · Officer ${L.officer ? esc(L.officer.name) : '-'}) · Renown +15.</div>
+    </div>`;
+    }
+    const stay = v36RivalStayTarget(pd);
+    const carry = Math.max(0, Math.round((pd.merit || 0) * 0.5));
+    return `<div class="succ-card" data-branch="B" data-lead="rival" id="succ-card">${head}
+      <div class="succ-branch"><b>⚖ Succession Rank Review</b> — rival <b>${esc(rvName)}</b> is ahead. ${esc(rvName)} takes command.</div>
+      ${rivalCard}
+      ${judge}
+      <div class="ps-acts two" style="margin-top:7px;">
+        <button class="paper-btn cp-btn succ-btn" id="succ-rival-stay" ${stay ? '' : 'disabled'} onclick="succRivalStay()"><b>🫡 Stay under ${esc(stay ? stay.name : 'new commander')}</b><div class="ps-sub ${stay ? 'ok' : 'no'}">${stay ? 'Merit ' + fmt(carry) + ' carried (half) · Trust 50' : 'No senior commander to serve'}</div></button>
+        <button class="paper-btn cp-btn succ-btn" id="succ-rival-solo" onclick="succRivalSolo()"><b>⛵ Sail Independent</b><div class="ps-sub ok">no penalty · no inheritance · full fleet direct command unlocked</div></button>
+      </div>
+      <div class="ps-note">${esc(rvName)} takes over as commander. Stay on and you carry ${fmt(carry)} merit (half) into the new command; sail independent and you become a Free Captain with no legacy (no penalty, no Renown loss).</div>
     </div>`;
   }
-  
+  // C
   const next = v36NextSuperiorCandidate(pd);
   const carry = Math.max(0, Math.round((pd.merit || 0) * 0.5));
   return `<div class="succ-card" data-branch="C" id="succ-card">${head}
-    <div class="succ-branch"><b>🫡 Not yet qualified to succeed</b>  — Merit  ${fmt(pd.merit)}  · Trust  ${pd.trust} (Decisive succession: Merit 180+ & Trust 70+, or Admiral+ / Contest: Merit 80+ or Trust 50+)</div>
+    <div class="succ-branch"><b>🫡 Not yet qualified to succeed</b>  — Merit  ${fmt(pd.merit)}  · Trust  ${pd.trust} (Decisive succession: Merit 180+ & Trust 70+, or Admiral+ / Rank review: Merit 80+ or Trust 50+)</div>
     <div class="ps-acts two" style="margin-top:7px;">
       <button class="paper-btn cp-btn succ-btn" id="succ-newsuperior" ${next ? '' : 'disabled'} onclick="succNewSuperior()"><b>🫡 Serve a New Superior</b><div class="ps-sub ${next ? 'ok' : 'no'}">${next ? esc(next.h) + '\'s command · Merit ' + fmt(carry) + ' inheritance' : 'No living commander of the same faction'}</div></button>
       <button class="paper-btn cp-btn succ-btn" id="succ-solo" onclick="succSolo()"><b>⛵ Declare Independence Now</b><div class="ps-sub ok">no penalty · no inheritance · full fleet direct command unlocked</div></button>
@@ -22670,9 +22978,28 @@ function v36SuccHtml(pd){
 function v36NextSuperiorCandidate(pd){
   const fac = pd ? pd.faction : (state.superior && state.superior.faction);
   const pName = state.player ? state.player.name : '';
-  
-  const pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== (pd ? pd.name : '') && h.name !== pName && !isDeadHero(h.name) && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year)) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
+  const pHero = (state.player && state.player.heroId) || null;
+  const deadNm = pd ? pd.name : '';
+  const deadId = pd ? pd.icon : null;
+  // v3.9.54 — monarchs & non-sailing scholars excluded + self, dead, captive, recruited, not-yet-alive excluded
+  const pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== deadNm && h.id !== deadId
+    && h.name !== pName && h.id !== pHero && !superiorForbiddenId(h.id) && !isDeadHero(h.name) && !isDeadHero(h.id)
+    && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year))
+    && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
   if (!pool.length) return null;
+  // v3.9.54 — my HERO_SUPERIOR_MAP first, then seniority: rank, renown (fame), merit
+  const pref = (pHero && typeof HERO_SUPERIOR_MAP !== 'undefined' && HERO_SUPERIOR_MAP[pHero]) ? HERO_SUPERIOR_MAP[pHero] : [];
+  const prof = h => v36RivalReview({ id: h.id, name: h.name });
+  pool.sort((a, b) => {
+    const ia = pref.indexOf(a.id), ib = pref.indexOf(b.id);
+    const pa = ia < 0 ? 999 : ia, pb = ib < 0 ? 999 : ib;
+    if (pa !== pb) return pa - pb;
+    const ra = prof(a), rb = prof(b);
+    if (ra.rankIdx !== rb.rankIdx) return rb.rankIdx - ra.rankIdx;
+    if (ra.fame !== rb.fame) return rb.fame - ra.fame;
+    if (ra.rawMerit !== rb.rawMerit) return rb.rawMerit - ra.rawMerit;
+    return 0;
+  });
   const h = pool[0];
   return { h: h.name, hero: h };
 }
@@ -22734,7 +23061,7 @@ function v36LegacyHtml(pd, g, mode, extraLoot){
   const L = pd.legacy || {};
   const portNames = (g.ports || []).map(id => { const p = getPort(id); return p ? p.name : id; });
   const oName = g.officer ? `${g.officer.name} (${g.officer.role})` : '—';
-  const titleMap = { inherit: '👑 Fleet & Status Succession', duel: '⚔ Proven in a duel — succession', persuade: '🗣 Persuasion Success — Succession' };
+  const titleMap = { inherit: '👑 Fleet & Status Succession', review: '👑 Rank Review Succession', stay: '🫡 Serving the New Commander', solo: '⛵ Sail Independent' };
   return `<div class="bt-res cp-res succ-res" id="succ-result" data-branch="${esc(mode.branch || 'A')}" data-act="${esc(mode.act || 'inherit')}">
       <div class="bt-res-hero">${titleMap[mode.act] || '👑 Fleet Succession'} — <b>${esc(pd.name)}</b> — has inherited the fleet!</div>
       <div class="bt-res-grid">
@@ -22748,15 +23075,6 @@ function v36LegacyHtml(pd, g, mode, extraLoot){
       <div class="bt-res-loot">${extraLoot || `<b>⚓ Direct command of the entire fleet unlocked!</b> — ${esc(pd.name)}'s holdings became an Independent Captain. Renown +${g.rep}.`}</div>
     </div>`;
 }
-function v36SeveranceHtml(pd, act, mode){
-  const silver = 250, rep = 3;
-  state.silver = (state.silver || 0) + silver;
-  state.reputation = Math.max(0, (state.reputation || 0) + rep);
-  const heroTxt = act === 'duel-lose' ? `⚔ Duel Defeat —  ${esc(pd.rival ? pd.rival.name : 'Rival')} — yielded the succession to `
-    : act === 'persuade-fail' ? '🗣 Persuasion Failed — Half Inheritance'
-    : '🤝 Yield and Declare Independence';
-  return { silver, rep, heroTxt, act };
-}
 
 
 function succInherit(){
@@ -22768,90 +23086,8 @@ function succInherit(){
   sfx('win');
 }
 
-function succDuel(){
-  const pd = state.pendingSuperiorDeath; if (!pd) return;
-  const rv = pd.rival || { name: 'Chief', img: null };
-  closeSuperiorDeathModal();
-  startDuel(rv.name, { img: rv.img || null, kind: 'rival', after: (win, cancelled) => succDuelAfter(win, cancelled) });
-  saveGame(true);
-}
-function succDuelAfter(win, cancelled){
-  const pd = state && state.pendingSuperiorDeath; if (!pd) return;
-  if (cancelled){ openSuperiorDeathModal(); return; }
-  state.stats = state.stats || {};
-  if (win){
-    state.stats.duels = (state.stats.duels || 0) + 1;
-    state.stats.superiorInherits = (state.stats.superiorInherits || 0) + 1;
-    const g = v36GrantLegacy(pd, 1, { branch: 'B', act: 'duel' });
-    const rvName = pd.rival ? pd.rival.name : 'Rival';
-    const txt = `⚔ ${rvName} — defeated and inherited  ${pd.name} takes over the fleet — Ducats +${g.silver}  · Troops +${g.troops}  · Ships  ${g.ship || '—'}  · Strongholds  ${g.ports.length} strongholds · Officer  ${g.officer ? g.officer.name : '—'}  · Renown +${g.rep}`;
-    v36SuccFinish(v36LegacyHtml(pd, g, { branch: 'B', act: 'duel' }, `<b>⚔ Duel Victory</b> — ${esc(rvName)} and proved your right to succeed. <b>⚓ Direct command of the entire fleet unlocked!</b>`), `⚔ Duel Victory —  ${pd.name} takes over`, txt, 'succession', { adReason: 'duel_end' });
-    sfx('win');
-  } else {
-    const sev = v36SeveranceHtml(pd, 'duel-lose');
-    state.stats.duelLose = (state.stats.duelLose || 0) + 1;
-    const body = `<div class="bt-res cp-res succ-res" id="succ-result" data-branch="B" data-act="duel-lose">
-        <div class="bt-res-hero">⚔ <b>${esc(pd.rival ? pd.rival.name : 'Rival')}</b> — lost — take only severance and go independent</div>
-        <div class="bt-res-grid">
-          <div><span>severance </span><b> +250 Ducats</b></div>
-          <div><span>Renown </span><b>+3</b></div>
-          <div><span>Inheritance Received</span><b>None</b></div>
-          <div><span>Status</span><b>Independent Captain</b></div>
-        </div>
-        <div class="bt-res-loot"><b>⚓ Direct command of the entire fleet unlocked!</b>  — you yielded the succession, but the ships and men are still in your hands.</div>
-      </div>`;
-    v36SuccFinish(body, '⚔ Duel lost — severance 250 Ducats · independence', `⚔ Succession contest lost — severance 250 Ducats · Renown +3 · independent (no inheritance)`, 'succession', { adReason: 'duel_end' });
-    sfx('lose');
-  }
-}
 
-function succPersuade(){
-  const pd = state.pendingSuperiorDeath; if (!pd) return;
-  const chance = v36PersuadeChance();
-  const ok = (Math.random() * 100) < chance;
-  state.stats = state.stats || {};
-  if (ok){
-    state.stats.superiorInherits = (state.stats.superiorInherits || 0) + 1;
-    const g = v36GrantLegacy(pd, 1, { branch: 'B', act: 'persuade' });
-    const txt = `🗣 Persuaded by merit and diplomacy — inherited  ${pd.name} takes over the fleet — Ducats +${g.silver}  · Troops +${g.troops}  · Ships  ${g.ship || '—'}  · Strongholds  ${g.ports.length} strongholds · Officer  ${g.officer ? g.officer.name : '—'}  · Renown +${g.rep}`;
-    v36SuccFinish(v36LegacyHtml(pd, g, { branch: 'B', act: 'persuade' }, `<b>🗣 Persuasion Success</b> (${chance}%) — the officers bowed their heads. <b>⚓ Direct command of the entire fleet unlocked!</b>`), `🗣 Persuasion Success —  ${pd.name} takes over`, txt, 'succession');
-    sfx('win');
-  } else {
-    const g = v36GrantLegacy(pd, 0.5, { branch: 'B', act: 'persuade-fail' });
-    const portNames = (g.ports || []).map(id => { const p = getPort(id); return p ? p.name : id; });
-    const body = `<div class="bt-res cp-res succ-res" id="succ-result" data-branch="B" data-act="persuade-fail">
-        <div class="bt-res-hero">🗣 Persuasion Failed (${chance}%) — independence with half inheritance</div>
-        <div class="bt-res-grid">
-          <div><span>Ducats (half)</span><b>+${fmt(g.silver)}</b></div>
-          <div><span>Troops (half)</span><b>+${fmt(g.troops)} men</b></div>
-          <div><span> strongholds absorbed</span><b>${portNames.length ? esc(portNames.join(', ')) : '—'}</b></div>
-          <div><span>Renown </span><b>+${g.rep}</b></div>
-          <div><span>Ships · Officers</span><b>None</b></div>
-          <div><span>Status</span><b>Independent Captain</b></div>
-        </div>
-        <div class="bt-res-loot"><b>⚓ Direct command of the entire fleet unlocked!</b>  — half, but you took your inheritance and went independent.</div>
-      </div>`;
-    v36SuccFinish(body, '🗣 Persuasion Failed — Half Inheritance then Independence', `🗣 Succession persuasion failed — half inheritance (Ducats +${g.silver}  · Troops +${g.troops}  · Strongholds  ${g.ports.length} strongholds · Renown +${g.rep}) then independence`, 'succession');
-    sfx('lose');
-  }
-}
 
-function succYield(){
-  const pd = state.pendingSuperiorDeath; if (!pd) return;
-  const sev = v36SeveranceHtml(pd, 'yield');
-  const body = `<div class="bt-res cp-res succ-res" id="succ-result" data-branch="B" data-act="yield">
-      <div class="bt-res-hero">🤝 <b>${esc(pd.rival ? pd.rival.name : 'Chief')}</b> — yielded the succession and went independent</div>
-      <div class="bt-res-grid">
-        <div><span>severance </span><b> +250 Ducats</b></div>
-        <div><span>Renown </span><b>+3</b></div>
-        <div><span>Succession</span><b>${esc(pd.rival ? pd.rival.name : 'Chief')}</b></div>
-        <div><span>Status</span><b>Independent Captain</b></div>
-      </div>
-      <div class="bt-res-loot"><b>⚓ Direct command of the entire fleet unlocked!</b>  — yielded without rancor. The sea looks wider.</div>
-    </div>`;
-  v36SuccFinish(body, '🤝 Yield and Declare Independence — severance 250 Ducats', `🤝 Yield succession and go independent — severance 250 Ducats · Renown +3`, 'succession');
-  sfx('bell');
-}
 
 function succNewSuperior(){
   const pd = state.pendingSuperiorDeath; if (!pd) return;
@@ -24024,7 +24260,7 @@ ev38Def('busan', e => {
   const basis = [`Joseon–Japan relations  ${ev38Signed(r)}`, `Hideyoshi  ${hide}`, `Japan ports  ${jpP}  · Joseon ports  ${krP}`];
   const d = { basis, locGeo: { port: 'busan', radius: EV38_R } };
   if (hide === 'Dead'){
-    d.tag = '🔀 Alternate History'; d.text = 'Hideyoshi is already dead. The Japanese command splits and the order to invade wavers.';
+    d.tag = '🔀 Alternate History'; d.text = 'Hideyoshi is already dead. The Japanese command splits and the order to invade wavers.'; d.tributeHero = 'hideyoshi';
     d.choices = [
       { label:'Strengthen Busanjin\'s Defenses (Ducats -80)', fx:{ silver:-80, war:5, rep:4 }, result:'Cannons are mounted at Busanjin.' },
       { label:'Watch Japan\'s Strife (Renown +4)', fx:{ rep:4, diplo:{ 'Japan':4 } }, result:'Japan\'s power struggle drags on.' },
@@ -24050,7 +24286,7 @@ ev38Def('hansando', e => {
   const basis = [`Yi Sun-sin  ${ys}`, ev38RelTxt('Ming'), `Joseon ports  ${ev38OwnCount('Joseon')}`];
   const d = { basis, locGeo: { port: 'tongyeong', radius: EV38_R } };
   if (ys === 'Dead'){
-    d.tag = '🔀 Alternate History'; d.text = 'Yi Sun-sin is gone. With no captain to form the crane wing, the navy scattered.';
+    d.tag = '🔀 Alternate History'; d.text = 'Yi Sun-sin is gone. With no captain to form the crane wing, the navy scattered.'; d.tributeHero = 'yisunsin';
     d.choices = [
       { label:'Hand Authority to Won Gyun (Merit & Troops -40)', fx:{ troops:-40, war:4 }, result:'Won Gyun withdrew with twelve ships.' },
       { label:'Blockade the Sea Route (Gunpowder -15)', fx:{ powder:-15, war:5 }, result:'The Japanese supply line is cut.' },
@@ -24073,7 +24309,7 @@ ev38Def('jinju1', e => {
   const basis = [`Kim Si-min  ${ks}`, `Joseon ports  ${krP}`, `Renown  ${Math.round(state.reputation)}`];
   const d = { basis, locGeo: { port: 'tongyeong', radius: EV38_R } };
   if (ks === 'Dead'){
-    d.tag = '🔀 Alternate History'; d.text = 'Kim Si-min is already gone. Jinju Fortress is besieged without a commander.';
+    d.tag = '🔀 Alternate History'; d.text = 'Kim Si-min is already gone. Jinju Fortress is besieged without a commander.'; d.tributeHero = 'kimsimin';
     d.choices = [
       { label:'Supply Rations & Troops (Ducats -100)', fx:{ silver:-100, troops:-30, rep:6, war:5 }, result:'The fortress held for nine days.' },
       { label:'Blockade the Southern Sea Lanes', fx:{ war:4 }, result:'The Japanese supply line is cut.' },
@@ -24096,7 +24332,7 @@ ev38Def('haengju', e => {
   const basis = [`Gwon Yul  ${kw}`, `Joseon ports  ${ev38OwnCount('Joseon')}`, `Renown  ${Math.round(state.reputation)}`];
   const d = { basis, locGeo: { geo: [126.8, 37.6], radius: EV38_R } };
   if (kw === 'Dead'){
-    d.tag = '🔀 Alternate History'; d.text = 'Gwon Yul is gone. Haengju Fortress wavers without its commander.';
+    d.tag = '🔀 Alternate History'; d.text = 'Gwon Yul is gone. Haengju Fortress wavers without its commander.'; d.tributeHero = 'kwonyul';
     d.choices = [ { label:'Send War Supplies (Ducats -70)', fx:{ silver:-70, war:5, rep:4 }, result:'The fortress held.' }, { label:'Join the Retaking of Pyongyang (Troops -20)', fx:{ troops:-20, war:5 }, result:'Pyongyang is retaken.' } ];
   }
   d.locChoices = [
@@ -24127,7 +24363,7 @@ ev38Def('myeongnyang', e => {
   const basis = [`Yi Sun-sin  ${ys}`, `Joseon ports  ${krP}`, `Joseon relations  ${ev38Signed(ev38Rel('Joseon'))}`];
   const d = { basis, locGeo: { geo: [126.31, 34.57], radius: EV38_R } };
   if (ys === 'Dead'){
-    d.tag = '🔀 Alternate History'; d.text = 'Yi Sun-sin is gone. There is no captain to hold Uldolmok. The road to the West Sea lies wide open.';
+    d.tag = '🔀 Alternate History'; d.text = 'Yi Sun-sin is gone. There is no captain to hold Uldolmok. The road to the West Sea lies wide open.'; d.tributeHero = 'yisunsin';
     d.choices = [
       { label:'Attempt to Cut the West Sea Lane (Troops -40)', fx:{ troops:-40, war:-2 }, result:'Several ships were broken by the current.' },
       { label:'Retreat (Ducats +50)', fx:{ war:-6, silver:50 }, result:'The fleet is preserved and the western sea lane is open.' } ];
@@ -24147,6 +24383,7 @@ ev38Def('noryang', e => {
   const hide = ev38HeroStatus('hideyoshi'); const ys = ev38HeroStatus('yisunsin'); const rcn = ev38Rel('Ming');
   const basis = [`Hideyoshi  ${hide}`, `Yi Sun-sin  ${ys}`, ev38RelTxt('Ming')];
   const d = { basis, locGeo: { geo: [127.9, 34.9], radius: EV38_R } };
+  if (hide === 'Dead') d.tributeHero = (ys === 'Dead') ? 'yisunsin' : 'hideyoshi';   // v3.9.54 — Noryang: tribute to the fallen admiral
   if (hide !== 'Dead'){
     d.tag = '🔀 Alternate History'; d.text = 'Hideyoshi lives. No order to withdraw is given, and the two nations\' fleets clash again off Noryang.';
     d.choices = [
@@ -24174,6 +24411,7 @@ function ev38Minor(e, o){
   const d = { basis, locGeo: o.locGeo || null, locChoices: o.locChoices || null };
   if (o.heroId && !ev38HeroAlive(o.heroId)){
     d.tag = '🔀 Alternate History'; d.text = o.altText; d.choices = o.altChoices;
+    d.tributeHero = o.heroId;   // v3.9.54 — historical death event: tribute & last words
     return d;
   }
   if (o.altTest && o.altTest(r)){ d.tag = '🔀 Alternate History'; basis.push(o.altBasis || ''); d.text = o.altText; d.choices = o.altChoices; }
@@ -24842,7 +25080,7 @@ function ev38InstallEventEngine(){
       `<div class="ev-head">${img ? `<img class="pt-md" src="${img}" alt="">` : ''}<h3>${esc(e.title)}${d.tag ? ` <span class="ev-tag" id="ev-tag">${esc(d.tag)}</span>` : ''}</h3></div>` +
       ev38BasisHtml(d) +
       ev38TimingHtml(e) +
-      `<p class="ev-text">${esc(fullText)}</p>` + nearLine +
+      `<p class="ev-text">${esc(fullText)}</p>` + ((d.tributeHero && typeof heroDeathTributeHtml === 'function') ? heroDeathTributeHtml(d.tributeHero) : '') + nearLine +
       `<div class="ev-choices">` + res.list.map((c, i) => {
         const dis = c.loc && c.near === false;
         const extra = c.loc ? (dis ? ' <span class="ev-far-tag">Far</span>' : ' <span class="ev-near-tag">On Site</span>') : '';
@@ -25426,7 +25664,7 @@ function refreshStartRoleBadge(){
   if (!info){ el.innerHTML = ''; el.removeAttribute('data-role'); return; }
   let txt;
   if (info.role === 'independent') txt = `⚓ Independent departure · free fleet command ·  ${info.reason}`;
-  else if (!info.superior && info.fieldNone) txt = `⚓ Independent departure · ${info.reason} — no field commander (only monarchs/scholars)`;
+  else if (!info.superior && info.fieldNone) txt = info.heroId ? `⚓ Independent departure · ${info.reason} — independent by record (no superior)` : `⚓ Independent departure · ${info.reason} — no field commander (only monarchs/scholars)`;   // v3.9.54 — real heroes are independent by historical record
   else txt = info.superior ? `🫡 Subordinate departure · Superior:  ${info.superior.name} · ${info.reason}` : `🫡 Subordinate departure ·  ${info.reason}`;
   const optBtn = info.optional
     ? ` <button class="small" id="btn-role-toggle" onclick="toggleStartRoleOverride()">${info.role === 'independent' ? '🫡 Start as Subordinate' : '⚓ Start Independent'}</button>`

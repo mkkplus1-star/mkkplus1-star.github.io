@@ -1357,6 +1357,32 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 #sv-reunion-modal .modal-head h2{min-width:0;overflow-wrap:anywhere}
 #sv-reunion-modal #sv-ru-close{flex-shrink:0;white-space:nowrap}
 
+/* ===== v3.9.54 — 후계 서열 심사 · 서거 추모 서사 · 경쟁자 배지 ===== */
+.succ-judge{background:#fff8e8;border:1.5px solid #c9a04a;border-radius:7px;padding:5px 7px;margin-bottom:5px;min-width:0}
+.succ-judge .sect-t{margin-top:0}
+.succ-judge .sj-row{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr);gap:4px;align-items:center;font-size:11px;line-height:1.4;padding:2px 0;border-top:1px dashed #e0cfa4}
+.succ-judge .sj-head{border-top:none;font-size:10px;color:#6a5334;padding-top:0}
+.succ-judge .sj-k{font-weight:800;color:#6a5334;white-space:nowrap}
+.succ-judge .sj-me,.succ-judge .sj-rv{font-weight:800;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.succ-judge .sj-me-win .sj-me,.succ-judge .sj-tie .sj-me{color:#1d6a3a}
+.succ-judge .sj-rival-win .sj-rv,.succ-judge .sj-tie .sj-rv{color:#8a2a1a}
+.succ-judge .sj-verdict{font-size:11px;font-weight:800;color:#3a2620;margin-top:3px;line-height:1.4;overflow-wrap:anywhere}
+.death-tribute{background:#f3ead8;border:1.5px solid #a06a52;border-left:4px solid #3a2620;border-radius:7px;padding:7px 9px;margin:6px 0;min-width:0}
+.death-tribute .dt-top{display:flex;gap:7px;align-items:center;margin-bottom:4px;min-width:0}
+.death-tribute .dt-pt{width:46px;height:46px;flex-shrink:0}
+.death-tribute .dt-name{min-width:0}
+.death-tribute .dt-name b{display:block;font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+.death-tribute .dt-name span{display:block;font-size:10px;color:#6a5334;line-height:1.35;overflow-wrap:anywhere}
+.death-tribute .dt-lines p{font-size:11.5px;line-height:1.5;color:#3a2a1a;margin:2px 0;overflow-wrap:anywhere}
+.death-tribute .dt-quote{margin-top:5px;background:#fffaf0;border:1px solid #c9a04a;border-radius:6px;padding:5px 7px;min-width:0}
+.death-tribute .dt-q{font-size:12px;font-weight:800;color:#3a2620;line-height:1.45;overflow-wrap:anywhere}
+.death-tribute .dt-epitaph{background:#f8f0e0;border-style:dashed}
+.death-tribute .dt-epitaph .dt-q{font-weight:700;color:#5a4310}
+.death-tribute .dt-by{font-size:10px;color:#6a5334;line-height:1.4;margin-top:2px;overflow-wrap:anywhere}
+.death-tribute .dt-note{font-size:10px;color:#6a5334;line-height:1.4;margin-top:4px;font-style:italic;overflow-wrap:anywhere}
+.rv-badge{display:block;font-size:9px;font-weight:800;color:#8a2a1a;background:#f6dfd6;border:1px solid #c8867a;border-radius:10px;padding:0 5px;line-height:1.5;margin-top:2px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps-badge.rival{background:#f6dfd6;color:#8a2a1a;border-color:#c8867a}
+
 </style>
 </head>
 <body>
@@ -8222,6 +8248,7 @@ function renderStartHeroes(){
         <div class="tiny">${esc(heroLifeSpanText(h))}</div>
         <div class="st">통${growthStartDisp(h.lead)} 해${growthStartDisp(h.naval)} 육${growthStartDisp(h.land)} 지${growthStartDisp(h.wit)}</div>
         <div class="sk">${esc(h.skill)}</div>
+        ${(() => { const _rv = (typeof heroRivalName === 'function') ? heroRivalName(h.id, _year) : ''; return _rv ? `<div class="rv-badge" id="rv-badge-${h.id}">⚔ 경쟁자: ${esc(_rv)}</div>` : ''; })()}
       </div>
     </div>`;
   }).join('');
@@ -14452,7 +14479,7 @@ const HERO_ROLE_BY_ID = {
   'won_gyun':'navy',
   'leeeokgi':'navy',
   'na_daeyong':'navy',
-  'bae_seol':'diplomat',
+  'bae_seol':'navy',   // v3.9.54 — 배설은 수군(경상우수사 계열)
   'ryuseongryong':'diplomat',
   'yi_hangbok':'diplomat',
   'seonjo':'army',
@@ -14519,71 +14546,74 @@ const HERO_ROLE_BY_ID = {
   'sulayman':'army'
 };
 /* v3.9.49 — 인물별 직속 상관 후보(우선순위) — 같은 세력·생존 연도는 superiorPickFor 가 다시 거른다 */
+/* v3.9.49 — 인물별 직속 상관 후보(우선순위) — 같은 세력·생존 연도는 superiorPickFor 가 다시 거른다 */
+/* v3.9.54 — 전면 역사 고증 재작성: 이순신→원균 같은 역전·앙숙·배신 관계 제거.
+   실존 인물은 이 표가 전부(후보가 없거나 모두 사망·미성년이면 독립 지휘관) — 아래 역할 풀은 가상 인물 전용. */
 const HERO_SUPERIOR_MAP = {
-  'yisunsin':['won_gyun','leeeokgi','na_daeyong'],
-  'won_gyun':['yisunsin','leeeokgi','na_daeyong'],
-  'leeeokgi':['yisunsin','won_gyun','na_daeyong'],
-  'na_daeyong':['yisunsin','won_gyun','leeeokgi'],
-  'kwonyul':['kim_deongnyeong','kwakjaeu','jeonggiryeong','sin_rip','hwang_jin','kimsimin'],
-  'kwakjaeu':['kwonyul','kim_deongnyeong','jeonggiryeong','hwang_jin','kimsimin'],
-  'kimsimin':['kwonyul','kwakjaeu','jeonggiryeong','hwang_jin','sin_rip'],
-  'jeonggiryeong':['kwonyul','kwakjaeu','kim_deongnyeong','hwang_jin'],
-  'song_sanghyeon':['kwonyul','sin_rip','jeong_bal','kimsimin','hwang_jin'],
-  'jeong_bal':['song_sanghyeon','kwonyul','sin_rip','hwang_jin'],
-  'sin_rip':['kwonyul','jeonggiryeong','kwakjaeu','hwang_jin'],
-  'hwang_jin':['kwonyul','sin_rip','jeonggiryeong','song_sanghyeon'],
-  'kim_deongnyeong':['kwonyul','kwakjaeu','jeonggiryeong','hwang_jin'],
-  'bae_seol':['ryuseongryong','yi_hangbok'],
-  'ryuseongryong':['yi_hangbok','bae_seol'],
-  'yi_hangbok':['ryuseongryong','bae_seol'],
-  'seonjo':['yisunsin','kwonyul','ryuseongryong'],
-  'wakizaka':['kuki','mori'],
-  'kuki':['wakizaka','mori'],
-  'mori':['wakizaka','kuki'],
-  'konishi':['kato','shimazu','ukita','ieyasu'],
-  'kato':['konishi','shimazu','ukita','date'],
-  'shimazu':['kato','konishi','date','ukita'],
-  'date':['kato','konishi','shimazu','ieyasu'],
-  'ukita':['konishi','kato','ishida','mori'],
-  'ieyasu':['ishida','kato','konishi','mori'],
-  'ishida':['ieyasu','konishi','kato'],
-  'akechi':['oda','ieyasu','mori'],
-  'oda':['akechi','ieyasu','mori'],
-  'hideyoshi':['konishi','kato','ieyasu','mori'],
-  'chenlin':['dengzilong','qi_jiguang'],
+  'yisunsin':['ryuseongryong','yi_hangbok','kwonyul'],
+  'won_gyun':['ryuseongryong','yi_hangbok'],
+  'kwonyul':['ryuseongryong','yi_hangbok'],
+  'kwakjaeu':['kwonyul','ryuseongryong','yi_hangbok'],
+  'kim_deongnyeong':['ryuseongryong','yi_hangbok'],
+  'leeeokgi':['yisunsin','ryuseongryong'],
+  'na_daeyong':['yisunsin','ryuseongryong','kwakjaeu'],
+  'bae_seol':['yisunsin','ryuseongryong'],
+  'kimsimin':['kwonyul','ryuseongryong'],
+  'jeonggiryeong':['kwonyul','ryuseongryong','kwakjaeu'],
+  'song_sanghyeon':['kwonyul','ryuseongryong'],
+  'jeong_bal':['kwonyul','ryuseongryong'],
+  'sin_rip':['kwonyul','ryuseongryong'],
+  'hwang_jin':['kwonyul','ryuseongryong'],
+  'ryuseongryong':[],
+  'yi_hangbok':['ryuseongryong'],
+  'seonjo':[],
+  'oda':[],
+  'akechi':['oda'],
+  'ieyasu':['oda'],
+  'ukita':[],
+  'mori':[],
+  'konishi':['ukita','mori'],
+  'kato':['ukita','mori'],
+  'shimazu':['ukita','mori'],
+  'date':['ukita','mori'],
+  'wakizaka':['kuki','mori','ukita'],
+  'kuki':['mori','ukita'],
+  'ishida':[],
+  'hideyoshi':[],
+  'lirusong':['li_chengliang','qi_jiguang'],
+  'li_chengliang':[],
+  'qi_jiguang':[],
+  'chenlin':['qi_jiguang'],
   'dengzilong':['chenlin','qi_jiguang'],
-  'qi_jiguang':['chenlin','li_chengliang','lirusong','yang_hao'],
-  'lirusong':['li_chengliang','qi_jiguang','yang_hao'],
-  'li_chengliang':['qi_jiguang','lirusong','yang_hao'],
-  'yang_hao':['li_chengliang','lirusong','qi_jiguang'],
-  'shen_weijing':['qi_jiguang','lirusong','li_chengliang'],
-  'wanli':['lirusong','chenlin','qi_jiguang'],
-  'drake':['hawkins','ralegh','adams','hudson'],
-  'hawkins':['drake','ralegh','adams'],
-  'ralegh':['drake','hawkins','adams','hudson'],
-  'adams':['hawkins','hudson','ralegh','drake'],
-  'hudson':['ralegh','adams','hawkins','drake'],
+  'shen_weijing':['lirusong','qi_jiguang'],
+  'yang_hao':[],
+  'wanli':[],
+  'hawkins':[],
+  'drake':['hawkins'],
+  'ralegh':['hawkins'],
+  'adams':['drake','hawkins','ralegh'],
+  'hudson':['ralegh','drake','hawkins'],
   'elizabeth':['hawkins','drake','ralegh'],
-  'alvaro_bazan':['juan_austria','cervantes'],
-  'juan_austria':['alvaro_bazan','cervantes'],
-  'cervantes':['juan_austria','alvaro_bazan'],
+  'juan_austria':[],
+  'alvaro_bazan':['juan_austria'],
+  'cervantes':['alvaro_bazan','juan_austria'],
   'felipe':['alvaro_bazan','juan_austria','cervantes'],
-  'felipe3':['cervantes'],
-  'mendes_pinto':['matteoricci','joao_rodrigues'],
+  'felipe3':[],
+  'mendes_pinto':[],
   'matteoricci':['mendes_pinto','joao_rodrigues'],
   'joao_rodrigues':['matteoricci','mendes_pinto'],
-  'barentsz':['van_neck','william_orange','maurits'],
-  'william_orange':['barentsz','maurits'],
-  'maurits':['barentsz','van_neck','william_orange'],
-  'van_neck':['barentsz','maurits'],
-  'coen':['maurits','van_neck','barentsz'],
+  'william_orange':[],
+  'maurits':['william_orange'],
+  'barentsz':['william_orange','maurits'],
+  'van_neck':['barentsz'],
+  'coen':['maurits','van_neck'],
+  'sokollu':[],
   'uluch_ali':['sokollu'],
-  'sokollu':['uluch_ali'],
   'murad':['uluch_ali','sokollu'],
   'mehmed3':['uluch_ali','sokollu'],
+  'birbal':[],
+  'malik_ambar':[],
   'akbar':['malik_ambar','birbal'],
-  'birbal':['malik_ambar'],
-  'malik_ambar':['birbal'],
   'venier':[],
   'galileo':['venier'],
   'henri':['champlain'],
@@ -14597,11 +14627,82 @@ const HERO_SUPERIOR_MAP = {
   'tycho_brahe':[],
   'al_mansur':[],
   'idris_alooma':[],
-  'sulayman':[]
+  'sulayman':[],
 };
+/* v3.9.54 — 역사적 경쟁자(라이벌) — 상관 서거 후계 서열 심사 1순위 후보 + 관계 배지(⚔ 경쟁자) */
+/*   같은 세력·생존·미수감·미등용일 때만 후계 다툼 상대가 된다. 서로를 상관으로 삼지 않는다. */
+const HERO_RIVAL_MAP = {
+  'yisunsin':['won_gyun'],
+  'won_gyun':['yisunsin'],
+  'kwakjaeu':['kim_deongnyeong'],
+  'kim_deongnyeong':['kwakjaeu'],
+  'konishi':['kato'],
+  'kato':['konishi'],
+  'ieyasu':['ishida'],
+  'ishida':['ieyasu'],
+  'oda':['akechi'],
+  'hideyoshi':['ieyasu'],
+  'mori':['ieyasu'],
+  'lirusong':['yang_hao'],
+  'yang_hao':['lirusong'],
+  'drake':['ralegh'],
+  'ralegh':['drake'],
+  'maurits':['van_neck'],
+  'van_neck':['maurits'],
+};
+/* v3.9.54 — 상관이 될 수 없는 역전 관계 (부하·후배·앙숙). isSuperiorForbiddenPair 가 한 번 더 차단 */
+const SUPERIOR_FORBIDDEN_PAIRS = {
+  'yisunsin':['won_gyun','leeeokgi','na_daeyong','bae_seol'],
+  'ryuseongryong':['bae_seol','yisunsin','kwonyul'],
+  'kwonyul':['kwakjaeu','kim_deongnyeong'],
+  'konishi':['kato'],
+  'kato':['konishi'],
+  'ieyasu':['ishida'],
+  'oda':['akechi','ieyasu'],
+  'lirusong':['yang_hao'],
+  'yang_hao':['lirusong'],
+  'li_chengliang':['lirusong'],
+  'chenlin':['dengzilong'],
+  'qi_jiguang':['chenlin','dengzilong'],
+  'alvaro_bazan':['cervantes'],
+  'juan_austria':['cervantes'],
+  'felipe3':['cervantes'],
+  'william_orange':['barentsz','maurits'],
+  'hawkins':['drake'],
+  'sokollu':['uluch_ali'],
+  'drake':['ralegh'],
+  'ralegh':['drake'],
+  'maurits':['van_neck'],
+  'van_neck':['maurits'],
+};
+
+function isSuperiorForbiddenPair(heroId, candId){
+  if (!heroId || !candId || heroId === candId) return true;
+  if (superiorForbiddenId(candId)) return true;
+  if (typeof HERO_RIVAL_MAP !== 'undefined' && HERO_RIVAL_MAP[heroId] && HERO_RIVAL_MAP[heroId].indexOf(candId) >= 0) return true;
+  if (SUPERIOR_FORBIDDEN_PAIRS[heroId] && SUPERIOR_FORBIDDEN_PAIRS[heroId].indexOf(candId) >= 0) return true;
+  return false;
+}
+/* v3.9.54 — 그 해에 살아 있는 역사적 경쟁자 (인물 카드·상관 화면 배지용) — 없으면 null
+   (p5 시작 화면 init 이 p8 보다 먼저 돌 수 있어 TDZ ReferenceError 를 try/catch 로 막는다) */
+function heroRivalHero(heroId, year){
+  try {
+    if (!heroId || !HERO_RIVAL_MAP[heroId]) return null;
+    const yv = year || (typeof startYear !== 'undefined' && startYear) || (state && state.year) || 1580;
+    for (const id of HERO_RIVAL_MAP[heroId]){
+      const h = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === id) : null;
+      if (!h) continue;
+      if (typeof isHeroAliveInYear === 'function' && !isHeroAliveInYear(h, yv)) continue;
+      return h;
+    }
+  } catch (e){ return null; }
+  return null;
+}
+function heroRivalName(heroId, year){ const r = heroRivalHero(heroId, year); return r ? r.name : ''; }
+
 /* v3.9.49 — 세력×역할별 상관 후보 풀 (인물별 후보가 모두 사망·부재일 때) */
 const SUPERIOR_ROLE_POOL = {
-  '조선':{ navy:['yisunsin','won_gyun','leeeokgi','na_daeyong'],army:['kwonyul','kim_deongnyeong','jeonggiryeong','kwakjaeu','sin_rip','kimsimin','hwang_jin','song_sanghyeon','jeong_bal'],diplomat:['ryuseongryong','yi_hangbok','bae_seol'],merchant:['ryuseongryong','bae_seol','na_daeyong'],privateer:['won_gyun','leeeokgi','kwakjaeu'] },
+  '조선':{ navy:['yisunsin','won_gyun','leeeokgi','na_daeyong','bae_seol'],army:['kwonyul','kim_deongnyeong','jeonggiryeong','kwakjaeu','sin_rip','kimsimin','hwang_jin','song_sanghyeon','jeong_bal'],diplomat:['ryuseongryong','yi_hangbok'],merchant:['ryuseongryong','na_daeyong','yi_hangbok'],privateer:['won_gyun','leeeokgi','kwakjaeu'] },
   '일본':{ navy:['wakizaka','kuki','mori'],army:['konishi','kato','shimazu','date','ukita','akechi'],diplomat:['ieyasu','ishida','akechi','konishi'],merchant:['konishi','ieyasu','mori'],privateer:['kuki','mori','wakizaka'] },
   '명나라':{ navy:['chenlin','dengzilong','qi_jiguang'],army:['qi_jiguang','li_chengliang','lirusong','yang_hao'],diplomat:['shen_weijing','qi_jiguang','lirusong'],merchant:['shen_weijing','yang_hao','li_chengliang'],privateer:['dengzilong','chenlin'] },
   '잉글랜드':{ navy:['drake','hawkins','ralegh','adams','hudson'],army:['ralegh','drake','hawkins','hudson','adams'],diplomat:['ralegh','adams','hawkins'],merchant:['hawkins','adams','ralegh'],privateer:['drake','ralegh','hawkins','hudson'] },
@@ -14646,6 +14747,7 @@ function superiorCanServe(h, faction, yr, heroId){
   if (superiorForbiddenId(h.id)) return false;
   if (faction && h.faction !== faction) return false;
   if (heroId && h.id === heroId) return false;
+  if (heroId && typeof isSuperiorForbiddenPair === 'function' && isSuperiorForbiddenPair(heroId, h.id)) return false;   // v3.9.54
   if (typeof isHeroAliveInYear === 'function' && !isHeroAliveInYear(h, yr || startYear)) return false;
   return true;
 }
@@ -14658,12 +14760,20 @@ function superiorPickFor(faction, heroId, yr){
   const ok = id => {
     if (!id || id === heroId) return false;
     if (superiorForbiddenId(id)) return false;
+    if (heroId && isSuperiorForbiddenPair(heroId, id)) return false;   // v3.9.54 — 역전·앙숙·경쟁자 차단
     const h = HEROES_MASTER.find(x => x.id === id);
     if (!h || h.faction !== fac) return false;   // 같은 세력만 — 타국 오배정 금지
     return (typeof isHeroAliveInYear === 'function') ? isHeroAliveInYear(h, yv) : true;
   };
+  // v3.9.54 — 실존 인물은 고증된 HERO_SUPERIOR_MAP 만 사용. 후보가 없으면 독립 지휘관 (역할 풀 폴백 없음).
+  if (heroId && HERO_SUPERIOR_MAP[heroId]){
+    for (const id of HERO_SUPERIOR_MAP[heroId]){
+      if (ok(id)) return HEROES_MASTER.find(x => x.id === id) || null;
+    }
+    return null;
+  }
+  // 가상 인물(커스텀) — 세력×역할 풀 폴백
   const lists = [];
-  if (heroId && HERO_SUPERIOR_MAP[heroId]) lists.push(HERO_SUPERIOR_MAP[heroId]);
   const rp = SUPERIOR_ROLE_POOL[fac];
   if (rp){
     if (rp[role]) lists.push(rp[role]);
@@ -14681,7 +14791,7 @@ function superiorPickFor(faction, heroId, yr){
       if (ok(id)) return HEROES_MASTER.find(x => x.id === id) || null;
     }
   }
-  return null;   // 현장 제독 후보 0명(군주·학자뿐) — 독립 출항
+  return null;   // 현장 제독 후보 0명(군주·학자·생존자 없음) — 독립 출항
 }
 /* v3.9.49 — 구세이브·외부 경로로 군주·학자가 상관으로 남아 있으면 현장 제독으로 승계(또는 독립 정리) */
 function superiorObjForbidden(s){
@@ -14959,6 +15069,7 @@ function superiorMainHtml(){
       <span class="ps-badge">📍 ${esc(port ? port.name : '-')}</span>
       <span class="ps-badge ${(s.source === 'surrender' || s.source === 'recruited') ? 'warn' : ''}">${_srcBadge}</span>
       <span class="ps-badge" id="sv-activity-radius">활동 반경: ${esc(superiorActivityRadiusLabel(s))}</span>
+      ${(() => { const _rn = (typeof heroRivalName === 'function') ? heroRivalName(state.player && state.player.heroId, state.year) : ''; return _rn ? `<span class="ps-badge rival" id="sv-rival-badge">⚔ 경쟁자: ${esc(_rn)}</span>` : ''; })()}
     </div>
     <div class="cmd-badge-line" id="sv-stat-badge">${(typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: s.name, img: s.icon, faction: s.faction }) : ''}</div>
     <div class="tiny" id="sv-gov-escort" style="margin:2px 0 3px;font-weight:700;color:#5a4310;">${(typeof govEscortModalText === 'function') ? esc(govEscortModalText()) : ''}</div>
@@ -20214,6 +20325,7 @@ function finishLandBattle(win){
       ${_growthHtml}
       ${rankNote}
       ${fate && fate.deathText ? `<div class="bt-res-loot" id="lb-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — ${esc(fate.deathText)}</div>` : ''}
+      ${fate && fate.tributeHtml ? fate.tributeHtml : ''}
       ${fate && fate.capture ? (typeof captureCtaHtml === 'function' ? captureCtaHtml(fate.capture) : '') : ''}
     </div>`;
     openSimpleModal((b.siege ? (defMode ? '🏆 수성 승리 — ' : '🏆 공성전 승리 — ') : '🏆 육상전 승리 — ') + b.enemyName, html);
@@ -21512,7 +21624,7 @@ function captureDispose(how){
           <div><span>사유</span><b>${refused ? '회유 불응 처형 (누적 거절 ' + refusals + '회)' : '처형'}</b></div>
           <div><span>날짜</span><b>${esc(rec.dayLabel)}</b></div>
         </div>
-        <div class="bt-res-loot" id="cp-dead-note"><b>🪦 ${esc(c.name)}</b>${josaPart(c.name, '은/는')} 이제 이 바다에 다시 서지 못한다. 전사자 명부에 이름이 오르고, 도감에 <b>🪦 전사</b> 배지가 붙는다.${refused ? ' <b>누적 거절 ' + refusals + '회</b>의 끝없는 회유를 뿌리쳤다 — 명성 페널티 완화(−' + repLoss + ').' : ' <b>냉혹한 처형</b> — 명성 −' + repLoss + '.'}</div>
+        <div class="bt-res-loot" id="cp-dead-note"><b>🪦 ${esc(c.name)}</b>${josaPart(c.name, '은/는')} 이제 이 바다에 다시 서지 못한다. 전사자 명부에 이름이 오르고, 도감에 <b>🪦 전사</b> 배지가 붙는다.${refused ? ' <b>누적 거절 ' + refusals + '회</b>의 끝없는 회유를 뿌리쳤다 — 명성 페널티 완화(−' + repLoss + ').' : ' <b>냉혹한 처형</b> — 명성 −' + repLoss + '.'}</div>${(typeof heroDeathTributeHtml === 'function') ? heroDeathTributeHtml(c.name) : ''}
       </div>`);
   } else {
     const gain = 20 + randInt(0, 25);
@@ -21615,7 +21727,8 @@ function registerDeadHero(o, cause){
   if (state.captives) state.captives = state.captives.filter(c => c.name !== name);
   if (state.pendingCapture && state.pendingCapture.name === name) state.pendingCapture = null;
   if (typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();   // v3.9.5 — 사망·처형된 함장은 AI 함대에서 제외
-  v35History('death', `🪦 ${name} 전사 — ${rec.cause} (${rec.dayLabel})`);
+  const _trib = (typeof heroDeathTributeLine === 'function') ? heroDeathTributeLine(name) : '';   // v3.9.54 — 연대기에 명대사 한 줄
+  v35History('death', `🪦 ${name} 전사 — ${rec.cause} (${rec.dayLabel})` + (_trib ? ` · ${_trib}` : ''));
   return rec;
 }
 
@@ -21670,7 +21783,7 @@ function v35NavalWinCapture(b){
   const pct = (b.stats && b.stats.fireships) ? 9 : 6;
   if (Math.random() * 100 < pct){
     const rec = registerDeadHero({ id: c.kindId || c.img || undefined, name: c.name, faction: c.faction }, (b.stats && b.stats.fireships) ? '화공선 폭발 · 기함 침몰' : '기함 격침');
-    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="bt-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — 적장 <b>${esc(c.name)}</b>${josaPart(c.name, '이/가')} ${(b.stats && b.stats.fireships) ? '화공선 폭발' : '기함 격침'}과 함께 바다에 잠들었다. 함대는 그 이름을 오래 기억할 것이다.</div>`);
+    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="bt-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — 적장 <b>${esc(c.name)}</b>${josaPart(c.name, '이/가')} ${(b.stats && b.stats.fireships) ? '화공선 폭발' : '기함 격침'}과 함께 바다에 잠들었다. 함대는 그 이름을 오래 기억할 것이다.</div>` + ((typeof heroDeathTributeHtml === 'function') ? heroDeathTributeHtml(c.name) : ''));
     return null;
   }
   return null;
@@ -21686,7 +21799,7 @@ function v35LandWinFate(b){
   const pct = b.siege ? 8 : 6;                               // 공성 함락 8% · 야전 6%
   if (Math.random() * 100 < pct){
     registerDeadHero({ id: com.kindId || com.img || undefined, name: com.name, faction: com.faction }, b.siege ? '공성 함락 · 전사' : '전장에서 전사');
-    return { deathText: `${josa(com.name, '이/가')} ${b.siege ? '성 함락' : '전장'}에서 전사했다. 그 이름은 기록으로 남았다.` };
+    return { deathText: `${josa(com.name, '이/가')} ${b.siege ? '성 함락' : '전장'}에서 전사했다. 그 이름은 기록으로 남았다.`, tributeHtml: ((typeof heroDeathTributeHtml === 'function') ? heroDeathTributeHtml(com.name) : '') };
   }
   const info = makeCaptiveInfo({ name: com.name, faction: com.faction, img: com.img || null, kind: b.kind, role: com.role || '장수', size: b.boss ? 3 : 1, source: b.siege ? 'siege' : 'land', moraleLow: !!(b.stats && b.stats.routed > 0) });
   state.pendingCapture = info;
@@ -21708,7 +21821,7 @@ function v35DuelWinCapture(name, kind, img, commander, factionArg){
   const body = document.getElementById('mg-body');
   if (Math.random() * 100 < 8){                              // 일기토 치명상 8%
     registerDeadHero({ id: ckindId || (img || undefined), name: nm, faction }, '일기토 치명상');
-    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="duel-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — <b>${esc(nm)}</b>${josaPart(nm, '은/는')} 일기토의 치명상을 입고 숨을 거두었다. 결투는 그렇게 막을 내렸다.</div>`);
+    if (body) body.insertAdjacentHTML('beforeend', `<div class="bt-res-loot" id="duel-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 전사</b> — <b>${esc(nm)}</b>${josaPart(nm, '은/는')} 일기토의 치명상을 입고 숨을 거두었다. 결투는 그렇게 막을 내렸다.</div>` + ((typeof heroDeathTributeHtml === 'function') ? heroDeathTributeHtml(nm) : ''));
     return null;
   }
   const info = makeCaptiveInfo({ name: nm, faction, img: cimg, kind, role: '장수', source: 'duel' });
@@ -22402,6 +22515,44 @@ const V36_DEATH_INFO = {
   shen_weijing:  { y:1597, m:9,  born:1537, cause:'처형', note:'화의의 거짓이 드러나 명 조정의 칼을 받다.', words:'“이 또한… 바다의 거짓이었지.”' },
   yang_hao:      { y:1629, m:1,  born:null, cause:'처형', note:'사르후의 패배를 안고.', words:'“요동의 바람이… 다시 차구나.”' }
 };
+const HERO_DEATH_TRIBUTE = { "yisunsin": { "title": "삼도수군통제사 · 1598.11.19 노량해전", "lines": [ "노량 앞바다, 철수하는 왜군을 끝까지 붙들다 날아든 총탄에 가슴을 맞았다.", "아들 이예가 울음을 터뜨리려 하자 “싸움이 급하다”며 죽음을 감추라 했던 것은, 무너질 아군의 사기를 걱정해서였다.", "그날 전투는 조선·명 연합수군의 승리로 끝났다. 임진왜란의 바다는 그렇게 닫혔다." ], "quote": "전방이 급하니 삼가 내 죽음을 말하지 말라 (戰方急 愼勿言我死)", "quoteBy": "— 《징비록》·《이충무공전서》에 전하는 임종의 말. 후대에 “나의 죽음을 적에게 알리지 말라”로 널리 퍼졌다.", "short": "전방이 급하니 삼가 내 죽음을 말하지 말라" }, "kwonyul": { "title": "도원수 · 1599", "lines": [ "행주산성에서 열 배의 적을 막아낸 도원수의 마지막 자리는 전장이 아니라 조정의 논공 앞이었다.", "임진왜란이 끝난 뒤에도 그는 전공을 다투는 조정을 지켜보다 세상을 떠났고, 후대의 사관은 그의 수성을 “불패의 방어”로 적었다." ], "epitaph": "산성은 무너지지 않았다 — 그가 지켰다.", "short": "산성은 무너지지 않았다 — 그가 지켰다" }, "ryuseongryong": { "title": "영의정·도체찰사 · 1607", "lines": [ "전쟁의 7년을 조정의 한복판에서 버텨낸 재상.", "이순신을 알아보고 전라좌수사로 천거했으며, 물러난 뒤에는 《징비록》을 써서 다시는 이렇게 되지 말라고 후대에 남겼다." ], "quote": "징(懲)은 전날의 허물을 징계함이요, 비(毖)는 뒤의 환난을 삼가는 것이다", "quoteBy": "— 《징비록》 서(緖)에서 밝힌 책 이름의 뜻", "short": "징은 전날의 허물을 징계함이요, 비는 뒤의 환난을 삼가는 것이다" }, "kwakjaeu": { "title": "홍의 의병장 · 1617", "lines": [ "전쟁이 일어나자 삭발하고 붉은 옷을 입은 채 의병을 일으켰다.", "화왕산성에서 수천의 백성을 지켜 “천강홍의장군”이라 불렸고, 전후에는 벼슬을 물리고 고향으로 돌아갔다." ], "epitaph": "붉은 옷 한 벌로 나라를 지킨 유생.", "short": "붉은 옷 한 벌로 나라를 지킨 유생" }, "kimsimin": { "title": "진주 목사 · 1592.11", "lines": [ "진주성에서 3만 왜군을 막아내며 성을 지켰다.", "성은 지켰으나 전투 중 입은 총상이 낫지 않아 그해 겨울 진주에서 눈을 감았다 — 승리의 대가는 이렇게 무거웠다." ], "epitaph": "진주성은 그가 열흘 동안으로 지켜냈다.", "short": "진주성은 그가 열흘 동안으로 지켜냈다" }, "oda": { "title": "오와리·기나이의 패자 · 1582.6.21 혼노지", "lines": [ "혼노지를 둘러싼 군세가 아케치 미쓰히데의 군임을 들은 그 한마디는 짧았다.", "활시위가 끊기고 창이 부러진 뒤, 그는 불타는 본당 안에서 스스로 목숨을 끊었다. 천하통일을 눈앞에 둔 48세였다." ], "quote": "是非に及ばず — 이 또한 어쩔 수 없구나", "quoteBy": "— 오다의 옛 신하 오타 규이치가 쓴 《신초코키》에 전하는 말 (현장에 있던 여인들의 증언을 바탕으로 한 기록)", "short": "是非に及ばず — 이 또한 어쩔 수 없구나" }, "hideyoshi": { "title": "관백·태합 · 1598.8.18", "lines": [ "조선 침공의 명을 내린 남자는 끝내 조선 땅을 밟지 못한 채 교토에서 숨을 거두었다.", "임종의 읊조림은 이슬로 사라지는 자기 일생을 스스로 빗댄 것이었다." ], "quote": "つゆとをち つゆときへにし わがみかな なにはの事も ゆめのまたゆめ — 이슬로 맺혀 이슬로 스러지는 이 몸이여, 나니와의 일도 꿈속의 꿈이로다", "quoteBy": "— 도요토미 히데요시의 사세(辭世, 임종의 시). 《태합기》 계열 기록에 전한다", "short": "이슬로 맺혀 이슬로 스러지는 이 몸이여, 나니와의 일도 꿈속의 꿈이로다" }, "ieyasu": { "title": "에도 막부 초대 쇼군 · 1616", "lines": [ "전장에서 여러 번을 흘려보내고, 마지막에 이긴 남자.", "세키가하라에서 천하를 거두고 에도에 260년의 터를 닦았다. 임종에 얽힌 확실한 유언은 전하지 않지만, 그가 남긴 제도는 오래 살아남았다." ], "epitaph": "오래 참아 끝내 이긴 남자 — 에도가 그 오래됨을 기억한다.", "short": "오래 참아 끝내 이긴 남자 — 에도가 그 오래됨을 기억한다" }, "konishi": { "title": "우키타 군 선봉 · 1600.11", "lines": [ "조선 상륙의 첫 선봉을 이끈 장군은 세키가하라에서 서군이 무너진 뒤에도 도망치지 않았다.", "체포되어 참수당할 때까지 스스로 목을 자르지 않았고, 그 최후는 기록에 남았다." ], "epitaph": "선봉은 끝까지 앞줄에 섰다.", "short": "선봉은 끝까지 앞줄에 섰다" }, "ishida": { "title": "오봉행 · 1600.12.1", "lines": [ "행정가로 도요토미 정권을 떠받친 그는 세키가하라에서 서군의 명분을 세우다 패했다.", "참수당하는 길에서도 신하의 도리를 지켰다는 기록은 남았으나, 유언으로 단정할 말은 전하지 않는다." ], "epitaph": "명분은 무너져도 그는 도망치지 않았다.", "short": "명분은 무너져도 그는 도망치지 않았다" }, "qi_jiguang": { "title": "명의 원앙진 장군 · 1588", "lines": [ "왜구의 칼을 꺾기 위해 편성·화기·훈련을 다시 짜고 《기효신서》를 남겼다.", "조선 조정이 “척계광 같은 장수를 하나 더 얻고 싶다”고 했을 만큼 이름이 바다를 건넜다. 쓸쓸한 말년 끝에 산동에서 눈을 감았다." ], "epitaph": "원앙진(鴛鴦陣)과 《기효신서》 — 병법의 스승으로 남았다.", "short": "원앙진(鴛鴦陣)과 《기효신서》 — 병법의 스승으로 남았다" }, "lirusong": { "title": "명 제독 · 1598", "lines": [ "평양성을 수복한 명군의 제독.", "전쟁이 끝난 뒤 요동으로 돌아가 북방의 기병과 싸우다 1598년 전사했다 — 조선의 전장을 되찾은 장군은 자기 나라 국경에서 죽었다." ], "epitaph": "평양을 되찾은 제독, 요동에서 전사.", "short": "평양을 되찾은 제독, 요동에서 전사" }, "dengzilong": { "title": "명 수군 노장 · 1598.11.19 노량", "lines": [ "70세의 노장이 노량해전에서 이순신과 나란히 싸웠다.", "왜군의 포탄에 맞아 전사한 날은 이순신이 쓰러진 바로 그날이었다." ], "epitaph": "70세의 노장, 노량의 바다에 눕다.", "short": "70세의 노장, 노량의 바다에 눕다" }, "drake": { "title": "잉글랜드 해적 제독 · 1596.1.28 포르토벨로", "lines": [ "지구를 한 바퀴 돌고, 무적함대의 길을 막고, 스페인 은선을 쫓아다닌 사략 선장.", "파나마 앞바다에서 이질에 걸려 56세의 나이로 승선한 배 위에서 눈을 감았다. 시신은 납관에 담겨 그 바다에 수장됐다." ], "note": "남긴 유언은 기록되지 않았다. 다만 — 잉글랜드가 위기에 빠지면 드레이크의 북이 저절로 울려 그가 돌아온다는 전설이 남았다.", "epitaph": "납관에 담겨, 그가 둘러본 바다에 잠들다.", "short": "납관에 담겨, 그가 둘러본 바다에 잠들다" }, "elizabeth": { "title": "잉글랜드 여왕 · 1603.3.24", "lines": [ "45년의 치세 동안 스페인과 맞서고 무적함대를 바다에 묻고 해적을 제독으로 만들었다.", "임종이 가까워지자 말을 잃었고, 후계를 물으면 왕관을 그리듯 머리 위로 손을 돌리는 손짓만 남겼다 — 그 손짓이 스코틀랜드의 제임스를 다음 왕으로 지목한 것으로 기록됐다." ], "note": "“내 모든 것을 한 순간의 시간과 바꾸겠다”는 말이 후대에 떠돌았지만, 그녀는 이미 말을 잃은 뒤였고 이 말은 사료로 확인되지 않는다.", "epitaph": "왕관을 가리킨 마지막 손짓 — 그 침묵이 후계를 정했다.", "short": "왕관을 가리킨 마지막 손짓 — 그 침묵이 후계를 정했다" }, "william_orange": { "title": "오라녜의 총독 · 1584.7.10 델프트", "lines": [ "스페인에 맞서 독립을 선언하고 오라녜 가의 깃발을 세운 “조국의 아버지”.", "델프트 프린센호프의 계단에서 암살자의 총에 가슴을 맞았다. 스페인 국왕이 현상금을 걸었던 그 머리, 마지막 말이 의회 결의록에 남았다." ], "quote": "신이여, 내 영혼을 불쌍히 여기소서. 신이여, 이 가엾은 백성을 불쌍히 여기소서", "quoteBy": "— 1584년 7월 10일 네덜란드 의회 결의록 여백에 적힌 마지막 말 (즉사했다는 이설도 있다)", "short": "신이여, 이 가엾은 백성을 불쌍히 여기소서" }, "alvaro_bazan": { "title": "산타 크루스 후작 · 1588.2 리스본", "lines": [ "레판토와 폰타델가다를 이기고 무적함대의 설계를 맡은 스페인의 대제독.", "그는 무적함대가 출항하기도 전에 리스본에서 눈을 감았고, 그 배들은 대신 다른 제독에게 맡겨졌다." ], "epitaph": "무적함대가 그를 잃은 뒤, 그 배들은 돌아오지 못했다.", "short": "무적함대가 그를 잃은 뒤, 그 배들은 돌아오지 못했다" }, "felipe": { "title": "스페인 국왕 · 1598.9.13 엘 에스코리알", "lines": [ "“해가 지지 않는 제국”을 40년 다스린 왕은 임종 자리에서 아버지가 쥐었던 십자가를 손에 들었다.", "이미 세상을 떠난 가족의 곁을 요청하며, 마지막까지 제국의 신앙을 걱정하고 눈을 감았다." ], "quote": "나는 성 로마 교회의 신앙과 순종 안에서 선한 가톨릭교도로서 죽는다.", "quoteBy": "— 1599년 런던에서 인쇄된 《펠리페 2세의 병환·마지막 말·죽음에 대한 선언》에 전하는 말", "short": "나는 성 로마 교회의 신앙 안에서 선한 가톨릭교도로서 죽는다" }, "akbar": { "title": "무굴 황제 · 1605", "lines": [ "힌두·이슬람·그리스도의 신을 궁정에 나란히 앉히고, “술흐에 쿨(모두와의 평화)”의 제국을 세웠다.", "말년에 아들의 반란을 겪고, 그 아들이 독살을 꾀한다는 소문 속에 파테푸르 시크리에서 눈을 감았다." ], "epitaph": "술흐에 쿨 — 모든 신앙과 함께 사는 제국을 꿈꿨다.", "short": "술흐에 쿨 — 모든 신앙과 함께 사는 제국을 꿈꿨다" } };
+
+/* v3.9.54 — 주요 역사 인물 서거 추모 서사 + 기록된 유언/명대사 (인용이 없는 인물은 묘비명 톤 · 지어낸 인용 금지) */
+function heroDeathTributeOf(nameOrId){
+  if (!nameOrId || typeof HERO_DEATH_TRIBUTE === 'undefined') return null;
+  const key = String(nameOrId);
+  if (HERO_DEATH_TRIBUTE[key]) return Object.assign({ id: key }, HERO_DEATH_TRIBUTE[key]);
+  if (typeof HEROES_MASTER !== 'undefined'){
+    const h = HEROES_MASTER.find(x => x.id === key || x.name === key);
+    if (h && HERO_DEATH_TRIBUTE[h.id]) return Object.assign({ id: h.id }, HERO_DEATH_TRIBUTE[h.id]);
+  }
+  return null;
+}
+function heroDeathTributeHtml(nameOrId, opts){
+  const t = heroDeathTributeOf(nameOrId);
+  if (!t) return '';
+  const h = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === t.id) : null;
+  const nm = (h && h.name) || t.id;
+  const img = (typeof PORTRAITS !== 'undefined' && PORTRAITS[t.id]) ? PORTRAITS[t.id] : '';
+  const lines = (t.lines || []).map(x => `<p>${esc(x)}</p>`).join('');
+  const quote = t.quote
+    ? `<div class="dt-quote" id="dt-quote"><div class="dt-q">“${esc(t.quote)}”</div>${t.quoteBy ? `<div class="dt-by">${esc(t.quoteBy)}</div>` : ''}</div>`
+    : (t.epitaph ? `<div class="dt-quote dt-epitaph" id="dt-epitaph"><div class="dt-q">${esc(t.epitaph)}</div></div>` : '');
+  const note = t.note ? `<div class="dt-note">${esc(t.note)}</div>` : '';
+  return `<div class="death-tribute" id="death-tribute" data-hero="${esc(t.id)}">
+      <div class="dt-top">${img ? `<img class="pt-md dt-pt" src="${img}" alt="${esc(nm)}">` : '<div class="pt-md pt-icon-fallback">🕯</div>'}
+        <div class="dt-name"><b>🕯 ${esc(nm)}</b><span>${esc(t.title || '')}</span></div></div>
+      <div class="dt-lines">${lines}</div>${quote}${note}
+    </div>`;
+}
+function heroDeathTributeLine(nameOrId){
+  const t = heroDeathTributeOf(nameOrId);
+  if (!t) return '';
+  const h = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === t.id) : null;
+  const nm = (h && h.name) || t.id;
+  if (t.quote) return `🕯 ${nm} — “${t.short || t.quote}”`;
+  return `🕯 ${nm} — ${t.short || t.epitaph || ''}`;
+}
 function v36DeathInfo(sup){
   if (!sup) return null;
   const key = sup.icon || sup.heroId || '';
@@ -22427,11 +22578,24 @@ function v36PickRival(sup){
   const fac = (sup && sup.faction) || '무소속';
   const exName = sup && sup.name;
   const pName = state && state.player ? state.player.name : '';
-  // v3.9.1 — 현재 수감 중인 포로·등용한 부관·사망자·플레이어 본인은 라이벌/새 상관 후보에서 제외
-  let pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== exName && h.name !== pName && !isDeadHero(h.name) && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year)) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
+  const pHero = state && state.player ? state.player.heroId : null;
+  // v3.9.54 — 군주·학자·본인·사망·수감·등용 제외 (역사 고증: 같은 세력의 살아 있는 장수만)
+  const avail = h => !!(h && h.id && h.faction === fac && h.name !== exName && h.id !== (sup && sup.icon)
+    && h.name !== pName && h.id !== pHero && !superiorForbiddenId(h.id) && !isDeadHero(h.name) && !isDeadHero(h.id)
+    && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year))
+    && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name)));
+  // v3.9.54 — 1순위: 서거한 상관의 역사적 경쟁자(HERO_RIVAL_MAP) → 2순위: 내가 역사 인물이면 나의 경쟁자
+  const pref = [];
+  const addPref = id => { if (id && typeof HERO_RIVAL_MAP !== 'undefined' && HERO_RIVAL_MAP[id]) HERO_RIVAL_MAP[id].forEach(x => { if (pref.indexOf(x) < 0) pref.push(x); }); };
+  addPref(sup && sup.icon); addPref(pHero);
+  for (const rid of pref){
+    const h = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === rid) : null;
+    if (avail(h)) return { id: h.id, name: h.name, img: h.id, role: '경쟁자', skill: h.skill || '', real: true };
+  }
+  let pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(avail) : [];
   if (pool.length){
     const h = pool[Math.floor(Math.random() * pool.length)];
-    return { name: h.name, img: h.id, role: '부장', skill: h.skill || '', real: true };
+    return { id: h.id, name: h.name, img: h.id, role: '부장', skill: h.skill || '', real: true };
   }
   const names = (typeof NAMES_BY_FACTION !== 'undefined' && NAMES_BY_FACTION[fac]) || ['강해룡', '윤소담', '박진호'];
   const nm = pick(names.filter(n => n !== pName)) || pick(names);
@@ -22482,10 +22646,137 @@ function v36SuccessionBranch(pd){
   if (merit >= 80 || trust >= 50) return 'B';
   return 'C';
 }
-function v36PersuadeChance(){
-  const p = state.player || {};
-  const d = (p.diplo != null ? p.diplo : 50), w = (p.wit != null ? p.wit : 50), rep = state.reputation || 0;
-  return Math.round(clamp(42 + (d - 50) * 0.55 + (w - 50) * 0.25 + (rep - 45) * 0.25, 10, 95));
+
+/* ============================================================================
+   v3.9.54 — 후계 서열 심사 (일기토·설득 제거 → 직급 → 공적 → 신뢰)
+   · 라이벌(역사적 경쟁자 우선)의 서열은 명성(fame)·공적(merit)에서 산출 (btFameProfile)
+   · 내 공적은 함대 공적 눈금(0~2000), 라이벌 공적은 같은 눈금으로 환산(×1.6)
+   · 직급 → 공적 → 신뢰 순으로 앞 항목이 다르면 그 항목에서 결정. 완전 동률은 선임(라이벌) 우선.
+============================================================================ */
+function v36RivalReview(rv){
+  const r = rv || {};
+  const hid = r.id || r.img || null;
+  let h = (hid && typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === hid) : null;
+  if (!h && r.name && typeof HEROES_MASTER !== 'undefined') h = HEROES_MASTER.find(x => x.name === r.name) || null;
+  let fame = r.fame, merit = r.merit;
+  if (h && (fame == null || merit == null)){
+    let p = null;
+    try { if (typeof btFameProfile === 'function') p = btFameProfile({ img: h.id, name: h.name, heroId: h.id, kindId: h.id }); } catch (e){ p = null; }
+    if (!p){
+      const f0 = clamp(Math.round(0.5 * (h.naval || 60) + 0.3 * (h.lead || 60) + 0.2 * (h.wit || 60)), 0, 99);
+      const m0 = clamp(Math.round(0.4 * (h.land || 60) + 0.3 * (h.lead || 60) + 0.3 * (h.naval || 60)), 0, 99);
+      p = { fame: f0, merit: m0 };
+    }
+    fame = (fame == null) ? p.fame : fame; merit = (merit == null) ? p.merit : merit;
+  }
+  if (fame == null) fame = 55; if (merit == null) merit = 55;
+  const f = Number(fame) || 0, rawM = Number(merit) || 0;
+  const sc = f * 0.6 + rawM * 0.4;
+  const rankIdx = sc >= 90 ? 3 : (sc >= 82 ? 2 : (sc >= 75 ? 1 : 0));   // 부제독 / 편대장 / 갑판장 / 견습
+  return {
+    id: h ? h.id : (r.id || r.img || null), name: (h && h.name) || r.name || '부장', real: !!h,
+    fame: Math.round(f), rawMerit: Math.round(rawM),
+    merit: Math.max(20, Math.round(rawM * 1.6)),      // 같은 공적 눈금으로 환산
+    trust: clamp(Math.round(f * 0.85), 35, 95),
+    rankIdx, rankName: (SUPERIOR_RANKS[rankIdx] || SUPERIOR_RANKS[0]).name
+  };
+}
+function v36SuccReview(pd){
+  const rv = v36RivalReview((pd && pd.rival) || {});
+  const me = { rankIdx: (pd && pd.rankIdx) || 0, merit: Math.round((pd && pd.merit) || 0), trust: Math.round((pd && pd.trust) || 0) };
+  me.rankName = (SUPERIOR_RANKS[me.rankIdx] || SUPERIOR_RANKS[0]).name;
+  let lead = 'rival';
+  if (me.rankIdx !== rv.rankIdx) lead = me.rankIdx > rv.rankIdx ? 'me' : 'rival';
+  else if (me.merit !== rv.merit) lead = me.merit > rv.merit ? 'me' : 'rival';
+  else if (me.trust !== rv.trust) lead = me.trust > rv.trust ? 'me' : 'rival';
+  const w = (a, b) => (a > b ? 'me' : (a < b ? 'rival' : 'tie'));
+  return { me, rv, lead, rows: [
+    { key: 'rank',  label: '직급', meTxt: me.rankName,   rvTxt: rv.rankName,   win: w(me.rankIdx, rv.rankIdx) },
+    { key: 'merit', label: '공적', meTxt: fmt(me.merit), rvTxt: fmt(rv.merit), win: w(me.merit, rv.merit) },
+    { key: 'trust', label: '신뢰', meTxt: String(me.trust), rvTxt: String(rv.trust), win: w(me.trust, rv.trust) }
+  ] };
+}
+function v36SuccJudgeHtml(jd){
+  if (!jd) return '';
+  const rows = (jd.rows || []).map(r => `<div class="sj-row sj-${r.win}" data-k="${r.key}"><span class="sj-k">${esc(r.label)}</span><b class="sj-me">${esc(r.meTxt)}</b><b class="sj-rv">${esc(r.rvTxt)}</b></div>`).join('');
+  return `<div class="succ-judge" id="succ-judge" data-lead="${jd.lead}">
+      <div class="sect-t">⚖ 서열 심사 — 직급 → 공적 → 신뢰</div>
+      <div class="sj-row sj-head"><span class="sj-k">항목</span><b class="sj-me">나</b><b class="sj-rv">${esc(jd.rv.name)}</b></div>
+      ${rows}
+      <div class="sj-verdict" id="succ-verdict">→ ${jd.lead === 'me' ? '<b>내가 앞선다 — 함대·지위 계승</b>' : `<b>${esc(jd.rv.name)}이(가) 앞선다 — 새 사령관 취임</b>`}</div>
+    </div>`;
+}
+/* 라이벌(또는 차선의 선임) — 잔류 시 섬길 새 상관 */
+function v36RivalStayTarget(pd){
+  const rv = v36RivalReview((pd && pd.rival) || {});
+  const fac = pd ? pd.faction : null;
+  const h = (rv && rv.id && typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === rv.id) : null;
+  if (h && !superiorForbiddenId(h.id) && (!fac || h.faction === fac)
+      && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year))
+      && !isDeadHero(h.name) && !isDeadHero(h.id)) return h;
+  const next = v36NextSuperiorCandidate(pd);
+  return (next && next.hero) ? next.hero : null;
+}
+/* ---------- B1. 서열 심사 승계 (내가 앞섬) ---------- */
+function succReviewInherit(){
+  const pd = state.pendingSuperiorDeath; if (!pd) return;
+  const jd = v36SuccReview(pd);
+  state.stats = state.stats || {};
+  state.stats.superiorInherits = (state.stats.superiorInherits || 0) + 1;
+  const g = v36GrantLegacy(pd, 1, { branch: 'B', act: 'review' });
+  const txt = `👑 ${pd.name}의 뒤를 서열 심사로 이어 함대 계승 (${jd.rv.name}을 앞섬) — 은화 +${g.silver} · 병력 +${g.troops} · 함선 ${g.ship || '—'} · 거점 ${g.ports.length}곳 · 부관 ${g.officer ? g.officer.name : '—'} · 명성 +${g.rep}`;
+  v36SuccFinish(v36LegacyHtml(pd, g, { branch: 'B', act: 'review' }, `<b>👑 서열 심사 승계</b> — 직급 → 공적 → 신뢰의 서열에서 <b>${esc(jd.rv.name)}</b>을(를) 앞섰다. <b>⚓ 전 함대 직접 지휘 해금!</b>`), `👑 서열 심사 승계 — ${pd.name}의 뒤를 이어`, txt, 'succession');
+  sfx('win');
+}
+/* ---------- B2. 라이벌 새 사령관 취임 — 휘하 잔류 (공적 일부 승계) ---------- */
+function succRivalStay(){
+  const pd = state.pendingSuperiorDeath; if (!pd) return;
+  const h = v36RivalStayTarget(pd);
+  if (!h){ succRivalSolo(); return; }
+  const carry = Math.max(0, Math.round((pd.merit || 0) * 0.5));
+  const carryDays = Math.max(0, Math.round(pd.serviceDays || 0));
+  state.superior = superiorBuildFromHero(h, 'succession');
+  state.superior.source = 'succession';
+  state.superior.merit = carry;
+  state.superior.startDay = Math.max(0, (state.dayCount || 0) - carryDays);
+  state.superior.trust = 50;
+  state.superior.rankIdx = superiorRankIdx(carry, carryDays);
+  state.superior.salary = Math.round(30 * (SUPERIOR_RANKS[state.superior.rankIdx] || { mult: 1 }).mult * 10) / 10;
+  state.superior.portId = state.player.curPort;
+  state.stats = state.stats || {};
+  state.stats.superiorDeaths = state.stats.superiorDeaths || 0;
+  const body = `<div class="bt-res cp-res succ-res" id="succ-result" data-branch="B" data-act="stay">
+      <div class="bt-res-hero">🫡 <b>${esc(h.name)}</b> 휘하로 — 새 사령관 섬기기</div>
+      <div class="bt-res-grid">
+        <div><span>새 사령관</span><b>${esc(h.name)} (${esc(h.faction)})</b></div>
+        <div><span>신분</span><b>${esc(superiorRankOf(state.superior).name)}</b></div>
+        <div><span>승계 공적</span><b>${fmt(carry)} (이전 ${fmt(pd.merit)}의 절반)</b></div>
+        <div><span>신뢰</span><b>50</b></div>
+        <div><span>봉급</span><b>${state.superior.salary}냥</b></div>
+        <div><span>지휘 한도</span><b>${getCommandLimit(state) === Infinity ? '전 함대' : getCommandLimit(state) + '척'}</b></div>
+      </div>
+      <div class="bt-res-loot">🫡 서열 심사에서 앞선 <b>${esc(h.name)}</b>이(가) 새 사령관이 되었다. 그 휘하에 남아 공적 <b>${fmt(carry)}</b>을 승계한다.</div>
+    </div>`;
+  v36SuccFinish(body, `🫡 새 사령관 ${h.name} 휘하 — 잔류`, `🫡 ${pd.name} 서거 후 서열 심사에서 ${h.name}이(가) 새 사령관 취임 — 그 휘하 잔류 · 공적 ${carry} 승계 (이전의 절반)`, 'succession');
+  sfx('bell');
+}
+/* ---------- B3. 라이벌에게 후계를 넘기고 독립 출항 (페널티·유산 없음) ---------- */
+function succRivalSolo(){
+  const pd = state.pendingSuperiorDeath; if (!pd) return;
+  const jd = v36SuccReview(pd);
+  const body = `<div class="bt-res cp-res succ-res" id="succ-result" data-branch="B" data-act="solo">
+      <div class="bt-res-hero">⛵ 서열 심사에서 밀려 <b>${esc(jd.rv.name)}</b>이(가) 새 사령관 취임 — 나는 독립 출항</div>
+      <div class="bt-res-grid">
+        <div><span>새 사령관</span><b>${esc(jd.rv.name)}</b></div>
+        <div><span>유산</span><b>없음</b></div>
+        <div><span>페널티</span><b>없음</b></div>
+        <div><span>명성</span><b>변동 없음</b></div>
+        <div><span>신분</span><b>독립 선장</b></div>
+      </div>
+      <div class="bt-res-loot"><b>⚓ 전 함대 직접 지휘 해금!</b> — 빈손이지만 빚도 없다. 이제 지도 클릭으로 자유롭게 항해한다.</div>
+    </div>`;
+  v36SuccFinish(body, '⛵ 독립 출항 — 자유 선장', `⛵ ${pd.name} 서거 후 서열 심사에서 ${jd.rv.name}에게 후계를 넘기고 독립 — 페널티·유산 없음`, 'succession');
+  sfx('wave');
 }
 
 /* 상관 서거 확정 → pendingSuperiorDeath + 모달 */
@@ -22707,7 +22998,7 @@ function v36SuccHtml(pd){
       <span class="ps-badge">💰 은화 ${fmt(state.silver || 0)}</span>
       <span class="ps-badge">⚓ 함선 ${(state.ships || []).length}척</span>
       <span class="ps-badge">👥 병력 ${fmt(state.troops || 0)}</span>
-    </div>`;
+    </div>${(typeof heroDeathTributeHtml === 'function') ? heroDeathTributeHtml(pd.icon || pd.name) : ''}`;
   const L = pd.legacy || {};
   if (branch === 'A'){
     return `<div class="succ-card" data-branch="A" id="succ-card">${head}
@@ -22721,28 +23012,44 @@ function v36SuccHtml(pd){
   }
   if (branch === 'B'){
     const rv = pd.rival || { name: '부장', role: '부장', img: null };
-    const chance = v36PersuadeChance();
-    return `<div class="succ-card" data-branch="B" id="succ-card">${head}
-      <div class="succ-branch"><b>⚔ 라이벌과 후계 다툼</b> — ${esc(pd.name)}의 뒤를 노리는 부장이 있다.</div>
-      <div class="succ-rival" id="succ-rival">
+    const jd = v36SuccReview(pd);
+    const rvName = jd.rv.name;
+    const rivalCard = `<div class="succ-rival" id="succ-rival">
         ${v36PortHtml(rv.img, '⚔️')}
-        <div class="succ-rival-say"><div class="nm">${esc(rv.name)} <span class="tiny">(${esc(rv.role || '부장')}${rv.real ? ' · ' + esc(rv.skill || '') : ''})</span></div>
+        <div class="succ-rival-say"><div class="nm">${esc(rvName)} <span class="tiny">(${esc(rv.role || '부장')}${rv.real ? ' · ' + esc(rv.skill || '') : ''})</span></div>
           <p>“${esc(pd.name)}의 뒤는 내가 잇겠다. 자네가 감히…?”</p></div>
-      </div>
+      </div>`;
+    const judge = v36SuccJudgeHtml(jd);
+    if (jd.lead === 'me'){
+      return `<div class="succ-card" data-branch="B" data-lead="me" id="succ-card">${head}
+      <div class="succ-branch"><b>⚖ 후계 서열 심사</b> — ${esc(pd.name)}의 뒤를 라이벌 <b>${esc(rvName)}</b>과 겨룬다. 일기토도 설득도 없다 — 직급·공적·신뢰의 서열이 전부다.</div>
+      ${rivalCard}
+      ${judge}
       ${v36LegacyPreviewHtml(pd, 1)}
-      <div class="ps-acts" style="margin-top:7px;">
-        <button class="paper-btn cp-btn succ-btn" id="succ-duel" onclick="succDuel()"><b>⚔️ 일기토로 증명</b><div class="ps-sub ok">승리 시 전액 계승 · 패배 시 퇴직금 250냥</div></button>
-        <button class="paper-btn cp-btn succ-btn" id="succ-persuade" onclick="succPersuade()"><b>🗣 공적·외교 설득</b><div class="ps-sub ok">성공 ${chance}% — 실패 시 반쪽 상속</div></button>
-        <button class="paper-btn cp-btn succ-btn" id="succ-yield" onclick="succYield()"><b>🤝 양보하고 독립</b><div class="ps-sub">퇴직금 +250냥 · 명성 +3 · 독립</div></button>
+      <div class="ps-acts one" style="margin-top:7px;">
+        <button class="paper-btn cp-btn succ-btn" id="succ-review-inherit" onclick="succReviewInherit()"><b>👑 서열 심사 승계 — 함대·지위 계승</b><div class="ps-sub ok">내가 앞선다 · 전액 유산 · 명성 +15 · 전 함대 직접 지휘 해금</div></button>
       </div>
-      <div class="ps-note">⚔ <b>일기토</b>: 이기면 유산 전액 계승, 지면 퇴직금 250냥만 받고 독립. 🗣 <b>설득</b>: 외교·지략·명성 체크(성공 ${chance}%) — 성공 시 전액 계승, 실패 시 반쪽 상속(은화·병력 절반 · 거점 1곳 · 명성 +5) 후 독립. 🤝 <b>양보</b>: 퇴직금 250냥 · 명성 +3 · 독립.</div>
+      <div class="ps-note">직급 → 공적 → 신뢰 순으로 <b>${esc(rvName)}</b>을(를) 앞섰다. 계승하면 ${esc(pd.name)}의 함대·지위와 유산 전액(은화 +${fmt(L.silver || 0)} · 병력 +${L.troops || 0} · 함선 ${esc(L.ship || '-')} · 거점 ${(L.ports || []).length}곳 · 부관 ${L.officer ? esc(L.officer.name) : '-'}) · 명성 +15을 물려받는다.</div>
+    </div>`;
+    }
+    const stay = v36RivalStayTarget(pd);
+    const carry = Math.max(0, Math.round((pd.merit || 0) * 0.5));
+    return `<div class="succ-card" data-branch="B" data-lead="rival" id="succ-card">${head}
+      <div class="succ-branch"><b>⚖ 후계 서열 심사</b> — 라이벌 <b>${esc(rvName)}</b>이(가) 서열에서 앞섰다. 새 사령관은 ${esc(rvName)}이다.</div>
+      ${rivalCard}
+      ${judge}
+      <div class="ps-acts two" style="margin-top:7px;">
+        <button class="paper-btn cp-btn succ-btn" id="succ-rival-stay" ${stay ? '' : 'disabled'} onclick="succRivalStay()"><b>🫡 ${esc(stay ? stay.name : '선임 장수')} 휘하 잔류</b><div class="ps-sub ${stay ? 'ok' : 'no'}">${stay ? '공적 ' + fmt(carry) + ' 승계(절반) · 신뢰 50' : '섬길 수 있는 선임 없음'}</div></button>
+        <button class="paper-btn cp-btn succ-btn" id="succ-rival-solo" onclick="succRivalSolo()"><b>⛵ 독립 출항</b><div class="ps-sub ok">페널티 없음 · 유산 없음 · 전 함대 직접 지휘 해금</div></button>
+      </div>
+      <div class="ps-note">${esc(rvName)}이(가) 새 사령관으로 취임한다. 그 휘하에 남으면 공적 ${fmt(carry)}(절반)을 승계해 다시 공을 세우고, 이 기회에 독립하면 유산 없이 자유 선장이 된다(페널티·명성 손실 없음).</div>
     </div>`;
   }
   // C. 미달
   const next = v36NextSuperiorCandidate(pd);
   const carry = Math.max(0, Math.round((pd.merit || 0) * 0.5));
   return `<div class="succ-card" data-branch="C" id="succ-card">${head}
-    <div class="succ-branch"><b>🫡 아직은 후계 자격이 부족하다</b> — 공적 ${fmt(pd.merit)} · 신뢰 ${pd.trust} (압도적 계승: 공적 180↑ & 신뢰 70↑ 또는 부제독↑ / 다툼: 공적 80↑ 또는 신뢰 50↑)</div>
+    <div class="succ-branch"><b>🫡 아직은 후계 자격이 부족하다</b> — 공적 ${fmt(pd.merit)} · 신뢰 ${pd.trust} (압도적 계승: 공적 180↑ & 신뢰 70↑ 또는 부제독↑ / 서열 심사: 공적 80↑ 또는 신뢰 50↑)</div>
     <div class="ps-acts two" style="margin-top:7px;">
       <button class="paper-btn cp-btn succ-btn" id="succ-newsuperior" ${next ? '' : 'disabled'} onclick="succNewSuperior()"><b>🫡 새 상관 섬기기</b><div class="ps-sub ${next ? 'ok' : 'no'}">${next ? esc(next.h) + ' 휘하 · 공적 ' + fmt(carry) + ' 승계' : '같은 세력 생존 장수 없음'}</div></button>
       <button class="paper-btn cp-btn succ-btn" id="succ-solo" onclick="succSolo()"><b>⛵ 이 기회에 독립</b><div class="ps-sub ok">페널티 없음 · 유산 없음 · 전 함대 직접 지휘 해금</div></button>
@@ -22753,9 +23060,28 @@ function v36SuccHtml(pd){
 function v36NextSuperiorCandidate(pd){
   const fac = pd ? pd.faction : (state.superior && state.superior.faction);
   const pName = state.player ? state.player.name : '';
-  // v3.9.1 — 수감·등용·사망·본인인 장수는 새 상관 후보에서 제외
-  const pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== (pd ? pd.name : '') && h.name !== pName && !isDeadHero(h.name) && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year)) && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
+  const pHero = (state.player && state.player.heroId) || null;
+  const deadNm = pd ? pd.name : '';
+  const deadId = pd ? pd.icon : null;
+  // v3.9.54 — 군주·비항해 학자 제외 + 본인·사망·수감·등용·연도 미생존 제외
+  const pool = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.filter(h => h.faction === fac && h.name !== deadNm && h.id !== deadId
+    && h.name !== pName && h.id !== pHero && !superiorForbiddenId(h.id) && !isDeadHero(h.name) && !isDeadHero(h.id)
+    && (typeof isHeroAliveInYear !== 'function' || isHeroAliveInYear(h, state.year))
+    && !(typeof isUnavailableAsEnemy === 'function' && isUnavailableAsEnemy(h.id, h.name))) : [];
   if (!pool.length) return null;
+  // v3.9.54 — 내 HERO_SUPERIOR_MAP 우선 → 직급 → 명성(fame) → 공적(merit) 높은 순
+  const pref = (pHero && typeof HERO_SUPERIOR_MAP !== 'undefined' && HERO_SUPERIOR_MAP[pHero]) ? HERO_SUPERIOR_MAP[pHero] : [];
+  const prof = h => v36RivalReview({ id: h.id, name: h.name });
+  pool.sort((a, b) => {
+    const ia = pref.indexOf(a.id), ib = pref.indexOf(b.id);
+    const pa = ia < 0 ? 999 : ia, pb = ib < 0 ? 999 : ib;
+    if (pa !== pb) return pa - pb;
+    const ra = prof(a), rb = prof(b);
+    if (ra.rankIdx !== rb.rankIdx) return rb.rankIdx - ra.rankIdx;
+    if (ra.fame !== rb.fame) return rb.fame - ra.fame;
+    if (ra.rawMerit !== rb.rawMerit) return rb.rawMerit - ra.rawMerit;
+    return 0;
+  });
   const h = pool[0];
   return { h: h.name, hero: h };
 }
@@ -22817,7 +23143,7 @@ function v36LegacyHtml(pd, g, mode, extraLoot){
   const L = pd.legacy || {};
   const portNames = (g.ports || []).map(id => { const p = getPort(id); return p ? p.name : id; });
   const oName = g.officer ? `${g.officer.name} (${g.officer.role})` : '—';
-  const titleMap = { inherit: '👑 함대·지위 계승', duel: '⚔ 일기토로 증명 — 계승', persuade: '🗣 설득 성공 — 계승' };
+  const titleMap = { inherit: '👑 함대·지위 계승', review: '👑 서열 심사 승계', stay: '🫡 새 사령관 휘하 잔류', solo: '⛵ 독립 출항' };
   return `<div class="bt-res cp-res succ-res" id="succ-result" data-branch="${esc(mode.branch || 'A')}" data-act="${esc(mode.act || 'inherit')}">
       <div class="bt-res-hero">${titleMap[mode.act] || '👑 함대 계승'} — <b>${esc(pd.name)}</b>의 뒤를 이어 함대를 계승했다!</div>
       <div class="bt-res-grid">
@@ -22831,15 +23157,6 @@ function v36LegacyHtml(pd, g, mode, extraLoot){
       <div class="bt-res-loot">${extraLoot || `<b>⚓ 전 함대 직접 지휘 해금!</b> — ${esc(pd.name)}의 유지를 이어 독립 선장이 되었다. 명성 +${g.rep}.`}</div>
     </div>`;
 }
-function v36SeveranceHtml(pd, act, mode){
-  const silver = 250, rep = 3;
-  state.silver = (state.silver || 0) + silver;
-  state.reputation = Math.max(0, (state.reputation || 0) + rep);
-  const heroTxt = act === 'duel-lose' ? `⚔ 일기토 패배 — ${esc(pd.rival ? pd.rival.name : '라이벌')}에게 후계를 내주다`
-    : act === 'persuade-fail' ? '🗣 설득 실패 — 반쪽 상속'
-    : '🤝 양보하고 독립';
-  return { silver, rep, heroTxt, act };
-}
 
 /* ---------- A. 압도적 계승 ---------- */
 function succInherit(){
@@ -22851,90 +23168,8 @@ function succInherit(){
   sfx('win');
 }
 /* ---------- B1. 일기토로 증명 ---------- */
-function succDuel(){
-  const pd = state.pendingSuperiorDeath; if (!pd) return;
-  const rv = pd.rival || { name: '부장', img: null };
-  closeSuperiorDeathModal();
-  startDuel(rv.name, { img: rv.img || null, kind: 'rival', after: (win, cancelled) => succDuelAfter(win, cancelled) });
-  saveGame(true);
-}
-function succDuelAfter(win, cancelled){
-  const pd = state && state.pendingSuperiorDeath; if (!pd) return;
-  if (cancelled){ openSuperiorDeathModal(); return; }
-  state.stats = state.stats || {};
-  if (win){
-    state.stats.duels = (state.stats.duels || 0) + 1;
-    state.stats.superiorInherits = (state.stats.superiorInherits || 0) + 1;
-    const g = v36GrantLegacy(pd, 1, { branch: 'B', act: 'duel' });
-    const rvName = pd.rival ? pd.rival.name : '라이벌';
-    const txt = `⚔ ${rvName}을 꺾고 ${pd.name}의 뒤를 이어 함대 계승 — 은화 +${g.silver} · 병력 +${g.troops} · 함선 ${g.ship || '—'} · 거점 ${g.ports.length}곳 · 부관 ${g.officer ? g.officer.name : '—'} · 명성 +${g.rep}`;
-    v36SuccFinish(v36LegacyHtml(pd, g, { branch: 'B', act: 'duel' }, `<b>⚔ 일기토 승리</b> — ${esc(rvName)}을(를) 꺾고 후계를 증명했다. <b>⚓ 전 함대 직접 지휘 해금!</b>`), `⚔ 일기토 승리 — ${pd.name}의 뒤를 이어`, txt, 'succession', { adReason: 'duel_end' });
-    sfx('win');
-  } else {
-    const sev = v36SeveranceHtml(pd, 'duel-lose');
-    state.stats.duelLose = (state.stats.duelLose || 0) + 1;
-    const body = `<div class="bt-res cp-res succ-res" id="succ-result" data-branch="B" data-act="duel-lose">
-        <div class="bt-res-hero">⚔ <b>${esc(pd.rival ? pd.rival.name : '라이벌')}</b>에게 패배 — 퇴직금만 받고 독립</div>
-        <div class="bt-res-grid">
-          <div><span>퇴직금</span><b>+250냥</b></div>
-          <div><span>명성</span><b>+3</b></div>
-          <div><span>유산 상속</span><b>없음</b></div>
-          <div><span>신분</span><b>독립 선장</b></div>
-        </div>
-        <div class="bt-res-loot"><b>⚓ 전 함대 직접 지휘 해금!</b> — 후계는 내주었지만, 배와 사람은 아직 내 손에 있다.</div>
-      </div>`;
-    v36SuccFinish(body, '⚔ 일기토 패배 — 퇴직금 250냥 · 독립', `⚔ 후계 다툼 패배 — 퇴직금 250냥 · 명성 +3 · 독립 (유산 없음)`, 'succession', { adReason: 'duel_end' });
-    sfx('lose');
-  }
-}
 /* ---------- B2. 공적·외교 설득 ---------- */
-function succPersuade(){
-  const pd = state.pendingSuperiorDeath; if (!pd) return;
-  const chance = v36PersuadeChance();
-  const ok = (Math.random() * 100) < chance;
-  state.stats = state.stats || {};
-  if (ok){
-    state.stats.superiorInherits = (state.stats.superiorInherits || 0) + 1;
-    const g = v36GrantLegacy(pd, 1, { branch: 'B', act: 'persuade' });
-    const txt = `🗣 공적·외교 설득으로 ${pd.name}의 뒤를 이어 함대 계승 — 은화 +${g.silver} · 병력 +${g.troops} · 함선 ${g.ship || '—'} · 거점 ${g.ports.length}곳 · 부관 ${g.officer ? g.officer.name : '—'} · 명성 +${g.rep}`;
-    v36SuccFinish(v36LegacyHtml(pd, g, { branch: 'B', act: 'persuade' }, `<b>🗣 설득 성공</b> (${chance}%) — 부장들이 고개를 숙였다. <b>⚓ 전 함대 직접 지휘 해금!</b>`), `🗣 설득 성공 — ${pd.name}의 뒤를 이어`, txt, 'succession');
-    sfx('win');
-  } else {
-    const g = v36GrantLegacy(pd, 0.5, { branch: 'B', act: 'persuade-fail' });
-    const portNames = (g.ports || []).map(id => { const p = getPort(id); return p ? p.name : id; });
-    const body = `<div class="bt-res cp-res succ-res" id="succ-result" data-branch="B" data-act="persuade-fail">
-        <div class="bt-res-hero">🗣 설득 실패 (${chance}%) — 반쪽 상속으로 독립</div>
-        <div class="bt-res-grid">
-          <div><span>은화 (절반)</span><b>+${fmt(g.silver)}냥</b></div>
-          <div><span>병력 (절반)</span><b>+${fmt(g.troops)}명</b></div>
-          <div><span>거점 편입</span><b>${portNames.length ? esc(portNames.join(', ')) : '—'}</b></div>
-          <div><span>명성</span><b>+${g.rep}</b></div>
-          <div><span>함선·부관</span><b>없음</b></div>
-          <div><span>신분</span><b>독립 선장</b></div>
-        </div>
-        <div class="bt-res-loot"><b>⚓ 전 함대 직접 지휘 해금!</b> — 반쪽이지만 유산을 챙겨 독립했다.</div>
-      </div>`;
-    v36SuccFinish(body, '🗣 설득 실패 — 반쪽 상속 후 독립', `🗣 후계 설득 실패 — 반쪽 상속(은화 +${g.silver} · 병력 +${g.troops} · 거점 ${g.ports.length}곳 · 명성 +${g.rep}) 후 독립`, 'succession');
-    sfx('lose');
-  }
-}
 /* ---------- B3. 양보하고 독립 ---------- */
-function succYield(){
-  const pd = state.pendingSuperiorDeath; if (!pd) return;
-  const sev = v36SeveranceHtml(pd, 'yield');
-  const body = `<div class="bt-res cp-res succ-res" id="succ-result" data-branch="B" data-act="yield">
-      <div class="bt-res-hero">🤝 <b>${esc(pd.rival ? pd.rival.name : '부장')}</b>에게 후계를 양보하고 독립했다</div>
-      <div class="bt-res-grid">
-        <div><span>퇴직금</span><b>+250냥</b></div>
-        <div><span>명성</span><b>+3</b></div>
-        <div><span>후계</span><b>${esc(pd.rival ? pd.rival.name : '부장')}</b></div>
-        <div><span>신분</span><b>독립 선장</b></div>
-      </div>
-      <div class="bt-res-loot"><b>⚓ 전 함대 직접 지휘 해금!</b> — 원한 없는 양보. 바다가 더 넓어 보인다.</div>
-    </div>`;
-  v36SuccFinish(body, '🤝 양보하고 독립 — 퇴직금 250냥', `🤝 후계를 양보하고 독립 — 퇴직금 250냥 · 명성 +3`, 'succession');
-  sfx('bell');
-}
 /* ---------- C1. 새 상관 섬기기 ---------- */
 function succNewSuperior(){
   const pd = state.pendingSuperiorDeath; if (!pd) return;
@@ -24108,7 +24343,7 @@ ev38Def('busan', e => {
   const basis = [`조일 우호 ${ev38Signed(r)}`, `히데요시 ${hide}`, `일본 항구 ${jpP} · 조선 항구 ${krP}`];
   const d = { basis, locGeo: { port: 'busan', radius: EV38_R } };
   if (hide === '사망'){
-    d.tag = '🔀 대체역사'; d.text = '히데요시가 이미 숨졌다. 왜군 지휘부가 갈라져 개전령은 흔들린다.';
+    d.tag = '🔀 대체역사'; d.text = '히데요시가 이미 숨졌다. 왜군 지휘부가 갈라져 개전령은 흔들린다.'; d.tributeHero = 'hideyoshi';
     d.choices = [
       { label:'부산진 방비 강화 (은화 -80)', fx:{ silver:-80, war:5, rep:4 }, result:'부산진에 화포가 올라갔다.' },
       { label:'일본 내분 주시 (명성 +4)', fx:{ rep:4, diplo:{ '일본':4 } }, result:'왜의 권력 다툼이 길어진다.' },
@@ -24134,7 +24369,7 @@ ev38Def('hansando', e => {
   const basis = [`이순신 ${ys}`, ev38RelTxt('명나라'), `조선 항구 ${ev38OwnCount('조선')}`];
   const d = { basis, locGeo: { port: 'tongyeong', radius: EV38_R } };
   if (ys === '사망'){
-    d.tag = '🔀 대체역사'; d.text = '이순신이 없다. 학익진을 펼 함장이 없어 수군은 산산이 흩어졌다.';
+    d.tag = '🔀 대체역사'; d.text = '이순신이 없다. 학익진을 펼 함장이 없어 수군은 산산이 흩어졌다.'; d.tributeHero = 'yisunsin';
     d.choices = [
       { label:'원균에게 대권 (공적·전력 -40)', fx:{ troops:-40, war:4 }, result:'원균이 12척을 이끌고 물러났다.' },
       { label:'해로 봉쇄 (화약 -15)', fx:{ powder:-15, war:5 }, result:'왜군 보급선이 끊겼다.' },
@@ -24157,7 +24392,7 @@ ev38Def('jinju1', e => {
   const basis = [`김시민 ${ks}`, `조선 항구 ${krP}`, `명성 ${Math.round(state.reputation)}`];
   const d = { basis, locGeo: { port: 'tongyeong', radius: EV38_R } };
   if (ks === '사망'){
-    d.tag = '🔀 대체역사'; d.text = '김시민이 이미 없다. 진주성은 지휘관 없이 외롭게 포위됐다.';
+    d.tag = '🔀 대체역사'; d.text = '김시민이 이미 없다. 진주성은 지휘관 없이 외롭게 포위됐다.'; d.tributeHero = 'kimsimin';
     d.choices = [
       { label:'군량·병력 지원 (은화 -100)', fx:{ silver:-100, troops:-30, rep:6, war:5 }, result:'성이 아흐레를 버텼다.' },
       { label:'남해 해로 봉쇄', fx:{ war:4 }, result:'왜군 보급선이 끊겼다.' },
@@ -24180,7 +24415,7 @@ ev38Def('haengju', e => {
   const basis = [`권율 ${kw}`, `조선 항구 ${ev38OwnCount('조선')}`, `명성 ${Math.round(state.reputation)}`];
   const d = { basis, locGeo: { geo: [126.8, 37.6], radius: EV38_R } };
   if (kw === '사망'){
-    d.tag = '🔀 대체역사'; d.text = '권율이 없다. 행주산성은 대장을 잃고 흔들린다.';
+    d.tag = '🔀 대체역사'; d.text = '권율이 없다. 행주산성은 대장을 잃고 흔들린다.'; d.tributeHero = 'kwonyul';
     d.choices = [ { label:'군수품 지원 (은화 -70)', fx:{ silver:-70, war:5, rep:4 }, result:'성이 버텼다.' }, { label:'평양 탈환 합류 (병력 -20)', fx:{ troops:-20, war:5 }, result:'평양성을 되찾았다.' } ];
   }
   d.locChoices = [
@@ -24211,7 +24446,7 @@ ev38Def('myeongnyang', e => {
   const basis = [`이순신 ${ys}`, `조선 항구 ${krP}`, `조선 우호 ${ev38Signed(ev38Rel('조선'))}`];
   const d = { basis, locGeo: { geo: [126.31, 34.57], radius: EV38_R } };
   if (ys === '사망'){
-    d.tag = '🔀 대체역사'; d.text = '이순신이 없다. 울돌목을 지킬 함장도 없다. 서해 길이 활짝 열렸다.';
+    d.tag = '🔀 대체역사'; d.text = '이순신이 없다. 울돌목을 지킬 함장도 없다. 서해 길이 활짝 열렸다.'; d.tributeHero = 'yisunsin';
     d.choices = [
       { label:'서해 물길 차단 시도 (병력 -40)', fx:{ troops:-40, war:-2 }, result:'배 몇 척이 물살에 부서졌다.' },
       { label:'후퇴 (은화 +50)', fx:{ war:-6, silver:50 }, result:'함대는 보존, 서해 길은 열렸다.' } ];
@@ -24231,6 +24466,7 @@ ev38Def('noryang', e => {
   const hide = ev38HeroStatus('hideyoshi'); const ys = ev38HeroStatus('yisunsin'); const rcn = ev38Rel('명나라');
   const basis = [`히데요시 ${hide}`, `이순신 ${ys}`, ev38RelTxt('명나라')];
   const d = { basis, locGeo: { geo: [127.9, 34.9], radius: EV38_R } };
+  if (hide === '사망') d.tributeHero = (ys === '사망') ? 'yisunsin' : 'hideyoshi';   // v3.9.54 — 노량: 서거한 제독의 추모 서사
   if (hide !== '사망'){
     d.tag = '🔀 대체역사'; d.text = '히데요시가 살아 있다. 철군령은 내려지지 않고 노량 앞바다에 두 나라 함대가 다시 부딪친다.';
     d.choices = [
@@ -24258,6 +24494,7 @@ function ev38Minor(e, o){
   const d = { basis, locGeo: o.locGeo || null, locChoices: o.locChoices || null };
   if (o.heroId && !ev38HeroAlive(o.heroId)){
     d.tag = '🔀 대체역사'; d.text = o.altText; d.choices = o.altChoices;
+    d.tributeHero = o.heroId;   // v3.9.54 — 역사적 서거 이벤트: 추모 서사·명대사
     return d;
   }
   if (o.altTest && o.altTest(r)){ d.tag = '🔀 대체역사'; basis.push(o.altBasis || ''); d.text = o.altText; d.choices = o.altChoices; }
@@ -24926,7 +25163,7 @@ function ev38InstallEventEngine(){
       `<div class="ev-head">${img ? `<img class="pt-md" src="${img}" alt="">` : ''}<h3>${esc(e.title)}${d.tag ? ` <span class="ev-tag" id="ev-tag">${esc(d.tag)}</span>` : ''}</h3></div>` +
       ev38BasisHtml(d) +
       ev38TimingHtml(e) +
-      `<p class="ev-text">${esc(fullText)}</p>` + nearLine +
+      `<p class="ev-text">${esc(fullText)}</p>` + ((d.tributeHero && typeof heroDeathTributeHtml === 'function') ? heroDeathTributeHtml(d.tributeHero) : '') + nearLine +
       `<div class="ev-choices">` + res.list.map((c, i) => {
         const dis = c.loc && c.near === false;
         const extra = c.loc ? (dis ? ' <span class="ev-far-tag">원거리</span>' : ' <span class="ev-near-tag">현장</span>') : '';
@@ -25510,7 +25747,7 @@ function refreshStartRoleBadge(){
   if (!info){ el.innerHTML = ''; el.removeAttribute('data-role'); return; }
   let txt;
   if (info.role === 'independent') txt = `⚓ 독립 출발 · 함대 자유 지휘 · ${info.reason}`;
-  else if (!info.superior && info.fieldNone) txt = `⚓ 독립 출항 · ${info.reason} — 현장 제독 없음(군주·학자뿐)`;
+  else if (!info.superior && info.fieldNone) txt = info.heroId ? `⚓ 독립 출항 · ${info.reason} — 고증상 단독 지휘(상관 없음)` : `⚓ 독립 출항 · ${info.reason} — 현장 제독 없음(군주·학자뿐)`;   // v3.9.54 — 실존 인물은 고증상 독립
   else txt = info.superior ? `🫡 부하 출발 · 상관: ${info.superior.name} · ${info.reason}` : `🫡 부하 출발 · ${info.reason}`;
   const optBtn = info.optional
     ? ` <button class="small" id="btn-role-toggle" onclick="toggleStartRoleOverride()">${info.role === 'independent' ? '🫡 부하로 출발' : '⚓ 독립으로 출발'}</button>`
