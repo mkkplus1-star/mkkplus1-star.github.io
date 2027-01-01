@@ -460,6 +460,29 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 .lb-gate{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;margin-bottom:5px;background:#fff2d0;border:1.5px solid var(--gold);border-radius:6px;padding:3px 7px;white-space:nowrap}
 .lb-gate .bar-wrap{flex:1;height:9px;margin:0}
 .lb-gate.broken{background:#e4f0dc;border-color:#6a9a5a;color:#2c6a37}
+/* v3.9.48 — siege stage badge · fortress grade · encirclement/supply · siege engines */
+.bt-actions.six{grid-template-columns:repeat(3,minmax(0,1fr))}
+.lb-siege-head{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:0 0 4px;line-height:1.2}
+.lb-phase-badge{font-size:11px;font-weight:900;color:#fff7e4;background:linear-gradient(180deg,#b0402c,#7a2416);border:1.5px solid #f0c070;border-radius:10px;padding:2px 8px;white-space:nowrap}
+.lb-phase-badge[data-phase="2"]{background:linear-gradient(180deg,#c2741c,#8a4a12);border-color:#ffe0a0}
+.lb-phase-badge[data-phase="3"]{background:linear-gradient(180deg,#7a2a6a,#4a1640);border-color:#f0b0e0}
+.lb-phase-badge[data-role="def"]{box-shadow:0 0 0 1.5px rgba(70,140,90,.55) inset}
+.lb-fort-badge{font-size:11px;font-weight:900;color:#3a2a14;background:#ffe9b8;border:1.5px solid var(--gold);border-radius:10px;padding:2px 8px;white-space:nowrap}
+.lb-fort-badge[data-grade="3"]{background:#ffe0c8;border-color:#b0502a}
+.lb-siege-meta{font-size:10px;font-weight:800;color:#5a4530;flex:1 1 auto;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-siege-bars{display:flex;gap:6px;align-items:center;margin-bottom:4px}
+.lb-sbar{flex:1 1 0;display:flex;align-items:center;gap:4px;font-size:10px;font-weight:800;color:#5a4530;min-width:0}
+.lb-sbar .bar-wrap{flex:1;height:8px;margin:0;min-width:26px}
+.lb-sbar b{min-width:30px;text-align:right;white-space:nowrap}
+.lb-engbar{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:4px;font-size:10px;line-height:1.2}
+.lb-eng{display:inline-flex;align-items:center;gap:2px;background:#fff4d8;border:1px solid var(--gold);border-radius:9px;padding:1px 6px;font-weight:800;color:#4a3418;white-space:nowrap}
+.lb-eng b{font-weight:900}
+.lb-eng.building{background:#eef3fb;border-color:#7aa0c8;color:#2c4a6a}
+.lb-eng.on{background:#e6f3df;border-color:#6a9a5a;color:#245a30}
+.lb-eng.dead{opacity:.5;text-decoration:line-through}
+.lb-eng.hint{background:#f3ecdc;border-style:dashed;font-weight:700;color:#6a5a40}
+.lb-eng.ladder{background:#fff0d0;border-color:#c08030}
+
 .cp-box{padding:10px 12px}
 .cp-stats{font-size:11px;font-weight:700;color:#4f3a20;background:#fff4d8;border:1px dashed var(--gold);border-radius:6px;padding:4px 7px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cp-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
@@ -497,6 +520,11 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
   .lb-head-ctl .badge{font-size:9.5px}
   .lb-sq-t{font-size:9px}
   .lb-morale-row{font-size:9.5px;gap:3px}
+  .lb-phase-badge,.lb-fort-badge{font-size:9.5px;padding:1.5px 6px}
+  .lb-siege-meta{font-size:9px}
+  .lb-sbar{font-size:9px}
+  .lb-engbar{font-size:9px}
+  .bt-actions.six .bt-act{min-height:44px}
   .cp-btn{padding:6px 2px;min-height:50px}
   .cp-btn b{font-size:10.5px;letter-spacing:-0.3px}
   .cp-btn .ps-sub{font-size:8px;letter-spacing:-0.3px}
@@ -1381,6 +1409,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
             <div id="pv-sub" style="font-size:11px;color:#dfd1b6;">Jeolla Left Naval Station · Security 85% · South Port</div>
           </div>
           <div class="pv-btns">
+            <button class="primary siege-btn" id="pv-defend" style="display:none;" onclick="startSiegeDefense()" title="Defend Own Port">🛡️ Defend</button>
             <button class="primary siege-btn" id="pv-siege" style="display:none;" onclick="startSiegeBattle()" title="Siege Hostile Port">⚔️ Siege</button>
             <button class="primary" onclick="departPort()">⛵ Set Sail</button>
           </div>
@@ -1669,6 +1698,11 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
         <button class="small" id="lb-flee" onclick="fleeLandBattle()">Flee</button>
       </div>
     </div>
+    <div class="lb-siege-head" id="lb-siege-head" style="display:none;">
+      <span class="lb-phase-badge" id="lb-phase-badge" data-phase="1">Stage 1 Siege Prep</span>
+      <span class="lb-fort-badge" id="lb-fort-badge" data-grade="2">🏰 Grade 2 Stone castle</span>
+      <span class="lb-siege-meta" id="lb-siege-meta">⚔ Siege · Gate · Prep 0%</span>
+    </div>
     <canvas id="lb-canvas" width="720" height="400"></canvas>
     <div class="bt-status">
       <div class="bt-side">
@@ -1689,7 +1723,12 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       <span class="lb-mlbl">Ally Morale</span><div class="bar-wrap"><div class="bar-fill gold" id="lb-ally-morale-bar" style="width:80%"></div></div><span class="lb-mval" id="lb-ally-morale">80</span>
       <span class="lb-mlbl">Enemy Morale</span><div class="bar-wrap"><div class="bar-fill red" id="lb-enemy-morale-bar" style="width:75%"></div></div><span class="lb-mval" id="lb-enemy-morale">75</span>
     </div>
+    <div class="lb-siege-bars" id="lb-siege-bars" style="display:none;">
+      <div class="lb-sbar"><span>Encirclement</span><span class="bar-wrap"><span class="bar-fill gold" id="lb-prep-bar" style="width:0%"></span></span><b id="lb-prep-txt">0%</b></div>
+      <div class="lb-sbar"><span>Supplies</span><span class="bar-wrap"><span class="bar-fill" id="lb-supply-bar" style="width:100%"></span></span><b id="lb-supply-txt">100</b></div>
+    </div>
     <div class="lb-gate" id="lb-gatebar" style="display:none;"></div>
+    <div class="lb-engbar" id="lb-engbar" style="display:none;"></div>
     <div class="lb-squads" id="lb-squads"></div>
     <div id="lb-controls" class="bt-actions"></div>
     <div class="log-box" id="lb-log"></div>
@@ -18155,7 +18194,7 @@ const LB_TERRAIN = {
   plain:  { id:'plain',  name:'Plain',     color:'#6f7d3a', cavSpd:1.25, cavDmg:1.20, musketDmg:1.0,  taken:1.0,  note:'Plain — Cavalry Charge ↑' },
   forest: { id:'forest', name:'Forest',     color:'#2f6a3a', cavSpd:0.85, cavDmg:0.80, musketDmg:1.20, taken:0.80, note:'Forest — Matchlock & Defense ↑ · Cavalry ↓' },
   hill:   { id:'hill',   name:'Hill',     color:'#7a5a2a', cavSpd:0.90, cavDmg:0.85, musketDmg:1.20, taken:0.80, note:'Hill — Matchlock & Defense ↑ · Cavalry ↓' },
-  wall:   { id:'wall',   name:'Walls · Gate', color:'#5a5f6a', cavSpd:1.0,  cavDmg:1.0,  musketDmg:1.0,  taken:1.0,  note:'Walls — Siege · Break the Gate' }
+  wall:   { id:'wall',   name:'Walls · Gate', color:'#5a5f6a', cavSpd:1.0,  cavDmg:1.0,  musketDmg:1.0,  taken:0.50, note:'Walls — siege · defenders take −50%' }
 };
 const LB_TYPES = {
   cav:    { id:'cav',    name:'Cavalry', icon:'🐎', cls:'melee',  range:44,  speed:112, dmg:9.5, reloadMax:1.1,  strong:'musket', weak:'spear',  unit:' horse', color:'#b8862f', ring:'#f0c050' },
@@ -18164,6 +18203,109 @@ const LB_TYPES = {
   art:    { id:'art',    name:'Artillery', icon:'💣', cls:'siege',  range:440, speed:24,  dmg:17,  reloadMax:5.4,  strong:null,     weak:null,     unit:' guns', color:'#8a4a22', ring:'#ff9a3c' }
 };
 const LB_CANDY = ['River','Ul',' hits','Tae','Jin','NAV','Yong','Stone','San','Song','Un','Baek'];
+
+/* ===== v3.9.48 — Siege full rebuild: 3 stages (siege prep / gate / inner keep) · 3 fortress grades · siege engines / defense measures ===== */
+const LB_SIEGE_PREP_SEC = 12;            // Stage 1 siege prep (seconds) until 100% encirclement
+const LB_SIEGE_ARROW_CD = 3.4;           // auto arrow volley interval (s)
+const LB_SIEGE_BURST_CD = 5.8;           // focused arrow volley (player button / AI) interval (s)
+const LB_SIEGE_ARROW_RANGE = 350;        // wall-to-field arrow range (px)
+const LB_SIEGE_OIL_CD = 8.5;             // boiling oil / rocks interval (s)
+const LB_SIEGE_OIL_ZONE = 150;           // kill zone in front of the gate and wall (px)
+const LB_SIEGE_REPAIR_CD = 9;            // gate repair interval (s)
+const LB_SIEGE_SORTIE_CD = 20;           // night sortie interval (s)
+const LB_SIEGE_ESCALADE_SEC = 20;        // ladder escalade base time (s)
+const LB_ARROW_DMG = 0.33;               // defender arrow damage factor
+const LB_DEF_ART_MUL = 0.32;             // defender artillery damage factor
+const LB_OIL_DMG = 8;                   // boiling oil / rocks base kills
+const LB_GATE_REPAIR_PCT = 0.05;         // gate repair heal ratio
+const LB_WALL_FLOOR = 0.55;              // stage 2 minimum remaining ratio for wall defenders — they cannot be wiped out before the gate or wall is breached
+const LB_SORTIE_DPS = 26;                // sortie squad engine-destroy dps
+const LB_SORTIE_SEC = 5.5;               // sortie duration (s)
+const LB_DEF_ATTACK_RATIO = { 1: 1.2, 2: 1.55, 3: 2.0 };   // AI besieger strength ratio in defense battles (by fortress grade)
+const LB_FORTRESS = {
+  1: { grade:1, icon:'🏕️', name:'Earthen Fort', title:'Earthen fort · small stronghold', short:'Grade 1 Earthen fort',   taken:0.55, gateMul:0.80, defMul:1.00, lastStand:1.03, arrowMul:0.92, oilMul:0.80, repairMul:0.85, note:'Small port·frontier — even a small siege can break it' },
+  2: { grade:2, icon:'🏰', name:'Stone Castle', title:'Stone castle · mid stronghold', short:'Grade 2 Stone castle',   taken:0.50, gateMul:1.30, defMul:1.10, lastStand:1.16, arrowMul:1.00, oilMul:1.00, repairMul:1.00, note:'Major base·trade city — 1~2 siege engines recommended' },
+  3: { grade:3, icon:'🏯', name:'Great Citadel', title:'Great citadel · impregnable', short:'Grade 3 Great citadel', taken:0.45, gateMul:2.05, defMul:1.22, lastStand:1.22, arrowMul:1.12, oilMul:1.20, repairMul:1.12, note:'Capital·mega fortress — cannot fall without engines, blockade and 2.5~3× numbers' }
+};
+const LB_SIEGE_PHASE_NAME = { 1:'Stage 1 Siege Prep', 2:'Stage 2 Break the Gate', 3:'Stage 3 Inner Keep' };
+const LB_ENGINE_TYPES = {
+  ram:      { id:'ram',      icon:'🪵', name:'Battering Ram',   cost:{ silver:60 },            build:3.6, hp:150, cd:2.4, desc:'Gate specialist — closes on the wall and smashes the gate' },
+  catapult: { id:'catapult', icon:'🪨', name:'Catapult', cost:{ silver:90 },            build:4.2, hp:110, cd:4.8, desc:'Bombards defenders on the wall from range' },
+  cannon:   { id:'cannon',   icon:'💣', name:'Siege Cannon', cost:{ silver:130, powder:10 }, build:4.8, hp:120, cd:5.6, desc:'Shells the gate and walls — uses gunpowder' },
+  ladder:   { id:'ladder',   icon:'🪜', name:'Ladders', cost:{ silver:40 },            build:3.0, hp:90,  cd:0,   desc:'Bypasses the gate — escalades the wall (heavy climbing losses)' },
+  fire:     { id:'fire',     icon:'🔥', name:'Fire Arrows',   cost:{ silver:50, powder:6 },   build:2.8, hp:80,  cd:4.2, desc:'Sets fires inside — hits defender morale and supplies' }
+};
+const LB_ENGINE_ORDER = ['ram','catapult','cannon','ladder','fire'];
+function lbFortressGradeOf(p){
+  if (!p) return 1;
+  if (p.siegeGrade) return p.siegeGrade;
+  const id = p.id || '', t = p.type || '';
+  if (id === 'tianjin') return 3;                      // gateway to the capital, Beijing
+  if (t === 'Grand Port' || (p.tax || 0) >= 22) return 3;   // capital / mega fortress
+  if (t === 'Frontier Port' || t === 'Colony Port' || t === 'Supply Port' || t === 'Island Port') return 1;
+  if ((p.tax || 0) <= 12) return 1;                     // small port / frontier
+  return 2;
+}
+function lbSiegeGateMax(p, grade){
+  const F = LB_FORTRESS[grade] || LB_FORTRESS[2];
+  const base = 170 + (p.tax || 10) * 10 + (p.stability || 60) * 1.5;
+  return Math.round(base * F.gateMul);
+}
+function lbSiegeGarrisonSpec(grade){
+  if (grade <= 1) return [{ type:'spear', soldiers:50 }, { type:'musket', soldiers:56 }, { type:'musket', soldiers:34 }];
+  if (grade === 2) return [{ type:'spear', soldiers:66 }, { type:'musket', soldiers:64 }, { type:'musket', soldiers:42 }, { type:'art', soldiers:1 }];
+  return [{ type:'spear', soldiers:76 }, { type:'musket', soldiers:72 }, { type:'musket', soldiers:48 }, { type:'art', soldiers:2 }];
+}
+function lbSiegeAttackSpec(grade){
+  const D = lbSiegeGarrisonSpec(grade).reduce((a, u) => a + (u.type === 'art' ? 0 : u.soldiers), 0);
+  const T = Math.round(D * (LB_DEF_ATTACK_RATIO[grade] || 1.6));
+  return [
+    { type:'spear',  soldiers: Math.round(T * 0.36) },
+    { type:'musket', soldiers: Math.round(T * 0.30) },
+    { type:'cav',    soldiers: Math.round(T * 0.20) },
+    { type:'spear',  soldiers: Math.round(T * 0.14) },
+    { type:'art',    soldiers: grade >= 3 ? 2 : 1 }
+  ];
+}
+function lbMoraleHit(kills, tgt){
+  // v3.9.48 — siege morale hit scales with squad size (big squads do not break easily)
+  const pr = (landBattle && landBattle.siege) ? (90 / Math.max(45, (tgt && (tgt.max || tgt.soldiers)) || 60)) : 1;
+  return kills * 0.85 * pr;
+}
+function lbWallCapKills(tgt, kills){
+  const floor = Math.ceil((tgt.max || 1) * LB_WALL_FLOOR);
+  return Math.max(0, Math.min(kills, tgt.soldiers - floor));
+}
+function lbSiegeMode(){ return (landBattle && landBattle.siege) ? landBattle.siege : null; }
+function lbSqRole(sq){
+  const sg = lbSiegeMode(); if (!sg || !sq) return null;
+  const p = sg.pRole || 'atk';
+  if (sq.side === 'ally') return p;
+  return p === 'atk' ? 'def' : 'atk';
+}
+function lbAtkSide(){ const sg = lbSiegeMode(); return sg ? (sg.pRole === 'def' ? 'enemy' : 'ally') : null; }
+function lbDefSide(){ const sg = lbSiegeMode(); return sg ? (sg.pRole === 'def' ? 'ally' : 'enemy') : null; }
+function lbVibrate(ms){ try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); } catch (e){} }
+function lbStatDamage(sq, k){
+  if (!landBattle || !landBattle.stats || !sq || !(k > 0)) return;
+  if (sq.side === 'ally') landBattle.stats.lost += k; else landBattle.stats.killed += k;
+}
+function lbAttackCmdsOk(){
+  const sg = lbSiegeMode();
+  if (!sg) return true;
+  if (sg.pRole === 'def') return false;      // defenders use their own commands (arrows / oil / sortie / repair)
+  if (sg.phase === 1) return false;          // stage 1 only allows building engines and starting the assault
+  return true;
+}
+function lbAttackersInRange(){
+  const sg = lbSiegeMode(); if (!sg) return [];
+  return landBattle.squads.filter(s => s.alive && lbSqRole(s) === 'atk' && s.x >= sg.wallX - LB_SIEGE_ARROW_RANGE);
+}
+function lbAttackersInZone(){
+  const sg = lbSiegeMode(); if (!sg) return [];
+  return landBattle.squads.filter(s => s.alive && lbSqRole(s) === 'atk' && s.x >= sg.wallX - LB_SIEGE_OIL_ZONE && Math.abs(s.y - LB_H / 2) <= 135);
+}
+
 
 let landBattle = null;
 let lbCanvas = null, lbCtx = null, lbDpr = 1, lbCw = 720, lbCh = 400;
@@ -18285,74 +18427,136 @@ function lbEnemyLineup(kind, boss){
 function startLandBattle(enemyName, opts = {}){
   if (!state) return null;
   lbEnsureCanvas();
-  state.pendingCapture = null;                 
+  state.pendingCapture = null;                 // clear any pending capture from the previous battle
   const kind = opts.kind || 'japan';
   const siegePort = opts.siege ? getPort(opts.siege) : null;
+  const pRole = (siegePort && opts.siegeRole === 'def') ? 'def' : 'atk';   // v3.9.48 — player role (attack / defend)
   const terrainId = opts.terrain || (siegePort ? 'wall' : (Math.random() < 0.4 ? 'plain' : Math.random() < 0.5 ? 'forest' : 'hill'));
   const boss = !!opts.boss;
   const com = lbCommanderFor(kind, enemyName, opts);
-  const allyLine = lbPlayerLineup();
-  const enemyLine = lbEnemyLineup(kind, boss);
+  const grade = siegePort ? lbFortressGradeOf(siegePort) : 0;
+  const F = siegePort ? LB_FORTRESS[grade] : null;
+  let allyLine, enemyLine;
+  if (siegePort){
+    if (pRole === 'atk'){
+      allyLine = lbPlayerLineup();                 // player = besieger
+      enemyLine = lbSiegeGarrisonSpec(grade);      // AI garrison — by fortress grade
+    } else {
+      allyLine = lbSiegeGarrisonSpec(grade);       // player = defender (port garrison)
+      enemyLine = lbSiegeAttackSpec(grade);        // AI besiegers
+    }
+  } else {
+    allyLine = lbPlayerLineup();
+    enemyLine = lbEnemyLineup(kind, boss);
+  }
   const squads = [];
+  const wallX = 620, innerX = 772;
+  const placeDef = (line) => {
+    const n = line.length;
+    return line.map((u, i) => {
+      const T = lbTypeOf(u.type);
+      const y = clamp(LB_H / 2 + (i - (n - 1) / 2) * (n >= 4 ? 72 : 80), 72, LB_H - 64);
+      const x = wallX + 26 + (i % 2) * 14 + (T.cls === 'siege' ? 26 : 0);
+      return { type:u.type, x, y };
+    });
+  };
+  const placeAtk = (line) => {
+    const n = line.length;
+    const ys = lbLaneYs(n);
+    return line.map((u, i) => {
+      const T = lbTypeOf(u.type);
+      const x = T.cls === 'melee' ? 250 : T.cls === 'ranged' ? 190 : 140;
+      return { type:u.type, x: x + (i % 2) * 48, y: ys[i] };
+    });
+  };
+  const aPos = siegePort ? (pRole === 'atk' ? placeAtk(allyLine) : placeDef(allyLine)) : null;
+  const ePos = siegePort ? (pRole === 'atk' ? placeDef(enemyLine) : placeAtk(enemyLine)) : null;
   const aYs = lbLaneYs(allyLine.length);
   allyLine.forEach((u, i) => {
     const T = lbTypeOf(u.type);
-    const x = T.cls === 'melee' ? 250 : T.cls === 'ranged' ? 170 : 120;
-    squads.push(lbMakeSquad({ id:'a' + i, side:'ally', type:u.type, name:u.name, soldiers:u.soldiers, morale: Math.round(clamp(74 + (state.player.lead || 50) * 0.18, 0, 95)), x: x + (i % 2) * 46, y: aYs[i] }));
+    let x, y;
+    if (aPos){ x = aPos[i].x; y = aPos[i].y; }
+    else { x = (T.cls === 'melee' ? 250 : T.cls === 'ranged' ? 170 : 120) + (i % 2) * 46; y = aYs[i]; }
+    squads.push(lbMakeSquad({ id:'a' + i, side:'ally', type:u.type, name:u.name || (T.name + ' Sq ' + (i + 1)), soldiers:u.soldiers, morale: Math.round(clamp(74 + (state.player.lead || 50) * 0.18, 0, 95)), x, y }));
   });
-  const eYs = siegePort ? lbLaneYs(enemyLine.length).map(y => LB_H / 2 + (y - LB_H / 2) * 0.62 + 18) : lbLaneYs(enemyLine.length);
+  const eYs = lbLaneYs(enemyLine.length).map(y => LB_H / 2 + (y - LB_H / 2) * 0.62 + 18);
   enemyLine.forEach((u, i) => {
     const T = lbTypeOf(u.type);
-    const x = siegePort ? 680 + (T.cls === 'ranged' ? 30 : 10) + (i % 2) * 34 : (T.cls === 'melee' ? 760 : 880 - (i % 2) * 40);
-    squads.push(lbMakeSquad({ id:'e' + i, side:'enemy', type:u.type, name:(T.name + ' Corps ' + (i + 1)), soldiers:u.soldiers, morale: boss ? 84 : 76, x, y: eYs[i], isCommander: i === 0, captain: i === 0 ? com.name : null }));
+    let x, y;
+    if (ePos){ x = ePos[i].x; y = ePos[i].y; }
+    else if (siegePort){ x = 680 + (T.cls === 'ranged' ? 30 : 10) + (i % 2) * 34; y = eYs[i]; }
+    else { x = (T.cls === 'melee' ? 760 : 880 - (i % 2) * 40); y = eYs[i]; }
+    const eName = siegePort ? ((pRole === 'atk' ? 'Garrison ' : 'Siege ') + T.name + ' ' + (i + 1)) : (T.name + ' Sq ' + (i + 1));
+    squads.push(lbMakeSquad({ id:'e' + i, side:'enemy', type:u.type, name:eName, soldiers:u.soldiers, morale: boss ? 84 : 76, x, y, isCommander: i === 0, captain: i === 0 ? com.name : null }));
   });
   let siege = null;
   if (siegePort){
-    const gateMax = Math.round(170 + (siegePort.tax || 10) * 10 + (siegePort.stability || 60) * 1.5);
-    siege = { portId: siegePort.id, portName: siegePort.name, wallX: 620, broken: false, gate: { hp: gateMax, maxHp: gateMax, x: 612, y: LB_H / 2 } };
+    const gateMax = lbSiegeGateMax(siegePort, grade);
+    siege = {
+      portId: siegePort.id, portName: siegePort.name, wallX, innerX, pRole,
+      grade, gradeName: F.name, gradeTitle: F.title, F,
+      phase: 1, phaseT: 0, prep: 0, prepMax: 100, supply: 100,
+      gate: { hp: gateMax, maxHp: gateMax, x: wallX - 8, y: LB_H / 2, broken: false },
+      broken: false,
+      engines: [], escalate: 0, climbT: 0, climbers: 0, ladderUp: 0,
+      arrowCd: 1.6, burstCd: 4.0, oilCd: 2.0, repairCd: 0, sortieCd: 8, repairLeft: 3, sortieLeft: 2,
+      fireHits: 0, aiPlan: [], aiBuildCd: 1.0, aiBuilt: 0, artCd: 0,
+      stats: { shells: 0, arrows: 0, oil: 0, sorties: 0, repairs: 0, built: 0, lost: 0 }
+    };
+    if (pRole === 'def'){
+      const D = allyLine.reduce((a, u) => a + (u.type === 'art' ? 0 : u.soldiers), 0);
+      const A = enemyLine.reduce((a, u) => a + (u.type === 'art' ? 0 : u.soldiers), 0);
+      const ratio = A / Math.max(1, D);
+      siege.aiPlan = ratio >= 2.0 ? ['ram','cannon','catapult','ladder','fire'] : (ratio >= 1.5 ? ['ram','ladder','catapult','fire'] : ['ram','ladder']);
+    }
   }
-  
+  // v3.7 — allied militia joins
   const _v37Ally = (typeof v37LandAllySpec === 'function') ? v37LandAllySpec(opts) : null;
-  const _v37AllyJoin = (_v37Ally && _v37Ally.faction) ? { faction: _v37Ally.faction, name: _v37Ally.faction + ' Militia', soldiers: _v37Ally.soldiers, type: _v37Ally.type } : null;
+  const _v37AllyJoin = (_v37Ally && _v37Ally.faction) ? { faction: _v37Ally.faction, name: _v37Ally.faction + ' militia', soldiers: _v37Ally.soldiers, type: _v37Ally.type } : null;
   if (_v37AllyJoin){
     const _aT = lbTypeOf(_v37Ally.type);
     const _aSq = lbMakeSquad({ id:'an0', side:'ally', type:_v37Ally.type, name:_v37AllyJoin.name, soldiers:_v37Ally.soldiers, morale: 84,
-      x: _aT.cls === 'melee' ? 240 : 160, y: LB_H - 44 });
+      x: (siege && pRole === 'def') ? (wallX + 46) : (_aT.cls === 'melee' ? 240 : 160), y: (siege && pRole === 'def') ? (LB_H - 64) : (LB_H - 44) });
     _aSq.npcAlly = true; _aSq.allyFaction = _v37Ally.faction;
     squads.push(_aSq);
   }
+  const _defMode = !!(siege && pRole === 'def');
   landBattle = {
     mode: siege ? 'siege' : 'field', paused: false, phase: 'fight', t: 0, speed: 1,
-    enemyName: siege ? (siegePort.name + ' — Siege') : enemyName, kind, img: opts.img || null, boss,
-    faction: opts.faction || null, siegeOwner: siegePort ? siegePort.owner : null, allyJoin: _v37AllyJoin,
+    enemyName: siege ? (siegePort.name + (_defMode ? ' Defense' : ' Siege')) : enemyName, kind, img: opts.img || null, boss,
+    faction: opts.faction || null, siegeOwner: siege ? (_defMode ? null : siegePort.owner) : null, allyJoin: _v37AllyJoin,
     terrainId, siege, squads, selected: 0,
     shots: [], parts: [], pops: [], logs: [],
     enemyCom: com, stats: { killed:0, lost:0, routed:0, enemyLost:0, allyLost:0 },
-    banner: { text: _v37AllyJoin ? ('📯 ' + _v37AllyJoin.faction + 'Militia joins!') : (siege ? '⚔ Break the gates and take the city!' : '⚔ Land battle begins!'), life: 2.6, max: 2.6 },
+    banner: { text: _v37AllyJoin ? ('📯 ' + _v37AllyJoin.faction + ' militia joins!') : (siege ? (_defMode ? '🛡️ Besiegers at the walls — defend the port!' : 'Stage 1 Siege Prep — build your siege engines!') : '⚔ Land battle begins!'), life: 2.8, max: 2.8 },
     endTimer: 0, endWin: false, uiT: 0, shake: 0,
     volleyCd: 0, bombardCd: 0, duelCd: 0, duelUsed: 0, source: opts.source || 'field',
-    sideQuestId: opts.sideQuestId || null   
+    sideQuestId: opts.sideQuestId || null   // v3.9.3 — side quest (bandit hunt · siege) hook
   };
   const T = lbTerrainNow();
   landBattle.logs = [
-    '⚔ ' + (siege ? (siegePort.name + ' — Siege') : (josa(enemyName, 'and') + ' Land Battle')) + ' begins — ' + T.name + ' (' + T.note + ')',
-    '🐎Cavalry > 🔫Matchlock > 🛡Spear > 🐎Cavalry ×1.45 · 💣Artillery excels vs gates and dense formations'
+    '⚔ ' + (siege ? (siegePort.name + (_defMode ? ' Defense' : ' Siege') + ' begins — ' + F.icon + ' ' + F.title + ' · Gate ' + siege.gate.maxHp) : (josa(enemyName, 'and') + ' — land battle begins — ' + T.name + ' (' + T.note + ')')),
+    '🐎Cavalry>🔫Matchlock>🛡Spear>🐎Cavalry ×1.45 · 💣Artillery excels vs gates and dense ranks'
   ];
-  if (_v37AllyJoin) landBattle.logs.unshift('📯 ' + _v37AllyJoin.faction + 'Militia ' + _v37AllyJoin.soldiers + 'Ming joins! — Allied reinforcements');
-  
+  if (siege) landBattle.logs.unshift('🏰 3-stage siege — ① Siege Prep → ② Break the Gate → ③ Inner Keep' + (_defMode ? ' · We hold the walls!' : ' · defenders on the wall take −' + Math.round((1 - F.taken) * 100) + '%'));
+  if (_v37AllyJoin) landBattle.logs.unshift('📯 ' + _v37AllyJoin.faction + ' militia (' + _v37AllyJoin.soldiers + ' men) joins — allied reinforcement');
+  // v3.7 — one-line diplomacy warning (v3.9.48 — defense briefing)
   const _lbw = document.getElementById('lb-diplo-warn');
   if (_lbw){
-    const _wt = siegePort && typeof v37SiegeWarn === 'function' ? v37SiegeWarn(siegePort.owner)
-      : ((opts && opts.faction && typeof v37EncounterWarn === 'function') ? v37EncounterWarn(opts.faction, kind) : null);
-    if (_wt){ _lbw.textContent = _wt.text; _lbw.dataset.kind = _wt.kind; _lbw.style.display = ''; }
-    else { _lbw.textContent = ''; _lbw.style.display = 'none'; }
+    if (_defMode){ _lbw.textContent = '🛡️ Defense of our own port — hold for renown and ducats, lose troops and ducats if breached'; _lbw.dataset.kind = 'ally'; _lbw.style.display = ''; }
+    else {
+      const _wt = siegePort && typeof v37SiegeWarn === 'function' ? v37SiegeWarn(siegePort.owner)
+        : ((opts && opts.faction && typeof v37EncounterWarn === 'function') ? v37EncounterWarn(opts.faction, kind) : null);
+      if (_wt){ _lbw.textContent = _wt.text; _lbw.dataset.kind = _wt.kind; _lbw.style.display = ''; }
+      else { _lbw.textContent = ''; _lbw.style.display = 'none'; }
+    }
   }
-  document.getElementById('lb-title').textContent = '⚔ ' + (siege ? 'Siege: ' + siegePort.name : 'Land Battle: ' + enemyName);
-  const tb = document.getElementById('lb-terrain'); tb.textContent = T.name; tb.style.background = T.color; tb.style.color = '#fff';
+  document.getElementById('lb-title').textContent = (siege ? (_defMode ? '🛡 Defense: ' : '⚔ Siege: ') + siegePort.name : '⚔ Land battle: ' + enemyName);
+  const tb = document.getElementById('lb-terrain'); tb.textContent = siege ? (F.icon + ' ' + F.name) : T.name; tb.style.background = T.color; tb.style.color = '#fff';
   document.getElementById('lb-speed').textContent = '1×';
   lbChipSig = '';
   lbRenderStatLine();
-  
+  // v3.9.2 — enemy commander stat badge
   const _lbEnBadge = document.getElementById('lb-en-badge');
   if (_lbEnBadge) _lbEnBadge.innerHTML = (typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: com.name, kindId: com.kindId, img: com.img, faction: com.faction }) : '';
   document.getElementById('modal-landbattle').classList.add('show');
@@ -18361,16 +18565,37 @@ function startLandBattle(enemyName, opts = {}){
 }
 
 
+
 function renderLandControls(){
   const c = document.getElementById('lb-controls'); if (!c) return;
-  c.innerHTML =
-    `<button class="bt-act" id="lb-act-charge" onclick="lbCharge()"><span class="ic">⚡</span><span class="lb">Charge</span><span class="sub" id="lb-sub-charge">Select Unit</span></button>` +
-    `<button class="bt-act" id="lb-act-volley" onclick="lbVolley()"><span class="ic">🔫</span><span class="lb">Volley</span><span class="sub" id="lb-sub-volley">Matchlocks</span></button>` +
-    `<button class="bt-act" id="lb-act-bombard" onclick="lbBombard()"><span class="ic">💣</span><span class="lb">Gunnery</span><span class="sub" id="lb-sub-bombard">Gunpowder 8</span></button>` +
-    `<button class="bt-act" id="lb-act-guard" onclick="lbGuard()"><span class="ic">🛡</span><span class="lb">Square</span><span class="sub" id="lb-sub-guard">4s</span></button>` +
-    `<button class="bt-act" id="lb-act-duel" onclick="lbDuel()"><span class="ic">⚔️</span><span class="lb">Duel the Enemy Captain</span><span class="sub" id="lb-sub-duel">Duel</span></button>`;
+  const sg = lbSiegeMode();
+  if (sg && sg.pRole === 'def'){
+    c.className = 'bt-actions';
+    c.innerHTML =
+      `<button class="bt-act" id="lb-act-arrows" onclick="lbDefArrows()"><span class="ic">🏹</span><span class="lb">Arrow Volley</span><span class="sub" id="lb-sub-arrows">Ready</span></button>` +
+      `<button class="bt-act" id="lb-act-oil" onclick="lbDefOil()"><span class="ic">🛢️</span><span class="lb">Oil · Rocks</span><span class="sub" id="lb-sub-oil">At gate</span></button>` +
+      `<button class="bt-act" id="lb-act-sortie" onclick="lbDefSortie()"><span class="ic">🐎</span><span class="lb">Night Sortie</span><span class="sub" id="lb-sub-sortie">2 left</span></button>` +
+      `<button class="bt-act" id="lb-act-repair" onclick="lbDefRepair()"><span class="ic">🔨</span><span class="lb">Repair Gate</span><span class="sub" id="lb-sub-repair">3 left</span></button>` +
+      `<button class="bt-act" id="lb-act-duel" onclick="lbDuel()"><span class="ic">⚔️</span><span class="lb">Duel Captain</span><span class="sub" id="lb-sub-duel">Duel</span></button>`;
+  } else if (sg && sg.phase === 1){
+    c.className = 'bt-actions six';
+    c.innerHTML = LB_ENGINE_ORDER.map(k => {
+      const E = LB_ENGINE_TYPES[k];
+      return `<button class="bt-act" id="lb-build-${k}" onclick="lbBuildEngine('${k}')"><span class="ic">${E.icon}</span><span class="lb">${E.name}</span><span class="sub" id="lb-sub-build-${k}">${E.cost.silver} ducats</span></button>`;
+    }).join('') +
+      `<button class="bt-act" id="lb-act-assault" onclick="lbStartAssault()"><span class="ic">⚔️</span><span class="lb">Start Assault</span><span class="sub" id="lb-sub-assault">Prep 0%</span></button>`;
+  } else {
+    c.className = 'bt-actions';
+    c.innerHTML =
+      `<button class="bt-act" id="lb-act-charge" onclick="lbCharge()"><span class="ic">⚡</span><span class="lb">Charge</span><span class="sub" id="lb-sub-charge">Select unit</span></button>` +
+      `<button class="bt-act" id="lb-act-volley" onclick="lbVolley()"><span class="ic">🔫</span><span class="lb">Volley</span><span class="sub" id="lb-sub-volley">Matchlock</span></button>` +
+      `<button class="bt-act" id="lb-act-bombard" onclick="lbBombard()"><span class="ic">💣</span><span class="lb">Gunnery</span><span class="sub" id="lb-sub-bombard">Powder 8</span></button>` +
+      `<button class="bt-act" id="lb-act-guard" onclick="lbGuard()"><span class="ic">🛡</span><span class="lb">Square</span><span class="sub" id="lb-sub-guard">4s</span></button>` +
+      `<button class="bt-act" id="lb-act-duel" onclick="lbDuel()"><span class="ic">⚔️</span><span class="lb">Duel Captain</span><span class="sub" id="lb-sub-duel">Duel</span></button>`;
+  }
   lbRefreshControls();
 }
+
 function lbAllySquads(){ return landBattle ? landBattle.squads.filter(s => s.side === 'ally') : []; }
 function lbSelSquad(){
   if (!landBattle) return null;
@@ -18388,25 +18613,54 @@ function lbArtSquad(){ return landBattle ? (landBattle.squads.find(s => s.side =
 function lbRefreshControls(){
   if (!landBattle) return;
   const fight = landBattle.phase === 'fight' && !landBattle.paused;
+  const sg = lbSiegeMode();
   const set = (id, dis, subId, sub) => {
     const el = document.getElementById(id); if (!el) return;
     const d = !!(dis || !fight);
     if (el.disabled !== d) el.disabled = d;
-    el.classList.toggle('ready', !d && (id === 'lb-act-charge' || id === 'lb-act-volley' || id === 'lb-act-bombard'));
-    const s = document.getElementById(subId); if (s && s.textContent !== sub) s.textContent = sub;
+    el.classList.toggle('ready', !d && (id === 'lb-act-charge' || id === 'lb-act-volley' || id === 'lb-act-bombard' || id === 'lb-act-assault' || id === 'lb-act-arrows' || id === 'lb-act-oil'));
+    const s = document.getElementById(subId); if (s && sub && s.textContent !== sub) s.textContent = sub;
   };
   const sel = lbSelSquad();
-  set('lb-act-charge', !sel, 'lb-sub-charge', sel ? (sel.chargeT > 0 ? Math.ceil(sel.chargeT) + 's' : 'Charge!') : 'No Units');
+  // -- defense mode: 4 defense actions + duel
+  if (sg && sg.pRole === 'def'){
+    const inRange = lbAttackersInRange(), inZone = lbAttackersInZone();
+    const hasEng = sg.engines.some(e => e.alive && e.built);
+    set('lb-act-arrows', !inRange.length || sg.burstCd > 0, 'lb-sub-arrows', sg.burstCd > 0 ? Math.ceil(sg.burstCd) + 's' : (!inRange.length ? 'out of range' : 'Focused volley!'));
+    set('lb-act-oil', !inZone.length || sg.oilCd > 0, 'lb-sub-oil', sg.oilCd > 0 ? Math.ceil(sg.oilCd) + 's' : (!inZone.length ? 'at gate' : 'Boiling oil!'));
+    set('lb-act-sortie', sg.phase !== 2 || sg.sortieLeft <= 0 || sg.sortieCd > 0 || !hasEng, 'lb-sub-sortie', sg.sortieLeft <= 0 ? 'used up' : (sg.sortieCd > 0 ? Math.ceil(sg.sortieCd) + 's' : 'left ' + sg.sortieLeft));
+    set('lb-act-repair', sg.phase === 2 && (sg.gate.broken || sg.repairLeft <= 0 || sg.repairCd > 0), 'lb-sub-repair', sg.repairLeft <= 0 ? 'used up' : (sg.repairCd > 0 ? Math.ceil(sg.repairCd) + 's' : 'left ' + sg.repairLeft));
+    const comAlive = !!landBattle.squads.find(s => s.side === 'enemy' && s.isCommander && s.alive);
+    const dcd = landBattle.duelUsed > 0 ? 0 : (landBattle.duelCd > 0 ? Math.ceil(landBattle.duelCd) : 0);
+    set('lb-act-duel', !comAlive || dcd > 0 || sg.phase === 1, 'lb-sub-duel', !comAlive ? 'no captain' : dcd > 0 ? dcd + 's' : sg.phase === 1 ? 'after contact' : 'Duel');
+    return;
+  }
+  // -- siege stage 1: 5 engines + start assault
+  if (sg && sg.phase === 1){
+    LB_ENGINE_ORDER.forEach(k => {
+      const E = LB_ENGINE_TYPES[k];
+      const ex = sg.engines.find(e => e.kind === k);
+      let dis = !!ex, sub = E.cost.silver + 'd' + (E.cost.powder ? '+p' + E.cost.powder : '');
+      if (ex){ dis = true; sub = ex.built ? 'Built ✓' : ('Build ' + Math.ceil(Math.max(0, ex.buildT)) + 's'); }
+      else if ((state.silver || 0) < (E.cost.silver || 0)){ dis = true; sub = 'Not enough ducats'; }
+      else if ((E.cost.powder || 0) > (state.powder || 0)){ dis = true; sub = 'Not enough powder'; }
+      set('lb-build-' + k, dis, 'lb-sub-build-' + k, sub);
+    });
+    set('lb-act-assault', false, 'lb-sub-assault', 'Prep ' + Math.floor(sg.prep) + '%');
+    return;
+  }
+  // -- siege stages 2·3 (attacker) or field battle: 5 commands
+  set('lb-act-charge', !sel, 'lb-sub-charge', sel ? (sel.chargeT > 0 ? Math.ceil(sel.chargeT) + 's' : 'Charge!') : 'no unit');
   const ms = lbReadySquad('musket');
   const anyMusket = !!landBattle.squads.find(s => s.side === 'ally' && s.type === 'musket' && s.alive);
-  set('lb-act-volley', !ms || landBattle.volleyCd > 0, 'lb-sub-volley', !anyMusket ? 'No Matchlocks' : landBattle.volleyCd > 0 ? Math.ceil(landBattle.volleyCd) + 's' : ms ? 'Ready!' : 'Reloading');
+  set('lb-act-volley', !ms || landBattle.volleyCd > 0, 'lb-sub-volley', !anyMusket ? 'no matchlocks' : landBattle.volleyCd > 0 ? Math.ceil(landBattle.volleyCd) + 's' : ms ? 'Ready!' : 'reloading');
   const art = lbArtSquad();
   const artReady = art && art.reload >= art.reloadMax - 1e-6;
-  set('lb-act-bombard', !artReady || state.powder < 8 || landBattle.bombardCd > 0, 'lb-sub-bombard', !art ? 'No Artillery' : state.powder < 8 ? 'Out of Gunpowder' : landBattle.bombardCd > 0 ? Math.ceil(landBattle.bombardCd) + 's' : artReady ? 'Gunpowder 8' : Math.ceil(art.reloadMax - art.reload) + 's');
+  set('lb-act-bombard', !artReady || state.powder < 8 || landBattle.bombardCd > 0, 'lb-sub-bombard', !art ? 'no artillery' : state.powder < 8 ? 'not enough powder' : landBattle.bombardCd > 0 ? Math.ceil(landBattle.bombardCd) + 's' : artReady ? 'Powder 8' : Math.ceil(art.reloadMax - art.reload) + 's');
   set('lb-act-guard', !sel, 'lb-sub-guard', sel && sel.guardT > 0 ? Math.ceil(sel.guardT) + 's' : '4s');
   const comAlive = !!landBattle.squads.find(s => s.side === 'enemy' && s.isCommander && s.alive);
   const dcd = landBattle.duelUsed > 0 ? 0 : (landBattle.duelCd > 0 ? Math.ceil(landBattle.duelCd) : 0);
-  set('lb-act-duel', !comAlive || dcd > 0, 'lb-sub-duel', !comAlive ? 'No enemy captain' : dcd > 0 ? dcd + 's' : 'Duel');
+  set('lb-act-duel', !comAlive || dcd > 0 || (sg && sg.phase === 1), 'lb-sub-duel', !comAlive ? 'no captain' : dcd > 0 ? dcd + 's' : 'Duel');
 }
 
 
@@ -18417,12 +18671,17 @@ function lbSelect(i){
 }
 function lbAdvance(){
   if (!landBattle || landBattle.phase !== 'fight') return;
+  const sg = lbSiegeMode(); if (sg && sg.phase === 1) return;
   const sq = lbSelSquad(); if (!sq) return;
   let nx = sq.x + 78;
-  if (landBattle.siege && !landBattle.siege.broken) nx = Math.min(nx, landBattle.siege.wallX - 34);
+  if (sg && sg.phase === 2){
+    const role = lbSqRole(sq);
+    if (role === 'atk') nx = Math.min(nx, sg.wallX - 34);
+    else if (!(sq.sortieT > 0)) nx = Math.max(nx, sg.wallX + 16);
+  }
   sq.x = clamp(nx, 40, LB_W - 40); sq.homeX = sq.x; sq.holdT = 0; sq.moveT = 0; sq.guardT = 0;
   lbPop(sq.x, sq.y - 44, 'Advance!', '#bfe6ff', 18);
-  lbLog('📐 ' + sq.name + 'Advance — ' + sq.icon + ' ' + sq.soldiers + lbTypeOf(sq.type).unit + ' · x ' + Math.round(sq.x));
+  lbLog('📐 ' + sq.name + ' advances — ' + sq.icon + ' ' + sq.soldiers + lbTypeOf(sq.type).unit + ' · x ' + Math.round(sq.x));
   sfx('drum'); lbUpdateUI(); drawLandBattle();
 }
 function lbRetreat(){
@@ -18430,24 +18689,28 @@ function lbRetreat(){
   const sq = lbSelSquad(); if (!sq) return;
   sq.x = clamp(sq.x - 78, 40, LB_W - 40); sq.homeX = sq.x; sq.holdT = 3.2; sq.moveT = 0; sq.chargeT = 0;
   lbPop(sq.x, sq.y - 44, 'Retreat!', '#bcd8e6', 18);
-  lbLog('📐 ' + sq.name + 'Retreat — Regroup (3s)');
+  lbLog('📐 ' + sq.name + ' retreats — regroup (3s)');
   sfx('wave'); lbUpdateUI(); drawLandBattle();
 }
 
 
+
 function lbCharge(){
   if (!landBattle || landBattle.phase !== 'fight' || landBattle.paused) return;
+  if (!lbAttackCmdsOk()) return;
   const sq = lbSelSquad(); if (!sq) return;
   sq.chargeT = 5; sq.guardT = 0; sq.holdT = 0;
   lbPop(sq.x, sq.y - 50, 'Charge!', '#ffd76a', 22);
-  lbLog('⚡ ' + sq.icon + ' ' + sq.name + 'Charge! (5s · Speed↑ · Melee damage↑)');
+  lbLog('⚡ ' + sq.icon + ' ' + sq.name + ' charges! (5s · speed↑ · melee dmg↑)');
   sfx('drum'); lbUpdateUI(); lbRefreshControls();
 }
+
 function lbVolley(){
   if (!landBattle || landBattle.phase !== 'fight' || landBattle.paused) return;
-  if (landBattle.volleyCd > 0){ lbLog('⏳ Preparing broadside…'); return; }
+  if (!lbAttackCmdsOk()) return;
+  if (landBattle.volleyCd > 0){ lbLog('⏳ Preparing volley…'); return; }
   const guns = landBattle.squads.filter(s => s.side === 'ally' && s.type === 'musket' && s.alive && s.reload >= s.reloadMax - 1e-6);
-  if (!guns.length){ lbLog('🔫 The matchlock corps is still reloading.'); lbUpdateUI(); return; }
+  if (!guns.length){ lbLog('🔫 The matchlock squads are still reloading.'); lbUpdateUI(); return; }
   let total = 0;
   guns.forEach(sq => {
     const tgt = lbPickTarget(sq);
@@ -18456,28 +18719,31 @@ function lbVolley(){
     total += kills; sq.reload = 0;
   });
   landBattle.volleyCd = 5.5;
-  landBattle.banner = { text: '🔫 Broadside!', life: 1.4, max: 1.4 };
-  lbLog('🔫 Volley! Matchlocks ' + guns.length + 'Squad Volley — Enemy ' + total + 'Ming ship down');
+  landBattle.banner = { text: '🔫 Volley!', life: 1.4, max: 1.4 };
+  lbLog('🔫 Volley! ' + guns.length + ' matchlock squads fire — ' + total + ' enemies down');
   sfx('cannon'); lbUpdateUI(); lbRefreshControls();
 }
+
 function lbBombard(){
   if (!landBattle || landBattle.phase !== 'fight' || landBattle.paused) return;
+  if (!lbAttackCmdsOk()) return;
   const art = lbArtSquad(); if (!art){ lbLog('💣 No artillery squad.'); return; }
   if (landBattle.bombardCd > 0){ lbLog('⏳ Preparing to fire… (' + Math.ceil(landBattle.bombardCd) + 's)'); return; }
   if (state.powder < 8){ lbLog('💣 Not enough gunpowder (need 8)'); lbUpdateUI(); return; }
   if (art.reload < art.reloadMax - 1e-6){ lbLog('⏳ Gunners reloading…'); lbUpdateUI(); return; }
+  const sg = lbSiegeMode();
   state.powder = Math.max(0, state.powder - 8);
   art.reload = 0; landBattle.bombardCd = 6.5;
   let dmgTxt = '', brokeNow = false;
-  if (landBattle.siege && !landBattle.siege.broken){
+  if (landBattle.siege && landBattle.siege.phase === 2 && !landBattle.siege.gate.broken){
     const g = landBattle.siege.gate;
-    const dmg = Math.round(42 * lbAllyPow() * lbStatMods().witGate * rand(0.9, 1.1));   
+    const dmg = Math.round(42 * lbAllyPow() * lbStatMods().witGate * rand(0.9, 1.1));   // v3.8.4 — wit: gate bombardment 1+wit/300
     g.hp = Math.max(0, g.hp - dmg);
     lbShotsAdd(art, g, 'shell');
-    lbPop(g.x, g.y - 46, '-Gate' + dmg, '#ffd070', 20);
-    dmgTxt = 'Gate Durability −' + dmg;
+    lbPop(g.x, g.y - 46, '-Gate ' + dmg, '#ffd070', 20);
+    dmgTxt = 'Gate durability −' + dmg;
     if (g.hp <= 0){ lbBreakGate(); brokeNow = true; }
-    lbLog('💣 Fire!' + dmgTxt);
+    lbLog('💣 Fire! ' + dmgTxt);
   } else {
     const tgt = lbDensestEnemy();
     if (!tgt){ return; }
@@ -18489,21 +18755,25 @@ function lbBombard(){
       if (Math.hypot(s2.x - tgt.x, s2.y - tgt.y) < 150) splash += lbStrike(art, s2, { mul: 0.55, bombard: true });
     });
     lbPop(tgt.x, tgt.y - 46, 'Fire!', '#ff9a3c', 22);
-    lbLog('💣 Fire!' + tgt.name + ' — enemy ' + dmg + 'Ming · Nearby ' + splash + 'Ming ship down');
+    lbLog('💣 Fire! ' + tgt.name + ' — ' + dmg + ' enemies · ' + splash + ' nearby down');
   }
   if (!brokeNow) landBattle.banner = { text: '💣 Fire!', life: 1.2, max: 1.2 };
   sfx('cannon'); lbUpdateUI(); lbRefreshControls();
 }
+
 function lbGuard(){
   if (!landBattle || landBattle.phase !== 'fight' || landBattle.paused) return;
+  if (!lbAttackCmdsOk()) return;
   const sq = lbSelSquad(); if (!sq) return;
   sq.guardT = 4; sq.chargeT = 0;
   lbPop(sq.x, sq.y - 50, 'Square Formation!', '#8fd08a', 21);
-  lbLog('🛡 ' + sq.icon + ' ' + sq.name + 'Square Formation! (4s · Damage taken −40% · Blocks cavalry charge)');
+  lbLog('🛡 ' + sq.icon + ' ' + sq.name + ' squares up! (4s · damage taken −40% · blocks cavalry charge)');
   sfx('bell'); lbUpdateUI(); lbRefreshControls();
 }
+
 function lbDuel(){
   if (!landBattle || landBattle.phase !== 'fight' || landBattle.paused) return;
+  if (landBattle.siege && landBattle.siege.phase === 1){ lbLog('⚔ You cannot face the enemy captain before contact begins.'); return; }
   const cs = landBattle.squads.find(s => s.side === 'enemy' && s.isCommander && s.alive);
   if (!cs){ lbLog('⚔ The enemy captain has already fallen.'); return; }
   if (landBattle.duelCd > 0){ lbLog('⏳ Enemy captain regrouping… (' + Math.ceil(landBattle.duelCd) + 's)'); return; }
@@ -18512,6 +18782,7 @@ function lbDuel(){
   document.getElementById('modal-landbattle').classList.remove('show');
   startDuel(com.name, { img: com.img, kind: landBattle.kind, duelCtx: landBattle, after: (win, cancelled) => lbAfterDuel(win, cancelled) });
 }
+
 function lbAfterDuel(win, cancelled){
   if (!landBattle){ renderHUD(true); saveGame(true); return; }
   const com = landBattle.enemyCom;
@@ -18571,27 +18842,31 @@ function lbRenderStatLine(){
 }
 function lbDensestEnemy(){
   if (!landBattle) return null;
-  const list = landBattle.squads.filter(s => s.side === 'enemy' && s.alive && (!landBattle.siege || landBattle.siege.broken));
+  const sg = lbSiegeMode();
+  const list = landBattle.squads.filter(s => s.side === 'enemy' && s.alive && (!sg || sg.phase >= 3));
   if (!list.length) return null;
   return list.slice().sort((a, b) => b.soldiers - a.soldiers)[0];
 }
 function lbPickTarget(sq){
   if (!landBattle) return null;
+  const sg = lbSiegeMode();
   const foes = landBattle.squads.filter(q => q.side !== sq.side && q.alive);
   if (!foes.length) return null;
-  const sieging = landBattle.siege && !landBattle.siege.broken;
-  let best = null, bd = 1e9;
-  foes.forEach(f => {
-    let d = Math.hypot(f.x - sq.x, f.y - sq.y);
-    if (sieging){
-      const T = lbTypeOf(sq.type);
-      if (sq.side === 'ally' && T.cls === 'melee') d += 1e6;   
-      if (sq.side === 'enemy' && T.cls === 'melee') d += 1e6;  
+  if (sg){
+    const role = lbSqRole(sq);
+    if (sg.phase === 1) return null;                               // stage 1 siege prep — no fighting
+    if (sg.phase === 2){
+      const cls = lbTypeOf(sq.type).cls;
+      if (role === 'atk' && cls === 'melee') return null;           // attacking melee squads only go for the gate
+      if (role === 'def') return foes.slice().sort((a, b) => (b.x - Math.abs(b.y - LB_H / 2) * 0.15) - (a.x - Math.abs(a.y - LB_H / 2) * 0.15))[0];
+      return foes.slice().sort((a, b) => b.soldiers - a.soldiers)[0];
     }
-    if (d < bd && d < 1e5){ bd = d; best = f; }
-  });
+  }
+  let best = null, bd = 1e9;
+  foes.forEach(f => { const d = Math.hypot(f.x - sq.x, f.y - sq.y); if (d < bd){ bd = d; best = f; } });
   return best;
 }
+
 function lbTerrMods(att, tgt){
   const T = lbTerrainNow();
   const aT = lbTypeOf(att.type), tT = lbTypeOf(tgt.type);
@@ -18628,7 +18903,24 @@ function lbStrike(att, tgt, o){
   if (att.chargeT > 0 && A.cls === 'melee'){ mult *= 1.3; if (!o.silent) tag = tag || 'Charge!'; }
   
   if (tgt.guardT > 0){ mult *= 0.6; if (A.id === 'cav' && att.chargeT > 0) mult *= 0.5; }
-  
+  // v3.9.48 — siege: wall cover · high-ground fire · supplies · last stand
+  const SG = landBattle.siege;
+  if (SG){
+    const attRole = lbSqRole(att), tgtRole = lbSqRole(tgt);
+    if (SG.phase <= 2){
+      if (tgtRole === 'def') mult *= (SG.F ? SG.F.taken : LB_TERRAIN.wall.taken);     // damage reduction on the wall (0.55/0.50/0.45)
+      if (attRole === 'def'){
+        mult *= (SG.F ? SG.F.defMul : 1);                                            // defender firepower by fortress grade
+        if (A.cls === 'ranged') mult *= 1.10;                                        // high-ground (wall) fire bonus
+        if (o.arrow) mult *= clamp(0.80 + SG.supply / 500, 0.80, 1.0);               // supply level
+        if (o.defArt) mult *= LB_DEF_ART_MUL;                                        // defender artillery factor
+      }
+    } else if (SG.phase === 3){
+      if (attRole === 'def') mult *= ((SG.F && SG.F.lastStand) || 1.15) * ((SG.F && SG.F.defMul) || 1);   // inner keep last stand (by grade)
+      if (tgtRole === 'def') mult *= 0.90;
+    }
+  } else if ((A.cls === 'ranged' || A.cls === 'siege') && B.cls === 'ranged' && T.taken < 1) mult *= T.taken;
+
   if ((A.cls === 'ranged' || A.cls === 'siege') && B.cls === 'ranged' && T.taken < 1) mult *= T.taken;
   
   const mor = clamp(att.morale / 70, 0.55, 1.15);
@@ -18637,11 +18929,15 @@ function lbStrike(att, tgt, o){
   if (tgt.side === 'ally') dmg *= (1 - lbStatMods().leadArmor);   
   let kills = Math.max(1, Math.round(dmg));
   if (o.bombard) kills = Math.max(3, kills);
-  kills = Math.min(kills, tgt.soldiers);
+  if (SG && SG.phase === 2 && lbSqRole(tgt) === 'def') kills = lbWallCapKills(tgt, kills);
+  else kills = Math.min(kills, tgt.soldiers);
+  if (SG && SG.phase === 3) kills = Math.round(kills * clamp(Math.sqrt(att.soldiers / 60), 0.55, 3.0));
+  if (kills <= 0) return 0;
   
   tgt.soldiers = Math.max(0, tgt.soldiers - kills);
   tgt.flash = 0.2;
-  tgt.morale = clamp(tgt.morale - kills * 0.85, 0, 100);
+  tgt.morale = clamp(tgt.morale - (SG ? lbMoraleHit(kills, tgt) : kills * 0.85), 0, 100);
+  if (SG && SG.phase === 2 && lbSqRole(tgt) === 'def') tgt.morale = Math.max(tgt.morale, 18);
   att.morale = clamp(att.morale + Math.min(4, kills * 0.12), 0, 100);
   if (landBattle.stats){
     if (att.side === 'ally') landBattle.stats.killed += kills; else landBattle.stats.lost += kills;
@@ -18658,42 +18954,420 @@ function lbStrike(att, tgt, o){
   for (let i = 0; i < 2; i++) lbSpawn('dust', tgt.x + rand(-14, 14), tgt.y + rand(-8, 8), { life: 0.5, size: 7, vx: rand(-14, 14), vy: rand(-10, 10) });
   if (kills > 0 && Math.random() < 0.5) sfx('hit');
   if (tgt.soldiers <= 0) lbSquadDown(tgt, 'destroyed');
-  else if (tgt.morale <= 12 + (tgt.side === 'enemy' ? lbStatMods().diploRout : 0)) lbSquadDown(tgt, 'rout');   
+  else if (tgt.morale <= 12 + (tgt.side === 'enemy' ? lbStatMods().diploRout : 0) && !(SG && SG.phase === 2 && lbSqRole(tgt) === 'def')) lbSquadDown(tgt, 'rout');   // v3.8.4 — diplomacy: enemy surrender threshold eased
   return kills;
 }
 function lbShotsAdd(from, to, kind){
   if (!landBattle) return;
-  landBattle.shots.push({ kind: kind || 'ball', x0: from.x, y0: from.y, x1: to.x, y1: to.y, t: 0, dur: kind === 'shell' ? 0.55 : 0.28 });
+  const dur = kind === 'shell' ? 0.55 : kind === 'boulder' ? 0.72 : kind === 'arrow' ? 0.34 : kind === 'oil' ? 0.5 : 0.28;
+  landBattle.shots.push({ kind: kind || 'ball', x0: from.x, y0: from.y, x1: to.x, y1: to.y, t: 0, dur });
 }
 function lbSquadDown(sq, how){
   if (!sq.alive) return;
   sq.alive = false; sq.morale = 0; sq.dead = how === 'destroyed'; sq.routed = how === 'rout';
   if (sq.side === 'enemy') landBattle.stats.enemyLost += sq.soldiers;
-  else if (!sq.npcAlly) landBattle.stats.allyLost += sq.soldiers;   
+  else if (!sq.npcAlly) landBattle.stats.allyLost += sq.soldiers;   // v3.7 — allied militia losses do not count against us
   if (landBattle.stats) landBattle.stats.routed += how === 'rout' ? 1 : 0;
-  lbPop(sq.x, sq.y - 40, how === 'rout' ? 'Routed!' : 'Annihilated!', how === 'rout' ? '#bfe3ff' : '#ff9a8a', 22);
-  lbLog((sq.side === 'ally' ? '⚠ Ally ' : '💥 Enemy ') + sq.name + (how === 'rout' ? 'routed!' : ' annihilated!'));
+  lbPop(sq.x, sq.y - 40, how === 'rout' ? 'Rout!' : 'Wiped out!', how === 'rout' ? '#bfe3ff' : '#ff9a8a', 22);
+  lbLog((sq.side === 'ally' ? '⚠ Ally ' : '💥 Enemy ') + sq.name + (how === 'rout' ? ' routed!' : ' wiped out!'));
   if (sq.side === 'ally') sfx('lose'); else sfx('win');
-  
+  // when the enemy commander's squad falls, enemy morale drops
   if (sq.isCommander) landBattle.squads.forEach(s => { if (s.side === 'enemy' && s.alive) s.morale = Math.max(0, s.morale - 18); });
 }
+
 function lbBreakGate(){
-  const sg = landBattle.siege; if (!sg || sg.broken) return;
-  sg.broken = true; sg.gate.hp = 0;
-  landBattle.squads.forEach(s => { if (s.side === 'enemy' && s.alive) s.morale = Math.max(0, s.morale - 18); });
-  landBattle.banner = { text: 'Gates Breached!', life: 2.0, max: 2.0 };
-  lbPop(sg.gate.x, sg.gate.y - 30, 'Gates Breached!', '#ffd76a', 26);
-  lbLog('💥 Gates breached! Charging the garrison\'s positions!');
-  sfx('boom'); sfx('drum');
-  landBattle.shake = 0.5;
+  const sg = lbSiegeMode(); if (!sg || sg.phase >= 3) return;
+  lbSiegePhase(3, 'gate');
 }
-function lbBreakGateMelee(att, dmg){
-  const sg = landBattle.siege; if (!sg || sg.broken) return;
+function lbBreakGateMelee(att, dmg, eng){
+  const sg = lbSiegeMode(); if (!sg || sg.phase !== 2 || sg.gate.broken) return;
   sg.gate.hp = Math.max(0, sg.gate.hp - dmg);
-  lbPop(sg.gate.x + rand(-10, 10), sg.gate.y - 40, '-Gate' + dmg, '#ffd070', 17);
-  lbSpawn('spark', sg.gate.x + rand(-8, 8), sg.gate.y + rand(-20, 20), { life: 0.3, size: 10, col: '#ffe6a0' });
+  const gx = sg.gate.x, gy = sg.gate.y;
+  lbPop(gx + rand(-10, 10), gy - 44, '-Gate ' + dmg, '#ffd070', 17);
+  lbSpawn('spark', gx + rand(-8, 8), gy + rand(-20, 20), { life: 0.3, size: 10, col: '#ffe6a0' });
+  for (let i = 0; i < 2; i++) lbSpawn('debris', gx + rand(-8, 8), gy + rand(-16, 16), { life: 0.5, size: 4, vx: rand(-34, -12), vy: rand(-30, 30), col: '#b98a4a' });
+  landBattle.shake = Math.max(landBattle.shake, Math.min(0.28, dmg / 110));
   if (sg.gate.hp <= 0) lbBreakGate();
 }
+
+/* ===== v3.9.48 — 3-stage siege flow, engines, defense measures ===== */
+function lbSiegePhase(n, how){
+  const sg = lbSiegeMode(); if (!sg || !landBattle || sg.phase >= n) return;
+  sg.phase = n; sg.phaseT = 0;
+  if (n === 2){
+    landBattle.banner = { text: LB_SIEGE_PHASE_NAME[2] + '!', life: 2.4, max: 2.4 };
+    lbPop(sg.wallX - 60, 96, LB_SIEGE_PHASE_NAME[2], '#ffd76a', 26);
+    lbLog('🏰 ' + LB_SIEGE_PHASE_NAME[2] + ' — ' + (sg.pRole === 'atk' ? 'Rams and cannons — break the gate!' : 'Enemy engines are closing on the walls!'));
+    sfx('drum'); lbVibrate(30);
+  } else {
+    sg.gate.broken = true; sg.broken = true; if (how !== 'ladder') sg.gate.hp = 0;
+    landBattle.banner = { text: LB_SIEGE_PHASE_NAME[3] + '!', life: 2.6, max: 2.6 };
+    lbPop(sg.wallX, sg.gate.y - 72, how === 'ladder' ? 'Wall Breached!' : 'Gate Shattered!', '#ffd76a', 28);
+    lbLog(how === 'ladder' ? '🪜 Ladders take the wall! ' + LB_SIEGE_PHASE_NAME[3] + ' — street fighting!' : '💥 Gate shattered! ' + LB_SIEGE_PHASE_NAME[3] + ' — defend the keep!');
+    // inner keep last stand — defender morale recovery and fall back to the keep
+    let idx = 0;
+    landBattle.squads.forEach(s => {
+      if (lbSqRole(s) === 'def' && s.alive){
+        const bonus = 14 + Math.round((sg.supply - 60) * 0.15);
+        s.morale = clamp(Math.max(s.morale, 60) + Math.max(6, bonus), 0, 100);
+        s.sortieT = 0; s.chargeT = 0; s.guardT = 0; s.holdT = 0;
+        s.x = sg.innerX + 30 + (idx % 2) * 26; s.y = clamp(LB_H / 2 + (idx - 1.5) * 62, 90, LB_H - 70); idx++;
+        s.homeX = s.x; s.homeY = s.y;
+      }
+    });
+    landBattle.shake = Math.max(landBattle.shake, 0.65); sfx('boom'); sfx('drum'); lbVibrate(70);
+  }
+  renderLandControls(); lbUpdateUI(); lbRefreshControls(); drawLandBattle();
+}
+
+/* ---- siege engines (besiegers) ---- */
+function lbEnginePowOf(e){ return e.side === 'ally' ? lbAllyPow() : (landBattle && landBattle.boss ? 1.06 : 1.0); }
+function lbBuildEngine(kind){
+  const sg = lbSiegeMode(); if (!sg || landBattle.phase !== 'fight' || landBattle.paused) return;
+  if (sg.pRole !== 'atk') return;
+  if (sg.phase !== 1){ lbLog('⏳ Engines can only be built during Stage 1 Siege Prep.'); lbUpdateUI(); return; }
+  const E = LB_ENGINE_TYPES[kind]; if (!E) return;
+  if (sg.engines.find(e => e.kind === kind)){ lbLog('🏗️ ' + E.name + ' is already built.'); return; }
+  if ((state.silver || 0) < (E.cost.silver || 0)){ lbLog('🏗️ ' + E.icon + ' ' + E.name + ' — not enough ducats (need ' + E.cost.silver + ')'); toast('🏗️ Not enough ducats', 1400); lbUpdateUI(); return; }
+  if ((E.cost.powder || 0) > (state.powder || 0)){ lbLog('🏗️ ' + E.icon + ' ' + E.name + ' — not enough powder (need ' + E.cost.powder + ')'); toast('🏗️ Not enough powder', 1400); lbUpdateUI(); return; }
+  state.silver = Math.max(0, (state.silver || 0) - (E.cost.silver || 0));
+  state.powder = Math.max(0, (state.powder || 0) - (E.cost.powder || 0));
+  const idx = sg.engines.length;
+  const hp = Math.round(E.hp * (0.9 + Math.min(0.3, ((state.player.land || 50) - 50) / 250)));
+  sg.engines.push({ id:'eng' + idx, kind, icon:E.icon, name:E.name, side:'ally', alive:true, built:false, buildT:E.build, buildMax:E.build, cd:0, act:0, hp, maxHp:hp,
+    x: 120 + idx * 46, y: 84 + (idx % 3) * 44 });
+  lbLog('🏗️ ' + E.icon + ' ' + E.name + ' construction begins (ducats −' + E.cost.silver + (E.cost.powder ? ' · powder −' + E.cost.powder : '') + ' · ' + E.build + 's) — ' + E.desc);
+  sfx('drum'); renderHUD(true); lbUpdateUI(); lbRefreshControls(); drawLandBattle();
+}
+function lbStartAssault(){
+  const sg = lbSiegeMode(); if (!sg || sg.pRole !== 'atk' || sg.phase !== 1 || landBattle.phase !== 'fight') return;
+  if (sg.prep < 100) lbLog('⚔ Early assault! Encirclement ' + Math.floor(sg.prep) + '% — the defenders are well supplied and in high spirits.');
+  sfx('drum');
+  lbSiegePhase(2);
+}
+function lbAISiegeBuild(d){
+  const sg = lbSiegeMode(); if (!sg || !sg.aiPlan.length) return;
+  sg.aiBuildCd -= d; if (sg.aiBuildCd > 0) return;
+  const kind = sg.aiPlan.shift(); const E = LB_ENGINE_TYPES[kind]; if (!E) return;
+  sg.aiBuildCd = 0.85 + Math.random() * 0.5;
+  const idx = sg.engines.length;
+  const hp = E.hp;
+  sg.engines.push({ id:'eng' + idx, kind, icon:E.icon, name:E.name, side:'enemy', alive:true, built:false, buildT:E.build * 0.85, buildMax:E.build * 0.85, cd:0, act:0, hp, maxHp:hp,
+    x: 100 + idx * 46, y: 90 + (idx % 3) * 46 });
+  lbLog('🏗️ The besiegers begin building ' + E.icon + ' ' + E.name + '!');
+  lbPop(100 + idx * 46, 70, E.name + ' building', '#ffb3a6', 15);
+}
+function lbEngineStrikeSquad(e, defSquads, mul, shotKind){
+  const sg = lbSiegeMode(); if (!sg) return 0;
+  const nonArt = defSquads.filter(s => s.alive && s.type !== 'art');
+  const pool = nonArt.length ? nonArt : defSquads.filter(s => s.alive);
+  if (!pool.length) return 0;
+  const tgt = pool.slice().sort((a, b) => b.soldiers - a.soldiers)[0];
+  const F = sg.F || LB_FORTRESS[2];
+  const base = e.kind === 'cannon' ? 11 : e.kind === 'catapult' ? 8.5 : 5;
+  const pow = lbEnginePowOf(e);
+  const wall = (sg.phase <= 2) ? (0.55 + 0.6 * F.taken) : 1.0;      // partly bypasses wall cover
+  let kills = base * (mul || 1) * pow * wall * rand(0.85, 1.15);
+  kills = Math.max(1, Math.round(kills));
+  if (sg.phase === 2) kills = lbWallCapKills(tgt, kills); else kills = Math.min(kills, tgt.soldiers);
+  if (kills <= 0) return 0;
+  tgt.soldiers = Math.max(0, tgt.soldiers - kills); tgt.flash = 0.22; tgt.morale = clamp(tgt.morale - lbMoraleHit(kills, tgt), 0, 100);
+  if (sg.phase === 2) tgt.morale = Math.max(tgt.morale, 18);
+  lbStatDamage(tgt, kills);
+  lbShotsAdd(e, tgt, shotKind || 'boulder');
+  lbPop(tgt.x + rand(-10, 10), tgt.y - 40, '-' + kills + lbTypeOf(tgt.type).unit, tgt.side === 'ally' ? '#fff1c2' : '#ffb3a6', 17);
+  for (let i = 0; i < 3; i++) lbSpawn('dust', tgt.x + rand(-16, 16), tgt.y + rand(-10, 10), { life: 0.6, size: 8, vx: rand(-16, 16), vy: rand(-10, 10) });
+  lbSpawn('smoke', tgt.x + rand(-8, 8), tgt.y - 8, { life: 0.8, size: 11, vx: rand(-6, 6), vy: -26 });
+  if (tgt.soldiers <= 0) lbSquadDown(tgt, 'destroyed');
+  else if (tgt.morale <= 12 && sg.phase !== 2) lbSquadDown(tgt, 'rout');
+  // splash — one adjacent squad takes 40%
+  const near = pool.filter(s => s !== tgt && s.alive && Math.hypot(s.x - tgt.x, s.y - tgt.y) < 90)
+    .sort((a, b) => Math.hypot(a.x - tgt.x, a.y - tgt.y) - Math.hypot(b.x - tgt.x, b.y - tgt.y))[0];
+  if (near){
+    let k2 = Math.max(1, Math.round(kills * 0.4));
+    k2 = (sg.phase === 2) ? lbWallCapKills(near, k2) : Math.min(near.soldiers, k2);
+    near.soldiers = Math.max(0, near.soldiers - k2); near.flash = 0.2; near.morale = clamp(near.morale - lbMoraleHit(k2, near), 0, 100);
+    if (sg.phase === 2) near.morale = Math.max(near.morale, 18);
+    lbStatDamage(near, k2); if (k2 > 0) lbPop(near.x, near.y - 34, '-' + k2, '#ffd9a0', 14);
+    if (near.soldiers <= 0) lbSquadDown(near, 'destroyed'); else if (near.morale <= 12 && sg.phase !== 2) lbSquadDown(near, 'rout');
+  }
+  return kills;
+}
+function lbEngineStep(d){
+  const sg = lbSiegeMode(); if (!sg) return;
+  if (sg.phase >= 3) return;   // inner keep — the siege engines are nearly spent (fire interval ×2.4)
+  const defSquads = landBattle.squads.filter(s => s.alive && lbSqRole(s) === 'def');
+  const atkSquads = landBattle.squads.filter(s => s.alive && lbSqRole(s) === 'atk');
+  sg.engines.forEach(e => {
+    if (e.act > 0) e.act = Math.max(0, e.act - d);
+    if (!e.alive) return;
+    if (!e.built){
+      e.buildT -= d;
+      if (e.buildT <= 0){ e.built = true; e.cd = 0.4 + Math.random() * 0.5; sg.stats.built++;
+        lbLog((e.side === 'ally' ? '🏗️ ' : '🏗️ Enemy ') + e.icon + ' ' + e.name + ' ready!');
+        lbPop(e.x, e.y - 26, e.name + ' ready!', e.side === 'ally' ? '#bfe6ff' : '#ffb3a6', 16); sfx('bell'); }
+      return;
+    }
+    if (sg.phase < 2){ if (e.cd > 0) e.cd -= d; return; }
+    // approach
+    if (e.kind === 'ram' && !sg.gate.broken){ const tx = sg.wallX - 48; if (e.x < tx) e.x = Math.min(tx, e.x + 48 * d); }
+    else if (e.kind === 'ladder'){ const tx = sg.wallX - 22; if (e.x < tx) e.x = Math.min(tx, e.x + 58 * d); }
+    else if ((e.kind === 'catapult' || e.kind === 'cannon') && sg.phase === 2){ const tx = sg.wallX - 330; if (e.x < tx) e.x = Math.min(tx, e.x + 22 * d); }
+    if (e.cd > 0){ e.cd -= d; return; }
+    if (!atkSquads.length) return;
+    const pow = lbEnginePowOf(e);
+    if (e.kind === 'ram'){
+      if (sg.phase === 2 && !sg.gate.broken && sg.gate.hp > 0){
+        if (e.x >= sg.wallX - 62){
+          const dmg = Math.max(6, Math.round(sg.gate.maxHp * 0.052 * pow * rand(0.9, 1.1)));
+          e.cd = LB_ENGINE_TYPES.ram.cd; e.act = 0.4;
+          lbBreakGateMelee(null, dmg, e);
+          lbShotsAdd(e, sg.gate, 'melee'); sfx('drum');
+          for (let i = 0; i < 2; i++) lbSpawn('debris', sg.gate.x + rand(-8, 8), sg.gate.y + rand(-14, 14), { life: 0.5, size: 4, vx: rand(20, 50), vy: rand(-30, 30), col: '#b98a4a' });
+        }
+      } else if (defSquads.length){
+        e.cd = 2.2; lbEngineStrikeSquad(e, defSquads, 0.45, 'melee');
+      }
+    } else if (e.kind === 'cannon'){
+      if (sg.phase === 2 && !sg.gate.broken && sg.gate.hp > 0){
+        e.cd = LB_ENGINE_TYPES.cannon.cd; e.act = 0.35; sg.stats.shells++;
+        if (Math.random() < 0.34){
+          lbPop(e.x, e.y - 24, 'Fire!', '#ff9a3c', 16);
+          lbEngineStrikeSquad(e, defSquads, 0.95, 'shell'); sfx('cannon');
+          for (let i = 0; i < 5; i++) lbSpawn('smoke', e.x + rand(-6, 6), e.y - 8, { life: 0.8, size: 9, vx: rand(-10, 30), vy: -24 });
+        } else {
+          const dmg = Math.max(5, Math.round(sg.gate.maxHp * 0.032 * pow * rand(0.92, 1.08)));
+          lbBreakGateMelee(null, dmg, e); sfx('cannon');
+          for (let i = 0; i < 4; i++) lbSpawn('smoke', sg.gate.x + rand(-14, 14), sg.gate.y + rand(-24, 24), { life: 0.8, size: 10, vx: rand(-10, 10), vy: -22 });
+        }
+      } else if (defSquads.length){
+        e.cd = LB_ENGINE_TYPES.cannon.cd; e.act = 0.35; sg.stats.shells++;
+        lbEngineStrikeSquad(e, defSquads, 1.0, 'shell'); sfx('cannon');
+        for (let i = 0; i < 4; i++) lbSpawn('smoke', e.x + rand(-6, 6), e.y - 8, { life: 0.8, size: 9, vx: rand(-10, 30), vy: -24 });
+      }
+    } else if (e.kind === 'catapult'){
+      e.cd = LB_ENGINE_TYPES.catapult.cd; e.act = 0.3;
+      lbEngineStrikeSquad(e, defSquads, 1.0, 'boulder');
+      sfx('cannon');
+    } else if (e.kind === 'fire'){
+      e.cd = LB_ENGINE_TYPES.fire.cd; e.act = 0.3;
+      sg.fireHits++; sg.supply = Math.max(5, sg.supply - 6);
+      landBattle.squads.forEach(s => { if (s.alive && lbSqRole(s) === 'def'){ s.morale = clamp(s.morale - 3, 0, 100); if (sg.phase === 2) s.morale = Math.max(s.morale, 18); else if (s.morale <= 12) lbSquadDown(s, 'rout'); } });
+      for (let i = 0; i < 6; i++) lbSpawn('flame', rand(sg.wallX + 44, LB_W - 150), rand(110, LB_H - 90), { life: 0.8, size: 8, vx: rand(-8, 8), vy: -26, col: '#ff9a3c' });
+      for (let i = 0; i < 3; i++) lbSpawn('smoke', rand(sg.wallX + 50, LB_W - 160), rand(120, LB_H - 100), { life: 1.0, size: 12, vx: rand(-6, 6), vy: -30 });
+      const fx = rand(sg.wallX + 80, LB_W - 200), fy = rand(160, LB_H - 150);
+      lbShotsAdd(e, { x: fx, y: fy }, 'arrow');
+      lbPop(fx, fy - 8, '🔥 Fire!', '#ff9a3c', 17);
+      lbLog('🔥 Fire arrows — the town is burning! Defender supplies −6 · morale ↓'); sfx('fire');
+    }
+  });
+}
+/* ---- ladder escalade (stage 2) ---- */
+function lbEscaladeStep(d){
+  const sg = lbSiegeMode(); if (!sg) return;
+  const ladders = sg.engines.filter(e => e.kind === 'ladder' && e.alive && e.built && e.x >= sg.wallX - 34);
+  const climbers = landBattle.squads.filter(s => s.alive && lbSqRole(s) === 'atk' && lbTypeOf(s.type).cls === 'melee' && s.x >= sg.wallX - 130);
+  sg.ladderUp = ladders.length; sg.climbers = climbers.length;
+  if (!ladders.length || !climbers.length){ sg.escalate = Math.max(0, sg.escalate - 3 * d); return; }
+  const F = sg.F || LB_FORTRESS[2];
+  const defSquads = landBattle.squads.filter(s => s.alive && lbSqRole(s) === 'def');
+  const defMen = defSquads.reduce((a, s) => a + (s.type === 'art' ? 0 : s.soldiers), 0);
+  const climbMen = climbers.reduce((a, s) => a + s.soldiers, 0);
+  const rate = (100 / LB_SIEGE_ESCALADE_SEC) * Math.min(2, ladders.length) * clamp(climbMen / Math.max(30, defMen * 1.25), 0.25, 1.6) * (0.55 + (F.taken || 0.5));
+  sg.escalate = Math.min(100, sg.escalate + rate * d);
+  sg.climbT -= d;
+  if (sg.climbT <= 0){
+    sg.climbT = 1.05;
+    let k = Math.round((2 + defMen * 0.012) * (1.2 - (F.taken || 0.5)) * rand(0.85, 1.15));
+    k = Math.max(2, k);
+    const tgt = climbers.slice().sort((a, b) => b.soldiers - a.soldiers)[0];
+    if (tgt){
+      const kk = Math.min(tgt.soldiers, k);
+      tgt.soldiers = Math.max(0, tgt.soldiers - kk); tgt.flash = 0.2; tgt.morale = clamp(tgt.morale - lbMoraleHit(kk, tgt), 0, 100);
+      lbStatDamage(tgt, kk);
+      lbPop(tgt.x + rand(-10, 10), tgt.y - 36, 'Repelled on the ladders −' + kk, '#ff9a8a', 15);
+      lbSpawn('spark', tgt.x + rand(-10, 10), tgt.y, { life: 0.3, size: 8, col: '#ffe6a0' });
+      if (tgt.soldiers <= 0) lbSquadDown(tgt, 'destroyed'); else if (tgt.morale <= 12) lbSquadDown(tgt, 'rout');
+    }
+  }
+  if (sg.escalate >= 100 && sg.phase === 2) lbSiegePhase(3, 'ladder');
+}
+
+/* ---- defense measures (arrows · oil · sortie · repair) ---- */
+function lbDefVolley(mul, auto){
+  const sg = lbSiegeMode(); if (!sg) return 0;
+  const archers = landBattle.squads.filter(s => s.alive && lbSqRole(s) === 'def' && s.type === 'musket');
+  if (!archers.length) return 0;
+  if (!lbAttackersInRange().length) return 0;
+  let total = 0;
+  archers.forEach(a => {
+    if (a.reload < a.reloadMax * 0.5) return;              // archers at least half reloaded join the volley
+    const list = lbAttackersInRange(); if (!list.length) return;
+    const tgt = list.slice().sort((p, q) => q.x - p.x)[0];   // the enemy closest to the wall
+    total += lbStrike(a, tgt, { arrow: true, mul: (mul || 1) * (sg.phase === 3 ? 1.0 : LB_ARROW_DMG), volley: true, silent: true });
+    a.reload = 0;
+  });
+  if (total > 0){
+    sg.stats.arrows++;
+    const tg = lbAttackersInRange();
+    archers.slice(0, 4).forEach((a, i) => { if (!tg.length) return; const t = tg[(i + Math.floor(Math.random() * tg.length)) % tg.length]; if (t) landBattle.shots.push({ kind:'arrow', x0:a.x, y0:a.y, x1:t.x + rand(-12, 12), y1:t.y + rand(-10, 10), t:0, dur:0.34 }); });
+    sfx('volley');
+    lbLog('🏹 Defender arrow volley' + (mul > 1.2 ? ' (focused)' : '') + ' — ' + total + ' attackers down');
+  }
+  return total;
+}
+function lbDefArrows(){
+  const sg = lbSiegeMode(); if (!sg || sg.pRole !== 'def' || landBattle.phase !== 'fight' || landBattle.paused) return;
+  if (sg.phase === 1){ lbLog('🏹 No enemies within range yet.'); return; }
+  if (sg.burstCd > 0){ lbLog('⏳ Arrows not ready… (' + Math.ceil(sg.burstCd) + 's)'); return; }
+  const k = lbDefVolley(1.30, false);
+  if (!k){ lbLog('🏹 No enemies within range.'); lbUpdateUI(); return; }
+  sg.burstCd = LB_SIEGE_BURST_CD / (sg.F.arrowMul || 1);
+  landBattle.banner = { text: '🏹 Arrow Volley!', life: 1.3, max: 1.3 };
+  lbUpdateUI(); lbRefreshControls();
+}
+function lbDefOilStrike(auto){
+  const sg = lbSiegeMode(); if (!sg) return false;
+  const zone = lbAttackersInZone().filter(s => lbTypeOf(s.type).cls === 'melee');
+  const engs = sg.engines.filter(e => e.alive && e.built && e.x >= sg.wallX - 70);
+  if (!zone.length && !engs.length) return false;
+  const F = sg.F || LB_FORTRESS[2];
+  let kills = 0;
+  if (zone.length){
+    const tgt = zone.slice().sort((a, b) => b.soldiers - a.soldiers)[0];
+    let k = Math.round(LB_OIL_DMG * (F.oilMul || 1) * rand(0.85, 1.15));
+    k = Math.min(tgt.soldiers, k);
+    tgt.soldiers = Math.max(0, tgt.soldiers - k); tgt.flash = 0.25; tgt.morale = clamp(tgt.morale - lbMoraleHit(k, tgt), 0, 100);
+    lbStatDamage(tgt, k); kills += k;
+    lbShotsAdd({ x: sg.wallX - 6, y: sg.gate.y }, tgt, 'oil');
+    lbPop(tgt.x, tgt.y - 44, 'Boiling oil! −' + k, '#ffb04a', 20);
+    for (let i = 0; i < 4; i++) lbSpawn('smoke', tgt.x + rand(-14, 14), tgt.y + rand(-10, 10), { life: 0.8, size: 10, vx: rand(-12, 12), vy: -20 });
+    if (tgt.soldiers <= 0) lbSquadDown(tgt, 'destroyed'); else if (tgt.morale <= 12) lbSquadDown(tgt, 'rout');
+  }
+  engs.forEach(e => {
+    e.hp -= e.maxHp * 0.28; e.act = 0.4;
+    lbPop(e.x, e.y - 30, 'Oil hit!', '#ffb04a', 15);
+    if (e.hp <= 0 && e.alive){
+      e.alive = false; sg.stats.lost++;
+      lbLog('💥 Enemy ' + e.icon + ' ' + e.name + ' destroyed!'); lbPop(e.x, e.y - 40, e.name + ' destroyed!', '#ffd76a', 18);
+      for (let i = 0; i < 6; i++) lbSpawn('debris', e.x + rand(-10, 10), e.y + rand(-10, 10), { life: 0.7, size: 4, vx: rand(-40, 40), vy: rand(-40, 40), col: '#b98a4a' });
+    }
+  });
+  sg.stats.oil++;
+  landBattle.shake = Math.max(landBattle.shake, 0.3);
+  sfx('fire');
+  lbLog('🛢️ ' + (auto ? 'Defenders pour ' : '') + 'boiling oil & rocks! ' + kills + ' attackers down' + (engs.length ? ' · enemy engines hit' : ''));
+  return true;
+}
+function lbDefOil(){
+  const sg = lbSiegeMode(); if (!sg || sg.pRole !== 'def' || landBattle.phase !== 'fight' || landBattle.paused) return;
+  if (sg.phase === 1){ lbLog('🛢️ No enemies at the gate.'); return; }
+  if (sg.oilCd > 0){ lbLog('⏳ Heating oil… (' + Math.ceil(sg.oilCd) + 's)'); return; }
+  if (!lbDefOilStrike(false)){ lbLog('🛢️ No enemies at the gate.'); lbUpdateUI(); return; }
+  sg.oilCd = LB_SIEGE_OIL_CD / (sg.F.oilMul || 1);
+  lbUpdateUI(); lbRefreshControls();
+}
+function lbDefSortieStart(auto){
+  const sg = lbSiegeMode(); if (!sg || sg.phase !== 2) return false;
+  const engines = sg.engines.filter(e => e.alive && e.built);
+  if (!engines.length) return false;
+  const pool = landBattle.squads.filter(s => s.alive && lbSqRole(s) === 'def' && lbTypeOf(s.type).cls === 'melee' && !(s.sortieT > 0));
+  if (!pool.length) return false;
+  let sq = null;
+  if (!auto){
+    const sel = lbSelSquad();
+    if (sel && sel.alive && lbSqRole(sel) === 'def' && lbTypeOf(sel.type).cls === 'melee' && !(sel.sortieT > 0)) sq = sel;
+  }
+  if (!sq) sq = pool.slice().sort((a, b) => b.soldiers - a.soldiers)[0];
+  const e = engines.slice().sort((a, b) => Math.hypot(a.x - sq.x, a.y - sq.y) - Math.hypot(b.x - sq.x, b.y - sq.y))[0];
+  sq.sortieT = LB_SORTIE_SEC; sq.sortieTarget = e.id;
+  lbLog('🐎 ' + sq.name + (auto ? ' (defenders)' : '') + ' night sortie! Out to destroy ' + e.icon + ' ' + e.name);
+  lbPop(sq.x, sq.y - 46, 'Night Sortie!', '#ffd76a', 20);
+  sfx('horse');
+  return true;
+}
+function lbDefSortie(){
+  const sg = lbSiegeMode(); if (!sg || sg.pRole !== 'def' || landBattle.phase !== 'fight' || landBattle.paused) return;
+  if (sg.phase === 1){ lbLog('🐎 The enemy is still in camp — sorties begin in stage 2.'); return; }
+  if (sg.sortieLeft <= 0){ lbLog('🐎 No troops left for a sortie.'); return; }
+  if (sg.sortieCd > 0){ lbLog('⏳ Preparing sortie… (' + Math.ceil(sg.sortieCd) + 's)'); return; }
+  if (!lbDefSortieStart(false)){ lbLog('🐎 No enemy siege engines to destroy.'); lbUpdateUI(); return; }
+  sg.sortieLeft--; sg.sortieCd = LB_SIEGE_SORTIE_CD; sg.stats.sorties++;
+  lbUpdateUI(); lbRefreshControls();
+}
+function lbDefRepairOnce(auto){
+  const sg = lbSiegeMode(); if (!sg || sg.phase !== 2 || sg.gate.broken || sg.repairLeft <= 0) return false;
+  const heal = Math.round(sg.gate.maxHp * LB_GATE_REPAIR_PCT * (sg.F.repairMul || 1));
+  sg.repairLeft--; sg.repairCd = LB_SIEGE_REPAIR_CD;
+  sg.gate.hp = Math.min(sg.gate.maxHp, sg.gate.hp + heal);
+  sg.stats.repairs++;
+  lbPop(sg.gate.x, sg.gate.y - 64, 'Gate repaired +' + heal, '#8fd08a', 17);
+  for (let i = 0; i < 3; i++) lbSpawn('spark', sg.gate.x + rand(-10, 10), sg.gate.y + rand(-30, 30), { life: 0.3, size: 6, col: '#8fd08a' });
+  lbLog('🔨 ' + (auto ? 'Defenders reinforce ' : '') + 'the gate +' + heal + ' (repairs left ' + sg.repairLeft + ')');
+  sfx('bell');
+  return true;
+}
+function lbDefRepair(){
+  const sg = lbSiegeMode(); if (!sg || sg.pRole !== 'def' || landBattle.phase !== 'fight' || landBattle.paused) return;
+  if (sg.phase !== 2 || sg.gate.broken){ lbLog('🔨 The gate is already down, or the assault has not begun.'); return; }
+  if (sg.repairLeft <= 0){ lbLog('🔨 No materials left to repair.'); return; }
+  if (sg.repairCd > 0){ lbLog('⏳ Repairs underway… (' + Math.ceil(sg.repairCd) + 's)'); return; }
+  lbDefRepairOnce(false);
+  lbUpdateUI(); lbRefreshControls();
+}
+function lbAIDefendStep(d){
+  const sg = lbSiegeMode(); if (!sg) return;
+  const F = sg.F || LB_FORTRESS[2];
+  sg.artCd = Math.max(0, (sg.artCd || 0) - d);
+  if (sg.phase === 3 && sg.artCd <= 0){
+    // inner keep — defender battery salvo (counterpart of the attacker's gunnery button)
+    const arts = landBattle.squads.filter(s => s.alive && lbSqRole(s) === 'def' && s.type === 'art');
+    const atks = landBattle.squads.filter(s => s.alive && lbSqRole(s) === 'atk');
+    if (arts.length && atks.length){
+      const a0 = arts[0];
+      const tgt = atks.slice().sort((a, b) => b.soldiers - a.soldiers)[0];
+      lbStrike(a0, tgt, { ranged: true, defArt: true, mul: 1.35, bombard: true });
+      lbShotsAdd(a0, tgt, 'shell');
+      atks.filter(s => s !== tgt && Math.hypot(s.x - tgt.x, s.y - tgt.y) < 150).slice(0, 2).forEach(s2 => lbStrike(a0, s2, { ranged: true, defArt: true, mul: 0.55, bombard: true }));
+      sg.artCd = 6.5; sfx('cannon');
+      lbPop(tgt.x, tgt.y - 46, 'Battery salvo!', '#ff9a3c', 20);
+      lbLog('💣 Defender battery salvo! Hit ' + tgt.name);
+    } else sg.artCd = 1.0;
+  }
+  if (sg.burstCd <= 0){ if (lbDefVolley(1.30, true)) sg.burstCd = LB_SIEGE_BURST_CD / (F.arrowMul || 1); else sg.burstCd = 0.7; }
+  if (sg.oilCd <= 0 && sg.phase === 2){ if (!lbDefOilStrike(true)) sg.oilCd = 0.5; else sg.oilCd = LB_SIEGE_OIL_CD / (F.oilMul || 1); }
+  if (sg.phase === 2 && !sg.gate.broken && sg.gate.hp < sg.gate.maxHp * 0.75 && sg.repairCd <= 0 && sg.repairLeft > 0) lbDefRepairOnce(true);
+  if (sg.phase === 2 && sg.sortieCd <= 0 && sg.sortieLeft > 0){
+    if (lbDefSortieStart(true)){ sg.sortieLeft--; sg.sortieCd = LB_SIEGE_SORTIE_CD; sg.stats.sorties++; }
+    else sg.sortieCd = 1.0;
+  }
+}
+function lbStepSiegeGlobal(d){
+  const sg = lbSiegeMode(); if (!sg) return;
+  const F = sg.F || LB_FORTRESS[sg.grade] || LB_FORTRESS[2];
+  sg.phaseT += d;
+  sg.burstCd = Math.max(0, sg.burstCd - d); sg.oilCd = Math.max(0, sg.oilCd - d);
+  sg.repairCd = Math.max(0, sg.repairCd - d); sg.sortieCd = Math.max(0, sg.sortieCd - d);
+  if (sg.pRole === 'def' && sg.phase === 1) lbAISiegeBuild(d);
+  lbEngineStep(d);
+  if (sg.pRole === 'atk' && sg.phase >= 2) lbAIDefendStep(d);
+  if (sg.phase >= 2){
+    sg.arrowCd -= d;
+    if (sg.arrowCd <= 0){
+      if (lbDefVolley(sg.phase === 3 ? 1.15 : 1.0, true)) sg.arrowCd = (sg.phase === 3 ? LB_SIEGE_ARROW_CD * 1.15 : LB_SIEGE_ARROW_CD) / (F.arrowMul || 1);
+      else sg.arrowCd = 0.6;
+    }
+  }
+  if (sg.phase === 1){
+    sg.prep = Math.min(sg.prepMax, sg.prep + (100 / LB_SIEGE_PREP_SEC) * d);
+    sg.supply = clamp(100 - sg.prep * 0.35 - sg.fireHits * 5, 5, 100);
+    if (sg.prep >= sg.prepMax) lbSiegePhase(2);
+    return;
+  }
+  if (sg.phase === 2) sg.supply = Math.max(5, sg.supply - 0.30 * d);
+  if (sg.phase === 2) lbEscaladeStep(d);
+}
+
 
 
 function lbStepSquad(sq, d){
@@ -18708,7 +19382,8 @@ function lbStepSquad(sq, d){
   if (sq.reload < sq.reloadMax) sq.reload = Math.min(sq.reloadMax, sq.reload + d * (sq.guardT > 0 ? 1.15 : 1));
   if (!sq.alive) return;
 
-  const sieging = landBattle.siege && !landBattle.siege.broken;
+  if (landBattle.siege){ lbStepSiegeSquad(sq, d); return; }
+
   const tgt = lbPickTarget(sq);
   const dist = tgt ? Math.hypot(tgt.x - sq.x, tgt.y - sq.y) : 1e9;
   let spd = A.speed * (T && A.id === 'cav' ? T.cavSpd : 1);
@@ -18716,39 +19391,7 @@ function lbStepSquad(sq, d){
   if (sq.guardT > 0) spd = 0;
   if (sq.holdT > 0) spd *= 0.5;
 
-  
-  if (sieging && sq.side === 'ally' && A.cls === 'melee'){
-    const g = landBattle.siege.gate;
-    const gd = Math.hypot(g.x - sq.x, g.y - sq.y);
-    if (gd > A.range + 36){ lbMoveToward(sq, g.x - 26, LB_H / 2, spd, d); }
-    else {
-      
-      if (sq.reload >= sq.reloadMax && sq.guardT <= 0){
-        const ratio = 0.62 + 0.62 * (sq.soldiers / Math.max(1, sq.max));
-        let gdmg = A.dmg * ratio * 2.0;
-        if (sq.chargeT > 0) gdmg *= 1.3;
-        gdmg = Math.max(2, Math.round(gdmg * rand(0.9, 1.1)));
-        sq.reload = 0;
-        lbBreakGateMelee(sq, gdmg);
-        lbShotsAdd(sq, g, 'melee');
-      }
-    }
-    return;
-  }
-  
-  if (sieging && sq.side === 'ally' && A.cls === 'siege'){
-    const g = landBattle.siege.gate;
-    const gd = Math.hypot(g.x - sq.x, g.y - sq.y);
-    if (gd > A.range * 0.9){ if (sq.holdT <= 0) lbMoveToward(sq, g.x - 200, LB_H / 2, spd, d); }
-    else if (sq.reload >= sq.reloadMax && sq.guardT <= 0){
-      sq.reload = 0;
-      const gdmg = Math.max(4, Math.round(42 * lbAllyPow() * lbStatMods().witGate * rand(0.9, 1.1)));   
-      lbShotsAdd(sq, g, 'shell');
-      lbBreakGateMelee(sq, gdmg);
-      sfx('cannon');
-    }
-    return;
-  }
+
   
   if (tgt && A.cls === 'melee'){
     if (dist > A.range){
@@ -18787,20 +19430,156 @@ function lbStepSquad(sq, d){
   }
   
 }
+function lbStepSiegeSquad(sq, d){
+  const sg = landBattle.siege;
+  if (!sq.alive) return;
+  if (sq.sortieT > 0) sq.sortieT = Math.max(0, sq.sortieT - d);
+  const A = lbTypeOf(sq.type), role = lbSqRole(sq), T = lbTerrainNow();
+  const F = sg.F || LB_FORTRESS[2];
+  if (sg.phase === 1) return;                       // stage 1 siege prep — armies face off
+  let spd = A.speed * (T && A.id === 'cav' ? T.cavSpd : 1);
+  if (sq.chargeT > 0) spd *= 1.55;
+  if (sq.guardT > 0) spd = 0;
+  if (sq.holdT > 0) spd *= 0.5;
+
+  // ---------- defenders ----------
+  if (role === 'def'){
+    // night sortie: sally out and smash enemy engines
+    if (sq.sortieT > 0 && A.cls === 'melee' && sg.phase === 2){
+      let e = sg.engines.find(x => x.id === sq.sortieTarget && x.alive && x.built);
+      if (!e){ e = sg.engines.filter(x => x.alive && x.built).sort((a, b) => Math.hypot(a.x - sq.x, a.y - sq.y) - Math.hypot(b.x - sq.x, b.y - sq.y))[0]; if (e) sq.sortieTarget = e.id; }
+      if (!e){ sq.sortieT = 0; return; }
+      const dd = Math.hypot(e.x - sq.x, e.y - sq.y);
+      if (dd > 40){ lbMoveToward(sq, e.x - 26, e.y, spd * 1.35, d); }
+      else {
+        e.hp -= LB_SORTIE_DPS * (0.5 + 0.5 * (sq.soldiers / Math.max(1, sq.max))) * d;
+        e.act = 0.2;
+        if (e.hp <= 0 && e.alive){
+          e.alive = false; sg.stats.lost++;
+          lbLog('💥 ' + sq.name + ' sortie destroys enemy ' + e.icon + ' ' + e.name + '!'); lbPop(e.x, e.y - 36, e.name + ' destroyed!', '#ffd76a', 18);
+          for (let i = 0; i < 6; i++) lbSpawn('debris', e.x + rand(-10, 10), e.y + rand(-10, 10), { life: 0.7, size: 4, vx: rand(-40, 40), vy: rand(-40, 40), col: '#b98a4a' });
+          sg.sortieT = Math.min(sq.sortieT, 0.9);
+        }
+      }
+      return;
+    }
+    if (sg.phase === 2 && A.cls === 'melee' && sq.type !== 'art') return;   // stage 2 melee defenders hold the wall
+  }
+  // ---------- besiegers, stage 2 ----------
+  if (role === 'atk' && sg.phase === 2){
+    if (A.cls === 'melee'){
+      const g = sg.gate;
+      const tx = g.x - 30, ty = LB_H / 2 + (sq.y - LB_H / 2) * 0.55;
+      const gd = Math.hypot(tx - sq.x, ty - sq.y);
+      if (gd > A.range + 26){ lbMoveToward(sq, tx, ty, spd, d); }
+      else if (sq.reload >= sq.reloadMax && sq.guardT <= 0){
+        sq.reload = 0;
+        const ratio = 0.62 + 0.62 * (sq.soldiers / Math.max(1, sq.max));
+        const menFeed = clamp(Math.pow(sq.soldiers / 60, 0.6), 0.5, 2.2);   // more men bring the gate down faster
+        let gdmg = A.dmg * ratio * 2.0 * menFeed;
+        if (sq.chargeT > 0) gdmg *= 1.3;
+        if (A.id === 'cav') gdmg *= 0.5;                               // cavalry are poor at breaking gates
+        gdmg = Math.max(2, Math.round(gdmg * rand(0.9, 1.1)));
+        lbBreakGateMelee(sq, gdmg);
+        lbShotsAdd(sq, g, 'melee');
+      }
+      return;
+    }
+    if (A.cls === 'ranged'){
+      const tgt = lbPickTarget(sq); if (!tgt) return;
+      const dist = Math.hypot(tgt.x - sq.x, tgt.y - sq.y);
+      if (dist > A.range * 0.82){ if (sq.holdT <= 0) lbMoveToward(sq, Math.min(tgt.x - 110, sg.wallX - 40), tgt.y, spd, d); }
+      else if (sq.reload >= sq.reloadMax && sq.guardT <= 0){
+        sq.reload = 0; lbShotsAdd(sq, tgt, 'ball');
+        lbStrike(sq, tgt, { ranged: true });
+        sfx('volley');
+      }
+      return;
+    }
+    if (A.cls === 'siege'){
+      if (!sg.gate.broken && sg.gate.hp > 0){
+        const g = sg.gate, gd = Math.hypot(g.x - sq.x, g.y - sq.y);
+        if (gd > A.range * 0.9){ if (sq.holdT <= 0) lbMoveToward(sq, g.x - 210, LB_H / 2, spd, d); }
+        else if (sq.reload >= sq.reloadMax && sq.guardT <= 0){
+          sq.reload = 0;
+          const gdmg = Math.max(4, Math.round(42 * lbAllyPow() * lbStatMods().witGate * rand(0.9, 1.1)));   // v3.8.4 — wit: gate bombardment 1+wit/300
+          lbShotsAdd(sq, g, 'shell');
+          lbBreakGateMelee(sq, gdmg);
+          sfx('cannon');
+        }
+      } else {
+        const tgt = lbPickTarget(sq);
+        if (tgt){
+          const dist = Math.hypot(tgt.x - sq.x, tgt.y - sq.y);
+          if (dist > A.range * 0.9){ if (sq.holdT <= 0) lbMoveToward(sq, tgt.x, tgt.y, spd, d); }
+          else if (sq.reload >= sq.reloadMax && sq.guardT <= 0){ sq.reload = 0; lbShotsAdd(sq, tgt, 'shell'); lbStrike(sq, tgt, { ranged: true }); sfx('cannon'); }
+        }
+      }
+      return;
+    }
+  }
+  // ---------- general combat (stage 3 inner keep · defender ranged/artillery) ----------
+  const tgt = lbPickTarget(sq); if (!tgt) return;
+  const dist = Math.hypot(tgt.x - sq.x, tgt.y - sq.y);
+  if (A.cls === 'melee'){
+    if (dist > A.range){
+      if (sq.holdT > 0) lbMoveToward(sq, sq.x - 60, sq.y, spd, d);
+      else lbMoveToward(sq, tgt.x, tgt.y, spd, d);
+    } else if (sq.reload >= sq.reloadMax && sq.guardT <= 0){
+      sq.reload = 0; lbShotsAdd(sq, tgt, 'melee');
+      if (sq.chargeT > 0) lbStrike(sq, tgt, { mul: A.id === 'cav' ? 1.35 : 1.1, silent: true });
+      else lbStrike(sq, tgt, {});
+    }
+    return;
+  }
+  if (A.cls === 'ranged'){
+    if (role === 'def' && sg.phase === 2) return;        // stage 2 defender archers only shoot through the arrow volley (lbDefVolley)
+    if (dist > A.range * 0.86){ if (sq.holdT <= 0) lbMoveToward(sq, tgt.x, tgt.y, spd, d); }
+    else if (sq.reload >= sq.reloadMax && sq.guardT <= 0){
+      sq.reload = 0; lbShotsAdd(sq, tgt, role === 'def' ? 'arrow' : 'ball');
+      lbStrike(sq, tgt, { ranged: true, arrow: role === 'def' });
+      sfx('volley');
+    }
+    return;
+  }
+  if (A.cls === 'siege'){
+    if (role === 'def' && sg.phase === 2){
+      if (sq.reload >= sq.reloadMax){ sq.reload = 0; lbShotsAdd(sq, tgt, 'shell'); lbStrike(sq, tgt, { ranged: true, defArt: true }); sfx('cannon'); }
+      return;
+    }
+    if (dist > A.range * 0.9){ if (sq.holdT <= 0) lbMoveToward(sq, tgt.x, tgt.y, spd, d); }
+    else if (sq.reload >= sq.reloadMax && sq.guardT <= 0){
+      sq.reload = 0; lbShotsAdd(sq, tgt, 'shell'); lbStrike(sq, tgt, { ranged: true }); sfx('cannon');
+    }
+    return;
+  }
+}
 function lbMoveToward(sq, tx, ty, spd, d){
+  const sg = lbSiegeMode();
+  if (sg){
+    const role = lbSqRole(sq);
+    if (sg.phase === 2 && role === 'atk'){
+      tx = Math.min(tx, sg.wallX - 30);
+    }
+    if (sg.phase === 3 && role === 'atk' && sq.x < sg.wallX + 4 && tx > sg.wallX + 4 && Math.abs(sq.y - LB_H / 2) > 44){ tx = sg.wallX + 8; ty = LB_H / 2; }
+    if (sg.phase <= 2 && role === 'def' && !(sq.sortieT > 0) && sg.phase === 2){
+      tx = Math.max(tx, sg.wallX + 12);
+    }
+  }
   const dx = tx - sq.x, dy = ty - sq.y, dd = Math.hypot(dx, dy);
   if (dd < 4) return;
   let step = spd * d;
   if (step > dd) step = dd;
   let nx = sq.x + dx / dd * step, ny = sq.y + dy / dd * step;
-  if (landBattle.siege && !landBattle.siege.broken && sq.side === 'ally') nx = Math.min(nx, landBattle.siege.wallX - 30);
-  if (landBattle.siege && sq.side === 'enemy' && landBattle.siege.broken && sq.type !== 'art'){
-    
-    if (nx < landBattle.siege.wallX + 20) ny = clamp(ny, LB_H / 2 - 70, LB_H / 2 + 70);
+  if (sg){
+    const role = lbSqRole(sq);
+    if (sg.phase === 2 && role === 'atk') nx = Math.min(nx, sg.wallX - 26);
+    if (sg.phase === 2 && role === 'def' && !(sq.sortieT > 0)) nx = Math.max(nx, sg.wallX + 10);
   }
   sq.x = clamp(nx, 30, LB_W - 30); sq.y = clamp(ny, 46, LB_H - 30);
   sq.heading = Math.atan2(dy, dx);
 }
+
 function lbCheckEnd(){
   if (!landBattle || landBattle.phase !== 'fight') return;
   const e = landBattle.squads.filter(s => s.side === 'enemy' && s.alive).length;
@@ -18827,7 +19606,8 @@ function stepLandBattle(dt){
   if (landBattle.bombardCd > 0) landBattle.bombardCd = Math.max(0, landBattle.bombardCd - d);
   if (landBattle.duelCd > 0 && landBattle.duelCd < 900) landBattle.duelCd = Math.max(0, landBattle.duelCd - d);
   if (landBattle.phase === 'fight'){
-    landBattle.squads.forEach(sq => { if (sq.alive) lbStepSquad(sq, d); });
+    if (landBattle.siege) lbStepSiegeGlobal(d);
+    if (landBattle.phase === 'fight') landBattle.squads.forEach(sq => { if (sq.alive) lbStepSquad(sq, d); });
     landBattle.squads.forEach(sq => { if (!sq.alive) sq.fade = Math.min(1, sq.fade + d * 0.8); });
     lbCheckEnd();
   }
@@ -18851,13 +19631,19 @@ function toggleLandSpeed(){
 function fleeLandBattle(){
   if (!landBattle) return;
   const b = landBattle; const nm = b.enemyName;
+  if (b.siege && b.siege.pRole === 'def'){          // v3.9.48 — abandoning the defense counts as a defense defeat
+    lbLog('🏳️ Abandoning the walls — pulling back…');
+    finishLandBattle(false);
+    return;
+  }
+  landBattle.paused = true; landBattle = null;
   landBattle.paused = true; landBattle = null;
   document.getElementById('modal-landbattle').classList.remove('show');
   state.morale = clamp((state.morale || 80) - 6, 0, 100);
   state.troops = Math.max(30, Math.round((state.troops || 0) * 0.94));
   sfx('lose');
   
-  if (b.siege){
+  if (b.siege && b.siege.pRole !== 'def'){
     const _v37 = (typeof v37OnLandFinish === 'function') ? v37OnLandFinish(b, false) : null;
     const ret = (typeof v37SiegeRetreat === 'function') ? v37SiegeRetreat(b, 'flee') : null;
     addLog('🏃 ' + nm + ' Withdrew from the siege — retreating outside the port');
@@ -18893,8 +19679,9 @@ function lbUpdateUI(){
   const enemy = landBattle.squads.filter(s => s.side === 'enemy');
   const aS = ally.reduce((a, s) => a + s.soldiers, 0), aM = ally.reduce((a, s) => a + s.max, 0);
   const eS = enemy.reduce((a, s) => a + s.soldiers, 0), eM = enemy.reduce((a, s) => a + s.max, 0);
-  const aLbl = document.getElementById('lb-ally-lbl'); if (aLbl) aLbl.textContent = state.player.name;
-  const eLbl = document.getElementById('lb-enemy-lbl'); if (eLbl) eLbl.textContent = landBattle.enemyCom.name + (landBattle.siege ? ' Defenders' : '');
+  const sg = lbSiegeMode();
+  const aLbl = document.getElementById('lb-ally-lbl'); if (aLbl) aLbl.textContent = state.player.name + (sg && sg.pRole === 'def' ? ' defender' : '');
+  const eLbl = document.getElementById('lb-enemy-lbl'); if (eLbl) eLbl.textContent = landBattle.enemyCom.name + ((sg && !/(garrison|besiegers)$/.test(landBattle.enemyCom.name)) ? (sg.pRole === 'def' ? ' besiegers' : ' garrison') : '');
   const aHp = document.getElementById('lb-ally-hp'); if (aHp) aHp.textContent = aS + ' men';
   const eHp = document.getElementById('lb-enemy-hp'); if (eHp) eHp.textContent = eS + ' men';
   const aB = document.getElementById('lb-ally-bar'); if (aB) aB.style.width = (aM ? clamp(aS / aM * 100, 0, 100) : 0) + '%';
@@ -18904,10 +19691,10 @@ function lbUpdateUI(){
   const emb = document.getElementById('lb-enemy-morale-bar'); if (emb) emb.style.width = em + '%';
   const amv = document.getElementById('lb-ally-morale'); if (amv) amv.textContent = am;
   const emv = document.getElementById('lb-enemy-morale'); if (emv) emv.textContent = em;
-  const lg = document.getElementById('lb-log'); if (lg) lg.innerHTML = landBattle.logs.slice(0, 5).map(l => `<div>${esc(l)}</div>`).join('');
+  const lg = document.getElementById('lb-log'); if (lg){ const lh = landBattle.logs.slice(0, 5).map(l => `<div>${esc(l)}</div>`).join(''); if (lg.dataset.sig !== lh){ lg.dataset.sig = lh; lg.innerHTML = lh; } }
   const sp = document.getElementById('lb-speed'); if (sp) sp.textContent = landBattle.speed + '×';
-  
-  const sig = ally.map(s => s.id + ':' + s.soldiers + ':' + (s.alive ? 1 : 0)).join('|') + '|' + (landBattle.selected || 0) + '|' + (landBattle.siege ? landBattle.siege.gate.hp + ':' + (landBattle.siege.broken ? 1 : 0) : '');
+  // squad chips (selection · strength · HP bar)
+  const sig = ally.map(s => s.id + ':' + s.soldiers + ':' + (s.alive ? 1 : 0)).join('|') + '|' + (landBattle.selected || 0) + '|' + (sg ? sg.phase + ':' + sg.gate.hp + ':' + (sg.gate.broken ? 1 : 0) : '');
   if (sig !== lbChipSig){
     lbChipSig = sig;
     const box = document.getElementById('lb-squads');
@@ -18924,13 +19711,57 @@ function lbUpdateUI(){
     }
     const gateEl = document.getElementById('lb-gatebar');
     if (gateEl){
-      if (landBattle.siege){
-        const g = landBattle.siege.gate, gp = Math.round(g.hp / g.maxHp * 100);
+      if (sg){
+        const g = sg.gate, gp = Math.round(g.hp / Math.max(1, g.maxHp) * 100);
         gateEl.style.display = '';
-        gateEl.className = 'lb-gate ' + (landBattle.siege.broken ? 'broken' : '');
-        gateEl.innerHTML = `<span>🚪 Gate <b id="lb-gate-txt">${landBattle.siege.broken ? 'Breached!' : g.hp + '/' + g.maxHp}</b></span><span class="bar-wrap"><span class="bar-fill red" style="width:${gp}%"></span></span>`;
+        gateEl.className = 'lb-gate ' + (g.broken ? 'broken' : '');
+        gateEl.innerHTML = `<span>🚪 Gate <b id="lb-gate-txt">${g.broken ? 'Breached!' : g.hp + '/' + g.maxHp}</b></span><span class="bar-wrap"><span class="bar-fill ${gp < 35 ? 'red' : 'gold'}" style="width:${gp}%"></span></span>`;
       } else { gateEl.style.display = 'none'; gateEl.innerHTML = ''; }
     }
+  }
+  lbUpdateSiegeHud(sg);
+}
+function lbUpdateSiegeHud(sg){
+  const head = document.getElementById('lb-siege-head'); if (!head) return;
+  const barsEl = document.getElementById('lb-siege-bars'), eb = document.getElementById('lb-engbar');
+  if (!sg){
+    if (head.style.display !== 'none') head.style.display = 'none';
+    if (barsEl && barsEl.style.display !== 'none') barsEl.style.display = 'none';
+    if (eb && eb.style.display !== 'none') eb.style.display = 'none';
+    return;
+  }
+  if (head.style.display === 'none') head.style.display = '';
+  const ph = document.getElementById('lb-phase-badge');
+  if (ph){ const t = LB_SIEGE_PHASE_NAME[sg.phase]; if (ph.textContent !== t) ph.textContent = t; ph.dataset.phase = String(sg.phase); ph.dataset.role = sg.pRole; }
+  const fb = document.getElementById('lb-fort-badge');
+  if (fb){ const t = (sg.F ? sg.F.icon + ' ' : '') + 'Grade ' + sg.grade + ' ' + sg.gradeName; if (fb.textContent !== t) fb.textContent = t; fb.dataset.grade = String(sg.grade); fb.title = sg.F ? (sg.F.title + ' — ' + sg.F.note) : ''; }
+  const meta = document.getElementById('lb-siege-meta');
+  if (meta){
+    const t = (sg.pRole === 'def' ? '🛡 Defense' : '⚔ Siege') + ' · Gate ' + (sg.gate.broken ? 'breached' : sg.gate.hp + '/' + sg.gate.maxHp) + ' · Prep ' + Math.round(sg.prep) + '%' + (sg.phase === 2 && sg.escalate > 0 ? ' · Ladders ' + Math.round(sg.escalate) + '%' : '');
+    if (meta.textContent !== t) meta.textContent = t;
+  }
+  if (barsEl){
+    if (barsEl.style.display === 'none') barsEl.style.display = '';
+    const pb = document.getElementById('lb-prep-bar'); if (pb) pb.style.width = clamp(sg.prep, 0, 100) + '%';
+    const pt = document.getElementById('lb-prep-txt'); if (pt){ const t = Math.round(sg.prep) + '%'; if (pt.textContent !== t) pt.textContent = t; }
+    const sb = document.getElementById('lb-supply-bar'); if (sb){ sb.style.width = clamp(sg.supply, 0, 100) + '%'; const cls = 'bar-fill ' + (sg.supply < 35 ? 'red' : sg.supply < 60 ? 'gold' : ''); if (sb.className !== cls) sb.className = cls; }
+    const st = document.getElementById('lb-supply-txt'); if (st){ const t = String(Math.round(sg.supply)); if (st.textContent !== t) st.textContent = t; }
+  }
+  if (eb){
+    if (eb.style.display === 'none') eb.style.display = '';
+    let h = '';
+    if (sg.engines.length){
+      h += sg.engines.map(e => {
+        const cls = !e.alive ? 'dead' : !e.built ? 'building' : 'on';
+        const label = !e.alive ? 'destroyed' : !e.built ? ('Build ' + Math.ceil(Math.max(0, e.buildT)) + 's') : (sg.phase >= 2 ? 'active' : 'ready');
+        return `<span class="lb-eng ${cls}" data-kind="${e.kind}" data-side="${e.side}">${e.icon} ${e.name} <b>${label}</b></span>`;
+      }).join('');
+    } else if (sg.phase === 1){
+      h += '<span class="lb-eng hint">🏗️ ' + (sg.pRole === 'atk' ? 'Pick engines to build — you can still assault without them' : 'The besiegers are building engines…') + '</span>';
+    }
+    if (sg.pRole === 'def' && sg.phase >= 2) h += `<span class="lb-eng">🔨 Repair <b>${sg.repairLeft}</b></span><span class="lb-eng">🐎 Sortie <b>${sg.sortieLeft}</b></span>`;
+    if (sg.engines.some(e => e.alive && e.kind === 'ladder')) h += `<span class="lb-eng ladder">🪜 Ladder breach <b>${Math.round(sg.escalate / 5) * 5}%</b></span>`;
+    if (eb.dataset.sig !== h){ eb.dataset.sig = h; eb.innerHTML = h; }
   }
 }
 
@@ -18942,7 +19773,8 @@ function finishLandBattle(win){
   const _v37 = (typeof v37OnLandFinish === 'function') ? v37OnLandFinish(b, !!win) : null;   
   const _v37Html = (_v37 && _v37.html) ? _v37.html : '';
   document.getElementById('modal-landbattle').classList.remove('show');
-  const lost = Math.max(0, b.stats.allyLost || 0);
+  const defMode = !!(b.siege && b.siege.pRole === 'def');   // v3.9.48 — player defending
+  const lost = Math.max(0, b.stats.lost || 0);              // v3.9.48 — true casualties (old: only wiped squads counted → 0 loss bug)
   const killed = Math.max(0, b.stats.killed || 0);
   state.stats = state.stats || {};
   // v3.9.29 — land/siege combat experience growth
@@ -18950,15 +19782,18 @@ function finishLandBattle(win){
   const _growthHtml = (_growth && _growth.html) ? _growth.html : '';
   if (win){
     const siegePort = b.siege ? getPort(b.siege.portId) : null;
-    const silver = 60 + Math.round(killed * 0.7) + (b.boss ? 50 : 0) + (siegePort ? 120 : 0) + randInt(0, 20);
-    const rep = 4 + (b.boss ? 3 : 0) + (siegePort ? 6 : 0);
+    const silver = 60 + Math.round(killed * 0.7) + (b.boss ? 50 : 0) + (siegePort ? (defMode ? 90 : 120) : 0) + randInt(0, 20);
+    const rep = 4 + (b.boss ? 3 : 0) + (siegePort ? (defMode ? 5 : 6) : 0);
     state.silver += silver; state.reputation += rep;
     state.stats.landWins = (state.stats.landWins || 0) + 1;
     state.stats.landKills = (state.stats.landKills || 0) + killed;
-    state.troops = Math.max(30, Math.round(state.troops - lost * 0.6));
+    state.troops = Math.max(30, Math.round(state.troops - lost * (defMode ? 0.5 : 0.6)));
     state.morale = clamp((state.morale || 80) + 6, 0, 100);
     let seigeTxt = '';
-    if (siegePort){
+    if (siegePort && defMode){
+      state.stats.siegeDefWins = (state.stats.siegeDefWins || 0) + 1;
+      seigeTxt = `🛡️ ${siegePort.name} held! ${b.siege.gradeTitle} defended — Grade ${b.siege.grade} ${b.siege.gradeName} · besiegers repelled`;
+    } else if (siegePort){
       const oldOwner = siegePort.owner;
       siegePort.owner = state.player.faction;
       siegePort.invested = (siegePort.invested || 0) + 150;
@@ -18971,7 +19806,7 @@ function finishLandBattle(win){
     }
     const preRank = state.rankIdx || 0; checkRank(true);
     const rankNote = (state.rankIdx || 0) > preRank ? `<p class="muted" style="margin-top:5px;">🎖 Promotion —  ${RANKS[state.rankIdx].name}</p>` : '';
-    addLog('⚔ ' + b.enemyName + 'Land Battle Won — Enemy ' + killed + 'Ming repelled · Ally losses ' + lost + 'Ming · Ducats +' + silver + (seigeTxt ? ' · ' + siegePort.name + ' captured' : ''));
+    addLog('⚔ ' + b.enemyName + (defMode ? ' Defense' : ' Land battle') + ' won — ' + killed + ' enemies repelled · ' + lost + ' losses · Ducats +' + silver + (seigeTxt ? ' · ' + (defMode ? siegePort.name + ' held' : siegePort.name + ' captured') : ''));
     sfx('win');
     
     const fate = (typeof v35LandWinFate === 'function') ? v35LandWinFate(b) : null;   // {capture, deathText}
@@ -18992,7 +19827,7 @@ function finishLandBattle(win){
       ${fate && fate.deathText ? `<div class="bt-res-loot" id="lb-enemy-death" style="margin-top:6px;background:#f1e4dc;"><b>🪦 Killed in Action </b> — ${esc(fate.deathText)}</div>` : ''}
       ${fate && fate.capture ? (typeof captureCtaHtml === 'function' ? captureCtaHtml(fate.capture) : '') : ''}
     </div>`;
-    openSimpleModal((b.siege ? '🏆 Siege Won — ' : '🏆 Land Battle Won — ') + b.enemyName, html);
+    openSimpleModal((b.siege ? (defMode ? '🏆 Defense Won — ' : '🏆 Siege Won — ') : '🏆 Land Battle Won — ') + b.enemyName, html);
     let _v36SupDead = false;
     if (_v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') _v36SupDead = v36SuperiorBattleDeathRoll(true, _v36Ctx);   
     if (!_v36SupDead && typeof superiorLandVictory === 'function') superiorLandVictory();
@@ -19005,19 +19840,21 @@ function finishLandBattle(win){
   } else {
     state.troops = Math.max(30, Math.round(state.troops * 0.9));
     state.morale = clamp((state.morale || 80) - 12, 0, 100);
-    const fee = Math.min(state.silver || 0, 30 + randInt(0, 20));
+    const fee = Math.min(state.silver || 0, (defMode ? 50 : 30) + randInt(0, 20));
     state.silver = Math.max(0, (state.silver || 0) - fee);
     state.stats.losses = (state.stats.losses || 0) + 1;
     
-    const siegeRet = (b.siege && typeof v37SiegeRetreat === 'function') ? v37SiegeRetreat(b, 'defeat') : null;
+    const siegeRet = (b.siege && !defMode && typeof v37SiegeRetreat === 'function') ? v37SiegeRetreat(b, 'defeat') : null;
     addLog('🌊 ' + b.enemyName + 'Land Battle Lost — Troops −10% · Morale −12 · Ducats −' + fee + ' Ducats' + (siegeRet ? ' · ' + siegeRet.portName + ' — forced to withdraw' : ''));
     sfx('lose');
     if (typeof superiorLandDefeat === 'function') superiorLandDefeat();
     if (typeof tryPlayerDeath === 'function' && tryPlayerDeath('Land Battle Lost · Mortal Wound', 3)){ renderHUD(true); saveGame(true); return; }
-    const lossTitle = b.siege ? ('🌊 Siege lost — ' + ((b.siege && b.siege.portName) || b.enemyName)) : ('🌊 Land battle lost — ' + b.enemyName);
+    const lossTitle = b.siege ? ((defMode ? '🌊 Defense Lost — ' : '🌊 Siege lost — ') + ((b.siege && b.siege.portName) || b.enemyName)) : ('🌊 Land battle lost — ' + b.enemyName);
     const retreatLead = siegeRet
-      ? `<p class="ev-text" style="margin-top:0;">The gate did not open. Your line collapsed and you  <b>${esc(siegeRet.portName)}</b> — forced to withdraw. You cannot return to the port screen, and  <b>${siegeRet.days} days entry is barred</b>The game continues.</p>`
-      : `<p class="ev-text" style="margin-top:0;">The line collapsed. You barely fell back to the rear. The game continues.</p>`;
+      ? `<p class="ev-text" style="margin-top:0;">The gate did not open. Your line collapsed and you were forced back from <b>${esc(siegeRet.portName)}</b>. You cannot return to the port screen, and entry is barred for <b>${siegeRet.days} days</b>. The game continues.</p>`
+      : (defMode
+        ? `<p class="ev-text" style="margin-top:0;">The gate was breached and the besiegers plundered the town. The garrison fell back, but the port was not lost outright. The game continues.</p>`
+        : `<p class="ev-text" style="margin-top:0;">The line collapsed. You barely fell back to the rear. The game continues.</p>`);
     const retreatLoot = siegeRet
       ? `<div class="bt-res-loot" id="lb-siege-retreat"><b>🏃 Forced Withdrawal</b> — ${esc(siegeRet.portName)}  — withdrew to the open sea.  <b>${esc(siegeRet.faction)}</b> port on alert:  <b>${siegeRet.days} days barred from entry</b>  (no market, tavern, shipyard or office access · D-${siegeRet.days})</div>`
       : '';
@@ -19053,9 +19890,17 @@ function isPortHostile(p){
 function updatePortSiegeBtn(p){
   const b = document.getElementById('pv-siege'); if (!b) return;
   const ok = !!p && isPortHostile(p) && !state.captivity;
+  const g = p ? lbFortressGradeOf(p) : 2; const F = LB_FORTRESS[g];
   b.style.display = ok ? '' : 'none';
-  if (ok){ b.textContent = '⚔️ Siege'; b.title = p.name + ' (' + p.owner + ') — Attack'; }
-  
+  if (ok){ b.textContent = '⚔️ Siege'; b.title = p.name + ' (' + p.owner + ') attack — ' + F.short + ' · Gate ' + lbSiegeGateMax(p, g); }
+  // v3.9.48 — defense battle button (own / captured ports)
+  const db = document.getElementById('pv-defend');
+  if (db){
+    const own = !!p && !p.virtual && !state.captivity && (p.owner === state.player.faction || (state.safePorts || []).includes(p.id) || (state.conqueredPorts || []).includes(p.id));
+    db.style.display = own ? '' : 'none';
+    if (own){ db.textContent = '🛡️ Defend'; db.title = p.name + ' defense — ' + F.short + ' · Gate ' + lbSiegeGateMax(p, g); }
+  }
+  // v3.7 — one-line diplomacy warning by the siege button
   const wEl = document.getElementById('pv-siege-warn');
   if (wEl){
     if (ok && typeof v37SiegeWarn === 'function'){ const w = v37SiegeWarn(p.owner); wEl.textContent = w.text; wEl.dataset.kind = w.kind; wEl.dataset.faction = p.owner; wEl.style.display = ''; }
@@ -19066,14 +19911,45 @@ function startSiegeBattle(portId, opts){
   if (!state) return;
   if (state.captivity){ prisonBlocksAction(); return; }
   const p = getPort(portId || state.player.curPort); if (!p) return;
-  if (!isPortHostile(p)){ toast('This is our own port — siege not possible', 2000); return; }
-  const squadNames = { 'Japan':'Japanese Army Garrison', 'Ming':'Ming Army Garrison', 'Joseon':'Joseon Army Garrison' };
-  const nm = squadNames[p.owner] || (p.owner + ' Garrison');
+  if (!isPortHostile(p)){ toast('Our own port — cannot besiege', 2000); return; }
+  const squadNames = { 'Japan':'Japanese garrison', 'Ming':'Ming garrison', 'Joseon':'Joseon garrison' };
+  const nm = squadNames[p.owner] || (p.owner + ' garrison');
   updatePortSiegeBtn(p);
   const com = lbCommanderFor('garrison', nm, { faction: p.owner });
   startLandBattle(nm, { kind:'garrison', siege: p.id, terrain:'wall', boss:true, enemyCom: com, source:'siege', faction: p.owner, siegeOwner: p.owner,
-    sideQuestId: (opts && opts.sideQuestId) || null });   
+    sideQuestId: (opts && opts.sideQuestId) || null });   // v3.9.3 — side quest (siege participation) hook
 }
+/* ---------- v3.9.48 — enter a defense battle (🛡️ Defend button at own/captured ports) ---------- */
+function lbPickBesiegerFaction(port){
+  let best = null, bestRel = 999;
+  const facs = (typeof DIPLO_NATIONS !== 'undefined') ? DIPLO_NATIONS : ['Japan','Ming','Portugal'];
+  facs.forEach(f => {
+    if (f === state.player.faction) return;
+    let r = 50; try { r = diploRel(f); } catch (e){}
+    if (r <= -60 && r < bestRel){ bestRel = r; best = f; }
+  });
+  if (!best){
+    let pref = 'Japan';
+    if (pref === state.player.faction) pref = (state.player.faction === 'Ming') ? 'Japan' : 'Ming';
+    best = pref;
+  }
+  return best;
+}
+function startSiegeDefense(portId, opts){
+  if (!state) return;
+  if (state.captivity){ prisonBlocksAction(); return; }
+  const p = getPort(portId || state.player.curPort); if (!p) return;
+  const own = p.owner === state.player.faction || (state.safePorts || []).includes(p.id) || (state.conqueredPorts || []).includes(p.id);
+  if (!own){ toast('Not our port — defense not possible', 2000); return; }
+  if (p.virtual){ toast('This place cannot be besieged', 2000); return; }
+  updatePortSiegeBtn(p);
+  const fac = lbPickBesiegerFaction(p);
+  const nm = fac + ' besiegers';
+  const com = lbCommanderFor('garrison', nm, { faction: fac });
+  startLandBattle(nm, { kind:'garrison', siege: p.id, terrain:'wall', boss:true, enemyCom: com, source:'siege-def', faction: fac, siegeRole:'def',
+    sideQuestId: null });
+}
+
 
 
 let lbPendingEnc = null;
@@ -19190,35 +20066,146 @@ function lbDrawField(ctx, t){
   }
 }
 function lbDrawSiege(ctx, t){
-  const sg = landBattle.siege;
-  const wx = sg.wallX;
-  
-  ctx.fillStyle = 'rgba(150,140,110,0.35)'; ctx.fillRect(wx, 0, LB_W - wx, LB_H);
-  
-  const gy0 = LB_H / 2 - 52, gy1 = LB_H / 2 + 52;
-  ctx.fillStyle = '#6a6e78'; ctx.fillRect(wx - 16, 0, 34, gy0);
-  ctx.fillRect(wx - 16, gy1, 34, LB_H - gy1);
-  ctx.strokeStyle = '#3c4048'; ctx.lineWidth = 2;
-  for (let y = 0; y < LB_H; y += 26){
-    if (y > gy0 - 10 && y < gy1 + 10) continue;
-    ctx.beginPath(); ctx.moveTo(wx - 16, y); ctx.lineTo(wx + 18, y); ctx.stroke();
+  const sg = landBattle.siege; if (!sg) return;
+  const wx = sg.wallX, gy = LB_H / 2;
+  const gy0 = gy - 52, gy1 = gy + 52;
+  // -- outside the wall: siege camp and dirt
+  const og = ctx.createLinearGradient(0, 0, wx, 0);
+  og.addColorStop(0, '#3d4a2c'); og.addColorStop(1, '#5a5537');
+  ctx.fillStyle = og; ctx.fillRect(0, 0, wx - 30, LB_H);
+  // siege lines (trench band) + palisade stakes
+  ctx.strokeStyle = 'rgba(30,22,12,0.5)'; ctx.lineWidth = 5; ctx.setLineDash([12, 9]);
+  ctx.beginPath(); ctx.moveTo(56, 36); ctx.lineTo(56, LB_H - 36); ctx.stroke(); ctx.setLineDash([]);
+  for (let i = 0; i < 7; i++){
+    const y = 58 + i * 66;
+    ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); ctx.moveTo(52, y); ctx.lineTo(63, y - 9); ctx.lineTo(63, y + 9); ctx.closePath(); ctx.fill();
   }
-  
-  ctx.fillStyle = sg.broken ? '#1e1a14' : '#7a4a22';
-  ctx.fillRect(wx - 14, gy0, 30, gy1 - gy0);
-  if (!sg.broken){
-    ctx.strokeStyle = '#c9a04a'; ctx.lineWidth = 5;
-    for (let y = gy0 + 12; y < gy1; y += 18){ ctx.beginPath(); ctx.moveTo(wx - 14, y); ctx.lineTo(wx + 16, y); ctx.stroke(); }
-    ctx.strokeStyle = '#7a5a2a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(wx + 1, gy0); ctx.lineTo(wx + 1, gy1); ctx.stroke();
+  // three tents
+  for (let i = 0; i < 3; i++){
+    const tx = 24 + (i % 2) * 20, ty = 120 + i * 120;
+    ctx.fillStyle = '#8a7a5a'; ctx.beginPath(); ctx.moveTo(tx - 12, ty + 12); ctx.lineTo(tx, ty - 10); ctx.lineTo(tx + 12, ty + 12); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#4a3a22'; ctx.lineWidth = 1.5; ctx.stroke();
   }
-  
-  const g = sg.gate, pct = clamp(g.hp / g.maxHp, 0, 1);
-  ctx.fillStyle = 'rgba(10,14,18,0.75)'; ctx.fillRect(wx - 70, gy0 - 34, 140, 22);
-  ctx.fillStyle = sg.broken ? '#3a8a4a' : (pct < 0.35 ? '#d0492c' : '#e0a43a');
-  ctx.fillRect(wx - 68, gy0 - 32, 136 * (sg.broken ? 1 : pct), 18);
+  // -- moat
+  const mx0 = wx - 78, mw = 30;
+  const mg = ctx.createLinearGradient(mx0, 0, mx0 + mw, 0);
+  mg.addColorStop(0, '#254a5e'); mg.addColorStop(1, '#173242');
+  ctx.fillStyle = mg; ctx.fillRect(mx0, 0, mw, LB_H);
+  ctx.strokeStyle = 'rgba(150,205,230,0.22)'; ctx.lineWidth = 1.5;
+  for (let y = 10; y < LB_H; y += 20){ const ox = Math.sin(t * 1.6 + y * 0.09) * 5; ctx.beginPath(); ctx.moveTo(mx0 + 4 + ox, y); ctx.lineTo(mx0 + mw - 5, y + 2); ctx.stroke(); }
+  // -- inner courtyard
+  const cg = ctx.createLinearGradient(wx + 14, 0, LB_W, 0);
+  cg.addColorStop(0, '#8d8264'); cg.addColorStop(1, '#6f654a');
+  ctx.fillStyle = cg; ctx.fillRect(wx + 14, 0, LB_W - wx - 14, LB_H);
+  ctx.strokeStyle = 'rgba(50,40,24,0.14)'; ctx.lineWidth = 1;
+  for (let x = wx + 40; x < LB_W; x += 38){ ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, LB_H); ctx.stroke(); }
+  for (let y = 30; y < LB_H; y += 38){ ctx.beginPath(); ctx.moveTo(wx + 14, y); ctx.lineTo(LB_W, y); ctx.stroke(); }
+  // -- inner keep / citadel (upper right)
+  const cx = LB_W - 128, cy = 90, cw = 108, ch = 180;
+  ctx.fillStyle = 'rgba(20,14,8,0.35)'; ctx.fillRect(cx + 6, cy + 8, cw, ch);
+  ctx.fillStyle = sg.grade >= 3 ? '#5a5f6a' : (sg.grade === 2 ? '#6a6658' : '#7b6a4e'); ctx.fillRect(cx, cy, cw, ch);
+  ctx.fillStyle = sg.grade >= 3 ? '#7d5a3a' : '#7a6a52';
+  ctx.fillRect(cx + 16, cy + 26, cw - 32, 46);
+  if (sg.grade >= 3) ctx.fillRect(cx + 30, cy - 24, cw - 60, 40);
+  ctx.fillStyle = '#3c3020'; ctx.fillRect(cx + 44, cy + ch - 42, 22, 42);
+  ctx.fillStyle = '#f0d9a8'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(sg.grade >= 3 ? 'Keep' : (sg.grade === 2 ? 'Donjon' : 'Watch Post'), cx + cw / 2, cy + 56);
+  ctx.strokeStyle = '#3a2a18'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx + cw / 2, cy - 26); ctx.lineTo(cx + cw / 2, cy - 60); ctx.stroke();
+  ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(cx + cw / 2, cy - 60); ctx.lineTo(cx + cw / 2 + 20, cy - 52); ctx.lineTo(cx + cw / 2, cy - 44); ctx.closePath(); ctx.fill();
+  // -- walls (stone with battlements)
+  const wallCol = sg.grade === 3 ? '#707684' : (sg.grade === 2 ? '#6a6e78' : '#7b6a4c');
+  const drawWallSeg = (y0, y1) => {
+    ctx.fillStyle = wallCol; ctx.fillRect(wx - 16, y0, 32, y1 - y0);
+    ctx.strokeStyle = 'rgba(28,30,36,0.6)'; ctx.lineWidth = 1.4;
+    for (let y = y0; y + 24 <= y1; y += 24){
+      ctx.beginPath(); ctx.moveTo(wx - 16, y + 12); ctx.lineTo(wx + 16, y + 12); ctx.stroke();
+      const vx = wx + ((Math.round((y - y0) / 24) % 2) ? 0 : -8);
+      ctx.beginPath(); ctx.moveTo(vx, y); ctx.lineTo(vx, y + 12); ctx.stroke();
+    }
+    ctx.fillStyle = '#9096a4';
+    for (let y = y0; y < y1; y += 30){ ctx.fillRect(wx - 22, y + 4, 8, 16); ctx.fillRect(wx + 16, y + 4, 7, 16); }
+  };
+  drawWallSeg(0, gy0 - 4); drawWallSeg(gy1 + 4, LB_H);
+  // watchtowers (top and bottom)
+  [[wx, 32], [wx, LB_H - 32]].forEach(([bx, by]) => {
+    ctx.fillStyle = '#565b68'; ctx.fillRect(bx - 22, by - 22, 44, 44);
+    ctx.fillStyle = '#7c8290'; ctx.fillRect(bx - 27, by - 27, 10, 10); ctx.fillRect(bx + 17, by - 27, 10, 10); ctx.fillRect(bx - 27, by + 17, 10, 10); ctx.fillRect(bx + 17, by + 17, 10, 10);
+    ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(bx, by - 14); ctx.lineTo(bx + 12, by - 7); ctx.lineTo(bx, by); ctx.closePath(); ctx.fill();
+  });
+  // -- gate
+  const g = sg.gate, pct = clamp(g.hp / Math.max(1, g.maxHp), 0, 1);
+  if (!g.broken){
+    const gg = ctx.createLinearGradient(wx - 16, 0, wx + 16, 0);
+    gg.addColorStop(0, '#8a5a2c'); gg.addColorStop(0.5, '#6e441e'); gg.addColorStop(1, '#8a5a2c');
+    ctx.fillStyle = gg; ctx.fillRect(wx - 14, gy0, 30, gy1 - gy0);
+    ctx.strokeStyle = '#d0a64e'; ctx.lineWidth = 4;
+    for (let y = gy0 + 12; y < gy1; y += 20){ ctx.beginPath(); ctx.moveTo(wx - 14, y); ctx.lineTo(wx + 16, y); ctx.stroke(); }
+    ctx.strokeStyle = '#5a3c18'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(wx + 1, gy0); ctx.lineTo(wx + 1, gy1); ctx.stroke();
+    // cracks grow as durability falls
+    if (pct < 0.75){ ctx.strokeStyle = 'rgba(24,12,4,0.9)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(wx - 8, gy0 + 18); ctx.lineTo(wx + 6, gy0 + 42); ctx.lineTo(wx - 10, gy0 + 62); ctx.stroke(); }
+    if (pct < 0.5){ ctx.beginPath(); ctx.moveTo(wx + 12, gy0 + 70); ctx.lineTo(wx - 4, gy0 + 90); ctx.lineTo(wx + 8, gy1 - 30); ctx.stroke(); }
+    if (pct < 0.25){ ctx.beginPath(); ctx.moveTo(wx - 12, gy0 + 8); ctx.lineTo(wx + 2, gy0 + 30); ctx.lineTo(wx - 8, gy1 - 12); ctx.lineTo(wx + 12, gy1 - 40); ctx.stroke(); }
+  } else {
+    ctx.fillStyle = '#15110c'; ctx.fillRect(wx - 16, gy0, 34, gy1 - gy0);
+    ctx.fillStyle = 'rgba(200,140,60,0.22)'; ctx.fillRect(wx - 16, gy0, 34, 8);
+    ctx.fillStyle = '#7a4a22';
+    [[wx - 28, gy0 + 4, 0.5], [wx - 24, gy0 + 22, -0.3], [wx - 30, gy0 + 46, 0.2], [wx - 66, gy + 30, 1.1], [wx - 80, gy - 20, 0.4], [wx - 100, gy + 8, -0.5], [wx - 120, gy + 36, 0.9]].forEach(([dx, dy, rot]) => {
+      ctx.save(); ctx.translate(dx, dy); ctx.rotate(rot); ctx.fillRect(-12, -3, 24, 6); ctx.restore();
+    });
+    for (let i = 0; i < 6; i++){ ctx.fillStyle = 'rgba(60,44,26,0.6)'; ctx.beginPath(); ctx.arc(wx - 30 - i * 16, gy + 20 + (i % 3) * 14, 3 + (i % 2), 0, LB_TAU); ctx.fill(); }
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,230,170,0.85)';
+    ctx.fillText('GATE DOWN', wx, gy + 4);
+    for (let i = 0; i < 2; i++){ const sx = wx - 10 + i * 16, sy = gy + (i ? 26 : -24); ctx.fillStyle = 'rgba(90,86,80,' + (0.18 + 0.1 * Math.sin(t * 2 + i)) + ')'; ctx.beginPath(); ctx.arc(sx, sy, 14 + i * 4, 0, LB_TAU); ctx.fill(); }
+  }
+  // gate durability bar
+  ctx.fillStyle = 'rgba(10,14,18,0.72)'; ctx.fillRect(wx - 74, gy0 - 42, 148, 22);
+  ctx.fillStyle = g.broken ? '#3a8a4a' : (pct < 0.35 ? '#d0492c' : '#e0a43a');
+  ctx.fillRect(wx - 72, gy0 - 40, 144 * (g.broken ? 1 : pct), 18);
   ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff6dc';
-  ctx.fillText(sg.broken ? 'Gates Breached!' : ('Gate ' + g.hp + '/' + g.maxHp), wx, gy0 - 20);
+  ctx.fillText(g.broken ? 'Gate Breached!' : ('🚪 Gate ' + g.hp + '/' + g.maxHp), wx, gy0 - 27);
+  // ladder breach gauge
+  if (sg.phase === 2 && sg.ladderUp > 0){
+    const ep = clamp(sg.escalate / 100, 0, 1);
+    ctx.fillStyle = 'rgba(10,14,18,0.7)'; ctx.fillRect(wx + 26, 120, 12, 150);
+    ctx.fillStyle = '#d0a64e'; ctx.fillRect(wx + 28, 120 + 150 * (1 - ep), 8, 150 * ep);
+    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#ffe6a0';
+    ctx.fillText('🪜 ' + Math.round(sg.escalate) + '%', wx + 22, 112);
+  }
+  // stage 1 encirclement gauge above the camp
+  if (sg.phase === 1){
+    const pp = clamp(sg.prep / 100, 0, 1);
+    ctx.fillStyle = 'rgba(10,14,18,0.6)'; ctx.fillRect(84, LB_H - 70, 150, 14);
+    ctx.fillStyle = '#e0a43a'; ctx.fillRect(86, LB_H - 68, 146 * pp, 10);
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#ffe6a0';
+    ctx.fillText('Encirclement ' + Math.round(sg.prep) + '%', 86, LB_H - 76);
+  }
 }
+function lbDrawEngines(ctx, t){
+  const sg = lbSiegeMode(); if (!sg || !sg.engines.length) return;
+  sg.engines.forEach(e => {
+    const ally = e.side === 'ally';
+    ctx.save();
+    ctx.globalAlpha = e.alive ? 1 : 0.26;
+    ctx.fillStyle = 'rgba(10,8,6,0.35)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + 15, 17, 6, 0, 0, LB_TAU); ctx.fill();
+    if (!e.built){
+      ctx.strokeStyle = 'rgba(240,210,120,0.85)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.arc(e.x, e.y, 16, 0, LB_TAU); ctx.stroke(); ctx.setLineDash([]);
+      const pr = 1 - clamp(e.buildT / Math.max(0.1, e.buildMax), 0, 1);
+      ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(e.x, e.y, 16, -Math.PI / 2, -Math.PI / 2 + LB_TAU * pr); ctx.stroke();
+      ctx.font = '15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff6dc'; ctx.globalAlpha = 0.75; ctx.fillText(e.icon, e.x, e.y + 1); ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = ally ? '#2f5d8a' : '#a63a2a'; ctx.beginPath(); ctx.arc(e.x, e.y, 15, 0, LB_TAU); ctx.fill();
+      ctx.strokeStyle = e.act > 0 ? '#ffd76a' : '#e8c36c'; ctx.lineWidth = e.act > 0 ? 3 : 2; ctx.stroke();
+      ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(e.icon, e.x, e.y + 1);
+      const hp = clamp(e.hp / Math.max(1, e.maxHp), 0, 1);
+      ctx.fillStyle = 'rgba(8,12,10,0.7)'; ctx.fillRect(e.x - 18, e.y - 24, 36, 4);
+      ctx.fillStyle = hp < 0.35 ? '#e0492c' : '#e0a43a'; ctx.fillRect(e.x - 18, e.y - 24, 36 * hp, 4);
+    }
+    ctx.restore();
+  });
+  ctx.textBaseline = 'alphabetic';
+}
+
 function lbDrawSquad(ctx, sq, t){
   const A = lbTypeOf(sq.type);
   const alpha = sq.alive ? 1 : Math.max(0, 1 - sq.fade);
@@ -19276,6 +20263,20 @@ function lbDrawShots(ctx){
       ctx.fillStyle = 'rgba(20,16,12,0.55)'; ctx.beginPath(); ctx.arc(x, y + 10, 3, 0, LB_TAU); ctx.fill();
       ctx.fillStyle = '#2a221a'; ctx.beginPath(); ctx.arc(x, y - arc, 4.5, 0, LB_TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(255,170,80,0.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 8, y - arc); ctx.lineTo(x, y - arc); ctx.stroke();
+    } else if (s.kind === 'boulder'){
+      const arc = Math.sin(k * Math.PI) * 84;
+      ctx.fillStyle = 'rgba(20,16,12,0.45)'; ctx.beginPath(); ctx.arc(x, y + 8, 5, 0, LB_TAU); ctx.fill();
+      ctx.fillStyle = '#5a5148'; ctx.beginPath(); ctx.arc(x, y - arc, 7, 0, LB_TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(190,180,160,0.45)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x - 2, y - arc - 2, 3, 0, LB_TAU); ctx.stroke();
+    } else if (s.kind === 'arrow'){
+      const ang = Math.atan2(s.y1 - s.y0, s.x1 - s.x0);
+      ctx.strokeStyle = 'rgba(255,214,120,0.9)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x - Math.cos(ang) * 15, y - Math.sin(ang) * 15); ctx.lineTo(x, y); ctx.stroke();
+      ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(x, y, 1.9, 0, LB_TAU); ctx.fill();
+    } else if (s.kind === 'oil'){
+      const arc = Math.sin(k * Math.PI) * 30;
+      ctx.fillStyle = '#3a2a14'; ctx.beginPath(); ctx.arc(x, y - arc, 5.5, 0, LB_TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,170,80,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y - arc + 5); ctx.lineTo(x, y - arc + 13); ctx.stroke();
     } else if (s.kind === 'ball'){
       ctx.strokeStyle = 'rgba(255,240,190,0.75)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(x - 12 * (s.x1 - s.x0 ? Math.sign(s.x1 - s.x0) : 1), y); ctx.lineTo(x, y); ctx.stroke();
@@ -19286,15 +20287,20 @@ function lbDrawShots(ctx){
     }
   });
 }
+
 function lbDrawParts(ctx){
   landBattle.parts.forEach(p => {
     const a = clamp(p.life / p.maxLife, 0, 1);
     if (p.type === 'spark'){ ctx.globalAlpha = a; ctx.fillStyle = p.col || '#ffe6a0'; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.6 + (1 - a) * 0.6), 0, LB_TAU); ctx.fill(); }
+    else if (p.type === 'smoke'){ ctx.globalAlpha = a * 0.42; ctx.fillStyle = 'rgba(70,68,62,0.9)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1.4 - a * 0.6), 0, LB_TAU); ctx.fill(); }
+    else if (p.type === 'flame'){ ctx.globalAlpha = a; ctx.fillStyle = p.col || '#ff9a3c'; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.5 + (1 - a) * 0.5), 0, LB_TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,230,140,0.85)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.28, 0, LB_TAU); ctx.fill(); }
+    else if (p.type === 'debris'){ ctx.globalAlpha = a; ctx.fillStyle = p.col || '#b98a4a'; ctx.fillRect(p.x - 3, p.y - 1.5, 6, 3); }
     else if (p.type === 'dust'){ ctx.globalAlpha = a * 0.5; ctx.fillStyle = 'rgba(120,108,86,0.8)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, LB_TAU); ctx.fill(); }
     else { ctx.globalAlpha = a; ctx.fillStyle = p.col || '#ffd070'; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, LB_TAU); ctx.fill(); }
     ctx.globalAlpha = 1;
   });
 }
+
 function lbDrawPops(ctx){
   landBattle.pops.forEach(p => {
     const a = clamp(p.life / p.maxLife, 0, 1);
@@ -19305,14 +20311,28 @@ function lbDrawPops(ctx){
   });
 }
 function lbDrawHud(ctx, t){
-  
-  const T = lbTerrainNow();
-  ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,246,220,0.85)';
-  ctx.fillText('Terrain: ' + T.name + ' — ' + T.note, 12, 22);
-  
-  ctx.font = '12px sans-serif'; ctx.fillStyle = 'rgba(255,246,220,0.55)';
-  ctx.fillText('Click unit = select · click field = move · ▲Advance ▼Retreat', 12, LB_H - 10);
-  
+  const sg = lbSiegeMode();
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = 'rgba(255,246,220,0.92)';
+  if (sg){
+    const F = sg.F || LB_FORTRESS[2];
+    ctx.fillText(F.icon + ' Grade ' + sg.grade + ' ' + F.name + ' · ' + LB_SIEGE_PHASE_NAME[sg.phase], 12, 22);
+    ctx.font = '12px sans-serif'; ctx.fillStyle = 'rgba(255,246,220,0.82)';
+    const hint = sg.phase === 1
+      ? (sg.pRole === 'atk' ? '① Siege Prep — build engines, then [Start Assault] · more prep = less defender supply' : '① Siege Prep — the besiegers are building engines · get ready for stage 2')
+      : sg.phase === 2
+        ? (sg.pRole === 'atk' ? '② Break the Gate — smash the gate or escalade with ladders · defenders take −' + Math.round((1 - (F.taken || 0.5)) * 100) + '%' : '② Break the Gate — hold them off with arrows, boiling oil and night sorties')
+        : '③ Inner Keep — last stand! Destroy the enemy inside the keep';
+    ctx.fillText(hint, 12, LB_H - 26);
+    ctx.fillStyle = 'rgba(255,246,220,0.5)';
+    ctx.fillText('Tap a unit to select · tap the field to reposition', 12, LB_H - 10);
+  } else {
+    const T = lbTerrainNow();
+    ctx.fillText('Terrain: ' + T.name + ' — ' + T.note, 12, 22);
+    ctx.font = '12px sans-serif'; ctx.fillStyle = 'rgba(255,246,220,0.55)';
+    ctx.fillText('Tap a unit to select · tap the field to reposition · ▲Advance ▼Retreat', 12, LB_H - 10);
+  }
+  // banner
   if (landBattle.banner && landBattle.banner.life > 0){
     const a = clamp(landBattle.banner.life / 0.5, 0, 1);
     ctx.globalAlpha = a;
@@ -19322,6 +20342,7 @@ function lbDrawHud(ctx, t){
     ctx.globalAlpha = 1;
   }
 }
+
 function drawLandBattle(){
   if (!landBattle) return;
   lbEnsureCanvas(); if (!lbCtx) return;
@@ -19333,7 +20354,7 @@ function drawLandBattle(){
   ctx.save();
   if (landBattle.shake > 0) ctx.translate(rand(-1, 1) * landBattle.shake * 18, rand(-1, 1) * landBattle.shake * 18);
   lbDrawField(ctx, t);
-  if (landBattle.siege) lbDrawSiege(ctx, t);
+  if (landBattle.siege){ lbDrawSiege(ctx, t); lbDrawEngines(ctx, t); }
   landBattle.squads.filter(s => s.alive || s.fade < 1).sort((a, b) => a.y - b.y).forEach(s => lbDrawSquad(ctx, s, t));
   lbDrawShots(ctx);
   lbDrawParts(ctx);
@@ -19349,19 +20370,25 @@ function drawLandBattle(){
   c.addEventListener('pointerdown', e => {
     if (!landBattle || landBattle.phase !== 'fight' || landBattle.paused) return;
     e.preventDefault();
+    const sg = lbSiegeMode();
     const p = toWorld(e);
     const ally = landBattle.squads.filter(s => s.side === 'ally');
-    
+    // tap a squad → select
     for (let i = 0; i < ally.length; i++){
       if (ally[i].alive && Math.hypot(ally[i].x - p.x, ally[i].y - p.y) <= 36){ lbSelect(i); return; }
     }
-    
+    // tap the field → reposition the selected squad
     const sq = lbSelSquad(); if (!sq) return;
+    if (sg && sg.phase === 1){ lbLog('⏳ Squads hold position during Stage 1 Siege Prep.'); return; }
     let nx = clamp(p.x, 40, LB_W - 40), ny = clamp(p.y, 46, LB_H - 30);
-    if (landBattle.siege && !landBattle.siege.broken) nx = Math.min(nx, landBattle.siege.wallX - 34);
+    if (sg && sg.phase === 2){
+      const role = lbSqRole(sq);
+      if (role === 'atk') nx = Math.min(nx, sg.wallX - 34);
+      else if (!(sq.sortieT > 0)) nx = Math.max(nx, sg.wallX + 12);
+    }
     sq.mx = nx; sq.my = ny; sq.moveT = 5; sq.holdT = 0;
     lbPop(nx, ny - 40, 'Reposition', '#bfe6ff', 16);
-    lbLog('📍 ' + sq.name + 'Reposition');
+    lbLog('📍 ' + sq.name + ' repositioned');
     drawLandBattle();
   });
   window.addEventListener('keydown', e => {
@@ -19376,6 +20403,7 @@ function drawLandBattle(){
     else if (e.key === 'Tab'){ e.preventDefault(); toggleLandSpeed(); }
   });
 })();
+
 
 
 
