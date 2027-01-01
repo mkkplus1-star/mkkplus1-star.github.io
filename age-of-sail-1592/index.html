@@ -12551,6 +12551,7 @@ function finishBattle(win, opts){
     </div>`);
   }
   if (typeof celebOnNavalFinish === 'function') celebOnNavalFinish(b, !!win);   
+  if (typeof campaignOnNavalFinish === 'function') campaignOnNavalFinish(b, !!win);   // v3.9.51 — restore main story campaign naval victory goal hook
   if (typeof sqOnNavalFinish === 'function') sqOnNavalFinish(b, !!win);         
   if (!win && _v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') v36SuperiorBattleDeathRoll(false, _v36Ctx);   
   if (typeof shipHpsEnsure === 'function') shipHpsEnsure();   // v3.9.25 — sync flagship HP mirror
@@ -34467,7 +34468,7 @@ const CAMPAIGN_CORE = {
           { tag:'🌅 Jeolla Left Naval Station · Yeosu Harbour', scene:'In the dawn mist the panokseon raise sail. Sailors scrub the decks, waiting for the tide to turn.', lines:[
             { s:'npc', who:'Naval officer', t:'Hansan Island is the main base of the Tongyeong fleet. Go there first and finish the refit.' },
             { s:'me', t:'Ships and grain first. The waters of the south are the lifeline of the nation.' } ] },
-          { tag:'⚓ Hansan Roadstead · Tongyeong', scene:'Anchor drops at Tongyeong. Beyond Hansan Island the sails of Japanese ships dot the horizon.', lines:[
+          { tag:'⚓ Hansan Roadstead · Tongyeong', scene:'Anchor drops at Tongyeong. Beyond Hansan Island unknown sails dot the horizon.', lines:[
             { s:'npc', who:'Naval officer', t:'Once oars and cannon are readied, the sea opens before us.' },
             { s:'me', t:'Western cannon and shipbuilding too. Let us look south first.' } ] }
         ],
@@ -34479,9 +34480,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Macao and Malacca. Red-haired Western ships are said to trade in cannon.' },
       { n:2, ttl:'Macao · Malacca — Clue of Western Cannon', short:'Macao · Malacca', banner:'Dock at Macao and Malacca',
         beats:[
-          { tag:'🏛 Macao Harbour · Southern Port', scene:'Black sails of Portuguese carracks come down. A gunner polishing a culverin nods at you.', lines:[
-            { s:'npc', who:'Portuguese gunner', t:'Bronze or iron, a cannon is cast with heat. Handle it well and it pierces a hull.' },
-            { s:'me', t:'Load those aboard and our fleet can change its firepower.' } ] },
+          { tag:'🌊 Southern Route · Rumours of Western Cannon', scene:'The panokseon leaves Hansan and raises sail on the southern route. Word says Western ships call at Macao and Malacca.', lines:[
+            { s:'npc', who:'Naval officer', t:'Red-haired Western ships run between Macao and Malacca. We should study their cannon.' },
+            { s:'me', t:'I will see Western cannon and shipbuilding myself. Let us start with the southern route.' } ] },
           { tag:'🌊 Strait of Malacca · East-West Trade', scene:'Ships crowd the strait lined with spice warehouses. The Sultan customs clerk opens his ledger.', lines:[
             { s:'npc', who:'Malacca merchant', t:'East ships meet West ships here. First cannon, then the charts of this route.' },
             { s:'me', t:'Note cannon and sea lane. Next, the shipyards of the Indian Ocean.' } ] }
@@ -34494,9 +34495,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Goa and Hormuz. Shipyards and powder works of the west Indian Ocean whisper.' },
       { n:3, ttl:'Goa · Hormuz — Shipbuilding and Gunpowder', short:'Goa · Hormuz', banner:'Dock at Goa · Hormuz + 1 document',
         beats:[
-          { tag:'⚙ Goa Shipyard · Western India', scene:'At the Portuguese yard a galleon keel rises. Carpenters run their fingers along the curve of the hull.', lines:[
-            { s:'npc', who:'Goa master shipwright', t:'To carry across oceans the hull curve must change first. Look at these plans.' },
-            { s:'me', t:'Add ocean hull lines to the turtle ship and no empty sea will frighten us.' } ] },
+          { tag:'⚙ Indian Ocean Route · Goa and Hormuz', scene:'Leaving Malacca, the ship rides the long swell of the Indian Ocean. On the western shore lie a shipyard and a powder works.', lines:[
+            { s:'npc', who:'Naval officer', t:'The shipyard of Goa and the gunpowder works of Hormuz hold the knowledge of East and West.' },
+            { s:'me', t:'I will take the hull lines that cross oceans, and the gunpowder papers with them.' } ] },
           { tag:'💥 Strait of Hormuz · Powder Store', scene:'Powder kegs are stacked in the fortress at the Persian Gulf mouth. Sharp sulfur drifts on the wind.', lines:[
             { s:'npc', who:'Persian merchant', t:'Shipbuilding and powder secrets pass through here. Paper is costly, so hold it tight.' },
             { s:'me', t:'With those plans and powder papers, we go back south and hold the sea lanes.' } ] }
@@ -34506,27 +34507,27 @@ const CAMPAIGN_CORE = {
         goal:{ kind:'all', parts:[ { kind:'visit', portIds:['goa','hormuz'], mode:'all' }, { kind:'relic', need:1 } ] },
         reward:{ silver:300, rep:8, stat:{ wit:1 }, powder:30 }, rewardText:'Ducats +300 · Renown +8 · Wit +1 · Powder +30',
         hint:'Dock at both Goa and Hormuz, and collect 1 document clue from discoveries or voyage events.',
-        clue:'Next clue — Busan, Tsushima and Nagasaki. The shadows of Japanese ships thicken in the south.' },
-      { n:4, ttl:'Busan · Tsushima · Nagasaki — Southern Sea Command', short:'Busan · Tsushima', banner:'Dock in the south · win 2 sea battles',
+        clue:'Next clue — Busan, Tsushima and Nagasaki. Strange sails gather on the way back to the south coast.' },
+      { n:4, ttl:'Securing the Southern Sea — 2 Real Sea Victories', short:'Southern Sea', banner:'Dock on the south coast · win 2 battles',
         beats:[
-          { tag:'⚔ Southern Sea · Japanese Line', scene:'Between Busan and Tsushima the sails of Japanese ships fill the sea. Cadets lift their spears anew.', lines:[
-            { s:'npc', who:'Naval officer', t:'Japanese ships run among Busan, Tsushima and Nagasaki. We must cut the sea.' },
-            { s:'me', t:'I will fold them into the crane wing. No enemy ship will cross this water.' } ] },
-          { tag:'🔥 Crane Wing · Burning Sails', scene:'Chained Japanese ships turn their bows. Ahead of the matchlock volleys the panokseon spread their wings.', lines:[
-            { s:'npc', who:'Naval officer', t:'They are breaking! The spirit of the fleet soars to the sky.' },
-            { s:'me', t:'They fall back in fury. Now turn the ships home to Yeosu and Hansan.' } ] }
+          { tag:'⚓ Southern Sea · Patrol Route', scene:'Morning mist lifts over the panokseon guarding the waters of the south. Strange sails cross the far horizon.', lines:[
+            { s:'npc', who:'Naval officer', t:'Wako and pirates keep appearing off Busan, Tsushima and Nagasaki these days.' },
+            { s:'me', t:'I will sharpen my skill on patrol. No ship that threatens this water will pass.' } ] },
+          { tag:'⚔ Southern Sea · Battle', scene:'The panokseon open their gunports and spread into the crane wing. Raider sails waver in the fire.', lines:[
+            { s:'npc', who:'Naval officer', t:'The raiders are breaking! The morale of the fleet soars to the sky.' },
+            { s:'me', t:'What battle taught me is written deep. Now turn the ships to Yeosu and Hansan.' } ] }
         ],
-        clearScene:'Between Busan and Tsushima the Japanese sails have vanished. The sea is quiet.',
-        clearSay:{ who:'Naval officer', t:'The southern sea command is ours again! Now return to Yeosu and Hansan.' },
+        clearScene:'Wako and pirate sails vanish from the southern sea. The water is quiet again.',
+        clearSay:{ who:'Naval officer', t:'We held the southern sea! Now return to Yeosu and Hansan.' },
         goal:{ kind:'all', parts:[ { kind:'visit', portIds:['busan','tsushima','nagasaki'], mode:'any' }, { kind:'battle', need:2 } ] },
         reward:{ silver:350, rep:10, stat:{ naval:1 }, powder:30 }, rewardText:'Ducats +350 · Renown +10 · Naval +1 · Powder +30',
-        hint:'Dock at any of Busan, Tsushima or Nagasaki, and win 2 naval battles.',
-        clue:'Next clue — Return to Yeosu and Hansan. Anchor at both to open the Road of Peace.' },
+        hint:'Dock at one of Busan, Tsushima and Nagasaki, and win 2 sea battles — wako, pirates or any hostile fleet.',
+        clue:'Next clue — return to Yeosu and Hansan. Anchoring at both harbours opens the Road of Peace.' },
       { n:5, ttl:'Return to Yeosu · Hansan — Road of Peace', short:'Return home', banner:'Return to Yeosu · Tongyeong',
         beats:[
-          { tag:'🕊 Yeosu Harbour · Quiet Morning', scene:'Cannon are covered and children laugh at the harbour again. The sailors gather on deck.', lines:[
-            { s:'npc', who:'People of Yeosu', t:'Admiral! Fishing boats sail our sea again.' },
-            { s:'me', t:'This peace was not easily won. I will keep watch to the end of the sea.' } ] },
+          { tag:'🕊 Off the Southern Coast · Homeward Route', scene:'The panokseon turn from patrol and set sail for Yeosu and Hansan. Harbour lanterns begin to show one by one.', lines:[
+            { s:'npc', who:'Naval officer', t:'Anchor at both Yeosu and Hansan, and the Road of Peace will open.' },
+            { s:'me', t:'I will plant in the south what the ocean taught me. Only guarding this route remains.' } ] },
           { tag:'⚓ Hansan Station · Flag of Peace', scene:'A white banner streams off Tongyeong. The bell of Hansan station leaves a long echo.', lines:[
             { s:'npc', who:'Naval officer', t:'Yeosu and Hansan Island — anchors down at both.' },
             { s:'me', t:'What the ocean taught is planted in the south. Now we guard this route.' } ] }
@@ -34563,9 +34564,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Macao and Manila. The southern traders carry matchlocks and silk.' },
       { n:2, ttl:'Macao · Manila — Direct Southern Trade', short:'Macao · Manila', banner:'Dock at Macao and Manila',
         beats:[
-          { tag:'⛪ Macao · Southern Traders Warehouse', scene:'A notary of the Portuguese traders unrolls a contract. Silk and matchlocks fill the warehouse.', lines:[
-            { s:'npc', who:'Portuguese trader', t:'One sheet of paper saves a loss or two. I will open the Manila galleon trade to you.' },
-            { s:'me', t:'If matchlocks are not to cost as much as fish, the middlemen must give up their share.' } ] },
+          { tag:'⛵ Southern Seas · Word of the Southern Traders', scene:'With the capital raised at Tsushima aboard, the ship raises sail for the south. Southern traders await at Macao and Manila.', lines:[
+            { s:'npc', who:'Tsushima merchant', t:'The southern traders of Macao and Manila carry matchlocks and silk across the sea.' },
+            { s:'me', t:'To cut the middlemen out, I must deal with them directly. South, then.' } ] },
           { tag:'⛵ Manila Bay · Galleon Sails', scene:'Silver chests are loaded on the Manila galleon. Its sails drink the wind that crosses the Pacific.', lines:[
             { s:'npc', who:'Manila merchant', t:'Trade silver and silk here and next come the spices of Malacca and Goa.' },
             { s:'me', t:'The southern traders are my partners now. On to the spice route.' } ] }
@@ -34578,8 +34579,8 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Malacca and Goa. The choke point of the East-West spice and silk route is locked.' },
       { n:3, ttl:'Malacca · Goa — Spice and Silk Route', short:'Malacca · Goa', banner:'Trade 4 times',
         beats:[
-          { tag:'🌿 Malacca · Spice Warehouse', scene:'The scent of pepper and clove fills the harbour lanes. Traders wrestle over prices.', lines:[
-            { s:'npc', who:'Malacca spice merchant', t:'Spice prices drift within a day. Only the swift survive here.' },
+          { tag:'🌿 Spice Route · Malacca and Goa', scene:'You turn the sails onto the spice route. In Malacca and Goa the price of pepper and clove rises and falls by the day.', lines:[
+            { s:'npc', who:'Deck officer', t:'Spice in Malacca and Goa drifts within a day. Only the swift trader survives.' },
             { s:'me', t:'Let us trade silk for spice. This route is a vein of gold.' } ] },
           { tag:'🏰 Goa Harbour · Silk Route', scene:'The Portuguese flag of India flies over Goa. Silk and spice crates are stacked side by side.', lines:[
             { s:'npc', who:'Goa official', t:'Finish your trade here and the warehouses of Lisbon will open to you.' },
@@ -34593,9 +34594,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Lisbon and Seville. European officials await an envoy of amity.' },
       { n:4, ttl:'Lisbon · Seville — Amity with Europe', short:'Lisbon · Seville', banner:'Dock at Lisbon or Seville',
         beats:[
-          { tag:'🌊 Lisbon · Tagus Quay', scene:'At the edge of the Atlantic, Lisbon harbour pours out the treasures of the Mediterranean. A clerk prepares a treaty.', lines:[
-            { s:'npc', who:'Lisbon official', t:'An envoy from Joseon and Japan! With a token of amity the door is already open.' },
-            { s:'me', t:'I should know how to join hands without war. I will write the treaty.' } ] },
+          { tag:'🌊 Atlantic · To Lisbon and Seville', scene:'A ship heavy with spice rides the Atlantic swell. The officials of Europe await an envoy of amity.', lines:[
+            { s:'npc', who:'Deck officer', t:'The officials of Lisbon and Seville await a token of amity.' },
+            { s:'me', t:'I should know how to join hands without war. Let me prepare the treaty.' } ] },
           { tag:'🏰 Seville · Guadalquivir Customs', scene:'Silver chests pile up at the customs house of Seville. Spanish officers study your envoy badge.', lines:[
             { s:'npc', who:'Spanish envoy', t:'Will you share the sea roads of the south? Silver and friendship, we trade both.' },
             { s:'me', t:'Our name stands in European exchanges. Time to sail home to Nagasaki.' } ] }
@@ -34608,9 +34609,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Return to Nagasaki. A fine route linking Joseon and Europe is about to open.' },
       { n:5, ttl:'Return to Nagasaki — Merchant King', short:'Return to Nagasaki', banner:'Return to Nagasaki',
         beats:[
-          { tag:'⚓ Nagasaki · Southern Port', scene:'Carracks and Joseon ships enter Nagasaki together. Portuguese officials file down the gangway.', lines:[
-            { s:'npc', who:'Nagasaki official', t:'Lord Konishi, your name is in the ledgers of Europe!' },
-            { s:'me', t:'A voyage begun with matchlocks and silver has reached its peak. The sea lies in our ledger.' } ] },
+          { tag:'⚓ Homeward to Nagasaki', scene:'With European papers aboard, you turn the sails for your home port of Nagasaki. Chests of silver weigh down the hold.', lines:[
+            { s:'npc', who:'Deck officer', t:'Your name is already known in Nagasaki. Make haste home.' },
+            { s:'me', t:'A voyage begun with matchlocks and silver — I will see its end at Nagasaki.' } ] },
           { tag:'🪙 Nagasaki Market · Golden Route', scene:'Goods of Joseon and the south fill the harbour. Merchants bow, calling your name.', lines:[
             { s:'npc', who:'Nagasaki merchant', t:'You own this route, and silver and renown came with it.' },
             { s:'me', t:'The route of gold and amity — I will keep it open.' } ] }
@@ -34647,8 +34648,8 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Cartagena and Portobelo. The Spanish silver fleet passes Panama.' },
       { n:2, ttl:'Cartagena · Portobelo — Caribbean and Panama', short:'Cartagena', banner:'Dock at Cartagena and Portobelo',
         beats:[
-          { tag:'🏴 Cartagena · City of Silver', scene:'Cartagena harbour is ringed with walls. Silver chests are carried onto the galleons.', lines:[
-            { s:'npc', who:'English sailor', t:'The silver fleet goes through Portobelo to Panama. One strike there is worth much.' },
+          { tag:'🏴 London Port · Privateers Sail', scene:'The letter of marque hangs on deck as the galleon slips out of the Thames. Her sails lean into the Caribbean wind.', lines:[
+            { s:'npc', who:'English sailor', t:'The silver fleet calls at Cartagena and Portobelo. One strike there is worth much.' },
             { s:'me', t:'Our sails are faster than the fortress guns. Let us check the route.' } ] },
           { tag:'🗺 Portobelo · Isthmus of Panama', scene:'Mules haul silver through the narrow bay of the isthmus. Torches move over the night water.', lines:[
             { s:'npc', who:'Portobelo scout', t:'This is the only road for the silver. Next would be the Pacific side of South America.' },
@@ -34662,9 +34663,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Callao and Acapulco. The Pacific silver ports of South America open.' },
       { n:3, ttl:'Callao · Acapulco — Pacific Crossing', short:'Callao · Acapulco', banner:'Dock at Callao and Acapulco',
         beats:[
-          { tag:'🌊 Callao · Pacific Silver Port', scene:'Spanish silver ships ride at anchor off Lima. Andean silver is loaded aboard.', lines:[
-            { s:'npc', who:'Callao helmsman', t:'West from here lies Acapulco. Is the Pacific ours now?' },
-            { s:'me', t:'Yes, we cross the Pacific now. Fear nothing, spread the sails.' } ] },
+          { tag:'🌊 Isthmus of Panama · To the Pacific', scene:'With silver chests aboard you cross the Isthmus of Panama to the Pacific side. The western swell gleams strangely.', lines:[
+            { s:'npc', who:'First mate', t:'Now the Pacific silver ports of Callao in the south and Acapulco in the west are ours to visit.' },
+            { s:'me', t:'The world is round. We cross the Pacific.' } ] },
           { tag:'⛵ Acapulco · Manila Galleon Road', scene:'At Acapulco a galleon bound for Manila weighs anchor. Pacific wind fills its sails.', lines:[
             { s:'npc', who:'Acapulco merchant', t:'That galleon sails for Manila. The spices of the East are waiting.' },
             { s:'me', t:'Cross the Pacific to the East. I will sail to the ends of the world.' } ] }
@@ -34677,8 +34678,8 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Manila, Malacca and Goa. The Eastern spice sea is the last chapter of the circumnavigation.' },
       { n:4, ttl:'Manila · Malacca · Goa — Eastern Spice Sea', short:'Manila · Goa', banner:'Dock at Manila · Malacca · Goa',
         beats:[
-          { tag:'🌿 Manila Bay · Spice Galleon', scene:'The warehouses of Manila overflow with spice and silk. Spanish and Portuguese flags fly on every side.', lines:[
-            { s:'npc', who:'Manila sailor', t:'Spice fleets run between Malacca and Goa. We should cut between them.' },
+          { tag:'⛵ Pacific · To the Eastern Spice Sea', scene:'Following the Acapulco galleons you cross the Pacific. Beyond lies the spice sea of Manila, Malacca and Goa.', lines:[
+            { s:'npc', who:'First mate', t:'Spice fleets run from Manila to Malacca and Goa. We should cut between them.' },
             { s:'me', t:'The Golden Hind will leave its name on the Eastern spice sea too.' } ] },
           { tag:'⚔ Strait of Malacca · Off Goa', scene:'Ships at anchor in the strait open fire at once. Flames paint the spice warehouses red.', lines:[
             { s:'npc', who:'Goa helmsman', t:'We have the Eastern spices aboard! Now only the turn west is left.' },
@@ -34692,9 +34693,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Return to London. Cross the Cape of Good Hope to the home port.' },
       { n:5, ttl:'Return to London — Circumnavigation', short:'Return to London', banner:'Return to London',
         beats:[
-          { tag:'🏴 London Port · Harbour of Mist', scene:'Out of the mist a scorched galleon enters London harbour. The deck smells of spice.', lines:[
-            { s:'npc', who:'People of London', t:'Drake is back! He sailed all the way around the world!' },
-            { s:'me', t:'I will report to the Queen. The Golden Hind has come round the world.' } ] },
+          { tag:'🏴 Cape of Good Hope · Homeward to London', scene:'Laden with spice, the Golden Hind rounds the Cape of Good Hope and turns north. The mist of London awaits.', lines:[
+            { s:'npc', who:'First mate', t:'Past the Cape, home London is close. The world has come full circle.' },
+            { s:'me', t:'I will report to the Queen. The Golden Hind returns to London round the world.' } ] },
           { tag:'👑 Greenwich Court · Banquet', scene:'The Queen hangs a golden chain on you. The hall brims with tales of the galleon.', lines:[
             { s:'npc', who:'Queen Elizabeth I', t:'You taught England not to fear the sea.' },
             { s:'me', t:'I will ready the next voyage. The sea is still wide.' } ] }
@@ -34731,9 +34732,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Cape Verde, Havana and Santo Domingo. The Atlantic ladder to the Caribbean.' },
       { n:2, ttl:'Cape Verde · Havana · Santo Domingo — Caribbean Bases', short:'Cape Verde · Caribbean', banner:'Dock at Cape Verde · Havana · Santo Domingo',
         beats:[
-          { tag:'🌴 Atlantic · Cape Verde', scene:'At the salt pans of Cape Verde you fill water and salt. The Atlantic trades wind the sails.', lines:[
-            { s:'npc', who:'Cape Verde captain', t:'This island is a ladder for those who cross the Atlantic. West lies the Caribbean.' },
-            { s:'me', t:'The stepping stone is secured. Now let us look at the New World bases.' } ] },
+          { tag:'🌴 Atlantic · The Ladder to the Caribbean', scene:'The expedition ship leaves the Thames and stands out into the Atlantic. Cape Verde is the ladder to the Caribbean.', lines:[
+            { s:'npc', who:'Surveyor', t:'Cape Verde is the ladder across the Atlantic. From there go on to Havana and Santo Domingo.' },
+            { s:'me', t:'One rung at a time, I will reach the bases of the New World.' } ] },
           { tag:'🏰 Havana · Santo Domingo', scene:'Spanish treasure ships crowd Havana. The cathedral of Santo Domingo reflects in the water.', lines:[
             { s:'npc', who:'Santo Domingo clerk', t:'Visiting the heart of Spanish rule? The Caribbean routes are already ours.' },
             { s:'me', t:'I seek land, not treasure. Let us follow the legends of the South American coast.' } ] }
@@ -34746,7 +34747,7 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — The South American coast and inland. Clues to the golden city lie scattered.' },
       { n:3, ttl:'South America — Tracing the Legend', short:'South American Coast', banner:'Collect 2 documents',
         beats:[
-          { tag:'🌋 Orinoco River · Rumours of Gold', scene:'A river bends through dense rainforest. From the ships you hear tales of a golden city.', lines:[
+          { tag:'🌋 South American Coast · Rumours of Gold', scene:'Along the South American coast the expedition chases old journals and rumours of ruins. Beyond the Andes hides a golden city.', lines:[
             { s:'npc', who:'Orinoco fisherman', t:'The golden city lies beyond the Andes, upriver they say. But you need proof to find it.' },
             { s:'me', t:'Legends are proven by tokens. Let us gather discoveries and old papers of the coast.' } ] },
           { tag:'📜 Caribbean Coast · Old Journals', scene:'Fragments of old voyage journals come out of caves and ruins. The paper smells of salt and decay.', lines:[
@@ -34761,9 +34762,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Lisbon and Venice. Verify this chart in the map rooms of the Old World.' },
       { n:4, ttl:'Lisbon · Venice — Verifying the Old World Charts', short:'Lisbon · Venice', banner:'Dock at Lisbon and Venice',
         beats:[
-          { tag:'📚 Lisbon Map Room · Navigation Hall', scene:'Shelves of Atlantic charts pile up in the Lisbon map room. A scholar examines the new chart closely.', lines:[
-            { s:'npc', who:'Lisbon mapmaker', t:'This coastline is new, and it disagrees with our charts. We must make one map of both.' },
-            { s:'me', t:'Atlantic charts are here; Eastern charts I hear are in Venice.' } ] },
+          { tag:'📚 Atlantic · To the Old World Map Rooms', scene:'With the clues aboard you sail back to the Old World. The map rooms of Lisbon and Venice must verify this chart.', lines:[
+            { s:'npc', who:'Expedition clerk', t:'The map rooms of Lisbon and Venice will verify this coastline.' },
+            { s:'me', t:'Atlantic charts are in Lisbon; Eastern charts I hear are in Venice.' } ] },
           { tag:'🚢 Venice · The Arsenale', scene:'At the Arsenale surveyors turn a round mapping instrument and compare longitudes.', lines:[
             { s:'npc', who:'Venetian surveyor', t:'Set the Mediterranean chart beside the Atlantic and your route proves true.' },
             { s:'me', t:'The Old World charts are verified. Now return to London and complete the record.' } ] }
@@ -34776,9 +34777,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Return to London. The record that proves a sea empire nears completion.' },
       { n:5, ttl:'Return to London — The Great Voyage Record', short:'Return to London', banner:'Return to London',
         beats:[
-          { tag:'🏰 London · Royal Library', scene:'In the London library new charts and journals spread out. Court scholars hold their breath over the map.', lines:[
-            { s:'npc', who:'Court scholar', t:'The chart of the New World is finished. This record will last a hundred years.' },
-            { s:'me', t:'I found no legend, but I left a map larger than any legend.' } ] },
+          { tag:'🏰 Thames · Return to London', scene:'Carrying the verified chart and journals, the ship enters the Thames. Lanterns burn in the Royal Library of London.', lines:[
+            { s:'npc', who:'Expedition clerk', t:'A new chart and journal await in the Royal Library. Let us finish the record.' },
+            { s:'me', t:'I found no legend, but I will leave a map larger than any legend.' } ] },
           { tag:'🗺 Greenwich · Great Voyage Record', scene:'The Queen asks the title of the new chart. Sails show beyond the London mist.', lines:[
             { s:'npc', who:'Queen Elizabeth I', t:'Only those who draw roads on unknown seas leave a name. Truly remarkable.' },
             { s:'me', t:'I will float the ships of England on this chart.' } ] }
@@ -34815,9 +34816,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Goa and Hormuz. Continue the astronomical observations in the Indian Ocean.' },
       { n:2, ttl:'Goa · Hormuz — Indian Ocean Astronomy', short:'Goa · Hormuz', banner:'Dock at Goa and Hormuz',
         beats:[
-          { tag:'⭐ Goa · Observatory Roof', scene:'The night sky over the Indian Ocean opens wide. Ricci raises a quadrant to measure a star.', lines:[
-            { s:'npc', who:'Goa astronomer', t:'The stars here differ from the northern sky. Let us keep the records.' },
-            { s:'me', t:'Know the latitude and the sea road appears. West to the strait of Hormuz.' } ] },
+          { tag:'⭐ Indian Ocean · To Goa and Hormuz', scene:'With the Macao draft chart in hand you raise sail for the Indian Ocean. The observatory of Goa and the strait of Hormuz are next.', lines:[
+            { s:'npc', who:'Jesuit brother', t:'Let us record the star altitudes at the observatory of Goa and the strait of Hormuz.' },
+            { s:'me', t:'Know the latitude and the sea road appears. Let us go to the Indian Ocean.' } ] },
           { tag:'🧭 Hormuz · Mouth of the Persian Gulf', scene:'Passing the strait at the mouth of the Persian Gulf, Ricci sorts his voyage journal.', lines:[
             { s:'npc', who:'Hormuz merchant', t:'A Western priest drawing charts! The map rooms of Europe are in Lisbon and Venice.' },
             { s:'me', t:'Let us go to the map rooms of Europe and see whether East and West share one sky.' } ] }
@@ -34830,9 +34831,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Lisbon and Venice. Take up the cartography of Europe.' },
       { n:3, ttl:'Lisbon · Venice — European Cartography', short:'Lisbon · Venice', banner:'Dock at Lisbon and Venice',
         beats:[
-          { tag:'📚 Lisbon · Map Room', scene:'Shelves of Atlantic charts fill the Lisbon map room. Dusty charts are unrolled one by one.', lines:[
-            { s:'npc', who:'Lisbon mapmaker', t:'For a priest from the East, take this chart. But the New World is not yet surveyed.' },
-            { s:'me', t:'Then I will survey it. First let me consult the cartography of Venice.' } ] },
+          { tag:'📚 Europe · Home of Cartography', scene:'Carrying the Indian Ocean records, you sail for Europe. The map room of Lisbon and the workshops of Venice await.', lines:[
+            { s:'npc', who:'Jesuit brother', t:'The mapmakers of Lisbon and Venice will fit the Eastern chart to the Western ones.' },
+            { s:'me', t:'I will consult the cartography of Venice and lay East and West charts together.' } ] },
           { tag:'🚢 Venice · Chart Workshop', scene:'In a Venetian chart workshop maps are engraved on plates. Ricci lays the Eastern chart beside them.', lines:[
             { s:'npc', who:'Venetian cartographer', t:'Join the Eastern and Western charts and you would have a map without end.' },
             { s:'me', t:'Now it is time to measure the latitude of the New World myself.' } ] }
@@ -34845,9 +34846,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Havana and Callao. Survey the latitude of the New World.' },
       { n:4, ttl:'Havana · Callao — New World Latitude Survey', short:'Havana · Callao', banner:'Dock at Havana and Callao',
         beats:[
-          { tag:'🌴 Havana · Sky Observation', scene:'Under the Havana night sky Ricci measures the position of the stars. Tropical stars are sharp.', lines:[
-            { s:'npc', who:'Havana voyager', t:'If you take this latitude, can it connect with Europe?' },
-            { s:'me', t:'It joins in one map. Let us go south to Callao and keep measuring.' } ] },
+          { tag:'🌴 New World · Latitude Survey Route', scene:'With East and West charts laid together you cross the Atlantic. The night skies of Havana and Callao must be measured in person.', lines:[
+            { s:'npc', who:'Jesuit brother', t:'Measure the stars under the night skies of Havana and Callao.' },
+            { s:'me', t:'They will join in one map. Let us go south to Callao and keep measuring.' } ] },
           { tag:'⛰ Callao · Parallel of the Andes', scene:'Off Callao, Ricci watches the shadow of the Andes and records the line of latitude.', lines:[
             { s:'npc', who:'Callao astronomer', t:'Pacific and Atlantic — the two axes of longitude and latitude meet here.' },
             { s:'me', t:'The frame of the map aligns. Now return to Tianjin and Beijing to finish the world map.' } ] }
@@ -34860,9 +34861,9 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Tianjin and Beijing. Time to complete the Kunyu Wanguo Quantu.' },
       { n:5, ttl:'Tianjin · Beijing — The Kunyu Wanguo Quantu', short:'Tianjin · Beijing', banner:'Dock at Tianjin · Beijing',
         beats:[
-          { tag:'🏯 Beijing · Forbidden City Library', scene:'Ricci spreads a world map over six feet wide on the table. Scholars lean in and trace the degrees.', lines:[
-            { s:'npc', who:'Ming scholar', t:'The map of the world is this wide! Joseon and Japan, and the New World, all on one sheet.' },
-            { s:'me', t:'The world is one map. East and West now share the same coordinates.' } ] },
+          { tag:'🏯 To the Far East · Tianjin and Beijing', scene:'With the frame of the world map complete you head east. Dock at Tianjin, then travel overland into Beijing.', lines:[
+            { s:'npc', who:'Jesuit brother', t:'From Tianjin go overland into Beijing, and the Kunyu Wanguo Quantu can be finished.' },
+            { s:'me', t:'The chart that began at Macao will now cover the whole world.' } ] },
           { tag:'📜 Kunyu Wanguo Quantu · Complete', scene:'The smell of ink spreads through the library. Ricci draws the last coastline at the edge.', lines:[
             { s:'npc', who:'Jesuit brother', t:'The Kunyu Wanguo Quantu is complete, Father.' },
             { s:'me', t:'The chart begun in Macao finally covers the whole world.' } ] }
@@ -34899,8 +34900,8 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Cape Town and Zanzibar. The southern African route leads to the East Indies.' },
       { n:2, ttl:'Cape Town · Zanzibar — Opening the African Route', short:'Cape Town · Zanzibar', banner:'Dock at Cape Town and Zanzibar',
         beats:[
-          { tag:'🌊 Cape of Good Hope · Cape of Storms', scene:'Huge waves break on the rocks of the cape. The fluyt rolls as it rounds the southern tip.', lines:[
-            { s:'npc', who:'Dutch helmsman', t:'We have rounded the Cape! Restock and Zanzibar is close on the east coast.' },
+          { tag:'🌊 Atlantic · To the Cape of Good Hope', scene:'With the expedition fund aboard, the fluyt fleet slips out of the Amsterdam canals. The Cape of Good Hope awaits in the south.', lines:[
+            { s:'npc', who:'Company clerk', t:'Round the Cape, restock, and Zanzibar on the east coast is within reach.' },
             { s:'me', t:'Once this route opens, Europe halves its distance to the East.' } ] },
           { tag:'🏝 Zanzibar · Spice Island', scene:'Warehouses of cinnamon and clove open across Zanzibar. Ships of the east African coast gather.', lines:[
             { s:'npc', who:'Zanzibar merchant', t:'Cross the Indian Ocean from here and Goa and Malacca appear. The spice monopoly waits.' },
@@ -34929,8 +34930,8 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Macao and Nagasaki. Secure the trading bases of the Far East.' },
       { n:4, ttl:'Macao · Nagasaki — Far Eastern Trading Bases', short:'Macao · Nagasaki', banner:'Trade 4 times',
         beats:[
-          { tag:'⛪ Macao · Southern Port', scene:'A Dutch ship anchors before the Portuguese warehouse of Macao. Porcelain and tea await.', lines:[
-            { s:'npc', who:'Macao merchant', t:'Dutch! You want silk and tea? Nagasaki carries the same goods.' },
+          { tag:'⛪ Far Eastern Route · Macao and Nagasaki', scene:'Past Goa and Malacca you sail for the Far East. Word says the warehouses of Macao and Nagasaki overflow with silk and tea.', lines:[
+            { s:'npc', who:'Dutch captain', t:'Trading silk and tea at Macao and Nagasaki will fix our Far Eastern base.' },
             { s:'me', t:'I will widen the Far Eastern bases. Trade hard and fix the route.' } ] },
           { tag:'⚓ Nagasaki · Southern Port', scene:'Ships of Joseon and Japan gather at Nagasaki. Silver and silk chests pass back and forth.', lines:[
             { s:'npc', who:'Nagasaki official', t:'If Dutch ships settle in the Far East, the balance will change.' },
@@ -34944,8 +34945,8 @@ const CAMPAIGN_CORE = {
         clue:'Next clue — Return to Amsterdam. The route of the Golden Age is complete.' },
       { n:5, ttl:'Return to Amsterdam — The Golden Age', short:'Return to Amsterdam', banner:'Return to Amsterdam',
         beats:[
-          { tag:'⚓ Amsterdam · Canal Celebration', scene:'Spice scent clings to the deck of the fluyt home from the East. Crowds pour out along the canal.', lines:[
-            { s:'npc', who:'Citizen of Amsterdam', t:'Back from the East Indies! The price of spice has fallen by half!' },
+          { tag:'⚓ Indian Ocean · Homeward to Amsterdam', scene:'Laden with spice, the fluyt rounds the Cape of Good Hope and turns north. The canals of Amsterdam await.', lines:[
+            { s:'npc', who:'East India director', t:'When the spice ships enter the Amsterdam canals, the whole board changes.' },
             { s:'me', t:'Our route is open. Now to build the Golden Age of the republic.' } ] },
           { tag:'🏛 Amsterdam Exchange · Golden Age', scene:'The exchange roars. With the name of Maurits a new route enters the books.', lines:[
             { s:'npc', who:'East India director', t:'The new route of the maritime republic is complete. Let it bear your name.' },
@@ -34972,21 +34973,21 @@ const CAMPAIGN_COMMON = {
   ending:{ title:'Seal of the Great Voyage', text:'Southeast Asia and the Indian Ocean, the Middle East and Europe, the Americas and the Pacific — with the seals of all four seas gathered, you returned to the harbour you left. The harbour gave you the title Seal of the Great Voyage.' },
   groups:{
     east:{ name:'East Asia', ports:['macao','nagasaki','naha'],
-      beat:{ tag:'🏮 East Asian Waters · First Point of the Compass', scene:'Lanterns of the harbour waver on the water. The chart of the Eastern route unrolls.', lines:[
-        { s:'npc', who:'Navigator', t:'You have reached one of Macao, Nagasaki and Naha. The seal of the East is found.' },
-        { s:'me', t:'One seal in hand. Turn the compass needle to the next sea.' } ] } },
+      beat:{ tag:'🏮 East Asian Waters · Seal of the East', scene:'You unroll the chart of the Eastern route and raise sail. In Macao, Nagasaki or Naha sleeps the seal of the East.', lines:[
+        { s:'npc', who:'Navigator', t:'Dock at one of Macao, Nagasaki and Naha, and the seal of the East is yours.' },
+        { s:'me', t:'East to find the seal. Turn the compass needle.' } ] } },
     south:{ name:'Southeast Asia and the Indian Ocean', ports:['malacca','goa','batavia'],
-      beat:{ tag:'🌿 Southeast Asia · Spice Wind', scene:'The smell of pepper and clove fills the harbour. Spice ships cross the strait back and forth.', lines:[
-        { s:'npc', who:'Navigator', t:'You have reached one of Malacca, Goa and Jakarta. The seal of the spice route.' },
-        { s:'me', t:'The wind of the Indian Ocean is ours. On to the western sea.' } ] } },
+      beat:{ tag:'🌿 Southeast Asia and the Indian Ocean · Spice Route', scene:'The smell of pepper and clove rides the waves. In Malacca, Goa or Jakarta lies the seal of the spice route.', lines:[
+        { s:'npc', who:'Navigator', t:'Dock at one of Malacca, Goa and Jakarta, and the seal of the spice route comes to hand.' },
+        { s:'me', t:'Raise sail to catch the wind of the Indian Ocean.' } ] } },
     west:{ name:'Middle East and Europe', ports:['lisbon','venice','istanbul'],
-      beat:{ tag:'🏰 Middle East and Europe · Edge of the Atlantic', scene:'The harbours of Lisbon, Venice and Istanbul link the Mediterranean and the Atlantic.', lines:[
-        { s:'npc', who:'Navigator', t:'You have reached one of Lisbon, Venice and Istanbul. The seal of the West.' },
-        { s:'me', t:'Past the gate of Europe. Now turn the sails to the New World.' } ] } },
+      beat:{ tag:'🏰 Middle East and Europe · Gate of the West', scene:'You turn the sails toward the West, where the Mediterranean meets the Atlantic. Lisbon, Venice or Istanbul holds the seal of the West.', lines:[
+        { s:'npc', who:'Navigator', t:'Dock at one of Lisbon, Venice and Istanbul for the seal of the West.' },
+        { s:'me', t:'Past the gate of Europe, then on to the New World.' } ] } },
     america:{ name:'The Americas and the Pacific', ports:['havana','callao','acapulco'],
-      beat:{ tag:'🌴 Americas and Pacific · Shores of the New World', scene:'Palms of Havana, the Andes above Callao, the Pacific at Acapulco all spread before you.', lines:[
-        { s:'npc', who:'Navigator', t:'You have reached one of Havana, Callao and Acapulco. The seal of the New World.' },
-        { s:'me', t:'All the way to the Pacific. Now it is time to sail home.' } ] } }
+      beat:{ tag:'🌴 The Americas and the Pacific · Shores of the New World', scene:'Across the Atlantic you head for the shores of the New World. Havana, Callao or Acapulco holds the seal of the New World.', lines:[
+        { s:'npc', who:'Navigator', t:'Dock at one of Havana, Callao and Acapulco for the seal of the New World.' },
+        { s:'me', t:'All the way to the Pacific to take the last seal.' } ] } }
   },
   themes:[
     { key:'compass', name:'Compass Clue', icon:'🧭',
@@ -35027,8 +35028,8 @@ const CAMPAIGN_COMMON = {
     clue:'Next clue — the compass pointing to {g1}. A voyage for the four seals begins.' },
   ch5:{ ttl:'Return to {home} — Seal of the Great Voyage', short:'Return to {home}', banner:'Return to {home}',
     beats:[
-      { tag:'⚓ {home} · The Long-Awaited Harbour', scene:'Sails of the returning ship appear far off {home}. People pour down to the quay.', lines:[
-        { s:'npc', who:'Harbour clerk', t:'You gathered the seals of all four seas! Your name enters the record.' },
+      { tag:'⚓ Homeward · Return to {home}', scene:'The seals of three seas are all in hand. Now turn the sails back to {home} harbour, where the voyage began.', lines:[
+        { s:'npc', who:'Navigator', t:'All three seals are gathered. Let us sail back to the harbour of {home}.' },
         { s:'me', t:'Around the world, and back to the harbour I left.' } ] },
       { tag:'🏅 Seal of the Great Voyage · Complete', scene:'The seals of four regions spread on the table. Everyone in the harbour calls your name.', lines:[
         { s:'npc', who:'Harbour clerk', t:'The Seal of the Great Voyage is complete. Its owner is you.' },
@@ -35395,6 +35396,7 @@ function campaignRenderModal(){
   const ch = chs[idx];
   const mode = _cmpView.mode || 'view';
   const prog = done ? total : idx + 1;
+  const beats = ch.beats || [];
   const chips = chs.map((c, i) => {
     const cls = done ? 'done' : (i < idx || (i === idx && C.cleared) ? 'done' : i === idx ? 'on' : '');
     return `<span class="celeb-step-chip ${cls}" data-ch="${i}">${i + 1}. ${esc(c.short)}</span>`;
@@ -35409,41 +35411,42 @@ function campaignRenderModal(){
       <div class="cmp-info reward" id="cmp-reward">🎁 Final title — 🏅 ${esc(meta.ending.title)} · all five chapters complete</div>
       <div class="cmp-acts"><button class="paper-btn" id="cmp-close-btn" onclick="closeGenericModal()">Close</button></div>`;
   } else if (C.cleared){
+    /* v3.9.51 — only after clearing: arrival / development beat (beats[1]) -> clear story -> reward -> next clue */
+    const arr = beats[1] || null;
+    const arrHtml = arr ? `<div class="celeb-dlg" id="cmp-arrival" data-beat="2" data-total="${beats.length}">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag" id="cmp-arrival-tag">${esc(arr.tag || ch.ttl)}</span><span class="celeb-dots" id="cmp-arrival-dots" role="img" aria-label="Story 2/${beats.length}"><i class="on"></i><i class="on now"></i></span></div>
+        ${arr.scene ? `<p class="celeb-scene" id="cmp-arrival-scene">${esc(arr.scene)}</p>` : ''}
+        <div class="celeb-lines" id="cmp-arrival-lines">${campaignDialogueLinesHtml(arr.lines)}</div>
+      </div>` : '';
     body = campaignHeadCardHtml(meta, ch, prog, total) +
-      `<div class="celeb-step-chips" id="cmp-chips">${chips}</div>
-      <div class="celeb-dlg" id="cmp-clear"><div class="celeb-dlg-top"><span class="celeb-scene-tag">✅ Chapter ${ch.n} complete</span></div>
+      `<div class="celeb-step-chips" id="cmp-chips">${chips}</div>` + arrHtml +
+      `<div class="celeb-dlg" id="cmp-clear"><div class="celeb-dlg-top"><span class="celeb-scene-tag">✅ Chapter ${ch.n} complete</span></div>
         <p class="celeb-scene">${esc(ch.clearScene)}</p>
         <div class="celeb-lines">${campaignDialogueLinesHtml([{ s:'npc', who: ch.clearSay.who, t: ch.clearSay.t }])}</div></div>
+      <div class="cmp-info reward" id="cmp-reward">🎁 Reward — ${esc(ch.rewardText)}</div>
       <div class="cmp-info clue" id="cmp-clue">🧭 ${esc(ch.clue)}</div>
       <div class="cmp-acts"><button class="primary" id="campaign-next-btn" onclick="campaignAdvanceChapter()">${idx === total - 1 ? '🌅 Finish the Grand Voyage' : 'Next chapter ▶'}</button>
         <button class="paper-btn" id="cmp-close-btn" onclick="closeGenericModal()">Close</button></div>`;
   } else {
-    const beats = ch.beats || [];
-    const bi = Math.max(0, Math.min(beats.length - 1, _cmpView.beat || 0));
-    _cmpView.beat = bi;
-    const bt = beats[bi] || {};
-    const dots = beats.map((_, i) => `<i class="${i <= bi ? 'on' : ''}${i === bi ? ' now' : ''}"></i>`).join('');
-    const isLast = bi >= beats.length - 1;
-    const dlg = `<div class="celeb-dlg" id="cmp-dialogue" data-beat="${bi + 1}" data-total="${beats.length}">
-        <div class="celeb-dlg-top"><span class="celeb-scene-tag" id="cmp-scene-tag">${esc(bt.tag || ch.ttl)}</span><span class="celeb-dots" id="cmp-dots" role="img" aria-label="Story ${bi + 1}/${beats.length}">${dots}</span></div>
+    /* v3.9.51 — while the chapter is not cleared (view/intro) show only the opening beat (beats[0]); lock beats[1] and the next clue */
+    _cmpView.beat = 0;
+    const bt = beats[0] || {};
+    const dlg = `<div class="celeb-dlg" id="cmp-dialogue" data-beat="1" data-total="1" data-locked="1">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag" id="cmp-scene-tag">${esc(bt.tag || ch.ttl)}</span><span class="celeb-dots" id="cmp-dots" role="img" aria-label="Story 1/1"><i class="on now"></i></span></div>
         ${bt.scene ? `<p class="celeb-scene" id="cmp-scene">${esc(bt.scene)}</p>` : ''}
         <div class="celeb-lines" id="cmp-lines">${campaignDialogueLinesHtml(bt.lines)}</div>
       </div>`;
     if (mode === 'intro'){
       body = campaignHeadCardHtml(meta, ch, prog, total) +
         `<div class="celeb-step-chips" id="cmp-chips">${chips}</div>` + dlg +
-        (isLast
-          ? `<div class="cmp-acts"><button class="primary" id="cmp-begin-btn" onclick="closeGenericModal()">⛵ Begin this chapter</button></div>`
-          : `<div class="celeb-acts"><button class="primary sc-btn" id="cmp-next-beat" onclick="campaignModalNextBeat()"><b>Next ▶</b><div class="sc-sub ok">Story ${bi + 1}/${beats.length}</div></button></div>`) +
-        `<div class="cmp-info reward" id="cmp-reward">🎯 Goal — ${esc(campaignGoalStatus(ch.goal).text)} · 🎁 ${esc(ch.rewardText)}</div>`;
+        `<div class="cmp-info reward" id="cmp-reward">🎯 Goal — ${esc(campaignGoalStatus(ch.goal).text)} · 🎁 ${esc(ch.rewardText)}</div>
+        <div class="cmp-acts"><button class="primary" id="cmp-begin-btn" onclick="closeGenericModal()">⛵ Begin this chapter</button></div>`;
     } else {
       const st = campaignGoalStatus(ch.goal);
       body = campaignHeadCardHtml(meta, ch, prog, total) +
         `<div class="celeb-step-chips" id="cmp-chips">${chips}</div>` + dlg +
-        (isLast ? '' : `<div class="celeb-acts"><button class="primary sc-btn" id="cmp-next-beat" onclick="campaignModalNextBeat()"><b>Next ▶</b><div class="sc-sub ok">Story ${bi + 1}/${beats.length}</div></button></div>`) +
         `<div class="celeb-goal${st.ok ? ' ok' : ''}" id="cmp-goal">🎯 Goal — ${esc(st.text)}</div>
         <div class="cmp-info" id="cmp-hint">💡 ${esc(ch.hint)}</div>
-        <div class="cmp-info clue" id="cmp-clue">🧭 ${esc(ch.clue)}</div>
         <div class="cmp-info reward" id="cmp-reward">🎁 Reward — ${esc(ch.rewardText)}</div>
         <div class="cmp-acts"><button class="paper-btn" id="cmp-close-btn" onclick="closeGenericModal()">Close</button></div>`;
     }
@@ -35457,7 +35460,7 @@ function openCampaignModal(){
   campaignRenderModal();
 }
 function campaignModalNextBeat(){
-  _cmpView.beat = (_cmpView.beat || 0) + 1;
+  _cmpView.beat = 0;   // v3.9.51 — lock the unrevealed story beat (only beats[0] before clearing)
   if (typeof sfx === 'function') sfx('click');
   campaignRenderModal();
 }
@@ -35475,14 +35478,23 @@ function campaignOpenComplete(){
   const ch = chs[idx];
   if (C.cleared) return false;
   const isLast = idx === chs.length - 1;
+  const beats = ch.beats || [];
+  const arr = beats[1] || null;
   const lines = campaignApplyReward(ch.reward);
   C.cleared = true; C.clearedDay = state.dayCount || 0;
   addLog('📜 Campaign — ' + campaignChapterTitle(ch) + ' complete (' + lines.join(' · ') + ')');
   if (typeof v35History === 'function') v35History('campaign', '📜 ' + campaignChapterTitle(ch) + ' complete');
   if (typeof sfx === 'function') sfx('win');
   renderHUD(true);
+  /* v3.9.51 — only after clearing: arrival / development beat (beats[1]) -> clear story -> reward -> next clue */
+  const arrHtml = arr ? `<div class="celeb-dlg" id="cmp-arrival" data-beat="2" data-total="${beats.length}">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag" id="cmp-arrival-tag">${esc(arr.tag || ch.ttl)}</span><span class="celeb-dots" id="cmp-arrival-dots" role="img" aria-label="Story 2/${beats.length}"><i class="on"></i><i class="on now"></i></span></div>
+        ${arr.scene ? `<p class="celeb-scene" id="cmp-arrival-scene">${esc(arr.scene)}</p>` : ''}
+        <div class="celeb-lines" id="cmp-arrival-lines">${campaignDialogueLinesHtml(arr.lines)}</div>
+      </div>` : '';
   const html = `<div id="campaign-complete" class="cmp-modal" data-cid="${esc(C.cid || '')}" data-chapter="${idx}" data-last="${isLast ? 1 : 0}">
       ${campaignHeadCardHtml(campaignMeta(), ch, idx + 1, chs.length)}
+      ${arrHtml}
       <div class="celeb-dlg" id="cmp-clear-dlg">
         <div class="celeb-dlg-top"><span class="celeb-scene-tag">✅ Chapter ${ch.n} complete</span><span class="celeb-dots"><i class="on now"></i></span></div>
         <p class="celeb-scene">${esc(ch.clearScene)}</p>
