@@ -14046,6 +14046,19 @@ function superiorBeginFromCaptor(c, target, info){
   const icon = h ? h.id : (c.captorIcon || 'konishi');
   const faction = (h && h.faction) || target;
   const _src = (info && info.source === 'recruited') ? 'recruited' : 'surrender';   // v3.9.15 — accepting the enemy admiral's recruitment offer = 'recruited'
+  // v3.9.46 — defeated and captured, then enlisted/defected to the enemy: record the old superior as 'captured_defected' right before the swap (same person/faction re-appointment excluded)
+  const _oldSup = state.superior || null;
+  if (_oldSup && typeof recordFormerSuperior === 'function'){
+    const _samePerson = (String(_oldSup.name || '') === String(name || '')) && (String(_oldSup.faction || 'Independent') === String(faction || 'Independent'));
+    if (!_samePerson){
+      // homePortId (the old base) is preferred — prisonMoveTo already overwrote the new superior portId with the release port
+      recordFormerSuperior(_oldSup, 'captured_defected', {
+        portId: _oldSup.homePortId || _oldSup.portId || (state.player && state.player.curPort) || null,
+        defectVia: _src, captorName: name, captorFaction: faction
+      });
+      addLog(`📜 Former superior ${_oldSup.name} — parted after defeat when enlisted/defected (kept for the reunion record)`);
+    }
+  }
   state.superior = {
     name, faction, icon, portId: state.player.curPort, homePortId: state.player.curPort, accompanied: false,
     merit: 0, meritGoal: SUPERIOR_MERIT_GOAL, trust: _src === 'recruited' ? 42 : 38, salary: 24, source: _src, mission: null, promoCount: 0, recentStops: [], skims: 0, voyageBattle: null,
@@ -16241,7 +16254,18 @@ const SUPERIOR_REUNION_DUEL_LOSE_MORALE = 6;
 const SUPERIOR_REUNION_DEFY_REP = 8;
 const SUPERIOR_REUNION_DEFY_DIPLO = -12;
 const SUPERIOR_REUNION_WITHDRAW_MORALE = 5;
-const SUPERIOR_REUNION_EXIT_WAYS = ['indep_gift', 'indep', 'desert', 'coup_survived'];
+const SUPERIOR_REUNION_EXIT_WAYS = ['indep_gift', 'indep', 'desert', 'coup_survived', 'captured_defected'];
+/* v3.9.46 — captured_defected (defeated, captured, then enlisted/defected to the enemy) reunion values.
+   Bitter (duel, paid peace, cold parting) and acquaintance (greeting, gift, brief nod) reuse the existing reunion constants. */
+const SUPERIOR_REUNION_DEFECT_ROUTE_REP = 10;
+const SUPERIOR_REUNION_DEFECT_ROUTE_DIPLO = 12;
+const SUPERIOR_REUNION_DEFECT_ROUTE_TREASURE = 120;
+const SUPERIOR_REUNION_DEFECT_TOAST_MORALE = 12;
+const SUPERIOR_REUNION_DEFECT_TOAST_TRUST = 5;
+const SUPERIOR_REUNION_DEFECT_TOAST_DIPLO = 8;
+const SUPERIOR_REUNION_DEFECT_RETURN_TRUST = 8;
+const SUPERIOR_REUNION_DEFECT_RETURN_MORALE = 8;
+const SUPERIOR_REUNION_DEFECT_RETURN_REP = 4;
 let __fsReunionActiveId = null;
 let __fsReunionRetryTimer = null;
 
@@ -16293,7 +16317,13 @@ function recordFormerSuperior(s, exitWay, opts){
     lastMetDay: prev && prev.lastMetDay != null ? prev.lastMetDay : -999,
     patronClaimed: prev ? !!prev.patronClaimed : false,
     reconciled: prev ? !!prev.reconciled : false,
-    alive: !killed
+    alive: !killed,
+    /* v3.9.46 — captured_defected only (null/false for the other exit ways) */
+    defectVia: way === 'captured_defected' ? (opts.defectVia || (prev && prev.defectVia) || 'surrender') : null,
+    captorName: way === 'captured_defected' ? (opts.captorName || (prev && prev.captorName) || null) : null,
+    captorFaction: way === 'captured_defected' ? (opts.captorFaction || (prev && prev.captorFaction) || null) : null,
+    secretContact: prev ? !!prev.secretContact : false,
+    reinstated: prev ? !!prev.reinstated : false
   };
   if (prev) state.formerSuperiors[idx] = rec; else state.formerSuperiors.push(rec);
   return rec;
@@ -16522,7 +16552,21 @@ function formerSuperiorReunionReason(fs){
   if (!fs) return 'Discord';
   if (fs.exitWay === 'desert') return 'Desertion';
   if (fs.exitWay === 'coup_survived') return 'Mutiny';
+  if (fs.exitWay === 'captured_defected') return 'Enlisted by the enemy';
   return 'Discord';
+}
+/* v3.9.46 — captured_defected only: how my current faction stands with the old superior faction
+   same = back in the old faction · enemy = at odds with the old faction (relation −20 or lower) · other = third faction or ally */
+function formerSuperiorDefectRelation(fs){
+  if (!fs) return 'other';
+  const pf = (state && state.player && state.player.faction) || 'Independent';
+  const ff = fs.faction || 'Independent';
+  if (pf && pf !== 'Independent' && String(pf) === String(ff)) return 'same';
+  if (ff && ff !== 'Independent' && diploRelSafe(ff) <= -20) return 'enemy';
+  return 'other';
+}
+function formerSuperiorDefectCaptorName(fs){
+  return (fs && fs.captorName) ? String(fs.captorName) : 'the enemy admiral';
 }
 function formerSuperiorReunionBlocked(){ return !!document.querySelector('.modal-overlay.show'); }
 function superiorReunionScheduleRetry(){
@@ -16587,7 +16631,12 @@ function superiorReunionBadgeHtml(fs, tier){
   if (tier === 'hostile') return `😠 Bitter Standoff · ${formerSuperiorReunionReason(fs)}`;
   return `🙂 Former Superior · Trust then ${Math.round(Number(fs.trust) || 0)}`;
 }
-function superiorReunionQuote(tier){
+function superiorReunionQuote(tier, fs){
+  if (fs && fs.exitWay === 'captured_defected'){
+    if (tier === 'warm') return 'You live and returned… I know it was no choice of your own.';
+    if (tier === 'hostile') return 'Defeated, did you wear your sword upside down!';
+    return '…You were alive. That one word is enough.';
+  }
   if (tier === 'warm') return 'My former protégé now sails as a true admiral! Share a drink before you depart.';
   if (tier === 'hostile') return 'You dare drop anchor in my port after walking out on my command?';
   return 'You seem to fare well. Let us respect each other\'s waters.';
@@ -16597,6 +16646,7 @@ function superiorReunionExitLabel(fs){
   if (w === 'desert') return '🏃 Desertion';
   if (w === 'coup_survived') return '⚔ Mutiny';
   if (w === 'indep_gift') return '🚢 Parting Gift Independence';
+  if (w === 'captured_defected') return '🏳 Defeated, Enlisted';
   return '🚢 Independence Granted';
 }
 
@@ -16618,6 +16668,7 @@ function fseruExitKind(fs){
 }
 /* Main beats by tier — metCount 2+ branches the reunion lines, hostile branches by exitWay */
 function fseruMainBeats(fs, tier){
+  if (fs && fs.exitWay === 'captured_defected') return fseruDefectMainBeats(fs, tier);   // v3.9.46 — defeated & enlisted drama
   const nm = fseruNameOf(fs);
   const metN = Number(fs.metCount) || 1;
   const met = metN >= 2;
@@ -16703,6 +16754,7 @@ function fseruMainBeats(fs, tier){
 /* Reply beats for each choice (two scenes) */
 function fseruReplyBeats(fs, tier, choice, extra){
   extra = extra || {};
+  if (fs && fs.exitWay === 'captured_defected') return fseruDefectReplyBeats(fs, tier, choice, extra);   // v3.9.46 — defeated & enlisted reply beats
   if (tier === 'warm'){
     if (choice === 'drink') return [
       { tag:'🍶 Cups meet',
@@ -16834,6 +16886,7 @@ function fseruReplyBeats(fs, tier, choice, extra){
 }
 /* Choice buttons by tier */
 function fseruChoicesHtml(fs, tier){
+  if (fs && fs.exitWay === 'captured_defected') return fseruDefectChoicesHtml(fs, tier);   // v3.9.46 — defeated & enlisted choices
   const diploOk = formerSuperiorDiploEligible(fs);
   const fac = diploOk ? esc(fs.faction) : '';
   const chBtn = (key, id, b, sub, bad) => `<button class="paper-btn sc-btn celeb-choice" id="${id}" ${bad ? 'disabled' : ''} onclick="superiorReunionChoose('${key}')"><b>${b}</b><div class="sc-sub ${bad ? 'no' : 'ok'}">${sub}</div></button>`;
@@ -16862,6 +16915,395 @@ function fseruChoicesHtml(fs, tier){
     chBtn('pass', 'sv-ru-pass', '🚶 Give a brief nod and pass by', 'No change') +
     `</div>`;
 }
+/* ============================================================================
+   v3.9.46 — captured_defected (defeated and captured, then enlisted/defected to the enemy) reunion drama
+   · trust tier (mentor 75+ / acquaintance 40~74 / bitter <40) × current faction relation
+     same = back in the old faction · enemy = at odds with the old faction (relation −20 or lower) · other = third faction or ally
+   · mentor — secret sea route (defect_route) · cup of reconciliation (defect_toast) · road back (defect_return: reinstated if same, secret contact otherwise)
+   · acquaintance — lonely greeting (defect_greet) · keepsake gift (defect_gift) · brief nod (defect_pass)
+   · bitter — duel (duel) · paid recompense (apology) · cold parting (withdraw)
+============================================================================ */
+function fseruDefectMainBeats(fs, tier){
+  const metN = Number(fs.metCount) || 1;
+  const met = metN >= 2;
+  const nth = metN >= 3 ? `Already the ${metN}th time` : 'Already the second time';
+  if (tier === 'warm') return fseruDefectWarmBeats(fs, met, nth);
+  if (tier === 'hostile') return fseruDefectHostileBeats(fs, met, nth);
+  return fseruDefectNeutralBeats(fs, met, nth);
+}
+function fseruDefectWarmBeats(fs, met, nth){
+  const rel = formerSuperiorDefectRelation(fs);
+  const cap = formerSuperiorDefectCaptorName(fs);
+  const via = (fs && fs.defectVia === 'recruited') ? 'recruited' : 'surrender';
+  if (rel === 'same'){
+    return [
+      { tag:'⚓ Port quay · a banner returned',
+        scene:'A familiar uniform halts on the quay. Your old superior studies your banner for a long moment, then smiles a lonely smile.',
+        lines:[
+          { s:'npc', t: met ? `We meet again. ${nth} — this time it is not the enemy banner.` : '…You came back alive. Even after word reached me that you had boarded an enemy ship, here I stand today.' },
+          { s:'me', t:'…It was a shameful road. I cannot lift my head before you.' }
+        ] },
+      { tag:'🕯️ Old post · the empty watch',
+        scene:'Your old superior opens the fleet roster and traces the blank line left at your post.',
+        lines:[
+          { s:'npc', t:'That post stayed empty after you left. Whoever sat there in turn, it was always your post.' },
+          { s:'me', t:'Could I still be worthy to stand there again?' }
+        ] },
+      { tag:'🌊 No choice of your own',
+        scene:'Waves strike the end of the quay. Your old superior brushes the enemy mark left on your shoulder, and asks nothing.',
+        lines:[
+          { s:'npc', t:'You lost a fight, lost a ship, and bowed to stay alive. I know it was no choice of your own.' },
+          { s:'me', t:'…Thank you. This time I will not throw a ship away twice.' }
+        ] },
+      { tag:'🫡 So, what will it be now',
+        scene:'Your old superior holds out a hand. In that hand lies the old habit that once led you to your post.',
+        lines:[
+          { s:'npc', t:'Will you stand at my side again, or pass by as a mere guest?' }
+        ] }
+    ];
+  }
+  const openLine = met ? `We meet again. ${nth} — standing before me under an enemy banner.`
+    : (via === 'recruited' ? `${cap} made you an offer, and you took it. …Seeing you alive does me good.`
+                           : `${cap} beat you, and you raised the white flag. …You came back alive.`);
+  return [
+    { tag: rel === 'enemy' ? '⚔ Port quay · under an enemy banner' : '⚓ Port quay · a familiar banner',
+      scene: rel === 'enemy'
+        ? 'The banner above you is at odds with your old superior and his faction. Around you, men hold their breath for a moment — but he does not reach for his hilt.'
+        : 'Your banner is no longer his. Yet no spear is leveled at you. Your old superior looks at the unfamiliar banner for a long while.',
+      lines:[
+        { s:'npc', t: openLine },
+        { s:'me', t:'…I make no excuse. Only, before you, I bow my head.' }
+      ] },
+    { tag:'🌊 No choice of your own',
+      scene:'Your old superior does not blink at the word that you boarded an enemy ship. He looks at you now the way he did aboard ship long ago.',
+      lines:[
+        { s:'npc', t:'You lost a fight, lost a ship, and bowed to stay alive. I know it was no choice of your own.' },
+        { s:'me', t:'…Perhaps I came to this port only to hear that.' }
+      ] },
+    { tag:'🕯️ Even aboard another ship',
+      scene:'Your old superior sends his men aside and lowers his voice. The surf on the quay covers his words.',
+      lines:[
+        { s:'npc', t:'The post stayed empty after you left. Even on the day I heard you had taken another ship, I gave that post to no one.' },
+        { s:'me', t:'…Those words alone weigh heavy on my head.' }
+      ] },
+    { tag:'🤝 Today, you speak',
+      scene:'Your old superior neither extends a hand nor draws a blade. Only his eyes say that whatever is said here today will stay buried.',
+      lines:[
+        { s:'npc', t:'Even under an enemy banner, today is yours to speak. A cup, or the old road — say it.' }
+      ] }
+  ];
+}
+function fseruDefectNeutralBeats(fs, met, nth){
+  const rel = formerSuperiorDefectRelation(fs);
+  const cap = formerSuperiorDefectCaptorName(fs);
+  const via = (fs && fs.defectVia === 'recruited') ? 'recruited' : 'surrender';
+  if (rel === 'enemy'){
+    return [
+      { tag:'⚔ Port quay · an awkward meeting',
+        scene:'Every eye on the quay turns to the enemy banner at your mast. Your old superior waves his men back and stops three paces away.',
+        lines:[
+          { s:'npc', t: met ? `We meet again. ${nth} — you dare drop anchor in my port under an enemy banner.` : (via === 'recruited' ? `${cap} recruited you, I hear. …What do you want here.` : `${cap} beat you and you surrendered, I hear. Is being alive not enough for you.`) },
+          { s:'me', t:'…I came not to make excuses. Only to show my face.' }
+        ] },
+      { tag:'🔒 Three paces of distance',
+        scene:'Your old superior does not come closer. His hand stays by his hilt, and he speaks low.',
+        lines:[
+          { s:'npc', t:'For old times I spare you this one spot today. Say what you came to say and go. One step more and steel comes first.' },
+          { s:'me', t:'…Thank you. I will keep it short.' }
+        ] },
+      { tag:'⚔ Today I let you pass',
+        scene:'A cold wind crosses the quay. Your old superior gives your banner one last look, then turns his eyes away.',
+        lines:[
+          { s:'npc', t:'Cross me in this port again and the next time will be different.' }
+        ] }
+    ];
+  }
+  const restored = (rel === 'same');
+  return [
+    { tag: restored ? '⚓ Port quay · an awkward return' : '⚓ Port quay · a passing reunion',
+      scene: restored ? 'Your old superior looks at you for a long moment, then nods. Half gladness, half caution, in the same eyes.'
+        : 'An old face stops on the wharf. With no enemy banner this time, the look is almost glad.',
+      lines:[
+        { s:'npc', t: met ? `You again. ${nth} — whose banner do you carry this time.`
+          : restored ? '…So you came back. You boarded an enemy ship, and now you are back on this side.' : '…So you were alive. Word reached me that you boarded an enemy ship.' },
+        { s:'me', t: restored ? '…It took a long time to come back.' : '…It is a shameful state, but I wanted to show my face.' }
+      ] },
+    { tag:'🕯️ A lonely greeting',
+      scene:'Your old superior calmly reads out a few items of fleet news. The tale of the empty post blends quietly among them.',
+      lines:[
+        { s:'npc', t:'Your post stayed empty for a while. …Still, you stand here alive again, so that is enough.' },
+        { s:'me', t:'…Thank you. I make no excuse.' }
+      ] },
+    { tag:'🤝 Brief, yet alive',
+      scene:'Your old superior neither reaches out a hand nor turns his back.',
+      lines:[
+        { s:'npc', t:'I have my own errands today. Next time we meet, talk then.' }
+      ] }
+  ];
+}
+function fseruDefectHostileBeats(fs, met, nth){
+  const rel = formerSuperiorDefectRelation(fs);
+  const cap = formerSuperiorDefectCaptorName(fs);
+  const via = (fs && fs.defectVia === 'recruited') ? 'recruited' : 'surrender';
+  const accuse = via === 'recruited'
+    ? `${cap} offered, and you bowed on the spot. Defeated, did you wear your sword upside down!`
+    : `${cap} beat you, and you raised the white flag. Defeated, did you wear your sword upside down!`;
+  const sameOpen = '…So you came back. How am I to receive one who once boarded an enemy ship.';
+  const sinLine = (rel === 'same' ? accuse + ' ' : '') + 'The merit I piled up for you, the trust I set on you — was that the price for boarding an enemy ship that day.';
+  return [
+    { tag:'⚔ Port quay · a freezing stare',
+      scene:'The moment you take one step, your old superior\'s eyes flash. Around him, every man shifts a hand to his hilt.',
+      lines:[
+        { s:'npc', t: rel === 'same' ? sameOpen : accuse },
+        { s:'me', t: met ? `We meet again. ${nth} — I make no excuse.` : '…I make no excuse.' }
+      ] },
+    { tag:'🔥 The weight of old trust',
+      scene:'Your old superior takes one step closer, glaring at you with eyes that remember the uniform you wore.',
+      lines:[
+        { s:'npc', t: sinLine },
+        { s:'me', t:'…No words of mine could be an excuse.' }
+      ] },
+    { tag:'⚔ Settle it here?',
+      scene:'Your old superior steps forward with his hand on the hilt. His men form a ring, and a cold wind crosses the quay.',
+      lines:[
+        { s:'npc', t:'Kneel before me here, or cross blades with me — which will it be.' }
+      ] }
+  ];
+}
+/* captured_defected choice buttons — mentor 3 · acquaintance 3 · bitter 3 (duel · paid peace · cold parting) */
+function fseruDefectChoicesHtml(fs, tier){
+  const diploOk = formerSuperiorDiploEligible(fs);
+  const fac = diploOk ? esc(fs.faction) : '';
+  const rel = formerSuperiorDefectRelation(fs);
+  const chBtn = (key, id, b, sub, bad) => `<button class="paper-btn sc-btn celeb-choice" id="${id}" ${bad ? 'disabled' : ''} onclick="superiorReunionChoose('${key}')"><b>${b}</b><div class="sc-sub ${bad ? 'no' : 'ok'}">${sub}</div></button>`;
+  if (tier === 'warm'){
+    const same = (rel === 'same');
+    return `<div class="celeb-acts" id="sv-ru-choices" style="display:grid;grid-template-columns:1fr;gap:5px;">` +
+      chBtn('defect_route', 'sv-ru-defect-route', '🗺️ Ask your mentor for a secret sea route', `Renown +${SUPERIOR_REUNION_DEFECT_ROUTE_REP}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_DEFECT_ROUTE_DIPLO}` : ''} · exploration clue / small treasure`) +
+      chBtn('defect_toast', 'sv-ru-defect-toast', '🍶 Share a cup of reconciliation', `Morale +${SUPERIOR_REUNION_DEFECT_TOAST_MORALE} · Trust +${SUPERIOR_REUNION_DEFECT_TOAST_TRUST}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_DEFECT_TOAST_DIPLO}` : ''} · reconciled`) +
+      (same
+        ? chBtn('defect_return', 'sv-ru-defect-return', '🫡 Ask to be taken back — your old post', `Morale +${SUPERIOR_REUNION_DEFECT_RETURN_MORALE} · Trust +${SUPERIOR_REUNION_DEFECT_RETURN_TRUST} · Renown +${SUPERIOR_REUNION_DEFECT_RETURN_REP} · reinstated`)
+        : chBtn('defect_return', 'sv-ru-defect-return', '🫡 Open a road back — secret contact', `Trust +${SUPERIOR_REUNION_DEFECT_RETURN_TRUST} · Renown +${SUPERIOR_REUNION_DEFECT_RETURN_REP} · a secret line from enemy waters`)) +
+      `</div>`;
+  }
+  if (tier === 'hostile'){
+    const afford = (state.silver || 0) >= SUPERIOR_REUNION_APOLOGY_COST;
+    return `<div class="celeb-acts" id="sv-ru-choices" style="display:grid;grid-template-columns:1fr;gap:5px;">` +
+      chBtn('duel', 'sv-ru-duel', '⚔️ Face him squarely — duel', `A real duel · win: Renown +${SUPERIOR_REUNION_DUEL_REP}${diploOk ? ` · ${fac} ${SUPERIOR_REUNION_DUEL_DIPLO}` : ''} / lose: Morale −${SUPERIOR_REUNION_DUEL_LOSE_MORALE}`) +
+      chBtn('apology', 'sv-ru-apology', '🎁 Offer silver and pay for peace', afford ? `Ducats −${fmt(SUPERIOR_REUNION_APOLOGY_COST)}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_APOLOGY_DIPLO}` : ''} · reconcile (next reunion: acquaintance)` : `Need ${fmt(SUPERIOR_REUNION_APOLOGY_COST)} Ducats (you have ${fmt(state.silver || 0)})`, !afford) +
+      chBtn('withdraw', 'sv-ru-withdraw', '🚶 Part coldly', `Morale −${SUPERIOR_REUNION_WITHDRAW_MORALE} · warning of pursuit`) +
+      `</div>`;
+  }
+  const affordGift = (state.silver || 0) >= SUPERIOR_REUNION_GIFT_COST;
+  return `<div class="celeb-acts" id="sv-ru-choices" style="display:grid;grid-template-columns:1fr;gap:5px;">` +
+    chBtn('defect_greet', 'sv-ru-defect-greet', '🤝 Exchange a lonely greeting and faction news', `Renown +${SUPERIOR_REUNION_GREET_REP}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_GREET_DIPLO}` : ''} · sea tidings hint`) +
+    chBtn('defect_gift', 'sv-ru-defect-gift', '🎁 Exchange keepsake gifts', affordGift ? `Ducats −${SUPERIOR_REUNION_GIFT_COST} · Morale +${SUPERIOR_REUNION_GIFT_MORALE} · Renown +${SUPERIOR_REUNION_GIFT_REP}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_GIFT_DIPLO}` : ''}` : `Need ${SUPERIOR_REUNION_GIFT_COST} Ducats (you have ${fmt(state.silver || 0)})`, !affordGift) +
+    chBtn('defect_pass', 'sv-ru-defect-pass', '🚶 Give a brief nod and pass by', 'No change') +
+    `</div>`;
+}
+/* captured_defected reply beats — bitter apology and parting keep this drama even if the tier changes at once */
+function fseruDefectReplyBeats(fs, tier, choice, extra){
+  extra = extra || {};
+  if (choice === 'apology') return [
+    { tag:'🎁 On one knee, paying recompense',
+      scene:'You set a pouch of silver before your old superior and bow deeply. The noise of the quay falls still.',
+      lines:[
+        { s:'npc', t:'…Do you think that pouch washes away the day you boarded an enemy ship.' },
+        { s:'me', t:'It need not be washed away. I know now what I lost.' }
+      ] },
+    { tag:'🕊️ The grudge loosens',
+      scene:'Your old superior glares for a long moment, then nudges the pouch aside with his boot and sighs.',
+      lines:[
+        { s:'npc', t:'…Call at this port again, and I will not treat you as my old subordinate. I will receive you as a guest.' },
+        { s:'me', t:'Thank you, sir. Next reunion, I will come as an acquaintance.' }
+      ] }
+  ];
+  if (choice === 'withdraw') return [
+    { tag:'🚶 A cold parting',
+      scene:'You turn to slip out of the quay, and your old superior\'s voice follows at your back.',
+      lines:[
+        { s:'npc', t:'Running away! Do not show your face in my port again, you who boarded an enemy ship!' },
+        { s:'me', t:'…' }
+      ] },
+    { tag:'⚠️ A warning of pursuit',
+      scene:'A few men eye your ship and bar the quay. Nothing good will come of staying long.',
+      lines:[
+        { s:'npc', t:'Cross me in this port again and the next talk will be with steel.' }
+      ] }
+  ];
+  if (tier === 'warm'){
+    if (choice === 'defect_route') return [
+      { tag:'🗺️ An old chart spread on the table',
+        scene:'Your old superior pulls a folded chart from his breast pocket and spreads it out. Even while you sailed under the enemy, he seems to have kept it corrected.',
+        lines:[
+          { s:'npc', t:'I charted these waters over long years. Even aboard another ship, you should be able to read them.' },
+          { s:'me', t: extra.hint && extra.hint.got ? '…With these marks, I can find a clue to seas yet uncharted.' : 'This chart and the small chest — I shall put them to good use.' }
+        ] },
+      { tag:'🖋️ A mentor\'s advice',
+        scene:'Your old superior folds the chart into your hands and adds a word born of long experience.',
+        lines:[
+          { s:'npc', t:'The sea swallows the greedy first. Mind your supplies, read the weather, and above all care for your crew before your ship.' },
+          { s:'me', t:'I will remember it. Next time I will draw my own course on this chart.' }
+        ] }
+    ];
+    if (choice === 'defect_toast') return [
+      { tag:'🍶 A cup of reconciliation',
+        scene:'Your old superior fills a cup to the brim and slides it before you. Old spirits spread around it.',
+        lines:[
+          { s:'npc', t:'…Let that day be settled by emptying this cup. Even if you boarded an enemy ship, you stand alive before me, and that is enough.' },
+          { s:'me', t:'…I accept it gladly. Morale +12 · Trust +5.' }
+        ] },
+      { tag:'🕊️ An old bond returns',
+        scene:'Having emptied the cup, your old superior pats your shoulder twice. No grudge is left in that hand.',
+        lines:[
+          { s:'npc', t:'Call at this port again, and whether under an enemy banner or anything else, take this seat.' },
+          { s:'me', t:'Then I will come back with a face I am not ashamed of.' }
+        ] }
+    ];
+    if (choice === 'defect_return'){
+      if (extra.returnSame) return [
+        { tag:'🫡 Reinstated — your old post',
+          scene:'Your old superior opens the roster again and writes your name back on the line he had kept.',
+          lines:[
+            { s:'npc', t:'That post is still yours. From today I call that name again.' },
+            { s:'me', t:'…I will never stain that name again. Morale +8 · Trust +8 · Renown +4.' }
+          ] },
+        { tag:'⚓ Raising the old banner',
+          scene:'Your old superior puts the old fleet banner in your hand and points to the end of the quay.',
+          lines:[
+            { s:'npc', t:'Show me in my fleet what you learned aboard their ship.' },
+            { s:'me', t:'I will. This time I stay at your side to the end.' }
+          ] }
+      ];
+      return [
+        { tag:'🤫 Secret contact',
+          scene:'Your old superior sends his men aside and writes a hidden sign and a way to reach him on your palm.',
+          lines:[
+            { s:'npc', t:'Even aboard their ship, can you keep an ear for me. When the day comes, I will send a ship for you.' },
+            { s:'me', t:'…I will not forget that promise. Trust +8 · Renown +4.' }
+          ] },
+        { tag:'⚓ Until the day we meet again',
+          scene:'Your old superior pats your shoulder once as if nothing had happened, and ends the greeting.',
+          lines:[
+            { s:'npc', t:'Too many eyes here. Let us stop today. I will reach you first.' },
+            { s:'me', t:'…I will get back safely.' }
+          ] }
+      ];
+    }
+  }
+  if (tier === 'neutral'){
+    if (choice === 'defect_greet') return [
+      { tag:'🗺️ Whispers on the quay',
+        scene:'Your old superior folds the chart and looks out to sea. Truthfully, he wants to hear how things stood on your side.',
+        lines:[
+          { s:'npc', t:'Merchant ships have grown many in these waters. Spice and silk are rising in price. …And your side.' },
+          { s:'me', t:'Even a speck of news is precious out here.' }
+        ] },
+      { tag:'🤝 A brief farewell',
+        scene:'Your old superior tilts his chin toward your ship in farewell.',
+        lines:[
+          { s:'npc', t:'Fare well. Next time we meet in this port, we sit a while.' },
+          { s:'me', t:'Until then.' }
+        ] }
+    ];
+    if (choice === 'defect_gift') return [
+      { tag:'🎁 A token of an old bond',
+        scene:'From the tavern storeroom you bring out old parts and exchange them. The needles of two old compasses tremble alike.',
+        lines:[
+          { s:'npc', t:'Your compass and mine came from the same workshop. Take this one.' },
+          { s:'me', t:'This alone will not match its worth… let me add 50 Ducats.' }
+        ] },
+      { tag:'🍶 Cups lightly touch',
+        scene:'You turn the exchanged tokens in your hands and share a faint smile. The day you boarded the enemy ship still lies under the cup.',
+        lines:[
+          { s:'npc', t:'Old comrades are like this. Sell well and go.' },
+          { s:'me', t:'Thank you. Next time I will bring a finer gift.' }
+        ] }
+    ];
+    if (choice === 'defect_pass') return [
+      { tag:'🚶 A brief nod',
+        scene:'You dip your head slightly to your old superior and turn away. He answers with silence.',
+        lines:[
+          { s:'npc', t:'…May the sea stay calm for you.' },
+          { s:'me', t:'And for you.' }
+        ] }
+    ];
+  }
+  return [];
+}
+/* captured_defected choice handling — mentor and acquaintance use new keys, bitter shares the old keys (duel/apology/withdraw) */
+function superiorReunionChooseDefected(fs, choice, tier, diploOk, nm){
+  const fac = fs.faction;
+  const rel = formerSuperiorDefectRelation(fs);
+  let msg = '', extra = null;
+  if (tier === 'warm'){
+    if (choice === 'defect_route'){
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_DEFECT_ROUTE_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fac, SUPERIOR_REUNION_DEFECT_ROUTE_DIPLO);
+      let hintTxt = '', got = false;
+      try {
+        if (typeof collabGrantDiscoveryHint === 'function'){
+          const d = collabGrantDiscoveryHint();
+          if (d){ got = true; hintTxt = ` · 🗺 Secret chart — near ‘${d.name}’ (clue marked on the map)`; }
+        }
+      } catch (e){}
+      if (!got){
+        state.silver = (state.silver || 0) + SUPERIOR_REUNION_DEFECT_ROUTE_TREASURE;
+        hintTxt = ` · Small treasure chest +${fmt(SUPERIOR_REUNION_DEFECT_ROUTE_TREASURE)} Ducats`;
+      }
+      msg = `🗺️ Secret sea route from ${nm} — Renown +${SUPERIOR_REUNION_DEFECT_ROUTE_REP}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_DEFECT_ROUTE_DIPLO}` : ''}${hintTxt}`;
+      extra = { hint: { got } };
+    } else if (choice === 'defect_toast'){
+      state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_DEFECT_TOAST_MORALE, 0, 100);
+      fs.trust = clamp((Number(fs.trust) || 0) + SUPERIOR_REUNION_DEFECT_TOAST_TRUST, 0, 100);
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fac, SUPERIOR_REUNION_DEFECT_TOAST_DIPLO);
+      fs.reconciled = true;
+      msg = `🍶 A cup of reconciliation with ${nm} — Morale +${SUPERIOR_REUNION_DEFECT_TOAST_MORALE} · Trust +${SUPERIOR_REUNION_DEFECT_TOAST_TRUST}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_DEFECT_TOAST_DIPLO}` : ''} · old bond restored`;
+    } else if (choice === 'defect_return'){
+      const same = (rel === 'same');
+      fs.trust = clamp((Number(fs.trust) || 0) + SUPERIOR_REUNION_DEFECT_RETURN_TRUST, 0, 100);
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_DEFECT_RETURN_REP;
+      if (same){
+        state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_DEFECT_RETURN_MORALE, 0, 100);
+        fs.reinstated = true;
+        msg = `🫡 Reinstated by ${nm} — Morale +${SUPERIOR_REUNION_DEFECT_RETURN_MORALE} · Trust +${SUPERIOR_REUNION_DEFECT_RETURN_TRUST} · Renown +${SUPERIOR_REUNION_DEFECT_RETURN_REP} · your old post`;
+      } else {
+        fs.secretContact = true;
+        msg = `🤫 Secret line to ${nm} — Trust +${SUPERIOR_REUNION_DEFECT_RETURN_TRUST} · Renown +${SUPERIOR_REUNION_DEFECT_RETURN_REP} · a quiet channel from enemy waters`;
+      }
+      extra = { returnSame: same };
+    } else return null;
+  } else if (tier === 'neutral'){
+    if (choice === 'defect_greet'){
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_GREET_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fac, SUPERIOR_REUNION_GREET_DIPLO);
+      msg = `🤝 A lonely greeting with ${nm} — Renown +${SUPERIOR_REUNION_GREET_REP}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_GREET_DIPLO}` : ''} · 🌊 sea tidings hint`;
+    } else if (choice === 'defect_gift'){
+      if ((state.silver || 0) < SUPERIOR_REUNION_GIFT_COST){ toast(`🎁 You need ${SUPERIOR_REUNION_GIFT_COST} Ducats (you have ${fmt(state.silver || 0)})`, 2200); return null; }
+      state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_REUNION_GIFT_COST);
+      state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_GIFT_MORALE, 0, 100);
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_GIFT_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fac, SUPERIOR_REUNION_GIFT_DIPLO);
+      msg = `🎁 Keepsake gifts exchanged with ${nm} — Ducats −${SUPERIOR_REUNION_GIFT_COST} · Morale +${SUPERIOR_REUNION_GIFT_MORALE} · Renown +${SUPERIOR_REUNION_GIFT_REP}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_GIFT_DIPLO}` : ''}`;
+    } else if (choice === 'defect_pass'){
+      msg = `⛵ A brief nod to ${nm} and sail on — no change`;
+    } else return null;
+  } else {
+    if (choice === 'apology'){
+      if ((state.silver || 0) < SUPERIOR_REUNION_APOLOGY_COST){ toast(`🎁 You need ${SUPERIOR_REUNION_APOLOGY_COST} Ducats (you have ${fmt(state.silver || 0)})`, 2400); return null; }
+      state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_REUNION_APOLOGY_COST);
+      fs.reconciled = true;
+      fs.trust = Math.max(Number(fs.trust) || 0, SUPERIOR_REUNION_APOLOGY_TRUST);
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fac, SUPERIOR_REUNION_APOLOGY_DIPLO);
+      msg = `🎁 Paid recompense to ${nm} and made peace — Ducats −${fmt(SUPERIOR_REUNION_APOLOGY_COST)}${diploOk ? ` · ${fac} +${SUPERIOR_REUNION_APOLOGY_DIPLO}` : ''} · reconciled (next reunion: acquaintance)`;
+    } else if (choice === 'withdraw'){
+      state.morale = clamp((state.morale || 0) - SUPERIOR_REUNION_WITHDRAW_MORALE, 0, 100);
+      msg = `🚶 A cold parting from ${nm} — Morale −${SUPERIOR_REUNION_WITHDRAW_MORALE}`;
+    } else return null;
+  }
+  return { msg, extra };
+}
+
 /* Dialogue card + current beat / choices / reply beats */
 function superiorReunionHtml(fs){
   const tier = formerSuperiorReunionTier(fs);
@@ -16885,15 +17327,16 @@ function superiorReunionHtml(fs){
   }).join('');
   const head = `<div class="ps-head">
       ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
-      <div class="ps-say"><p><b>${esc(fs.name)}</b> — Former Superior${fs.faction ? ' · ' + esc(fs.faction) : ''}</p><p class="ps-quote" id="sv-ru-quote">“${esc(superiorReunionQuote(tier))}”</p></div>
+      <div class="ps-say"><p><b>${esc(fs.name)}</b> — Former Superior${fs.faction ? ' · ' + esc(fs.faction) : ''}</p><p class="ps-quote" id="sv-ru-quote">“${esc(superiorReunionQuote(tier, fs))}”</p></div>
     </div>
     <div class="ps-badges">
       <span class="ps-badge${tier === 'hostile' ? ' warn' : ''}" id="sv-ru-badge">${esc(superiorReunionBadgeHtml(fs, tier))}</span>
       ${superiorPersonaBadgeHtml({ icon: fs.portraitKey })}
       <span class="ps-badge dark" id="sv-ru-exit">${esc(superiorReunionExitLabel(fs))} · Meetings: ${fs.metCount || 1}</span>
       <span class="ps-badge dark" id="sv-ru-status">${esc(formerSuperiorStatusText(fs))}</span>
+      ${fs.secretContact ? `<span class="ps-badge dark" id="sv-ru-pledge">🤫 Secret contact</span>` : (fs.reinstated ? `<span class="ps-badge dark" id="sv-ru-pledge">🫡 Reinstatement promised</span>` : '')}
     </div>`;
-  const dlg = `<div class="celeb-dlg" id="sv-ru-dlg" data-tier="${tier}" data-phase="${isReply ? 'reply' : 'main'}" data-beat="${bi + 1}" data-total="${beats.length}">
+  const dlg = `<div class="celeb-dlg" id="sv-ru-dlg" data-tier="${tier}" data-exit="${esc(fs.exitWay || '')}" data-phase="${isReply ? 'reply' : 'main'}" data-beat="${bi + 1}" data-total="${beats.length}">
       <div class="celeb-dlg-top"><span class="celeb-scene-tag" id="sv-ru-scene-tag">${esc(bt.tag || '')}</span><span class="celeb-dots" id="sv-ru-dots" role="img" aria-label="Dialogue ${bi + 1}/${beats.length}">${dots}</span></div>
       ${bt.scene ? `<p class="celeb-scene" id="sv-ru-scene">${esc(bt.scene)}</p>` : ''}
       <div class="celeb-lines" id="sv-ru-lines">${lines}</div>
@@ -16954,6 +17397,16 @@ function superiorReunionFinish(){
   renderHUD(true); drawMap(); saveGame(true);
   return msg;
 }
+/* Bitter standoff — duel start (v3.9.45 original · shared with v3.9.46 captured_defected) */
+function superiorReunionStartDuel(fs){
+  if (!fs) return null;
+  const fid = fs.id;
+  const tier = formerSuperiorReunionTier(fs);
+  const snap = { name: fs.name, portraitKey: fs.portraitKey, faction: fs.faction };
+  closeSuperiorReunionModal();
+  startDuel(snap.name, { img: snap.portraitKey, kind: 'superior', faction: snap.faction || null, after: (win, cancelled) => superiorReunionDuelAfter(fid, win, cancelled) });
+  return { choice: 'duel', tier, name: fs.name, msg: `⚔ Duel with ${fs.name}`, duel: true };
+}
 /* Bitter standoff — duel outcome */
 function superiorReunionDuelAfter(fid, win, cancelled){
   if (!state) return;
@@ -16998,7 +17451,12 @@ function superiorReunionChoose(choice){
   const nm = fs.name;
   let msg = '';
   let extra = null;
-  if (tier === 'warm'){
+  if (fs.exitWay === 'captured_defected'){   // v3.9.46 — defeated & enlisted choices
+    if (tier === 'hostile' && choice === 'duel') return superiorReunionStartDuel(fs);
+    const _dr = superiorReunionChooseDefected(fs, choice, tier, diploOk, nm);
+    if (!_dr) return null;
+    msg = _dr.msg; extra = _dr.extra || null;
+  } else if (tier === 'warm'){
     if (choice === 'drink'){
       state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_DRINK_MORALE, 0, 100);
       const add = superiorReunionSupplyFit(SUPERIOR_REUNION_DRINK_SUPPLY);
@@ -17037,11 +17495,7 @@ function superiorReunionChoose(choice){
   } else if (tier === 'hostile'){
     if (choice === 'duel'){
       // v3.9.45 — real duel (startDuel): win Renown +8 · faction −12 / lose Morale −6
-      const fid = fs.id;
-      const snap = { name: fs.name, portraitKey: fs.portraitKey, faction: fs.faction };
-      closeSuperiorReunionModal();
-      startDuel(snap.name, { img: snap.portraitKey, kind: 'superior', faction: snap.faction || null, after: (win, cancelled) => superiorReunionDuelAfter(fid, win, cancelled) });
-      return { choice: 'duel', tier, name: nm, msg: `⚔ Duel with ${nm}`, duel: true };
+      return superiorReunionStartDuel(fs);
     } else if (choice === 'apology'){
       if ((state.silver || 0) < SUPERIOR_REUNION_APOLOGY_COST){ toast(`🎁 You need ${SUPERIOR_REUNION_APOLOGY_COST} Ducats (you have ${fmt(state.silver || 0)})`, 2400); return null; }
       state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_REUNION_APOLOGY_COST);

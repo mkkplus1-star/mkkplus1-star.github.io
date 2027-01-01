@@ -14119,6 +14119,19 @@ function superiorBeginFromCaptor(c, target, info){
   const icon = h ? h.id : (c.captorIcon || 'konishi');
   const faction = (h && h.faction) || target;
   const _src = (info && info.source === 'recruited') ? 'recruited' : 'surrender';   // v3.9.15 — 적장의 재등용 제안 수락은 'recruited'
+  // v3.9.46 — 전투 패배·포로 후 적에 등용/귀순: 새 상관으로 교체되기 직전 옛 상관을 'captured_defected'로 기록 (동일인·같은 세력 재임명은 제외)
+  const _oldSup = state.superior || null;
+  if (_oldSup && typeof recordFormerSuperior === 'function'){
+    const _samePerson = (String(_oldSup.name || '') === String(name || '')) && (String(_oldSup.faction || '무소속') === String(faction || '무소속'));
+    if (!_samePerson){
+      // prisonMoveTo 가 새 상관 s.portId 를 석방 항구로 덮어쓰기 전 위치 — homePortId(옛 본거지)를 우선 사용
+      recordFormerSuperior(_oldSup, 'captured_defected', {
+        portId: _oldSup.homePortId || _oldSup.portId || (state.player && state.player.curPort) || null,
+        defectVia: _src, captorName: name, captorFaction: faction
+      });
+      addLog(`📜 옛 상관 ${_oldSup.name} — 전투 패배 후 등용/귀순으로 곁을 떠남 (재회 기록에 남음)`);
+    }
+  }
   state.superior = {
     name, faction, icon, portId: state.player.curPort, homePortId: state.player.curPort, accompanied: false,
     merit: 0, meritGoal: SUPERIOR_MERIT_GOAL, trust: _src === 'recruited' ? 42 : 38, salary: 24, source: _src, mission: null, promoCount: 0, recentStops: [], skims: 0, voyageBattle: null,
@@ -16296,7 +16309,7 @@ function superiorIndepOfferLater(){
    v3.9.36 — 옛 상관 재회 이벤트 (#sv-reunion-modal · 친밀도 3단계)
    · 기록: state.formerSuperiors = [{ id, name, faction, portId, trust, exitWay, exitDay, persona, portraitKey,
         metCount, lastMetDay, patronClaimed, reconciled, alive }]
-     exitWay — indep_gift(총사령관 권유·전별 선물 독립) · indep(일반 독립 허가) · desert(야간 이탈 탈주) · coup_survived(하극상 생존)
+     exitWay — indep_gift(총사령관 권유·전별 선물 독립) · indep(일반 독립 허가) · desert(야간 이탈 탈주) · coup_survived(하극상 생존) · captured_defected(v3.9.46 — 전투 패배·포로 후 적에 등용/귀순)
    · 발동: 입항(enterCurrentPort → checkFormerSuperiorReunion) 시 해당 항구에 머무는 옛 상관(alive!==false) · 60일 쿨다운 · 다른 모달 없을 때
    · 등급: 은사(warm, 신뢰 75+) / 구면(neutral, 신뢰 40~74 · 화해 완료) / 앙금(hostile, 탈주·반란·신뢰 <40 미화해)
 ============================================================================ */
@@ -16326,7 +16339,18 @@ const SUPERIOR_REUNION_DUEL_LOSE_MORALE = 6;
 const SUPERIOR_REUNION_DEFY_REP = 8;
 const SUPERIOR_REUNION_DEFY_DIPLO = -12;
 const SUPERIOR_REUNION_WITHDRAW_MORALE = 5;
-const SUPERIOR_REUNION_EXIT_WAYS = ['indep_gift', 'indep', 'desert', 'coup_survived'];
+const SUPERIOR_REUNION_EXIT_WAYS = ['indep_gift', 'indep', 'desert', 'coup_survived', 'captured_defected'];
+/* v3.9.46 — captured_defected(전투 패배·포로 후 적에 등용/귀순) 재회 전용 수치.
+   앙금(일기토·배상 화해·결별)과 구면(안부·선물·목례)은 기존 재회 상수를 그대로 쓴다. */
+const SUPERIOR_REUNION_DEFECT_ROUTE_REP = 10;
+const SUPERIOR_REUNION_DEFECT_ROUTE_DIPLO = 12;
+const SUPERIOR_REUNION_DEFECT_ROUTE_TREASURE = 120;
+const SUPERIOR_REUNION_DEFECT_TOAST_MORALE = 12;
+const SUPERIOR_REUNION_DEFECT_TOAST_TRUST = 5;
+const SUPERIOR_REUNION_DEFECT_TOAST_DIPLO = 8;
+const SUPERIOR_REUNION_DEFECT_RETURN_TRUST = 8;
+const SUPERIOR_REUNION_DEFECT_RETURN_MORALE = 8;
+const SUPERIOR_REUNION_DEFECT_RETURN_REP = 4;
 let __fsReunionActiveId = null;
 let __fsReunionRetryTimer = null;
 
@@ -16380,7 +16404,13 @@ function recordFormerSuperior(s, exitWay, opts){
     lastMetDay: prev && prev.lastMetDay != null ? prev.lastMetDay : -999,
     patronClaimed: prev ? !!prev.patronClaimed : false,
     reconciled: prev ? !!prev.reconciled : false,
-    alive: !killed
+    alive: !killed,
+    /* v3.9.46 — captured_defected 전용 필드 (다른 exitWay 는 null/false) */
+    defectVia: way === 'captured_defected' ? (opts.defectVia || (prev && prev.defectVia) || 'surrender') : null,
+    captorName: way === 'captured_defected' ? (opts.captorName || (prev && prev.captorName) || null) : null,
+    captorFaction: way === 'captured_defected' ? (opts.captorFaction || (prev && prev.captorFaction) || null) : null,
+    secretContact: prev ? !!prev.secretContact : false,
+    reinstated: prev ? !!prev.reinstated : false
   };
   if (prev) state.formerSuperiors[idx] = rec; else state.formerSuperiors.push(rec);
   return rec;
@@ -16610,7 +16640,21 @@ function formerSuperiorReunionReason(fs){
   if (!fs) return '불화';
   if (fs.exitWay === 'desert') return '탈주';
   if (fs.exitWay === 'coup_survived') return '반란';
+  if (fs.exitWay === 'captured_defected') return '적에 등용';
   return '불화';
+}
+/* v3.9.46 — captured_defected 전용: 지금 내 소속이 옛 상관의 세력과 어떤 사이인지
+   same = 같은 편으로 돌아옴 · enemy = 옛 상관 세력과 적대/불화(우호도 −20 이하) · other = 제3세력·우방 */
+function formerSuperiorDefectRelation(fs){
+  if (!fs) return 'other';
+  const pf = (state && state.player && state.player.faction) || '무소속';
+  const ff = fs.faction || '무소속';
+  if (pf && pf !== '무소속' && String(pf) === String(ff)) return 'same';
+  if (ff && ff !== '무소속' && diploRelSafe(ff) <= -20) return 'enemy';
+  return 'other';
+}
+function formerSuperiorDefectCaptorName(fs){
+  return (fs && fs.captorName) ? String(fs.captorName) : '적장';
 }
 function formerSuperiorReunionBlocked(){ return !!document.querySelector('.modal-overlay.show'); }
 function superiorReunionScheduleRetry(){
@@ -16676,7 +16720,12 @@ function superiorReunionBadgeHtml(fs, tier){
   if (tier === 'hostile') return `😠 앙금 대치 · ${formerSuperiorReunionReason(fs)}`;
   return `🙂 옛 상관 · 당시 신뢰 ${Math.round(Number(fs.trust) || 0)}`;
 }
-function superiorReunionQuote(tier){
+function superiorReunionQuote(tier, fs){
+  if (fs && fs.exitWay === 'captured_defected'){
+    if (tier === 'warm') return '살아 돌아왔구나… 어쩔 수 없던 사정을 안다.';
+    if (tier === 'hostile') return '패배하고 칼을 거꾸로 들었느냐!';
+    return '…살아 있었군. 그 한마디면 충분하다.';
+  }
   if (tier === 'warm') return '내 제자가 이제 당당한 제독이 되었구나! 한잔 나누고 가거라.';
   if (tier === 'hostile') return '내 밑을 제멋대로 떠난 자가 감히 내 항구에 발을 들였나!';
   return '잘 지내는 모양이군. 서로의 항로를 존중하지.';
@@ -16686,6 +16735,7 @@ function superiorReunionExitLabel(fs){
   if (w === 'desert') return '🏃 탈주 출신';
   if (w === 'coup_survived') return '⚔ 하극상 출신';
   if (w === 'indep_gift') return '🚢 전별 선물 독립';
+  if (w === 'captured_defected') return '🏳 패배 후 적에 등용';
   return '🚢 독립 허가';
 }
 
@@ -16707,6 +16757,7 @@ function fseruExitKind(fs){
 }
 /* 등급별 본편 대화 비트 — metCount 2회 이상이면 재회 횟수 분기, 앙금은 exitWay 별 대사 분기 */
 function fseruMainBeats(fs, tier){
+  if (fs && fs.exitWay === 'captured_defected') return fseruDefectMainBeats(fs, tier);   // v3.9.46 — 패배·적 등용 전용 대화극
   const nm = fseruNameOf(fs);
   const metN = Number(fs.metCount) || 1;
   const met = metN >= 2;
@@ -16792,6 +16843,7 @@ function fseruMainBeats(fs, tier){
 /* 선택지별 반응 비트 (2장면) */
 function fseruReplyBeats(fs, tier, choice, extra){
   extra = extra || {};
+  if (fs && fs.exitWay === 'captured_defected') return fseruDefectReplyBeats(fs, tier, choice, extra);   // v3.9.46 — 패배·적 등용 전용 반응 비트
   const fac = fs.faction || '세력';
   if (tier === 'warm'){
     if (choice === 'drink') return [
@@ -16924,6 +16976,7 @@ function fseruReplyBeats(fs, tier, choice, extra){
 }
 /* 등급별 선택지 HTML */
 function fseruChoicesHtml(fs, tier){
+  if (fs && fs.exitWay === 'captured_defected') return fseruDefectChoicesHtml(fs, tier);   // v3.9.46 — 패배·적 등용 전용 선택지
   const diploOk = formerSuperiorDiploEligible(fs);
   const fac = diploOk ? esc(fs.faction) : '';
   const chBtn = (key, id, b, sub, bad) => `<button class="paper-btn sc-btn celeb-choice" id="${id}" ${bad ? 'disabled' : ''} onclick="superiorReunionChoose('${key}')"><b>${b}</b><div class="sc-sub ${bad ? 'no' : 'ok'}">${sub}</div></button>`;
@@ -16952,6 +17005,395 @@ function fseruChoicesHtml(fs, tier){
     chBtn('pass', 'sv-ru-pass', '🚶 짧게 목례하고 지나친다', '변화 없음') +
     `</div>`;
 }
+/* ============================================================================
+   v3.9.46 — captured_defected (전투 패배·포로 후 적에 등용/귀순) 전용 옛 상관 재회 대화극
+   · trust 등급(은사 75+ / 구면 40~74 / 앙금 <40) × 현재 소속 관계
+     same = 같은 편으로 돌아옴 · enemy = 옛 상관 세력과 적대/불화(우호 −20 이하) · other = 제3세력·우방
+   · 은사 — 비밀 해로(defect_route) · 화해의 잔(defect_toast) · 복귀 제안(defect_return: 같은 편이면 재신임 / 아니면 비밀 연락)
+   · 구면 — 쓸쓸한 안부(defect_greet) · 기념 선물(defect_gift) · 짧은 목례(defect_pass)
+   · 앙금 — 일기토(duel) · 배상 화해(apology) · 냉정한 결별(withdraw)
+============================================================================ */
+function fseruDefectMainBeats(fs, tier){
+  const metN = Number(fs.metCount) || 1;
+  const met = metN >= 2;
+  const nth = metN >= 3 ? `벌써 ${metN}번째인가` : '벌써 두 번째인가';
+  if (tier === 'warm') return fseruDefectWarmBeats(fs, met, nth);
+  if (tier === 'hostile') return fseruDefectHostileBeats(fs, met, nth);
+  return fseruDefectNeutralBeats(fs, met, nth);
+}
+function fseruDefectWarmBeats(fs, met, nth){
+  const rel = formerSuperiorDefectRelation(fs);
+  const cap = formerSuperiorDefectCaptorName(fs);
+  const via = (fs && fs.defectVia === 'recruited') ? 'recruited' : 'surrender';
+  if (rel === 'same'){
+    return [
+      { tag:'⚓ 항구 선창 · 돌아온 깃발',
+        scene:'낯익은 제복이 선창에 멈춰 선다. 옛 상관은 자네의 깃발을 오래 내려다보다가, 이내 쓸쓸하게 웃는다.',
+        lines:[
+          { s:'npc', t: met ? `또 보게 되었군. ${nth} — 이번에는 적의 깃발이 아니구나.` : '…살아 돌아왔구나. 자네가 적의 배에 올랐다는 말을 듣고도, 오늘 이 자리에 나와 섰다네.' },
+          { s:'me', t:'…부끄러운 길이었습니다. 상관님 앞에 고개를 들지 못하겠습니다.' }
+        ] },
+      { tag:'🕯️ 옛 자리 · 비어 있던 교대',
+        scene:'옛 상관은 함대 명부를 펼쳐, 자네 자리에 남아 있는 빈 줄을 손끝으로 짚는다.',
+        lines:[
+          { s:'npc', t:'자네가 떠난 뒤로 그 자리는 계속 비어 있었지. 누가 대신 앉아도, 그 자리는 늘 자네 자리였어.' },
+          { s:'me', t:'그 자리에 다시 설 자격이 제게 남아 있을까요.' }
+        ] },
+      { tag:'🌊 어쩔 수 없던 사정',
+        scene:'선창 끝으로 파도가 부딪힌다. 옛 상관은 자네 어깨에 남은 적의 깃발 자국을 가만히 쓸어 보더니, 아무것도 캐묻지 않는다.',
+        lines:[
+          { s:'npc', t:'싸우다 지고, 배를 잃고, 살아남으려 고개를 숙였겠지. 어쩔 수 없던 사정을 안다.' },
+          { s:'me', t:'…고맙습니다. 이번에는 배를 두 번 버리지 않겠습니다.' }
+        ] },
+      { tag:'🫡 자, 이제 어떻게 하겠나',
+        scene:'옛 상관이 손을 내민다. 그 손끝에는 오래된 습관처럼, 자네를 옛 자리로 이끄는 힘이 담겨 있다.',
+        lines:[
+          { s:'npc', t:'다시 내 곁에 서겠나. 아니면 그냥 지나가는 손님이겠나.' }
+        ] }
+    ];
+  }
+  const openLine = met ? `또 보게 되었군. ${nth} — 적의 깃발을 달고도 내 앞에 서다니.`
+    : (via === 'recruited' ? `${cap}의 등용을 받아들였다지. …살아서 얼굴을 보니 좋구나.`
+                           : `${cap}에 지고 백기를 들었다지. …살아 돌아왔구나.`);
+  return [
+    { tag: rel === 'enemy' ? '⚔ 항구 선창 · 적의 깃발 아래' : '⚓ 항구 선창 · 낯익은 깃발',
+      scene: rel === 'enemy'
+        ? '선창에 멈춰 선 자네의 깃발은 옛 상관의 세력과 맞서는 적의 깃발이다. 주위 사내들이 순간 숨을 죽이는데, 옛 상관은 칼자루에 손을 대지 않는다.'
+        : '자네의 깃발은 이제 옛 상관의 것이 아니다. 그러나 겨눈 창은 없다. 옛 상관은 낯선 깃발을 한참 바라본다.',
+      lines:[
+        { s:'npc', t: openLine },
+        { s:'me', t:'…변명하지 않겠습니다. 다만 상관님 앞에서는 고개를 숙이겠습니다.' }
+      ] },
+    { tag:'🌊 어쩔 수 없던 사정',
+      scene:'옛 상관은 자네가 적의 배에 올랐다는 말에도 눈 하나 깜빡이지 않는다. 오래전 배 위에서 보던 눈으로 지금의 자네를 본다.',
+      lines:[
+        { s:'npc', t:'싸우다 지고, 배를 잃고, 살아남으려 고개를 숙였겠지. 어쩔 수 없던 사정을 안다.' },
+        { s:'me', t:'…그 말씀을 들으려고 이 항구까지 왔는지 모르겠습니다.' }
+      ] },
+    { tag:'🕯️ 남의 배에 올랐어도',
+      scene:'옛 상관은 좌우를 물리고 목소리를 조금 낮춘다. 선창의 파도 소리가 그 말을 가린다.',
+      lines:[
+        { s:'npc', t:'자네가 떠난 뒤로 그 자리는 비어 있네. 남의 배에 올랐다는 말을 들은 날에도, 나는 그 자리를 다른 이에게 주지 않았어.' },
+        { s:'me', t:'…그 말씀만으로도 고개가 무겁습니다.' }
+      ] },
+    { tag:'🤝 오늘은 자네가 말하게',
+      scene:'옛 상관은 손을 내밀지도, 칼을 빼지도 않는다. 다만 오늘 이 자리에서 한 말은 묻어 두겠다는 눈빛이다.',
+      lines:[
+        { s:'npc', t:'적의 깃발을 달고 왔어도 오늘은 자네가 말하게. 한 잔 나누든, 옛 길을 묻든.' }
+      ] }
+  ];
+}
+function fseruDefectNeutralBeats(fs, met, nth){
+  const rel = formerSuperiorDefectRelation(fs);
+  const cap = formerSuperiorDefectCaptorName(fs);
+  const via = (fs && fs.defectVia === 'recruited') ? 'recruited' : 'surrender';
+  if (rel === 'enemy'){
+    return [
+      { tag:'⚔ 항구 선창 · 어색한 조우',
+        scene:'적의 깃발을 단 자네에게 선창의 시선이 몰린다. 옛 상관은 사내들을 손짓으로 물리더니, 석 자 거리를 두고 선다.',
+        lines:[
+          { s:'npc', t: met ? `또 만났군. ${nth} — 적의 깃발을 달고 내 항구에 발을 들였나.` : (via === 'recruited' ? `${cap}의 등용을 받았다지. …여기서 무엇을 바라는가.` : `${cap}에 지고 항복했다지. 살아 있는 것만으로는 부족한 걸 모르나.`) },
+          { s:'me', t:'…변명하려는 것이 아닙니다. 얼굴이나마 보이고 싶었습니다.' }
+        ] },
+      { tag:'🔒 석 자의 거리',
+        scene:'옛 상관은 더 다가오지 않는다. 손은 칼자루 곁에 둔 그대로, 낮게 말한다.',
+        lines:[
+          { s:'npc', t:'옛 정으로 오늘 이 자리만 봐주지. 여기서 할 말만 하고 가게. 그 이상 다가오면 칼이 먼저 나설 걸세.' },
+          { s:'me', t:'…고맙습니다. 길지 않게 말하겠습니다.' }
+        ] },
+      { tag:'⚔ 오늘은 그냥 지나가게 두지',
+        scene:'선창에 부는 바람이 차다. 옛 상관은 한 번 더 자네 깃발을 보더니 눈을 거둔다.',
+        lines:[
+          { s:'npc', t:'다음에 이 항구에서 마주치면, 그땐 방식이 다르다.' }
+        ] }
+    ];
+  }
+  const restored = (rel === 'same');
+  return [
+    { tag: restored ? '⚓ 항구 선착장 · 어색한 복귀' : '⚓ 항구 선착장 · 스쳐 가는 재회',
+      scene: restored ? '옛 상관은 자네를 한참 보다가 고개를 끄덕인다. 반가움과 경계가 절반씩 섞인 눈이다.'
+        : '부두에서 옛 얼굴이 멈춰 선다. 지난번과 달리 적의 깃발이 없어 진 게 반가운 표정이다.',
+      lines:[
+        { s:'npc', t: met ? `또 자네군. ${nth} — 이번엔 어느 편의 깃발을 달고 왔나.`
+          : restored ? '…돌아왔군. 적의 배에 올랐다가, 또 이쪽으로 왔단 말이지.' : '…살아 있었군. 적의 배에 올랐다는 소식은 들었다.' },
+        { s:'me', t: restored ? '…돌아오기까지 오래 걸렸습니다.' : '…부끄러운 처지입니다만, 얼굴을 보이고 싶었습니다.' }
+      ] },
+    { tag:'🕯️ 쓸쓸한 안부',
+      scene:'옛 상관은 함대 소식 몇 가지를 담담히 읊는다. 자네가 없던 동안의 빈자리 이야기도, 그 안에 슬쩍 섞여 있다.',
+      lines:[
+        { s:'npc', t:'자네 빈자리는 한동안 비어 있었지. …그래도 살아서 다시 서 있으니, 그걸로 되었다.' },
+        { s:'me', t:'…감사합니다. 변명은 하지 않겠습니다.' }
+      ] },
+    { tag:'🤝 짧게, 그러나 살아 있는 재회',
+      scene:'옛 상관은 손을 내밀지도, 그렇다고 등을 돌리지도 않는다.',
+      lines:[
+        { s:'npc', t:'오늘은 내 일이 있어 이만 가보네. 다음에 마주치면 그때 이야기하세.' }
+      ] }
+  ];
+}
+function fseruDefectHostileBeats(fs, met, nth){
+  const rel = formerSuperiorDefectRelation(fs);
+  const cap = formerSuperiorDefectCaptorName(fs);
+  const via = (fs && fs.defectVia === 'recruited') ? 'recruited' : 'surrender';
+  const accuse = via === 'recruited'
+    ? `${cap}의 등용을 받아 그 자리에서 목을 숙였다지. 패배하고 칼을 거꾸로 들었느냐!`
+    : `${cap}에 지고 백기를 들었다지. 패배하고 칼을 거꾸로 들었느냐!`;
+  const sameOpen = '…돌아오기는 했군. 적의 배에 올랐던 자를 내가 어떻게 맞아야 하나.';
+  const sinLine = (rel === 'same' ? accuse + ' ' : '') + '내가 쌓아 준 공적도, 내가 건 신뢰도, 그날 자네가 적의 배에 오르는 값이었나.';
+  return [
+    { tag:'⚔ 항구 선창 · 싸늘한 시선',
+      scene:'발걸음을 한 번 옮기자마자 옛 상관의 눈이 번뜩인다. 주위 사내들이 일제히 손을 칼자루로 옮긴다.',
+      lines:[
+        { s:'npc', t: rel === 'same' ? sameOpen : accuse },
+        { s:'me', t: met ? `또 뵙게 되었군요. ${nth} — 변명은 하지 않겠습니다.` : '…변명은 하지 않겠습니다.' }
+      ] },
+    { tag:'🔥 옛 신뢰의 무게',
+      scene:'옛 상관은 한 걸음 다가서며, 자네가 입던 옛 제복을 기억하는 눈으로 노려본다.',
+      lines:[
+        { s:'npc', t: sinLine },
+        { s:'me', t:'…무슨 말도 변명이 되지 않겠지요.' }
+      ] },
+    { tag:'⚔ 결판을 낼 것인가',
+      scene:'옛 상관은 칼자루를 쥔 채 한 걸음 다가선다. 사내들이 원을 그리고, 선창에 찬 바람이 스친다.',
+      lines:[
+        { s:'npc', t:'여기서 내 앞에 무릎을 꿇든가, 칼을 맞대든가 — 어느 쪽으로 하겠나.' }
+      ] }
+  ];
+}
+/* captured_defected 선택지 HTML — 은사 3 · 구면 3 · 앙금 3(일기토·배상 화해·냉정한 결별) */
+function fseruDefectChoicesHtml(fs, tier){
+  const diploOk = formerSuperiorDiploEligible(fs);
+  const fac = diploOk ? esc(fs.faction) : '';
+  const rel = formerSuperiorDefectRelation(fs);
+  const chBtn = (key, id, b, sub, bad) => `<button class="paper-btn sc-btn celeb-choice" id="${id}" ${bad ? 'disabled' : ''} onclick="superiorReunionChoose('${key}')"><b>${b}</b><div class="sc-sub ${bad ? 'no' : 'ok'}">${sub}</div></button>`;
+  if (tier === 'warm'){
+    const same = (rel === 'same');
+    return `<div class="celeb-acts" id="sv-ru-choices" style="display:grid;grid-template-columns:1fr;gap:5px;">` +
+      chBtn('defect_route', 'sv-ru-defect-route', '🗺️ 옛 스승의 비밀 해로를 청한다', `명성 +${SUPERIOR_REUNION_DEFECT_ROUTE_REP}${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_DEFECT_ROUTE_DIPLO}` : ''} · 탐험 단서/소형 보물`) +
+      chBtn('defect_toast', 'sv-ru-defect-toast', '🍶 화해의 잔으로 옛 정을 되새긴다', `사기 +${SUPERIOR_REUNION_DEFECT_TOAST_MORALE} · 신뢰 +${SUPERIOR_REUNION_DEFECT_TOAST_TRUST}${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_DEFECT_TOAST_DIPLO}` : ''} · 화해`) +
+      (same
+        ? chBtn('defect_return', 'sv-ru-defect-return', '🫡 재신임을 청한다 — 옛 자리로', `사기 +${SUPERIOR_REUNION_DEFECT_RETURN_MORALE} · 신뢰 +${SUPERIOR_REUNION_DEFECT_RETURN_TRUST} · 명성 +${SUPERIOR_REUNION_DEFECT_RETURN_REP} · 재신임`)
+        : chBtn('defect_return', 'sv-ru-defect-return', '🫡 복귀의 길을 연다 — 비밀 연락', `신뢰 +${SUPERIOR_REUNION_DEFECT_RETURN_TRUST} · 명성 +${SUPERIOR_REUNION_DEFECT_RETURN_REP} · 적진에서 몰래 연락할 길`)) +
+      `</div>`;
+  }
+  if (tier === 'hostile'){
+    const afford = (state.silver || 0) >= SUPERIOR_REUNION_APOLOGY_COST;
+    return `<div class="celeb-acts" id="sv-ru-choices" style="display:grid;grid-template-columns:1fr;gap:5px;">` +
+      chBtn('duel', 'sv-ru-duel', '⚔️ 당당히 맞선다 — 일기토', `진짜 일기토 · 승리 시 명성 +${SUPERIOR_REUNION_DUEL_REP}${diploOk ? ` · ${fac} 우호 ${SUPERIOR_REUNION_DUEL_DIPLO}` : ''} / 패배 시 사기 −${SUPERIOR_REUNION_DUEL_LOSE_MORALE}`) +
+      chBtn('apology', 'sv-ru-apology', '🎁 은화를 바치고 배상·화해한다', afford ? `은화 −${fmt(SUPERIOR_REUNION_APOLOGY_COST)}냥${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_APOLOGY_DIPLO}` : ''} · 화해 (다음 재회 구면)` : `은화 ${fmt(SUPERIOR_REUNION_APOLOGY_COST)}냥 필요 (보유 ${fmt(state.silver || 0)}냥)`, !afford) +
+      chBtn('withdraw', 'sv-ru-withdraw', '🚶 냉정하게 결별한다', `사기 −${SUPERIOR_REUNION_WITHDRAW_MORALE} · 추격 경고`) +
+      `</div>`;
+  }
+  const affordGift = (state.silver || 0) >= SUPERIOR_REUNION_GIFT_COST;
+  return `<div class="celeb-acts" id="sv-ru-choices" style="display:grid;grid-template-columns:1fr;gap:5px;">` +
+    chBtn('defect_greet', 'sv-ru-defect-greet', '🤝 쓸쓸한 안부와 세력권 소식을 나눈다', `명성 +${SUPERIOR_REUNION_GREET_REP}${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_GREET_DIPLO}` : ''} · 해역 동향 힌트`) +
+    chBtn('defect_gift', 'sv-ru-defect-gift', '🎁 옛 인연 기념 선물을 교환한다', affordGift ? `은화 −${SUPERIOR_REUNION_GIFT_COST}냥 · 사기 +${SUPERIOR_REUNION_GIFT_MORALE} · 명성 +${SUPERIOR_REUNION_GIFT_REP}${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_GIFT_DIPLO}` : ''}` : `은화 ${SUPERIOR_REUNION_GIFT_COST}냥 필요 (보유 ${fmt(state.silver || 0)}냥)`, !affordGift) +
+    chBtn('defect_pass', 'sv-ru-defect-pass', '🚶 짧게 목례하고 지나친다', '변화 없음') +
+    `</div>`;
+}
+/* captured_defected 반응 비트 — 앙금의 배상·결별은 선택 즉시 등급이 바뀌어도 이 대화극의 반응을 이어서 보여 준다 */
+function fseruDefectReplyBeats(fs, tier, choice, extra){
+  extra = extra || {};
+  if (choice === 'apology') return [
+    { tag:'🎁 무릎을 꿇고 배상한다',
+      scene:'옛 상관 앞에 은화 자루를 내려놓고 고개를 깊이 숙인다. 선창의 소음이 잠시 멎는다.',
+      lines:[
+        { s:'npc', t:'…그 은자루로 그날 자네가 적의 배에 오른 일이 씻겨질 줄 아는가.' },
+        { s:'me', t:'씻겨지지 않아도 좋습니다. 제가 무엇을 잃었는지 이제는 압니다.' }
+      ] },
+    { tag:'🕊️ 앙금이 풀리는 순간',
+      scene:'옛 상관은 한참을 노려보다가, 은자루를 발로 툭 밀어놓고 한숨을 내쉰다.',
+      lines:[
+        { s:'npc', t:'…다음에 이 항구에 들르면, 그때는 옛 부하로 대하지 않겠다. 손님으로 받아 주지.' },
+        { s:'me', t:'감사합니다, 상관님. 다음 재회는 구면으로 뵙겠습니다.' }
+      ] }
+  ];
+  if (choice === 'withdraw') return [
+    { tag:'🚶 냉정한 결별',
+      scene:'고개를 돌려 선창을 빠져나오려는데, 등 뒤에서 옛 상관의 목소리가 따라온다.',
+      lines:[
+        { s:'npc', t:'도망치는군! 적의 배에 올랐던 자가 내 항구에서 다시 얼굴을 비비지 마라!' },
+        { s:'me', t:'…' }
+      ] },
+    { tag:'⚠️ 추격 경고',
+      scene:'사내 몇이 자네 배 쪽을 노려보며 부두를 지켜선다. 오래 머물면 좋은 일은 없겠다.',
+      lines:[
+        { s:'npc', t:'다음에 이 항구에서 마주치면 그땐 칼로 이야기하겠다.' }
+      ] }
+  ];
+  if (tier === 'warm'){
+    if (choice === 'defect_route') return [
+      { tag:'🗺️ 탁자에 펼쳐진 옛 해도',
+        scene:'옛 상관은 제복 안주머니에서 접힌 해도를 꺼내 탁자에 펼친다. 자네가 적의 배에 있던 동안에도, 그는 이 해도를 고쳐 가며 아껴 둔 모양이다.',
+        lines:[
+          { s:'npc', t:'이곳은 내가 오래 항해하며 적어 둔 길이지. 남의 배에 올랐어도 자네라면 읽을 수 있겠지.' },
+          { s:'me', t: extra.hint && extra.hint.got ? '…이 표식이면 아직 밝히지 못한 해역의 단서가 되겠습니다.' : '이 해도와 상자, 모두 귀하게 쓰겠습니다.' }
+        ] },
+      { tag:'🖋️ 옛 스승의 조언',
+        scene:'옛 상관은 해도를 접어 자네 손에 쥐여 주고, 오랜 경험에서 우러난 말을 보탠다.',
+        lines:[
+          { s:'npc', t:'바다는 욕심을 부리는 자부터 삼킨다. 보급을 아끼고, 날씨를 읽고, 무엇보다 배보다 선원을 먼저 챙겨라.' },
+          { s:'me', t:'명심하겠습니다. 다음엔 이 해도에 제가 물길을 그려 오겠습니다.' }
+        ] }
+    ];
+    if (choice === 'defect_toast') return [
+      { tag:'🍶 화해의 잔',
+        scene:'옛 상관은 잔을 가득 채워 자네 앞에 밀어 놓는다. 잔 주위로 오래된 술 향이 번진다.',
+        lines:[
+          { s:'npc', t:'…그날의 일은 이 잔을 비우는 것으로 접자. 적의 배에 올랐어도, 살아서 내 앞에 선 것이면 되었다.' },
+          { s:'me', t:'…감사히 받겠습니다. 사기 +12 · 신뢰 +5.' }
+        ] },
+      { tag:'🕊️ 옛 정이 돌아오는 순간',
+        scene:'잔을 비운 옛 상관은 자네의 어깨를 두어 번 두드린다. 그 손길엔 원망이 남아 있지 않다.',
+        lines:[
+          { s:'npc', t:'다음에 이 항구에 들르면, 그때는 적의 깃발이든 무엇이든 이 자리에 앉게.' },
+          { s:'me', t:'그때는 부끄럽지 않은 얼굴로 찾아오겠습니다.' }
+        ] }
+    ];
+    if (choice === 'defect_return'){
+      if (extra.returnSame) return [
+        { tag:'🫡 재신임 — 옛 자리로',
+          scene:'옛 상관은 함대 명부를 다시 펼쳐, 꺼 두었던 자네의 이름을 한 줄 새로 적는다.',
+          lines:[
+            { s:'npc', t:'그 자리는 아직 자네 것이네. 오늘부터 다시 그 이름을 부르지.' },
+            { s:'me', t:'…두 번 다시 그 이름에 먹칠하지 않겠습니다. 사기 +8 · 신뢰 +8 · 명성 +4.' }
+          ] },
+        { tag:'⚓ 깃발을 바꿔 다시 단다',
+          scene:'옛 상관은 자네 손에 옛 함대의 깃발을 쥐여 주고, 선창 끝을 가리킨다.',
+          lines:[
+            { s:'npc', t:'적의 배에서 무엇을 배웠는지, 이제 내 함대에서 보여 보게.' },
+            { s:'me', t:'명심하겠습니다. 이번에는 끝까지 곁에 있겠습니다.' }
+          ] }
+      ];
+      return [
+        { tag:'🤫 비밀 연락망',
+          scene:'옛 상관은 좌우를 물리고, 은밀히 통할 수 있는 연락처와 표식을 자네 손바닥에 적어 준다.',
+          lines:[
+            { s:'npc', t:'적의 배에 있으면서도, 내게 귀를 기울일 수 있겠나. 그날이 오면 내가 배를 보내지.' },
+            { s:'me', t:'…그 약속, 잊지 않겠습니다. 신뢰 +8 · 명성 +4.' }
+          ] },
+        { tag:'⚓ 다시 만날 날을 위해',
+          scene:'옛 상관은 아무 일 없었다는 듯 자네 어깨를 한 번 두드리고, 선창 인사를 마친다.',
+          lines:[
+            { s:'npc', t:'남의 눈이 많다. 오늘은 여기까지 하세. 연락은 내가 먼저 하지.' },
+            { s:'me', t:'…조심해서 돌아가겠습니다.' }
+          ] }
+      ];
+    }
+  }
+  if (tier === 'neutral'){
+    if (choice === 'defect_greet') return [
+      { tag:'🗺️ 부두의 소문',
+        scene:'옛 상관은 지도를 접어 두고 바다 쪽을 바라본다. 솔직히 말하면, 그 사이 어느 쪽 사정이 어땠는지 듣고 싶은 눈이다.',
+        lines:[
+          { s:'npc', t:'요즘 이 해역은 상단 배가 늘었지. 향신료와 비단 값이 오를 때다. …자네 쪽은 어떠한가.' },
+          { s:'me', t:'티끌 같은 소식이라도 이 바다에선 귀한 정보입니다.' }
+        ] },
+      { tag:'🤝 짧은 작별',
+        scene:'옛 상관은 턱으로 배를 가리키며 작별 인사를 한다.',
+        lines:[
+          { s:'npc', t:'잘 지내라. 다음에 이 항구에서 마주치면 그땐 오래 앉아 있지.' },
+          { s:'me', t:'그때를 기약하지요.' }
+        ] }
+    ];
+    if (choice === 'defect_gift') return [
+      { tag:'🎁 낡은 인연의 표식',
+        scene:'주점 창고에서 옛 부품을 꺼내 서로 바꾼다. 오래된 나침반의 바늘이 비슷하게 떨린다.',
+        lines:[
+          { s:'npc', t:'자네가 쓴 나침반과 내 것이 같은 공방의 것이군. 이걸 주겠네.' },
+          { s:'me', t:'이 값어치로는 모자라지만… 은화 50냥을 보태 받으십시오.' }
+        ] },
+      { tag:'🍶 잔을 부딪히며',
+        scene:'바꿔 든 기념품을 휘저으며 두 사람이 옅게 웃는다. 적의 배에 올랐던 일은 아직 잔 아래에 가라앉아 있다.',
+        lines:[
+          { s:'npc', t:'오래된 동료란 이런 게지. 잘 팔고 가게.' },
+          { s:'me', t:'감사합니다. 다음엔 더 나은 선물을 들고 오지요.' }
+        ] }
+    ];
+    if (choice === 'defect_pass') return [
+      { tag:'🚶 짧은 목례',
+        scene:'옛 상관에게 고개만 살짝 숙이고 돌아선다. 옛 상관도 침묵으로 답한다.',
+        lines:[
+          { s:'npc', t:'…그저 바다가 잔잔하길.' },
+          { s:'me', t:'상관님도.' }
+        ] }
+    ];
+  }
+  return [];
+}
+/* captured_defected 선택 처리 — 은사·구면은 전용 키, 앙금은 기존 키(duel/apology/withdraw)와 같은 효과 */
+function superiorReunionChooseDefected(fs, choice, tier, diploOk, nm){
+  const fac = fs.faction;
+  const rel = formerSuperiorDefectRelation(fs);
+  let msg = '', extra = null;
+  if (tier === 'warm'){
+    if (choice === 'defect_route'){
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_DEFECT_ROUTE_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fac, SUPERIOR_REUNION_DEFECT_ROUTE_DIPLO);
+      let hintTxt = '', got = false;
+      try {
+        if (typeof collabGrantDiscoveryHint === 'function'){
+          const d = collabGrantDiscoveryHint();
+          if (d){ got = true; hintTxt = ` · 🗺 비밀 해도 — ‘${d.name}’ 부근 (지도에 단서 표시)`; }
+        }
+      } catch (e){}
+      if (!got){
+        state.silver = (state.silver || 0) + SUPERIOR_REUNION_DEFECT_ROUTE_TREASURE;
+        hintTxt = ` · 소형 보물 상자 +${fmt(SUPERIOR_REUNION_DEFECT_ROUTE_TREASURE)}냥`;
+      }
+      msg = `🗺️ ${nm}의 비밀 해로 — 명성 +${SUPERIOR_REUNION_DEFECT_ROUTE_REP}${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_DEFECT_ROUTE_DIPLO}` : ''}${hintTxt}`;
+      extra = { hint: { got } };
+    } else if (choice === 'defect_toast'){
+      state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_DEFECT_TOAST_MORALE, 0, 100);
+      fs.trust = clamp((Number(fs.trust) || 0) + SUPERIOR_REUNION_DEFECT_TOAST_TRUST, 0, 100);
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fac, SUPERIOR_REUNION_DEFECT_TOAST_DIPLO);
+      fs.reconciled = true;
+      msg = `🍶 ${nm}와 화해의 잔 — 사기 +${SUPERIOR_REUNION_DEFECT_TOAST_MORALE} · 신뢰 +${SUPERIOR_REUNION_DEFECT_TOAST_TRUST}${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_DEFECT_TOAST_DIPLO}` : ''} · 옛 정 회복`;
+    } else if (choice === 'defect_return'){
+      const same = (rel === 'same');
+      fs.trust = clamp((Number(fs.trust) || 0) + SUPERIOR_REUNION_DEFECT_RETURN_TRUST, 0, 100);
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_DEFECT_RETURN_REP;
+      if (same){
+        state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_DEFECT_RETURN_MORALE, 0, 100);
+        fs.reinstated = true;
+        msg = `🫡 ${nm}의 재신임 — 사기 +${SUPERIOR_REUNION_DEFECT_RETURN_MORALE} · 신뢰 +${SUPERIOR_REUNION_DEFECT_RETURN_TRUST} · 명성 +${SUPERIOR_REUNION_DEFECT_RETURN_REP} · 옛 자리 복귀`;
+      } else {
+        fs.secretContact = true;
+        msg = `🤫 ${nm}와 비밀 연락망 — 신뢰 +${SUPERIOR_REUNION_DEFECT_RETURN_TRUST} · 명성 +${SUPERIOR_REUNION_DEFECT_RETURN_REP} · 적진에서 몰래 연락할 길`;
+      }
+      extra = { returnSame: same };
+    } else return null;
+  } else if (tier === 'neutral'){
+    if (choice === 'defect_greet'){
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_GREET_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fac, SUPERIOR_REUNION_GREET_DIPLO);
+      msg = `🤝 ${nm}와 쓸쓸한 안부 — 명성 +${SUPERIOR_REUNION_GREET_REP}${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_GREET_DIPLO}` : ''} · 🌊 해역 동향 힌트`;
+    } else if (choice === 'defect_gift'){
+      if ((state.silver || 0) < SUPERIOR_REUNION_GIFT_COST){ toast(`🎁 은화 ${SUPERIOR_REUNION_GIFT_COST}냥이 필요합니다 (보유 ${fmt(state.silver || 0)}냥)`, 2200); return null; }
+      state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_REUNION_GIFT_COST);
+      state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_GIFT_MORALE, 0, 100);
+      state.reputation = (state.reputation || 0) + SUPERIOR_REUNION_GIFT_REP;
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fac, SUPERIOR_REUNION_GIFT_DIPLO);
+      msg = `🎁 ${nm}와 기념 선물 교환 — 은화 −${SUPERIOR_REUNION_GIFT_COST}냥 · 사기 +${SUPERIOR_REUNION_GIFT_MORALE} · 명성 +${SUPERIOR_REUNION_GIFT_REP}${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_GIFT_DIPLO}` : ''}`;
+    } else if (choice === 'defect_pass'){
+      msg = `⛵ ${nm}에게 짧게 목례하고 지나침 — 변화 없음`;
+    } else return null;
+  } else {
+    if (choice === 'apology'){
+      if ((state.silver || 0) < SUPERIOR_REUNION_APOLOGY_COST){ toast(`🎁 은화 ${SUPERIOR_REUNION_APOLOGY_COST}냥이 필요합니다 (보유 ${fmt(state.silver || 0)}냥)`, 2400); return null; }
+      state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_REUNION_APOLOGY_COST);
+      fs.reconciled = true;
+      fs.trust = Math.max(Number(fs.trust) || 0, SUPERIOR_REUNION_APOLOGY_TRUST);
+      if (diploOk && typeof diploAdjust === 'function') diploAdjust(fac, SUPERIOR_REUNION_APOLOGY_DIPLO);
+      msg = `🎁 ${nm}에게 배상하고 화해 — 은화 −${fmt(SUPERIOR_REUNION_APOLOGY_COST)}냥${diploOk ? ` · ${fac} 우호 +${SUPERIOR_REUNION_APOLOGY_DIPLO}` : ''} · 앙금 해소 (다음 재회부터 구면)`;
+    } else if (choice === 'withdraw'){
+      state.morale = clamp((state.morale || 0) - SUPERIOR_REUNION_WITHDRAW_MORALE, 0, 100);
+      msg = `🚶 ${nm}와 냉정하게 결별 — 사기 −${SUPERIOR_REUNION_WITHDRAW_MORALE}`;
+    } else return null;
+  }
+  return { msg, extra };
+}
+
 /* 대화극 카드 + 현재 비트/선택지/반응 비트 렌더 */
 function superiorReunionHtml(fs){
   const tier = formerSuperiorReunionTier(fs);
@@ -16975,15 +17417,16 @@ function superiorReunionHtml(fs){
   }).join('');
   const head = `<div class="ps-head">
       ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
-      <div class="ps-say"><p><b>${esc(fs.name)}</b> — 옛 상관${fs.faction ? ' · ' + esc(fs.faction) : ''}</p><p class="ps-quote" id="sv-ru-quote">“${esc(superiorReunionQuote(tier))}”</p></div>
+      <div class="ps-say"><p><b>${esc(fs.name)}</b> — 옛 상관${fs.faction ? ' · ' + esc(fs.faction) : ''}</p><p class="ps-quote" id="sv-ru-quote">“${esc(superiorReunionQuote(tier, fs))}”</p></div>
     </div>
     <div class="ps-badges">
       <span class="ps-badge${tier === 'hostile' ? ' warn' : ''}" id="sv-ru-badge">${esc(superiorReunionBadgeHtml(fs, tier))}</span>
       ${superiorPersonaBadgeHtml({ icon: fs.portraitKey })}
       <span class="ps-badge dark" id="sv-ru-exit">${esc(superiorReunionExitLabel(fs))} · 통산 ${fs.metCount || 1}회</span>
       <span class="ps-badge dark" id="sv-ru-status">${esc(formerSuperiorStatusText(fs))}</span>
+      ${fs.secretContact ? `<span class="ps-badge dark" id="sv-ru-pledge">🤫 비밀 연락망</span>` : (fs.reinstated ? `<span class="ps-badge dark" id="sv-ru-pledge">🫡 재신임 약속</span>` : '')}
     </div>`;
-  const dlg = `<div class="celeb-dlg" id="sv-ru-dlg" data-tier="${tier}" data-phase="${isReply ? 'reply' : 'main'}" data-beat="${bi + 1}" data-total="${beats.length}">
+  const dlg = `<div class="celeb-dlg" id="sv-ru-dlg" data-tier="${tier}" data-exit="${esc(fs.exitWay || '')}" data-phase="${isReply ? 'reply' : 'main'}" data-beat="${bi + 1}" data-total="${beats.length}">
       <div class="celeb-dlg-top"><span class="celeb-scene-tag" id="sv-ru-scene-tag">${esc(bt.tag || '')}</span><span class="celeb-dots" id="sv-ru-dots" role="img" aria-label="대화 ${bi + 1}/${beats.length}">${dots}</span></div>
       ${bt.scene ? `<p class="celeb-scene" id="sv-ru-scene">${esc(bt.scene)}</p>` : ''}
       <div class="celeb-lines" id="sv-ru-lines">${lines}</div>
@@ -17045,6 +17488,16 @@ function superiorReunionFinish(){
   renderHUD(true); drawMap(); saveGame(true);
   return msg;
 }
+/* 앙금 — 일기토 시작 (v3.9.45 기존 · v3.9.46 captured_defected 공용) */
+function superiorReunionStartDuel(fs){
+  if (!fs) return null;
+  const fid = fs.id;
+  const tier = formerSuperiorReunionTier(fs);
+  const snap = { name: fs.name, portraitKey: fs.portraitKey, faction: fs.faction };
+  closeSuperiorReunionModal();
+  startDuel(snap.name, { img: snap.portraitKey, kind: 'superior', faction: snap.faction || null, after: (win, cancelled) => superiorReunionDuelAfter(fid, win, cancelled) });
+  return { choice: 'duel', tier, name: fs.name, msg: `⚔ ${fs.name}와의 일기토`, duel: true };
+}
 /* 앙금 — 일기토 결판 결과 */
 function superiorReunionDuelAfter(fid, win, cancelled){
   if (!state) return;
@@ -17089,7 +17542,12 @@ function superiorReunionChoose(choice){
   const nm = fs.name;
   let msg = '';
   let extra = null;
-  if (tier === 'warm'){
+  if (fs.exitWay === 'captured_defected'){   // v3.9.46 — 패배·적 등용 전용 선택
+    if (tier === 'hostile' && choice === 'duel') return superiorReunionStartDuel(fs);
+    const _dr = superiorReunionChooseDefected(fs, choice, tier, diploOk, nm);
+    if (!_dr) return null;
+    msg = _dr.msg; extra = _dr.extra || null;
+  } else if (tier === 'warm'){
     if (choice === 'drink'){
       state.morale = clamp((state.morale || 0) + SUPERIOR_REUNION_DRINK_MORALE, 0, 100);
       const add = superiorReunionSupplyFit(SUPERIOR_REUNION_DRINK_SUPPLY);
@@ -17128,11 +17586,7 @@ function superiorReunionChoose(choice){
   } else if (tier === 'hostile'){
     if (choice === 'duel'){
       // v3.9.45 — 진짜 일기토(startDuel) — 승리 시 명성 +8 · 세력 우호 −12 / 패배 시 사기 −6
-      const fid = fs.id;
-      const snap = { name: fs.name, portraitKey: fs.portraitKey, faction: fs.faction };
-      closeSuperiorReunionModal();
-      startDuel(snap.name, { img: snap.portraitKey, kind: 'superior', faction: snap.faction || null, after: (win, cancelled) => superiorReunionDuelAfter(fid, win, cancelled) });
-      return { choice: 'duel', tier, name: nm, msg: `⚔ ${nm}와의 일기토`, duel: true };
+      return superiorReunionStartDuel(fs);
     } else if (choice === 'apology'){
       if ((state.silver || 0) < SUPERIOR_REUNION_APOLOGY_COST){ toast(`🎁 은화 ${SUPERIOR_REUNION_APOLOGY_COST}냥이 필요합니다 (보유 ${fmt(state.silver || 0)}냥)`, 2400); return null; }
       state.silver = Math.max(0, (state.silver || 0) - SUPERIOR_REUNION_APOLOGY_COST);
