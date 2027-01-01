@@ -588,7 +588,10 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
 .diplo-warn.neutral,.diplo-warn.trouble{background:#fdf2d8;border-color:#c99a3e;color:#6a4508}
 .diplo-warn.hostile,.diplo-warn.pirate{background:#e4ecf5;border-color:#5a7a9a;color:#1f3a5a}
 .diplo-warn.siege-bar{margin:0;border-radius:0;border-left:0;border-right:0;border-top:0;border-bottom:1px solid #c99a3e;font-size:10.5px;padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
+.fleet-type-line{font-size:11px;font-weight:800;color:#4a2f12;background:#f6ead2;border:1px solid #b58a4a;border-radius:6px;padding:3px 8px;margin:4px 0;line-height:1.5}
 .bt-diplo{font-size:10.5px;font-weight:800;color:#2c4a2a;background:#e8f1dc;border:1px solid #6a9a5a;border-radius:6px;padding:2px 7px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+.bt-fleettype{font-size:10.5px;font-weight:800;color:#4a2f12;background:#f6ead2;border:1px solid #b58a4a;border-radius:6px;padding:2px 7px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+@media (max-width:640px){.bt-fleettype{font-size:9.5px;padding:2px 5px}}
 .diplo-result{margin-top:6px;font-size:11.5px;font-weight:700;line-height:1.5;background:#fff8e8;border:1px dashed var(--gold);border-radius:6px;padding:5px 8px;overflow-wrap:anywhere}
 .diplo-line.danger{color:#8a1f12}
 .diplo-line.warn{color:#7a4a08}
@@ -1522,6 +1525,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       </div>
     </div>
     <div class="cmd-badge-line" id="bt-en-badge-line"><span id="bt-en-badge"></span></div>
+    <div class="bt-fleettype" id="bt-fleet-type" style="display:none"></div>
     <div class="bt-cmdline" id="bt-cmdline"></div>
     <div class="bt-diplo" id="bt-diplo-line" style="display:none;"></div>
     <div class="stat-line" id="bt-stat-line"></div>
@@ -4400,6 +4404,12 @@ function drawAIFleetNames(c, ppd){
     if (placed.some(r => !(bx + tw < r[0] || bx > r[0] + r[2] || by + 16 < r[1] || by > r[1] + r[3]))) return;
     placed.push([bx, by, tw, 16]);
     c.fillStyle = 'rgba(15,20,26,0.8)'; c.fillText(label, s.x + 1, s.y - 11); c.fillStyle = hunt ? '#ffd0c8' : 'rgba(255,244,212,0.9)'; c.fillText(label, s.x, s.y - 12);
+    // v3.9.47 — short hint line under the label: type · estimated ships · difficulty stars
+    const _hint = (typeof aiFleetTypeHint === 'function') ? aiFleetTypeHint(f) : '';
+    if (_hint){
+      c.font = '9px sans-serif';
+      c.fillStyle = 'rgba(14,18,24,0.82)'; c.fillText(_hint, s.x + 1, s.y + 6); c.fillStyle = 'rgba(255,236,196,0.82)'; c.fillText(_hint, s.x, s.y + 5);
+    }
   });
 }
 
@@ -6598,6 +6608,12 @@ function openEncounterModal(f, opts){
     `<p class="ev-text">${isHunt ? `Hunt target at sea  <b>${esc(f.name)}</b> found. The chief  <b>${esc(encCmdName)}</b>  — defeat it in a naval battle.` : `at sea <b>${esc(f.name)}</b>  encountered. What will you do?`}</p>` +
     `<div class="tiny" id="enc-commander" style="margin:4px 0 2px;">${namedCap ? 'Captain' : 'Enemy Captain'}: <b>${esc(encCmdName)}</b> · ${esc(encCmdTag)}  commander${_capTitle}</div>` +
     `<div class="cmd-badge-line" id="enc-stat-badge">${(typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: encCmdName, kindId: encCmd.kindId || f.captainHeroId || null, img: encCmd.img || f.captainImg || null, faction: encCmd.faction, poolKey: encCmd.poolKey }) : ''}</div>` +
+    ((typeof btFleetPlan === 'function') ? (function(){ try {
+      const _pl = btFleetPlan(f.kind, f.name, { kind: f.kind, faction: fac || null, commanderName: namedCap || null }, encCmd);
+      const _gi = BT_FAME_GRADE_LABEL[_pl.grade] || '';
+      const _cn = (_pl.cond && _pl.cond.notes && _pl.cond.notes.length) ? ' · ' + _pl.cond.notes.join('·') : '';
+      return `<div class="fleet-type-line" id="enc-fleet-type" data-type="${_pl.fleetType}" data-count="${_pl.total}" data-diff="${_pl.diff}" data-grade="${_pl.grade}">${_pl.typeInfo.icon} <b>${esc(_pl.typeInfo.name)}</b> · est. ${_pl.total} ships · Difficulty ${btDiffStars(_pl.diff)} ${BT_DIFF_LABEL[clamp(_pl.diff, 1, 5) - 1]} · Renown ${_pl.profile.fame} · Merit ${_pl.profile.merit} (${esc(_gi)})${_cn ? esc(_cn) : ''}</div>`;
+    } catch (e){ return ''; } })() : '') +
     moodLine +
     (warn ? `<div class="diplo-warn ${warn.kind}" id="enc-warn" data-kind="${warn.kind}" data-faction="${esc(fac || (f.kind === 'pirate' ? 'Pirate' : ''))}">${esc(warn.text)}</div>` : '') +
     `<div class="wrap">
@@ -10010,6 +10026,146 @@ const BT_BOARD_R = 162;
 const BT_COST_VOLLEY = 4, BT_COST_CHAIN = 3, BT_COST_FIRE = 35;
 const BT_FIRESHIP_MAX = 2;   
 
+/* ============================================================================
+   v3.9.47 — full naval rebalance
+   ① 4 enemy fleet types (merchant · treasure · battle · raider) · ② NPC renown/merit · condition scaling
+   ③ symmetric hit chance both sides (base 0.45 · naval skill · gunner · wit · range · side angle · target speed)
+   ④ line-of-fire (muzzle → impact point) first-ship resolution + AI line-of-fire avoidance + friendly fire
+============================================================================ */
+const BT_V3947_ENEMY_HP_MUL = 0.52;    // enemy hull baseline after symmetric accuracy (ally 85% → ~45%)
+const BT_V3947_ENEMY_DMG_MUL = 0.55;   // enemy shot damage baseline
+const BT_HIT_BASE = 0.45;              // shared base hit chance for both sides
+const BT_HIT_SKILL_MIN = 0.55, BT_HIT_SKILL_SPAN = 0.0135;   // naval 0 → 0.55x · 50 → 1.225x · 100 → 1.90x
+const BT_FF_HOLD_MAX = 2.4;            // AI holds fire at most this long to clear the line, then fires anyway
+const BT_FLEET_TYPE_INFO = {
+  merchant: { icon:'🧺', name:'Merchant convoy', hpMul:0.80, dmgMul:0.66, silverMul:1.55, lootMul:1.70, fleeLine:0.30, threatMul:0.75, diffAdj:-0.3, speedMul:0.94, gunsAdj:-1 },
+  treasure: { icon:'💰', name:'Treasure fleet',  hpMul:1.12, dmgMul:1.00, silverMul:2.10, lootMul:2.00, fleeLine:0.28, threatMul:1.18, diffAdj:0.4,  speedMul:1.0,  gunsAdj:1 },
+  combat:   { icon:'⚔️', name:'Battle fleet',    hpMul:1.06, dmgMul:1.08, silverMul:1.00, lootMul:1.00, fleeLine:0.25, threatMul:1.10, diffAdj:0.3,  speedMul:1.0,  gunsAdj:0 },
+  raider:   { icon:'🏴', name:'Raiders & pirates', hpMul:0.86, dmgMul:0.92, silverMul:1.15, lootMul:1.20, fleeLine:0.26, threatMul:0.92, diffAdj:0.0, speedMul:1.14, gunsAdj:0 }
+};
+const BT_FAME_GRADE_LABEL = { low:'Low', mid:'Fair', high:'High', admiral:'Grand admiral' };
+const BT_FAME_GRADE_IDX = { low:0, mid:1, high:2, admiral:3 };
+const BT_FLEET_SIZE_BY_GRADE = {
+  merchant: { low:2, mid:2, high:3, admiral:3 },
+  treasure: { low:2, mid:3, high:4, admiral:5 },
+  combat:   { low:2, mid:3, high:4, admiral:5 },
+  raider:   { low:2, mid:2, high:3, admiral:4 }
+};
+const BT_FLEET_SIZE_CAP = { merchant:3, treasure:5, combat:7, raider:4 };
+const BT_REGION_DANGER = { ea:1, sea:2, in:2, mea:1, eu:2, am:2, oc:1 };
+const BT_DIFF_LABEL = ['Very easy', 'Easy', 'Normal', 'Hard', 'Very hard'];
+const BT_HERO_FAME = { drake:{ fame:92, merit:90 }, ralegh:{ fame:86, merit:82 }, maurits:{ fame:84, merit:80 }, konishi:{ fame:84, merit:80 }, kato:{ fame:80, merit:78 } };
+function btFleetTypeInfo(t){ return BT_FLEET_TYPE_INFO[t] || BT_FLEET_TYPE_INFO.combat; }
+function btFleetTypeLabel(t){ const i = btFleetTypeInfo(t); return i.icon + ' ' + i.name; }
+function btDiffStars(d){ d = clamp(Math.round(d || 1), 1, 5); return '★'.repeat(d) + '☆'.repeat(5 - d); }
+/* fleet type — opts.fleetType > named captain roster > name keywords > kind */
+function btFleetTypeOf(opts, kind, enemyName){
+  opts = opts || {};
+  if (opts.fleetType && BT_FLEET_TYPE_INFO[opts.fleetType]) return opts.fleetType;
+  const nm = String(opts.commanderName || opts.captain || '').trim();
+  const en = String(enemyName || opts.enemyName || opts.name || '').trim();
+  if (typeof NAMED_FLEET_BY_NAME !== 'undefined' && nm && NAMED_FLEET_BY_NAME[nm] && NAMED_FLEET_BY_NAME[nm].fleetType) return NAMED_FLEET_BY_NAME[nm].fleetType;
+  if (typeof NAMED_FLEET_CAPTAINS !== 'undefined'){
+    for (const k in NAMED_FLEET_CAPTAINS){
+      const c = NAMED_FLEET_CAPTAINS[k];
+      if (c && c.fleetType && c.name && (en.indexOf(c.name) >= 0 || (nm && nm.indexOf(c.name) >= 0))) return c.fleetType;
+    }
+  }
+  const s = en + ' ' + nm;
+  if (/treasure|silver fleet|galleon fleet/i.test(s)) return 'treasure';
+  if (/merchant|convoy|indiaman|trade fleet|transport|cargo|expedition/i.test(s)) return 'merchant';
+  if (kind === 'pirate' || /pirate|privateer|raider|corsair|buccaneer|plunder/i.test(s)) return 'raider';
+  if (/navy|patrol|squadron|armada|ironclad|warship/i.test(s)) return 'combat';
+  if (kind === 'trade') return 'merchant';
+  return 'combat';
+}
+function btFameGrade(fame, merit){
+  const s = (Number(fame) || 0) * 0.6 + (Number(merit) || 0) * 0.4;
+  if (s >= 85) return 'admiral';
+  if (s >= 70) return 'high';
+  if (s >= 50) return 'mid';
+  return 'low';
+}
+/* NPC renown · merit — named captain roster (explicit) > historical hero (from stats) > unnamed commander (name hash · low~fair) */
+function btFameProfile(o){
+  o = o || {};
+  const nm = String(o.name || o.commanderName || '').trim();
+  const en = String(o.enemyName || '').trim();
+  if (typeof NAMED_FLEET_BY_NAME !== 'undefined'){
+    let c = nm ? NAMED_FLEET_BY_NAME[nm] : null;
+    if (!c && en){ for (const k in NAMED_FLEET_BY_NAME){ const x = NAMED_FLEET_BY_NAME[k]; if (x && x.name && en.indexOf(x.name) >= 0){ c = x; break; } } }
+    if (c && c.fame != null){
+      const f = Number(c.fame) || 0, m = Number(c.merit) || 0;
+      return { name:c.name, fame:f, merit:m, grade:btFameGrade(f, m), source:'captain', fleetType:c.fleetType || null };
+    }
+  }
+  if (typeof HEROES_MASTER !== 'undefined'){
+    const ids = [o.kindId, o.img, o.id, o.heroId].filter(Boolean);
+    let h = null;
+    for (const id of ids){ h = HEROES_MASTER.find(x => x.id === id); if (h) break; }
+    if (!h && nm) h = HEROES_MASTER.find(x => x.name === nm) || null;
+    if (h){
+      const ov = (typeof BT_HERO_FAME !== 'undefined' && BT_HERO_FAME[h.id]) || null;
+      const f = ov ? ov.fame : clamp(Math.round(0.5 * (h.naval || 60) + 0.3 * (h.lead || 60) + 0.2 * (h.wit || 60)), 0, 99);
+      const m = ov ? ov.merit : clamp(Math.round(0.4 * (h.land || 60) + 0.3 * (h.lead || 60) + 0.3 * (h.naval || 60)), 0, 99);
+      return { name:h.name, fame:f, merit:m, grade:btFameGrade(f, m), source:'hero', heroId:h.id };
+    }
+  }
+  if (nm && !/^(General|Enemy Admiral|Nameless One|Garrison Commander|Enemy Fleet)$/i.test(nm) && !/^Nameless One \d+$/.test(nm)){
+    const fs = 'fame|' + nm + '|' + (o.faction || o.poolKey || '');
+    const f = Math.round(24 + hash01(fs) * 32);
+    const m = Math.round(18 + hash01('merit|' + fs) * 30);
+    return { name:nm, fame:f, merit:m, grade:btFameGrade(f, m), source:'generic' };
+  }
+  return { name:nm || '', fame:20, merit:18, grade:'low', source:'none' };
+}
+/* condition scaling — region danger · wanted level · diplomatic hostility · player renown · fleet size */
+function btEnemyCond(o){
+  o = o || {};
+  const c = { bonus:0, hpMul:1, dmgMul:1, notes:[], danger:1, wanted:0, rel:0, rep:(state && state.reputation) || 0, ships:((state && state.ships) || []).length, region:'' };
+  if (!state) return c;
+  let rid = null; try { rid = (typeof bgmRegionId === 'function') ? bgmRegionId() : null; } catch (e){}
+  const D = BT_REGION_DANGER[rid] || 1; c.danger = D; c.region = rid || '';
+  if (D >= 2){ c.bonus += 1; c.hpMul *= 1.06; c.dmgMul *= 1.04; c.notes.push('Rough waters'); }
+  const fac = o.faction || null;
+  if (fac && state.wanted && state.wanted[fac]){
+    const wl = state.wanted[fac].level || 0; c.wanted = wl;
+    if (wl >= 1){ c.bonus += 1; c.hpMul *= 1.05; c.notes.push('Wanted ' + wl); }
+  }
+  let rel = 0; try { rel = (fac && typeof diploRel === 'function') ? diploRel(fac) : 0; } catch (e){}
+  c.rel = rel;
+  if (fac && rel <= -60){ c.bonus += 1; c.dmgMul *= 1.05; c.notes.push('Hostile'); }
+  if ((state.reputation || 0) >= 80){ c.bonus += 1; c.notes.push('Renown ' + state.reputation); }
+  if (c.ships >= 8){ c.bonus += 1; c.notes.push('Large fleet'); }
+  c.bonus = Math.min(2, c.bonus);
+  return c;
+}
+/* composition plan (pure — the map / encounter modal shows the same estimate) */
+function btFleetPlan(kind, enemyName, opts, enemyCom){
+  opts = opts || {};
+  const nm = enemyName || '';
+  const boss = !!(opts && opts.boss) || /Hansando|Myeongnyang|Noryang|Japanese fleet|Decisive/i.test(nm);
+  const pShips = Math.max(1, ((state && state.ships) || []).length);
+  const war = (typeof v37IsWarTime === 'function') ? v37IsWarTime() : (state && (state.year >= 1592 || state.phase === 'war'));
+  const fleetType = btFleetTypeOf(Object.assign({}, opts, { kind: kind, enemyName: nm }), kind, nm);
+  const ti = btFleetTypeInfo(fleetType);
+  const prof = btFameProfile({
+    name: (enemyCom && enemyCom.name) || opts.commanderName || '',
+    kindId: enemyCom && enemyCom.kindId, img: (enemyCom && enemyCom.img) || opts.img,
+    id: enemyCom && enemyCom.id, heroId: enemyCom && enemyCom.heroId,
+    faction: (enemyCom && enemyCom.faction) || opts.faction || null, enemyName: nm
+  });
+  const grade = prof.grade;
+  const cond = btEnemyCond({ faction: (enemyCom && enemyCom.faction) || opts.faction || null, war: war, kind: kind });
+  const base = (BT_FLEET_SIZE_BY_GRADE[fleetType] || BT_FLEET_SIZE_BY_GRADE.combat)[grade];
+  let total = base + cond.bonus + (boss ? 1 : 0);
+  if (pShips === 1) total = Math.min(total, 3);
+  total = Math.max(1, Math.min(BT_FLEET_SIZE_CAP[fleetType] || 7, total));
+  const dIdx = BT_FAME_GRADE_IDX[grade] || 0;
+  const diff = Math.max(1, Math.min(5, Math.round(1 + (total - 2) * 0.5 + dIdx * 0.4 + (ti.diffAdj || 0))));
+  return { fleetType, typeInfo: ti, profile: prof, grade, base, total, escortsN: total - 1, cond, boss, war, diff };
+}
+
 
 const BT_STYLES = {
   panokseon: { cls:'joseon', vis:'panokseon', len:124, beam:46, hp:125, armor:4, gunsSide:3, dmg:26, reload:4.4, speed:60, turn:1.0,  flag:'joseon' },
@@ -10100,20 +10256,18 @@ function btHullPath(ctx, L, B, hp){
 }
 
 
-function btFleetComp(kind, enemyName, opts){
+function btFleetComp(kind, enemyName, opts, enemyCom){
+  opts = opts || {};
   const nm = enemyName || '';
-  const boss = !!(opts && opts.boss) || /Hansando|Myeongnyang|Noryang|Japanese|Decisive/i.test(nm);
-  const wins = state.stats.wins || 0;
-  const pShips = Math.max(1, (state.ships || []).length);
-  const war = (typeof v37IsWarTime === 'function') ? v37IsWarTime() : (state.year >= 1592 || state.phase === 'war');
-  let escorts = 1;
-  if ((wins >= 2 || war) && pShips >= 2) escorts = 2;
-  if ((wins >= 5 || war) && pShips >= 3) escorts = 3;
-  if (boss) escorts = Math.max(escorts, pShips >= 3 ? 3 : 2);
-  if (kind === 'trade' && !boss) escorts = Math.min(escorts, 2);
-  if (pShips === 1) escorts = Math.min(escorts, 2);
+  const plan = btFleetPlan(kind, enemyName, opts, enemyCom);
+  const fleetType = plan.fleetType, ti = plan.typeInfo, escortsN = plan.escortsN;
+  // ship styles / flags (faction look first, then kind default)
+  let look = null;
+  if (opts && opts.faction && kind !== 'pirate' && typeof v37FactionNavalLook === 'function'){ try { look = v37FactionNavalLook(opts.faction); } catch (e){ look = null; } }
   let flagStyle = 'junk', flag = 'ming', escStyles = ['junk'], escFlags = ['ming'];
-  if (kind === 'japan'){
+  if (look){
+    flagStyle = look.flagStyle; flag = look.flag; escStyles = look.escStyles.slice(); escFlags = look.escFlags.slice();
+  } else if (kind === 'japan'){
     flagStyle = 'atakebune'; flag = 'japan'; escStyles = ['sekibune','sekibune','sekibune']; escFlags = ['japan','japan','japan'];
   } else if (kind === 'pirate'){
     flagStyle = 'atakebune'; flag = 'japan'; escStyles = ['sekibune','proa','sekibune']; escFlags = ['japan','japan','japan'];
@@ -10130,9 +10284,31 @@ function btFleetComp(kind, enemyName, opts){
   } else {
     flagStyle = 'junk'; flag = 'ming'; escStyles = ['junk','proa','junk']; escFlags = ['ming','japan','ming'];
   }
-  return { boss, war, escorts: escStyles.slice(0, escorts), escFlags: escFlags.slice(0, escorts), flagStyle, flag };
+  // v3.9.47 — fleet type looks: merchant = cargo ships · treasure = armed galleon flagship + combat escorts · raider = fast ships
+  const _eastFlag = (flag === 'ming' || flag === 'joseon' || flag === 'japan');
+  if (fleetType === 'merchant'){
+    const _cargo = flag === 'japan' ? 'junk' : (_eastFlag ? 'junk' : 'carrack');
+    if (['galleon','galley','atakebune','fuchuan','panokseon','geobukseon'].includes(flagStyle)) flagStyle = _cargo;
+    escStyles = escStyles.map(sc => (['galleon','galley','atakebune','fuchuan','panokseon','geobukseon','carrack'].includes(sc) ? _cargo : sc));
+    escFlags = escStyles.map(() => flag);
+  } else if (fleetType === 'treasure'){
+    if (!_eastFlag) flagStyle = 'galleon';
+    escStyles = escStyles.map(sc => (sc === 'junk' ? (flag === 'japan' ? 'sekibune' : 'carrack') : sc));
+    escFlags = escStyles.map(() => flag);
+  } else if (fleetType === 'raider'){
+    const _fast = flag === 'japan' ? 'sekibune' : (_eastFlag ? 'proa' : 'galley');
+    if (['galleon','carrack','atakebune','fuchuan','panokseon'].includes(flagStyle)) flagStyle = _fast;
+    escStyles = escStyles.map(sc => (['galleon','carrack','atakebune','fuchuan','panokseon'].includes(sc) ? _fast : sc));
+    escFlags = escStyles.map(() => flag);
+    if (!escStyles.length) escStyles = [_fast];
+  }
+  const escorts = [], eflags = [];
+  for (let i = 0; i < Math.max(0, escortsN); i++){ escorts.push(escStyles[i % escStyles.length]); eflags.push(escFlags[i % escFlags.length]); }
+  return { boss: plan.boss, war: plan.war, escorts, escFlags: eflags, flagStyle, flag,
+    fleetType, typeInfo: ti, grade: plan.grade, profile: plan.profile, fame: plan.profile.fame, merit: plan.profile.merit,
+    cond: plan.cond, total: plan.total, diff: plan.diff, condBonus: plan.cond.bonus, baseSize: plan.base };
 }
-function btScales(boss, enemyCom){
+function btScales(boss, enemyCom, comp){
   const wins = state.stats.wins || 0;
   const single = Math.max(1, (state.ships || []).length) <= 1;
   const war = (typeof v37IsWarTime === 'function') ? v37IsWarTime() : (state.year >= 1592 || state.phase === 'war');
@@ -10141,11 +10317,28 @@ function btScales(boss, enemyCom){
   const _e5 = (enemyCom && typeof cmdStat5Of === 'function') ? cmdStat5Of(enemyCom) : null;
   const _eAvg = _e5 ? (((_e5.lead || 65) + (_e5.naval || 65) + (_e5.land || 65) + (_e5.wit || 65) + (_e5.diplo || 65)) / 5) : 70;
   const eFac = clamp((_eAvg - 70) / 200, -0.05, 0.08);
-  return {
-    hp: 1.5 * (1 + Math.min(0.7, wins * 0.04)) * (war ? 1.18 : 1) * (boss ? 1.12 : 1) * (soft ? 0.65 : 1) * (1 + eFac),
-    dmg: (0.53 + Math.min(0.30, wins * 0.02) + (war ? 0.20 : 0) + (boss ? 0.10 : 0)) * (soft ? 0.80 : 1) * (1 + eFac * 0.6),
-    escHp: 0.68, eFac
-  };
+  let hp = 1.5 * (1 + Math.min(0.7, wins * 0.04)) * (war ? 1.18 : 1) * (boss ? 1.12 : 1) * (soft ? 0.65 : 1) * (1 + eFac);
+  let dmg = (0.53 + Math.min(0.30, wins * 0.02) + (war ? 0.20 : 0) + (boss ? 0.10 : 0)) * (soft ? 0.80 : 1) * (1 + eFac * 0.6);
+  // v3.9.47 — fleet type · renown grade · condition scaling (without comp the v3.9.13 values are untouched)
+  if (comp && comp.fleetType){
+    const ti = comp.typeInfo || btFleetTypeInfo(comp.fleetType);
+    const cond = comp.cond || {};
+    const gi = BT_FAME_GRADE_IDX[comp.grade] != null ? BT_FAME_GRADE_IDX[comp.grade] : 1;
+    hp *= (ti.hpMul || 1) * (cond.hpMul || 1) * BT_V3947_ENEMY_HP_MUL * (1 + 0.04 * gi);
+    dmg *= (ti.dmgMul || 1) * (cond.dmgMul || 1) * BT_V3947_ENEMY_DMG_MUL * (1 + 0.03 * gi);
+  }
+  return { hp, dmg, escHp: 0.68, eFac };
+}
+/* v3.9.47 — line formation in columns of 3 (no overlap for 4+ ships) */
+function btFleetSlots(n, baseX, stepX, baseY){
+  const out = [];
+  for (let i = 0; i < n; i++){
+    const row = Math.floor(i / 3), col = i % 3;
+    const nInRow = Math.min(3, n - row * 3);
+    const yOff = nInRow === 1 ? 0 : (col - (nInRow - 1) / 2) * 112;
+    out.push({ x: baseX + row * stepX, y: baseY + yOff + row * 18 });
+  }
+  return out;
 }
 function btOffsets(n){
   if (n <= 0) return [];
@@ -10191,17 +10384,15 @@ function battleWeatherName(){ const w = windAt(state.player.x, state.player.y, s
 function startNavalBattle(enemyName, portId, opts = {}){
   if (state) state.pendingCapture = null;   
   btEnsureCanvas();
-  const comp = btFleetComp(opts.kind || 'japan', enemyName, opts);
+  let comp = btFleetComp(opts.kind || 'japan', enemyName, opts);
   
   const enemyCom = (typeof cpResolveEnemyCommander === 'function')
     ? cpResolveEnemyCommander({ enemyName: enemyName, name: enemyName, kind: opts.kind || 'japan', faction: opts.faction || null, img: opts.img || null, commanderName: opts.commanderName || null, heroFromImg: true, remember: opts.commanderName ? false : true, seed: 'naval|' + (enemyName || '') + '|' + (opts.kind || 'japan') + '|' + (opts.faction || '') + '|' + ((state && state.dayCount) || 0) })
     : { name: enemyName, faction: opts.faction || null, img: opts.img || null, kindId: null, role: 'General' };
   
-  if (opts && opts.faction && opts.kind !== 'pirate' && typeof v37FactionNavalLook === 'function'){
-    const _lk = v37FactionNavalLook(opts.faction);
-    if (_lk){ const _n = comp.escorts.length; comp.flagStyle = _lk.flagStyle; comp.flag = _lk.flag; comp.escorts = _lk.escStyles.slice(0, _n); comp.escFlags = _lk.escFlags.slice(0, _n); }
-  }
-  const sc = btScales(comp.boss, enemyCom);
+  // v3.9.47 — after the enemy commander is fixed: fleet type · renown/merit · condition composition (incl. faction look)
+  comp = btFleetComp(opts.kind || 'japan', enemyName, opts, enemyCom);
+  const sc = btScales(comp.boss, enemyCom, comp);
   const ships = [];
   const shipName = state.player.ship;
   const shMaster = SHIPS_MASTER.find(x => x.name === shipName) || SHIPS_MASTER[0];
@@ -10344,19 +10535,32 @@ function startNavalBattle(enemyName, portId, opts = {}){
       _govEscortN = _govN;
     }
   }
+  // v3.9.47 — fleet type · renown/merit · condition scaling + gunnery skill for symmetric accuracy
+  const _ti = comp.typeInfo || btFleetTypeInfo(comp.fleetType);
+  const _e5b = (enemyCom && typeof cmdStat5Of === 'function') ? cmdStat5Of(enemyCom) : null;
+  const _eNaval = _e5b ? clamp(Number(_e5b.naval) || 60, 0, 100) : 65;
+  const _eWit = _e5b ? clamp(Number(_e5b.wit) || 60, 0, 100) : 60;
+  const _eWitR = 1 - Math.min(0.14, _eWit / 700);   // v3.9.47 — the enemy's wit shortens reload too (symmetric)
   const fSt = BT_STYLES[comp.flagStyle];
   const fHp = Math.round(fSt.hp * sc.hp);
   const fShip = btMakeShip({ id:'e0', side:'enemy', isFlag:true, name: enemyName, style: comp.flagStyle, x: 1040, y: BT_H/2, heading: Math.PI,
-    hp: fHp, maxHp: fHp, armor: fSt.armor + (comp.war ? 1 : 0), gunsSide: fSt.gunsSide + (comp.boss ? 1 : 0), dmg: fSt.dmg * sc.dmg,
-    reloadMax: fSt.reload, reload: fSt.reload * 0.45, speed: fSt.speed, flag: comp.flag, captain: enemyName, img: opts.img || null });
+    hp: fHp, maxHp: fHp, armor: fSt.armor + (comp.war ? 1 : 0), gunsSide: Math.max(1, fSt.gunsSide + (comp.boss ? 1 : 0) + (_ti.gunsAdj || 0)), dmg: fSt.dmg * sc.dmg,
+    reloadMax: fSt.reload * _eWitR, reload: fSt.reload * 0.45 * _eWitR, speed: fSt.speed * (_ti.speedMul || 1), flag: comp.flag, captain: enemyName, img: opts.img || null });
+  fShip.gunSkill = _eNaval; fShip.witStat = _eWit;
   ships.push(fShip);
-  const eOffs = btOffsets(comp.escorts.length);
+  const _eSlots = btFleetSlots(comp.escorts.length, 1120, 74, BT_H / 2);
   comp.escorts.forEach((sid, i) => {
     const st = BT_STYLES[sid]; const hp = Math.round(st.hp * sc.hp * sc.escHp);
-    ships.push(btMakeShip({ id:'e' + (i + 1), side:'enemy', name: BT_STYLE_NAME[sid] + 'Escort Ship ' + (i + 1), style: sid, x: 1120 + (i % 2) * 22 + (eOffs[i] === 0 && comp.escorts.length > 1 ? 50 : 0), y: BT_H/2 + eOffs[i], heading: Math.PI,
-      hp, maxHp: hp, armor: st.armor, gunsSide: st.gunsSide, dmg: st.dmg * sc.dmg, reloadMax: st.reload, reload: st.reload * (0.3 + 0.2 * Math.random()),
-      speed: st.speed, flag: comp.escFlags[i] || st.flag }));
+    const _ePos = _eSlots[i] || { x: 1120 + i * 20, y: BT_H / 2 };
+    const _es = btMakeShip({ id:'e' + (i + 1), side:'enemy', name: BT_STYLE_NAME[sid] + 'Escort Ship ' + (i + 1), style: sid, x: _ePos.x, y: _ePos.y, heading: Math.PI,
+      hp, maxHp: hp, armor: st.armor, gunsSide: st.gunsSide, dmg: st.dmg * sc.dmg, reloadMax: st.reload * _eWitR, reload: st.reload * (0.3 + 0.2 * Math.random()) * _eWitR,
+      speed: st.speed * (_ti.speedMul || 1), flag: comp.escFlags[i] || st.flag });
+    _es.gunSkill = Math.max(20, _eNaval - 6); _es.witStat = _eWit;
+    ships.push(_es);
   });
+  // v3.9.47 — ally gunnery skill (naval) · wit · gunner (flagship cabin)
+  pShip.gunSkill = naval; pShip.witStat = state.player.wit || 50; pShip.gunnerBonus = cabinPower('gunner');
+  ships.forEach(sc2 => { if (sc2.gunSkill == null){ sc2.gunSkill = sc2.isPlayer ? naval : Math.max(20, naval - 4); sc2.witStat = state.player.wit || 50; } });
   const w = windAt(state.player.x, state.player.y, state.month);
   const _v37Banner = _v37AllyJoin ? `📯 ${_v37AllyJoin.source === 'distress' ? _v37AllyJoin.faction + ' Relief ships join — joining the rescue!' : _v37AllyJoin.faction + ' Reinforcements joined!'}` : '⚔ Naval battle begins!';
   battle = {
@@ -10372,11 +10576,14 @@ function startNavalBattle(enemyName, portId, opts = {}){
     enemySurrenderChecked: false, enemySurrendered: false, enemySurrenderAccepted: false, enemySurrenderRefused: false,   // v3.9.23 — enemy surrender (once per battle · white flag)
     wind: { angle: w.angle, name: w.name },
     shots: [], parts: [], pops: [], fireships: [],
-    stats: { dealt:0, taken:0, sunk:0, captured:0, capturedFlag:false, hits:0, boardFail:0 },
+    stats: { dealt:0, taken:0, sunk:0, captured:0, capturedFlag:false, hits:0, boardFail:0, friendlyFire:0, friendlyFireDmg:0, enemyFriendlyFire:0 },
+    // v3.9.47 — enemy fleet type · renown/merit · condition composition
+    fleetType: comp.fleetType, fleetTypeName: _ti.name, fleetTypeIcon: _ti.icon, fleetGrade: comp.grade, fleetFame: comp.fame, fleetMerit: comp.merit,
+    fleetCond: comp.cond, fleetDiff: comp.diff, fleetTotal: comp.total, enemyNaval: _eNaval, ffWarn: null,
     shake: 0, banner: { text: _v37Banner, life: 2.6, max: 2.6 }, endTimer: 0, endWin: false, uiT: 0, lastCannonSfx: -9, lastHitSfx: -9
   };
   battle.logs = [
-    '⚓ ' + josa(enemyName, 'and') + ' — naval battle begins! Enemy ' + (comp.escorts.length + 1) + ' ships (flagship + escorts)',
+    '⚓ ' + josa(enemyName, 'and') + ' — naval battle begins! Enemy ' + (comp.escorts.length + 1) + ' ships (flagship + escorts) · ' + _ti.icon + ' ' + _ti.name,
     '💣 Place enemies in the port/starboard arcs (broadside) to fire · ⚔ Board when flagship below 65%'
   ];
   if (_v37AllyJoin) battle.logs.unshift(`📯 ${_v37AllyJoin.faction} ${_v37AllyJoin.source === 'distress' ? 'relief ships' : 'reinforcement fleet'} ${_v37AllyJoin.count} ships joined!`);
@@ -10391,6 +10598,14 @@ function startNavalBattle(enemyName, portId, opts = {}){
   const _btEnBadge = document.getElementById('bt-en-badge');
   if (_btEnBadge) _btEnBadge.innerHTML = (typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: enemyCom.name, kindId: enemyCom.kindId, img: enemyCom.img || opts.img, faction: enemyCom.faction, poolKey: enemyCom.poolKey }) : '';
   document.getElementById('bt-speed').textContent = '1×';
+  // v3.9.47 — enemy fleet type badge line (type · ships · difficulty · renown/merit grade · conditions)
+  const _ftEl = document.getElementById('bt-fleet-type');
+  if (_ftEl){
+    const _gr = BT_FAME_GRADE_LABEL[comp.grade] || '';
+    const _cn = (comp.cond && comp.cond.notes && comp.cond.notes.length) ? ' · ' + comp.cond.notes.join('·') : '';
+    _ftEl.textContent = `${_ti.icon} ${_ti.name} · ${comp.total} ships · Difficulty ${btDiffStars(comp.diff)} ${BT_DIFF_LABEL[clamp(comp.diff, 1, 5) - 1]} · Renown ${comp.fame} · Merit ${comp.merit} (${_gr})${_cn}`;
+    _ftEl.style.display = '';
+  }
   document.getElementById('modal-battle').classList.add('show');
   if (typeof v36UpdateBattleCmdLine === 'function') v36UpdateBattleCmdLine();
   
@@ -10610,15 +10825,75 @@ function btRenderStatLine(){
   const el = document.getElementById('bt-stat-line'); if (!el) return;
   const txt = btStatLineText(); el.textContent = txt; el.title = txt;
 }
+/* v3.9.47 — symmetric hit chance for both sides (replaces ally 0.85 vs enemy 0.47)
+   base 0.45 × naval skill (0.55~1.90x) × wit (±6%) × gunner × range × side angle (btFireSide) × target speed/evade
+   novice (naval 40) ~30-40% · master (naval 90 + gunner · wit) 75-80% */
 function btHitChance(shooter, target, dist){
   const distF = clamp(1.2 - dist / 420, 0.25, 1.0);
-  let base = shooter.side === 'ally' ? 0.85 : (0.47 + (battle.war ? 0.05 : 0) + (battle.boss ? 0.04 : 0));
-  let ch = distF * base;
-  if (shooter.side === 'ally') ch *= (0.92 + (state.player.naval || 0) / 500);
+  const skill = clamp(Number(shooter && shooter.gunSkill != null ? shooter.gunSkill : 50), 0, 100);
+  const wit = clamp(Number(shooter && shooter.witStat != null ? shooter.witStat : 50), 0, 100);
+  const gunner = Number((shooter && shooter.gunnerBonus) || 0);
+  const skillMul = BT_HIT_SKILL_MIN + skill * BT_HIT_SKILL_SPAN;     // 0 → 0.55x · 50 → 1.225x · 100 → 1.90x
+  const witMul = 1 + (wit - 50) * 0.0012;                            // wit ±6%
+  const gunMul = 1 + 0.05 * gunner;                                  // gunner cabin
+  let ch = BT_HIT_BASE * skillMul * witMul * gunMul * distF;
   if (shooter.side === 'ally' && shooter.capHitMul) ch *= shooter.capHitMul;   // v3.9.24 — captain accuracy bonus
   if (target.evade > 0) ch *= 0.28;
-  if (target.curSpeed > target.maxSpeed * 0.72) ch *= 0.88;
-  return clamp(ch, 0.05, 0.95);
+  if (target.curSpeed > target.maxSpeed * 0.72) ch *= 0.85;
+  return clamp(ch, 0.04, 0.93);
+}
+/* v3.9.47 — first living ship (allies included) on the shot line (muzzle → impact point) */
+function btSegCircleU(ax, ay, bx, by, cx, cy, r){
+  const dx = bx - ax, dy = by - ay, fx = ax - cx, fy = ay - cy;
+  const a = dx * dx + dy * dy;
+  if (a < 1e-6) return -1;
+  const b = 2 * (fx * dx + fy * dy), c = fx * fx + fy * fy - r * r;
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return -1;
+  const sq = Math.sqrt(disc);
+  const u1 = (-b - sq) / (2 * a), u2 = (-b + sq) / (2 * a);
+  if (u2 < 0 || u1 > 1) return -1;
+  return Math.max(0, u1);
+}
+function btShipHitRadius(s){ return Math.max(9, (s.len || 100) * 0.12); }
+function btShotFirstTarget(sh){
+  if (!battle) return null;
+  // v3.9.47 — a missed shot (hit=false) only hits a ship it actually lands on; the line test is for aimed shots
+  if (sh.hit === false){
+    let near = null, nd = 1e9;
+    for (const s of battle.ships){
+      if (!s.alive || s.dead || s.id === sh.shooterId || s.id === sh.targetId) continue;
+      const d = Math.hypot(s.x - sh.tx, s.y - sh.ty);
+      if (d <= btShipHitRadius(s) && d < nd){ nd = d; near = s; }
+    }
+    return near;
+  }
+  let best = null, bu = 2;
+  for (const s of battle.ships){
+    if (!s.alive || s.dead || s.id === sh.shooterId) continue;
+    const u = btSegCircleU(sh.x, sh.y, sh.tx, sh.ty, s.x, s.y, btShipHitRadius(s));
+    if (u >= 0 && u < bu){ bu = u; best = s; }
+  }
+  return best;
+}
+/* a same-side ship on the firing line (muzzle → target) — used for AI avoidance & the player warning */
+function btShotBlocker(shooter, side, target){
+  if (!battle || !shooter || !target) return null;
+  const sign = side === 'right' ? 1 : -1;
+  const n = Math.max(1, shooter.gunsSide || 1);
+  const hl = shooter.len / 2, hb = shooter.beam / 2;
+  let best = null, bu = 2;
+  for (let i = 0; i < n; i++){
+    const off = n === 1 ? 0 : (-hl * 0.58 + hl * 1.16 * i / (n - 1));
+    const mx = shooter.x + Math.cos(shooter.heading) * off - Math.sin(shooter.heading) * (hb * 0.94) * sign;
+    const my = shooter.y + Math.sin(shooter.heading) * off + Math.cos(shooter.heading) * (hb * 0.94) * sign;
+    for (const s of battle.ships){
+      if (!s.alive || s.dead || s === shooter || s.side !== shooter.side) continue;
+      const u = btSegCircleU(mx, my, target.x, target.y, s.x, s.y, btShipHitRadius(s));
+      if (u >= 0 && u < bu){ bu = u; best = s; }
+    }
+  }
+  return best;
 }
 function btFireSide(shooter, side, target, kind, opts){
   opts = opts || {};
@@ -10638,7 +10913,7 @@ function btFireSide(shooter, side, target, kind, opts){
     if (kind === 'chain') ch *= 0.95;
     let hit = Math.random() < ch;
     const crit = hit && dist < BT_CRIT_R && kind === 'ball';
-    const spread = hit ? 8 + Math.random() * 9 : 46 + Math.random() * 60;
+    const spread = hit ? 5 + Math.random() * 7 : 46 + Math.random() * 60;
     const ta = Math.random() * BT_TAU;
     const tx = target.x + Math.cos(ta) * spread, ty = target.y + Math.sin(ta) * spread;
     let raw = shooter.dmg * (opts.powerMul || 1);
@@ -10651,7 +10926,7 @@ function btFireSide(shooter, side, target, kind, opts){
     if (opts.lowPow) raw *= 0.5;
     const dmg = Math.max(1, Math.round(raw - target.armor * (kind === 'chain' ? 0.5 : 1)));
     if (hit) hits++;
-    battle.shots.push({ kind, x:mx, y:my, tx, ty, t:0, dur: Math.max(0.12, dist / 520), hit, crit, dmg, targetId: target.id, side: shooter.side, ally: shooter.side === 'ally' });
+    battle.shots.push({ kind, x:mx, y:my, tx, ty, t:0, dur: Math.max(0.12, dist / 520), hit, crit, dmg, raw, targetId: target.id, shooterId: shooter.id, shooterName: shooter.name, side: shooter.side, ally: shooter.side === 'ally' });
     btSpawn('flash', mx, my, { life: 0.12, size: 9 + Math.random() * 5, col: kind === 'chain' ? '#cfe6ff' : '#ffe08a' });
     btSpawn('smoke', mx, my, { life: 0.9 + Math.random() * 0.6, size: 7 + Math.random() * 4,
       vx: -Math.sin(shooter.heading) * sign * 12 + Math.cos(shooter.heading) * 8, vy: Math.cos(shooter.heading) * sign * 12 + Math.sin(shooter.heading) * 8, col: '228,226,218' });
@@ -10666,6 +10941,13 @@ function battleVolley(){
   const rT = btSideTarget(ps, 'right'), lT = btSideTarget(ps, 'left');
   if (!rT && !lT){ battle.logs.unshift('🎯 No enemy ship within the broadside arc — close in!'); btPop(ps.x, ps.y - ps.len * 0.6, 'Out of range!', '#bcd8e6', 18); updateBattleUI(); return; }
   const lowPow = state.powder < BT_COST_VOLLEY; state.powder = Math.max(0, state.powder - BT_COST_VOLLEY);
+  // v3.9.47 — warn when an ally is in your firing line (you may still fire — friendly fire is possible)
+  const _ffWarnR = rT ? btShotBlocker(ps, 'right', rT) : null, _ffWarnL = lT ? btShotBlocker(ps, 'left', lT) : null;
+  if (_ffWarnR || _ffWarnL){
+    const _fb = _ffWarnR || _ffWarnL;
+    battle.logs.unshift('⚠ Ally ' + _fb.name + ' is in the line of fire — friendly fire risk! (turn the guns)');
+    btPop(ps.x, ps.y - ps.len * 0.6, '⚠ Ally in line!', '#ff8a6a', 18, true);
+  }
   let hits = 0, sides = 0;
   if (rT){ hits += btFireSide(ps, 'right', rT, 'ball', { lowPow }); sides++; }
   if (lT){ hits += btFireSide(ps, 'left', lT, 'ball', { lowPow }); sides++; }
@@ -10694,6 +10976,8 @@ function battleChain(){
   const rT = btSideTarget(ps, 'right'), lT = btSideTarget(ps, 'left');
   if (!rT && !lT){ battle.logs.unshift('🎯 No enemy ship in the broadside for chain shot.'); updateBattleUI(); return; }
   const lowPow = state.powder < BT_COST_CHAIN; state.powder = Math.max(0, state.powder - BT_COST_CHAIN);
+  const _cffR = rT ? btShotBlocker(ps, 'right', rT) : null, _cffL = lT ? btShotBlocker(ps, 'left', lT) : null;
+  if (_cffR || _cffL) battle.logs.unshift('⚠ Ally ' + (_cffR || _cffL).name + ' is in the line of fire — friendly fire risk!');
   let hits = 0;
   if (rT) hits += btFireSide(ps, 'right', rT, 'chain', { lowPow });
   if (lT) hits += btFireSide(ps, 'left', lT, 'chain', { lowPow });
@@ -10937,7 +11221,9 @@ function btMaybeEnemyRetreat(){
   const avgPct = enMax > 0 ? enHp / enMax : 0;
   const flagPct = ef ? (ef.hp / ef.maxHp) : avgPct;
   const weaker = (al.length > en.length) || (alHp > enHp * 1.8);
-  const lowHp = (avgPct <= 0.30) || (flagPct <= 0.25);
+  // v3.9.47 — flee threshold by type: merchant convoys (0.30) & raiders (0.26) quit early, battle fleets (0.25) hold
+  const _fleeBase = (battle.fleetType ? (btFleetTypeInfo(battle.fleetType).fleeLine || 0.25) : 0.25);
+  const lowHp = (avgPct <= _fleeBase + 0.05) || (flagPct <= _fleeBase);
   const collapsed = !!battle.moraleCollapse;
   if (!((lowHp && weaker) || collapsed)) return false;
   return btStartEnemyRetreat();
@@ -11652,7 +11938,8 @@ function btPickAITarget(s){
   const list = btTargetsOf(s.side); if (!list.length) return null;
   if (s.side === 'enemy'){
     const ps = battle.playerShip;
-    if (ps && ps.alive && Math.random() < 0.55) return ps;
+    const _focus = (battle.fleetType === 'combat') ? 0.70 : 0.55;   // v3.9.47 — battle fleets focus their fire
+    if (ps && ps.alive && Math.random() < _focus) return ps;
     let best = null, bd = 1e9;
     list.forEach(e => { const d = Math.hypot(e.x - s.x, e.y - s.y) * (e.isFlag ? 0.9 : 1); if (d < bd){ bd = d; best = e; } });
     return best;
@@ -11686,9 +11973,14 @@ function btSteerAI(s, d, fighting){
     if (s.ai.ramCd > 0) s.ai.ramCd = Math.max(0, s.ai.ramCd - 1);
     const dist = Math.hypot(tgt.x - s.x, tgt.y - s.y);
     const aggressive = s.side === 'enemy' && (battle.kind === 'japan' || battle.kind === 'pirate' || battle.boss || battle.war);
-    if (s.side === 'enemy' && battle.kind === 'trade' && !s.isFlag && s.hp < s.maxHp * 0.32) s.ai.mode = 'flee';
-    else if (s.ai.mode === 'flee' && (s.hp > s.maxHp * 0.5 || s.x < 70 || s.x > BT_W - 70)) s.ai.mode = 'broadside';
-    if (fighting && s.ai.mode === 'broadside' && aggressive && s.status.sail <= 0 && s.ai.ramCd <= 0 && dist < 270 && dist > 70 && Math.random() < (s.isFlag ? 0.4 : 0.3)){
+    // v3.9.47 — flee AI by type: merchant convoys & raiders run when damaged
+    const _fleeLine = (battle.fleetType ? (btFleetTypeInfo(battle.fleetType).fleeLine || 0) : 0) + 0.05;
+    if (s.side === 'enemy' && s.hp < s.maxHp * _fleeLine && (battle.fleetType === 'merchant' || battle.fleetType === 'raider' || (battle.kind === 'trade' && !s.isFlag))){
+      s.ai.mode = 'flee';
+      if (!battle.enemyRetreating && typeof btEnemyRetreatAllowed === 'function' && btEnemyRetreatAllowed()) btStartEnemyRetreat();
+    }
+    else if (s.ai.mode === 'flee' && (s.hp > s.maxHp * Math.max(0.5, _fleeLine + 0.15) || s.x < 70 || s.x > BT_W - 70)) s.ai.mode = 'broadside';
+    if (fighting && s.ai.mode === 'broadside' && aggressive && s.status.sail <= 0 && s.ai.ramCd <= 0 && dist < 270 && dist > 70 && Math.random() < (s.isFlag ? 0.4 : 0.3) * (battle.fleetType === 'combat' ? 1.25 : 1)){
       s.ai.mode = 'ram'; s.ai.ramT = 2.8;
       btPop(s.x, s.y - s.len * 0.5 - 32, 'Ramming Attack!', '#ffb04a', 19, true);
       if (battle.logs.length < 40) battle.logs.unshift('⚡ ' + s.name + ' aims to ram!');
@@ -11712,6 +12004,17 @@ function btSteerAI(s, d, fighting){
     const th = Math.atan2(dy, dx) + orb * 0.45;
     tx = clamp(tgt.x + Math.cos(th) * R, 45, BT_W - 45);
     ty = clamp(tgt.y + Math.sin(th) * R, 45, BT_H - 45);
+    // v3.9.47 — line-of-fire avoidance manoeuvre: slip to the clear side of the blocking ally
+    if (s.ai.ffAvoid && battle && (battle.t - s.ai.ffAvoid) < 1.4 && s.ai.ffBlocker){
+      const _bl = battle.ships.find(x => x.id === s.ai.ffBlocker && x.alive);
+      if (_bl){
+        const _ddx = tgt.x - s.x, _ddy = tgt.y - s.y, _dd0 = Math.hypot(_ddx, _ddy) || 1;
+        const _nx = -_ddy / _dd0, _ny = _ddx / _dd0;
+        const _sg = ((_bl.x - s.x) * _nx + (_bl.y - s.y) * _ny) >= 0 ? -1 : 1;
+        tx = clamp(tx + _nx * _sg * 175, 45, BT_W - 45);
+        ty = clamp(ty + _ny * _sg * 175, 45, BT_H - 45);
+      }
+    }
   }
   const ang = Math.atan2(ty - s.y, tx - s.x); const dd = Math.hypot(tx - s.x, ty - s.y);
   const rate = s.turn * (s.status.sail > 0 ? 0.5 : 1) * (s.ai.mode === 'ram' ? 0.85 : 1);
@@ -11731,8 +12034,38 @@ function btTryShipFire(s){
     if (!alt) return;
     tgt = alt; side = btSideOf(s, tgt); if (!side) return;
   }
+  // v3.9.47 — line-of-fire avoidance: hold fire / swing the guns when a same-side ship is on the line
+  if (battle && !battle.ffForce){
+    let blk = btShotBlocker(s, side, tgt);
+    if (blk){
+      // ① if another target inside the same broadside arc has a clear line, switch to it
+      let altT = null, altS = null;
+      for (const o of btTargetsOf(s.side)){
+        if (o === tgt) continue;
+        if (Math.hypot(o.x - s.x, o.y - s.y) > BT_RANGE) continue;
+        const sd = btSideOf(s, o); if (!sd) continue;
+        if (btShotBlocker(s, sd, o)) continue;
+        altT = o; altS = sd; break;
+      }
+      if (altT){
+        s.ai.targetId = altT.id; s.ai.ffHoldStart = -1; s.ai.ffBlocker = null;
+        tgt = altT; side = altS; blk = null;
+      } else {
+        // ② no clear target: hold fire (up to BT_FF_HOLD_MAX s) and steer to clear the line
+        if (s.ai.ffHoldStart == null || s.ai.ffHoldStart < 0) s.ai.ffHoldStart = battle.t;
+        s.ai.ffAvoid = battle.t; s.ai.ffBlocker = blk.id;
+        if (battle.t - s.ai.ffHoldStart < BT_FF_HOLD_MAX) return;
+        // ③ blocked for too long — fires anyway (friendly-fire risk)
+        if (!s.ai.ffWarned){
+          s.ai.ffWarned = battle.t;
+          if (s.side === 'ally') battle.logs.unshift('⚠ ' + s.name + ' — an ally is blocking the line!');
+        }
+      }
+    } else { s.ai.ffHoldStart = -1; s.ai.ffBlocker = null; s.ai.ffWarned = 0; }
+  }
   const hits = btFireSide(s, side, tgt, 'ball', {});
   s.reload = 0;
+  s.ai.ffHoldStart = -1;
   if (s.side === 'enemy' && s.isFlag) battle.logs.unshift('💥 ' + s.name + 'Fire! Hit ' + hits + ' hits');
 }
 function btCheckRams(){
@@ -11742,7 +12075,7 @@ function btCheckRams(){
     if (!a.alive || !b.alive) continue;
     const dist = Math.hypot(a.x - b.x, a.y - b.y);
     if (a.side === b.side){
-      const minS = (a.len + b.len) * 0.36;
+      const minS = (a.len + b.len) * 0.46;   // v3.9.47 — roomier spacing between friendly ships (fewer overlapping lines / friendly fire)
       if (dist < minS && dist > 0.01){
         const nx = (a.x - b.x) / dist, ny = (a.y - b.y) / dist, push = (minS - dist) * 0.16;
         a.x += nx * push; a.y += ny * push; b.x -= nx * push; b.y -= ny * push;
@@ -11771,23 +12104,44 @@ function btUpdateShots(d){
   for (let i = battle.shots.length - 1; i >= 0; i--){
     const sh = battle.shots[i]; sh.t += d;
     if (sh.t >= sh.dur){
-      const tgt = battle.ships.find(s => s.id === sh.targetId);
-      if (sh.hit && tgt && tgt.alive){
-        if (sh.kind === 'chain'){
-          tgt.status.sail = Math.max(tgt.status.sail, 8);
-          btPop(tgt.x, tgt.y - 26, 'Sails Damaged!', '#bfe3ff', 20, true);
-        }
-        btDamage(tgt, sh.dmg, { cause: sh.kind, byPlayer: sh.ally });
-        if (tgt.alive){
-          if (sh.crit) btPop(tgt.x + rand(-8, 8), tgt.y - 40, 'CRIT! -' + sh.dmg, '#ffb03a', 24, true);
-          else btPop(tgt.x + rand(-10, 10), tgt.y - 34, '-' + sh.dmg, sh.kind === 'chain' ? '#cfe6ff' : '#fff1c2', 19);
-        }
-        btImpactFx(tgt, sh);
-        if (sh.ally) battle.stats.hits = (battle.stats.hits || 0) + 1;
-      } else btSplash(sh.tx, sh.ty);
+      // v3.9.47 — not a straight targetId hit: the first living ship on the shot line (allies included) takes it
+      const tgt = btShotFirstTarget(sh);
+      if (tgt) btApplyShotHit(sh, tgt);
+      else btSplash(sh.tx, sh.ty);
       battle.shots.splice(i, 1);
     }
   }
+}
+/* v3.9.47 — apply a shot hit + friendly-fire damage / warning / counter */
+function btApplyShotHit(sh, tgt){
+  if (!battle || !tgt || !tgt.alive) return;
+  const ff = (tgt.side === sh.side);
+  const dmg = (sh.raw != null) ? Math.max(1, Math.round(sh.raw - (tgt.armor || 0) * (sh.kind === 'chain' ? 0.5 : 1))) : sh.dmg;
+  if (sh.kind === 'chain'){
+    tgt.status.sail = Math.max(tgt.status.sail, 8);
+    btPop(tgt.x, tgt.y - 26, 'Sails Damaged!', '#bfe3ff', 20, true);
+  }
+  btDamage(tgt, dmg, { cause: sh.kind, byPlayer: sh.ally && !ff && tgt.side === 'enemy' });
+  if (ff){
+    if (tgt.side === 'ally'){
+      battle.stats.friendlyFire = (battle.stats.friendlyFire || 0) + 1;
+      battle.stats.friendlyFireDmg = (battle.stats.friendlyFireDmg || 0) + dmg;
+      battle.ffWarn = { text: '⚠ FRIENDLY FIRE!', life: 1.6, max: 1.6 };
+      btPop(tgt.x + rand(-8, 8), tgt.y - 44, '⚠ Friendly fire! -' + dmg, '#ff6b5a', 24, true);
+      battle.logs.unshift('⚠ Friendly fire! ' + (sh.shooterName || 'ally') + '\'s shell hit ally ' + tgt.name + ' (−' + dmg + ')');
+      try { if (typeof toast === 'function') toast('⚠ Friendly fire! ' + tgt.name + ' hit (−' + dmg + ')', 1600); } catch (e){}
+    } else {
+      battle.stats.enemyFriendlyFire = (battle.stats.enemyFriendlyFire || 0) + 1;
+      btPop(tgt.x + rand(-8, 8), tgt.y - 44, 'Enemy FF -' + dmg, '#ffb04a', 19, true);
+      battle.logs.unshift('⚠ Enemy friendly fire — ' + (sh.shooterName || 'enemy') + '\'s shell hit ' + tgt.name + ' (−' + dmg + ')');
+    }
+  }
+  if (tgt.alive){
+    if (sh.crit) btPop(tgt.x + rand(-8, 8), tgt.y - 40, 'CRIT! -' + dmg, '#ffb03a', 24, true);
+    else if (!ff) btPop(tgt.x + rand(-10, 10), tgt.y - 34, '-' + dmg, sh.kind === 'chain' ? '#cfe6ff' : '#fff1c2', 19);
+  }
+  btImpactFx(tgt, Object.assign({}, sh, { tx: tgt.x, ty: tgt.y }));
+  if (sh.ally && tgt.side === 'enemy') battle.stats.hits = (battle.stats.hits || 0) + 1;
 }
 function btUpdateFireships(d){
   for (let i = battle.fireships.length - 1; i >= 0; i--){
@@ -11873,6 +12227,7 @@ function stepNavalBattle(dt){
   if (battle.tacticCd > 0) battle.tacticCd = Math.max(0, battle.tacticCd - d);   
   if (battle.surrenderCd > 0) battle.surrenderCd = Math.max(0, battle.surrenderCd - d);   // v3.9.23 — surrender refusal cooldown
   if (battle.steerHold > 0) battle.steerHold = Math.max(0, battle.steerHold - d);
+  if (battle.ffWarn && battle.ffWarn.life > 0) battle.ffWarn.life = Math.max(0, battle.ffWarn.life - d);   // v3.9.47 — friendly-fire warning
   const fighting = battle.phase === 'fight';
   // v3.9.13 — chase assist: when >520px apart, speed x1.15 so fights stay brisk
   const _ps0 = battle.playerShip;
@@ -11938,8 +12293,11 @@ function btRollLoot(b, n){
   };
   const pool = pools[b.kind] || ['rice','timber','iron','cotton'];
   const per = {};
-  const count = Math.min(4, 1 + Math.floor(n / 2) + (b.kind === 'trade' ? 1 : 0) + (b.boss ? 1 : 0));
-  for (let i = 0; i < count; i++){ const id = pick(pool); per[id] = (per[id] || 0) + 1 + (Math.random() < 0.35 ? 1 : 0); }
+  // v3.9.47 — loot by fleet type: merchant x1.7 · treasure x2.0 · raiders x1.2
+  const _lm = (btFleetTypeInfo(b.fleetType).lootMul || 1);
+  const count = Math.min(6, Math.max(1, Math.round((1 + Math.floor(n / 2) + (b.kind === 'trade' ? 1 : 0) + (b.boss ? 1 : 0)) * _lm)));
+  const _qCh = 0.35 + (_lm > 1 ? 0.15 : 0);
+  for (let i = 0; i < count; i++){ const id = pick(pool); per[id] = (per[id] || 0) + 1 + (Math.random() < _qCh ? 1 : 0); }
   return Object.entries(per).map(([id, qty]) => ({ id, qty }));
 }
 function finishBattle(win, opts){
@@ -11984,7 +12342,9 @@ function finishBattle(win, opts){
     const surr = !!b.enemySurrenderAccepted;   // v3.9.23 — enemy surrender accepted (bloodless victory · base loot/merit)
     const sunk = b.stats.sunk || 0, cap = b.stats.captured || 0, capFlag = !!b.stats.capturedFlag;
     const refusePen = (b.enemySurrenderRefused && !surr && sunk > 0) ? 3 : 0;   // v3.9.23 — sinking after refusing surrender → renown -3
-    const silverBase = 90 + sunk * 55 + (capFlag ? 90 : 0) + (b.boss ? 60 : 0) + randInt(0, 30);
+    // v3.9.47 — silver by fleet type (merchant x1.55 · treasure x2.10 · raiders x1.15)
+    const _fti = btFleetTypeInfo(b.fleetType);
+    const silverBase = Math.round((90 + sunk * 55 + (capFlag ? 90 : 0) + (b.boss ? 60 : 0) + randInt(0, 30)) * (_fti.silverMul || 1));
     const silver = fled ? Math.round(silverBase * 0.55) : silverBase;
     const powder = fled ? Math.max(2, Math.round((6 + sunk * 3) * 0.5)) : (6 + sunk * 3 + (capFlag ? 6 : 0));
     const rep = 4 + sunk * 2 + (capFlag ? 4 : 0);
@@ -12043,8 +12403,10 @@ function finishBattle(win, opts){
         <div><span>Damage Taken </span><b id="bt-res-taken">${fmt(b.stats.taken)}</b></div>
         <div><span>Remaining Hull </span><b id="bt-res-hp">${Math.round(ps.hp)}/${maxHp}</b></div>
         <div><span>Ally losses </span><b>${lostShips.length} ships</b></div>
+        ${(b.stats.friendlyFire || 0) ? `<div><span>⚠ Friendly fire</span><b id="bt-res-ff">${b.stats.friendlyFire} shots</b></div>` : ''}
       </div>
       <div class="bt-res-loot"><b>Loot </b> — ${lootParts.join(' · ')}<br>Renown ${repNet >= 0 ? '+' + repNet : repNet}  · Battle status +${warPt}  · Wins  ${state.stats.wins} times</div>
+      ${(b.fleetType && b.fleetType !== 'combat') ? `<div class="tiny bt-res-sub" id="bt-res-type">${btFleetTypeLabel(b.fleetType)} — silver ×${(_fti.silverMul || 1).toFixed(2)} · loot ×${(_fti.lootMul || 1).toFixed(2)}</div>` : ''}
       ${_surrHtml}
       ${_v37Html}
       ${_growthHtml}
@@ -12714,7 +13076,7 @@ function btDrawHUD(ctx, t, cam){
   btRR(ctx, 12, 10, 320, 30, 6); ctx.fillStyle = 'rgba(6,18,26,0.62)'; ctx.fill();
   ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffe9b0';
-  ctx.fillText('Enemy ' + alive + ' ships · ' + (tgt ? ('Dist ' + dist) : 'No enemy'), 24, 26);
+  ctx.fillText('Enemy ' + alive + ' ships · ' + (tgt ? ('Dist ' + dist) : 'No enemy') + ((battle.stats.friendlyFire || 0) ? (' · ⚠ FF ' + battle.stats.friendlyFire) : ''), 24, 26);
   // wind arrow (top-right)
   const wa = battle.wind.angle;
   const wx = BT_VW - 46, wy = 26;
@@ -12747,6 +13109,13 @@ function btDrawHUD(ctx, t, cam){
     const a = clamp(battle.banner.life / 0.5, 0, 1);
     ctx.globalAlpha = a;
     btDrawText(ctx, battle.banner.text, BT_VW / 2, 84, 'bold 32px sans-serif', '#ffe08a', 'rgba(8,12,16,0.9)');
+    ctx.globalAlpha = 1;
+  }
+  // v3.9.47 — friendly-fire warning (blinking red)
+  if (battle.ffWarn && battle.ffWarn.life > 0){
+    const a = clamp(battle.ffWarn.life / 0.4, 0, 1), pulse = 0.65 + 0.35 * Math.abs(Math.sin((battle.t || 0) * 12));
+    ctx.globalAlpha = a * pulse;
+    btDrawText(ctx, battle.ffWarn.text, BT_VW / 2, 128, 'bold 42px sans-serif', '#ff5a48', 'rgba(30,6,4,0.95)');
     ctx.globalAlpha = 1;
   }
   btDrawRadar(ctx, cam);
@@ -30117,45 +30486,45 @@ function reportDiscoveries(onlyId){
 
 const NAMED_FLEET_CAPTAINS = {
   jeonggiryeong: { name:'Jeong Gi-ryeong', heroId:'jeonggiryeong', faction:'Joseon', title:'Gyeongsang Navy Patrol',
-    stats5:{ lead:87, naval:66, land:93, wit:82, diplo:70 } },
+    stats5:{ lead:87, naval:66, land:93, wit:82, diplo:70 } , fleetType:'combat', fame:78, merit:84 },
   bae_seol: { name:'Bae Seol', heroId:'bae_seol', faction:'Joseon', title:'Three Provinces Navy Patrol',
-    stats5:{ lead:74, naval:70, land:60, wit:68, diplo:60 } },
+    stats5:{ lead:74, naval:70, land:60, wit:68, diplo:60 } , fleetType:'combat', fame:52, merit:56 },
   kim_deongnyeong: { name:'Kim Deongnyeong', heroId:'kim_deongnyeong', faction:'Joseon', title:'Honam Militia Navy',
-    stats5:{ lead:82, naval:55, land:86, wit:78, diplo:66 } },
+    stats5:{ lead:82, naval:55, land:86, wit:78, diplo:66 } , fleetType:'combat', fame:70, merit:76 },
   wakizaka: { name:'Wakisaka Yasuharu', heroId:'wakizaka', faction:'Japan', title:'Japanese Naval Squadron',
-    stats5:{ lead:80, naval:88, land:72, wit:78, diplo:70 } },
+    stats5:{ lead:80, naval:88, land:72, wit:78, diplo:70 } , fleetType:'combat', fame:90, merit:88 },
   mori: { name:'Mōri Terumoto', heroId:'mori', faction:'Japan', title:'Seto Inland Sea Fleet',
-    stats5:{ lead:86, naval:78, land:82, wit:80, diplo:82 } },
+    stats5:{ lead:86, naval:78, land:82, wit:80, diplo:82 } , fleetType:'combat', fame:86, merit:84 },
   kuki: { name:'Kuki Yoshitaka', heroId:'kuki', faction:'Japan', title:'Ironclad Fleet',
-    stats5:{ lead:78, naval:90, land:60, wit:74, diplo:64 } },
+    stats5:{ lead:78, naval:90, land:60, wit:74, diplo:64 } , fleetType:'combat', fame:88, merit:84 },
   yang_hao: { name:'Yang Hao', heroId:'yang_hao', faction:'Ming', title:'Ming Navy Patrol',
-    stats5:{ lead:82, naval:58, land:86, wit:74, diplo:72 } },
+    stats5:{ lead:82, naval:58, land:86, wit:74, diplo:72 } , fleetType:'combat', fame:74, merit:72 },
   antonio_mota: { name:'António de Mota', heroId:null, faction:'Portugal', title:'Portuguese Merchant Fleet',
-    stats5:{ lead:78, naval:92, land:58, wit:76, diplo:72 } },
+    stats5:{ lead:78, naval:92, land:58, wit:76, diplo:72 } , fleetType:'merchant', fame:74, merit:68 },
   pedro_menendez: { name:'Pedro Menéndez', heroId:null, faction:'Spain', title:'Spanish Treasure Fleet',
-    stats5:{ lead:84, naval:84, land:86, wit:78, diplo:70 } },
+    stats5:{ lead:84, naval:84, land:86, wit:78, diplo:70 } , fleetType:'treasure', fame:86, merit:84 },
   cornelis_houtman: { name:'Cornelis de Houtman', heroId:null, faction:'Netherlands', title:'Dutch East India Fleet',
-    stats5:{ lead:82, naval:93, land:55, wit:80, diplo:68 } },
+    stats5:{ lead:82, naval:93, land:55, wit:80, diplo:68 } , fleetType:'merchant', fame:76, merit:68 },
   thomas_cavendish: { name:'Thomas Cavendish', heroId:null, faction:'England', title:'English Privateer Fleet',
-    stats5:{ lead:80, naval:95, land:60, wit:78, diplo:62 } },
+    stats5:{ lead:80, naval:95, land:60, wit:78, diplo:62 } , fleetType:'raider', fame:82, merit:76 },
   sinan_pasha: { name:'Sinan Pasha', heroId:null, faction:'Ottoman', title:'Ottoman Galley Fleet',
-    stats5:{ lead:86, naval:82, land:84, wit:80, diplo:74 } }
+    stats5:{ lead:86, naval:82, land:84, wit:80, diplo:74 } , fleetType:'combat', fame:90, merit:88 }
 };
 
 /* ==== v3.9.10 — era captains · year-aware captain sync ==== */
 const V3910_CAPTAIN_LIFESPAN = {"jeonggiryeong":[1562,1622,null],"bae_seol":[1551,1599,null],"kim_deongnyeong":[1567,1596,null],"wakizaka":[1554,1615,null],"mori":[1553,1625,null],"kuki":[1542,1600,null],"yang_hao":[null,1629,1580],"antonio_mota":[null,null,1543],"pedro_menendez":[1519,1574,null],"cornelis_houtman":[1565,1599,null],"thomas_cavendish":[1560,1592,null],"sinan_pasha":[null,1553,1550],"li_chengliang":[1526,1618,null],"uluch_ali":[1519,1587,null],"won_gyun":[1540,1597,null],"cigalazade":[1544,1605,null],"richard_grenville":[1542,1591,null],"george_clifford":[1558,1605,null],"juan_de_garay":[1528,1583,null],"pedro_sarmiento":[1532,1592,null],"sebastian_vizcaino":[1548,1624,null],"jacob_van_neck":[1564,1627,null],"luis_vaz_torres":[1565,1610,1596]};
 const V3910_EXTRA_CAPTAINS = {
-  li_chengliang: {"name":"Li Chengliang","heroId":"li_chengliang","faction":"Ming","title":"Ming Patrol Squadron","stats5":{"lead":82,"naval":58,"land":86,"wit":74,"diplo":72}},
-  uluch_ali: {"name":"Uluch Ali","heroId":"uluch_ali","faction":"Ottoman","title":"Ottoman Galley Fleet","stats5":{"lead":88,"naval":95,"land":74,"wit":84,"diplo":70}},
-  won_gyun: {"name":"Won Gyun","heroId":"won_gyun","faction":"Joseon","title":"Yellow Sea Patrol","stats5":{"lead":82,"naval":80,"land":66,"wit":60,"diplo":55}},
-  cigalazade: {"name":"Cığalazade Yusuf Pasha","heroId":null,"faction":"Ottoman","title":"Ottoman Galley Fleet","stats5":{"lead":84,"naval":88,"land":82,"wit":80,"diplo":74}},
-  richard_grenville: {"name":"Richard Grenville","heroId":null,"faction":"England","title":"English Privateer Fleet","stats5":{"lead":82,"naval":88,"land":62,"wit":74,"diplo":62}},
-  george_clifford: {"name":"George Clifford","heroId":null,"faction":"England","title":"English Privateer Fleet","stats5":{"lead":82,"naval":86,"land":60,"wit":76,"diplo":64}},
-  juan_de_garay: {"name":"Juan de Garay","heroId":null,"faction":"Spain","title":"Spanish Treasure Fleet","stats5":{"lead":84,"naval":64,"land":86,"wit":76,"diplo":80}},
-  pedro_sarmiento: {"name":"Pedro Sarmiento","heroId":null,"faction":"Spain","title":"Spanish Treasure Fleet","stats5":{"lead":80,"naval":88,"land":70,"wit":80,"diplo":70}},
-  sebastian_vizcaino: {"name":"Sebastián Vizcaíno","heroId":null,"faction":"Spain","title":"Spanish Treasure Fleet","stats5":{"lead":82,"naval":88,"land":66,"wit":78,"diplo":72}},
-  jacob_van_neck: {"name":"Jacob van Neck","heroId":null,"faction":"Netherlands","title":"Dutch East India Fleet","stats5":{"lead":80,"naval":92,"land":58,"wit":82,"diplo":76}},
-  luis_vaz_torres: {"name":"Luis Váez de Torres","heroId":null,"faction":"Spain","title":"South Pacific Expedition","stats5":{"lead":78,"naval":90,"land":58,"wit":78,"diplo":66}}
+  li_chengliang: {"name":"Li Chengliang","heroId":"li_chengliang","faction":"Ming","title":"Ming Patrol Squadron","stats5":{"lead":82,"naval":58,"land":86,"wit":74,"diplo":72},"fleetType":"combat","fame":88,"merit":90},
+  uluch_ali: {"name":"Uluch Ali","heroId":"uluch_ali","faction":"Ottoman","title":"Ottoman Galley Fleet","stats5":{"lead":88,"naval":95,"land":74,"wit":84,"diplo":70},"fleetType":"combat","fame":90,"merit":92},
+  won_gyun: {"name":"Won Gyun","heroId":"won_gyun","faction":"Joseon","title":"Yellow Sea Patrol","stats5":{"lead":82,"naval":80,"land":66,"wit":60,"diplo":55},"fleetType":"combat","fame":72,"merit":74},
+  cigalazade: {"name":"Cığalazade Yusuf Pasha","heroId":null,"faction":"Ottoman","title":"Ottoman Galley Fleet","stats5":{"lead":84,"naval":88,"land":82,"wit":80,"diplo":74},"fleetType":"combat","fame":86,"merit":86},
+  richard_grenville: {"name":"Richard Grenville","heroId":null,"faction":"England","title":"English Privateer Fleet","stats5":{"lead":82,"naval":88,"land":62,"wit":74,"diplo":62},"fleetType":"raider","fame":64,"merit":60},
+  george_clifford: {"name":"George Clifford","heroId":null,"faction":"England","title":"English Privateer Fleet","stats5":{"lead":82,"naval":86,"land":60,"wit":76,"diplo":64},"fleetType":"raider","fame":56,"merit":54},
+  juan_de_garay: {"name":"Juan de Garay","heroId":null,"faction":"Spain","title":"Spanish Treasure Fleet","stats5":{"lead":84,"naval":64,"land":86,"wit":76,"diplo":80},"fleetType":"treasure","fame":72,"merit":70},
+  pedro_sarmiento: {"name":"Pedro Sarmiento","heroId":null,"faction":"Spain","title":"Spanish Treasure Fleet","stats5":{"lead":80,"naval":88,"land":70,"wit":80,"diplo":70},"fleetType":"treasure","fame":74,"merit":68},
+  sebastian_vizcaino: {"name":"Sebastián Vizcaíno","heroId":null,"faction":"Spain","title":"Spanish Treasure Fleet","stats5":{"lead":82,"naval":88,"land":66,"wit":78,"diplo":72},"fleetType":"treasure","fame":72,"merit":68},
+  jacob_van_neck: {"name":"Jacob van Neck","heroId":null,"faction":"Netherlands","title":"Dutch East India Fleet","stats5":{"lead":80,"naval":92,"land":58,"wit":82,"diplo":76},"fleetType":"merchant","fame":74,"merit":68},
+  luis_vaz_torres: {"name":"Luis Váez de Torres","heroId":null,"faction":"Spain","title":"South Pacific Expedition","stats5":{"lead":78,"naval":90,"land":58,"wit":78,"diplo":66},"fleetType":"merchant","fame":66,"merit":58}
 };
 const V3910_FLEET_ERA_CAPTAINS = {"f1":{"1575":"wakizaka","1589":"wakizaka","1592":"wakizaka","1600":"wakizaka"},"f2":{"1575":"antonio_mota","1589":"antonio_mota","1592":"antonio_mota","1600":"antonio_mota"},"f3":{"1575":"li_chengliang","1589":"li_chengliang","1592":"yang_hao","1600":"yang_hao"},"f5":{"1575":"juan_de_garay","1589":"pedro_sarmiento","1592":"pedro_sarmiento","1600":"sebastian_vizcaino"},"f6":{"1575":null,"1589":"cornelis_houtman","1592":"cornelis_houtman","1600":"jacob_van_neck"},"f7":{"1575":"uluch_ali","1589":"cigalazade","1592":"cigalazade","1600":"cigalazade"},"f9":{"1575":"bae_seol","1589":"jeonggiryeong","1592":"jeonggiryeong","1600":"jeonggiryeong"},"f10":{"1575":"won_gyun","1589":"kim_deongnyeong","1592":"kim_deongnyeong","1600":null},"f11":{"1575":null,"1589":"bae_seol","1592":"bae_seol","1600":null},"f12":{"1575":"mori","1589":"mori","1592":"mori","1600":"mori"},"f13":{"1575":"kuki","1589":"kuki","1592":"kuki","1600":"kuki"},"f14":{"1575":"richard_grenville","1589":"thomas_cavendish","1592":"thomas_cavendish","1600":"george_clifford"},"f18":{"1575":null,"1589":null,"1592":null,"1600":"luis_vaz_torres"}};
 Object.keys(V3910_EXTRA_CAPTAINS).forEach(k => { if (!NAMED_FLEET_CAPTAINS[k]) NAMED_FLEET_CAPTAINS[k] = V3910_EXTRA_CAPTAINS[k]; });
@@ -30508,11 +30877,24 @@ function aiFleetMood(f){
   return 'neutral';
 }
 function aiFleetIsHunt(f){ return !!(f && f.sideQuestId); }
+/* v3.9.47 — fleet type (map label / hint) */
+function aiFleetTypeOf(f){
+  try { return (typeof btFleetTypeOf === 'function') ? btFleetTypeOf({ commanderName: f.captain || f.huntCaptain || null, faction: f.faction || null, kind: f.kind }, f.kind, f.name) : 'combat'; } catch (e){ return 'combat'; }
+}
 function aiFleetMapLabel(f){
   if (!f) return '';
-  if (f.sideQuestId) return '☠️ ' + (f.captain || f.baseName || f.name || 'Hunt Target');
-  if (f.captain) return f.captain;   
-  return f.name || '';
+  const _ic = (typeof btFleetTypeInfo === 'function') ? (btFleetTypeInfo(aiFleetTypeOf(f)).icon + ' ') : '';
+  if (f.sideQuestId) return '☠️ ' + _ic + (f.captain || f.baseName || f.name || 'Hunt Target');
+  if (f.captain) return _ic + f.captain;   
+  return _ic + (f.name || '');
+}
+/* v3.9.47 — short hint under the map label: type · estimated ships · difficulty stars */
+function aiFleetTypeHint(f){
+  if (!f || typeof btFleetPlan !== 'function') return '';
+  try {
+    const plan = btFleetPlan(f.kind, f.name, { kind: f.kind, faction: f.faction || null, commanderName: f.captain || f.huntCaptain || null }, { name: f.captain || f.huntCaptain || '', faction: f.faction || null });
+    return plan.typeInfo.name + ' ' + plan.total + ' ships ' + btDiffStars(plan.diff);
+  } catch (e){ return ''; }
 }
 
 
