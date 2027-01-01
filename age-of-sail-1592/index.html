@@ -15195,11 +15195,13 @@ function govEscortText(){
    On any solo sortie the superior fleet contributes 0 ships — only your own ship fights */
 function govFleetAccompaniedForBattle(opts){
   const s = state && state.superior; if (!s) return false;
+  // v3.9.57 — an active companion voyage (companionVoyage) is the same fleet even while a personal mission runs in parallel,
+  //   so the superior's flagship and government escorts sortie too (checked before the solo personal mission cut · matches v3.9.30)
+  if (s.companionVoyage) return true;
   // v3.9.27 — on a personal mission (solo dispatch) the superior's fleet does not sail along (supply convoy excepted)
   // v3.9.37 — while a mission is delegated to a subordinate ship, it is not a solo personal mission: judge like a normal voyage
   if (s.mission && s.mission.type !== 'voyage' && !s.mission.delegated) return s.mission.type === 'convoy';
   if (typeof superiorAccompanied === 'function' && superiorAccompanied()) return true;
-  if (s.companionVoyage) return true;
   if (s.mission && s.mission.type === 'convoy') return true;
   if (opts && (opts.allyJoin || opts.withSuperior)) return true;
   return false;
@@ -15821,7 +15823,7 @@ function superiorMissionMenu(type){
     return;
   }
   if (s.mission && s.mission.stage === 'report' && !type){ closeSuperiorModal(); superiorReportPrompt(); return; }   
-  if (type){ s.mission = superiorMakeMission(type); }
+  if (type){ s.mission = superiorMakeMission(type); if (!s.companionVoyage && s.mission && s.mission.type !== 'voyage') s.accompanied = false; }   // v3.9.57 — solo personal mission start: clear a leftover escort flag
   else if (!s.mission){
     // v3.9.31 — no silent auto-assignment: a pending candidate (including one dismissed with X) reopens the hand-down popup
     if (s.pendingHanddown){
@@ -15969,6 +15971,7 @@ function superiorHanddownAccept(){
   s.mission = m;
   s.pendingHanddown = null;
   s.handdownRefusals = 0;   // v3.9.31 — accept resets the consecutive-refusal streak
+  if (!s.companionVoyage && m.type !== 'voyage') s.accompanied = false;   // v3.9.57 — accepting a solo personal mission clears a leftover escort flag
   addLog('📜 Captain\'s order accepted — ' + m.label);
   toast('📜 Captain\'s order accepted — ' + m.label, 2800);
   closeHanddownModal();
@@ -16271,10 +16274,11 @@ function superiorAccompanied(){
   const s = state && state.superior; if (!s) return false;
   // v3.9.30 — an active companion voyage means the same fleet even while a personal mission runs in parallel
   if (s.companionVoyage) return true;
-  // v3.9.27 — a personal mission (solo dispatch) is not sailing together, even if escort flags remain
-  // v3.9.37 — a mission delegated to a subordinate ship is not a solo personal mission: do not block accompaniment
-  if (s.mission && s.mission.type !== 'voyage' && !s.mission.delegated) return false;
-  return !!(s.accompanied || (s.mission && s.mission.type === 'voyage'));
+  // v3.9.57 — only an actually running escort voyage (companionVoyage or a voyage mission) counts as sailing together.
+  //   s.accompanied is a mirror flag set when a companion voyage starts; a leftover flag alone is not evidence of accompaniment
+  //   (v3.9.27 — a personal mission, even with a leftover flag, is not sailing together · v3.9.37 — a delegated mission does not block accompaniment)
+  if (s.mission && s.mission.type === 'voyage') return true;
+  return false;
 }
 function superiorHomePort(){
   const s = state && state.superior; if (!s) return null;
@@ -16359,6 +16363,7 @@ function superiorReportSendLetter(){
   s.pendingReport = { dueDay: (state.dayCount || 0) + q.days, sentDay: state.dayCount || 0, days: q.days, cost: q.cost,
     mission: JSON.parse(JSON.stringify(m)), label: m.label };
   s.mission = null;
+  if (!s.companionVoyage && m.type !== 'voyage') s.accompanied = false;   // v3.9.57 — clear a leftover escort flag after a written report
   closeGenericModal();
   addLog(`✉️ Written report sent —  ${m.label}  (courier fee  ${q.cost} Ducats ·  ${q.days} days)`);
   toast(`✉️ Written report sent —  ${q.days} days to arrive`, 2400);
@@ -16387,15 +16392,19 @@ function superiorPendingReportCheck(){
 function superiorReportResolve(mode){
   const s = state.superior; if (!s || !s.mission) return;
   const m = s.mission;
-  
+  // v3.9.57 — fix whether this is the same fleet (sailing together) before clearing s.mission
+  const _syncSupPort = !!(s.companionVoyage || m.type === 'voyage' || superiorOnFlagship());
   let merit = superiorReportMeritLeft(m), trust = m.trust || 3, silver = m.rewardSilver;
   const note = '📜 Mission Report — Trust & merit fully credited';
   sfx('coin');
   state.silver = (state.silver || 0) + silver;
   s.trust = clamp((s.trust || 0) + trust, 0, 100);
+  if (!_syncSupPort){ s.accompanied = false; }   // v3.9.57 — solo personal mission report: clear a leftover escort flag (the superior stays at his port)
   s.mission = null;
-  // v3.9.30 — a mission report filed from the same fleet (companion voyage / flagship) locks the superior's location to the current port
-  if (state.player && state.player.curPort && (superiorOnFlagship() || superiorAccompanied())){ s.portId = state.player.curPort; s.homePortId = state.player.curPort; }
+  if (_syncSupPort && state.player && state.player.curPort){
+    // v3.9.30 — a mission report filed from the same fleet (companion voyage / flagship) locks the superior's location to the current port
+    s.portId = state.player.curPort; s.homePortId = state.player.curPort;
+  }
   state.stats = state.stats || {};
   state.stats.superiorMissions = (state.stats.superiorMissions || 0) + 1;
   const _preRankIdx = superiorRankIdx(s.merit);
@@ -16668,9 +16677,11 @@ function superiorCheckArrival(p){
   // v3.9.27 — during a personal mission (solo dispatch: trade·patrol·convoy·spy·assault) s.portId stays fixed even if escort flags remain
   // v3.9.30 — while a companion voyage (companionVoyage or a voyage mission) is active the superior travels with the player even if a personal mission runs in parallel,
   //   so s.portId·homePortId follow every stop. (v3.9.27: only a pure solo personal mission without companion voyage keeps the superior's port fixed)
+  // v3.9.57 — sailing together only for an active companion voyage, a voyage mission, or aboard the superior's flagship (midshipman).
+  //   A leftover s.accompanied flag alone never moves the superior (prevents teleporting during/just after a solo personal mission)
   const _compActive = !!(s.companionVoyage || (s.mission && s.mission.type === 'voyage'));
-  const _soloMission = !!(s.mission && s.mission.type !== 'voyage') && !_compActive;
-  const _acc = _compActive || (!!s.accompanied && !_soloMission);
+  const _flagship = (typeof superiorOnFlagship === 'function') && superiorOnFlagship();
+  const _acc = _compActive || _flagship;
   if (_acc){ s.portId = p.id; s.homePortId = p.id; }
   // v3.9.15 — parallel escort voyage stop handling — v3.9.18: dock briefly, [⚓ Depart for Next Stop] button
   if (s.companionVoyage && typeof superiorCompanionVoyageStopVisited === 'function') superiorCompanionVoyageStopVisited(s, p);
@@ -16761,6 +16772,7 @@ function superiorDeadlineCheck(){
     state.history = state.history || [];
     state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type:'mission', text: `⏳ ${s.name}'s mission overdue —  ${m.label}` });
     s.mission = null;
+    if (!s.companionVoyage) s.accompanied = false;   // v3.9.57 — mission gone on deadline: clear a leftover escort flag too
     toast('⏳ Mission deadline exceeded — ' + s.name + '\'s Trust −6 · “' + _scold + '”', 2600);
     refreshSuperiorLine();
   }
@@ -18606,6 +18618,8 @@ function superiorAfterLoad(){
     if (!s.portId) s.portId = s.homePortId || state.player.curPort;
     s.homePortId = s.portId;   // v3.9.27 — single superior location (s.portId)
     if (s.accompanied == null) s.accompanied = false;
+    // v3.9.57 — clear a leftover escort flag: without an active companion voyage or voyage mission, not sailing together
+    if (s.accompanied && !s.companionVoyage && !(s.mission && s.mission.type === 'voyage')) s.accompanied = false;
     if (s.pendingReport === undefined) s.pendingReport = null;
     // v3.9.31 — pending hand-down candidate · consecutive refusal count (safe defaults for old saves)
     if (s.pendingHanddown === undefined) s.pendingHanddown = null;
