@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>이직·퇴사 손익 계산기 | 실수령액·퇴직금·실업급여·연봉 비교 2026</title>
-<meta name="description" content="현재 연봉 실수령액, 퇴직금 추정치, 실업급여 예상 총액, 이직 연봉 차이와 공백 기간 손실 회수 기간을 한 번에 계산하는 무료 계산기. 2026년 4대보험 요율 기준.">
+<title>이직·퇴사 손익 계산기 | 실수령액·퇴직금·실업급여·연봉 비교 2027</title>
+<meta name="description" content="현재 연봉 실수령액, 퇴직금 추정치, 실업급여 예상 총액, 이직 연봉 차이와 공백 기간 손실 회수 기간을 한 번에 계산하는 무료 계산기. 2027년 4대보험 요율·2027년 최저임금 기준.">
 <link rel="canonical" href="https://mkkplus1-star.github.io/job-change-calc/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="이직·퇴사 손익 계산기">
@@ -14,7 +14,7 @@
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1789929172356675" crossorigin="anonymous"></script>
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NTSP6HP2P4"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-NTSP6HP2P4');</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"퇴직금은 어떻게 계산하나요?","acceptedAnswer":{"@type":"Answer","text":"퇴직 전 3개월 평균임금에 30일과 계속근로연수를 곱해 추정합니다. 근속 1년 미만이면 법정 퇴직금이 없습니다."}},{"@type":"Question","name":"실업급여는 얼마를 받나요?","acceptedAnswer":{"@type":"Answer","text":"2026년 기준 1일 구직급여는 평균임금의 60%이며 하한 66,048원, 상한 68,100원 범위에서 연령과 가입기간에 따라 120~270일 지급됩니다."}},{"@type":"Question","name":"자발적 퇴사도 실업급여를 받나요?","acceptedAnswer":{"@type":"Answer","text":"원칙적으로 비자발적 이직 등 법정 사유가 필요합니다. 자발적 퇴사는 원칙적으로 제외되므로 고용센터 확인이 필요합니다."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"퇴직금은 어떻게 계산하나요?","acceptedAnswer":{"@type":"Answer","text":"퇴직 전 3개월 평균임금에 30일과 계속근로연수를 곱해 추정합니다. 근속 1년 미만이면 법정 퇴직금이 없습니다."}},{"@type":"Question","name":"실업급여는 얼마를 받나요?","acceptedAnswer":{"@type":"Answer","text":"2027년 1월 1일 이후 이직자 기준 1일 구직급여는 평균임금의 60%이며 하한 68,480원, 상한 70,568원 범위에서 연령과 가입기간에 따라 120~270일 지급됩니다. 2026년 12월 31일 이전 이직자는 종전 하한 66,048원·상한 68,100원이 적용됩니다(기준은 신청일이 아니라 이직일)."}},{"@type":"Question","name":"자발적 퇴사도 실업급여를 받나요?","acceptedAnswer":{"@type":"Answer","text":"원칙적으로 비자발적 이직 등 법정 사유가 필요합니다. 자발적 퇴사는 원칙적으로 제외되므로 고용센터 확인이 필요합니다."}}]}</script>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f6f7f9;color:#17202a;line-height:1.55}
 .wrap{max-width:860px;margin:0 auto;padding:16px}header{background:#123c69;color:#fff;border-radius:16px;padding:22px}h1{margin:0 0 8px;font-size:28px}header p{margin:0;opacity:.92}
@@ -55,21 +55,21 @@ a{color:#0b5cad}details{padding:10px 0;border-bottom:1px solid #eee}summary{font
 <p class="note" id="msg"></p></section>
 
 <section class="card" id="result"><h2>계산 결과 (추정치)</h2><div id="out"></div>
-<p class="warn">이 결과는 2026년 요율 기준 추정치이며 세무·노무 자문이 아닙니다. 실제 금액은 회사 급여 규정, 정산, 고용센터 심사에 따라 달라집니다.</p></section>
+<p class="warn">이 결과는 2027년 요율 기준 추정치이며 세무·노무 자문이 아닙니다. 실제 금액은 회사 급여 규정, 정산, 고용센터 심사에 따라 달라집니다.</p></section>
 
 <div class="ad"><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-1789929172356675" data-ad-slot="" data-ad-format="auto" data-full-width-responsive="true"></ins><script>(adsbygoogle=window.adsbygoogle||[]).push({});</script></div>
 
 <section class="card"><h2>가이드 · 자주 묻는 질문</h2>
-<details open><summary>실수령액은 어떻게 계산하나요?</summary><p>월급에서 국민연금 4.75%, 건강보험 3.595%, 장기요양보험(건강보험료의 13.14%), 고용보험 0.9%와 근로소득세·지방소득세 추정치를 뺍니다. 국민연금 기준소득월액은 41만~659만 원 범위를 적용했습니다.</p></details>
+<details open><summary>실수령액은 어떻게 계산하나요?</summary><p>월급에서 국민연금 5.0%, 건강보험 3.595%, 장기요양보험(건강보험료의 13.90%), 고용보험 1.0%와 근로소득세·지방소득세 추정치를 뺍니다. 국민연금 기준소득월액은 41만~659만 원(2026년 7월분~2027년 6월분 적용) 범위를 적용했습니다. 2027년 7월분부터의 상·하한은 2027년 3월 말까지 새로 고시될 예정입니다.</p></details>
 <details><summary>퇴직금은 어떻게 계산하나요?</summary><p>퇴직 전 3개월 임금과 상여금의 3/12을 합한 금액으로 1일 평균임금을 구하고, 평균임금×30일×계속근로일수÷365로 추정합니다. 근속 1년 미만이면 법정 퇴직금은 0원입니다. DC형은 실제 적립·운용 결과와 다릅니다.</p></details>
-<details><summary>실업급여는 얼마, 얼마나 받나요?</summary><p>2026년 기준 1일 구직급여는 평균임금의 60%이며 하한 66,048원, 상한 68,100원입니다. 소정급여일수는 연령과 피보험기간에 따라 120~270일입니다.</p></details>
+<details><summary>실업급여는 얼마, 얼마나 받나요?</summary><p>2027년 1월 1일 이후 이직자 기준 1일 구직급여는 평균임금의 60%이며 하한 68,480원, 상한 70,568원입니다. 소정급여일수는 연령과 피보험기간에 따라 120~270일입니다. 2027년부터 상한액도 최저임금(10,700원)에 연동됩니다. 기준은 신청일이 아니라 이직일이라, 2026년 12월 31일 이전에 그만뒀다면 2027년에 신청해도 종전 하한 66,048원·상한 68,100원이 적용됩니다.</p></details>
 <details><summary>자발적 퇴사도 실업급여를 받나요?</summary><p>원칙적으로 비자발적 이직 등 법정 사유가 필요합니다. 임금체불, 근로조건 악화 등 정당한 사유가 인정되는 경우도 있어 고용센터 확인이 필요합니다.</p></details>
 <details><summary>공백 기간 손실은 어떻게 보나요?</summary><p>공백 중 못 받는 현재 실수령액에서 그 기간 실업급여를 뺀 값을 손실로 보고, 이직 후 월 실수령 증가분으로 나누어 회수 개월을 구합니다.</p></details>
 <details><summary>연봉이 오르면 실수령도 같은 비율로 오르나요?</summary><p>아닙니다. 4대보험과 소득세 누진 때문에 연봉 인상분보다 실수령 증가분이 작아지는 구간이 있습니다. 그래서 세전 연봉이 아닌 실수령 차이로 비교해야 합니다.</p></details>
 <details><summary>퇴사 전에 확인할 것은 무엇인가요?</summary><p>퇴직금 지급 기한, 연차수당, 실업급여 수급 사유, 건강보험 자격 변동, 퇴직연금 이전 절차를 회사와 고용센터에서 확인하세요.</p></details>
 <p>함께 보기: <a href="/">프로그램 허브</a> · <a href="/tax-pension-calc/">연금저축·IRP·ISA 세액공제 계산기</a> · <a href="/guides/">가이드 모음</a> · <a href="/games/">무료 웹게임 9종</a></p>
 <p>최신 웹게임: <a href="/chart-survival/">📈 롱이냐 숏이냐</a> · <a href="/nanjung-voyage-1592/">⛵ 대항해 1592 : 난중항해일기</a> · <a href="/world-conquest-1870/">🌍 세계대전 : 슈퍼파워 1870</a> · <a href="/family-legacy-game/">🏯 충신이냐 역적이냐: 2000년 가문 키우기</a></p>
-<p class="note">근거: 2026년 4대보험 요율(국민연금 9.5%, 건강보험 7.19%, 장기요양 건강보험료의 13.14%, 고용보험 실업급여 1.8%), 고용보험법 구직급여 상·하한 및 소정급여일수 표. 확인일 2026-12-30. 2027년 하한액은 최저임금 인상에 따라 달라질 수 있어 이직 시점 기준 재확인이 필요합니다.</p>
+<p class="note">근거: 2027년 4대보험 요율(국민연금 10%·근로자 5%, 건강보험 7.19%·동결, 장기요양 건강보험료의 13.90%(소득 대비 0.9994%), 고용보험 실업급여 2.0%·근로자 1.0% — 대통령령 제37053호, 2026-12-31 공포·2027-01-01 시행), 2027년 최저임금 10,700원(고용노동부고시 제2026-60호), 구직급여 하한 68,480원·상한 70,568원(고용보험법 시행령 제68조, 대통령령 제37052호, 2027-01-01 시행 — 기초일액 상한 117,614원×60%) 및 소정급여일수 표. 국민연금 기준소득월액 41만~659만원(2026.7~2027.6), 건강보험료 근로자 월 상한 4,715,790원(보건복지부고시 제2026-280호). 확인일 2027-01-02. 2026년 12월 31일 이전 이직자는 구직급여 하한 66,048원·상한 68,100원이 적용됩니다.</p>
 </section>
 </main>
 <script>
@@ -91,10 +91,11 @@ function taxMonthly(monthly,nontax,dep,ins){
 function net(salary,nontax,dep){
  const monthly=salary/12, taxable=Math.max(0,monthly-nontax);
  const pensionBase=Math.min(6590000,Math.max(410000,Math.floor(taxable/1000)*1000));
- const pension=pensionBase*.0475, health=taxable*.03595, care=health*.1314, employ=taxable*.009;
+ const pension=pensionBase*.05, health=Math.min(taxable*.03595,4715790), care=health*(.9994/7.19), employ=taxable*.01;
  const ins=pension+health+care+employ, tax=taxMonthly(monthly,nontax,dep,ins), local=tax*.1;
  return {monthly,pension,health,care,employ,tax,local,net:monthly-ins-tax-local};
 }
+function dailyLimits(endStr){ if(endStr && endStr<'2027-01-01') return {lo:66048,hi:68100,year:'2026'}; return {lo:68480,hi:70568,year:'2027'}; }
 function benefitDays(age,months){const y=months/12,old=age>=50;
  if(y<1)return 120; if(y<3)return old?180:150; if(y<5)return old?210:180; if(y<10)return old?240:210; return old?270:240;}
 function calc(){
@@ -104,7 +105,8 @@ function calc(){
  const wage3=v('wage3')||cur.monthly*3;
  const avgDaily=(wage3+v('bonus')*3/12)/92;
  const severance=days>=365?avgDaily*30*days/365:0;
- const daily=Math.min(68100,Math.max(66048,avgDaily*.6));
+ const dl=dailyLimits($('end').value);
+ const daily=Math.min(dl.hi,Math.max(dl.lo,avgDaily*.6));
  const bd=benefitDays(v('age'),v('insuredMonths'));
  const eligible=$('eligible').checked&&v('insuredMonths')*30>=180;
  const benefit=eligible?daily*bd:0;
@@ -116,7 +118,7 @@ function calc(){
   ['현재 월 실수령액',fmt(cur.net)],['국민연금',fmt(cur.pension)],['건강보험',fmt(cur.health)],['장기요양보험',fmt(cur.care)],['고용보험',fmt(cur.employ)],['근로소득세(추정)',fmt(cur.tax)],['지방소득세(추정)',fmt(cur.local)],
   ['이직 후 월 실수령액',fmt(nxt.net)],['월 실수령 차이',fmt(diff)],['연 실수령 차이',fmt(diff*12)],
   ['근속일수',Math.round(days).toLocaleString()+'일'],['퇴직금 추정치',fmt(severance)+(days<365?' (1년 미만)':'')],
-  ['실업급여 1일액',eligible?fmt(daily):'수급 불가로 계산'],['소정급여일수',bd+'일'],['실업급여 예상 총액',fmt(benefit)],
+  ['실업급여 1일액',eligible?fmt(daily)+' ('+dl.year+'년 이직 기준)':'수급 불가로 계산'],['구직급여 상·하한(이직일 기준)',fmt(dl.lo)+' ~ '+fmt(dl.hi)],['소정급여일수',bd+'일'],['실업급여 예상 총액',fmt(benefit)],
   ['퇴사 패키지 합계(퇴직금+실업급여)',fmt(severance+benefit)],
   ['공백 기간 손실(실업급여 차감)',fmt(gapLoss)],
   ['손실 회수 기간',diff>0?breakeven.toFixed(1)+'개월':'회수 불가 (실수령 증가 없음)']
