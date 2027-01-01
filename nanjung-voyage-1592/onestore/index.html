@@ -10467,6 +10467,7 @@ function battleWeatherName(){ const w = windAt(state.player.x, state.player.y, s
 
 function startNavalBattle(enemyName, portId, opts = {}){
   if (state) state.pendingCapture = null;   // v3.5 — 새 전투 시작 시 이전 생포 대기 정리
+  if (state && typeof superiorReplaceForbidden === 'function') superiorReplaceForbidden();   // v3.9.49 — 군주·비항해 학자는 상관 기함을 몰지 않는다(구세이브 승계)
   btEnsureCanvas();
   let comp = btFleetComp(opts.kind || 'japan', enemyName, opts);
   // v3.8.4 — 적장 고유 이름 배정(같은 전투의 결과·생포·압송·포로 관리·등용까지 일관 유지)
@@ -10498,14 +10499,20 @@ function startNavalBattle(enemyName, portId, opts = {}){
   // v3.9.13 — 현실 해군 위계: 견습=상관 기함 탑승 / 갑판장·편대장=상관 기함(AI) 별도 참전 + 내 배는 호위선(직접 조타) / 부제독·총사령관·독립=내 배가 기함
   const _govRole = _govAccomp ? ((typeof govFleetRole === 'function') ? govFleetRole() : 'own_flagship') : 'own_flagship';
   const _isEscortRole = (_govRole === 'escort');
+  // v3.8 후속 — 견습(rankIdx 0) = 상관 기함 탑승: 기함은 상관 함대의 배, 플레이어는 기함 장교(포격·화공·돌격 명령)
+  const _aboard = (_govRole === 'aboard');
+  // v3.9.49 — 상관 기함 능력치 분리: 상관 기함(탑승 pShip · 동행 sf0)은 상관의 실제 능력치, 내 배·호위함은 내 능력치
+  const _supSt = ((_aboard || _isEscortRole) && state.superior && typeof btSuperiorStatBlock === 'function') ? btSuperiorStatBlock() : null;
+  const _flagNaval = (_aboard && _supSt) ? _supSt.naval : naval;
+  const _flagWit = (_aboard && _supSt) ? _supSt.wit : (state.player.wit || 50);
+  const _flagWitR = (_aboard && _supSt) ? (1 - _supSt.witReload) : _witR;
+  const _flagDmg = (_aboard && _supSt) ? (pSt.dmg * _supSt.dmgMul * (1 + 0.10 * _fUp.cannon)) : pDmg;   // 탑승 시 상관의 해전 능력치 · 포수 선실(내 배 전용) 제외
   const pShip = btMakeShip({ id:'a0', side:'ally', isFlag: !_isEscortRole, isPlayer: true, name: shipName, style: pStyleId, x: 520, y: BT_H/2, heading: 0,
-    hp: pHp, maxHp: pMax, armor: pArmor, gunsSide: pSt.gunsSide, dmg: pDmg, reloadMax: pSt.reload * _witR, reload: pSt.reload * _witR,
+    hp: pHp, maxHp: pMax, armor: pArmor, gunsSide: pSt.gunsSide, dmg: _flagDmg, reloadMax: pSt.reload * _flagWitR, reload: pSt.reload * _flagWitR,
     speed: pSpd, flag: pSt.flag, captain: state.player.name, img: state.player.heroId });
   pShip.ai.mode = 'player';
   pShip.isPlayer = true;
   pShip.fleetIdx = _flagIdx0;
-  // v3.8 후속 — 견습(rankIdx 0) = 상관 기함 탑승: 기함은 상관 함대의 배, 플레이어는 기함 장교(포격·화공·돌격 명령)
-  const _aboard = (_govRole === 'aboard');
   if (_aboard){
     pShip.name = state.superior.name + ' 기함';
     pShip.captain = state.superior.name;
@@ -10521,13 +10528,18 @@ function startNavalBattle(enemyName, portId, opts = {}){
     const _ssid = _slk ? _slk.flagStyle : pStyleId;
     const _sst = BT_STYLES[_ssid] || pSt;
     const _shp = Math.round(_sst.hp * 1.1);
+    // v3.9.49 — 동행 상관 기함(sf0)은 상관의 실제 해전·지략 능력치로 사격·피해·재장전 (포수 선실은 내 배 전용)
+    const _supN = _supSt ? _supSt.naval : naval;
+    const _supW = _supSt ? _supSt.wit : (state.player.wit || 50);
+    const _supWR = _supSt ? (1 - _supSt.witReload) : _witR;
     const _sf = btMakeShip({ id: 'sf0', side: 'ally', isFlag: true, name: (state.superior.name || '상관') + ' 기함', originName: (state.superior.name || '상관') + ' 기함', style: _ssid,
       x: 450, y: BT_H/2, heading: 0,
-      hp: _shp, maxHp: _shp, armor: _sst.armor, gunsSide: _sst.gunsSide, dmg: _sst.dmg * (0.5 + naval / 300) * gunPow * 0.95,
-      reloadMax: _sst.reload * 1.05 * _witR, reload: _sst.reload * 0.5 * _witR,
+      hp: _shp, maxHp: _shp, armor: _sst.armor, gunsSide: _sst.gunsSide, dmg: _sst.dmg * (0.5 + _supN / 300) * 0.95,
+      reloadMax: _sst.reload * 1.05 * _supWR, reload: _sst.reload * 0.5 * _supWR,
       speed: _sst.speed * (1 + 0.04 * cabinPower('navigator')), flag: _sst.flag, commandRole: 'ally',
       npcAlly: true, allyFaction: _sfac, captain: state.superior.name || '상관 기함', img: state.superior.icon || null });
     _sf.superiorFlagship = true;
+    _sf.gunSkill = _supN; _sf.witStat = _supW; _sf.gunnerBonus = 0;
     _supFlagId = _sf.id;
     ships.push(_sf);
   }
@@ -10647,7 +10659,8 @@ function startNavalBattle(enemyName, portId, opts = {}){
     ships.push(_es);
   });
   // v3.9.47 — 아군 함선 사격 숙련(해전 능력) · 지략 · 포수(기함 선실)
-  pShip.gunSkill = naval; pShip.witStat = state.player.wit || 50; pShip.gunnerBonus = cabinPower('gunner');
+  // v3.9.49 — 탑승 시 상관 기함은 상관의 해전·지략, 포수 선실(gunnerBonus)은 내 배에만
+  pShip.gunSkill = _flagNaval; pShip.witStat = _flagWit; pShip.gunnerBonus = _aboard ? 0 : cabinPower('gunner');
   ships.forEach(sc2 => { if (sc2.gunSkill == null){ sc2.gunSkill = sc2.isPlayer ? naval : Math.max(20, naval - 4); sc2.witStat = state.player.wit || 50; } });
   const w = windAt(state.player.x, state.player.y, state.month);
   const _v37Banner = _v37AllyJoin ? `📯 ${_v37AllyJoin.source === 'distress' ? _v37AllyJoin.faction + ' 구원 함선 합류 — 구원 참전!' : _v37AllyJoin.faction + ' 원군 함대 합류!'}` : '⚔ 해전 개시!';
@@ -10879,6 +10892,31 @@ function btSideTarget(s, side){
   });
   return best;
 }
+/* v3.9.49 — 상관 기함 능력치 블록: state.superior의 실제 능력치(cmdStat5Of · 성장 반영, 없으면 HEROES_MASTER 원본) */
+function btSuperiorStatBlock(){
+  const s = state && state.superior;
+  if (!s) return null;
+  let st = null;
+  try {
+    if (typeof cmdStat5Of === 'function') st = cmdStat5Of({ name: s.name, kindId: s.icon || null, img: s.icon || null, id: s.icon || null, faction: s.faction || null });
+  } catch (e){ st = null; }
+  if (!st && typeof HEROES_MASTER !== 'undefined' && s.icon){
+    const h = HEROES_MASTER.find(x => x.id === s.icon);
+    if (h) st = { lead: h.lead, naval: h.naval, land: h.land, wit: h.wit, diplo: h.diplo, name: h.name };
+  }
+  if (!st) st = { lead: 60, naval: 60, wit: 60, diplo: 60, name: s.name || '상관' };
+  const naval = clamp(Number(st.naval) || 60, 0, 100);
+  const wit = clamp(Number(st.wit) || 60, 0, 100);
+  const lead = clamp(Number(st.lead) || 60, 0, 100);
+  return { name: s.name || st.name || '상관', naval, wit, lead, witReload: Math.min(0.14, wit / 700), dmgMul: (0.5 + naval / 300) };
+}
+function btSuperiorStatLine(){
+  if (!battle || !state || !state.superior) return '';
+  const isSupRole = (battle.govRole === 'aboard' || battle.govRole === 'escort' || (battle.ships || []).some(s => s.superiorFlagship));
+  if (!isSupRole) return '';
+  const st = btSuperiorStatBlock(); if (!st) return '';
+  return `🫡 상관 기함: ${st.name} 능력치 (해${st.naval}·지${st.wit}·통${st.lead})`;
+}
 /* v3.8.4 — 해전 지휘 보정: 해전(naval) · 통솔(lead) · 지략(wit) · 외교(diplo)를 전투에 연결 */
 function btStatMods(){
   const p = (state && state.player) || {};
@@ -10906,7 +10944,8 @@ function btCaptainMoraleResist(){   // v3.9.24 — 생존 아군 함선의 함�
 function btMoraleLoss(base){ return base * (1 - btStatMods().leadMorale) * (1 - btCaptainMoraleResist()); }                    // 통솔 — 사기 손실 저항
 function btStatLineText(){
   const m = btStatMods();
-  return `지휘 보정 — 해전 ${Math.round(m.naval)} · 통솔 ${Math.round(m.lead)}(피해 -${Math.round(m.leadArmor * 100)}%·사기저항 ${Math.round(m.leadMorale * 100)}%) · 지략 ${Math.round(m.wit)}(장전 -${Math.round(m.witReload * 100)}%·화공 +${Math.round(m.wit * 0.4)}%) · 외교 ${Math.round(m.diplo)}(원군 +${Math.round(m.diploAlly * 100)}%)`;
+  const _supLine = (typeof btSuperiorStatLine === 'function') ? btSuperiorStatLine() : '';   // v3.9.49 — 상관 기함 능력치 표기
+  return (_supLine ? _supLine + ' · ' : '') + `지휘 보정 — 해전 ${Math.round(m.naval)} · 통솔 ${Math.round(m.lead)}(피해 -${Math.round(m.leadArmor * 100)}%·사기저항 ${Math.round(m.leadMorale * 100)}%) · 지략 ${Math.round(m.wit)}(장전 -${Math.round(m.witReload * 100)}%·화공 +${Math.round(m.wit * 0.4)}%) · 외교 ${Math.round(m.diplo)}(원군 +${Math.round(m.diploAlly * 100)}%)`;
 }
 function btRenderStatLine(){
   const el = document.getElementById('bt-stat-line'); if (!el) return;
@@ -14367,50 +14406,285 @@ function refreshStartOptions(){
   if (typeof refreshStartRoleBadge === 'function') refreshStartRoleBadge();
 }
 
-/* ---------- 상관 자동 매칭 (연도·세력별) ---------- */
-/* v3.9.10 — 시점별 실제 통치자·상관 (1575 / 1589 / 1592 / 1600). 사망자·미성년은 superiorPickFor 가 isHeroAliveInYear 로 다시 거른다 */
-const SUPERIOR_BY_FACTION_YEAR = {
-  '조선':   { 1575:['ryuseongryong','kwonyul','won_gyun'], 1589:['ryuseongryong','yisunsin','won_gyun'], 1592:['yisunsin','kwonyul','ryuseongryong'], 1600:['seonjo','ryuseongryong','yi_hangbok'] },
-  '일본':   { 1575:['oda','hideyoshi','akechi'], 1589:['hideyoshi','konishi','kato'], 1592:['hideyoshi','konishi','kato','wakizaka'], 1600:['ieyasu','ishida','kato','date'] },
-  '명나라': { 1575:['qi_jiguang','li_chengliang','chenlin'], 1589:['chenlin','lirusong','dengzilong'], 1592:['chenlin','lirusong','dengzilong'], 1600:['wanli','chenlin'] },
-  '무소속': { 1575:['drake','hawkins','felipe'], 1589:['drake','ralegh','felipe'], 1592:['drake','ralegh','felipe'], 1600:['ralegh','maurits','elizabeth'] },
-  '포르투갈':{ 1575:['matteoricci','mendes_pinto','felipe'], 1589:['matteoricci','felipe','drake'], 1592:['matteoricci','felipe','drake'], 1600:['felipe3','joao_rodrigues','matteoricci'] },
-  '스페인': { 1575:['felipe','alvaro_bazan','juan_austria'], 1589:['felipe','cervantes'], 1592:['felipe','cervantes'], 1600:['felipe3','cervantes'] },
-  '네덜란드':{ 1575:['william_orange','barentsz'], 1589:['maurits','barentsz'], 1592:['maurits','barentsz'], 1600:['maurits','van_neck'] },
-  '잉글랜드':{ 1575:['elizabeth','hawkins','drake'], 1589:['elizabeth','drake','ralegh'], 1592:['elizabeth','drake','ralegh'], 1600:['elizabeth','ralegh','adams'] },
-  '프랑스': { 1575:['henri'], 1589:['henri'], 1592:['henri'], 1600:['henri','champlain'] },
-  '오스만': { 1575:['murad'], 1589:['murad'], 1592:['murad'], 1600:['mehmed3'] },
-  '무굴':   { 1575:['akbar'], 1589:['akbar'], 1592:['akbar'], 1600:['akbar'] },
-  '아유타야':{ 1575:['naresuan'], 1589:['naresuan'], 1592:['naresuan'], 1600:['naresuan'] },
-  '류큐':   { 1575:[], 1589:['shonei'], 1592:['shonei'], 1600:['shonei'] },
-  '여진':   { 1575:['nurhaci'], 1589:['nurhaci'], 1592:['nurhaci'], 1600:['nurhaci'] },
-  /* v3.9.0 신규 세력 — 베네치아·페르시아·덴마크·러시아·모로코·보르누 */
-  '베네치아':{ 1575:['venier'], 1589:['galileo'], 1592:['galileo'], 1600:['galileo'] },
-  '페르시아':{ 1575:[], 1589:['abbas_i'], 1592:['abbas_i'], 1600:['abbas_i'] },
-  '덴마크': { 1575:['tycho_brahe'], 1589:['tycho_brahe'], 1592:['tycho_brahe'], 1600:['tycho_brahe'] },
-  '러시아': { 1575:['yermak'], 1589:['boris_godunov'], 1592:['boris_godunov'], 1600:['boris_godunov'] },
-  '모로코': { 1575:['al_mansur','felipe'], 1589:['al_mansur','felipe'], 1592:['al_mansur','felipe'], 1600:['al_mansur'] },
-  '보르누': { 1575:['idris_alooma'], 1589:['idris_alooma'], 1592:['idris_alooma'], 1600:['idris_alooma'] }
+/* ---------- 상관 자동 매칭 (v3.9.49 — 군주·비항해 학자 출항 금지 + 국가·인물·역할별 상관 최적화) ---------- */
+/* 군주(국왕·황제·술탄·샤·관백 등) — 직접 상관·기함 출항·동행 출항 대상에서 제외 */
+const MONARCH_IDS = ['seonjo','wanli','hideyoshi','elizabeth','felipe','felipe3','henri','murad','mehmed3','akbar','naresuan','shonei','abbas_i','boris_godunov','al_mansur','idris_alooma','sulayman'];
+/* 비항해 학자(천문학자) — 현장 지휘·출항 대상에서 제외 */
+const NON_SAILOR_SCHOLAR_IDS = ['galileo','tycho_brahe'];
+function superiorForbiddenId(id){ return !!id && (MONARCH_IDS.indexOf(id) >= 0 || NON_SAILOR_SCHOLAR_IDS.indexOf(id) >= 0); }
+/* v3.9.49 — 인물 역할: 수군(navy)·육군(army)·상인(merchant)·외교·학자(diplomat)·사략·해적(privateer) */
+const HERO_ROLE_BY_ID = {
+  'yisunsin':'navy',
+  'kwonyul':'army',
+  'kwakjaeu':'army',
+  'kimsimin':'army',
+  'jeonggiryeong':'army',
+  'song_sanghyeon':'army',
+  'jeong_bal':'army',
+  'sin_rip':'army',
+  'hwang_jin':'army',
+  'kim_deongnyeong':'army',
+  'won_gyun':'navy',
+  'leeeokgi':'navy',
+  'na_daeyong':'navy',
+  'bae_seol':'diplomat',
+  'ryuseongryong':'diplomat',
+  'yi_hangbok':'diplomat',
+  'seonjo':'army',
+  'akechi':'army',
+  'date':'army',
+  'hideyoshi':'army',
+  'ieyasu':'army',
+  'ishida':'diplomat',
+  'kato':'army',
+  'konishi':'army',
+  'kuki':'navy',
+  'mori':'navy',
+  'oda':'army',
+  'shimazu':'army',
+  'ukita':'army',
+  'wakizaka':'navy',
+  'chenlin':'navy',
+  'dengzilong':'navy',
+  'li_chengliang':'army',
+  'lirusong':'army',
+  'qi_jiguang':'navy',
+  'shen_weijing':'diplomat',
+  'wanli':'army',
+  'yang_hao':'army',
+  'adams':'navy',
+  'drake':'privateer',
+  'elizabeth':'army',
+  'hawkins':'navy',
+  'hudson':'navy',
+  'ralegh':'privateer',
+  'alvaro_bazan':'navy',
+  'cervantes':'army',
+  'felipe':'army',
+  'felipe3':'army',
+  'juan_austria':'navy',
+  'joao_rodrigues':'diplomat',
+  'matteoricci':'diplomat',
+  'mendes_pinto':'merchant',
+  'barentsz':'navy',
+  'coen':'merchant',
+  'maurits':'army',
+  'van_neck':'navy',
+  'william_orange':'army',
+  'champlain':'navy',
+  'henri':'army',
+  'mehmed3':'army',
+  'murad':'army',
+  'sokollu':'diplomat',
+  'uluch_ali':'navy',
+  'akbar':'army',
+  'birbal':'diplomat',
+  'malik_ambar':'army',
+  'naresuan':'army',
+  'shonei':'diplomat',
+  'nurhaci':'army',
+  'galileo':'diplomat',
+  'venier':'navy',
+  'abbas_i':'army',
+  'tycho_brahe':'diplomat',
+  'boris_godunov':'diplomat',
+  'yermak':'army',
+  'al_mansur':'army',
+  'idris_alooma':'army',
+  'sulayman':'army'
 };
+/* v3.9.49 — 인물별 직속 상관 후보(우선순위) — 같은 세력·생존 연도는 superiorPickFor 가 다시 거른다 */
+const HERO_SUPERIOR_MAP = {
+  'yisunsin':['won_gyun','leeeokgi','na_daeyong'],
+  'won_gyun':['yisunsin','leeeokgi','na_daeyong'],
+  'leeeokgi':['yisunsin','won_gyun','na_daeyong'],
+  'na_daeyong':['yisunsin','won_gyun','leeeokgi'],
+  'kwonyul':['kim_deongnyeong','kwakjaeu','jeonggiryeong','sin_rip','hwang_jin','kimsimin'],
+  'kwakjaeu':['kwonyul','kim_deongnyeong','jeonggiryeong','hwang_jin','kimsimin'],
+  'kimsimin':['kwonyul','kwakjaeu','jeonggiryeong','hwang_jin','sin_rip'],
+  'jeonggiryeong':['kwonyul','kwakjaeu','kim_deongnyeong','hwang_jin'],
+  'song_sanghyeon':['kwonyul','sin_rip','jeong_bal','kimsimin','hwang_jin'],
+  'jeong_bal':['song_sanghyeon','kwonyul','sin_rip','hwang_jin'],
+  'sin_rip':['kwonyul','jeonggiryeong','kwakjaeu','hwang_jin'],
+  'hwang_jin':['kwonyul','sin_rip','jeonggiryeong','song_sanghyeon'],
+  'kim_deongnyeong':['kwonyul','kwakjaeu','jeonggiryeong','hwang_jin'],
+  'bae_seol':['ryuseongryong','yi_hangbok'],
+  'ryuseongryong':['yi_hangbok','bae_seol'],
+  'yi_hangbok':['ryuseongryong','bae_seol'],
+  'seonjo':['yisunsin','kwonyul','ryuseongryong'],
+  'wakizaka':['kuki','mori'],
+  'kuki':['wakizaka','mori'],
+  'mori':['wakizaka','kuki'],
+  'konishi':['kato','shimazu','ukita','ieyasu'],
+  'kato':['konishi','shimazu','ukita','date'],
+  'shimazu':['kato','konishi','date','ukita'],
+  'date':['kato','konishi','shimazu','ieyasu'],
+  'ukita':['konishi','kato','ishida','mori'],
+  'ieyasu':['ishida','kato','konishi','mori'],
+  'ishida':['ieyasu','konishi','kato'],
+  'akechi':['oda','ieyasu','mori'],
+  'oda':['akechi','ieyasu','mori'],
+  'hideyoshi':['konishi','kato','ieyasu','mori'],
+  'chenlin':['dengzilong','qi_jiguang'],
+  'dengzilong':['chenlin','qi_jiguang'],
+  'qi_jiguang':['chenlin','li_chengliang','lirusong','yang_hao'],
+  'lirusong':['li_chengliang','qi_jiguang','yang_hao'],
+  'li_chengliang':['qi_jiguang','lirusong','yang_hao'],
+  'yang_hao':['li_chengliang','lirusong','qi_jiguang'],
+  'shen_weijing':['qi_jiguang','lirusong','li_chengliang'],
+  'wanli':['lirusong','chenlin','qi_jiguang'],
+  'drake':['hawkins','ralegh','adams','hudson'],
+  'hawkins':['drake','ralegh','adams'],
+  'ralegh':['drake','hawkins','adams','hudson'],
+  'adams':['hawkins','hudson','ralegh','drake'],
+  'hudson':['ralegh','adams','hawkins','drake'],
+  'elizabeth':['hawkins','drake','ralegh'],
+  'alvaro_bazan':['juan_austria','cervantes'],
+  'juan_austria':['alvaro_bazan','cervantes'],
+  'cervantes':['juan_austria','alvaro_bazan'],
+  'felipe':['alvaro_bazan','juan_austria','cervantes'],
+  'felipe3':['cervantes'],
+  'mendes_pinto':['matteoricci','joao_rodrigues'],
+  'matteoricci':['mendes_pinto','joao_rodrigues'],
+  'joao_rodrigues':['matteoricci','mendes_pinto'],
+  'barentsz':['van_neck','william_orange','maurits'],
+  'william_orange':['barentsz','maurits'],
+  'maurits':['barentsz','van_neck','william_orange'],
+  'van_neck':['barentsz','maurits'],
+  'coen':['maurits','van_neck','barentsz'],
+  'uluch_ali':['sokollu'],
+  'sokollu':['uluch_ali'],
+  'murad':['uluch_ali','sokollu'],
+  'mehmed3':['uluch_ali','sokollu'],
+  'akbar':['malik_ambar','birbal'],
+  'birbal':['malik_ambar'],
+  'malik_ambar':['birbal'],
+  'venier':[],
+  'galileo':['venier'],
+  'henri':['champlain'],
+  'champlain':[],
+  'boris_godunov':['yermak'],
+  'yermak':[],
+  'naresuan':[],
+  'shonei':[],
+  'nurhaci':[],
+  'abbas_i':[],
+  'tycho_brahe':[],
+  'al_mansur':[],
+  'idris_alooma':[],
+  'sulayman':[]
+};
+/* v3.9.49 — 세력×역할별 상관 후보 풀 (인물별 후보가 모두 사망·부재일 때) */
+const SUPERIOR_ROLE_POOL = {
+  '조선':{ navy:['yisunsin','won_gyun','leeeokgi','na_daeyong'],army:['kwonyul','kim_deongnyeong','jeonggiryeong','kwakjaeu','sin_rip','kimsimin','hwang_jin','song_sanghyeon','jeong_bal'],diplomat:['ryuseongryong','yi_hangbok','bae_seol'],merchant:['ryuseongryong','bae_seol','na_daeyong'],privateer:['won_gyun','leeeokgi','kwakjaeu'] },
+  '일본':{ navy:['wakizaka','kuki','mori'],army:['konishi','kato','shimazu','date','ukita','akechi'],diplomat:['ieyasu','ishida','akechi','konishi'],merchant:['konishi','ieyasu','mori'],privateer:['kuki','mori','wakizaka'] },
+  '명나라':{ navy:['chenlin','dengzilong','qi_jiguang'],army:['qi_jiguang','li_chengliang','lirusong','yang_hao'],diplomat:['shen_weijing','qi_jiguang','lirusong'],merchant:['shen_weijing','yang_hao','li_chengliang'],privateer:['dengzilong','chenlin'] },
+  '잉글랜드':{ navy:['drake','hawkins','ralegh','adams','hudson'],army:['ralegh','drake','hawkins','hudson','adams'],diplomat:['ralegh','adams','hawkins'],merchant:['hawkins','adams','ralegh'],privateer:['drake','ralegh','hawkins','hudson'] },
+  '스페인':{ navy:['alvaro_bazan','juan_austria','cervantes'],army:['juan_austria','alvaro_bazan','cervantes'],diplomat:['cervantes','alvaro_bazan','juan_austria'],merchant:['cervantes','alvaro_bazan','juan_austria'],privateer:['alvaro_bazan','cervantes'] },
+  '포르투갈':{ navy:['mendes_pinto','matteoricci','joao_rodrigues'],army:['mendes_pinto','matteoricci','joao_rodrigues'],diplomat:['matteoricci','joao_rodrigues','mendes_pinto'],merchant:['mendes_pinto','matteoricci','joao_rodrigues'],privateer:['mendes_pinto','matteoricci'] },
+  '네덜란드':{ navy:['barentsz','van_neck','maurits','william_orange'],army:['maurits','william_orange','barentsz','van_neck'],diplomat:['william_orange','maurits','van_neck'],merchant:['van_neck','barentsz','maurits','william_orange'],privateer:['van_neck','barentsz','maurits'] },
+  '오스만':{ navy:['uluch_ali','sokollu'],army:['sokollu','uluch_ali'],diplomat:['sokollu','uluch_ali'],merchant:['sokollu','uluch_ali'],privateer:['uluch_ali','sokollu'] },
+  '무굴':{ navy:['malik_ambar','birbal'],army:['malik_ambar','birbal'],diplomat:['birbal','malik_ambar'],merchant:['birbal','malik_ambar'],privateer:['malik_ambar','birbal'] },
+  '베네치아':{ navy:['venier'],army:['venier'],diplomat:['venier'],merchant:['venier'],privateer:['venier'] },
+  '프랑스':{ navy:['champlain'],army:['champlain'],diplomat:['champlain'],merchant:['champlain'],privateer:['champlain'] },
+  '러시아':{ navy:['yermak'],army:['yermak'],diplomat:['yermak'],merchant:['yermak'],privateer:['yermak'] },
+  '여진':{ navy:['nurhaci'],army:['nurhaci'],diplomat:['nurhaci'],merchant:['nurhaci'],privateer:['nurhaci'] }
+};
+/* v3.9.49 — 세력×시점별 출항 가능한 현장 지휘관 (통치자·학자·타국 인물 제거 · 일반/최후 폴백) */
+const SUPERIOR_BY_FACTION_YEAR = {
+  '조선':{ 1575:['yisunsin','kwonyul','ryuseongryong','won_gyun','kwakjaeu','kimsimin','na_daeyong','yi_hangbok','jeonggiryeong','leeeokgi'], 1589:['yisunsin','kwonyul','ryuseongryong','won_gyun','leeeokgi','kimsimin','jeonggiryeong','kwakjaeu','na_daeyong','yi_hangbok'], 1592:['yisunsin','kwonyul','ryuseongryong','won_gyun','leeeokgi','jeonggiryeong','kwakjaeu','na_daeyong','yi_hangbok','kim_deongnyeong'], 1600:['kwakjaeu','ryuseongryong','jeonggiryeong','na_daeyong','yi_hangbok'] },
+  '일본':{ 1575:['wakizaka','kuki','mori','konishi','ieyasu','oda','akechi','shimazu'], 1589:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'], 1592:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'], 1600:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'] },
+  '명나라':{ 1575:['chenlin','dengzilong','qi_jiguang','lirusong','li_chengliang','yang_hao','shen_weijing'], 1589:['chenlin','dengzilong','lirusong','li_chengliang','shen_weijing','yang_hao'], 1592:['chenlin','dengzilong','lirusong','li_chengliang','shen_weijing','yang_hao'], 1600:['chenlin','li_chengliang','yang_hao'] },
+  '잉글랜드':{ 1575:['drake','hawkins','ralegh'], 1589:['drake','hawkins','ralegh','adams','hudson'], 1592:['drake','hawkins','ralegh','adams','hudson'], 1600:['ralegh','adams','hudson'] },
+  '스페인':{ 1575:['alvaro_bazan','juan_austria','cervantes'], 1589:['cervantes'], 1592:['cervantes'], 1600:['cervantes'] },
+  '포르투갈':{ 1575:['mendes_pinto','matteoricci'], 1589:['matteoricci','joao_rodrigues'], 1592:['matteoricci','joao_rodrigues'], 1600:['matteoricci','joao_rodrigues'] },
+  '네덜란드':{ 1575:['barentsz','william_orange'], 1589:['barentsz','maurits','van_neck','william_orange'], 1592:['barentsz','maurits','van_neck','william_orange'], 1600:['maurits','van_neck','barentsz'] },
+  '오스만':{ 1575:['uluch_ali','sokollu'], 1589:[], 1592:[], 1600:[] },
+  '무굴':{ 1575:['malik_ambar','birbal'], 1589:['malik_ambar'], 1592:['malik_ambar'], 1600:['malik_ambar'] },
+  '베네치아':{ 1575:['venier'], 1589:[], 1592:[], 1600:[] },
+  '프랑스':{ 1575:[], 1589:['champlain'], 1592:['champlain'], 1600:['champlain'] },
+  '러시아':{ 1575:['yermak'], 1589:[], 1592:[], 1600:[] },
+  '여진':{ 1575:['nurhaci'], 1589:['nurhaci'], 1592:['nurhaci'], 1600:['nurhaci'] }
+};
+function superiorRoleFor(faction, heroId){
+  if (heroId && HERO_ROLE_BY_ID[heroId]) return HERO_ROLE_BY_ID[heroId];
+  // 가상 인물 — 배경 직업으로 역할 판정
+  let job = null;
+  try { if (state && state.player && !state.player.heroId && state.player.job) job = state.player.job; } catch (e){}
+  if (!job){ try { const el = document.getElementById('c-job'); if (el) job = el.value; } catch (e){} }
+  const jm = { '의병장':'army', '해상상인':'merchant', '화약장인':'army', '자유해적':'privateer', '암행밀사':'diplomat',
+               'Privateer':'privateer', 'Spice Merchant':'merchant', 'Royal Navy':'navy', 'Free Captain':'privateer', 'New World Explorer':'navy' };
+  return jm[job] || 'navy';
+}
+function superiorCanServe(h, faction, yr, heroId){
+  if (!h || !h.id) return false;
+  if (superiorForbiddenId(h.id)) return false;
+  if (faction && h.faction !== faction) return false;
+  if (heroId && h.id === heroId) return false;
+  if (typeof isHeroAliveInYear === 'function' && !isHeroAliveInYear(h, yr || startYear)) return false;
+  return true;
+}
 function superiorPickFor(faction, heroId, yr){
-  const yb = SUPERIOR_BY_FACTION_YEAR[faction] || SUPERIOR_BY_FACTION_YEAR['조선'];
-  const yv = yr || startYear;
-  const key = yv >= 1600 ? 1600 : (yv <= 1575 ? 1575 : yv <= 1589 ? 1589 : 1592);
-  const aliveOk = id => {
+  const yv = yr || startYear || (state && state.year) || 1575;
+  const ph = (heroId && typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === heroId) : null;
+  const fac = faction || (ph && ph.faction) || (state && state.player && state.player.faction) || '';
+  if (!fac || fac === '무소속' || fac === 'Independent') return null;   // 무소속·자유항 — 상관 없는 독립 항해자
+  const role = superiorRoleFor(fac, heroId);
+  const ok = id => {
     if (!id || id === heroId) return false;
+    if (superiorForbiddenId(id)) return false;
     const h = HEROES_MASTER.find(x => x.id === id);
-    if (!h) return false;
+    if (!h || h.faction !== fac) return false;   // 같은 세력만 — 타국 오배정 금지
     return (typeof isHeroAliveInYear === 'function') ? isHeroAliveInYear(h, yv) : true;
   };
-  let pool = ((yb[key] || yb[1589] || yb[1592] || [])).filter(aliveOk);
-  if (!pool.length) pool = (yb[1592] || yb[1589] || yb[1575] || []).filter(aliveOk);
-  if (!pool.length && SUPERIOR_BY_FACTION_YEAR[faction]){
-    const fh = HEROES_MASTER.find(x => x.faction === faction && aliveOk(x.id));
-    if (fh) pool = [fh.id];
+  const lists = [];
+  if (heroId && HERO_SUPERIOR_MAP[heroId]) lists.push(HERO_SUPERIOR_MAP[heroId]);
+  const rp = SUPERIOR_ROLE_POOL[fac];
+  if (rp){
+    if (rp[role]) lists.push(rp[role]);
+    ['navy','army','diplomat','merchant','privateer'].forEach(k => { if (rp[k]) lists.push(rp[k]); });
   }
-  if (!pool.length){ const any = HEROES_MASTER.find(x => aliveOk(x.id)); if (any) pool = [any.id]; }
-  const id = pool[0];
-  return id ? (HEROES_MASTER.find(x => x.id === id) || null) : null;
+  const yb = SUPERIOR_BY_FACTION_YEAR[fac];
+  if (yb){
+    const key = yv >= 1600 ? 1600 : (yv <= 1575 ? 1575 : (yv <= 1589 ? 1589 : 1592));
+    if (yb[key]) lists.push(yb[key]);
+    [1575, 1589, 1592, 1600].forEach(k => { if (yb[k]) lists.push(yb[k]); });
+  }
+  lists.push(HEROES_MASTER.filter(h => h.faction === fac && !superiorForbiddenId(h.id)).map(h => h.id));   // 최후 폴백 — 같은 세력의 출항 가능한 현장 지휘관
+  for (const ids of lists){
+    for (const id of (ids || [])){
+      if (ok(id)) return HEROES_MASTER.find(x => x.id === id) || null;
+    }
+  }
+  return null;   // 현장 제독 후보 0명(군주·학자뿐) — 독립 출항
+}
+/* v3.9.49 — 구세이브·외부 경로로 군주·학자가 상관으로 남아 있으면 현장 제독으로 승계(또는 독립 정리) */
+function superiorObjForbidden(s){
+  if (!s) return false;
+  if (s.icon && superiorForbiddenId(s.icon)) return true;
+  if (typeof HEROES_MASTER !== 'undefined'){
+    const h = HEROES_MASTER.find(x => x.name === s.name);   // icon 없는 구세이브 — 이름으로 확인
+    if (h && superiorForbiddenId(h.id)) return true;
+  }
+  return false;
+}
+function superiorReplaceForbidden(){
+  const s = state && state.superior; if (!s) return null;
+  if (!superiorObjForbidden(s)) return null;
+  const oldName = s.name;
+  const yr = (state && state.year) || startYear || 1592;
+  const fac = s.faction || (state.player && state.player.faction) || null;
+  const h = (typeof superiorPickFor === 'function') ? superiorPickFor(fac, (state.player && state.player.heroId) || null, yr) : null;
+  if (h){
+    s.name = h.name; s.icon = h.id; s.faction = h.faction || fac; s.succeededFrom = oldName;
+    addLog(`🫡 ${oldName} → ${h.name} 승계 — ${oldName}(은)는 직접 출항할 수 없어 현장 제독이 함대를 이어받았다`);
+    if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
+    return s;
+  }
+  state.superior = null;
+  addLog(`⚓ ${oldName}(은)는 직접 출항할 수 없고 대신할 현장 제독도 없다 — 독립 항해자로 출항`);
+  if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
+  return null;
 }
 
 /* ---------- 신분 사다리 5단계 (v3.8.3 — 공적 문턱 + 최소 복무 일수 · v3.9.4 — 필요 공적 완화 · v3.9.30 — 공적↑·기간↓ 리밸런싱) ----------
@@ -14499,6 +14773,8 @@ function superiorBuildFromHero(h, source){
 function superiorStartNew(forceSuperiorId){
   if (!state) return null;
   let h = forceSuperiorId ? HEROES_MASTER.find(x => x.id === forceSuperiorId) : null;
+  // v3.9.49 — 군주·비항해 학자·타국 인물은 상관으로 세우지 않는다 (부적격이면 역할별 자동 매칭으로 대체)
+  if (h && (superiorForbiddenId(h.id) || (state.player.faction && h.faction !== state.player.faction))) h = null;
   if (!h) h = superiorPickFor(state.player.faction, state.player.heroId || null);
   if (!h){ state.superior = null; addLog('⚓ 마땅한 상관이 없는 시대 — 독립 항해자로 출항'); return null; }   // v3.9.10 — 해당 시점 생존 상관이 없으면 독립 출항
   state.superior = superiorBuildFromHero(h, 'start');
@@ -14507,6 +14783,11 @@ function superiorStartNew(forceSuperiorId){
 }
 function superiorBeginFromCaptor(c, target, info){
   let h = HEROES_MASTER.find(x => x.id === c.captorIcon) || (c.captorInfo && HEROES_MASTER.find(x => x.id === c.captorInfo.icon)) || null;
+  // v3.9.49 — 포로로 잡은 자가 군주·비항해 학자(예: 무역선 포로 기본값 펠리페 2세)면 그 세력의 현장 제독으로 대체
+  if (h && superiorForbiddenId(h.id)){
+    h = superiorPickFor(h.faction || target, (state.player && state.player.heroId) || null, (state && state.year) || 1592) || null;
+    if (!h){ state.superior = null; addLog('⚓ 출항할 현장 제독이 없어 — 독립 항해자로 출항'); refreshSuperiorLine(); return null; }
+  }
   const name = h ? h.name : c.captorName;
   const icon = h ? h.id : (c.captorIcon || 'konishi');
   const faction = (h && h.faction) || target;
@@ -14753,6 +15034,7 @@ function superiorRankIdxNow(){
    부제독(3): 내 배가 기함 + 관선 호위 3척 · 총사령관(4): 내 배가 기함 + 관선 호위 4척 */
 function govFleetRole(){
   const s = state && state.superior; if (!s) return 'own_flagship';
+  if (typeof superiorObjForbidden === 'function' && superiorObjForbidden(s)) return 'own_flagship';   // v3.9.49 — 군주·비항해 학자는 기함을 몰지 않는다(구세이브 방어)
   const idx = superiorRankIdxNow();
   if (idx <= 0) return 'aboard';
   if (idx <= 2) return 'escort';
@@ -14996,7 +15278,9 @@ function superiorCompanionRoutePickStops(sup, kind){
   return [];
 }
 function superiorBuildCompanionRoutes(sup){
+  if (typeof superiorReplaceForbidden === 'function' && state) superiorReplaceForbidden();   // v3.9.49 — 구세이브 군주·학자 상관 승계
   const s = sup || (state && state.superior); if (!s) return [];
+  if (typeof superiorObjForbidden === 'function' && superiorObjForbidden(s)) return [];   // v3.9.49 — 군주·비항해 학자는 동행 출항 대상에서 제외
   const cur = getPort(state.player.curPort) || getPort(s.portId) || getPort(s.homePortId); if (!cur) return [];
   const out = [];
   superiorCompanionRouteKinds(s).forEach(kind => {
@@ -15041,7 +15325,9 @@ function superiorVoyageRoutesHtml(){
     <button class="small paper-btn ps-back" id="sv-route-back" onclick="openSuperiorModal('main')">← 돌아가기</button>`;
 }
 function superiorStartCompanionRoute(i){
-  const s = state.superior; if (!s) return;
+  if (typeof superiorReplaceForbidden === 'function' && state) superiorReplaceForbidden();   // v3.9.49 — 구세이브 군주·학자 상관 승계
+  const s = state && state.superior; if (!s) return;
+  if (typeof superiorObjForbidden === 'function' && superiorObjForbidden(s)){ toast('⚠ 군주·비항해 학자는 직접 출항할 수 없다', 2400); return; }   // v3.9.49 — 동행 출항 제외
   const pick = (superiorVoyageChoices || [])[i];
   if (!pick){ toast('노선을 찾지 못했다'); return; }
   if (!superiorWithPlayerPort(s)){ toast('⚓ 상관이 다른 항구에 있다 — 🧭 상관에게 복귀 후 출항', 2600); openSuperiorModal('main'); return; }
@@ -18235,6 +18521,7 @@ function superiorAfterLoad(){
         if ((m.deadlineDay || 0) - (state.dayCount || 0) < dd) m.deadlineDay = (state.dayCount || 0) + dd;
       } catch (e){}
     }
+    if (typeof superiorReplaceForbidden === 'function') superiorReplaceForbidden();   // v3.9.49 — 구세이브에 군주·학자가 상관으로 남아 있으면 현장 제독으로 승계
   }
 }
 
@@ -18510,6 +18797,7 @@ function startLandBattle(enemyName, opts = {}){
   const terrainId = opts.terrain || (siegePort ? 'wall' : (Math.random() < 0.4 ? 'plain' : Math.random() < 0.5 ? 'forest' : 'hill'));
   const boss = !!opts.boss;
   const com = lbCommanderFor(kind, enemyName, opts);
+  const siegeOwnerLbl = siegePort ? lbSiegeOwnerOf(siegePort, com) : null;   // v3.9.49 — 실제 적 세력/항구 이름으로 정규화
   const grade = siegePort ? lbFortressGradeOf(siegePort) : 0;
   const F = siegePort ? LB_FORTRESS[grade] : null;
   let allyLine, enemyLine;
@@ -18600,7 +18888,7 @@ function startLandBattle(enemyName, opts = {}){
   landBattle = {
     mode: siege ? 'siege' : 'field', paused: false, phase: 'fight', t: 0, speed: 1,
     enemyName: siege ? (siegePort.name + (_defMode ? ' 수성전' : ' 공성전')) : enemyName, kind, img: opts.img || null, boss,
-    faction: opts.faction || null, siegeOwner: siege ? (_defMode ? null : siegePort.owner) : null, allyJoin: _v37AllyJoin,
+    faction: opts.faction || null, siegeOwner: siege ? (_defMode ? null : siegeOwnerLbl) : null, allyJoin: _v37AllyJoin,
     terrainId, siege, squads, selected: 0,
     shots: [], parts: [], pops: [], logs: [],
     enemyCom: com, stats: { killed:0, lost:0, routed:0, enemyLost:0, allyLost:0 },
@@ -18621,7 +18909,7 @@ function startLandBattle(enemyName, opts = {}){
   if (_lbw){
     if (_defMode){ _lbw.textContent = '🛡️ 우리 항구 수성전 — 막아내면 명성·은화 · 뚫리면 병력·은화 손실'; _lbw.dataset.kind = 'ally'; _lbw.style.display = ''; }
     else {
-      const _wt = siegePort && typeof v37SiegeWarn === 'function' ? v37SiegeWarn(siegePort.owner)
+      const _wt = siegePort && typeof v37SiegeWarn === 'function' ? v37SiegeWarn(siegeOwnerLbl)
         : ((opts && opts.faction && typeof v37EncounterWarn === 'function') ? v37EncounterWarn(opts.faction, kind) : null);
       if (_wt){ _lbw.textContent = _wt.text; _lbw.dataset.kind = _wt.kind; _lbw.style.display = ''; }
       else { _lbw.textContent = ''; _lbw.style.display = 'none'; }
@@ -19955,6 +20243,16 @@ function finishLandBattle(win){
   checkRegions(); renderHUD(true); saveGame(true);
 }
 
+/* v3.9.49 — 공성 대상 세력 라벨 정규화: 빈 값·플레이스홀더(__ENEMY__ 등)·미등록 세력이 UI에 그대로 노출되지 않게 실제 적 세력·항구 이름으로 치환 */
+function lbSiegeOwnerOf(port, com){
+  const raw = (port && port.owner != null) ? String(port.owner).trim() : '';
+  const known = (typeof DIPLO_FACTIONS !== 'undefined') ? DIPLO_FACTIONS : null;
+  const okRaw = !!raw && raw !== 'undefined' && raw !== 'null' && !/^__.*__$/.test(raw) && (!known || known.indexOf(raw) >= 0);
+  if (okRaw) return raw;
+  const cf = (com && com.faction != null) ? String(com.faction).trim() : '';
+  if (cf && cf !== 'undefined' && cf !== 'null' && !/^__.*__$/.test(cf) && (!known || known.indexOf(cf) >= 0)) return cf;
+  return (port && port.name) ? String(port.name) : '적';
+}
 /* ---------- 공성전 진입 (항구 화면 ⚔️ 공성전 버튼) ---------- */
 function isPortHostile(p){
   if (!p || !state) return false;
@@ -19968,7 +20266,7 @@ function updatePortSiegeBtn(p){
   const ok = !!p && isPortHostile(p) && !state.captivity;
   const g = p ? lbFortressGradeOf(p) : 2; const F = LB_FORTRESS[g];
   b.style.display = ok ? '' : 'none';
-  if (ok){ b.textContent = '⚔️ 공성전'; b.title = p.name + ' (' + p.owner + ') 공격 — ' + F.short + ' · 성문 ' + lbSiegeGateMax(p, g); }
+  if (ok){ b.textContent = '⚔️ 공성전'; b.title = p.name + ' (' + lbSiegeOwnerOf(p) + ') 공격 — ' + F.short + ' · 성문 ' + lbSiegeGateMax(p, g); }
   // v3.9.48 — 수성 방어전 버튼 (자국·점령 항구)
   const db = document.getElementById('pv-defend');
   if (db){
@@ -19979,7 +20277,7 @@ function updatePortSiegeBtn(p){
   // v3.7 — 공성전 버튼 옆/위 외교 경고 1줄 (자국·중립·우방·적대)
   const wEl = document.getElementById('pv-siege-warn');
   if (wEl){
-    if (ok && typeof v37SiegeWarn === 'function'){ const w = v37SiegeWarn(p.owner); wEl.textContent = w.text; wEl.dataset.kind = w.kind; wEl.dataset.faction = p.owner; wEl.style.display = ''; }
+    if (ok && typeof v37SiegeWarn === 'function'){ const _ownLbl = lbSiegeOwnerOf(p); const w = v37SiegeWarn(_ownLbl); wEl.textContent = w.text; wEl.dataset.kind = w.kind; wEl.dataset.faction = _ownLbl; wEl.style.display = ''; }
     else { wEl.textContent = ''; wEl.style.display = 'none'; }
   }
 }
@@ -19988,11 +20286,12 @@ function startSiegeBattle(portId, opts){
   if (state.captivity){ prisonBlocksAction(); return; }
   const p = getPort(portId || state.player.curPort); if (!p) return;
   if (!isPortHostile(p)){ toast('우리 소속 항구다 — 공성전 불가', 2000); return; }
+  const ownLbl = lbSiegeOwnerOf(p);   // v3.9.49 — 플레이스홀더·미등록 소유자 값은 실제 적 세력/항구 이름으로 치환
   const squadNames = { '일본':'왜군 수성대', '명나라':'명군 수성대', '조선':'조선군 수성대' };
-  const nm = squadNames[p.owner] || (p.owner + ' 수성대');
+  const nm = squadNames[ownLbl] || (ownLbl + ' 수성대');
   updatePortSiegeBtn(p);
-  const com = lbCommanderFor('garrison', nm, { faction: p.owner });
-  startLandBattle(nm, { kind:'garrison', siege: p.id, terrain:'wall', boss:true, enemyCom: com, source:'siege', faction: p.owner, siegeOwner: p.owner,
+  const com = lbCommanderFor('garrison', nm, { faction: ownLbl });
+  startLandBattle(nm, { kind:'garrison', siege: p.id, terrain:'wall', boss:true, enemyCom: com, source:'siege', faction: ownLbl, siegeOwner: ownLbl,
     sideQuestId: (opts && opts.sideQuestId) || null });   // v3.9.3 — 외부 의뢰(공성 참전) 연동
 }
 /* ---------- v3.9.48 — 수성 방어전 진입 (자국·점령 항구 🛡️ 수성전 버튼) ---------- */
@@ -25155,7 +25454,10 @@ function currentStartRole(){
     try {
       const fsel = document.getElementById('c-faction');
       const fv = fsel ? fsel.value : '__random';
-      if (fv && fv !== '__random' && typeof superiorPickFor === 'function') info.superior = superiorPickFor(fv, null, yr);
+      if (fv && fv !== '__random' && typeof superiorPickFor === 'function'){
+        info.superior = superiorPickFor(fv, null, yr);
+        if (!info.superior) info.fieldNone = true;   // v3.9.49 — 군주·학자뿐인 세력·무소속: 현장 제독 없음
+      }
     } catch (e){}
     return info;
   }
@@ -25167,8 +25469,10 @@ function currentStartRole(){
   if (info.role === 'subordinate' && h && typeof superiorPickFor === 'function'){
     let sup = null;
     if (info.superiorId && typeof HEROES_MASTER !== 'undefined') sup = HEROES_MASTER.find(x => x.id === info.superiorId) || null;
+    if (sup && typeof superiorCanServe === 'function' && !superiorCanServe(sup, h.faction, yr, sel)) sup = null;   // v3.9.49 — 군주·비항해 학자·타국 상관 금지
     if (!sup) sup = superiorPickFor(h.faction, sel, yr);
     info.superior = sup;
+    if (!sup) info.fieldNone = true;   // v3.9.49 — 출항할 현장 제독 후보 0명
   }
   return info;
 }
@@ -25180,6 +25484,7 @@ function refreshStartRoleBadge(){
   if (!info){ el.innerHTML = ''; el.removeAttribute('data-role'); return; }
   let txt;
   if (info.role === 'independent') txt = `⚓ 독립 출발 · 함대 자유 지휘 · ${info.reason}`;
+  else if (!info.superior && info.fieldNone) txt = `⚓ 독립 출항 · ${info.reason} — 현장 제독 없음(군주·학자뿐)`;
   else txt = info.superior ? `🫡 부하 출발 · 상관: ${info.superior.name} · ${info.reason}` : `🫡 부하 출발 · ${info.reason}`;
   const optBtn = info.optional
     ? ` <button class="small" id="btn-role-toggle" onclick="toggleStartRoleOverride()">${info.role === 'independent' ? '🫡 부하로 출발' : '⚓ 독립으로 출발'}</button>`

@@ -10421,7 +10421,8 @@ function btEnsureCanvas(){
 function battleWeatherName(){ const w = windAt(state.player.x, state.player.y, state.month); return w.name; }
 
 function startNavalBattle(enemyName, portId, opts = {}){
-  if (state) state.pendingCapture = null;   
+  if (state) state.pendingCapture = null;
+  if (state && typeof superiorReplaceForbidden === 'function') superiorReplaceForbidden();   // v3.9.49 — monarchs & non-sailing scholars never command a flagship (legacy save handover)   
   btEnsureCanvas();
   let comp = btFleetComp(opts.kind || 'japan', enemyName, opts);
   
@@ -10453,13 +10454,19 @@ function startNavalBattle(enemyName, portId, opts = {}){
   const _govAccomp = (typeof govFleetAccompaniedForBattle === 'function') ? govFleetAccompaniedForBattle(Object.assign({}, opts, { allyJoin: !!(opts.allyJoin || (_v37Ally && _v37Ally.faction)) })) : false;
   const _govRole = _govAccomp ? ((typeof govFleetRole === 'function') ? govFleetRole() : 'own_flagship') : 'own_flagship';
   const _isEscortRole = (_govRole === 'escort');
+  const _aboard = (_govRole === 'aboard');
+  // v3.9.49 — separate superior flagship stats: superior flagship (aboard pShip · companion sf0) uses the superior's real stats; own ship & escorts use the player's
+  const _supSt = ((_aboard || _isEscortRole) && state.superior && typeof btSuperiorStatBlock === 'function') ? btSuperiorStatBlock() : null;
+  const _flagNaval = (_aboard && _supSt) ? _supSt.naval : naval;
+  const _flagWit = (_aboard && _supSt) ? _supSt.wit : (state.player.wit || 50);
+  const _flagWitR = (_aboard && _supSt) ? (1 - _supSt.witReload) : _witR;
+  const _flagDmg = (_aboard && _supSt) ? (pSt.dmg * _supSt.dmgMul * (1 + 0.10 * _fUp.cannon)) : pDmg;   // aboard: superior naval skill · own gunner cabin excluded
   const pShip = btMakeShip({ id:'a0', side:'ally', isFlag: !_isEscortRole, isPlayer: true, name: shipName, style: pStyleId, x: 520, y: BT_H/2, heading: 0,
-    hp: pHp, maxHp: pMax, armor: pArmor, gunsSide: pSt.gunsSide, dmg: pDmg, reloadMax: pSt.reload * _witR, reload: pSt.reload * _witR,
+    hp: pHp, maxHp: pMax, armor: pArmor, gunsSide: pSt.gunsSide, dmg: _flagDmg, reloadMax: pSt.reload * _flagWitR, reload: pSt.reload * _flagWitR,
     speed: pSpd, flag: pSt.flag, captain: state.player.name, img: state.player.heroId });
   pShip.ai.mode = 'player';
   pShip.isPlayer = true;
   pShip.fleetIdx = _flagIdx0;
-  const _aboard = (_govRole === 'aboard');
   if (_aboard){
     pShip.name = state.superior.name + '\'s Flagship';
     pShip.captain = state.superior.name;
@@ -10474,13 +10481,18 @@ function startNavalBattle(enemyName, portId, opts = {}){
     const _ssid = _slk ? _slk.flagStyle : pStyleId;
     const _sst = BT_STYLES[_ssid] || pSt;
     const _shp = Math.round(_sst.hp * 1.1);
+    // v3.9.49 — companion superior flagship (sf0) fires · damages · reloads with the superior's real naval/wit (own gunner cabin is for the player's ship only)
+    const _supN = _supSt ? _supSt.naval : naval;
+    const _supW = _supSt ? _supSt.wit : (state.player.wit || 50);
+    const _supWR = _supSt ? (1 - _supSt.witReload) : _witR;
     const _sf = btMakeShip({ id: 'sf0', side: 'ally', isFlag: true, name: (state.superior.name || 'Superior') + ' Flagship', originName: (state.superior.name || 'Superior') + ' Flagship', style: _ssid,
       x: 450, y: BT_H/2, heading: 0,
-      hp: _shp, maxHp: _shp, armor: _sst.armor, gunsSide: _sst.gunsSide, dmg: _sst.dmg * (0.5 + naval / 300) * gunPow * 0.95,
-      reloadMax: _sst.reload * 1.05 * _witR, reload: _sst.reload * 0.5 * _witR,
+      hp: _shp, maxHp: _shp, armor: _sst.armor, gunsSide: _sst.gunsSide, dmg: _sst.dmg * (0.5 + _supN / 300) * 0.95,
+      reloadMax: _sst.reload * 1.05 * _supWR, reload: _sst.reload * 0.5 * _supWR,
       speed: _sst.speed * (1 + 0.04 * cabinPower('navigator')), flag: _sst.flag, commandRole: 'ally',
       npcAlly: true, allyFaction: _sfac, captain: state.superior.name || 'Superior Flagship', img: state.superior.icon || null });
     _sf.superiorFlagship = true;
+    _sf.gunSkill = _supN; _sf.witStat = _supW; _sf.gunnerBonus = 0;
     _supFlagId = _sf.id;
     ships.push(_sf);
   }
@@ -10598,7 +10610,8 @@ function startNavalBattle(enemyName, portId, opts = {}){
     ships.push(_es);
   });
   // v3.9.47 — ally gunnery skill (naval) · wit · gunner (flagship cabin)
-  pShip.gunSkill = naval; pShip.witStat = state.player.wit || 50; pShip.gunnerBonus = cabinPower('gunner');
+  // v3.9.49 — aboard: the superior flagship uses the superior's naval/wit; gunner cabin (gunnerBonus) applies to the player's own ship only
+  pShip.gunSkill = _flagNaval; pShip.witStat = _flagWit; pShip.gunnerBonus = _aboard ? 0 : cabinPower('gunner');
   ships.forEach(sc2 => { if (sc2.gunSkill == null){ sc2.gunSkill = sc2.isPlayer ? naval : Math.max(20, naval - 4); sc2.witStat = state.player.wit || 50; } });
   const w = windAt(state.player.x, state.player.y, state.month);
   const _v37Banner = _v37AllyJoin ? `📯 ${_v37AllyJoin.source === 'distress' ? _v37AllyJoin.faction + ' Relief ships join — joining the rescue!' : _v37AllyJoin.faction + ' Reinforcements joined!'}` : '⚔ Naval battle begins!';
@@ -10832,6 +10845,31 @@ function btSideTarget(s, side){
   return best;
 }
 
+/* v3.9.49 — superior flagship stat block: the superior's real stats (cmdStat5Of · with growth, else raw HEROES_MASTER) */
+function btSuperiorStatBlock(){
+  const s = state && state.superior;
+  if (!s) return null;
+  let st = null;
+  try {
+    if (typeof cmdStat5Of === 'function') st = cmdStat5Of({ name: s.name, kindId: s.icon || null, img: s.icon || null, id: s.icon || null, faction: s.faction || null });
+  } catch (e){ st = null; }
+  if (!st && typeof HEROES_MASTER !== 'undefined' && s.icon){
+    const h = HEROES_MASTER.find(x => x.id === s.icon);
+    if (h) st = { lead: h.lead, naval: h.naval, land: h.land, wit: h.wit, diplo: h.diplo, name: h.name };
+  }
+  if (!st) st = { lead: 60, naval: 60, wit: 60, diplo: 60, name: s.name || 'Superior' };
+  const naval = clamp(Number(st.naval) || 60, 0, 100);
+  const wit = clamp(Number(st.wit) || 60, 0, 100);
+  const lead = clamp(Number(st.lead) || 60, 0, 100);
+  return { name: s.name || st.name || 'Superior', naval, wit, lead, witReload: Math.min(0.14, wit / 700), dmgMul: (0.5 + naval / 300) };
+}
+function btSuperiorStatLine(){
+  if (!battle || !state || !state.superior) return '';
+  const isSupRole = (battle.govRole === 'aboard' || battle.govRole === 'escort' || (battle.ships || []).some(s => s.superiorFlagship));
+  if (!isSupRole) return '';
+  const st = btSuperiorStatBlock(); if (!st) return '';
+  return `🫡 Superior flagship: ${st.name} stats (Nav ${st.naval} · Wit ${st.wit} · Lead ${st.lead})`;
+}
 function btStatMods(){
   const p = (state && state.player) || {};
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -10858,7 +10896,8 @@ function btCaptainMoraleResist(){   // v3.9.24 — best morale-loss resistance a
 function btMoraleLoss(base){ return base * (1 - btStatMods().leadMorale) * (1 - btCaptainMoraleResist()); }                    
 function btStatLineText(){
   const m = btStatMods();
-  return `Command mods — Naval ${Math.round(m.naval)} · Lead ${Math.round(m.lead)} (dmg −${Math.round(m.leadArmor * 100)}% · morale +${Math.round(m.leadMorale * 100)}%) · Int ${Math.round(m.wit)} (reload −${Math.round(m.witReload * 100)}% · fire +${Math.round(m.wit * 0.4)}%) · Diplo ${Math.round(m.diplo)} (reinforce +${Math.round(m.diploAlly * 100)}%)`;
+  const _supLine = (typeof btSuperiorStatLine === 'function') ? btSuperiorStatLine() : '';   // v3.9.49 — superior flagship stat label
+  return (_supLine ? _supLine + ' · ' : '') + `Command mods — Naval ${Math.round(m.naval)} · Lead ${Math.round(m.lead)} (dmg −${Math.round(m.leadArmor * 100)}% · morale +${Math.round(m.leadMorale * 100)}%) · Int ${Math.round(m.wit)} (reload −${Math.round(m.witReload * 100)}% · fire +${Math.round(m.wit * 0.4)}%) · Diplo ${Math.round(m.diplo)} (reinforce +${Math.round(m.diploAlly * 100)}%)`;
 }
 function btRenderStatLine(){
   const el = document.getElementById('bt-stat-line'); if (!el) return;
@@ -14312,48 +14351,285 @@ function refreshStartOptions(){
 }
 
 
-const SUPERIOR_BY_FACTION_YEAR = {
-  'Joseon':   { 1575:['ryuseongryong','kwonyul','won_gyun'], 1589:['ryuseongryong','yisunsin','won_gyun'], 1592:['yisunsin','kwonyul','ryuseongryong'], 1600:['seonjo','ryuseongryong','yi_hangbok'] },
-  'Japan':   { 1575:['oda','hideyoshi','akechi'], 1589:['hideyoshi','konishi','kato'], 1592:['hideyoshi','konishi','kato','wakizaka'], 1600:['ieyasu','ishida','kato','date'] },
-  'Ming': { 1575:['qi_jiguang','li_chengliang','chenlin'], 1589:['chenlin','lirusong','dengzilong'], 1592:['chenlin','lirusong','dengzilong'], 1600:['wanli','chenlin'] },
-  'Independent': { 1575:['drake','hawkins','felipe'], 1589:['drake','ralegh','felipe'], 1592:['drake','ralegh','felipe'], 1600:['ralegh','maurits','elizabeth'] },
-  'Portugal':{ 1575:['matteoricci','mendes_pinto','felipe'], 1589:['matteoricci','felipe','drake'], 1592:['matteoricci','felipe','drake'], 1600:['felipe3','joao_rodrigues','matteoricci'] },
-  'Spain': { 1575:['felipe','alvaro_bazan','juan_austria'], 1589:['felipe','cervantes'], 1592:['felipe','cervantes'], 1600:['felipe3','cervantes'] },
-  'Netherlands':{ 1575:['william_orange','barentsz'], 1589:['maurits','barentsz'], 1592:['maurits','barentsz'], 1600:['maurits','van_neck'] },
-  'England':{ 1575:['elizabeth','hawkins','drake'], 1589:['elizabeth','drake','ralegh'], 1592:['elizabeth','drake','ralegh'], 1600:['elizabeth','ralegh','adams'] },
-  'France': { 1575:['henri'], 1589:['henri'], 1592:['henri'], 1600:['henri','champlain'] },
-  'Ottoman': { 1575:['murad'], 1589:['murad'], 1592:['murad'], 1600:['mehmed3'] },
-  'Mughal':   { 1575:['akbar'], 1589:['akbar'], 1592:['akbar'], 1600:['akbar'] },
-  'Ayutthaya':{ 1575:['naresuan'], 1589:['naresuan'], 1592:['naresuan'], 1600:['naresuan'] },
-  'Ryukyu':   { 1575:[], 1589:['shonei'], 1592:['shonei'], 1600:['shonei'] },
-  'Jurchen':   { 1575:['nurhaci'], 1589:['nurhaci'], 1592:['nurhaci'], 1600:['nurhaci'] },
-  
-  'Venice':{ 1575:['venier'], 1589:['galileo'], 1592:['galileo'], 1600:['galileo'] },
-  'Persia':{ 1575:[], 1589:['abbas_i'], 1592:['abbas_i'], 1600:['abbas_i'] },
-  'Denmark': { 1575:['tycho_brahe'], 1589:['tycho_brahe'], 1592:['tycho_brahe'], 1600:['tycho_brahe'] },
-  'Russia': { 1575:['yermak'], 1589:['boris_godunov'], 1592:['boris_godunov'], 1600:['boris_godunov'] },
-  'Morocco': { 1575:['al_mansur','felipe'], 1589:['al_mansur','felipe'], 1592:['al_mansur','felipe'], 1600:['al_mansur'] },
-  'Bornu': { 1575:['idris_alooma'], 1589:['idris_alooma'], 1592:['idris_alooma'], 1600:['idris_alooma'] }
+/* ---------- Superior auto-match (v3.9.49 — monarchs & non-sailing scholars never sail + country/hero/role mapping) ---------- */
+/* Monarchs (kings, emperors, sultans, shahs, kampaku ...) — never a direct superior, flagship or companion voyage target */
+const MONARCH_IDS = ['seonjo','wanli','hideyoshi','elizabeth','felipe','felipe3','henri','murad','mehmed3','akbar','naresuan','shonei','abbas_i','boris_godunov','al_mansur','idris_alooma','sulayman'];
+/* Non-sailing scholars (astronomers) — never a field commander or voyage target */
+const NON_SAILOR_SCHOLAR_IDS = ['galileo','tycho_brahe'];
+function superiorForbiddenId(id){ return !!id && (MONARCH_IDS.indexOf(id) >= 0 || NON_SAILOR_SCHOLAR_IDS.indexOf(id) >= 0); }
+/* v3.9.49 — hero roles: navy · army · merchant · diplomat · privateer */
+const HERO_ROLE_BY_ID = {
+  'yisunsin':'navy',
+  'kwonyul':'army',
+  'kwakjaeu':'army',
+  'kimsimin':'army',
+  'jeonggiryeong':'army',
+  'song_sanghyeon':'army',
+  'jeong_bal':'army',
+  'sin_rip':'army',
+  'hwang_jin':'army',
+  'kim_deongnyeong':'army',
+  'won_gyun':'navy',
+  'leeeokgi':'navy',
+  'na_daeyong':'navy',
+  'bae_seol':'diplomat',
+  'ryuseongryong':'diplomat',
+  'yi_hangbok':'diplomat',
+  'seonjo':'army',
+  'akechi':'army',
+  'date':'army',
+  'hideyoshi':'army',
+  'ieyasu':'army',
+  'ishida':'diplomat',
+  'kato':'army',
+  'konishi':'army',
+  'kuki':'navy',
+  'mori':'navy',
+  'oda':'army',
+  'shimazu':'army',
+  'ukita':'army',
+  'wakizaka':'navy',
+  'chenlin':'navy',
+  'dengzilong':'navy',
+  'li_chengliang':'army',
+  'lirusong':'army',
+  'qi_jiguang':'navy',
+  'shen_weijing':'diplomat',
+  'wanli':'army',
+  'yang_hao':'army',
+  'adams':'navy',
+  'drake':'privateer',
+  'elizabeth':'army',
+  'hawkins':'navy',
+  'hudson':'navy',
+  'ralegh':'privateer',
+  'alvaro_bazan':'navy',
+  'cervantes':'army',
+  'felipe':'army',
+  'felipe3':'army',
+  'juan_austria':'navy',
+  'joao_rodrigues':'diplomat',
+  'matteoricci':'diplomat',
+  'mendes_pinto':'merchant',
+  'barentsz':'navy',
+  'coen':'merchant',
+  'maurits':'army',
+  'van_neck':'navy',
+  'william_orange':'army',
+  'champlain':'navy',
+  'henri':'army',
+  'mehmed3':'army',
+  'murad':'army',
+  'sokollu':'diplomat',
+  'uluch_ali':'navy',
+  'akbar':'army',
+  'birbal':'diplomat',
+  'malik_ambar':'army',
+  'naresuan':'army',
+  'shonei':'diplomat',
+  'nurhaci':'army',
+  'galileo':'diplomat',
+  'venier':'navy',
+  'abbas_i':'army',
+  'tycho_brahe':'diplomat',
+  'boris_godunov':'diplomat',
+  'yermak':'army',
+  'al_mansur':'army',
+  'idris_alooma':'army',
+  'sulayman':'army'
 };
+/* v3.9.49 — per-hero preferred superiors (priority order) — superiorPickFor filters by same faction · alive year · not self */
+const HERO_SUPERIOR_MAP = {
+  'yisunsin':['won_gyun','leeeokgi','na_daeyong'],
+  'won_gyun':['yisunsin','leeeokgi','na_daeyong'],
+  'leeeokgi':['yisunsin','won_gyun','na_daeyong'],
+  'na_daeyong':['yisunsin','won_gyun','leeeokgi'],
+  'kwonyul':['kim_deongnyeong','kwakjaeu','jeonggiryeong','sin_rip','hwang_jin','kimsimin'],
+  'kwakjaeu':['kwonyul','kim_deongnyeong','jeonggiryeong','hwang_jin','kimsimin'],
+  'kimsimin':['kwonyul','kwakjaeu','jeonggiryeong','hwang_jin','sin_rip'],
+  'jeonggiryeong':['kwonyul','kwakjaeu','kim_deongnyeong','hwang_jin'],
+  'song_sanghyeon':['kwonyul','sin_rip','jeong_bal','kimsimin','hwang_jin'],
+  'jeong_bal':['song_sanghyeon','kwonyul','sin_rip','hwang_jin'],
+  'sin_rip':['kwonyul','jeonggiryeong','kwakjaeu','hwang_jin'],
+  'hwang_jin':['kwonyul','sin_rip','jeonggiryeong','song_sanghyeon'],
+  'kim_deongnyeong':['kwonyul','kwakjaeu','jeonggiryeong','hwang_jin'],
+  'bae_seol':['ryuseongryong','yi_hangbok'],
+  'ryuseongryong':['yi_hangbok','bae_seol'],
+  'yi_hangbok':['ryuseongryong','bae_seol'],
+  'seonjo':['yisunsin','kwonyul','ryuseongryong'],
+  'wakizaka':['kuki','mori'],
+  'kuki':['wakizaka','mori'],
+  'mori':['wakizaka','kuki'],
+  'konishi':['kato','shimazu','ukita','ieyasu'],
+  'kato':['konishi','shimazu','ukita','date'],
+  'shimazu':['kato','konishi','date','ukita'],
+  'date':['kato','konishi','shimazu','ieyasu'],
+  'ukita':['konishi','kato','ishida','mori'],
+  'ieyasu':['ishida','kato','konishi','mori'],
+  'ishida':['ieyasu','konishi','kato'],
+  'akechi':['oda','ieyasu','mori'],
+  'oda':['akechi','ieyasu','mori'],
+  'hideyoshi':['konishi','kato','ieyasu','mori'],
+  'chenlin':['dengzilong','qi_jiguang'],
+  'dengzilong':['chenlin','qi_jiguang'],
+  'qi_jiguang':['chenlin','li_chengliang','lirusong','yang_hao'],
+  'lirusong':['li_chengliang','qi_jiguang','yang_hao'],
+  'li_chengliang':['qi_jiguang','lirusong','yang_hao'],
+  'yang_hao':['li_chengliang','lirusong','qi_jiguang'],
+  'shen_weijing':['qi_jiguang','lirusong','li_chengliang'],
+  'wanli':['lirusong','chenlin','qi_jiguang'],
+  'drake':['hawkins','ralegh','adams','hudson'],
+  'hawkins':['drake','ralegh','adams'],
+  'ralegh':['drake','hawkins','adams','hudson'],
+  'adams':['hawkins','hudson','ralegh','drake'],
+  'hudson':['ralegh','adams','hawkins','drake'],
+  'elizabeth':['hawkins','drake','ralegh'],
+  'alvaro_bazan':['juan_austria','cervantes'],
+  'juan_austria':['alvaro_bazan','cervantes'],
+  'cervantes':['juan_austria','alvaro_bazan'],
+  'felipe':['alvaro_bazan','juan_austria','cervantes'],
+  'felipe3':['cervantes'],
+  'mendes_pinto':['matteoricci','joao_rodrigues'],
+  'matteoricci':['mendes_pinto','joao_rodrigues'],
+  'joao_rodrigues':['matteoricci','mendes_pinto'],
+  'barentsz':['van_neck','william_orange','maurits'],
+  'william_orange':['barentsz','maurits'],
+  'maurits':['barentsz','van_neck','william_orange'],
+  'van_neck':['barentsz','maurits'],
+  'coen':['maurits','van_neck','barentsz'],
+  'uluch_ali':['sokollu'],
+  'sokollu':['uluch_ali'],
+  'murad':['uluch_ali','sokollu'],
+  'mehmed3':['uluch_ali','sokollu'],
+  'akbar':['malik_ambar','birbal'],
+  'birbal':['malik_ambar'],
+  'malik_ambar':['birbal'],
+  'venier':[],
+  'galileo':['venier'],
+  'henri':['champlain'],
+  'champlain':[],
+  'boris_godunov':['yermak'],
+  'yermak':[],
+  'naresuan':[],
+  'shonei':[],
+  'nurhaci':[],
+  'abbas_i':[],
+  'tycho_brahe':[],
+  'al_mansur':[],
+  'idris_alooma':[],
+  'sulayman':[]
+};
+/* v3.9.49 — faction × role superior pool (when every per-hero candidate is dead or unavailable) */
+const SUPERIOR_ROLE_POOL = {
+  'Joseon':{ navy:['yisunsin','won_gyun','leeeokgi','na_daeyong'],army:['kwonyul','kim_deongnyeong','jeonggiryeong','kwakjaeu','sin_rip','kimsimin','hwang_jin','song_sanghyeon','jeong_bal'],diplomat:['ryuseongryong','yi_hangbok','bae_seol'],merchant:['ryuseongryong','bae_seol','na_daeyong'],privateer:['won_gyun','leeeokgi','kwakjaeu'] },
+  'Japan':{ navy:['wakizaka','kuki','mori'],army:['konishi','kato','shimazu','date','ukita','akechi'],diplomat:['ieyasu','ishida','akechi','konishi'],merchant:['konishi','ieyasu','mori'],privateer:['kuki','mori','wakizaka'] },
+  'Ming':{ navy:['chenlin','dengzilong','qi_jiguang'],army:['qi_jiguang','li_chengliang','lirusong','yang_hao'],diplomat:['shen_weijing','qi_jiguang','lirusong'],merchant:['shen_weijing','yang_hao','li_chengliang'],privateer:['dengzilong','chenlin'] },
+  'England':{ navy:['drake','hawkins','ralegh','adams','hudson'],army:['ralegh','drake','hawkins','hudson','adams'],diplomat:['ralegh','adams','hawkins'],merchant:['hawkins','adams','ralegh'],privateer:['drake','ralegh','hawkins','hudson'] },
+  'Spain':{ navy:['alvaro_bazan','juan_austria','cervantes'],army:['juan_austria','alvaro_bazan','cervantes'],diplomat:['cervantes','alvaro_bazan','juan_austria'],merchant:['cervantes','alvaro_bazan','juan_austria'],privateer:['alvaro_bazan','cervantes'] },
+  'Portugal':{ navy:['mendes_pinto','matteoricci','joao_rodrigues'],army:['mendes_pinto','matteoricci','joao_rodrigues'],diplomat:['matteoricci','joao_rodrigues','mendes_pinto'],merchant:['mendes_pinto','matteoricci','joao_rodrigues'],privateer:['mendes_pinto','matteoricci'] },
+  'Netherlands':{ navy:['barentsz','van_neck','maurits','william_orange'],army:['maurits','william_orange','barentsz','van_neck'],diplomat:['william_orange','maurits','van_neck'],merchant:['van_neck','barentsz','maurits','william_orange'],privateer:['van_neck','barentsz','maurits'] },
+  'Ottoman':{ navy:['uluch_ali','sokollu'],army:['sokollu','uluch_ali'],diplomat:['sokollu','uluch_ali'],merchant:['sokollu','uluch_ali'],privateer:['uluch_ali','sokollu'] },
+  'Mughal':{ navy:['malik_ambar','birbal'],army:['malik_ambar','birbal'],diplomat:['birbal','malik_ambar'],merchant:['birbal','malik_ambar'],privateer:['malik_ambar','birbal'] },
+  'Venice':{ navy:['venier'],army:['venier'],diplomat:['venier'],merchant:['venier'],privateer:['venier'] },
+  'France':{ navy:['champlain'],army:['champlain'],diplomat:['champlain'],merchant:['champlain'],privateer:['champlain'] },
+  'Russia':{ navy:['yermak'],army:['yermak'],diplomat:['yermak'],merchant:['yermak'],privateer:['yermak'] },
+  'Jurchen':{ navy:['nurhaci'],army:['nurhaci'],diplomat:['nurhaci'],merchant:['nurhaci'],privateer:['nurhaci'] }
+};
+/* v3.9.49 — available field commanders by faction × year (rulers · scholars · foreign heroes removed · general/last fallback) */
+const SUPERIOR_BY_FACTION_YEAR = {
+  'Joseon':{ 1575:['yisunsin','kwonyul','ryuseongryong','won_gyun','kwakjaeu','kimsimin','na_daeyong','yi_hangbok','jeonggiryeong','leeeokgi'], 1589:['yisunsin','kwonyul','ryuseongryong','won_gyun','leeeokgi','kimsimin','jeonggiryeong','kwakjaeu','na_daeyong','yi_hangbok'], 1592:['yisunsin','kwonyul','ryuseongryong','won_gyun','leeeokgi','jeonggiryeong','kwakjaeu','na_daeyong','yi_hangbok','kim_deongnyeong'], 1600:['kwakjaeu','ryuseongryong','jeonggiryeong','na_daeyong','yi_hangbok'] },
+  'Japan':{ 1575:['wakizaka','kuki','mori','konishi','ieyasu','oda','akechi','shimazu'], 1589:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'], 1592:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'], 1600:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'] },
+  'Ming':{ 1575:['chenlin','dengzilong','qi_jiguang','lirusong','li_chengliang','yang_hao','shen_weijing'], 1589:['chenlin','dengzilong','lirusong','li_chengliang','shen_weijing','yang_hao'], 1592:['chenlin','dengzilong','lirusong','li_chengliang','shen_weijing','yang_hao'], 1600:['chenlin','li_chengliang','yang_hao'] },
+  'England':{ 1575:['drake','hawkins','ralegh'], 1589:['drake','hawkins','ralegh','adams','hudson'], 1592:['drake','hawkins','ralegh','adams','hudson'], 1600:['ralegh','adams','hudson'] },
+  'Spain':{ 1575:['alvaro_bazan','juan_austria','cervantes'], 1589:['cervantes'], 1592:['cervantes'], 1600:['cervantes'] },
+  'Portugal':{ 1575:['mendes_pinto','matteoricci'], 1589:['matteoricci','joao_rodrigues'], 1592:['matteoricci','joao_rodrigues'], 1600:['matteoricci','joao_rodrigues'] },
+  'Netherlands':{ 1575:['barentsz','william_orange'], 1589:['barentsz','maurits','van_neck','william_orange'], 1592:['barentsz','maurits','van_neck','william_orange'], 1600:['maurits','van_neck','barentsz'] },
+  'Ottoman':{ 1575:['uluch_ali','sokollu'], 1589:[], 1592:[], 1600:[] },
+  'Mughal':{ 1575:['malik_ambar','birbal'], 1589:['malik_ambar'], 1592:['malik_ambar'], 1600:['malik_ambar'] },
+  'Venice':{ 1575:['venier'], 1589:[], 1592:[], 1600:[] },
+  'France':{ 1575:[], 1589:['champlain'], 1592:['champlain'], 1600:['champlain'] },
+  'Russia':{ 1575:['yermak'], 1589:[], 1592:[], 1600:[] },
+  'Jurchen':{ 1575:['nurhaci'], 1589:['nurhaci'], 1592:['nurhaci'], 1600:['nurhaci'] }
+};
+function superiorRoleFor(faction, heroId){
+  if (heroId && HERO_ROLE_BY_ID[heroId]) return HERO_ROLE_BY_ID[heroId];
+  // custom character — role from the chosen background job
+  let job = null;
+  try { if (state && state.player && !state.player.heroId && state.player.job) job = state.player.job; } catch (e){}
+  if (!job){ try { const el = document.getElementById('c-job'); if (el) job = el.value; } catch (e){} }
+  const jm = { 'Privateer':'privateer', 'Spice Merchant':'merchant', 'Royal Navy':'navy', 'Free Captain':'privateer', 'New World Explorer':'navy',
+               'Merchant':'merchant', 'Pirate':'privateer', 'Envoy':'diplomat', 'Militia Leader':'army' };
+  return jm[job] || 'navy';
+}
+function superiorCanServe(h, faction, yr, heroId){
+  if (!h || !h.id) return false;
+  if (superiorForbiddenId(h.id)) return false;
+  if (faction && h.faction !== faction) return false;
+  if (heroId && h.id === heroId) return false;
+  if (typeof isHeroAliveInYear === 'function' && !isHeroAliveInYear(h, yr || startYear)) return false;
+  return true;
+}
 function superiorPickFor(faction, heroId, yr){
-  const yb = SUPERIOR_BY_FACTION_YEAR[faction] || SUPERIOR_BY_FACTION_YEAR['Joseon'];
-  const yv = yr || startYear;
-  const key = yv >= 1600 ? 1600 : (yv <= 1575 ? 1575 : yv <= 1589 ? 1589 : 1592);
-  const aliveOk = id => {
+  const yv = yr || startYear || (state && state.year) || 1575;
+  const ph = (heroId && typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === heroId) : null;
+  const fac = faction || (ph && ph.faction) || (state && state.player && state.player.faction) || '';
+  if (!fac || fac === 'Independent') return null;   // free ports / unaffiliated — independent captain with no superior
+  const role = superiorRoleFor(fac, heroId);
+  const ok = id => {
     if (!id || id === heroId) return false;
+    if (superiorForbiddenId(id)) return false;
     const h = HEROES_MASTER.find(x => x.id === id);
-    if (!h) return false;
+    if (!h || h.faction !== fac) return false;   // same faction only — no foreign assignment
     return (typeof isHeroAliveInYear === 'function') ? isHeroAliveInYear(h, yv) : true;
   };
-  let pool = ((yb[key] || yb[1589] || yb[1592] || [])).filter(aliveOk);
-  if (!pool.length) pool = (yb[1592] || yb[1589] || yb[1575] || []).filter(aliveOk);
-  if (!pool.length && SUPERIOR_BY_FACTION_YEAR[faction]){
-    const fh = HEROES_MASTER.find(x => x.faction === faction && aliveOk(x.id));
-    if (fh) pool = [fh.id];
+  const lists = [];
+  if (heroId && HERO_SUPERIOR_MAP[heroId]) lists.push(HERO_SUPERIOR_MAP[heroId]);
+  const rp = SUPERIOR_ROLE_POOL[fac];
+  if (rp){
+    if (rp[role]) lists.push(rp[role]);
+    ['navy','army','diplomat','merchant','privateer'].forEach(k => { if (rp[k]) lists.push(rp[k]); });
   }
-  if (!pool.length){ const any = HEROES_MASTER.find(x => aliveOk(x.id)); if (any) pool = [any.id]; }
-  const id = pool[0];
-  return id ? (HEROES_MASTER.find(x => x.id === id) || null) : null;
+  const yb = SUPERIOR_BY_FACTION_YEAR[fac];
+  if (yb){
+    const key = yv >= 1600 ? 1600 : (yv <= 1575 ? 1575 : (yv <= 1589 ? 1589 : 1592));
+    if (yb[key]) lists.push(yb[key]);
+    [1575, 1589, 1592, 1600].forEach(k => { if (yb[k]) lists.push(yb[k]); });
+  }
+  lists.push(HEROES_MASTER.filter(h => h.faction === fac && !superiorForbiddenId(h.id)).map(h => h.id));   // last fallback — any deployable field commander of the same faction
+  for (const ids of lists){
+    for (const id of (ids || [])){
+      if (ok(id)) return HEROES_MASTER.find(x => x.id === id) || null;
+    }
+  }
+  return null;   // no field commander (only monarchs/scholars) — depart independent
+}
+/* v3.9.49 — legacy saves / other paths: if a monarch or scholar is stored as superior, hand over to a field commander (or clean up to independent) */
+function superiorObjForbidden(s){
+  if (!s) return false;
+  if (s.icon && superiorForbiddenId(s.icon)) return true;
+  if (typeof HEROES_MASTER !== 'undefined'){
+    const h = HEROES_MASTER.find(x => x.name === s.name);   // old saves without icon — check by name
+    if (h && superiorForbiddenId(h.id)) return true;
+  }
+  return false;
+}
+function superiorReplaceForbidden(){
+  const s = state && state.superior; if (!s) return null;
+  if (!superiorObjForbidden(s)) return null;
+  const oldName = s.name;
+  const yr = (state && state.year) || startYear || 1592;
+  const fac = s.faction || (state.player && state.player.faction) || null;
+  const h = (typeof superiorPickFor === 'function') ? superiorPickFor(fac, (state.player && state.player.heroId) || null, yr) : null;
+  if (h){
+    s.name = h.name; s.icon = h.id; s.faction = h.faction || fac; s.succeededFrom = oldName;
+    addLog(`🫡 ${oldName} → ${h.name}: field command handed over — ${oldName} cannot sail in person`);
+    if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
+    return s;
+  }
+  state.superior = null;
+  addLog(`⚓ ${oldName} cannot sail in person and no field commander can take over — departing as an independent captain`);
+  if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
+  return null;
 }
 
 
@@ -14442,6 +14718,8 @@ function superiorBuildFromHero(h, source){
 function superiorStartNew(forceSuperiorId){
   if (!state) return null;
   let h = forceSuperiorId ? HEROES_MASTER.find(x => x.id === forceSuperiorId) : null;
+  // v3.9.49 — monarchs, non-sailing scholars and foreign heroes are never set as superior (falls back to role-based matching)
+  if (h && (superiorForbiddenId(h.id) || (state.player.faction && h.faction !== state.player.faction))) h = null;
   if (!h) h = superiorPickFor(state.player.faction, state.player.heroId || null);
   if (!h){ state.superior = null; addLog('⚓ No living superior in this era — setting out as an independent captain'); return null; }
   state.superior = superiorBuildFromHero(h, 'start');
@@ -14450,6 +14728,11 @@ function superiorStartNew(forceSuperiorId){
 }
 function superiorBeginFromCaptor(c, target, info){
   let h = HEROES_MASTER.find(x => x.id === c.captorIcon) || (c.captorInfo && HEROES_MASTER.find(x => x.id === c.captorInfo.icon)) || null;
+  // v3.9.49 — if your captor is a monarch or non-sailing scholar (e.g. the trade-captor default Felipe II), hand over to that faction's field commander
+  if (h && superiorForbiddenId(h.id)){
+    h = superiorPickFor(h.faction || target, (state.player && state.player.heroId) || null, (state && state.year) || 1592) || null;
+    if (!h){ state.superior = null; addLog('⚓ No field commander can sortie — departing as an independent captain'); refreshSuperiorLine(); return null; }
+  }
   const name = h ? h.name : c.captorName;
   const icon = h ? h.id : (c.captorIcon || 'konishi');
   const faction = (h && h.faction) || target;
@@ -14688,6 +14971,7 @@ function superiorRankIdxNow(){
 }
 function govFleetRole(){
   const s = state && state.superior; if (!s) return 'own_flagship';
+  if (typeof superiorObjForbidden === 'function' && superiorObjForbidden(s)) return 'own_flagship';   // v3.9.49 — monarchs & non-sailing scholars never command a flagship (legacy save guard)
   const idx = superiorRankIdxNow();
   if (idx <= 0) return 'aboard';
   if (idx <= 2) return 'escort';
@@ -14932,7 +15216,9 @@ function superiorCompanionRoutePickStops(sup, kind){
   return [];
 }
 function superiorBuildCompanionRoutes(sup){
+  if (typeof superiorReplaceForbidden === 'function' && state) superiorReplaceForbidden();   // v3.9.49 — legacy monarch/scholar superior handover
   const s = sup || (state && state.superior); if (!s) return [];
+  if (typeof superiorObjForbidden === 'function' && superiorObjForbidden(s)) return [];   // v3.9.49 — monarchs & non-sailing scholars excluded from companion voyages
   const cur = getPort(state.player.curPort) || getPort(s.portId) || getPort(s.homePortId); if (!cur) return [];
   const out = [];
   superiorCompanionRouteKinds(s).forEach(kind => {
@@ -14977,7 +15263,9 @@ function superiorVoyageRoutesHtml(){
     <button class="small paper-btn ps-back" id="sv-route-back" onclick="openSuperiorModal('main')">← Back</button>`;
 }
 function superiorStartCompanionRoute(i){
-  const s = state.superior; if (!s) return;
+  if (typeof superiorReplaceForbidden === 'function' && state) superiorReplaceForbidden();   // v3.9.49 — legacy monarch/scholar superior handover
+  const s = state && state.superior; if (!s) return;
+  if (typeof superiorObjForbidden === 'function' && superiorObjForbidden(s)){ toast('⚠ A monarch or non-sailing scholar cannot sail in person', 2400); return; }   // v3.9.49 — excluded from companion voyages
   const pick = (superiorVoyageChoices || [])[i];
   if (!pick){ toast('Route not found'); return; }
   if (!superiorWithPlayerPort(s)){ toast('⚓ Your superior is at another port — 🧭 Return to Superior, then set sail', 2600); openSuperiorModal('main'); return; }
@@ -18159,6 +18447,7 @@ function superiorAfterLoad(){
         if ((m.deadlineDay || 0) - (state.dayCount || 0) < dd) m.deadlineDay = (state.dayCount || 0) + dd;
       } catch (e){}
     }
+    if (typeof superiorReplaceForbidden === 'function') superiorReplaceForbidden();   // v3.9.49 — legacy saves holding a monarch/scholar as superior hand over to a field commander
   }
 }
 
@@ -18434,6 +18723,7 @@ function startLandBattle(enemyName, opts = {}){
   const terrainId = opts.terrain || (siegePort ? 'wall' : (Math.random() < 0.4 ? 'plain' : Math.random() < 0.5 ? 'forest' : 'hill'));
   const boss = !!opts.boss;
   const com = lbCommanderFor(kind, enemyName, opts);
+  const siegeOwnerLbl = siegePort ? lbSiegeOwnerOf(siegePort, com) : null;   // v3.9.49 — normalized to the real enemy faction / port name
   const grade = siegePort ? lbFortressGradeOf(siegePort) : 0;
   const F = siegePort ? LB_FORTRESS[grade] : null;
   let allyLine, enemyLine;
@@ -18524,7 +18814,7 @@ function startLandBattle(enemyName, opts = {}){
   landBattle = {
     mode: siege ? 'siege' : 'field', paused: false, phase: 'fight', t: 0, speed: 1,
     enemyName: siege ? (siegePort.name + (_defMode ? ' Defense' : ' Siege')) : enemyName, kind, img: opts.img || null, boss,
-    faction: opts.faction || null, siegeOwner: siege ? (_defMode ? null : siegePort.owner) : null, allyJoin: _v37AllyJoin,
+    faction: opts.faction || null, siegeOwner: siege ? (_defMode ? null : siegeOwnerLbl) : null, allyJoin: _v37AllyJoin,
     terrainId, siege, squads, selected: 0,
     shots: [], parts: [], pops: [], logs: [],
     enemyCom: com, stats: { killed:0, lost:0, routed:0, enemyLost:0, allyLost:0 },
@@ -18545,7 +18835,7 @@ function startLandBattle(enemyName, opts = {}){
   if (_lbw){
     if (_defMode){ _lbw.textContent = '🛡️ Defense of our own port — hold for renown and ducats, lose troops and ducats if breached'; _lbw.dataset.kind = 'ally'; _lbw.style.display = ''; }
     else {
-      const _wt = siegePort && typeof v37SiegeWarn === 'function' ? v37SiegeWarn(siegePort.owner)
+      const _wt = siegePort && typeof v37SiegeWarn === 'function' ? v37SiegeWarn(siegeOwnerLbl)
         : ((opts && opts.faction && typeof v37EncounterWarn === 'function') ? v37EncounterWarn(opts.faction, kind) : null);
       if (_wt){ _lbw.textContent = _wt.text; _lbw.dataset.kind = _wt.kind; _lbw.style.display = ''; }
       else { _lbw.textContent = ''; _lbw.style.display = 'none'; }
@@ -19880,6 +20170,16 @@ function finishLandBattle(win){
 }
 
 
+/* v3.9.49 — normalize the siege owner label: never show blank / placeholder (__ENEMY__ etc.) / unknown factions — resolve to the real enemy faction or port name */
+function lbSiegeOwnerOf(port, com){
+  const raw = (port && port.owner != null) ? String(port.owner).trim() : '';
+  const known = (typeof DIPLO_FACTIONS !== 'undefined') ? DIPLO_FACTIONS : null;
+  const okRaw = !!raw && raw !== 'undefined' && raw !== 'null' && !/^__.*__$/.test(raw) && (!known || known.indexOf(raw) >= 0);
+  if (okRaw) return raw;
+  const cf = (com && com.faction != null) ? String(com.faction).trim() : '';
+  if (cf && cf !== 'undefined' && cf !== 'null' && !/^__.*__$/.test(cf) && (!known || known.indexOf(cf) >= 0)) return cf;
+  return (port && port.name) ? String(port.name) : 'Enemy';
+}
 function isPortHostile(p){
   if (!p || !state) return false;
   if (p.virtual) return false;   
@@ -19892,7 +20192,7 @@ function updatePortSiegeBtn(p){
   const ok = !!p && isPortHostile(p) && !state.captivity;
   const g = p ? lbFortressGradeOf(p) : 2; const F = LB_FORTRESS[g];
   b.style.display = ok ? '' : 'none';
-  if (ok){ b.textContent = '⚔️ Siege'; b.title = p.name + ' (' + p.owner + ') attack — ' + F.short + ' · Gate ' + lbSiegeGateMax(p, g); }
+  if (ok){ b.textContent = '⚔️ Siege'; b.title = p.name + ' (' + lbSiegeOwnerOf(p) + ') attack — ' + F.short + ' · Gate ' + lbSiegeGateMax(p, g); }
   // v3.9.48 — defense battle button (own / captured ports)
   const db = document.getElementById('pv-defend');
   if (db){
@@ -19903,7 +20203,7 @@ function updatePortSiegeBtn(p){
   // v3.7 — one-line diplomacy warning by the siege button
   const wEl = document.getElementById('pv-siege-warn');
   if (wEl){
-    if (ok && typeof v37SiegeWarn === 'function'){ const w = v37SiegeWarn(p.owner); wEl.textContent = w.text; wEl.dataset.kind = w.kind; wEl.dataset.faction = p.owner; wEl.style.display = ''; }
+    if (ok && typeof v37SiegeWarn === 'function'){ const _ownLbl = lbSiegeOwnerOf(p); const w = v37SiegeWarn(_ownLbl); wEl.textContent = w.text; wEl.dataset.kind = w.kind; wEl.dataset.faction = _ownLbl; wEl.style.display = ''; }
     else { wEl.textContent = ''; wEl.style.display = 'none'; }
   }
 }
@@ -19912,11 +20212,12 @@ function startSiegeBattle(portId, opts){
   if (state.captivity){ prisonBlocksAction(); return; }
   const p = getPort(portId || state.player.curPort); if (!p) return;
   if (!isPortHostile(p)){ toast('Our own port — cannot besiege', 2000); return; }
+  const ownLbl = lbSiegeOwnerOf(p);   // v3.9.49 — placeholder / unknown owner values resolve to the real enemy faction or port name
   const squadNames = { 'Japan':'Japanese garrison', 'Ming':'Ming garrison', 'Joseon':'Joseon garrison' };
-  const nm = squadNames[p.owner] || (p.owner + ' garrison');
+  const nm = squadNames[ownLbl] || (ownLbl + ' garrison');
   updatePortSiegeBtn(p);
-  const com = lbCommanderFor('garrison', nm, { faction: p.owner });
-  startLandBattle(nm, { kind:'garrison', siege: p.id, terrain:'wall', boss:true, enemyCom: com, source:'siege', faction: p.owner, siegeOwner: p.owner,
+  const com = lbCommanderFor('garrison', nm, { faction: ownLbl });
+  startLandBattle(nm, { kind:'garrison', siege: p.id, terrain:'wall', boss:true, enemyCom: com, source:'siege', faction: ownLbl, siegeOwner: ownLbl,
     sideQuestId: (opts && opts.sideQuestId) || null });   // v3.9.3 — side quest (siege participation) hook
 }
 /* ---------- v3.9.48 — enter a defense battle (🛡️ Defend button at own/captured ports) ---------- */
@@ -25084,7 +25385,10 @@ function currentStartRole(){
     try {
       const fsel = document.getElementById('c-faction');
       const fv = fsel ? fsel.value : '__random';
-      if (fv && fv !== '__random' && typeof superiorPickFor === 'function') info.superior = superiorPickFor(fv, null, yr);
+      if (fv && fv !== '__random' && typeof superiorPickFor === 'function'){
+        info.superior = superiorPickFor(fv, null, yr);
+        if (!info.superior) info.fieldNone = true;   // v3.9.49 — only monarchs/scholars or unaffiliated: no field commander
+      }
     } catch (e){}
     return info;
   }
@@ -25096,8 +25400,10 @@ function currentStartRole(){
   if (info.role === 'subordinate' && h && typeof superiorPickFor === 'function'){
     let sup = null;
     if (info.superiorId && typeof HEROES_MASTER !== 'undefined') sup = HEROES_MASTER.find(x => x.id === info.superiorId) || null;
+    if (sup && typeof superiorCanServe === 'function' && !superiorCanServe(sup, h.faction, yr, sel)) sup = null;   // v3.9.49 — no monarch / non-sailing scholar / foreign superior
     if (!sup) sup = superiorPickFor(h.faction, sel, yr);
     info.superior = sup;
+    if (!sup) info.fieldNone = true;   // v3.9.49 — no deployable field commander
   }
   return info;
 }
@@ -25109,6 +25415,7 @@ function refreshStartRoleBadge(){
   if (!info){ el.innerHTML = ''; el.removeAttribute('data-role'); return; }
   let txt;
   if (info.role === 'independent') txt = `⚓ Independent departure · free fleet command ·  ${info.reason}`;
+  else if (!info.superior && info.fieldNone) txt = `⚓ Independent departure · ${info.reason} — no field commander (only monarchs/scholars)`;
   else txt = info.superior ? `🫡 Subordinate departure · Superior:  ${info.superior.name} · ${info.reason}` : `🫡 Subordinate departure ·  ${info.reason}`;
   const optBtn = info.optional
     ? ` <button class="small" id="btn-role-toggle" onclick="toggleStartRoleOverride()">${info.role === 'independent' ? '🫡 Start as Subordinate' : '⚓ Start Independent'}</button>`
