@@ -76,6 +76,8 @@ a{color:#0b5cad}
 .field select{font-size:14px;padding-right:6px}
 .field input[type=date]{font-size:13px;padding:10px 8px}
 .field input::placeholder{color:#a6b3c2;font-weight:500;font-size:13px}
+.field .ko{display:block;margin-top:3px;font-style:normal;font-size:11px;font-weight:700;line-height:1.35;letter-spacing:-.01em;color:#0b8a66;font-variant-numeric:tabular-nums}
+.field .ko:empty{display:none}
 .field input:focus,.field select:focus{outline:none;border-color:var(--mint);box-shadow:0 0 0 3px rgba(15,157,118,.15)}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
@@ -219,14 +221,14 @@ details.faq p b{color:var(--ink)}
     <section class="card" aria-labelledby="t1">
       <h2 class="card-title" id="t1"><i>1</i>현재 직장</h2>
       <div class="fields">
-        <label class="field"><span>현재 연봉 <small>원</small></span><input id="salary" type="number" inputmode="numeric" value="50000000"></label>
-        <label class="field"><span>월 비과세액 <small>원 · 식대 등</small></span><input id="nontax" type="number" inputmode="numeric" value="200000"></label>
+        <label class="field"><span>현재 연봉 <small>원</small></span><input id="salary" type="text" inputmode="numeric" autocomplete="off" value="50000000"><em class="ko" id="ko-salary" aria-hidden="true"></em></label>
+        <label class="field"><span>월 비과세액 <small>원 · 식대 등</small></span><input id="nontax" type="text" inputmode="numeric" autocomplete="off" value="200000"><em class="ko" id="ko-nontax" aria-hidden="true"></em></label>
         <label class="field"><span>부양가족 수 <small>본인 제외</small></span><input id="dependents" type="number" min="0" value="0"></label>
         <label class="field"><span>연령 <small>세</small></span><input id="age" type="number" value="35"></label>
         <label class="field"><span>입사일</span><input id="start" type="date"></label>
         <label class="field"><span>퇴사 예정일</span><input id="end" type="date"></label>
-        <label class="field"><span>최근 3개월 임금 총액 <small>원</small></span><input id="wage3" type="number" inputmode="numeric" placeholder="비우면 월급×3"></label>
-        <label class="field"><span>최근 1년 상여금 <small>원</small></span><input id="bonus" type="number" inputmode="numeric" value="0"></label>
+        <label class="field"><span>최근 3개월 임금 총액 <small>원</small></span><input id="wage3" type="text" inputmode="numeric" autocomplete="off" placeholder="비우면 월급×3"><em class="ko" id="ko-wage3" aria-hidden="true"></em></label>
+        <label class="field"><span>최근 1년 상여금 <small>원</small></span><input id="bonus" type="text" inputmode="numeric" autocomplete="off" value="0"><em class="ko" id="ko-bonus" aria-hidden="true"></em></label>
         <label class="field"><span>고용보험 가입기간 <small>개월</small></span><input id="insuredMonths" type="number" value="36"></label>
         <label class="field"><span>퇴직연금 구분</span><select id="pensionType"><option value="db">DB형 / 법정 퇴직금</option><option value="dc">DC형 (적립액과 다를 수 있음)</option><option value="none">없음 / 모름</option></select></label>
         <label class="field"><span>미사용 연차 <small>일</small></span><input id="leaveDays" type="number" min="0" step="0.5" value="0"></label>
@@ -238,10 +240,10 @@ details.faq p b{color:var(--ink)}
     <section class="card" aria-labelledby="t2">
       <h2 class="card-title" id="t2"><i>2</i>이직 조건</h2>
       <div class="fields">
-        <label class="field"><span>이직 희망 연봉 <small>원</small></span><input id="newSalary" type="number" inputmode="numeric" value="60000000"></label>
+        <label class="field"><span>이직 희망 연봉 <small>원</small></span><input id="newSalary" type="text" inputmode="numeric" autocomplete="off" value="60000000"><em class="ko" id="ko-newSalary" aria-hidden="true"></em></label>
         <label class="field"><span>공백 기간 <small>개월</small></span><input id="gap" type="number" min="0" step="0.5" value="2"></label>
-        <label class="field"><span>이직 사이닝 보너스 <small>원 · 세전</small></span><input id="signing" type="number" inputmode="numeric" value="0"></label>
-        <label class="field"><span>포기하는 성과급 <small>원 · 세전</small></span><input id="forfeit" type="number" inputmode="numeric" value="0"></label>
+        <label class="field"><span>이직 사이닝 보너스 <small>원 · 세전</small></span><input id="signing" type="text" inputmode="numeric" autocomplete="off" value="0"><em class="ko" id="ko-signing" aria-hidden="true"></em></label>
+        <label class="field"><span>포기하는 성과급 <small>원 · 세전</small></span><input id="forfeit" type="text" inputmode="numeric" autocomplete="off" value="0"><em class="ko" id="ko-forfeit" aria-hidden="true"></em></label>
       </div>
       <fieldset class="field seg-field">
         <legend>공백기 건강보험 <small>월 보험료 × 공백 개월을 손실에 반영</small></legend>
@@ -251,7 +253,7 @@ details.faq p b{color:var(--ink)}
           <label><input type="radio" name="gapHealth" value="region"><span>지역가입자</span></label>
         </div>
         <p class="hint" id="healthHint"></p>
-        <label class="field sub-field" id="regionWrap" hidden><span>지역가입자 월 보험료 <small>원 · 건강+장기요양</small></span><input id="regionHealth" type="number" inputmode="numeric" placeholder="비우면 임의계속가입과 같은 금액 가정"></label>
+        <label class="field sub-field" id="regionWrap" hidden><span>지역가입자 월 보험료 <small>원 · 건강+장기요양</small></span><input id="regionHealth" type="text" inputmode="numeric" autocomplete="off" placeholder="비우면 임의계속가입과 같은 금액 가정"><em class="ko" id="ko-regionHealth" aria-hidden="true"></em></label>
       </fieldset>
       <p class="hint">사이닝 보너스·포기 성과급은 세전 금액을 넣으면 근로소득세·4대보험을 뗀 세후 추정치로 환산해 반영합니다.</p>
     </section>
@@ -383,6 +385,54 @@ function shortWon(n){
 function signedWon(n){var r=Math.round(n); return r===0?'0원':(r>0?'+':'-')+shortWon(Math.abs(n));}
 function localDate(d){var p=function(x){return String(x).padStart(2,'0');}; return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
 
+/* ---------- 원(₩) 입력: 천 단위 쉼표 · 한글 단위 힌트 ---------- */
+var moneyIds=['salary','nontax','wage3','bonus','newSalary','signing','forfeit','regionHealth'];
+function isMoney(id){return moneyIds.indexOf(id)>=0;}
+function moneyDigits(s){return String(s==null?'':s).replace(/[^0-9]/g,'');}
+function parseMoney(v){return parseInt(moneyDigits(v),10)||0;}
+function moneyGroup(d){return d.replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+/* 50000000→"5,000만 원", 125000000→"1억 2,500만 원", 200000→"20만 원", 3500→"3,500원" */
+function fmtKoWon(n){
+  n=Math.max(0,Math.round(Number(n)||0));
+  if(n<10000) return n.toLocaleString('ko-KR')+'원';
+  var e=Math.floor(n/1e8), m=Math.floor((n%1e8)/1e4), w=n%1e4;
+  if(n>=1e6) w=0; /* 100만 원 이상은 원 단위 생략 */
+  var parts=[];
+  if(e>0) parts.push(e.toLocaleString('ko-KR')+'억');
+  if(m>0) parts.push(m.toLocaleString('ko-KR')+'만');
+  if(w>0) parts.push(w.toLocaleString('ko-KR')+'원');
+  if(!parts.length) return '0원';
+  return parts.join(' ')+(w>0?'':' 원');
+}
+function updateKo(el){var k=document.getElementById('ko-'+el.id); if(!k) return; k.textContent=el.value===''?'':fmtKoWon(parseMoney(el.value));}
+function moneyCaret(f,k){ if(k<=0) return 0; var c=0; for(var i=0;i<f.length;i++){var ch=f.charAt(i); if(ch>='0'&&ch<='9'){c++; if(c>=k) return i+1;}} return f.length; }
+function formatMoneyEl(el,fromInput,inputType){
+  var prev=el.getAttribute('data-prev');
+  var raw=el.value;
+  var caret=(typeof el.selectionStart==='number')?el.selectionStart:raw.length;
+  var digits=moneyDigits(raw);
+  var k=moneyDigits(raw.slice(0,caret)).length;
+  /* 쉼표만 지운 경우(백스페이스/삭제)에는 쉼표 너머 숫자 하나를 함께 지운다 */
+  var onlySep=!!(fromInput && prev!==null && inputType && inputType.indexOf('delete')===0 && raw.length===prev.length-1 && digits.length===moneyDigits(prev).length);
+  if(onlySep && inputType==='deleteContentForward'){
+    if(k<digits.length) digits=digits.slice(0,k)+digits.slice(k+1);
+  } else if(onlySep && k>0){
+    digits=digits.slice(0,k-1)+digits.slice(k);
+    k--;
+  }
+  digits=digits.replace(/^0+(?=\d)/,'');
+  if(k>digits.length) k=digits.length;
+  var out=digits?moneyGroup(digits):'';
+  el.value=out;
+  el.setAttribute('data-prev',out);
+  if(fromInput && document.activeElement===el){
+    var pos=moneyCaret(out,k);
+    try{ el.setSelectionRange(pos,pos); }catch(e){}
+  }
+  updateKo(el);
+}
+function fmtMoneyInput(v){var d=moneyDigits(v).replace(/^0+(?=\d)/,''); return d?moneyGroup(d):'';}
+
 /* ---------- 근로소득세·4대보험 (2027년 요율, 기존 로직 유지) ---------- */
 function taxMonthly(monthly,nontax,dep,ins){
   var annual=Math.max(0,(monthly-nontax)*12);
@@ -468,7 +518,7 @@ function hMode(){var r=document.querySelector('input[name="gapHealth"]:checked')
 var state=null;
 
 function calc(){
-  var v=function(id){return parseFloat($(id).value)||0;};
+  var v=function(id){return isMoney(id)?parseMoney($(id).value):(parseFloat($(id).value)||0);};
   var nontax=v('nontax'), dep=v('dependents');
   var cur=net(v('salary'),nontax,dep), nxt=net(v('newSalary'),nontax,dep);
   var start=$('start').value, end=$('end').value;
@@ -652,7 +702,7 @@ function calc(){
 
   try{
     var data={};
-    ids.forEach(function(id){data[id]=$(id).value;});
+    ids.forEach(function(id){ var el=$(id); data[id]=isMoney(id)?(el.value===''?'':String(parseMoney(el.value))):el.value; });
     data.eligible=$('eligible').checked; data.gapHealth=mode;
     localStorage.setItem('jobChangeCalc',JSON.stringify(data));
   }catch(e){}
@@ -680,7 +730,7 @@ function summaryText(s){
 function updateRegionWrap(){
   var m=hMode();
   $('regionWrap').hidden=(m!=='region');
-  var cur=net(parseFloat($('salary').value)||0, parseFloat($('nontax').value)||0, parseFloat($('dependents').value)||0);
+  var cur=net(parseMoney($('salary').value), parseMoney($('nontax').value), parseFloat($('dependents').value)||0);
   var hm=cur.health+cur.care;
   if(m==='continue') $('healthHint').textContent='퇴직 전 보수월액 기준 기존 본인부담 수준을 유지합니다 — 월 '+fmtWon(hm)+' (건강 '+fmtWon(cur.health)+' + 장기요양 '+fmtWon(cur.care)+') × 공백 개월.';
   else if(m==='family') $('healthHint').textContent='배우자·가족의 피부양자로 등록되면 공백기 보험료는 0원입니다. 소득·재산 요건 충족을 가정합니다.';
@@ -701,17 +751,19 @@ function load(){
   if(gh){ var r=document.querySelector('input[name="gapHealth"][value="'+gh+'"]'); if(r) r.checked=true; }
   if(!$('end').value) $('end').value=localDate(new Date());
   if(!$('start').value){ var d=new Date(); d.setFullYear(d.getFullYear()-3); $('start').value=localDate(d); }
+  moneyIds.forEach(function(id){ var el=$(id); el.value=fmtMoneyInput(el.value); el.setAttribute('data-prev',el.value); updateKo(el); });
 }
 
 function gtagEvent(name){ if(typeof window.gtag==='function'){ try{window.gtag('event','calc_'+name,{page_path:location.pathname});}catch(e){} } }
 
+moneyIds.forEach(function(id){ var el=$(id); el.addEventListener('input',function(e){ formatMoneyEl(el,true,(e&&e.inputType)||''); }); });
 ids.forEach(function(id){ $(id).addEventListener('input',onChange); $(id).addEventListener('change',onChange); });
 $('eligible').addEventListener('change',onChange);
 Array.prototype.forEach.call(document.querySelectorAll('input[name="gapHealth"]'),function(r){ r.addEventListener('change',onChange); });
 
 $('share').onclick=function(){
   var q=new URLSearchParams();
-  ids.forEach(function(id){q.set(id,$(id).value);});
+  ids.forEach(function(id){ var el=$(id); q.set(id, isMoney(id)?(el.value===''?'':String(parseMoney(el.value))):el.value); });
   q.set('eligible',$('eligible').checked?'1':'0');
   q.set('gapHealth',hMode());
   var url=location.origin+location.pathname+'?'+q.toString();
@@ -733,7 +785,7 @@ load();
 updateRegionWrap();
 calc();
 /* 검산용 (화면에는 쓰이지 않음) */
-window.__jc={retirementTax:retirementTax,serviceYears:serviceYears,oneTimeNet:oneTimeNet,net:net,calc:calc};
+window.__jc={retirementTax:retirementTax,serviceYears:serviceYears,oneTimeNet:oneTimeNet,net:net,calc:calc,fmtKoWon:fmtKoWon,parseMoney:parseMoney};
 })();
 </script>
 </body>
