@@ -11742,6 +11742,8 @@ function srOpenEnemyOffer(){
 function surrenderAcceptEnemy(){
   if (!battle || !battle.enemySurrendered) return;
   battle.enemySurrenderAccepted = true;
+  // v3.9.59 — 부하 신분: 항복 접수 즉시 나포선·적장을 묻지 않고 상관 함대에 자동 인계 (모달 없음)
+  if (state && state.superior){ srOpenEnemyShipStep(); return; }
   if (btEnemySurrenderShips().length) srOpenEnemyShipStep();
   else if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep();
   else btFinalizeEnemySurrender(null);
@@ -11773,18 +11775,6 @@ function srEnemyCaptureRowsHtml(cap){
       `<span class="tiny sr-cap-sub">${sub}</span></label>`;
   }).join('');
 }
-/* v3.9.56 — 부하 신분: 나포선 읽기 전용 목록 (체크박스·선택 없음) */
-function srSubCaptureRowsHtml(cap){
-  const supName = (state && state.superior && state.superior.name) || '상관';
-  return cap.map(s => {
-    const nm = btSurrenderShipName(s);
-    const pct = Math.max(0, Math.round(Math.max(0, s.hp) / Math.max(1, s.maxHp) * 100));
-    const rw = btSurrenderShipReward(nm);
-    return `<div class="sr-cap-row ro" data-id="${esc(s.id)}">` +
-      `<span class="sr-cap-nm"><b>${esc(s.name)}</b> → ${esc(nm)}</span>` +
-      `<span class="tiny sr-cap-sub">→ 상관 함대(${esc(supName)}) 귀속 · 잔여 내구 ${pct}% · 공적 +${rw.merit} · 신뢰 +${rw.trust} · 은화 +${rw.silver}냥</span></div>`;
-  }).join('');
-}
 function srCaptureSelCount(){
   const all = document.querySelectorAll('#sr-body .sr-cap-chk');
   const n = document.querySelectorAll('#sr-body .sr-cap-chk:checked').length;
@@ -11800,20 +11790,8 @@ function srOpenEnemyShipStep(){
   if (!cap.length){ if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep(); else btFinalizeEnemySurrender(null); return; }
   const isSub = !!(state && state.superior);
   const supName = (isSub && state.superior.name) || '상관';
-  if (isSub){   // v3.9.56 — 부하 신분: 선택·방기 없이 상관 함대 일괄 보고·인계
-    let mSum = 0, tSum = 0, sSum = 0;
-    cap.forEach(s => { const rw = btSurrenderShipReward(btSurrenderShipName(s)); mSum += rw.merit; tSum += rw.trust; sSum += rw.silver; });
-    srOpen('enemy_ship', '🤝 항복 수용 — 상관 함대 보고·인계', `<div id="sr-enemy-ship" data-mode="sub">
-      <div class="ps-note" id="sr-cap-note">적이 백기를 들었다. <b>부하 신분 — 나포선은 상관 함대(${esc(supName)})에 귀속되며 포상(공적·신뢰·명성·은화)을 받습니다.</b> 어떤 배를 가져오거나 버릴지는 상관이 정한다. 생존 적선 ${cap.length}척을 모두 보고·인계하라.</div>
-      <div class="sr-cap-list" id="sr-cap-list">${srSubCaptureRowsHtml(cap)}</div>
-      <div class="tiny" id="sr-cap-count">나포 가능 ${cap.length}척 — 전부 상관 함대(${esc(supName)}) 귀속</div>
-      <div class="ps-acts one">
-        <button class="paper-btn ps-btn sr-btn primary" id="sr-handover-all" onclick="surrenderHandoverAllEnemyShips()"><b>🫡 상관 함대에 보고·인계</b><div class="ps-sub ok">${cap.length}척 모두 상관 함대 귀속 · 공적 +${mSum} · 신뢰 +${tSum} · 명성 +${cap.length * 2} · 은화 +${fmt(sSum)}냥</div></button>
-      </div>
-    </div>`);
-    sfx('drum');
-    return;
-  }
+  // v3.9.59 — 부하 신분: 체크박스·인계 버튼 모달 없이 생존 적선 전부 즉시 상관 함대 자동 인계
+  if (isSub){ surrenderHandoverAllEnemyShips(); return; }
   const note = `적이 백기를 들었다. 나포할 적선을 골라 <b>내 함대에 바로 편입</b>할 수 있다. <b>잔여 내구도는 전투 중 남은 그대로</b> 승계된다 — 보관·매각은 항구 조선소에서.`;
   srOpen('enemy_ship', '🤝 항복 수용 — 나포할 배', `<div id="sr-enemy-ship" data-mode="indep">
       <div class="ps-note" id="sr-cap-note">${note}</div>
@@ -11844,7 +11822,7 @@ function surrenderCaptureEnemyShips(ids){
   const isSub = !!(state && state.superior);
   const supName = (isSub && state.superior.name) || '상관';
   b.surrenderShips = b.surrenderShips || [];
-  let meritSum = 0, trustSum = 0, silverSum = 0, repSum = 0;
+  let meritSum = 0, trustSum = 0, silverSum = 0, repSum = 0, poolAdded = 0;   // v3.9.59 — 예비 함대 적립 수
   const captured = [];
   list.forEach(s => {
     const nm = btSurrenderShipName(s);
@@ -11859,6 +11837,8 @@ function surrenderCaptureEnemyShips(ids){
       // v3.9.27 — 부하 신분: 나포선은 상관 함대(소속 수군)에 귀속 · 공적/신뢰/명성/포상 은화만 지급
       const rw = btSurrenderShipReward(nm);
       meritSum += rw.merit; trustSum += rw.trust; silverSum += rw.silver; repSum += 2;
+      // v3.9.59 — 실제 선종을 상관 예비 함대(s.fleetPool)에 적립 (상한 8척)
+      if (typeof superiorFleetPoolAdd === 'function' && superiorFleetPoolAdd(nm)) poolAdded++;
     }
     s.captured = true; s.alive = false; s.hp = 0; s.surrendered = true; s.dead = true;
     b.stats.captured = (b.stats.captured || 0) + 1;
@@ -11874,10 +11854,12 @@ function surrenderCaptureEnemyShips(ids){
     state.silver = (state.silver || 0) + silverSum;
     state.reputation = (state.reputation || 0) + repSum;
     b.surrenderReward = { merit: meritSum, trust: trustSum, silver: silverSum, rep: repSum, n: captured.length, promo: (_up && _up.name) || '' };
+    b.surrenderPoolAdded = poolAdded;   // v3.9.59 — 예비 함대 +N척
+    b.surrenderAutoLine = `🫡 나포선 ${captured.length}척 상관 함대 자동 인계 — 포상 은화 +${fmt(silverSum)}냥 (예비 함대 +${poolAdded}척)`;   // v3.9.59 — 결과창 1줄 요약
     const nmTxt = captured.map(c => c.nm).join(' · ');
-    b.logs.unshift('⚓ ' + nmTxt + ' 나포 — 상관 함대(' + supName + ') 귀속 · 포상 공적 +' + meritSum + ' · 신뢰 +' + trustSum + ' · 명성 +' + repSum + ' · 은화 +' + fmt(silverSum) + '냥');
-    addLog('⚓ 항복한 적선 ' + captured.length + '척 나포 — 상관 함대(' + supName + ') 귀속 · 포상 공적 +' + meritSum + ' · 신뢰 +' + trustSum + ' · 은화 +' + fmt(silverSum) + '냥');
-    toast('⚓ ' + captured.length + '척 나포 — 상관 함대 귀속 · 공적 +' + meritSum + ' · 은화 +' + fmt(silverSum) + '냥', 2800);
+    b.logs.unshift('⚓ ' + nmTxt + ' 나포 — 상관 함대(' + supName + ') 귀속 · 포상 공적 +' + meritSum + ' · 신뢰 +' + trustSum + ' · 명성 +' + repSum + ' · 은화 +' + fmt(silverSum) + '냥 · 예비 함대 +' + poolAdded + '척');
+    addLog('⚓ 항복한 적선 ' + captured.length + '척 나포 — 상관 함대(' + supName + ') 귀속 · 포상 공적 +' + meritSum + ' · 신뢰 +' + trustSum + ' · 은화 +' + fmt(silverSum) + '냥 · 예비 함대 +' + poolAdded + '척');
+    toast(b.surrenderAutoLine, 2800);
     if (_up && typeof checkRank === 'function') checkRank(true);
     if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
     if (typeof refreshCommandLine === 'function') refreshCommandLine();
@@ -11929,28 +11911,8 @@ function srOpenEnemyCmdStep(){
   const sub = (typeof captureReqShort === 'function') ? captureReqShort(info) : '';
   const com = battle.enemyCom || {};
   const isSub = !!(state && state.superior);
-  if (isSub){   // v3.9.56 — 부하 신분: 적장도 상관께 압송·인계 또는 등용 건의만
-    const rw = (typeof cpHandoverReward === 'function') ? cpHandoverReward(info) : { merit: 0, trust: 0, rep: 0, silver: 0 };
-    srOpen('enemy_cmd', '🤝 항복 수용 — 적장 처우', `<div id="sr-enemy-cmd" data-mode="sub">
-      <div class="ps-head">
-        ${srEnemyPortrait(com, '⛓')}
-        <div class="ps-say"><p>${esc(info.name)} — ${esc(info.faction)} 장수, 무릎을 꿇었다. “목숨만은 살려 주시오.”</p><p>부하 신분 — 적장의 처분은 상관의 몫이다. 상관께 압송·인계하거나 등용을 건의한다.</p></div>
-      </div>
-      <div class="ps-badges">
-        <span class="ps-badge dark">🏳 ${esc(info.faction)} · 적장</span>
-        <span class="ps-badge">🤝 충성 잠재 ${info.loyalty}</span>
-        <span class="ps-badge">🪙 몸값 ${fmt(info.ransom)}냥</span>
-        <span class="ps-badge warn">🫡 부하 · 상관 ${esc(state.superior.name)}</span>
-      </div>
-      <div class="ps-acts two">
-        <button class="paper-btn ps-btn sr-btn primary" id="sr-cmd-handover" onclick="surrenderEnemyCmd('handover')"><b>🫡 상관께 압송·인계</b><div class="ps-sub ok">공적 +${rw.merit} · 신뢰 +${rw.trust} · 명성 +${rw.rep} · 은화 +${rw.silver}냥</div></button>
-        <button class="paper-btn ps-btn sr-btn" id="sr-cmd-recruit" ${can ? '' : 'disabled'} onclick="surrenderEnemyCmd('recruit')"><b>📜 등용 건의</b><div class="ps-sub ${can ? 'ok' : 'no'}">${esc(sub)}</div></button>
-      </div>
-      <div class="ps-note" id="sr-cmd-note">적장을 사사로이 감금·석방하지 않는다. <b>등용 건의</b>가 수락되면 상관의 허가 아래 합류하고, 거절되면 거절만 기록한 뒤 <b>상관께 압송·인계</b>한다.</div>
-    </div>`);
-    sfx('drum');
-    return;
-  }
+  // v3.9.59 — 부하 신분: 적장도 묻지 않고 상관께 자동 압송·인계 (선택·등용 건의 없음)
+  if (isSub){ btFinalizeEnemySurrender('handover'); return; }
   srOpen('enemy_cmd', '🤝 항복 수용 — 적장 처우', `<div id="sr-enemy-cmd">
       <div class="ps-head">
         ${srEnemyPortrait(com, '⛓')}
@@ -11973,11 +11935,8 @@ function srOpenEnemyCmdStep(){
 
 function surrenderEnemyCmd(kind){
   if (!battle) return;
-  const _sub = !!(state && state.superior);   // v3.9.56 — 부하 신분: 사적 감금·석방 차단
-  if (_sub && (kind === 'hold' || kind === 'release')){
-    toast(kind === 'hold' ? '🫡 상관이 있는 동안은 적장을 사사로이 감금할 수 없습니다 — 상관께 압송·인계하세요' : '🫡 상관이 있는 동안은 적장을 임의로 석방할 수 없습니다 — 상관께 압송·인계하세요', 2600);
-    return;
-  }
+  // v3.9.59 — 부하 신분: 항복 적장은 선택 없이 상관께 자동 압송·인계 (감금·석방·등용 건의 없음)
+  if (state && state.superior){ btFinalizeEnemySurrender('handover'); return; }
   if (kind === 'recruit' && battle._surCaptive && typeof captureCanRecruit === 'function' && !captureCanRecruit(battle._surCaptive)){
     toast('등용 조건 미달 — ' + captureReqShort(battle._surCaptive)); return;
   }
@@ -11988,7 +11947,8 @@ function btFinalizeEnemySurrender(cmd){
   if (!battle || !battle.enemySurrenderAccepted) return;
   const b = battle;
   closeSurrenderModal();
-  if (state && state.superior && (cmd === 'hold' || cmd === 'release')){ toast('🫡 상관이 있는 동안은 적장을 사사로이 처분할 수 없습니다 — 상관께 압송·인계하세요', 2600); cmd = null; }   // v3.9.56
+  // v3.9.59 — 부하 신분: 항복 적장은 무엇을 골랐든 상관께 자동 압송·인계
+  if (state && state.superior){ const _hasCap = !!(b._surCaptive || btSurrenderCaptiveInfo()); cmd = _hasCap ? 'handover' : ((cmd === 'hold' || cmd === 'release' || cmd === 'recruit' || cmd === 'handover') ? null : cmd); }
   b.surrenderCmd = cmd || null;
   if (typeof growthOnSurrender === 'function') growthOnSurrender(cmd);   // v3.9.29 — 항복 수용·포로 처리: 외교 XP
   const info = b._surCaptive || btSurrenderCaptiveInfo();
@@ -12647,6 +12607,9 @@ function finishBattle(win, opts){
     }
     const _surrCmdNote = b.surrenderCmd === 'hold' ? ` · ⛓ 적장 ${esc((b.surrenderCaptive || {}).name || (b.enemyCom || {}).name || '')} 포로 압송` : b.surrenderCmd === 'release' ? ` · 🕊 적장 ${esc((b.enemyCom || {}).name || '')} 석방 (명성 +3 · 우호 +6)` : b.surrenderCmd === 'recruit' ? ` · 🤝 적장 ${esc((b.surrenderCaptive || {}).name || '')} 즉시 등용 시도` : b.surrenderCmd === 'handover' ? ` · 🫡 적장 ${esc((b.surrenderCaptive || {}).name || '')} 상관께 압송·인계${b.surrenderHandoverReward ? ` (공적 +${b.surrenderHandoverReward.merit} · 신뢰 +${b.surrenderHandoverReward.trust} · 명성 +${b.surrenderHandoverReward.rep} · 은화 +${b.surrenderHandoverReward.silver}냥)` : ''}` : '';
     const _surrHtml = `${surr ? `<div class="bt-res-loot" id="bt-res-surrender"><b>🏳 항복 수용</b> — 무혈 승리 (추가 피해 없음)${_surrShipNote}${_surrCmdNote}</div>` : ''}${refusePen ? `<div class="bt-res-loot" id="bt-res-refuse-pen"><b>⚔ 항복 거부 후 격침</b> — 백기를 무시하고 격침했다 · 명성 −${refusePen}</div>` : ''}`;
+    // v3.9.59 — 나포선 자동 인계 1줄 · 자격 충족 시 🎁 함선 하사 제안
+    const _surrAutoHtml = (surr && state.superior && b.surrenderAutoLine) ? `<div class="bt-res-loot" id="bt-auto-handover-ships">${b.surrenderAutoLine}</div>` : '';
+    const _grantOfferHtml = (surr && state.superior && b.surrenderReward && typeof superiorShipGrantOfferHtml === 'function') ? superiorShipGrantOfferHtml() : '';
     const _resTitle = surr ? ('🏳 적 항복 수용 — ' + b.enemyName) : (fled ? '🏳 적 함대 도주 — 전선 확보' : ('🏆 해전 승리 — ' + b.enemyName));
     if (!(opts && opts.skipModal)) openSimpleModal(_resTitle, `<div class="bt-res" id="bt-result" data-win="1"${fled ? ' data-enemy-fled="1"' : ''}${surr ? ' data-surrender="1"' : ''}>
       <div class="bt-res-hero">${surr ? `🏳 <b>${esc(b.enemyName)}</b> 항복 수용 — 무혈 승리!` : (fled ? `🏳 <b>${esc(b.enemyName)}</b> 도주 — 전선 확보!` : `⚓ <b>${esc(b.enemyName)}</b> 격파!`)}${b.enemyCom && b.enemyCom.name ? ` <span class="tiny" id="bt-res-com">— 적장 ${esc(b.enemyCom.name)} (${esc(b.enemyCom.faction || '')} 장수)</span>` : ''}</div>
@@ -12662,7 +12625,7 @@ function finishBattle(win, opts){
       </div>
       <div class="bt-res-loot"><b>전리품</b> — ${lootParts.join(' · ')}<br>명성 ${repNet >= 0 ? '+' + repNet : repNet} · 전황 +${warPt} · 승리 ${state.stats.wins}회</div>
       ${(b.fleetType && b.fleetType !== 'combat') ? `<div class="tiny bt-res-sub" id="bt-res-type">${btFleetTypeLabel(b.fleetType)} — 은화 ×${(_fti.silverMul || 1).toFixed(2)} · 전리품 ×${(_fti.lootMul || 1).toFixed(2)}</div>` : ''}
-      ${_surrHtml}
+      ${_surrHtml}${_surrAutoHtml}${_grantOfferHtml}
       ${_v37Html}
       ${_growthHtml}
       ${rankNote}
@@ -14971,7 +14934,7 @@ function superiorPersonaBadgeHtml(s, id){
 function superiorActive(){ return !!(state && state.superior); }
 
 function superiorBuildFromHero(h, source){
-  return {
+  const _sup = {
     name: h.name, faction: h.faction, icon: h.id, portId: state.player.curPort, homePortId: state.player.curPort, accompanied: false,
     merit: 0, meritGoal: SUPERIOR_MERIT_GOAL,
     trust: source === 'surrender' ? 38 : 55,
@@ -14980,6 +14943,8 @@ function superiorBuildFromHero(h, source){
     startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null,   // v3.8.3 — 복무 일수 기산일·현재 직급 / v3.9.15 — 동행 병행·개인 임무 하달
     indepOfferShown: false   // v3.9.35 — 총사령관 독립 권유 팝업 1회 표시 여부
   };
+  superiorFleetPoolEnsure(_sup);   // v3.9.59 — 신규 상관 예비 함대 기본값 (세력·명성 1~3척)
+  return _sup;
 }
 function superiorStartNew(forceSuperiorId){
   if (!state) return null;
@@ -15021,6 +14986,7 @@ function superiorBeginFromCaptor(c, target, info){
     merit: 0, meritGoal: SUPERIOR_MERIT_GOAL, trust: _src === 'recruited' ? 42 : 38, salary: 24, source: _src, mission: null, promoCount: 0, recentStops: [], skims: 0, voyageBattle: null,
     startDay: state.dayCount || 0, rankIdx: 0, companionVoyage: null, handStartDay: state.dayCount || 0, lastHandDay: null, indepOfferShown: false
   };
+  superiorFleetPoolEnsure(state.superior);   // v3.9.59 — 예비 함대 기본값
   state.history = state.history || [];
   state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type: 'superior', text: `🫡 ${name}의 부하가 되었다 (${_src === 'recruited' ? '재등용 수락' : '항복·귀순'})` });
   addLog(`🫡 ${name}의 부하로 편입 — 상관 함대 동행 (공적 0/${SUPERIOR_MERIT_GOAL})`);
@@ -15091,16 +15057,17 @@ function openSuperiorModal(view){
   superiorView = view || 'main';
   const s = state.superior;
   if (superiorView === 'routes' && (!superiorVoyageChoices || !superiorVoyageChoices.length)) superiorVoyageChoices = superiorBuildCompanionRoutes(s);
-  document.getElementById('sv-title').textContent = superiorView === 'routes' ? `⚓ 상관 동행 — 원정 노선 선택 · ${s.name}` : superiorTitle();
+  document.getElementById('sv-title').textContent = superiorView === 'routes' ? `⚓ 상관 동행 — 원정 노선 선택 · ${s.name}` : superiorView === 'grant' ? `🎁 함선 하사 — ${s.name}` : superiorTitle();
   document.getElementById('sv-body').innerHTML = superiorView === 'mission' ? superiorMissionHtml()
-    : superiorView === 'routes' ? superiorVoyageRoutesHtml() : superiorMainHtml();
+    : superiorView === 'routes' ? superiorVoyageRoutesHtml()
+    : superiorView === 'grant' ? superiorShipGrantHtml() : superiorMainHtml();
   document.getElementById('modal-superior').classList.add('show');
   // v3.9.35 — 총사령관 달성 대면 시 독립 권유 팝업 (이미 상관 모달이 열려 있으므로 그 위에 띄운다)
-  if (superiorView !== 'mission' && superiorView !== 'routes' && typeof superiorMaybeIndepOffer === 'function'){
+  if (superiorView !== 'mission' && superiorView !== 'routes' && superiorView !== 'grant' && typeof superiorMaybeIndepOffer === 'function'){
     setTimeout(() => { if (state && state.superior && superiorView === 'main') superiorMaybeIndepOffer({ overSuperior: true }); }, 120);
   }
 }
-function closeSuperiorModal(){ document.getElementById('modal-superior').classList.remove('show'); }
+function closeSuperiorModal(){ const _m = document.getElementById('modal-superior'); _m.classList.remove('show'); if (_m.style) _m.style.zIndex = ''; }   // v3.9.59 — 결과창 위로 올린 z-index 복원
 
 function superiorMainHtml(){
   const s = state.superior; const rank = superiorRankOf(s); const via = superiorIndependenceVia(); const afford = !!via;
@@ -15130,6 +15097,10 @@ function superiorMainHtml(){
   const _voyageLb = _comp ? (_compNext ? `⚓ 다음 기착지 출항 (${_compNextName})` : `⚓ 원정 완료·보고 (보너스 +${_comp.bonusMerit || 0})`) : '⚓ 상관 동행 (원정 출항)';
   const _voyageSub = !_atSupPort && !_comp ? '🔒 다른 항구에 있음' : (_comp ? `⚓ ${_comp.kindLabel || '상관 동행'} · ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} 기착` : `⭐ 기본 · 상관 기함·관선 엄호${m ? ' · 📋 병행' : ''}`);
   const _voyageDis = s.pendingReport || (!_atSupPort && !_comp) ? 'disabled' : '';
+  // v3.9.59 — 상관 예비 함대(s.fleetPool) + 직급·신뢰 기반 함선 하사
+  const _pool = (typeof superiorFleetPoolEnsure === 'function') ? superiorFleetPoolEnsure(s) : (s.fleetPool || []);
+  const _grant = (typeof superiorShipGrantInfo === 'function') ? superiorShipGrantInfo(s) : { ok: false, hint: '' };
+  const _grantFlash = state._svGrantFlash || ''; if (state._svGrantFlash) delete state._svGrantFlash;
   return `<div class="ps-head">
       ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
       <div class="ps-say"><p>${esc(superiorAddress(s))}</p><p>${esc(rank.line)}</p><p class="ps-quote" id="sv-persona-quote">“${esc(superiorPersonaLine(s, 'greet'))}”</p></div>
@@ -15158,12 +15129,15 @@ function superiorMainHtml(){
       <button class="paper-btn sv-act" id="sv-act-independent" ${(afford && _canMeet) ? '' : 'disabled'} onclick="superiorIndependence()"><span class="lb">🚢 독립 허가</span><span class="sub ${(afford && _canMeet) ? 'ok' : 'no'}">${!_canMeet ? '복귀 시 허가' : (via === 'merit' ? '총사령관 · 가능!' : via === 'silver' ? `은화 ${fmt(SUPERIOR_INDEP_SILVER)} 가능!` : `공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일`)}</span></button>
       <button class="paper-btn sv-act" id="sv-act-coup" ${_canMeet ? '' : 'disabled'} onclick="superiorCoupDuel()"><span class="lb">⚔ 하극상·반란</span><span class="sub ${_canMeet ? '' : 'no'}">${_canMeet ? '일기토' : '대면 필요'}</span></button>
       <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 야간 이탈</span><span class="sub ${_canMeet ? 'no' : 'ok'}">${_canMeet ? '발각 위험 40%' : '감시 없음 · 즉시 탈주'}</span></button>
+      ${_grant.ok ? `<button class="paper-btn sv-act" id="sv-act-grant-ship" onclick="superiorShipGrantOffer()"><span class="lb">🎁 함선 하사 수령</span><span class="sub ok">${esc(_grant.nextShip)} · 예비 함대 ${_pool.length}척</span></button>` : ''}
     </div>
     ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 상관에게 복귀 (${esc(_supPortName)})</b><div class="ps-sub ok">항로 설정 · 이동 — 입항하면 ⚓ 상관 동행 출항 가능</div></button><div class="ps-note" id="sv-sup-away-note">⚠ 상관은 지금 <b>${esc(_supPortName)}</b>에 정박 중 — 그 항구로 돌아가야 상관 동행 원정을 출항할 수 있다.</div>` : ''}
     ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>단독 파견(개인 임무)</b>은 <b>편대장</b> 승진 시 해금 — 공적 ${SUPERIOR_RANKS[2].min} · 복무 ${SUPERIOR_RANKS[2].days}일. 지금은 <b>⚓ 상관 동행 (원정 출항)</b>으로 공적을 쌓으세요.</div>` : ''}
     ${!_unlocked && m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>견습·갑판장</b>은 새 개인 임무가 하달되지 않는다 — 진행 중인 임무의 완료·보고만 가능. <b>편대장</b> 승진 시 단독 파견 해금.</div>` : ''}
     ${_unlocked && !m ? (_pendingHand ? `<div class="ps-note" id="sv-handdown-wait">📜 하달 대기 — <b>${esc(s.pendingHanddown.label)}</b> · <b>📋 개인 임무</b>를 눌러 수락·보류를 결정하라.</div>` : `<div class="ps-note" id="sv-handdown-wait">📜 개인 임무 하달 대기 — <b>⚓ 상관 동행</b>으로 항구 기착·전투를 함께하면 함장이 가끔 개인 임무를 하달한다.${_handReady ? ' (지금 하달 가능)' : ''}</div>`) : ''}
     ${m ? `<div class="ps-note" id="sv-handdown-note">📜 함장 하달: <b>${esc(m.label)}</b> — ⚓ 상관 동행 중에도 기착·보고가 그대로 진행된다.</div>` : ''}
+    ${_grantFlash ? `<div class="bt-res-loot" id="sv-grant-result">${esc(_grantFlash)}</div>` : ''}
+    <div class="ps-note" id="sv-fleet-pool">🚢 예비 함대 <b id="sv-fleet-pool-n">${_pool.length}척</b>${_pool.length ? ' — ' + esc(_pool.join(' · ')) : ' (비어 있음)'}${_grant.ok ? ` · <b id="sv-fleet-pool-ok">🎁 ${esc(_grant.nextShip)} 하사 가능</b>` : (typeof _grant.hint === 'string' && _grant.hint ? ' · ' + esc(_grant.hint) : '')}</div>
     <div class="ps-note" id="sv-rule-note">활동 반경: <b>${(function(){ const i = _rankIdx; return i === 0 ? '근거리 (상관 권역 약 20일 — 갑판장 승진 시 확장)' : i === 1 ? '중거리 (인접 권역 약 35일 — 편대장 승진 시 전 세계 해금)' : '전 세계 자유 항해'; })()}</b> · 기함 지휘: <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>독립 조건: <b>총사령관</b>(공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일, 지원금 +200냥) 또는 <b>편대장 이상</b> + 은화 ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` 다음 승진 <b>${nextRank.name}</b>까지 공적 ${_nextMeritNeed} · 복무 ${_nextDaysNeed}일.` : ' 최고 직급 — 독립 허가 가능.'}</div>`;
 }
 
@@ -16926,16 +16900,178 @@ function superiorIndependenceVia(){
   if (idx >= SUPERIOR_INDEP_SILVER_MIN_IDX && (state.silver || 0) >= SUPERIOR_INDEP_SILVER) return 'silver';   // 편대장 이상 + 은화 2,500
   return null;
 }
-function superiorGiftShip(faction){
-  const prefer = {
+function superiorFactionShips(faction){   // v3.9.59 — 세력별 실존 선종 목록 (SHIPS_MASTER · 예비 함대 기본값에도 사용)
+  return {
     '조선':['판옥선','거북선','맹선'], '일본':['안택선','세키부네'], '명나라':['복선','사선','관선'],
     '무소속':['프로아','정크선','다우선'], '류큐':['정크선','프로아'], '아유타야':['프로아','정크선'],
-    '포르투갈':['카락선','코그선'], '스페인':['갤레온선','카락선'], '네덜란드':['플루이트','코그선'],
-    '잉글랜드':['갤레온선','코그선'], '프랑스':['갤레온선','코그선'], '오스만':['갤리선','다우선'],
+    '포르투갈':['카락선','코그선'], '스페인':['갈레온선','카락선'], '네덜란드':['플루이트','코그선'],
+    '잉글랜드':['갈레온선','코그선'], '프랑스':['갈레온선','코그선'], '오스만':['갤리선','다우선'],
     '무굴':['바글라','다우선'], '여진':['맹선','정크선']
   }[faction] || ['정크선','맹선'];
+}
+function superiorGiftShip(faction){
+  const prefer = superiorFactionShips(faction);
   const owned = state.ships || [];
   return prefer.find(n => !owned.includes(n)) || prefer[0];
+}
+
+/* ============================================================================
+   v3.9.59 — 상관 예비 함대(s.fleetPool) + 직급·신뢰 기반 함선 하사
+   · 예비 함대: 선종 이름 배열 · 상한 8척 · undefined → 세력·명성 기준 기본 1~3척 ([] 빈 배열은 그대로 유지)
+   · 하사 조건: 부하 신분 · 갑판장 이상 · 보유 함선 < 직급 지휘 한도(getCommandLimit) · 예비 함대 2척 이상
+                · 직급별 신뢰(갑판장 55 · 편대장 45 · 부제독 35 · 총사령관 25) · 10일 쿨다운(s.lastShipGrantDay)
+   · 수락: 예비 함대 −1척 · state.ships +1척 · 쿨다운 · 연대기 / 사양: 공적 +12 · 신뢰 +4 · 쿨다운 · 연대기
+============================================================================ */
+const SUPERIOR_FLEET_POOL_MAX = 8;
+const SUPERIOR_FLEET_POOL_MIN_FOR_GRANT = 2;
+const SUPERIOR_SHIP_GRANT_TRUST = [999, 55, 45, 35, 25];   // 견습(0) 불가 · 갑판장 55 · 편대장 45 · 부제독 35 · 총사령관 25
+const SUPERIOR_SHIP_GRANT_COOLDOWN = 10;                  // 10일
+const SUPERIOR_SHIP_GRANT_DECLINE_MERIT = 12;
+const SUPERIOR_SHIP_GRANT_DECLINE_TRUST = 4;
+function superiorShipCost(nm){
+  const sh = (typeof SHIPS_MASTER !== 'undefined') ? SHIPS_MASTER.find(x => x.name === nm) : null;
+  return sh ? (sh.cost || 0) : 0;
+}
+function superiorDefaultFleetPool(sup){   // 세력·명성 기준 기본 1~3척 (명성 40·70 문턱)
+  const s = sup || (state && state.superior);
+  const faction = (s && s.faction) || (state && state.player && state.player.faction) || '조선';
+  const rep = Math.max(0, Number((state && state.reputation) || 0));
+  const n = 1 + (rep >= 40 ? 1 : 0) + (rep >= 70 ? 1 : 0);
+  const prefs = (typeof superiorFactionShips === 'function') ? superiorFactionShips(faction) : ['정크선'];
+  const out = []; for (let i = 0; i < n; i++) out.push(prefs[i % prefs.length]);
+  return out;
+}
+function superiorFleetPoolEnsure(sup){   // s.fleetPool === undefined 일 때만 초기화 · [] 빈 배열은 재생성하지 않는다
+  const s = sup || (state && state.superior);
+  if (!s) return [];
+  if (s.fleetPool === undefined) s.fleetPool = superiorDefaultFleetPool(s);
+  if (!Array.isArray(s.fleetPool)) s.fleetPool = [];
+  return s.fleetPool;
+}
+function superiorFleetPoolAdd(nm){   // 나포선 자동 인계 → 실제 선종을 예비 함대에 적립 (상한 8척)
+  const s = state && state.superior; if (!s || !nm) return false;
+  const pool = superiorFleetPoolEnsure(s);
+  if (pool.length >= SUPERIOR_FLEET_POOL_MAX) return false;
+  pool.push(nm);
+  return true;
+}
+function superiorShipGrantInfo(sup){
+  const s = sup || (state && state.superior);
+  if (!s) return { ok: false, reason: 'no-superior', hint: '' };
+  const rankIdx = (typeof superiorRankIdx === 'function') ? superiorRankIdx(s.merit || 0, (typeof superiorServiceDays === 'function' ? superiorServiceDays(s) : 0)) : (s.rankIdx || 0);
+  const r = Math.max(0, Math.min(4, rankIdx));
+  const pool = superiorFleetPoolEnsure(s);
+  const poolN = pool.length;
+  const shipsN = ((state && state.ships) || []).length;
+  const cap = (typeof getCommandLimit === 'function') ? getCommandLimit(state) : Infinity;
+  const needTrust = SUPERIOR_SHIP_GRANT_TRUST[r];
+  const trust = Math.round(s.trust || 0);
+  const last = (s.lastShipGrantDay == null) ? null : s.lastShipGrantDay;
+  const cdLeft = (last == null) ? 0 : Math.max(0, SUPERIOR_SHIP_GRANT_COOLDOWN - ((state.dayCount || 0) - last));
+  const underCap = (cap === Infinity) ? true : shipsN < cap;
+  let nextShip = null;   // 예비 함대에서 가장 값진 한 척 (동가면 나중에 들어온 배)
+  pool.forEach(nm => { if (!nextShip || superiorShipCost(nm) >= superiorShipCost(nextShip)) nextShip = nm; });
+  let reason = '', hint = '';
+  if (r < 1){ reason = 'rank'; hint = '견습 항해원은 함선을 하사받지 않는다 — 갑판장 승진 시'; }
+  else if (!underCap){ reason = 'cap'; hint = `보유 함선 ${shipsN}척 — ${SUPERIOR_RANKS[r].name} 지휘 한도 ${cap}척 도달`; }
+  else if (poolN < SUPERIOR_FLEET_POOL_MIN_FOR_GRANT){ reason = 'pool'; hint = `예비 함대 ${poolN}척 — ${SUPERIOR_FLEET_POOL_MIN_FOR_GRANT}척 이상이면 하사`; }
+  else if (trust < needTrust){ reason = 'trust'; hint = `신뢰 ${trust}/${needTrust} — ${SUPERIOR_RANKS[r].name} 하사 문턱`; }
+  else if (cdLeft > 0){ reason = 'cooldown'; hint = `다음 하사까지 ${cdLeft}일`; }
+  return { ok: !reason, reason, hint, rankIdx: r, needTrust, trust, shipsN, cap, poolN, cdLeft, nextShip, underCap };
+}
+function superiorShipGrantLine(s, nm){   // 상관의 입으로 하는 제안 한마디
+  return `${nm} 한 척은 내 예비 함대에 두었던 배다. 이제 네가 스스로 함대를 꾸릴 때가 됐으니, 이 배를 맡아라.`;
+}
+function superiorShipGrantHtml(){
+  const s = state && state.superior; if (!s) return '';
+  const gi = superiorShipGrantInfo(s);
+  const icon = PORTRAITS[s.icon] || '';
+  const nm = gi.nextShip || '';
+  const sh = (typeof SHIPS_MASTER !== 'undefined') ? (SHIPS_MASTER.find(x => x.name === nm) || {}) : {};
+  if (!gi.ok || !nm) return `<div class="ps-note" id="sv-grant-none">지금은 하사받을 수 없다 — ${esc(gi.hint || '')}</div>`;
+  return `<div class="ps-head">
+      ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
+      <div class="ps-say"><p>${esc(superiorAddress(s))}</p><p class="ps-quote" id="sv-grant-quote">“${esc(superiorShipGrantLine(s, nm))}”</p></div>
+    </div>
+    <div class="ps-badges">
+      <span class="ps-badge dark">🚢 ${esc(nm)}</span>
+      <span class="ps-badge">🎁 예비 함대 ${gi.poolN}척 중 1척</span>
+      <span class="ps-badge">⚓ 내 함대 ${gi.shipsN}척${gi.cap === Infinity ? '' : ' / ' + gi.cap + '척'}</span>
+      <span class="ps-badge">🤝 신뢰 ${gi.trust}</span>
+    </div>
+    <div class="bt-res-grid" id="sv-grant-ship">
+      <div><span>선종</span><b>${esc(nm)}</b></div>
+      <div><span>내구</span><b>${sh.hp || '-'}</b></div>
+      <div><span>포격</span><b>${sh.atk || '-'}</b></div>
+      <div><span>적재</span><b>${sh.cargo || '-'}</b></div>
+      <div><span>조선 비용</span><b>${sh.cost ? fmt(sh.cost) + '냥' : '-'}</b></div>
+      <div><span>하사 후</span><b>예비 ${gi.poolN - 1}척 · 내 ${gi.shipsN + 1}척</b></div>
+    </div>
+    <div class="tiny" id="sv-grant-desc">${esc(sh.desc || '')}</div>
+    <div class="ps-note" id="sv-grant-note">수락하면 <b>${esc(nm)}</b>이 내 함대에 편입된다 (예비 함대 −1척 · 다음 하사까지 ${SUPERIOR_SHIP_GRANT_COOLDOWN}일). 사양하면 공적 +${SUPERIOR_SHIP_GRANT_DECLINE_MERIT} · 신뢰 +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST} · 다음 하사까지 ${SUPERIOR_SHIP_GRANT_COOLDOWN}일.</div>
+    <div class="ps-acts two">
+      <button class="paper-btn ps-btn primary" id="sv-grant-accept" onclick="superiorShipGrantAccept()"><b>🎁 하사 수령</b><div class="ps-sub ok">${esc(nm)} — 내 함대 편입</div></button>
+      <button class="paper-btn ps-btn" id="sv-grant-decline" onclick="superiorShipGrantDecline()"><b>🫡 사양</b><div class="ps-sub">공적 +${SUPERIOR_SHIP_GRANT_DECLINE_MERIT} · 신뢰 +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST}</div></button>
+    </div>`;
+}
+function superiorShipGrantOffer(){   // 예비 함대에서 한 척 제안 (전투 결과창 위에 뜰 때는 상관 모달을 위로 올린다)
+  const s = state && state.superior; if (!s) return false;
+  const gi = superiorShipGrantInfo(s);
+  if (!gi.ok || !gi.nextShip){ toast('🎁 지금은 하사받을 수 없다 — ' + (gi.hint || ''), 2400); return false; }
+  const gm = document.getElementById('modal-generic');
+  const ms = document.getElementById('modal-superior');
+  if (ms && gm && gm.classList.contains('show') && !ms.classList.contains('show')) ms.style.zIndex = '120';
+  openSuperiorModal('grant');
+  return true;
+}
+function superiorShipGrantOfferHtml(){   // 나포선 자동 인계 직후 결과창의 하사 제안 1줄 + 버튼
+  const s = state && state.superior; if (!s) return '';
+  const gi = superiorShipGrantInfo(s);
+  if (!gi.ok || !gi.nextShip) return '';
+  return `<div class="bt-res-loot" id="bt-ship-grant-offer"><b>🎁 함선 하사 제안</b> — ${esc(s.name)}: “${esc(superiorShipGrantLine(s, gi.nextShip))}” <button class="small primary" id="bt-grant-ship-btn" onclick="superiorShipGrantOffer()">🎁 ${esc(gi.nextShip)} 하사받기</button></div>`;
+}
+function superiorShipGrantAccept(){
+  const s = state && state.superior; if (!s) return false;
+  const gi = superiorShipGrantInfo(s);
+  if (!gi.ok || !gi.nextShip){ toast('🎁 지금은 하사받을 수 없다 — ' + (gi.hint || ''), 2400); return false; }
+  const nm = gi.nextShip;
+  const pool = superiorFleetPoolEnsure(s);
+  const idx = pool.indexOf(nm); if (idx >= 0) pool.splice(idx, 1);
+  if (typeof crewPushShip === 'function') crewPushShip(nm); else { state.ships = state.ships || []; state.ships.push(nm); }
+  s.lastShipGrantDay = state.dayCount || 0;
+  const flash = `🎁 ${s.name}의 하사 — ${nm} 내 함대 편입 (예비 함대 ${pool.length}척 · 내 함대 ${(state.ships || []).length}척)`;
+  v35History('ship-grant', `🎁 상관 ${s.name}에게 ${nm} 하사받음 — 예비 함대 ${pool.length}척 · 내 함대 ${(state.ships || []).length}척`);
+  addLog(flash);
+  sfx('win');
+  toast(flash, 2800);
+  if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
+  if (typeof refreshCommandLine === 'function') refreshCommandLine();
+  if (typeof checkRank === 'function') checkRank(true);
+  renderHUD(true); saveGame(true);
+  const gm = document.getElementById('modal-generic');
+  if (gm && gm.classList.contains('show')){ closeSuperiorModal(); }
+  else { state._svGrantFlash = flash; openSuperiorModal('main'); }
+  return true;
+}
+function superiorShipGrantDecline(){
+  const s = state && state.superior; if (!s) return false;
+  const gi = superiorShipGrantInfo(s);
+  if (!gi.ok){ toast('🎁 지금은 하사 제안이 없다 — ' + (gi.hint || ''), 2400); return false; }
+  s.lastShipGrantDay = state.dayCount || 0;
+  const up = (typeof superiorAddMerit === 'function') ? superiorAddMerit(SUPERIOR_SHIP_GRANT_DECLINE_MERIT) : null;
+  s.trust = clamp((s.trust || 0) + SUPERIOR_SHIP_GRANT_DECLINE_TRUST, 0, 100);
+  const flash = `🫡 ${s.name}의 함선 하사 사양 — 공적 +${SUPERIOR_SHIP_GRANT_DECLINE_MERIT} · 신뢰 +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST}`;
+  v35History('ship-grant-decline', flash);
+  addLog(flash);
+  sfx('bell');
+  toast(flash, 2800);
+  if (up && typeof checkRank === 'function') checkRank(true);
+  if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
+  renderHUD(true); saveGame(true);
+  const gm = document.getElementById('modal-generic');
+  if (gm && gm.classList.contains('show')){ closeSuperiorModal(); }
+  else { state._svGrantFlash = flash; openSuperiorModal('main'); }
+  return true;
 }
 /* v3.9.33 — 독립 시 직급 지휘 한도 초과 보유 배 정리: 편대장(한도 2척)은 기함 + 1척까지 들고 나간다 */
 function superiorTrimExcessShipsForIndependence(sup){
@@ -18723,6 +18859,8 @@ function superiorAfterLoad(){
     if (s.pendingHanddown === undefined) s.pendingHanddown = null;
     if (s.handdownRefusals == null) s.handdownRefusals = 0;
     if (!Array.isArray(s.recentStops)) s.recentStops = [];
+    superiorFleetPoolEnsure(s);   // v3.9.59 — 예비 함대 (구세이브 undefined → 세력·명성 1~3척 · [] 빈 배열은 그대로)
+    if (s.lastShipGrantDay === undefined) s.lastShipGrantDay = null;   // v3.9.59 — 함선 하사 10일 쿨다운
     if (s.voyageBattle === undefined) s.voyageBattle = null;
     // v3.9.18 — 동행 원정(companionVoyage) 세이브 호환: 유형·완주 보너스·정박 상태 기본값
     if (s.companionVoyage){
@@ -21467,9 +21605,26 @@ function cpCaptureDialogue(c){
 
 /* ---------- 생포 CTA (승리 결과 카드에 붙는 버튼) ---------- */
 function captureCtaHtml(info){
+  // v3.9.59 — 부하 신분: 버튼·모달 없이 생포 즉시 상관께 자동 압송, 결과창에 1줄 요약
+  if (state && state.superior) return cpAutoHandoverNow(info);
   return `<div class="cp-cta" id="cp-cta" style="margin-top:8px;">` +
     `<button class="primary" id="cp-open-btn" onclick="openCaptureModal()">⛓ 적장 생포 — ${esc(info.name)}</button>` +
-    `<span class="tiny" style="margin-left:6px;">적장 생존 · 초상/2줄 대사 · ${(state && state.superior) ? '상관 인계·등용 건의' : '등용·몸값·압송·처형'}</span></div>`;
+    `<span class="tiny" style="margin-left:6px;">적장 생존 · 초상/2줄 대사 · 등용·몸값·압송·처형</span></div>`;
+}
+
+/* v3.9.59 — 부하 신분: 생포 적장은 묻지도 않고 상관께 자동 압송 (모달·버튼 없음) */
+function cpSubAutoHandoverLine(c, rw){
+  return `🫡 적장 ${c.name} 자동 압송 완료 — 공적 +${rw.merit} · 신뢰 +${rw.trust} · 은화 +${rw.silver}냥`;
+}
+function cpAutoHandoverNow(c){
+  c = c || (state && state.pendingCapture);
+  if (!state || !c || !state.superior) return '';
+  const rw = cpHandoverReward(c);
+  state.pendingCapture = c;
+  captureHandover(c, { silent: true, auto: true });
+  const line = cpSubAutoHandoverLine(c, rw);
+  if (typeof toast === 'function') toast(line, 2800);
+  return `<div class="bt-res-loot" id="cp-auto-handover" data-name="${esc(c.name)}">${line}</div>`;
 }
 
 /* ---------- 생포 모달 ---------- */
@@ -21477,47 +21632,19 @@ function openCaptureModal(view){
   if (!state || !state.pendingCapture) return;
   captureView = view || 'main';
   const c = state.pendingCapture;
+  if (state.superior){ cpAutoHandoverNow(c); return; }   // v3.9.59 — 부하 신분: 모달 없이 즉시 상관께 자동 압송 (구세이브 pendingCapture 포함)
   document.getElementById('cp-title').textContent = '⛓ 적장 생포 — ' + c.name;
-  if (captureView === 'dispose' && state.superior) captureView = 'main';   // v3.9.56 — 부하 신분은 처형·추방 화면 없음
   document.getElementById('cp-body').innerHTML = captureView === 'dispose' ? captureDisposeHtml() : captureMainHtml();
   document.getElementById('modal-capture').classList.add('show');
   sfx('drum');
 }
 function closeCaptureModal(){ document.getElementById('modal-capture').classList.remove('show'); }
 
-/* v3.9.56 — 부하 신분: 적장 처분은 상관의 권한 · 상관께 압송·인계(기본) + 등용 건의만 허용 */
-function captureSubMainHtml(c, L){
-  const s = state.superior;
-  const can = captureCanRecruit(c);
-  const rw = cpHandoverReward(c);
-  return `<div class="ps-head">
-      ${cpPortraitHtml(c)}
-      <div class="ps-say"><p>${esc(L[0])}</p><p>${esc(L[1])}</p></div>
-    </div>
-    <div class="ps-badges">
-      <span class="ps-badge dark">🏳 ${esc(c.faction)} · ${esc(c.role)}</span>
-      <span class="ps-badge">🤝 충성 잠재 ${c.loyalty}</span>
-      <span class="ps-badge">🪙 몸값 ${fmt(c.ransom)}냥</span>
-      <span class="ps-badge">${c.source === 'naval' ? '⚓ 해전' : c.source === 'siege' ? '🏰 공성전' : c.source === 'duel' ? '🤺 일기토' : '🐎 육상전'} 생포</span>
-      <span class="ps-badge warn">🫡 부하 · 상관 ${esc(s.name)}</span>
-      ${(c.recruitRefusals || 0) > 0 ? `<span class="ps-badge" id="cp-refusal-warn">📜 등용 건의 거절 ${c.recruitRefusals}회</span>` : ''}
-    </div>
-    <div class="cmd-badge-line" id="cp-stat-badge">${cmdStatBadgeHtml({ name: c.name, img: c.img, faction: c.faction })}</div>
-    <div class="cp-stats">${cpStatLine(c)}</div>
-    <div class="ps-acts cp-acts two">
-      <button class="paper-btn cp-btn primary sub-wide" id="cp-handover" onclick="captureHandover()"><b>🫡 상관께 압송·인계</b><div class="ps-sub ok">공적 +${rw.merit} · 신뢰 +${rw.trust} · 명성 +${rw.rep} · 은화 +${rw.silver}냥</div></button>
-      <button class="paper-btn cp-btn sub-wide" id="cp-recommend-recruit" ${can ? '' : 'disabled'} onclick="captureRecommendRecruit()"><b>📜 등용 건의</b><div class="ps-sub ${can ? 'ok' : 'no'}">${esc(captureReqShort(c))}</div></button>
-    </div>
-    <div class="ps-note" id="cp-basis">${esc(cpRecruitBasis(c))}</div>
-    ${(state._cpFailNote && state._cpFailName === c.name) ? `<div class="ps-note" id="cp-fail-note">${esc(state._cpFailNote)}</div>` : ''}
-    <div class="ps-note">부하 신분 — 적장을 사사로이 처형·석방·감금할 수 없다. <b>등용 건의</b>가 수락되면 상관의 허가 아래 휘하로 합류하고, 거절되면 거절만 기록한 뒤 <b>상관께 압송·인계</b>한다.</div>`;
-}
 function captureMainHtml(){
   const c = state.pendingCapture;
   if (!c) return '';
   const can = captureCanRecruit(c);
   const L = cpCaptureDialogue(c);
-  if (state.superior) return captureSubMainHtml(c, L);   // v3.9.56 — 부하 신분: 상관 인계·등용 건의만
   return `<div class="ps-head">
       ${cpPortraitHtml(c)}
       <div class="ps-say"><p>${esc(L[0])}</p><p>${esc(L[1])}</p></div>
@@ -21564,10 +21691,9 @@ function captureDisposeHtml(){
 function captureAct(kind){
   const c = state.pendingCapture; if (!c) return;
   const _sub = !!(state && state.superior);   // v3.9.56 — 부하 신분: 사적 처분 차단
-  if (kind === 'recruit'){ if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; } if (_sub) captureRecommendRecruit(c); else captureRecruit(c, false); }
-  else if (kind === 'coerce'){ if (_sub){ toast('🫡 상관이 있는 동안은 압박·협박을 할 수 없습니다 — 상관께 인계하거나 등용을 건의하세요', 2600); return; } if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; } captureRecruit(c, true); }
+  if (kind === 'recruit'){ if (_sub){ toast('🫡 상관이 있는 동안은 등용을 건의하지 않는다 — 적장은 상관께 압송·인계하세요', 2600); return; } if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; } captureRecruit(c, false); }
+  else if (kind === 'coerce'){ if (_sub){ toast('🫡 상관이 있는 동안은 압박·협박을 할 수 없습니다 — 적장은 상관께 압송·인계하세요', 2600); return; } if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; } captureRecruit(c, true); }
   else if (kind === 'handover') captureHandover(c);
-  else if (kind === 'recommend') captureRecommendRecruit(c);
   else if (kind === 'ransom'){ if (_sub){ toast('🫡 상관이 있는 동안은 몸값 석방을 할 수 없습니다 — 상관께 압송·인계하세요', 2600); return; } captureRansomAct(c); }
   else if (kind === 'hold'){ if (_sub){ toast('🫡 상관이 있는 동안은 사적으로 감금할 수 없습니다 — 상관께 압송·인계하세요', 2600); return; } captureHold(c); }
   else if (kind === 'dispose'){ if (_sub){ toast('🫡 상관이 있는 동안은 처형·추방을 할 수 없습니다 — 상관께 압송·인계하세요', 2600); return; } openCaptureModal('dispose'); }
@@ -21593,9 +21719,9 @@ function captureRecruit(c, coerce, opts){
   opts = opts || {};
   if (!c) return;
   if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; }
-  if (state.superior && !opts.recommend){   // v3.9.56 — 부하 신분: 사적 등용·압박 금지 → 등용 건의
-    if (coerce){ toast('🫡 상관이 있는 동안은 압박·협박을 할 수 없습니다 — 상관께 인계하거나 등용을 건의하세요', 2600); return; }
-    captureRecommendRecruit(c); return;
+  if (state.superior){   // v3.9.59 — 부하 신분: 사적 등용·압박 금지 (등용 건의 없음 · 적장은 상관께 자동 압송)
+    toast(coerce ? '🫡 상관이 있는 동안은 압박·협박을 할 수 없습니다 — 적장은 상관께 압송·인계하세요' : '🫡 상관이 있는 동안은 사적으로 등용할 수 없습니다 — 적장은 상관께 압송·인계하세요', 2600);
+    return;
   }
   const pct = coerce ? Math.min(85, cpRecruitChance(c) + 10) : cpRecruitChance(c);
   if (!opts.forceSuccess && Math.random() * 100 >= pct){ captureRecruitFail(c, coerce, pct); return; }
@@ -21784,17 +21910,6 @@ function captureHandover(c, opts){
     </div>`);
   renderHUD(true); saveGame(true);
 }
-function captureRecommendRecruit(c){
-  c = c || (state && state.pendingCapture);
-  if (!state || !c) return;
-  if (!state.superior){ toast('상관이 없습니다 — 직접 등용 설득을 하세요', 2200); return; }
-  if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; }
-  const pct = cpRecruitChance(c);
-  if (Math.random() * 100 < pct){ captureRecruit(c, false, { recommend: true, forceSuccess: true }); return; }
-  c.recruitRefusals = (c.recruitRefusals || 0) + 1;
-  captureHandover(c, { afterRecommendFail: true, pct });
-}
-
 /* ---------- 처형·추방 ---------- */
 function captureDispose(how){
   const c = state.pendingCapture; if (!c) return;
@@ -21856,9 +21971,8 @@ function openCaptivesModal(){
     const can = captureCanRecruit(c);
     const rw = cpHandoverReward(c);
     const acts = isSub
-      ? `<div class="cp-acts two">
+      ? `<div class="cp-acts one" style="grid-template-columns:minmax(0,1fr)">
         <button class="paper-btn cp-btn primary sub-wide" id="cp-list-handover-${i}" onclick="captiveAct('${esc(c.id)}','handover')"><b>🫡 상관께 압송·인계</b><div class="ps-sub ok">공적 +${rw.merit} · 신뢰 +${rw.trust} · 명성 +${rw.rep} · 은화 +${rw.silver}냥</div></button>
-        <button class="paper-btn cp-btn sub-wide" id="cp-list-recruit-${i}" ${can ? '' : 'disabled'} onclick="captiveAct('${esc(c.id)}','recruit')"><b>📜 등용 건의</b><div class="ps-sub ${can ? 'ok' : 'no'}">${esc(captureReqShort(c))}</div></button>
       </div>`
       : `<div class="cp-acts four">
         <button class="paper-btn cp-btn" id="cp-list-recruit-${i}" ${can ? '' : 'disabled'} onclick="captiveAct('${esc(c.id)}','recruit')"><b>🤝 등용 설득</b><div class="ps-sub ${can ? 'ok' : 'no'}">${esc(captureReqShort(c))}</div></button>
@@ -21888,12 +22002,13 @@ function captiveAct(id, act){
   const isSub = !!(state && state.superior);   // v3.9.56 — 부하 신분: 사적 처분 차단
   if (act === 'handover'){ captureHandover(c); return; }
   if (isSub && (act === 'coerce' || act === 'ransom' || act === 'exile')){
-    toast(act === 'ransom' ? '🫡 상관이 있는 동안은 몸값 석방을 할 수 없습니다 — 상관께 압송·인계하세요' : act === 'exile' ? '🫡 상관이 있는 동안은 추방을 할 수 없습니다 — 상관께 압송·인계하세요' : '🫡 상관이 있는 동안은 압박·협박을 할 수 없습니다 — 상관께 인계하거나 등용을 건의하세요', 2600);
+    toast(act === 'ransom' ? '🫡 상관이 있는 동안은 몸값 석방을 할 수 없습니다 — 상관께 압송·인계하세요' : act === 'exile' ? '🫡 상관이 있는 동안은 추방을 할 수 없습니다 — 상관께 압송·인계하세요' : '🫡 상관이 있는 동안은 압박·협박을 할 수 없습니다 — 적장은 상관께 압송·인계하세요', 2600);
     return;
   }
   if (act === 'recruit'){
+    if (isSub){ toast('🫡 상관이 있는 동안은 등용을 건의하지 않는다 — 적장은 상관께 압송·인계하세요', 2600); return; }
     if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; }
-    if (isSub) captureRecommendRecruit(c); else captureRecruit(c, false);
+    captureRecruit(c, false);
     return;
   }
   if (act === 'coerce'){
