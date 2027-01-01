@@ -421,6 +421,11 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 .sup-line{display:flex;align-items:center;gap:4px;margin-top:3px;font-size:10.5px;font-weight:800;color:#1f2d16;background:#e6f0d8;border:1px solid #7a9a5a;border-radius:6px;padding:1px 4px;white-space:nowrap;max-width:100%;cursor:pointer;min-height:0;line-height:1.5}
 .sup-line .sup-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sup-line .sup-cmd{font-size:9.5px;padding:0 5px;border:1px solid var(--gold);border-radius:4px;background:#3a2a16;color:#f6e2c0;font-weight:800;white-space:nowrap;flex-shrink:0}
+
+/* v3.9.60 — royal edict HUD line (own colour · static flow on mobile too) */
+.royal-edict-line{background:#f3e6c4;border-color:#b08a3a;color:#3a2a16}
+.royal-edict-line .sup-cmd{background:#6b4310;color:#ffe9b0;border-color:#d9a94a}
+@media (max-width:700px){ .royal-edict-line{position:static;width:auto;max-width:100%;margin-top:3px} }
 @media (max-width:700px){
   .start-opt-row button{font-size:10px;padding:4px 2px}
   .start-opt-lbl{min-width:46px;font-size:10px}
@@ -2337,11 +2342,14 @@ function v3910EliteUnion(){
   Object.keys(V3910_ELITE_BY_YEAR).forEach(k => V3910_ELITE_BY_YEAR[k].forEach(id => { if (!s.includes(id)) s.push(id); }));
   return s;
 }
+/* v3.9.60 — 17 monarchs (same list as MONARCH_IDS in p8_superior.js · the data script is evaluated first, so keep a copy here) */
+const V3910_MONARCH_IDS = ['seonjo','wanli','hideyoshi','elizabeth','felipe','felipe3','henri','murad','mehmed3','akbar','naresuan','shonei','abbas_i','boris_godunov','al_mansur','idris_alooma','sulayman'];
 function startHeroesForYear(year){
   if (typeof HEROES_MASTER === 'undefined') return [];
   const key = v3910YearKey(year);
   const ids = V3910_ELITE_BY_YEAR[key] || [];
-  return ids.map(id => HEROES_MASTER.find(h => h.id === id)).filter(h => h && isHeroAliveInYear(h, key));
+  const _mon = V3910_MONARCH_IDS;   // v3.9.60 — monarchs are court NPCs only (not selectable · legacy saves still load)
+  return ids.map(id => HEROES_MASTER.find(h => h.id === id)).filter(h => h && isHeroAliveInYear(h, key) && _mon.indexOf(h.id) < 0);
 }
 function startHeroExcluded(year){
   const key = v3910YearKey(year);
@@ -6368,6 +6376,7 @@ function advanceDay(){
   if (typeof crewLoyaltyDayTick === 'function') crewLoyaltyDayTick();
   if (typeof superiorServiceCheck === 'function') superiorServiceCheck();   
   if (typeof superiorDeadlineCheck === 'function') superiorDeadlineCheck();
+  if (typeof royalEdictTick === 'function') royalEdictTick();   // v3.9.60 — royal edict deadline · cooldown · offer refresh
   if (typeof sqAdvanceDayCheck === 'function') sqAdvanceDayCheck();   
   if (!quietAdvance && typeof superiorPendingReportCheck === 'function') superiorPendingReportCheck();   
   
@@ -6788,6 +6797,7 @@ function enterCurrentPort(preferredId){
   if (typeof updatePortSiegeBtn === 'function') updatePortSiegeBtn(p);   
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);   
   if (state.superior && typeof superiorCheckArrival === 'function' && !p.virtual) superiorCheckArrival(p);
+  if (typeof royalEdictOnArrive === 'function' && !p.virtual) royalEdictOnArrive(p);   // v3.9.60 — royal edict scout target port arrival
   // v3.9.38 — sync former superior sailing positions on port entry before the reunion check
   if (typeof updateFormerSuperiorsMovement === 'function') updateFormerSuperiorsMovement();
   // v3.9.36 — former-superior reunion event on re-entering that port (60-day cooldown, only when no modal is open)
@@ -8174,7 +8184,7 @@ function renderStartHeroes(){
   }
   const _excl = (typeof startHeroExcluded === 'function') ? startHeroExcluded(_year) : 0;
   const _noteEl = document.getElementById('start-era-alive-note');
-  if (_noteEl) _noteEl.textContent = `Active ${list.length} · Excluded ${_excl} (dead / too young / not yet active)`;
+  if (_noteEl) _noteEl.textContent = `Active ${list.length} · Excluded ${_excl} (dead / too young / not yet active / monarchs)`;   // v3.9.60 — 17 monarchs are court NPCs only
   list = list.filter(h => heroRegionFilter === 'all' ? true : (heroRegionFilter === 'west' ? heroIsWest(h) : !heroIsWest(h)));
   list = list.slice().sort((a, b) => heroWestRank(a) - heroWestRank(b));
   const cards = list.map(h => {
@@ -9181,6 +9191,7 @@ function renderHUD(force){
     <div class="tiny" style="max-width:210px;line-height:1.3;">${status}</div>
     <div class="tiny fleet-line ${sepNow ? (fStolen ? 'stolen' : 'sep') : ''}">${fleetTxt}</div>
     ${(state.superior && typeof superiorHudLineHtml === 'function') ? superiorHudLineHtml() : ''}
+    ${(typeof royalEdictHudLineHtml === 'function') ? royalEdictHudLineHtml() : ''}
     ${(typeof commandHudLineHtml === 'function') ? commandHudLineHtml() : ''}
     ${(typeof sqHudLineHtml === 'function') ? sqHudLineHtml() : ''}</div>`;
   // v3.9.25 — scaled repair/resupply: show real prices on the port quick bar
@@ -10595,10 +10606,12 @@ function startNavalBattle(enemyName, portId, opts = {}){
       const _ahp = Math.round(_ast.hp * 0.9);
       const _anm = (_v37AllyJoin.source === 'distress' ? (_v37Ally.faction + 'Rescue Ship') : (_v37Ally.faction + 'Reinforcement Ship')) + (_v37AllyJoin.count > 1 ? ' ' + (i + 1) : '');
       const _ay = BT_H/2 + (i === 0 ? 168 : -168);
-      ships.push(btMakeShip({ id: 'n' + i, side: 'ally', name: _anm, originName: null, style: _asid, x: 410 - i * 22, y: _ay, heading: 0,
+      const _nal = btMakeShip({ id: 'n' + i, side: 'ally', name: _anm, originName: null, style: _asid, x: 410 - i * 22, y: _ay, heading: 0,
         hp: _ahp, maxHp: _ahp, armor: _ast.armor, gunsSide: _ast.gunsSide, dmg: _ast.dmg * (0.5 + naval / 300) * gunPow * 0.85,
         reloadMax: _ast.reload * 1.08 * _witR, reload: _ast.reload * 0.5 * _witR, speed: _ast.speed * (1 + 0.04 * cabinPower('navigator')), flag: _ast.flag, commandRole: 'ally',
-        npcAlly: true, allyFaction: _v37Ally.faction, captain: _anm }));
+        npcAlly: true, allyFaction: _v37Ally.faction, captain: _anm });
+      _nal.coalitionAlly = true;   // v3.9.60 — allied fleet (Ming etc.) ship: captures, captives and sinkings are allied prizes
+      ships.push(_nal);
       _v37AllyJoin.names.push(_anm);
     }
   }
@@ -11045,7 +11058,7 @@ function btFireSide(shooter, side, target, kind, opts){
     if (opts.lowPow) raw *= 0.5;
     const dmg = Math.max(1, Math.round(raw - target.armor * (kind === 'chain' ? 0.5 : 1)));
     if (hit) hits++;
-    battle.shots.push({ kind, x:mx, y:my, tx, ty, t:0, dur: Math.max(0.12, dist / 520), hit, crit, dmg, raw, targetId: target.id, shooterId: shooter.id, shooterName: shooter.name, side: shooter.side, ally: shooter.side === 'ally' });
+    battle.shots.push({ kind, x:mx, y:my, tx, ty, t:0, dur: Math.max(0.12, dist / 520), hit, crit, dmg, raw, targetId: target.id, shooterId: shooter.id, shooterName: shooter.name, side: shooter.side, ally: shooter.side === 'ally', by: btShipOwnerKind(shooter) });   // v3.9.60 — last-hit owner
     btSpawn('flash', mx, my, { life: 0.12, size: 9 + Math.random() * 5, col: kind === 'chain' ? '#cfe6ff' : '#ffe08a' });
     btSpawn('smoke', mx, my, { life: 0.9 + Math.random() * 0.6, size: 7 + Math.random() * 4,
       vx: -Math.sin(shooter.heading) * sign * 12 + Math.cos(shooter.heading) * 8, vy: Math.cos(shooter.heading) * sign * 12 + Math.sin(shooter.heading) * 8, col: '228,226,218' });
@@ -11180,10 +11193,11 @@ function btAfterBoard(tgtId, win){
   const ps = battle.playerShip;
   document.getElementById('modal-battle').classList.add('show');
   if (win && tgt && tgt.alive){
-    tgt.alive = false; tgt.sinking = 0.001; tgt.captured = true; tgt.hp = 0;
+    tgt.alive = false; tgt.sinking = 0.001; tgt.captured = true; tgt.hp = 0; tgt.capturedBy = 'player';   // v3.9.60 — boarding capture by my fleet
     battle.stats.captured = (battle.stats.captured || 0) + 1;
     btBoomFx(tgt.x, tgt.y, 70); btPop(tgt.x, tgt.y - 34, 'Boarded!', '#ffd76a', 26, true);
     if (tgt.isFlag){
+      battle.capturedBy = 'player';   // v3.9.60 — my fleet took the flagship
       battle.stats.capturedFlag = true;
       battle.ships.forEach(e => { if (e.side === 'enemy' && e.alive){ e.alive = false; e.sinking = 0.5; e.surrendered = true; e.hp = 0; } });
       // v3.9.15 — old Challenge-to-Duel reward merged: flagship boarding duel win triggers enemy morale collapse
@@ -11203,11 +11217,12 @@ function btAfterBoard(tgtId, win){
     const _dm = btStatMods();
     const persuade = btBoardPersuadeChance();
     if (tgt && tgt.alive && Math.random() < persuade){
-      tgt.alive = false; tgt.sinking = 0.001; tgt.captured = true; tgt.hp = 0;
+      tgt.alive = false; tgt.sinking = 0.001; tgt.captured = true; tgt.hp = 0; tgt.capturedBy = 'player';
       battle.stats.captured = (battle.stats.captured || 0) + 1;
       btBoomFx(tgt.x, tgt.y, 70); btPop(tgt.x, tgt.y - 34, 'Persuaded — Boarded!', '#ffd76a', 24, true);
       battle.logs.unshift('🗣 Persuasion Boarding Success! Diplomacy ' + Math.round(_dm.diplo) + ' — ' + tgt.name + 'The crew surrendered.');
       if (tgt.isFlag){
+        battle.capturedBy = 'player';
         battle.stats.capturedFlag = true;
         battle.ships.forEach(e => { if (e.side === 'enemy' && e.alive){ e.alive = false; e.sinking = 0.5; e.surrendered = true; e.hp = 0; } });
         battle.banner = { text: '🗣 Persuasion Boarding!', life: 2.2, max: 2.2 };
@@ -11609,6 +11624,8 @@ function btStartEnemySurrender(){
   if (!battle || battle.enemySurrendered) return false;
   battle.enemySurrendered = true;
   battle.paused = true;
+  // v3.9.60 — record who took the capture: whoever landed the last hit on the enemy flagship
+  battle.capturedBy = btSurrenderCaptureBy();
   battle.banner = { text: '🏳 Enemy flagship raises the white flag — surrender offered!', life: 3, max: 3 };
   battle.logs.unshift('🏳 The enemy flagship raises a white flag — surrender offered!');
   toast('🏳 Enemy flagship white flag — surrender offered', 2400);
@@ -11677,9 +11694,24 @@ function srOpenEnemyOffer(){
     </div>`);
   sfx('drum');
 }
+/* v3.9.60 — capture owner: last hit on the enemy flagship (player | superior | ally) */
+function btSurrenderCaptureBy(){
+  if (!battle) return 'player';
+  const ef = (battle.ships || []).find(s => s.side === 'enemy' && s.isFlag);
+  const by = ef && ef.lastHitBy ? ef.lastHitBy : 'player';
+  if (by === 'ally') return 'ally';
+  if (by === 'superior') return 'superior';
+  return 'player';
+}
 function surrenderAcceptEnemy(){
   if (!battle || !battle.enemySurrendered) return;
   battle.enemySurrenderAccepted = true;
+  // v3.9.60 — an allied fleet (Ming etc.) forced the surrender: resolve as allied prizes, no modal
+  if (battle.capturedBy === 'ally'){
+    if (btEnemySurrenderShips().length){ surrenderHandoverAllEnemyShips(); return; }
+    btFinalizeEnemySurrender(null);
+    return;
+  }
   // v3.9.59 — serving a superior: on accepting surrender, prizes and captain are handed over automatically (no modal)
   if (state && state.superior){ srOpenEnemyShipStep(); return; }
   if (btEnemySurrenderShips().length) srOpenEnemyShipStep();
@@ -11728,6 +11760,8 @@ function srOpenEnemyShipStep(){
   if (!cap.length){ if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep(); else btFinalizeEnemySurrender(null); return; }
   const isSub = !!(state && state.superior);
   const supName = (isSub && state.superior.name) || 'superior';
+  // v3.9.60 — allied fleet (Ming etc.) forced the surrender: allied prizes, no modal
+  if (battle.capturedBy === 'ally'){ surrenderHandoverAllEnemyShips(); return; }
   // v3.9.59 — serving a superior: no checkbox or hand-over button modal — all surviving prizes go to the superior's fleet at once
   if (isSub){ surrenderHandoverAllEnemyShips(); return; }
   const note = `The enemy has struck its colours. Choose the ships to take — they <b>join your fleet at once</b>. <b>Their remaining hull carries over as it was in battle</b> — store or sell them at a port shipyard.`;
@@ -11759,16 +11793,22 @@ function surrenderCaptureEnemyShips(ids){
   if (!list.length){ toast('⚓ Select an enemy ship to take', 2000); return 0; }
   const isSub = !!(state && state.superior);
   const supName = (isSub && state.superior.name) || 'superior';
+  const _allyBy = (b.capturedBy === 'ally');                                  // v3.9.60 — allied capture
+  const _allyFac = (b.allyJoin && b.allyJoin.faction) || 'Allied fleet';
   b.surrenderShips = b.surrenderShips || [];
   let meritSum = 0, trustSum = 0, silverSum = 0, repSum = 0, poolAdded = 0;   // v3.9.59 — ships added to the reserve fleet
   const captured = [];
+  const allyCaptured = [];
   list.forEach(s => {
     const nm = btSurrenderShipName(s);
     const sh = (typeof SHIPS_MASTER !== 'undefined' ? SHIPS_MASTER.find(x => x.name === nm) : null) || {};
     const mxBase = sh.hp || 120;
     // v3.9.27 — carry over the real remaining hull (no free full repair)
     const remainHp = Math.max(10, Math.round(Math.max(0, s.hp) / Math.max(1, s.maxHp) * mxBase));
-    if (!isSub){
+    if (_allyBy){
+      // v3.9.60 — allied fleet prize: not into my fleet, no superior hand-over, no reserve fleet, no reward
+      allyCaptured.push({ nm, orig: s.name });
+    } else if (!isSub){
       // v3.9.37 — captured prizes are flagged captured: true (40% sale price · 1.5 Ducats/day upkeep)
       if (typeof crewPushShip === 'function') crewPushShip(nm, null, null, remainHp, true); else { state.ships = state.ships || []; state.ships.push(nm); if (typeof shipCapturedEnsure === 'function'){ const _c = shipCapturedEnsure(); _c[_c.length - 1] = true; } }
     } else {
@@ -11786,14 +11826,27 @@ function surrenderCaptureEnemyShips(ids){
   });
   b.surrenderShipName = captured.map(c => c.nm).join(' · ');
   b.surrenderShipOrig = captured[0].orig;
-  if (isSub){
+  if (_allyBy){
+    // v3.9.60 — allied fleet prize: superior hand-over · reserve fleet · handedOver · captives all 0 · only war merit and good will
+    b.allyTrophies = b.allyTrophies || [];
+    allyCaptured.forEach(x => b.allyTrophies.push({ type: 'ship', nm: x.nm, orig: x.orig, faction: _allyFac }));
+    b.allyTrophyLine = `🤝 Allied fleet (${_allyFac}) took prizes and captives — battle merit and good will gained`;
+    state.reputation = (state.reputation || 0) + 1;
+    state.warScore = clamp((state.warScore || 0) + 2, 0, 100);
+    if (typeof diploAdjust === 'function'){ try { diploAdjust(_allyFac, 2); } catch (e){} }
+    const _atxt = `🤝 Allied fleet (${_allyFac}) took ${captured.map(c => c.nm).join(' · ')} as prizes — allied fleet prize (battle merit and good will gained)`;
+    b.logs.unshift(_atxt);
+    addLog(_atxt);
+    toast(b.allyTrophyLine, 2800);
+  } else if (isSub){
     const _up = (typeof superiorAddMerit === 'function') ? superiorAddMerit(meritSum) : null;
     if (state.superior) state.superior.trust = clamp((state.superior.trust || 0) + trustSum, 0, 100);
     state.silver = (state.silver || 0) + silverSum;
     state.reputation = (state.reputation || 0) + repSum;
     b.surrenderReward = { merit: meritSum, trust: trustSum, silver: silverSum, rep: repSum, n: captured.length, promo: (_up && _up.name) || '' };
     b.surrenderPoolAdded = poolAdded;   // v3.9.59 — reserve fleet +N
-    b.surrenderAutoLine = `🫡 ${captured.length} prize ship(s) handed over automatically to superior's fleet — reward Ducats +${fmt(silverSum)} (reserve fleet +${poolAdded})`;   // v3.9.59 — one-line result summary
+    const _hpName = (typeof superiorHomePortLabel === 'function') ? superiorHomePortLabel() : 'Superior HQ';   // v3.9.60 — to superior HQ (port)
+    b.surrenderAutoLine = `🫡 ${captured.length} prize ship(s) sent to superior HQ (${_hpName}) — reward Ducats +${fmt(silverSum)} (reserve fleet +${poolAdded})`;   // v3.9.60 — one-line result summary
     const nmTxt = captured.map(c => c.nm).join(' · ');
     b.logs.unshift('⚓ ' + nmTxt + ' taken as prize — joins superior\'s fleet (' + supName + ') · reward merit +' + meritSum + ' · trust +' + trustSum + ' · renown +' + repSum + ' · Ducats +' + fmt(silverSum) + ' · reserve fleet +' + poolAdded);
     addLog('⚓ ' + captured.length + ' surrendered ship(s) taken as prize — superior\'s fleet (' + supName + ') · reward merit +' + meritSum + ' · trust +' + trustSum + ' · Ducats +' + fmt(silverSum) + ' · reserve fleet +' + poolAdded);
@@ -11849,6 +11902,8 @@ function srOpenEnemyCmdStep(){
   const sub = (typeof captureReqShort === 'function') ? captureReqShort(info) : '';
   const com = battle.enemyCom || {};
   const isSub = !!(state && state.superior);
+  // v3.9.60 — allied fleet forced the surrender: the captain is an allied prize, no choice screen
+  if (battle.capturedBy === 'ally'){ btFinalizeEnemySurrender('ally'); return; }
   // v3.9.59 — serving a superior: the captain is handed over to the superior automatically, no choice screen
   if (isSub){ btFinalizeEnemySurrender('handover'); return; }
   srOpen('enemy_cmd', '🤝 Surrender Accepted — Captain\'s Fate', `<div id="sr-enemy-cmd">
@@ -11885,8 +11940,11 @@ function btFinalizeEnemySurrender(cmd){
   if (!battle || !battle.enemySurrenderAccepted) return;
   const b = battle;
   closeSurrenderModal();
+  // v3.9.60 — allied fleet forced the surrender: the captain is an allied prize (no hand-over, no prisoners)
+  const _allyCap = (b.capturedBy === 'ally');
+  if (_allyCap){ const _hc = !!(b._surCaptive || btSurrenderCaptiveInfo()); cmd = _hc ? 'ally' : null; }
   // v3.9.59 — serving a superior: the surrendered captain is handed over automatically whatever was chosen
-  if (state && state.superior){ const _hasCap = !!(b._surCaptive || btSurrenderCaptiveInfo()); cmd = _hasCap ? 'handover' : ((cmd === 'hold' || cmd === 'release' || cmd === 'recruit' || cmd === 'handover') ? null : cmd); }
+  else if (state && state.superior){ const _hasCap = !!(b._surCaptive || btSurrenderCaptiveInfo()); cmd = _hasCap ? 'handover' : ((cmd === 'hold' || cmd === 'release' || cmd === 'recruit' || cmd === 'handover') ? null : cmd); }
   b.surrenderCmd = cmd || null;
   if (typeof growthOnSurrender === 'function') growthOnSurrender(cmd);   // v3.9.29 — accepting surrender / captive handling: Diplomacy XP
   const info = b._surCaptive || btSurrenderCaptiveInfo();
@@ -11904,6 +11962,16 @@ function btFinalizeEnemySurrender(cmd){
     state.reputation = (state.reputation || 0) + 3;
     try { if (typeof diploAdjust === 'function' && b.enemyCom.faction) diploAdjust(b.enemyCom.faction, 6); } catch (e){}
     if (typeof v35History === 'function') v35History('release', `🕊 Captain ${b.enemyCom.name} released — after white-flag surrender (Renown +3 · ${b.enemyCom.faction} good will +6)`);
+  } else if (cmd === 'ally' && info){   // v3.9.60 — allied fleet captured the captain: allied prize
+    info.capturedBy = 'ally'; info.allyFaction = (b.allyJoin && b.allyJoin.faction) || 'Allied fleet';
+    b.allyCaptive = info;
+    b.allyTrophyLine = `🤝 Allied fleet (${info.allyFaction}) took prizes and captives — battle merit and good will gained`;
+    state.reputation = (state.reputation || 0) + 1;
+    state.warScore = clamp((state.warScore || 0) + 2, 0, 100);
+    if (typeof diploAdjust === 'function'){ try { diploAdjust(info.allyFaction, 2); } catch (e){} }
+    const _atxt = `🤝 Allied fleet (${info.allyFaction}) captured captain ${info.name} — allied fleet prize (battle merit and good will gained)`;
+    if (typeof v35History === 'function') v35History('ally-prize', _atxt);
+    addLog(_atxt);
   } else if (cmd === 'handover' && info){   // v3.9.56 — subordinate: hand the captain over to the superior
     b.surrenderCaptive = info;
     b.surrenderHandoverReward = (typeof cpHandoverReward === 'function') ? cpHandoverReward(info) : null;
@@ -11948,8 +12016,17 @@ function btPop(x, y, text, col, size, crit){
   if (battle.pops.length > 36) battle.pops.shift();
   battle.pops.push({ x, y, text, col: col || '#fff1c2', size: size || 18, life: 1.05, maxLife: 1.05 });
 }
+/* v3.9.60 — ship owner kind: my fleet (player) · superior fleet (superior) · allied fleet (ally, Ming etc.) */
+function btShipOwnerKind(s){
+  if (!s) return 'player';
+  if (s.coalitionAlly) return 'ally';
+  if (s.superiorFlagship || s.govEscort) return 'superior';
+  return 'player';
+}
 function btDamage(target, dmg, o){
   if (!target || !target.alive || !(dmg > 0)) return;
+  // v3.9.60 — remember who landed the last hit on an enemy ship (player · superior · ally)
+  if (o && o.by && target.side === 'enemy') target.lastHitBy = o.by;
   
   
   if (battle && target.side === 'ally') dmg = dmg * (1 - btStatMods().leadArmor) * ((target.capDmgTaken) ? target.capDmgTaken : 1) * ((typeof collabHazmatMult === 'function') ? collabHazmatMult() : 1);   // v3.9.24 — captain damage resistance
@@ -11966,6 +12043,16 @@ function btSinkShip(s, cause){
   s.alive = false; s.hp = 0; s.sinking = 0.001;
   if (s.side === 'enemy'){
     battle.stats.sunk = (battle.stats.sunk || 0) + 1;
+    // v3.9.60 — sinking owner: if an allied ship (Ming etc.) landed the last hit, count it as an allied kill
+    s.sunkBy = s.lastHitBy || 'player';
+    if (s.sunkBy === 'ally'){
+      battle.stats.sunkAlly = (battle.stats.sunkAlly || 0) + 1;
+      battle.allyTrophies = battle.allyTrophies || [];
+      battle.allyTrophies.push({ type: 'sunk', name: s.name, faction: (battle.allyJoin && battle.allyJoin.faction) || 'Allied fleet' });
+      battle.logs.unshift('🤝 Allied fleet sank ' + s.name + ' — allied kill');
+    } else {
+      battle.stats.sunkPlayer = (battle.stats.sunkPlayer || 0) + 1;
+    }
     btPop(s.x, s.y - s.len * 0.5, cause === 'board' ? 'Boarded!' : 'Sunk!', '#ffd76a', 23, true);
     battle.logs.unshift('💥 ' + s.name + ' ' + (cause === 'board' ? 'Boarded!' : 'Sunk!'));
     if (s.isFlag) battle.shake = Math.max(battle.shake, 0.45);
@@ -12240,7 +12327,7 @@ function btCheckRams(){
       if (rammer){
         const victim = rammer === a ? b : a;
         const dmg = Math.round((rammer.isFlag ? 16 : 10) * (battle.war ? 1.2 : 1) + rand(0, 4));
-        btDamage(victim, dmg, { cause: 'ram', byPlayer: false });
+        btDamage(victim, dmg, { cause: 'ram', byPlayer: false, by: btShipOwnerKind(rammer) });
         if (victim.alive){ victim.status.flood = Math.max(victim.status.flood, 5); btPop(victim.x, victim.y - 30, 'Ram! Flooding!', '#ff8a5a', 21, true); }
         btDamage(rammer, Math.round(4 + rand(0, 3)), { cause: 'ram', byPlayer: false });
         rammer.ramCd = 6; rammer.ai.ramCd = 6; rammer.ai.mode = 'broadside'; rammer.ai.ramT = 0;
@@ -12271,7 +12358,7 @@ function btApplyShotHit(sh, tgt){
     tgt.status.sail = Math.max(tgt.status.sail, 8);
     btPop(tgt.x, tgt.y - 26, 'Sails Damaged!', '#bfe3ff', 20, true);
   }
-  btDamage(tgt, dmg, { cause: sh.kind, byPlayer: sh.ally && !ff && tgt.side === 'enemy' });
+  btDamage(tgt, dmg, { cause: sh.kind, byPlayer: sh.ally && !ff && tgt.side === 'enemy', by: (tgt.side === 'enemy' && !ff) ? (sh.by || 'player') : null });
   if (ff){
     if (tgt.side === 'ally'){
       battle.stats.friendlyFire = (battle.stats.friendlyFire || 0) + 1;
@@ -12321,7 +12408,7 @@ function btFireShipExplode(f){
       
       const _power = (f.witPower || 1) * (f.success === false ? 0.5 : 1);
       const dmg = Math.max(4, Math.round((15 + (state.player.naval || 0) * 0.10) * _power * (1 - d / (R * 1.7)) * rand(0.85, 1.15)));
-      btDamage(e, dmg, { cause: 'fire', byPlayer: true });
+      btDamage(e, dmg, { cause: 'fire', byPlayer: true, by: 'player' });
       if (e.alive){ e.status.fire = Math.max(e.status.fire, 3.0); btPop(e.x, e.y - 30, 'Fire!', '#ff9a3c', 22, true); }
       any = true;
     }
@@ -12530,27 +12617,33 @@ function finishBattle(win, opts){
     if (refusePen) addLog('⚔ Sunk after refusing surrender — Renown -' + refusePen);
     sfx('win');
     let _surrShipNote = ' · 🏳 Ships abandoned';
+    const _allyFac = (b.allyJoin && b.allyJoin.faction) || 'Allied fleet';   // v3.9.60 — allied fleet (Ming etc.) prize separation
+    const _allyBy = (b.capturedBy === 'ally');
     if (surr && b.surrenderShipName){
       const _capList = (Array.isArray(b.surrenderShips) && b.surrenderShips.length) ? b.surrenderShips : null;
       const _namesTxt = _capList ? _capList.map(x => esc(x.nm)).join(' · ') : esc(b.surrenderShipName);
       const _cntTxt = _capList ? ` (${_capList.length})` : '';
-      if (state.superior && b.surrenderReward){
+      if (_allyBy){
+        _surrShipNote = ` · 🤝 <b>${_namesTxt}</b>${_cntTxt} taken as prize → allied fleet (${esc(_allyFac)}) prize (not my fleet · no superior hand-over · reserve fleet 0)`;
+      } else if (state.superior && b.surrenderReward){
         _surrShipNote = ` · ⚓ <b>${_namesTxt}</b>${_cntTxt} taken as prize → superior's fleet (${esc(state.superior.name)}) · reward merit +${b.surrenderReward.merit} · trust +${b.surrenderReward.trust} · renown +${b.surrenderReward.rep} · Ducats +${fmt(b.surrenderReward.silver)}`;
       } else {
         _surrShipNote = ` · ⚓ <b>${_namesTxt}</b>${_cntTxt} taken as prize → joined my fleet (hull carried over · store or sell at a port shipyard)`;
       }
     }
-    const _surrCmdNote = b.surrenderCmd === 'hold' ? ` · ⛓ Captain ${esc((b.surrenderCaptive || {}).name || (b.enemyCom || {}).name || '')} sent to captivity` : b.surrenderCmd === 'release' ? ` · 🕊 Captain ${esc((b.enemyCom || {}).name || '')} released (Renown +3 · good will +6)` : b.surrenderCmd === 'recruit' ? ` · 🤝 Instant recruitment attempt for ${esc((b.surrenderCaptive || {}).name || '')}` : b.surrenderCmd === 'handover' ? ` · 🫡 Captain ${esc((b.surrenderCaptive || {}).name || '')} handed over to superior${b.surrenderHandoverReward ? ` (merit +${b.surrenderHandoverReward.merit} · trust +${b.surrenderHandoverReward.trust} · renown +${b.surrenderHandoverReward.rep} · +${b.surrenderHandoverReward.silver} Ducats)` : ''}` : '';
+    const _surrCmdNote = b.surrenderCmd === 'hold' ? ` · ⛓ Captain ${esc((b.surrenderCaptive || {}).name || (b.enemyCom || {}).name || '')} sent to captivity` : b.surrenderCmd === 'release' ? ` · 🕊 Captain ${esc((b.enemyCom || {}).name || '')} released (Renown +3 · good will +6)` : b.surrenderCmd === 'recruit' ? ` · 🤝 Instant recruitment attempt for ${esc((b.surrenderCaptive || {}).name || '')}` : b.surrenderCmd === 'ally' ? ` · 🤝 Captain ${esc((b.allyCaptive || {}).name || (b.enemyCom || {}).name || '')} captured by allied fleet (${esc(_allyFac)})` : b.surrenderCmd === 'handover' ? ` · 🫡 Captain ${esc((b.surrenderCaptive || {}).name || '')} handed over to superior${b.surrenderHandoverReward ? ` (merit +${b.surrenderHandoverReward.merit} · trust +${b.surrenderHandoverReward.trust} · renown +${b.surrenderHandoverReward.rep} · +${b.surrenderHandoverReward.silver} Ducats)` : ''}` : '';
     const _surrHtml = `${surr ? `<div class="bt-res-loot" id="bt-res-surrender"><b>🏳 Surrender accepted</b> — bloodless victory (no further damage)${_surrShipNote}${_surrCmdNote}</div>` : ''}${refusePen ? `<div class="bt-res-loot" id="bt-res-refuse-pen"><b>⚔ Sunk after refusing surrender</b> — ignored the white flag and sank them · Renown -${refusePen}</div>` : ''}`;
-    // v3.9.59 — one-line auto hand-over · ship grant offer when eligible
-    const _surrAutoHtml = (surr && state.superior && b.surrenderAutoLine) ? `<div class="bt-res-loot" id="bt-auto-handover-ships">${b.surrenderAutoLine}</div>` : '';
-    const _grantOfferHtml = (surr && state.superior && b.surrenderReward && typeof superiorShipGrantOfferHtml === 'function') ? superiorShipGrantOfferHtml() : '';
+    // v3.9.60 — allied fleet prize separation line (my fleet captures vs allied fleet captures)
+    const _allyHtml = `${b.allyTrophyLine ? `<div class="bt-res-loot" id="bt-res-ally-prize">${esc(b.allyTrophyLine)}</div><div class="tiny" id="bt-res-ally-prize-note">allied fleet prize — no superior hand-over · reserve fleet · my prisoners 0</div>` : ''}${(b.stats.sunkAlly || 0) ? `<div class="bt-res-loot" id="bt-res-ally-sunk">🤝 Allied fleet (${esc(_allyFac)}) sank ${b.stats.sunkAlly} ship(s) — allied kill</div>` : ''}`;
+    // v3.9.59 — one-line auto hand-over · ship grant offer when eligible (none for allied prizes)
+    const _surrAutoHtml = (surr && state.superior && b.surrenderAutoLine && !_allyBy) ? `<div class="bt-res-loot" id="bt-auto-handover-ships">${b.surrenderAutoLine}</div>` : '';
+    const _grantOfferHtml = (surr && state.superior && b.surrenderReward && !_allyBy && typeof superiorShipGrantOfferHtml === 'function') ? superiorShipGrantOfferHtml() : '';
     const _resTitle = surr ? ('🏳 Enemy Surrender Accepted — ' + b.enemyName) : (fled ? '🏳 Enemy Fleet Fled — Line Held' : ('🏆 Naval Victory — ' + b.enemyName));
     if (!(opts && opts.skipModal)) openSimpleModal(_resTitle, `<div class="bt-res" id="bt-result" data-win="1"${fled ? ' data-enemy-fled="1"' : ''}${surr ? ' data-surrender="1"' : ''}>
       <div class="bt-res-hero">${surr ? `🏳 <b>${esc(b.enemyName)}</b> surrender accepted — bloodless victory!` : (fled ? `🏳 <b>${esc(b.enemyName)}</b> fled — the line is ours!` : `⚓ <b>${esc(b.enemyName)}</b> Defeated!`)}${b.enemyCom && b.enemyCom.name ? ` <span class="tiny" id="bt-res-com"> — enemy captain  ${esc(b.enemyCom.name)} (${esc(b.enemyCom.faction || '')}  commanders)</span>` : ''}</div>
       ${fled ? `<div class="bt-res-loot" id="bt-res-fled">🏳 The enemy escaped past the sea boundary — only partial sunk/boarding/loot is credited (line held victory · renown and battle status still paid)</div>` : ''}
       <div class="bt-res-grid">
-        <div><span>Sunk </span><b id="bt-res-sunk">${sunk} ships</b></div>
+        <div><span>Sunk </span><b id="bt-res-sunk">${sunk} ships${(b.stats.sunkAlly || 0) ? ` <span class="tiny">(allied ${b.stats.sunkAlly})</span>` : ''}</b></div>
         <div><span>Boarded </span><b id="bt-res-captured">${cap} ships</b></div>
         <div><span>Damage Dealt </span><b id="bt-res-dealt">${fmt(b.stats.dealt)}</b></div>
         <div><span>Damage Taken </span><b id="bt-res-taken">${fmt(b.stats.taken)}</b></div>
@@ -12560,7 +12653,7 @@ function finishBattle(win, opts){
       </div>
       <div class="bt-res-loot"><b>Loot </b> — ${lootParts.join(' · ')}<br>Renown ${repNet >= 0 ? '+' + repNet : repNet}  · Battle status +${warPt}  · Wins  ${state.stats.wins} times</div>
       ${(b.fleetType && b.fleetType !== 'combat') ? `<div class="tiny bt-res-sub" id="bt-res-type">${btFleetTypeLabel(b.fleetType)} — silver ×${(_fti.silverMul || 1).toFixed(2)} · loot ×${(_fti.lootMul || 1).toFixed(2)}</div>` : ''}
-      ${_surrHtml}${_surrAutoHtml}${_grantOfferHtml}
+      ${_surrHtml}${_allyHtml}${_surrAutoHtml}${_grantOfferHtml}
       ${_v37Html}
       ${_growthHtml}
       ${rankNote}
@@ -12628,6 +12721,7 @@ function finishBattle(win, opts){
   if (typeof celebOnNavalFinish === 'function') celebOnNavalFinish(b, !!win);   
   if (typeof campaignOnNavalFinish === 'function') campaignOnNavalFinish(b, !!win);   // v3.9.51 — restore main story campaign naval victory goal hook
   if (typeof sqOnNavalFinish === 'function') sqOnNavalFinish(b, !!win);         
+  if (typeof royalEdictOnNavalWin === 'function') royalEdictOnNavalWin(b, !!win);   // v3.9.60 — royal edict naval sweep progress
   if (!win && _v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') v36SuperiorBattleDeathRoll(false, _v36Ctx);   
   if (typeof shipHpsEnsure === 'function') shipHpsEnsure();   // v3.9.25 — sync flagship HP mirror
   checkRegions(); renderHUD(true); saveGame(true);
@@ -15054,6 +15148,7 @@ function superiorMainHtml(){
     ${_comp ? `<div class="sv-mission" id="sv-companion-now"><b>⚓ Sailing together — ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} stops · ${esc(_comp.kindLabel || 'Sail with Superior')}</b><span>${_comp.stops.map(x => (x.visited ? '✓' : '·') + esc((getPort(x.id) || {}).name || '-')).join(' ')}</span></div>${_compBrief ? `<div class="sv-brief" id="sv-companion-brief">${esc(_compBrief)}</div>` : ''}` : ''}
     ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 In progress —  ${esc(m.label)}</b><span>Salary ${m.rewardSilver} Ducats · Merit +${m.rewardMerit}${m.deadlineDay ? ' · Deadline ' + Math.max(0, m.deadlineDay - state.dayCount) + ' days' : ''}</span>${superiorDelegateCardHtml(m)}</div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
     ${s.pendingReport ? `<div class="sv-mission" id="sv-pending-report"><b>✉️ ${esc(superiorPendingReportLine())}</b><span>${esc(s.pendingReport.label)} · D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}</span></div><div class="ps-note" id="sv-pending-note">✉️ Written report in transit (D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}) — new missions available after settlement</div>` : ''}
+    ${(typeof royalEdictSuperiorHtml === 'function') ? royalEdictSuperiorHtml() : ''}
     <div class="sv-acts">
       <button class="paper-btn sv-act" id="sv-act-voyage" ${_voyageDis} onclick="superiorVoyage()"><span class="lb">${esc(_voyageLb)}</span><span class="sub ${_voyageDis ? 'no' : 'ok'}">${esc(_voyageSub)}</span></button>
       ${(_unlocked || m) ? `<button class="paper-btn sv-act" id="sv-act-mission" ${(!_unlocked ? false : (s.pendingReport || (!m && !_handReady))) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">${_unlocked ? '📋 Personal Mission' : '📋 Active Mission'}</span><span class="sub">${esc(_missionSub)}</span></button>` : ''}
@@ -15133,9 +15228,11 @@ function superiorActivityRadiusLabel(sup){
   if (idx === 1) return 'Medium Range';
   return 'Freedom of the Whole World';
 }
-function superiorOnFlagship(){                       
+function superiorOnFlagship(){                       // v3.9.60 — single fleet-accompaniment judgment (false during a solo personal mission)
   const s = state && state.superior;
-  return !!(s && typeof superiorRankIdx === 'function' && superiorRankIdx(s.merit || 0, superiorServiceDays(s)) === 0);
+  if (!s) return false;
+  if (typeof superiorRankIdx !== 'function' || superiorRankIdx(s.merit || 0, superiorServiceDays(s)) !== 0) return false;
+  return superiorIsFleetAccompanied();
 }
 function superiorRankIdxNow(){
   const s = state && state.superior; if (!s) return -1;
@@ -15165,20 +15262,27 @@ function govEscortText(){
   if (role === 'aboard') return `🏛 Aboard ${s.name}'s flagship · ${govEscortCount()} government escort(s)`;
   return `⚓ Commanding your own flagship · ${govEscortCount()} government escort(s)`;
 }
-/* v3.9.15 — superior fleet (flagship · official escorts) sorties only when accompanied (Sail with Superior / voyage) · convoy mission · ally-join event.
-   On any solo sortie the superior fleet contributes 0 ships — only your own ship fights */
-function govFleetAccompaniedForBattle(opts){
+/* v3.9.60 — single fleet-accompaniment judgment (Single Source of Truth)
+   Battle (govFleetAccompaniedForBattle) · report (superiorCanReportNow) · map superior sync (superiorCheckArrival) ·
+   superiorAccompanied() · superiorOnFlagship() all call only this function.
+   ① solo personal mission (patrol/spy/trade/assault, not delegated) in progress → false (takes priority over a leftover companionVoyage)
+   ② companion voyage active → true  ③ voyage mission → true  ④ supply convoy → true
+   ⑤ midshipman (rankIdx 0) aboard the superior's flagship → true (false during ①)
+   ⑥ ally join / superior-joined event (opts.allyJoin / opts.withSuperior) → true
+   ※ solo = only the superior's flagship stays out. The player's own ships (state.ships, within command limit) all sortie. */
+function superiorIsFleetAccompanied(opts){
   const s = state && state.superior; if (!s) return false;
-  // v3.9.57 — an active companion voyage (companionVoyage) is the same fleet even while a personal mission runs in parallel,
-  //   so the superior's flagship and government escorts sortie too (checked before the solo personal mission cut · matches v3.9.30)
-  if (s.companionVoyage) return true;
-  // v3.9.27 — on a personal mission (solo dispatch) the superior's fleet does not sail along (supply convoy excepted)
-  // v3.9.37 — while a mission is delegated to a subordinate ship, it is not a solo personal mission: judge like a normal voyage
-  if (s.mission && s.mission.type !== 'voyage' && !s.mission.delegated) return s.mission.type === 'convoy';
-  if (typeof superiorAccompanied === 'function' && superiorAccompanied()) return true;
-  if (s.mission && s.mission.type === 'convoy') return true;
-  if (opts && (opts.allyJoin || opts.withSuperior)) return true;
+  const m = s.mission || null;
+  if (m && !m.delegated && ['patrol', 'spy', 'trade', 'assault'].indexOf(m.type) >= 0) return false;   // ① solo personal mission first
+  if (s.companionVoyage) return true;                                                                    // ② companion voyage
+  if (m && m.type === 'voyage') return true;                                                             // ③ voyage mission
+  if (m && m.type === 'convoy') return true;                                                             // ④ supply convoy
+  if (typeof superiorRankIdx === 'function' && superiorRankIdx(s.merit || 0, superiorServiceDays(s)) === 0) return true;   // ⑤ midshipman aboard
+  if (opts && (opts.allyJoin || opts.withSuperior)) return true;                                         // ⑥ ally join / superior-joined event
   return false;
+}
+function govFleetAccompaniedForBattle(opts){
+  return superiorIsFleetAccompanied(opts);   // v3.9.60 — delegates to the single judgment
 }
 function govEscortModalText(){
   const s = state && state.superior; if (!s) return '';
@@ -15797,7 +15901,14 @@ function superiorMissionMenu(type){
     return;
   }
   if (s.mission && s.mission.stage === 'report' && !type){ closeSuperiorModal(); superiorReportPrompt(); return; }   
-  if (type){ s.mission = superiorMakeMission(type); if (!s.companionVoyage && s.mission && s.mission.type !== 'voyage') s.accompanied = false; }   // v3.9.57 — solo personal mission start: clear a leftover escort flag
+  if (type){
+    s.mission = superiorMakeMission(type);
+    if (s.mission && ['patrol', 'spy', 'trade', 'assault'].indexOf(s.mission.type) >= 0){
+      // v3.9.60 — solo personal mission start: clears the companion voyage and the escort flag, with a notice
+      if (s.companionVoyage){ s.companionVoyage = null; toast('📋 Solo personal mission accepted — the superior\'s companion voyage is cancelled (the superior stays at HQ)', 2800); }
+      s.accompanied = false;
+    } else if (!s.companionVoyage && s.mission && s.mission.type !== 'voyage') s.accompanied = false;
+  }
   else if (!s.mission){
     // v3.9.31 — no silent auto-assignment: a pending candidate (including one dismissed with X) reopens the hand-down popup
     if (s.pendingHanddown){
@@ -15945,7 +16056,11 @@ function superiorHanddownAccept(){
   s.mission = m;
   s.pendingHanddown = null;
   s.handdownRefusals = 0;   // v3.9.31 — accept resets the consecutive-refusal streak
-  if (!s.companionVoyage && m.type !== 'voyage') s.accompanied = false;   // v3.9.57 — accepting a solo personal mission clears a leftover escort flag
+  if (['patrol', 'spy', 'trade', 'assault'].indexOf(m.type) >= 0){
+    // v3.9.60 — solo personal mission accepted: clears the companion voyage and the escort flag, with a notice
+    if (s.companionVoyage){ s.companionVoyage = null; toast('📋 Solo personal mission accepted — the superior\'s companion voyage is cancelled (the superior stays at HQ)', 2800); }
+    s.accompanied = false;
+  } else if (!s.companionVoyage && m.type !== 'voyage') s.accompanied = false;
   addLog('📜 Captain\'s order accepted — ' + m.label);
   toast('📜 Captain\'s order accepted — ' + m.label, 2800);
   closeHanddownModal();
@@ -16245,14 +16360,7 @@ function superiorBlocksRoute(){
 
 
 function superiorAccompanied(){
-  const s = state && state.superior; if (!s) return false;
-  // v3.9.30 — an active companion voyage means the same fleet even while a personal mission runs in parallel
-  if (s.companionVoyage) return true;
-  // v3.9.57 — only an actually running escort voyage (companionVoyage or a voyage mission) counts as sailing together.
-  //   s.accompanied is a mirror flag set when a companion voyage starts; a leftover flag alone is not evidence of accompaniment
-  //   (v3.9.27 — a personal mission, even with a leftover flag, is not sailing together · v3.9.37 — a delegated mission does not block accompaniment)
-  if (s.mission && s.mission.type === 'voyage') return true;
-  return false;
+  return superiorIsFleetAccompanied();   // v3.9.60 — delegates to the single judgment (report · battle · map · flagship all agree)
 }
 function superiorHomePort(){
   const s = state && state.superior; if (!s) return null;
@@ -16261,13 +16369,18 @@ function superiorHomePort(){
   s.homePortId = s.portId;
   return getPort(s.portId) || null;
 }
+/* v3.9.60 — superior home port name (auto handover wording: 'to superior HQ (port)') */
+function superiorHomePortLabel(){
+  try { const hp = superiorCurrentPort(); if (hp && hp.name) return hp.name; } catch (e){}
+  return 'Superior HQ';
+}
 function superiorReportAtHome(){
   const hp = superiorCurrentPort(); if (!hp) return false;
   // v3.9.58 — only while actually docked at the superior's port (state.docked) — stops an instant report at sea with curPort = departure port
   if (typeof playerDockedAtPort === 'function') return playerDockedAtPort(hp.id);
   return !!(state.player.curPort === hp.id && state.docked === true);
 }
-function superiorCanReportNow(){ return superiorOnFlagship() || superiorAccompanied() || superiorReportAtHome(); }
+function superiorCanReportNow(){ return superiorIsFleetAccompanied() || superiorReportAtHome(); }   // v3.9.60 — single judgment + docked at superior port
 function superiorPendingReportLine(){
   const s = state && state.superior; const pr = s && s.pendingReport; if (!pr) return '';
   return `✉️ In transit (D-${Math.max(0, pr.dueDay - (state.dayCount || 0))})`;
@@ -16374,7 +16487,7 @@ function superiorReportResolve(mode){
   if (!superiorCanReportNow()){ toast("Return to your superior's port to report in person.", 2600); return false; }
   const m = s.mission;
   // v3.9.57 — fix whether this is the same fleet (sailing together) before clearing s.mission
-  const _syncSupPort = !!(s.companionVoyage || m.type === 'voyage' || superiorOnFlagship());
+  const _syncSupPort = superiorIsFleetAccompanied();   // v3.9.60 — single judgment
   let merit = superiorReportMeritLeft(m), trust = m.trust || 3, silver = m.rewardSilver;
   const note = '📜 Mission Report — Trust & merit fully credited';
   sfx('coin');
@@ -16662,7 +16775,7 @@ function superiorCheckArrival(p){
   //   A leftover s.accompanied flag alone never moves the superior (prevents teleporting during/just after a solo personal mission)
   const _compActive = !!(s.companionVoyage || (s.mission && s.mission.type === 'voyage'));
   const _flagship = (typeof superiorOnFlagship === 'function') && superiorOnFlagship();
-  const _acc = _compActive || _flagship;
+  const _acc = superiorIsFleetAccompanied();   // v3.9.60 — single judgment (map superior sync follows the same answer)
   if (_acc){ s.portId = p.id; s.homePortId = p.id; }
   // v3.9.15 — parallel escort voyage stop handling — v3.9.18: dock briefly, [⚓ Depart for Next Stop] button
   if (s.companionVoyage && typeof superiorCompanionVoyageStopVisited === 'function') superiorCompanionVoyageStopVisited(s, p);
@@ -20525,6 +20638,7 @@ function finishLandBattle(win){
   }
   if (!win && _v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') v36SuperiorBattleDeathRoll(false, _v36Ctx);   
   if (typeof sqOnLandFinish === 'function') sqOnLandFinish(b, !!win);   
+  if (typeof royalEdictOnLandWin === 'function') royalEdictOnLandWin(b, !!win);   // v3.9.60 — royal edict siege/defence progress
   checkRegions(); renderHUD(true); saveGame(true);
 }
 
@@ -21523,6 +21637,8 @@ function cpCaptureDialogue(c){
 
 
 function captureCtaHtml(info){
+  // v3.9.60 — a captain captured by an allied fleet (Ming etc.) is an allied prize, not for my superior or my prison
+  if (info && info.capturedBy === 'ally') return cpAllyTrophyNow(info);
   // v3.9.59 — serving a superior: no button or modal — the captive is handed over automatically on capture (one-line summary)
   if (state && state.superior) return cpAutoHandoverNow(info);
   return `<div class="cp-cta" id="cp-cta" style="margin-top:8px;">` +
@@ -21530,12 +21646,35 @@ function captureCtaHtml(info){
     `<span class="tiny" style="margin-left:6px;">Enemy captain survives · portrait/2-line dialogue · recruit · ransom · escort · execute</span></div>`;
 }
 
-/* v3.9.59 — serving a superior: the captured captain is handed over to the superior at once (no modal, no button) */
+/* v3.9.60 — allied fleet (Ming etc.) prize: no superior hand-over · no reserve fleet · no handedOver · no captives */
+function cpAllyPrizeLine(c){
+  const fac = (c && c.allyFaction) || 'allied fleet';
+  return `🤝 Allied fleet (${fac}) took prizes and captives — battle merit and good will gained`;
+}
+function cpAllyTrophyNow(c){
+  if (!state || !c) return '';
+  const line = cpAllyPrizeLine(c);
+  if (c._allyPrizeRecorded) return `<div class="bt-res-loot" id="cp-ally-prize" data-name="${esc(c.name)}">${line}</div>`;
+  c._allyPrizeRecorded = true;
+  if (state.pendingCapture && state.pendingCapture.name === c.name) state.pendingCapture = null;
+  state.reputation = (state.reputation || 0) + 1;
+  state.warScore = clamp((state.warScore || 0) + 2, 0, 100);
+  if (c.allyFaction && typeof diploAdjust === 'function'){ try { diploAdjust(c.allyFaction, 2); } catch (e){} }
+  const txt = `🤝 Allied fleet (${c.allyFaction || 'allied fleet'}) captured captain ${c.name} — allied fleet prize (not handed over · not my prisoner)`;
+  if (typeof v35History === 'function') v35History('ally-prize', txt);
+  if (typeof addLog === 'function') addLog(txt);
+  if (typeof toast === 'function') toast(line, 2800);
+  return `<div class="bt-res-loot" id="cp-ally-prize" data-name="${esc(c.name)}">${line}</div>`;
+}
+
+/* v3.9.59 — serving a superior: the captured captain is handed over to the superior at once (no modal, no button) · v3.9.60 — to superior HQ (port) wording */
 function cpSubAutoHandoverLine(c, rw){
-  return `🫡 Enemy captain ${c.name} automatically handed over — Merit +${rw.merit} · Trust +${rw.trust} · +${rw.silver} Ducats`;
+  const _hpName = (typeof superiorHomePortLabel === 'function') ? superiorHomePortLabel() : 'Superior HQ';
+  return `🫡 Enemy captain ${c.name} sent to superior HQ (${_hpName}) — Merit +${rw.merit} · Trust +${rw.trust} · +${rw.silver} Ducats`;
 }
 function cpAutoHandoverNow(c){
   c = c || (state && state.pendingCapture);
+  if (c && c.capturedBy === 'ally') return cpAllyTrophyNow(c);
   if (!state || !c || !state.superior) return '';
   const rw = cpHandoverReward(c);
   state.pendingCapture = c;
@@ -21550,6 +21689,7 @@ function openCaptureModal(view){
   if (!state || !state.pendingCapture) return;
   captureView = view || 'main';
   const c = state.pendingCapture;
+  if (c.capturedBy === 'ally'){ cpAllyTrophyNow(c); return; }   // v3.9.60 — allied fleet prize
   if (state.superior){ cpAutoHandoverNow(c); return; }   // v3.9.59 — serving a superior: auto hand-over at once, no modal (legacy pendingCapture included)
   document.getElementById('cp-title').textContent = '⛓ Enemy Captain Captured — ' + c.name;
   document.getElementById('cp-body').innerHTML = captureView === 'dispose' ? captureDisposeHtml() : captureMainHtml();
@@ -22012,6 +22152,7 @@ function v35NavalCommander(b){
 }
 function v35NavalWinCapture(b){
   if (!state || !b) return null;
+  if (b.capturedBy === 'ally') return null;   // v3.9.60 — allied fleet captured the flagship: the captain is an allied prize
   const flag = (b.ships || []).find(s => s.side === 'enemy' && s.isFlag);
   if (!flag) return null;
   if (flag.fled) return null;   // v3.9.17 — an enemy flagship that fled the field is neither captured nor killed
@@ -22023,6 +22164,7 @@ function v35NavalWinCapture(b){
   const body = document.getElementById('mg-body');
   if (flag.captured){
     const info = makeCaptiveInfo({ name: c.name, faction: c.faction, img: c.img, kind, role: 'General', size: c.size, source: 'naval' });
+    info.capturedBy = 'player';   // v3.9.60 — my fleet (boarding) captured the captain
     state.pendingCapture = info;
     if (body) body.insertAdjacentHTML('beforeend', captureCtaHtml(info));
     return info;
@@ -30935,7 +31077,7 @@ function celebOnNavalFinish(b, win){
 const OST_AD_LS_KEY = 'imjin_1592_ost_ads_v1';
 const OST_AD_INTERSTITIAL_GAP_MS = 600000;   
 const OST_AD_INTERSTITIAL_DAILY_MAX = 3;      
-const OST_AD_FIRST_PROTECT_MS = 180000;       
+const OST_AD_FIRST_PROTECT_MS = 300000;       // v3.9.60 — first 5 minutes (300s) after game start: no ads (was 3 min)
 const OST_AD_PROTECT_ENTRIES = 2;             
 const OST_AD_REWARDED_DAILY_MAX = 5;          
 /* v3.9.53 — interstitial timings: port_enter removed -> battle/siege result, duel, history event, chapter clear */
@@ -36331,6 +36473,346 @@ function campaignVoyagePick(idx){
   if (typeof sfx === 'function') sfx('coin');
   renderHUD(true); if (typeof drawMap === 'function') drawMap(); saveGame(true);
   if (state.campaign && !state.campaign.cleared && state.campaign.status !== 'done' && campaignGoalMet()) state._campaignPending = true;
+}
+
+
+/* ============================================================================
+   part 28 (v3.9.60) — Royal Edicts from the home court (King → Superior → Me)
+   · Each realm's court monarch (MONARCH_IDS 17 · otherwise 'the Royal Court') always stays at court — never boards a ship
+   · Chain of command:
+       - Serving a superior & rank Midshipman..Vice Admiral (rankIdx < 4): King → through superior 📜 Royal Order (reward ×1.5 · renown bonus · trust bonus)
+       - Commander-in-Chief (rankIdx === 4) or independent (no superior · renown 25+): the King sends a direct 👑 Royal Edict by court courier
+   · 4 mission types: naval sweep (sweep) · strategic port scout (scout) · military supply (supply) · fortress siege/defence (siege)
+   · Accept / defer · completion: royal grant of Ducats · great merit · renown (+trust) · chronicle entry · 25-day cooldown
+============================================================================ */
+const ROYAL_EDICT_COOLDOWN_DAYS = 25;
+const ROYAL_EDICT_TYPES = ['sweep', 'scout', 'supply', 'siege'];
+const ROYAL_EDICT_SUPPLY_POWDER = 40;
+/* faction → court monarch (reign from~to years) · otherwise the Royal Court */
+const ROYAL_EDICT_COURT = {
+  'Joseon':[['seonjo',1567,1608]],
+  'Ming':[['wanli',1572,1620]],
+  'Japan':[['hideyoshi',1585,1598]],
+  'England':[['elizabeth',1558,1603]],
+  'Spain':[['felipe',1556,1598],['felipe3',1598,1621]],
+  'France':[['henri',1589,1610]],
+  'Ottoman':[['murad',1574,1595],['mehmed3',1595,1603]],
+  'Mughal':[['akbar',1556,1605]],
+  'Ayutthaya':[['naresuan',1590,1605]],
+  'Ryukyu':[['shonei',1589,1620]],
+  'Persia':[['abbas_i',1588,1629]],
+  'Russia':[['boris_godunov',1584,1605]],
+  'Morocco':[['al_mansur',1578,1601]],
+  'Bornu':[['idris_alooma',1571,1602]]
+};
+function royalEdictEnsureState(){
+  if (typeof state === 'undefined' || !state) return null;
+  if (!state.royalEdict || typeof state.royalEdict !== 'object') state.royalEdict = { offer:null, active:null, cooldownUntilDay:0, doneCount:0, cycle:0 };
+  const re = state.royalEdict;
+  if (re.offer === undefined) re.offer = null;
+  if (re.active === undefined) re.active = null;
+  if (typeof re.cooldownUntilDay !== 'number') re.cooldownUntilDay = 0;
+  if (typeof re.doneCount !== 'number') re.doneCount = 0;
+  if (typeof re.cycle !== 'number') re.cycle = 0;
+  return re;
+}
+function royalEdictFaction(){ return (state && state.player && state.player.faction) || 'Independent'; }
+/* court monarch — always at court (atCourt true · aboard false). Never boards a ship */
+function royalEdictMonarch(){
+  const fac = royalEdictFaction();
+  const yr = Number(state && state.year) || 1592;
+  const list = ROYAL_EDICT_COURT[fac] || [];
+  const _mon = (typeof MONARCH_IDS !== 'undefined') ? MONARCH_IDS : [];
+  for (let i = 0; i < list.length; i++){
+    const row = list[i];
+    if (yr >= row[1] && yr <= row[2] && _mon.indexOf(row[0]) >= 0){
+      const h = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === row[0]) : null;
+      if (h) return { id: h.id, name: h.name, title: '', faction: fac, atCourt: true, aboard: false, ship: null, icon: h.id };
+    }
+  }
+  return { id: null, name: 'the Royal Court', title: '', faction: fac, atCourt: true, aboard: false, ship: null, icon: null };
+}
+function royalEdictWho(m){ m = m || royalEdictMonarch(); return m.id ? m.name : 'the Royal Court'; }
+function royalEdictChannel(){
+  if (typeof state === 'undefined' || !state) return null;
+  if (!state.superior) return (Number(state.reputation) || 0) >= 25 ? 'chikryeong' : null;   // independent · renown 25+ → direct edict
+  const idx = (typeof superiorRankIdxNow === 'function') ? superiorRankIdxNow() : 0;
+  if (idx >= 4) return 'chikryeong';   // Commander-in-Chief → direct royal edict
+  return 'eodmyeong';                  // Midshipman..Vice Admiral → royal order through the superior
+}
+function royalEdictChannelLabel(ch){ return ch === 'chikryeong' ? '👑 Royal Edict' : '📜 Royal Order'; }
+function royalEdictChainText(ch, monarch){
+  const m = monarch || royalEdictMonarch();
+  const who = royalEdictWho(m);
+  if (ch === 'chikryeong') return who + ' → me (direct royal edict by court courier)';
+  return who + ' → ' + ((state.superior && state.superior.name) || 'superior') + ' → me (royal order through the superior)';
+}
+function royalEdictRewardFor(type, channel){
+  const base = ({ sweep:{silver:260,merit:24,rep:6}, scout:{silver:190,merit:16,rep:5}, supply:{silver:170,merit:14,rep:4}, siege:{silver:320,merit:30,rep:8} })[type] || {silver:200,merit:16,rep:5};
+  const eod = channel === 'eodmyeong';
+  return { silver: Math.round(base.silver * (eod ? 1.5 : 1)), merit: Math.round(base.merit * (eod ? 1.5 : 1)), rep: base.rep + (eod ? 2 : 0), trust: eod ? 8 : 4 };
+}
+function royalEdictPickPort(seed){
+  try {
+    const cur = state.player && state.player.curPort;
+    const all = realPorts().filter(p => p && !p.virtual && p.id !== cur);
+    if (!all.length) return null;
+    const unvisited = all.filter(p => !(state.visitedPorts || []).includes(p.id));
+    const pool = unvisited.length ? unvisited : all;
+    return pool[Math.abs(seed) % pool.length] || pool[0];
+  } catch (e){ return null; }
+}
+function royalEdictBuildOffer(){
+  const re = royalEdictEnsureState(); if (!re) return null;
+  const ch = royalEdictChannel(); if (!ch) return null;
+  const monarch = royalEdictMonarch();
+  const day = state.dayCount || 0;
+  const seed = day + (re.cycle || 0) * 7 + (re.doneCount || 0) * 3;
+  const type = ROYAL_EDICT_TYPES[Math.abs(seed) % ROYAL_EDICT_TYPES.length];
+  const rw = royalEdictRewardFor(type, ch);
+  const ed = { id: 're-' + seed, type, channel: ch, monarchId: monarch.id, monarchName: monarch.name, monarchTitle: monarch.title, monarchAtCourt: true,
+    issuedDay: day, deadlineDay: day + 45, rewardSilver: rw.silver, rewardMerit: rw.merit, rewardRep: rw.rep, rewardTrust: rw.trust, progress: 0, deferCount: 0 };
+  ed.chain = royalEdictChainText(ch, monarch);
+  if (type === 'sweep'){
+    ed.need = 2; ed.label = 'Naval Supremacy — defeat enemy fleets (2 naval victories)'; ed.targetText = '2 naval victories';
+  } else if (type === 'scout'){
+    const p = royalEdictPickPort(seed);
+    ed.targetPortId = p ? p.id : null; ed.need = 1;
+    ed.label = 'Strategic Port Scout — ' + (p ? 'scout ' + p.name : 'scout a strategic port');
+    ed.targetText = (p ? p.name : 'strategic port') + ' arrival';
+  } else if (type === 'supply'){
+    ed.need = ROYAL_EDICT_SUPPLY_POWDER;
+    ed.label = 'Military Supply — deliver ' + ROYAL_EDICT_SUPPLY_POWDER + ' gunpowder';
+    ed.targetText = ROYAL_EDICT_SUPPLY_POWDER + ' gunpowder';
+  } else {
+    ed.need = 1; ed.label = 'Key Stronghold — win a siege or defence battle (1)'; ed.targetText = '1 siege/defence victory';
+  }
+  return ed;
+}
+function royalEdictEnsureOffer(){
+  const re = royalEdictEnsureState(); if (!re) return null;
+  if (re.active || re.offer) return re.offer;
+  const ch = royalEdictChannel(); if (!ch) return null;
+  if ((state.dayCount || 0) < (re.cooldownUntilDay || 0)) return null;
+  re.offer = royalEdictBuildOffer();
+  return re.offer;
+}
+function royalEdictActive(){ const re = royalEdictEnsureState(); return re && re.active ? re.active : null; }
+function royalEdictProgressShort(ed){
+  if (!ed) return '';
+  if (ed.type === 'supply') return 'gunpowder ' + Math.min(Math.round(state.powder || 0), ed.need) + '/' + ed.need;
+  if (ed.type === 'scout') return 'arrival ' + Math.min(ed.progress || 0, ed.need || 1) + '/' + (ed.need || 1);
+  return (ed.type === 'sweep' ? 'naval wins ' : 'siege/defence wins ') + Math.min(ed.progress || 0, ed.need || 1) + '/' + (ed.need || 1);
+}
+function royalEdictCanClaim(ed){
+  ed = ed || royalEdictActive(); if (!ed) return false;
+  if (ed.type === 'supply') return (state.powder || 0) >= (ed.need || ROYAL_EDICT_SUPPLY_POWDER);
+  return (ed.progress || 0) >= (ed.need || 1);
+}
+/* ---------- progress hooks (naval victory · siege/defence victory · target port arrival) ---------- */
+function royalEdictProgressAdd(n){
+  const ed = royalEdictActive(); if (!ed) return false;
+  if (ed.type !== 'sweep' && ed.type !== 'siege') return false;
+  ed.progress = Math.min(ed.need || 1, (ed.progress || 0) + (n || 1));
+  if (ed.progress >= (ed.need || 1)) toast((ed.channel === 'chikryeong' ? '👑 Royal Edict' : '📜 Royal Order') + ' objective reached — report completion at Royal Edict', 2600);
+  royalEdictRefreshHud();
+  return true;
+}
+function royalEdictOnNavalWin(b, win){ if (!win) return false; return royalEdictProgressAdd(1); }
+function royalEdictOnLandWin(b, win){ if (!win) return false; if (!(b && b.siege)) return false; return royalEdictProgressAdd(1); }
+function royalEdictOnArrive(p){
+  if (!p || typeof state === 'undefined' || !state) return false;
+  const ed = royalEdictActive(); if (!ed || ed.type !== 'scout') return false;
+  if (ed.targetPortId && ed.targetPortId !== p.id) return false;
+  if ((ed.progress || 0) >= (ed.need || 1)) return false;
+  ed.progress = ed.need || 1;
+  addLog('📜 Strategic port scouted — arrived at ' + p.name);
+  toast('📜 Strategic port scouted — ' + p.name + ' · report completion at Royal Edict', 2800);
+  royalEdictRefreshHud();
+  return true;
+}
+/* ---------- accept · defer · claim · expiry ---------- */
+function royalEdictAccept(){
+  const re = royalEdictEnsureState(); if (!re || !re.offer) return false;
+  const ed = re.offer;
+  ed.acceptedDay = state.dayCount || 0; ed.progress = 0;
+  re.active = ed; re.offer = null;
+  addLog((ed.channel === 'chikryeong' ? '👑 Royal Edict accepted' : '📜 Royal Order accepted') + ' — ' + ed.label + ' (' + ed.chain + ')');
+  toast((ed.channel === 'chikryeong' ? '👑 Royal Edict accepted' : '📜 Royal Order accepted') + ' — ' + ed.label, 2800);
+  sfx('bell');
+  royalEdictCloseModal();
+  if (typeof renderHUD === 'function') renderHUD(true);
+  if (typeof saveGame === 'function') saveGame(true);
+  return true;
+}
+function royalEdictDefer(){
+  const re = royalEdictEnsureState(); if (!re || !re.offer) return false;
+  re.offer.deferCount = (re.offer.deferCount || 0) + 1;
+  toast('📜 Royal command deferred — you can check it again later', 2400);
+  sfx('click');
+  royalEdictCloseModal();
+  if (typeof renderHUD === 'function') renderHUD(true);
+  if (typeof saveGame === 'function') saveGame(true);
+  return true;
+}
+function royalEdictClaim(){
+  const re = royalEdictEnsureState(); if (!re || !re.active) return false;
+  const ed = re.active;
+  if (!royalEdictCanClaim(ed)){
+    toast(ed.type === 'supply' ? ('Need ' + ed.need + ' gunpowder (holding ' + Math.round(state.powder || 0) + ')') : ('Objective not yet met — ' + royalEdictProgressShort(ed)), 2600);
+    return false;
+  }
+  if (ed.type === 'supply') state.powder = Math.max(0, (state.powder || 0) - ed.need);
+  state.silver = (state.silver || 0) + ed.rewardSilver;
+  state.reputation = (state.reputation || 0) + ed.rewardRep;
+  let _up = null;
+  if (state.superior){
+    _up = (typeof superiorAddMerit === 'function') ? superiorAddMerit(ed.rewardMerit) : null;
+    state.superior.trust = clamp((state.superior.trust || 0) + ed.rewardTrust, 0, 100);
+  } else {
+    state.warScore = clamp((state.warScore || 0) + 6, 0, 100);
+    state.reputation = (state.reputation || 0) + 3;
+  }
+  state.stats = state.stats || {};
+  state.stats.royalEdicts = (state.stats.royalEdicts || 0) + 1;
+  state.stats.royalMerit = (state.stats.royalMerit || 0) + ed.rewardMerit;
+  const m = royalEdictMonarch();
+  const _who = royalEdictWho(m);
+  const _kind = ed.channel === 'chikryeong' ? 'Royal Edict' : 'Royal Order';
+  const line = '👑 ' + _who + '\'s ' + _kind + ' completed — ' + ed.label + ' · royal grant +' + fmt(ed.rewardSilver) + ' Ducats · great merit +' + ed.rewardMerit + ' · renown +' + ed.rewardRep + (state.superior ? ' · trust +' + ed.rewardTrust : '');
+  addLog(line);
+  state.history = state.history || [];
+  state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type:'royal', text: line });
+  toast(line, 3200);
+  sfx('win');
+  re.active = null; re.doneCount = (re.doneCount || 0) + 1; re.cycle = (re.cycle || 0) + 1;
+  re.cooldownUntilDay = (state.dayCount || 0) + ROYAL_EDICT_COOLDOWN_DAYS;
+  if (typeof checkRank === 'function') checkRank(true);
+  if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
+  const html = `<div class="bt-res ps-result re-panel" id="re-result" data-state="done" data-channel="${esc(ed.channel)}" data-type="${esc(ed.type)}">
+      <div class="bt-res-hero">👑 <b>${esc(_who)}</b>'s ${esc(_kind)} completed — ${esc(ed.label)}</div>
+      <div class="bt-res-grid">
+        <div><span>Royal grant</span><b id="re-rew-silver">+${fmt(ed.rewardSilver)} Ducats</b></div>
+        <div><span>Great merit</span><b id="re-rew-merit">+${ed.rewardMerit}</b></div>
+        <div><span>Renown</span><b id="re-rew-rep">+${ed.rewardRep}${state.superior ? '' : ' (+3)'}</b></div>
+        <div><span>Trust</span><b id="re-rew-trust">${state.superior ? '+' + ed.rewardTrust : '—'}</b></div>
+        <div><span>Chain</span><b>${esc(ed.chain)}</b></div>
+        <div><span>Next edict</span><b>in ${ROYAL_EDICT_COOLDOWN_DAYS} days</b></div>
+      </div>
+      <div class="bt-res-loot" id="re-result-line">${esc(line)}</div>
+      ${_up ? `<div class="bt-res-loot" id="re-promotion"><b>🎖 Promotion!</b> ${esc(_up.name)}</div>` : ''}
+    </div>`;
+  openSimpleModal('👑 ' + _who + '\'s ' + _kind + ' completed — ' + ed.label, html);
+  if (typeof renderHUD === 'function') renderHUD(true);
+  if (typeof saveGame === 'function') saveGame(true);
+  return true;
+}
+function royalEdictTick(){
+  const re = royalEdictEnsureState(); if (!re) return null;
+  const day = state.dayCount || 0;
+  if (re.active && re.active.deadlineDay && day > re.active.deadlineDay){
+    const ed = re.active;
+    re.active = null; re.cooldownUntilDay = day + ROYAL_EDICT_COOLDOWN_DAYS;
+    state.reputation = Math.max(0, (state.reputation || 0) - 2);
+    if (state.superior) state.superior.trust = clamp((state.superior.trust || 0) - 3, 0, 100);
+    const _lb = (ed.channel === 'chikryeong' ? '👑 Royal Edict' : '📜 Royal Order');
+    addLog('⏳ ' + _lb + ' expired — ' + ed.label + ' (renown -2' + (state.superior ? ' · trust -3' : '') + ')');
+    toast('⏳ ' + _lb + ' expired — ' + ed.label, 2800);
+  }
+  royalEdictEnsureOffer();
+  royalEdictRefreshHud();
+  return re;
+}
+/* ---------- HUD one-line · superior command modal one-line ---------- */
+function royalEdictHudLineHtml(){
+  if (typeof state === 'undefined' || !state || !state.started) return '';
+  const re = royalEdictEnsureState(); if (!re) return '';
+  const ed = re.active || re.offer || royalEdictEnsureOffer();
+  if (!ed) return '';
+  const lb = royalEdictChannelLabel(ed.channel);
+  const st = re.active
+    ? ('in progress · ' + royalEdictProgressShort(ed) + ' · D-' + Math.max(0, (ed.deadlineDay || 0) - (state.dayCount || 0)))
+    : ('awaiting acceptance' + (ed.deferCount ? ' · deferred ' + ed.deferCount : ''));
+  return `<button class="sup-line royal-edict-line" id="royal-edict-line" onclick="openRoyalEdictModal()" title="Royal Edict"><span class="sup-txt">${lb} — ${esc(ed.label)} (${esc(st)})</span><span class="sup-cmd">Royal Edict</span></button>`;
+}
+function royalEdictRefreshHud(){
+  try {
+    const html = royalEdictHudLineHtml();
+    const el = document.getElementById('royal-edict-line');
+    if (el){ if ((el.outerHTML || '') !== html) el.outerHTML = html; return; }
+    if (html && typeof renderHUD === 'function' && state && state.started && document.getElementById('hud-tl')) renderHUD(true);
+  } catch (e){}
+}
+function royalEdictSuperiorHtml(){
+  const re = royalEdictEnsureState(); if (!re) return '';
+  const ch = royalEdictChannel(); if (!ch) return '';
+  const ed = re.active || re.offer || royalEdictEnsureOffer();
+  const m = royalEdictMonarch();
+  const _who = royalEdictWho(m);
+  const head = ch === 'chikryeong'
+    ? `👑 <b>${esc(_who)}'s Royal Edict</b> — delivered directly by court courier`
+    : `📜 <b>Royal Order</b> — ${esc(_who)}'s command comes through <b>${esc(state.superior.name)}</b>`;
+  if (!ed){
+    const cd = Math.max(0, (re.cooldownUntilDay || 0) - (state.dayCount || 0));
+    return `<div class="ps-note" id="sv-royal-edict">${head} · next edict in <b>${cd} day(s)</b></div>`;
+  }
+  const st = re.active
+    ? ('in progress · ' + royalEdictProgressShort(ed) + ' · D-' + Math.max(0, (ed.deadlineDay || 0) - (state.dayCount || 0)))
+    : 'awaiting acceptance';
+  return `<div class="ps-note" id="sv-royal-edict">${head}<br><b>${royalEdictChannelLabel(ed.channel)}</b> — ${esc(ed.label)} · ${esc(st)} <button class="small paper-btn" id="sv-royal-edict-btn" onclick="openRoyalEdictModal()">Check</button></div>`;
+}
+/* ---------- royal edict modal ---------- */
+function royalEdictCloseModal(){ try { closeGenericModal({ skipAutoReport: true }); } catch (e){} }
+function royalEdictModalHtml(){
+  const re = royalEdictEnsureState(); if (!re) return { title: '👑 Royal Edict', html: '' };
+  const m = royalEdictMonarch();
+  const _who = royalEdictWho(m);
+  const portrait = (m.icon && typeof PORTRAITS !== 'undefined' && PORTRAITS[m.icon]) ? `<img class="pt-md" src="${PORTRAITS[m.icon]}" alt="">` : `<div class="pt-md pt-icon-fallback">👑</div>`;
+  const ed = re.active || re.offer || royalEdictEnsureOffer();
+  if (!ed){
+    const ch = royalEdictChannel();
+    const cd = Math.max(0, (re.cooldownUntilDay || 0) - (state.dayCount || 0));
+    const why = !ch ? 'Independent captain — at renown 25+ the court courier brings royal edicts.' : `Next edict in ${cd} day(s)`;
+    return { title: '👑 Royal Edict — ' + _who, html: `<div class="re-panel" id="re-panel" data-state="none"><div class="ps-note" id="re-none">${esc(why)}</div></div>` };
+  }
+  const ch = ed.channel;
+  const lb = royalEdictChannelLabel(ch);
+  const active = !!re.active;
+  const claimable = active && royalEdictCanClaim(ed);
+  const prog = royalEdictProgressShort(ed);
+  const html = `<div class="re-panel" id="re-panel" data-state="${active ? 'active' : 'offer'}" data-channel="${esc(ch)}" data-type="${esc(ed.type)}" data-monarch="${esc(m.id || '')}">
+      <div class="ps-head">${portrait}
+        <div class="ps-say"><p>${esc(_who)}${m.atCourt === false ? '' : ' — the monarch who always holds the court'}</p><p>${esc(ed.chain)}</p></div>
+      </div>
+      <div class="ps-badges">
+        <span class="ps-badge dark" id="re-channel-badge">${lb}</span>
+        <span class="ps-badge">${esc(ed.label)}</span>
+        <span class="ps-badge">📜 Objective ${esc(ed.targetText || '-')}</span>
+      </div>
+      <div class="ps-note" id="re-chain">Chain of command: <b>${esc(ed.chain)}</b> · the monarch stays at court (never sails)</div>
+      <div class="ps-note" id="re-progress">Progress: <b>${esc(prog)}</b>${active && ed.deadlineDay ? ` · deadline D-${Math.max(0, ed.deadlineDay - (state.dayCount || 0))}` : ''}</div>
+      <div class="ps-badges">
+        <span class="ps-badge">💰 Royal grant +${fmt(ed.rewardSilver)} Ducats</span>
+        <span class="ps-badge">🏅 Great merit +${ed.rewardMerit}</span>
+        <span class="ps-badge">⭐ Renown +${ed.rewardRep}</span>
+        <span class="ps-badge">🤝 Trust +${ed.rewardTrust}</span>
+      </div>
+      ${active
+        ? `<div class="ps-acts one"><button class="paper-btn ps-btn" id="re-claim" ${claimable ? '' : 'disabled'} onclick="royalEdictClaim()"><b>👑 Report Completion</b><div class="ps-sub ${claimable ? 'ok' : 'no'}">${claimable ? 'Royal grant · great merit · renown' : 'Objective not met — ' + esc(prog)}</div></button></div>`
+        : `<div class="ps-acts two">
+            <button class="paper-btn ps-btn" id="re-accept" onclick="royalEdictAccept()"><b>✅ Accept</b><div class="ps-sub ok">Begin now · 45-day deadline</div></button>
+            <button class="paper-btn ps-btn" id="re-defer" onclick="royalEdictDefer()"><b>⏸ Defer</b><div class="ps-sub">Check it again later</div></button>
+          </div>`}
+      <button class="small paper-btn ps-back" id="re-close" onclick="royalEdictCloseModal()">← Close</button>
+    </div>`;
+  return { title: '👑 Royal Edict — ' + _who, html };
+}
+function openRoyalEdictModal(){
+  if (!state) return;
+  royalEdictEnsureOffer();
+  const r = royalEdictModalHtml();
+  openSimpleModal(r.title, r.html);
+  sfx('drum');
 }
 
 </script>

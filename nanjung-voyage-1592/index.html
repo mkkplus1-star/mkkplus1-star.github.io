@@ -439,6 +439,11 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 .sup-line{display:flex;align-items:center;gap:4px;margin-top:3px;font-size:10.5px;font-weight:800;color:#1f2d16;background:#e6f0d8;border:1px solid #7a9a5a;border-radius:6px;padding:1px 4px;white-space:nowrap;max-width:100%;cursor:pointer;min-height:0;line-height:1.5}
 .sup-line .sup-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sup-line .sup-cmd{font-size:9.5px;padding:0 5px;border:1px solid var(--gold);border-radius:4px;background:#3a2a16;color:#f6e2c0;font-weight:800;white-space:nowrap;flex-shrink:0}
+
+/* v3.9.60 — 왕명·칙령 HUD 1줄 (상관 줄과 별도 색 · 모바일에서도 static 흐름 유지) */
+.royal-edict-line{background:#f3e6c4;border-color:#b08a3a;color:#3a2a16}
+.royal-edict-line .sup-cmd{background:#6b4310;color:#ffe9b0;border-color:#d9a94a}
+@media (max-width:700px){ .royal-edict-line{position:static;width:auto;max-width:100%;margin-top:3px} }
 @media (max-width:700px){
   .start-opt-row{flex-wrap:wrap;overflow:visible;row-gap:4px}
   .start-opt-lbl{flex:1 0 100%;min-width:0}
@@ -2363,11 +2368,14 @@ function v3910EliteUnion(){
   Object.keys(V3910_ELITE_BY_YEAR).forEach(k => V3910_ELITE_BY_YEAR[k].forEach(id => { if (!s.includes(id)) s.push(id); }));
   return s;
 }
+/* v3.9.60 — 군주 17명 (p8_superior.js MONARCH_IDS 와 동일 목록 · 데이터 스크립트가 먼저 평가되므로 여기에도 둔다) */
+const V3910_MONARCH_IDS = ['seonjo','wanli','hideyoshi','elizabeth','felipe','felipe3','henri','murad','mehmed3','akbar','naresuan','shonei','abbas_i','boris_godunov','al_mansur','idris_alooma','sulayman'];
 function startHeroesForYear(year){
   if (typeof HEROES_MASTER === 'undefined') return [];
   const key = v3910YearKey(year);
   const ids = V3910_ELITE_BY_YEAR[key] || [];
-  return ids.map(id => HEROES_MASTER.find(h => h.id === id)).filter(h => h && isHeroAliveInYear(h, key));
+  const _mon = V3910_MONARCH_IDS;   // v3.9.60 — 군주 17명은 궁정 NPC 전용 (플레이 선택 제외 · 구세이브 로드는 그대로 허용)
+  return ids.map(id => HEROES_MASTER.find(h => h.id === id)).filter(h => h && isHeroAliveInYear(h, key) && _mon.indexOf(h.id) < 0);
 }
 function startHeroExcluded(year){
   const key = v3910YearKey(year);
@@ -6427,6 +6435,7 @@ function advanceDay(){
   if (typeof crewLoyaltyDayTick === 'function') crewLoyaltyDayTick();
   if (typeof superiorServiceCheck === 'function') superiorServiceCheck();   // v3.8.3 — 복무 일수 충족 시 승진
   if (typeof superiorDeadlineCheck === 'function') superiorDeadlineCheck();
+  if (typeof royalEdictTick === 'function') royalEdictTick();   // v3.9.60 — 왕명·칙령 기한·쿨다운·하달 갱신
   if (typeof sqAdvanceDayCheck === 'function') sqAdvanceDayCheck();   // v3.9.3 — 외부 의뢰 기한 만료·진행 동기화
   if (!quietAdvance && typeof superiorPendingReportCheck === 'function') superiorPendingReportCheck();   // v3.8 — 서면 보고 도착 정산
   // v3.5 — 상관 동행 항해 중 돌발 이벤트 (폭풍·밀수단·난파선·해적·발견 단서)
@@ -6847,6 +6856,7 @@ function enterCurrentPort(preferredId){
   if (typeof updatePortSiegeBtn === 'function') updatePortSiegeBtn(p);   // v3.5 — 적대 항구면 ⚔️ 공성전 버튼
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);   // v3.8.7 — 입항 시점에 화물이 충분해졌으면 즉시 납품·보고 단계로
   if (state.superior && typeof superiorCheckArrival === 'function' && !p.virtual) superiorCheckArrival(p);
+  if (typeof royalEdictOnArrive === 'function' && !p.virtual) royalEdictOnArrive(p);   // v3.9.60 — 왕명·칙령 정찰 목표 항구 입항
   // v3.9.38 — 입항 시 옛 상관 실제 항해 위치 동기화 후 재회 확인
   if (typeof updateFormerSuperiorsMovement === 'function') updateFormerSuperiorsMovement();
   // v3.9.36 — 옛 상관 재회 이벤트: 해당 항구 재입항 시 (60일 쿨다운 · 다른 모달 없을 때)
@@ -8242,7 +8252,7 @@ function renderStartHeroes(){
   }
   const _excl = (typeof startHeroExcluded === 'function') ? startHeroExcluded(_year) : 0;
   const _noteEl = document.getElementById('start-era-alive-note');
-  if (_noteEl) _noteEl.textContent = `${_year}년 생존 ${list.length}명 · 사망/미성년/미활동 ${_excl}명 제외`;
+  if (_noteEl) _noteEl.textContent = `${_year}년 생존 ${list.length}명 · 사망/미성년/미활동·군주 ${_excl}명 제외`;   // v3.9.60 — 군주 17명은 궁정 NPC 전용
   const cards = list.map(h => {
     const img = PORTRAITS[h.id];
     return `<div class="hero-card ${selectedHeroId === h.id ? 'selected' : ''}" onclick="selectedHeroId='${h.id}';resetStartRoleOverride();renderStartHeroes();sfx('click')">
@@ -9240,6 +9250,7 @@ function renderHUD(force){
     <div class="tiny" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px;">${status}</div>
     <div class="tiny fleet-line ${sepNow ? (fStolen ? 'stolen' : 'sep') : ''}">${fleetTxt}</div>
     ${(state.superior && typeof superiorHudLineHtml === 'function') ? superiorHudLineHtml() : ''}
+    ${(typeof royalEdictHudLineHtml === 'function') ? royalEdictHudLineHtml() : ''}
     ${(typeof commandHudLineHtml === 'function') ? commandHudLineHtml() : ''}
     ${(typeof sqHudLineHtml === 'function') ? sqHudLineHtml() : ''}</div>`;
   // v3.9.25 — 비례 수리/보급: 포트 퀵바 버튼 실제 가격 표시
@@ -10658,10 +10669,12 @@ function startNavalBattle(enemyName, portId, opts = {}){
       const _ahp = Math.round(_ast.hp * 0.9);
       const _anm = (_v37AllyJoin.source === 'distress' ? (_v37Ally.faction + ' 구원 함선') : (_v37Ally.faction + ' 원군 함선')) + (_v37AllyJoin.count > 1 ? ' ' + (i + 1) : '');
       const _ay = BT_H/2 + (i === 0 ? 168 : -168);
-      ships.push(btMakeShip({ id: 'n' + i, side: 'ally', name: _anm, originName: null, style: _asid, x: 410 - i * 22, y: _ay, heading: 0,
+      const _nal = btMakeShip({ id: 'n' + i, side: 'ally', name: _anm, originName: null, style: _asid, x: 410 - i * 22, y: _ay, heading: 0,
         hp: _ahp, maxHp: _ahp, armor: _ast.armor, gunsSide: _ast.gunsSide, dmg: _ast.dmg * (0.5 + naval / 300) * gunPow * 0.85,
         reloadMax: _ast.reload * 1.08 * _witR, reload: _ast.reload * 0.5 * _witR, speed: _ast.speed * (1 + 0.04 * cabinPower('navigator')), flag: _ast.flag, commandRole: 'ally',
-        npcAlly: true, allyFaction: _v37Ally.faction, captain: _anm }));
+        npcAlly: true, allyFaction: _v37Ally.faction, captain: _anm });
+      _nal.coalitionAlly = true;   // v3.9.60 — 동맹군(명나라 등) 원군 함선: 포획·생포·격침은 동맹군 전리품
+      ships.push(_nal);
       _v37AllyJoin.names.push(_anm);
     }
   }
@@ -11108,7 +11121,7 @@ function btFireSide(shooter, side, target, kind, opts){
     if (opts.lowPow) raw *= 0.5;
     const dmg = Math.max(1, Math.round(raw - target.armor * (kind === 'chain' ? 0.5 : 1)));
     if (hit) hits++;
-    battle.shots.push({ kind, x:mx, y:my, tx, ty, t:0, dur: Math.max(0.12, dist / 520), hit, crit, dmg, raw, targetId: target.id, shooterId: shooter.id, shooterName: shooter.name, side: shooter.side, ally: shooter.side === 'ally' });
+    battle.shots.push({ kind, x:mx, y:my, tx, ty, t:0, dur: Math.max(0.12, dist / 520), hit, crit, dmg, raw, targetId: target.id, shooterId: shooter.id, shooterName: shooter.name, side: shooter.side, ally: shooter.side === 'ally', by: btShipOwnerKind(shooter) });   // v3.9.60 — 마지막 타격 주체
     btSpawn('flash', mx, my, { life: 0.12, size: 9 + Math.random() * 5, col: kind === 'chain' ? '#cfe6ff' : '#ffe08a' });
     btSpawn('smoke', mx, my, { life: 0.9 + Math.random() * 0.6, size: 7 + Math.random() * 4,
       vx: -Math.sin(shooter.heading) * sign * 12 + Math.cos(shooter.heading) * 8, vy: Math.cos(shooter.heading) * sign * 12 + Math.sin(shooter.heading) * 8, col: '228,226,218' });
@@ -11242,10 +11255,11 @@ function btAfterBoard(tgtId, win){
   const ps = battle.playerShip;
   document.getElementById('modal-battle').classList.add('show');
   if (win && tgt && tgt.alive){
-    tgt.alive = false; tgt.sinking = 0.001; tgt.captured = true; tgt.hp = 0;
+    tgt.alive = false; tgt.sinking = 0.001; tgt.captured = true; tgt.hp = 0; tgt.capturedBy = 'player';   // v3.9.60 — 접현 나포는 내 함대 포획
     battle.stats.captured = (battle.stats.captured || 0) + 1;
     btBoomFx(tgt.x, tgt.y, 70); btPop(tgt.x, tgt.y - 34, '나포!', '#ffd76a', 26, true);
     if (tgt.isFlag){
+      battle.capturedBy = 'player';   // v3.9.60 — 내 함대가 기함 나포
       battle.stats.capturedFlag = true;
       battle.ships.forEach(e => { if (e.side === 'enemy' && e.alive){ e.alive = false; e.sinking = 0.5; e.surrendered = true; e.hp = 0; } });
       // v3.9.15 — 구 ⚔️ 일기토 도전 통합: 접현 돌격에서 적 기함 일기토 승리 → 적 사기 붕괴 보상 발동
@@ -11265,11 +11279,12 @@ function btAfterBoard(tgtId, win){
     const _dm = btStatMods();
     const persuade = btBoardPersuadeChance();
     if (tgt && tgt.alive && Math.random() < persuade){
-      tgt.alive = false; tgt.sinking = 0.001; tgt.captured = true; tgt.hp = 0;
+      tgt.alive = false; tgt.sinking = 0.001; tgt.captured = true; tgt.hp = 0; tgt.capturedBy = 'player';
       battle.stats.captured = (battle.stats.captured || 0) + 1;
       btBoomFx(tgt.x, tgt.y, 70); btPop(tgt.x, tgt.y - 34, '설득 나포!', '#ffd76a', 24, true);
       battle.logs.unshift('🗣 설득 나포 성공! 외교 ' + Math.round(_dm.diplo) + ' — ' + tgt.name + ' 선원이 투항했다.');
       if (tgt.isFlag){
+        battle.capturedBy = 'player';
         battle.stats.capturedFlag = true;
         battle.ships.forEach(e => { if (e.side === 'enemy' && e.alive){ e.alive = false; e.sinking = 0.5; e.surrendered = true; e.hp = 0; } });
         battle.banner = { text: '🗣 설득 나포!', life: 2.2, max: 2.2 };
@@ -11671,6 +11686,8 @@ function btStartEnemySurrender(){
   if (!battle || battle.enemySurrendered) return false;
   battle.enemySurrendered = true;
   battle.paused = true;
+  // v3.9.60 — 항복·포획 주체 기록: 적 기함에 마지막으로 타격을 넣은 쪽 (동맹군이 몰아붙였으면 동맹군 전리품)
+  battle.capturedBy = btSurrenderCaptureBy();
   battle.banner = { text: '🏳 적 기함 백기 — 항복 제안!', life: 3, max: 3 };
   battle.logs.unshift('🏳 적 기함이 백기를 들었다 — 항복 제안!');
   toast('🏳 적 기함 백기 — 항복 제안', 2400);
@@ -11739,9 +11756,24 @@ function srOpenEnemyOffer(){
     </div>`);
   sfx('drum');
 }
+/* v3.9.60 — 항복·포획 주체: 적 기함의 마지막 타격 주체 (player | superior | ally) */
+function btSurrenderCaptureBy(){
+  if (!battle) return 'player';
+  const ef = (battle.ships || []).find(s => s.side === 'enemy' && s.isFlag);
+  const by = ef && ef.lastHitBy ? ef.lastHitBy : 'player';
+  if (by === 'ally') return 'ally';
+  if (by === 'superior') return 'superior';
+  return 'player';
+}
 function surrenderAcceptEnemy(){
   if (!battle || !battle.enemySurrendered) return;
   battle.enemySurrenderAccepted = true;
+  // v3.9.60 — 동맹군이 항복시킨 전투: 모달 없이 동맹군 전리품으로 정리 (내 나포·적장 처우 없음)
+  if (battle.capturedBy === 'ally'){
+    if (btEnemySurrenderShips().length){ surrenderHandoverAllEnemyShips(); return; }
+    btFinalizeEnemySurrender(null);
+    return;
+  }
   // v3.9.59 — 부하 신분: 항복 접수 즉시 나포선·적장을 묻지 않고 상관 함대에 자동 인계 (모달 없음)
   if (state && state.superior){ srOpenEnemyShipStep(); return; }
   if (btEnemySurrenderShips().length) srOpenEnemyShipStep();
@@ -11790,6 +11822,8 @@ function srOpenEnemyShipStep(){
   if (!cap.length){ if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep(); else btFinalizeEnemySurrender(null); return; }
   const isSub = !!(state && state.superior);
   const supName = (isSub && state.superior.name) || '상관';
+  // v3.9.60 — 동맹군이 항복시킨 전투: 모달 없이 동맹군 전리품 처리
+  if (battle.capturedBy === 'ally'){ surrenderHandoverAllEnemyShips(); return; }
   // v3.9.59 — 부하 신분: 체크박스·인계 버튼 모달 없이 생존 적선 전부 즉시 상관 함대 자동 인계
   if (isSub){ surrenderHandoverAllEnemyShips(); return; }
   const note = `적이 백기를 들었다. 나포할 적선을 골라 <b>내 함대에 바로 편입</b>할 수 있다. <b>잔여 내구도는 전투 중 남은 그대로</b> 승계된다 — 보관·매각은 항구 조선소에서.`;
@@ -11821,16 +11855,22 @@ function surrenderCaptureEnemyShips(ids){
   if (!list.length){ toast('⚓ 나포할 적선을 선택하세요', 2000); return 0; }
   const isSub = !!(state && state.superior);
   const supName = (isSub && state.superior.name) || '상관';
+  const _allyBy = (b.capturedBy === 'ally');                                  // v3.9.60 — 동맹군 포획
+  const _allyFac = (b.allyJoin && b.allyJoin.faction) || '동맹군';
   b.surrenderShips = b.surrenderShips || [];
   let meritSum = 0, trustSum = 0, silverSum = 0, repSum = 0, poolAdded = 0;   // v3.9.59 — 예비 함대 적립 수
   const captured = [];
+  const allyCaptured = [];
   list.forEach(s => {
     const nm = btSurrenderShipName(s);
     const sh = (typeof SHIPS_MASTER !== 'undefined' ? SHIPS_MASTER.find(x => x.name === nm) : null) || {};
     const mxBase = sh.hp || 120;
     // v3.9.27 — 실제 잔여 내구도 승계 (풀피 편입 금지)
     const remainHp = Math.max(10, Math.round(Math.max(0, s.hp) / Math.max(1, s.maxHp) * mxBase));
-    if (!isSub){
+    if (_allyBy){
+      // v3.9.60 — 동맹군이 항복시킨 적선: 동맹군 전리품 — 내 함대 편입·상관 인계·예비 함대 적립·포상 없음
+      allyCaptured.push({ nm, orig: s.name });
+    } else if (!isSub){
       // v3.9.37 — 나포 편입선은 captured: true 표식 (매각가 40% · 유지비 1.5냥/일)
       if (typeof crewPushShip === 'function') crewPushShip(nm, null, null, remainHp, true); else { state.ships = state.ships || []; state.ships.push(nm); if (typeof shipCapturedEnsure === 'function'){ const _c = shipCapturedEnsure(); _c[_c.length - 1] = true; } }
     } else {
@@ -11848,14 +11888,27 @@ function surrenderCaptureEnemyShips(ids){
   });
   b.surrenderShipName = captured.map(c => c.nm).join(' · ');
   b.surrenderShipOrig = captured[0].orig;
-  if (isSub){
+  if (_allyBy){
+    // v3.9.60 — 동맹군 전리품: 상관 인계·예비 함대·handedOver·captives 증가 0 · 전투 공적·우호도만
+    b.allyTrophies = b.allyTrophies || [];
+    allyCaptured.forEach(x => b.allyTrophies.push({ type: 'ship', nm: x.nm, orig: x.orig, faction: _allyFac }));
+    b.allyTrophyLine = `🤝 동맹군(${_allyFac})이 나포·생포 — 전투 공적·우호도 획득`;
+    state.reputation = (state.reputation || 0) + 1;
+    state.warScore = clamp((state.warScore || 0) + 2, 0, 100);
+    if (typeof diploAdjust === 'function'){ try { diploAdjust(_allyFac, 2); } catch (e){} }
+    const _atxt = `🤝 동맹군(${_allyFac})이 ${captured.map(c => c.nm).join(' · ')} 나포·생포 — 동맹군 전리품 (전투 공적·우호도 획득)`;
+    b.logs.unshift(_atxt);
+    addLog(_atxt);
+    toast(b.allyTrophyLine, 2800);
+  } else if (isSub){
     const _up = (typeof superiorAddMerit === 'function') ? superiorAddMerit(meritSum) : null;
     if (state.superior) state.superior.trust = clamp((state.superior.trust || 0) + trustSum, 0, 100);
     state.silver = (state.silver || 0) + silverSum;
     state.reputation = (state.reputation || 0) + repSum;
     b.surrenderReward = { merit: meritSum, trust: trustSum, silver: silverSum, rep: repSum, n: captured.length, promo: (_up && _up.name) || '' };
     b.surrenderPoolAdded = poolAdded;   // v3.9.59 — 예비 함대 +N척
-    b.surrenderAutoLine = `🫡 나포선 ${captured.length}척 상관 함대 자동 인계 — 포상 은화 +${fmt(silverSum)}냥 (예비 함대 +${poolAdded}척)`;   // v3.9.59 — 결과창 1줄 요약
+    const _hpName = (typeof superiorHomePortLabel === 'function') ? superiorHomePortLabel() : '상관 본진';   // v3.9.60 — 상관 본진(항구)으로 압송·인계 편성
+    b.surrenderAutoLine = `🫡 나포선 ${captured.length}척 상관 본진(${_hpName})으로 압송·인계 편성 — 포상 은화 +${fmt(silverSum)}냥 (예비 함대 +${poolAdded}척)`;   // v3.9.60 — 결과창 1줄 요약
     const nmTxt = captured.map(c => c.nm).join(' · ');
     b.logs.unshift('⚓ ' + nmTxt + ' 나포 — 상관 함대(' + supName + ') 귀속 · 포상 공적 +' + meritSum + ' · 신뢰 +' + trustSum + ' · 명성 +' + repSum + ' · 은화 +' + fmt(silverSum) + '냥 · 예비 함대 +' + poolAdded + '척');
     addLog('⚓ 항복한 적선 ' + captured.length + '척 나포 — 상관 함대(' + supName + ') 귀속 · 포상 공적 +' + meritSum + ' · 신뢰 +' + trustSum + ' · 은화 +' + fmt(silverSum) + '냥 · 예비 함대 +' + poolAdded + '척');
@@ -11911,6 +11964,8 @@ function srOpenEnemyCmdStep(){
   const sub = (typeof captureReqShort === 'function') ? captureReqShort(info) : '';
   const com = battle.enemyCom || {};
   const isSub = !!(state && state.superior);
+  // v3.9.60 — 동맹군이 항복시킨 적장: 동맹군 전리품 — 내 처분 모달 없음
+  if (battle.capturedBy === 'ally'){ btFinalizeEnemySurrender('ally'); return; }
   // v3.9.59 — 부하 신분: 적장도 묻지 않고 상관께 자동 압송·인계 (선택·등용 건의 없음)
   if (isSub){ btFinalizeEnemySurrender('handover'); return; }
   srOpen('enemy_cmd', '🤝 항복 수용 — 적장 처우', `<div id="sr-enemy-cmd">
@@ -11947,8 +12002,11 @@ function btFinalizeEnemySurrender(cmd){
   if (!battle || !battle.enemySurrenderAccepted) return;
   const b = battle;
   closeSurrenderModal();
+  // v3.9.60 — 동맹군이 항복시킨 전투: 적장도 동맹군 전리품 (상관 인계·내 포로·handedOver 0)
+  const _allyCap = (b.capturedBy === 'ally');
+  if (_allyCap){ const _hc = !!(b._surCaptive || btSurrenderCaptiveInfo()); cmd = _hc ? 'ally' : null; }
   // v3.9.59 — 부하 신분: 항복 적장은 무엇을 골랐든 상관께 자동 압송·인계
-  if (state && state.superior){ const _hasCap = !!(b._surCaptive || btSurrenderCaptiveInfo()); cmd = _hasCap ? 'handover' : ((cmd === 'hold' || cmd === 'release' || cmd === 'recruit' || cmd === 'handover') ? null : cmd); }
+  else if (state && state.superior){ const _hasCap = !!(b._surCaptive || btSurrenderCaptiveInfo()); cmd = _hasCap ? 'handover' : ((cmd === 'hold' || cmd === 'release' || cmd === 'recruit' || cmd === 'handover') ? null : cmd); }
   b.surrenderCmd = cmd || null;
   if (typeof growthOnSurrender === 'function') growthOnSurrender(cmd);   // v3.9.29 — 항복 수용·포로 처리: 외교 XP
   const info = b._surCaptive || btSurrenderCaptiveInfo();
@@ -11966,6 +12024,16 @@ function btFinalizeEnemySurrender(cmd){
     state.reputation = (state.reputation || 0) + 3;
     try { if (typeof diploAdjust === 'function' && b.enemyCom.faction) diploAdjust(b.enemyCom.faction, 6); } catch (e){}
     if (typeof v35History === 'function') v35History('release', `🕊 적장 ${b.enemyCom.name} 석방 — 백기 항복 후 풀어줌 (명성 +3 · ${b.enemyCom.faction} 우호 +6)`);
+  } else if (cmd === 'ally' && info){   // v3.9.60 — 동맹군이 생포한 적장: 동맹군 전리품
+    info.capturedBy = 'ally'; info.allyFaction = (b.allyJoin && b.allyJoin.faction) || '동맹군';
+    b.allyCaptive = info;
+    b.allyTrophyLine = `🤝 동맹군(${info.allyFaction})이 나포·생포 — 전투 공적·우호도 획득`;
+    state.reputation = (state.reputation || 0) + 1;
+    state.warScore = clamp((state.warScore || 0) + 2, 0, 100);
+    if (typeof diploAdjust === 'function'){ try { diploAdjust(info.allyFaction, 2); } catch (e){} }
+    const _atxt = `🤝 동맹군(${info.allyFaction})이 적장 ${info.name} 생포 — 동맹군 전리품 (전투 공적·우호도 획득)`;
+    if (typeof v35History === 'function') v35History('ally-prize', _atxt);
+    addLog(_atxt);
   } else if (cmd === 'handover' && info){   // v3.9.56 — 부하 신분: 적장을 상관께 압송·인계
     b.surrenderCaptive = info;
     b.surrenderHandoverReward = (typeof cpHandoverReward === 'function') ? cpHandoverReward(info) : null;
@@ -12011,8 +12079,17 @@ function btPop(x, y, text, col, size, crit){
   if (battle.pops.length > 36) battle.pops.shift();
   battle.pops.push({ x, y, text, col: col || '#fff1c2', size: size || 18, life: 1.05, maxLife: 1.05 });
 }
+/* v3.9.60 — 함선 주체 구분: 내 함대(player) · 상관 함대(superior) · 동맹군(ally, 명나라 등 원군) */
+function btShipOwnerKind(s){
+  if (!s) return 'player';
+  if (s.coalitionAlly) return 'ally';
+  if (s.superiorFlagship || s.govEscort) return 'superior';
+  return 'player';
+}
 function btDamage(target, dmg, o){
   if (!target || !target.alive || !(dmg > 0)) return;
+  // v3.9.60 — 적선에 마지막으로 타격을 가한 주체 기록 (플레이어·상관·동맹군)
+  if (o && o.by && target.side === 'enemy') target.lastHitBy = o.by;
   // v3.8.4 — 통솔: 아군 전 함선(기함·호위함·원군) 피해 경감 (lead/500, 최대 20%)
   // v3.8.6 — 시공의 섬 현장 안전지킴이 버프: 다음 해전 아군 피해 ×0.8
   if (battle && target.side === 'ally') dmg = dmg * (1 - btStatMods().leadArmor) * ((target.capDmgTaken) ? target.capDmgTaken : 1) * ((typeof collabHazmatMult === 'function') ? collabHazmatMult() : 1);   // v3.9.24 — 함장 피해 저항
@@ -12029,6 +12106,16 @@ function btSinkShip(s, cause){
   s.alive = false; s.hp = 0; s.sinking = 0.001;
   if (s.side === 'enemy'){
     battle.stats.sunk = (battle.stats.sunk || 0) + 1;
+    // v3.9.60 — 격침 주체 기록: 동맹군(명나라 등)이 마지막 타격을 넣었으면 동맹군 전과로 분리
+    s.sunkBy = s.lastHitBy || 'player';
+    if (s.sunkBy === 'ally'){
+      battle.stats.sunkAlly = (battle.stats.sunkAlly || 0) + 1;
+      battle.allyTrophies = battle.allyTrophies || [];
+      battle.allyTrophies.push({ type: 'sunk', name: s.name, faction: (battle.allyJoin && battle.allyJoin.faction) || '동맹군' });
+      battle.logs.unshift('🤝 동맹군이 ' + s.name + ' 격침 — 동맹군 전과');
+    } else {
+      battle.stats.sunkPlayer = (battle.stats.sunkPlayer || 0) + 1;
+    }
     btPop(s.x, s.y - s.len * 0.5, cause === 'board' ? '나포!' : '격침!', '#ffd76a', 23, true);
     battle.logs.unshift('💥 ' + s.name + ' ' + (cause === 'board' ? '나포!' : '격침!'));
     if (s.isFlag) battle.shake = Math.max(battle.shake, 0.45);
@@ -12304,7 +12391,7 @@ function btCheckRams(){
       if (rammer){
         const victim = rammer === a ? b : a;
         const dmg = Math.round((rammer.isFlag ? 16 : 10) * (battle.war ? 1.2 : 1) + rand(0, 4));
-        btDamage(victim, dmg, { cause: 'ram', byPlayer: false });
+        btDamage(victim, dmg, { cause: 'ram', byPlayer: false, by: btShipOwnerKind(rammer) });
         if (victim.alive){ victim.status.flood = Math.max(victim.status.flood, 5); btPop(victim.x, victim.y - 30, '충각! 침수!', '#ff8a5a', 21, true); }
         btDamage(rammer, Math.round(4 + rand(0, 3)), { cause: 'ram', byPlayer: false });
         rammer.ramCd = 6; rammer.ai.ramCd = 6; rammer.ai.mode = 'broadside'; rammer.ai.ramT = 0;
@@ -12335,7 +12422,7 @@ function btApplyShotHit(sh, tgt){
     tgt.status.sail = Math.max(tgt.status.sail, 8);
     btPop(tgt.x, tgt.y - 26, '돛 손상!', '#bfe3ff', 20, true);
   }
-  btDamage(tgt, dmg, { cause: sh.kind, byPlayer: sh.ally && !ff && tgt.side === 'enemy' });
+  btDamage(tgt, dmg, { cause: sh.kind, byPlayer: sh.ally && !ff && tgt.side === 'enemy', by: (tgt.side === 'enemy' && !ff) ? (sh.by || 'player') : null });
   if (ff){
     if (tgt.side === 'ally'){
       battle.stats.friendlyFire = (battle.stats.friendlyFire || 0) + 1;
@@ -12385,7 +12472,7 @@ function btFireShipExplode(f){
       // v3.8.4 — 지략: 화공선 피해 +wit×0.4% (발동 실패 시 절반) + 기존 26+naval×0.18
       const _power = (f.witPower || 1) * (f.success === false ? 0.5 : 1);
       const dmg = Math.max(4, Math.round((15 + (state.player.naval || 0) * 0.10) * _power * (1 - d / (R * 1.7)) * rand(0.85, 1.15)));
-      btDamage(e, dmg, { cause: 'fire', byPlayer: true });
+      btDamage(e, dmg, { cause: 'fire', byPlayer: true, by: 'player' });
       if (e.alive){ e.status.fire = Math.max(e.status.fire, 3.0); btPop(e.x, e.y - 30, '화재!', '#ff9a3c', 22, true); }
       any = true;
     }
@@ -12595,27 +12682,33 @@ function finishBattle(win, opts){
     if (refusePen) addLog('⚔ 항복 거부 후 격침 — 명성 −' + refusePen);
     sfx('win');
     let _surrShipNote = ' · 🏳 배 포기(방기)';
+    const _allyFac = (b.allyJoin && b.allyJoin.faction) || '동맹군';   // v3.9.60 — 동맹군(명나라 등) 전리품 구분
+    const _allyBy = (b.capturedBy === 'ally');
     if (surr && b.surrenderShipName){
       const _capList = (Array.isArray(b.surrenderShips) && b.surrenderShips.length) ? b.surrenderShips : null;
       const _namesTxt = _capList ? _capList.map(x => esc(x.nm)).join(' · ') : esc(b.surrenderShipName);
       const _cntTxt = _capList ? ` (${_capList.length}척)` : '';
-      if (state.superior && b.surrenderReward){
+      if (_allyBy){
+        _surrShipNote = ` · 🤝 <b>${_namesTxt}</b>${_cntTxt} 나포·생포 → 동맹군(${esc(_allyFac)}) 전리품 (내 함대·상관 인계·예비 함대 0)`;
+      } else if (state.superior && b.surrenderReward){
         _surrShipNote = ` · ⚓ <b>${_namesTxt}</b>${_cntTxt} 나포 → 상관 함대(${esc(state.superior.name)}) 귀속 · 포상 공적 +${b.surrenderReward.merit} · 신뢰 +${b.surrenderReward.trust} · 명성 +${b.surrenderReward.rep} · 은화 +${fmt(b.surrenderReward.silver)}냥`;
       } else {
         _surrShipNote = ` · ⚓ <b>${_namesTxt}</b>${_cntTxt} 나포 → 내 함대 편입 (잔여 내구 승계 · 보관·매각은 항구 조선소)`;
       }
     }
-    const _surrCmdNote = b.surrenderCmd === 'hold' ? ` · ⛓ 적장 ${esc((b.surrenderCaptive || {}).name || (b.enemyCom || {}).name || '')} 포로 압송` : b.surrenderCmd === 'release' ? ` · 🕊 적장 ${esc((b.enemyCom || {}).name || '')} 석방 (명성 +3 · 우호 +6)` : b.surrenderCmd === 'recruit' ? ` · 🤝 적장 ${esc((b.surrenderCaptive || {}).name || '')} 즉시 등용 시도` : b.surrenderCmd === 'handover' ? ` · 🫡 적장 ${esc((b.surrenderCaptive || {}).name || '')} 상관께 압송·인계${b.surrenderHandoverReward ? ` (공적 +${b.surrenderHandoverReward.merit} · 신뢰 +${b.surrenderHandoverReward.trust} · 명성 +${b.surrenderHandoverReward.rep} · 은화 +${b.surrenderHandoverReward.silver}냥)` : ''}` : '';
+    const _surrCmdNote = b.surrenderCmd === 'hold' ? ` · ⛓ 적장 ${esc((b.surrenderCaptive || {}).name || (b.enemyCom || {}).name || '')} 포로 압송` : b.surrenderCmd === 'release' ? ` · 🕊 적장 ${esc((b.enemyCom || {}).name || '')} 석방 (명성 +3 · 우호 +6)` : b.surrenderCmd === 'recruit' ? ` · 🤝 적장 ${esc((b.surrenderCaptive || {}).name || '')} 즉시 등용 시도` : b.surrenderCmd === 'ally' ? ` · 🤝 적장 ${esc((b.allyCaptive || {}).name || (b.enemyCom || {}).name || '')} 동맹군(${esc(_allyFac)}) 생포` : b.surrenderCmd === 'handover' ? ` · 🫡 적장 ${esc((b.surrenderCaptive || {}).name || '')} 상관께 압송·인계${b.surrenderHandoverReward ? ` (공적 +${b.surrenderHandoverReward.merit} · 신뢰 +${b.surrenderHandoverReward.trust} · 명성 +${b.surrenderHandoverReward.rep} · 은화 +${b.surrenderHandoverReward.silver}냥)` : ''}` : '';
     const _surrHtml = `${surr ? `<div class="bt-res-loot" id="bt-res-surrender"><b>🏳 항복 수용</b> — 무혈 승리 (추가 피해 없음)${_surrShipNote}${_surrCmdNote}</div>` : ''}${refusePen ? `<div class="bt-res-loot" id="bt-res-refuse-pen"><b>⚔ 항복 거부 후 격침</b> — 백기를 무시하고 격침했다 · 명성 −${refusePen}</div>` : ''}`;
-    // v3.9.59 — 나포선 자동 인계 1줄 · 자격 충족 시 🎁 함선 하사 제안
-    const _surrAutoHtml = (surr && state.superior && b.surrenderAutoLine) ? `<div class="bt-res-loot" id="bt-auto-handover-ships">${b.surrenderAutoLine}</div>` : '';
-    const _grantOfferHtml = (surr && state.superior && b.surrenderReward && typeof superiorShipGrantOfferHtml === 'function') ? superiorShipGrantOfferHtml() : '';
+    // v3.9.60 — 동맹군(명나라 등) 전리품 분리 표시 — 내 함대(플레이어) 포획·생포와 구분
+    const _allyHtml = `${b.allyTrophyLine ? `<div class="bt-res-loot" id="bt-res-ally-prize">${esc(b.allyTrophyLine)}</div><div class="tiny" id="bt-res-ally-prize-note">동맹군 전리품 — 상관 인계·예비 함대·내 포로 0</div>` : ''}${(b.stats.sunkAlly || 0) ? `<div class="bt-res-loot" id="bt-res-ally-sunk">🤝 동맹군(${esc(_allyFac)})이 격침 ${b.stats.sunkAlly}척 — 동맹군 전과</div>` : ''}`;
+    // v3.9.59 — 나포선 자동 인계 1줄 · 자격 충족 시 🎁 함선 하사 제안 (동맹군 전리품일 때는 자동 인계·하사 제안 없음)
+    const _surrAutoHtml = (surr && state.superior && b.surrenderAutoLine && !_allyBy) ? `<div class="bt-res-loot" id="bt-auto-handover-ships">${b.surrenderAutoLine}</div>` : '';
+    const _grantOfferHtml = (surr && state.superior && b.surrenderReward && !_allyBy && typeof superiorShipGrantOfferHtml === 'function') ? superiorShipGrantOfferHtml() : '';
     const _resTitle = surr ? ('🏳 적 항복 수용 — ' + b.enemyName) : (fled ? '🏳 적 함대 도주 — 전선 확보' : ('🏆 해전 승리 — ' + b.enemyName));
     if (!(opts && opts.skipModal)) openSimpleModal(_resTitle, `<div class="bt-res" id="bt-result" data-win="1"${fled ? ' data-enemy-fled="1"' : ''}${surr ? ' data-surrender="1"' : ''}>
       <div class="bt-res-hero">${surr ? `🏳 <b>${esc(b.enemyName)}</b> 항복 수용 — 무혈 승리!` : (fled ? `🏳 <b>${esc(b.enemyName)}</b> 도주 — 전선 확보!` : `⚓ <b>${esc(b.enemyName)}</b> 격파!`)}${b.enemyCom && b.enemyCom.name ? ` <span class="tiny" id="bt-res-com">— 적장 ${esc(b.enemyCom.name)} (${esc(b.enemyCom.faction || '')} 장수)</span>` : ''}</div>
       ${fled ? `<div class="bt-res-loot" id="bt-res-fled">🏳 적이 해역 경계 밖으로 도주했다 — 격침·나포·전리품은 일부만 인정 (전선 확보 승리 · 명성·전황은 지급)</div>` : ''}
       <div class="bt-res-grid">
-        <div><span>격침</span><b id="bt-res-sunk">${sunk}척</b></div>
+        <div><span>격침</span><b id="bt-res-sunk">${sunk}척${(b.stats.sunkAlly || 0) ? ` <span class="tiny">(동맹 ${b.stats.sunkAlly})</span>` : ''}</b></div>
         <div><span>나포</span><b id="bt-res-captured">${cap}척</b></div>
         <div><span>입힌 피해</span><b id="bt-res-dealt">${fmt(b.stats.dealt)}</b></div>
         <div><span>받은 피해</span><b id="bt-res-taken">${fmt(b.stats.taken)}</b></div>
@@ -12625,7 +12718,7 @@ function finishBattle(win, opts){
       </div>
       <div class="bt-res-loot"><b>전리품</b> — ${lootParts.join(' · ')}<br>명성 ${repNet >= 0 ? '+' + repNet : repNet} · 전황 +${warPt} · 승리 ${state.stats.wins}회</div>
       ${(b.fleetType && b.fleetType !== 'combat') ? `<div class="tiny bt-res-sub" id="bt-res-type">${btFleetTypeLabel(b.fleetType)} — 은화 ×${(_fti.silverMul || 1).toFixed(2)} · 전리품 ×${(_fti.lootMul || 1).toFixed(2)}</div>` : ''}
-      ${_surrHtml}${_surrAutoHtml}${_grantOfferHtml}
+      ${_surrHtml}${_allyHtml}${_surrAutoHtml}${_grantOfferHtml}
       ${_v37Html}
       ${_growthHtml}
       ${rankNote}
@@ -12693,6 +12786,7 @@ function finishBattle(win, opts){
   if (typeof celebOnNavalFinish === 'function') celebOnNavalFinish(b, !!win);   // v3.9.2 — 유명인 연계 해전(해적 소탕·은선 추적) 진행
   if (typeof campaignOnNavalFinish === 'function') campaignOnNavalFinish(b, !!win);   // v3.9.51 — 메인 스토리 캠페인 해전 승리 목표 복구(누락 훅)
   if (typeof sqOnNavalFinish === 'function') sqOnNavalFinish(b, !!win);         // v3.9.3 — 외부 의뢰 토벌 진행
+  if (typeof royalEdictOnNavalWin === 'function') royalEdictOnNavalWin(b, !!win);   // v3.9.60 — 왕명·칙령 제해권 토벌 진행
   if (!win && _v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') v36SuperiorBattleDeathRoll(false, _v36Ctx);   // v3.6 — 패배·중상 8%
   if (typeof shipHpsEnsure === 'function') shipHpsEnsure();   // v3.9.25 — 기함 HP 미러 동기
   checkRegions(); renderHUD(true); saveGame(true);
@@ -15123,6 +15217,7 @@ function superiorMainHtml(){
     ${_comp ? `<div class="sv-mission" id="sv-companion-now"><b>⚓ 동행 중 — ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} 기착 · ${esc(_comp.kindLabel || '상관 동행')}</b><span>${_comp.stops.map(x => (x.visited ? '✓' : '·') + esc((getPort(x.id) || {}).name || '-')).join(' ')}</span></div>${_compBrief ? `<div class="sv-brief" id="sv-companion-brief">${esc(_compBrief)}</div>` : ''}` : ''}
     ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 수행 중 — ${esc(m.label)}</b><span>봉급 ${m.rewardSilver}냥 · 공적 +${m.rewardMerit}${m.deadlineDay ? ' · 기한 ' + Math.max(0, m.deadlineDay - state.dayCount) + '일' : ''}</span>${superiorDelegateCardHtml(m)}</div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
     ${s.pendingReport ? `<div class="sv-mission" id="sv-pending-report"><b>✉️ ${esc(superiorPendingReportLine())}</b><span>${esc(s.pendingReport.label)} · D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}</span></div><div class="ps-note" id="sv-pending-note">✉️ 서면 보고서 이동 중 (D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}) — 정산 후 새 임무 가능</div>` : ''}
+    ${(typeof royalEdictSuperiorHtml === 'function') ? royalEdictSuperiorHtml() : ''}
     <div class="sv-acts">
       <button class="paper-btn sv-act" id="sv-act-voyage" ${_voyageDis} onclick="superiorVoyage()"><span class="lb">${esc(_voyageLb)}</span><span class="sub ${_voyageDis ? 'no' : 'ok'}">${esc(_voyageSub)}</span></button>
       ${(_unlocked || m) ? `<button class="paper-btn sv-act" id="sv-act-mission" ${(!_unlocked ? false : (s.pendingReport || (!m && !_handReady))) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">${_unlocked ? '📋 개인 임무' : '📋 진행 중 임무'}</span><span class="sub">${esc(_missionSub)}</span></button>` : ''}
@@ -15204,9 +15299,11 @@ function superiorActivityRadiusLabel(sup){           // 상관 명령 UI 1줄 �
   if (idx === 1) return '중거리';
   return '전 세계 자유';
 }
-function superiorOnFlagship(){                       // 견습(지휘 0척) = 상관 기함 탑승 — 같은 배
+function superiorOnFlagship(){                       // 견습(지휘 0척) = 상관 기함 탑승 — 같은 배 (v3.9.60 — 단독 개인 임무 중에는 false: 단일 판정)
   const s = state && state.superior;
-  return !!(s && typeof superiorRankIdx === 'function' && superiorRankIdx(s.merit || 0, superiorServiceDays(s)) === 0);
+  if (!s) return false;
+  if (typeof superiorRankIdx !== 'function' || superiorRankIdx(s.merit || 0, superiorServiceDays(s)) !== 0) return false;
+  return superiorIsFleetAccompanied();
 }
 /* v3.9.13 — 부하(상관 휘하) 직급별 관선 호위 함선 수 (소속 세력 관선 · 개인 소유 아님)
    견습(0)·갑판장(1) 1척 · 편대장(2) 2척 · 부제독(3) 3척 · 총사령관(4) 4척 정예 */
@@ -15244,18 +15341,30 @@ function govEscortText(){
 }
 /* v3.9.15 — 상관 함대(상관 기함·관선 호위) 출격 조건: 동행(⭐ 상관 동행·동행 항해) · 보급 호송 임무 · 아군 원군/상관 동반 이벤트 때만.
    단독 항해·단독 정찰·단독 조달·단독 의뢰 토벌 등 단독 출항 해전에서는 상관 함대 0척 — 내 배(+보유 함선)만 참전 */
-function govFleetAccompaniedForBattle(opts){
+/* v3.9.60 — 함대 동행 단일 판정 (Single Source of Truth)
+   해전(govFleetAccompaniedForBattle) · 보고(superiorCanReportNow) · 지도 상관 위치 동기화(superiorCheckArrival) ·
+   superiorAccompanied() · superiorOnFlagship() 가 모두 이 함수만 호출한다.
+   규칙:
+    ① 단독 개인 임무(patrol/spy/trade/assault, 위임 아님) 진행 중이면 최우선 단독(false) — 구세이브에 companionVoyage가 남아 있어도 단독 우선
+    ② 동행 원정(companionVoyage) 활성 → true
+    ③ 동행 항해 임무(voyage) → true
+    ④ 보급 호송(convoy) → true
+    ⑤ 견습(rankIdx 0)은 상관 기함 탑승 — 같은 함대(true). 단 ① 단독 개인 임무 중에는 false (혼자 수행한 임무는 본진 복귀·보고)
+    ⑥ 아군 원군 합류·상관 동반 이벤트(opts.allyJoin / opts.withSuperior) → true
+   ※ 단독 = 상관 기함만 빠짐. 플레이어 보유 함선(state.ships, 직급 한도 안)은 그대로 전부 출전한다. */
+function superiorIsFleetAccompanied(opts){
   const s = state && state.superior; if (!s) return false;
-  // v3.9.57 — 동행 원정(companionVoyage)이 실제로 진행 중이면 개인 임무가 병행 중이어도 같은 함대다
-  //   → 상관 기함·관선 호위 참전 (아래 단독 개인 임무 컷보다 먼저 판정 · v3.9.30 동행 규칙과 일치)
-  if (s.companionVoyage) return true;
-  // v3.9.27 — 개인 임무(단독 파견) 중에는 상관 함대 미동행 (보급 호송만 예외)
-  // v3.9.37 — 부하 배 위임(delegated) 중에는 단독 개인 임무가 아니므로 일반 항해처럼 동행 판정
-  if (s.mission && s.mission.type !== 'voyage' && !s.mission.delegated) return s.mission.type === 'convoy';
-  if (typeof superiorAccompanied === 'function' && superiorAccompanied()) return true;
-  if (s.mission && s.mission.type === 'convoy') return true;
-  if (opts && (opts.allyJoin || opts.withSuperior)) return true;
+  const m = s.mission || null;
+  if (m && !m.delegated && ['patrol', 'spy', 'trade', 'assault'].indexOf(m.type) >= 0) return false;   // ① 단독 개인 임무 최우선
+  if (s.companionVoyage) return true;                                                                    // ② 동행 원정
+  if (m && m.type === 'voyage') return true;                                                             // ③ 동행 항해 임무
+  if (m && m.type === 'convoy') return true;                                                             // ④ 보급 호송
+  if (typeof superiorRankIdx === 'function' && superiorRankIdx(s.merit || 0, superiorServiceDays(s)) === 0) return true;   // ⑤ 견습 기함 탑승
+  if (opts && (opts.allyJoin || opts.withSuperior)) return true;                                         // ⑥ 원군·상관 동반 이벤트
   return false;
+}
+function govFleetAccompaniedForBattle(opts){
+  return superiorIsFleetAccompanied(opts);   // v3.9.60 — 단일 판정 위임
 }
 function govEscortModalText(){
   const s = state && state.superior; if (!s) return '';
@@ -15875,7 +15984,14 @@ function superiorMissionMenu(type){
     return;
   }
   if (s.mission && s.mission.stage === 'report' && !type){ closeSuperiorModal(); superiorReportPrompt(); return; }   // v3.8 후속 — 해전·육전 승리 후 결과창을 닫아도 상관 명령에서 바로 보고
-  if (type){ s.mission = superiorMakeMission(type); if (!s.companionVoyage && s.mission && s.mission.type !== 'voyage') s.accompanied = false; }   // v3.9.57 — 단독 개인 임무 시작: 잔류 동행 플래그 해제
+  if (type){
+    s.mission = superiorMakeMission(type);
+    if (s.mission && ['patrol', 'spy', 'trade', 'assault'].indexOf(s.mission.type) >= 0){
+      // v3.9.60 — 단독 개인 임무 시작: 동행 원정(companionVoyage)·동행 플래그 자동 정리 + 안내
+      if (s.companionVoyage){ s.companionVoyage = null; toast('📋 단독 개인 임무 수락 — 상관 동행 원정은 해제된다 (상관은 본진에 남는다)', 2800); }
+      s.accompanied = false;
+    } else if (!s.companionVoyage && s.mission && s.mission.type !== 'voyage') s.accompanied = false;
+  }
   else if (!s.mission){
     // v3.9.31 — 무음 자동 배정 폐지: 하달 대기 후보가 있으면(닫기로 보류해 둔 후보 포함) 그 하달 팝업을 다시 연다
     if (s.pendingHanddown){
@@ -16023,7 +16139,11 @@ function superiorHanddownAccept(){
   s.mission = m;
   s.pendingHanddown = null;
   s.handdownRefusals = 0;   // v3.9.31 — 수락 시 연속 보류 횟수 리셋
-  if (!s.companionVoyage && m.type !== 'voyage') s.accompanied = false;   // v3.9.57 — 단독 개인 임무 수락: 잔류 동행 플래그 해제
+  if (['patrol', 'spy', 'trade', 'assault'].indexOf(m.type) >= 0){
+    // v3.9.60 — 단독 개인 임무 수락: 동행 원정(companionVoyage)·동행 플래그 자동 정리 + 안내
+    if (s.companionVoyage){ s.companionVoyage = null; toast('📋 단독 개인 임무 수락 — 상관 동행 원정은 해제된다 (상관은 본진에 남는다)', 2800); }
+    s.accompanied = false;
+  } else if (!s.companionVoyage && m.type !== 'voyage') s.accompanied = false;
   addLog('📜 함장 하달 수락 — ' + m.label);
   toast('📜 함장 하달 수락 — ' + m.label, 2800);
   closeHanddownModal();
@@ -16323,14 +16443,7 @@ function superiorBlocksRoute(){
 
 /* ---------- 보고 분기 (v3.8: 정직 보고 단일 · 상관 항구/동행 시에만 즉시 · 원거리 복귀/서면 보고) ---------- */
 function superiorAccompanied(){
-  const s = state && state.superior; if (!s) return false;
-  // v3.9.30 — 동행 원정(companionVoyage)이 실제로 진행 중이면 개인 임무가 병행 중이어도 같은 함대(동행)다
-  if (s.companionVoyage) return true;
-  // v3.9.57 — 실제로 진행 중인 동행 원정·동행 항해(voyage 임무)가 있을 때만 동행이다.
-  //   s.accompanied 는 동행 원정 시작 때 함께 켜지는 보조 플래그라 잔류해도 그 자체로는 동행 근거가 되지 않는다
-  //   (v3.9.27 — 단독 개인 임무 중에는 동행 플래그가 남아 있어도 동행 아님 · v3.9.37 — 위임(delegated) 중에는 개인 임무가 동행 판정을 막지 않음)
-  if (s.mission && s.mission.type === 'voyage') return true;
-  return false;
+  return superiorIsFleetAccompanied();   // v3.9.60 — 단일 판정 위임 (보고·해전·지도·기함 탑승 모두 같은 답)
 }
 function superiorHomePort(){
   const s = state && state.superior; if (!s) return null;
@@ -16339,13 +16452,18 @@ function superiorHomePort(){
   s.homePortId = s.portId;
   return getPort(s.portId) || null;
 }
+/* v3.9.60 — 상관 본진 항구 이름 (자동 압송·인계 문구용 — 상관이 옆에 있는 것처럼 보이지 않게 '상관 본진(항구명)으로 압송·인계 편성') */
+function superiorHomePortLabel(){
+  try { const hp = superiorCurrentPort(); if (hp && hp.name) return hp.name; } catch (e){}
+  return '상관 본진';
+}
 function superiorReportAtHome(){
   const hp = superiorCurrentPort(); if (!hp) return false;
   // v3.9.58 — 상관 항구에 실제로 정박 중(state.docked)일 때만(항해 중 curPort=출발 항구로 원격 즉시 보고되던 문제 방지)
   if (typeof playerDockedAtPort === 'function') return playerDockedAtPort(hp.id);
   return !!(state.player.curPort === hp.id && state.docked === true);
 }
-function superiorCanReportNow(){ return superiorOnFlagship() || superiorAccompanied() || superiorReportAtHome(); }
+function superiorCanReportNow(){ return superiorIsFleetAccompanied() || superiorReportAtHome(); }   // v3.9.60 — 단일 판정 + 상관 항구 정박
 function superiorPendingReportLine(){
   const s = state && state.superior; const pr = s && s.pendingReport; if (!pr) return '';
   return `✉️ 서면 이동 중 (D-${Math.max(0, pr.dueDay - (state.dayCount || 0))})`;
@@ -16452,7 +16570,7 @@ function superiorReportResolve(mode){
   if (!superiorCanReportNow()){ toast('상관 항구로 복귀해 직접 보고해야 합니다', 2600); return false; }
   const m = s.mission;
   // v3.9.57 — s.mission = null 로 비우기 전에 같은 함대(동행)인지 확정해 둔다
-  const _syncSupPort = !!(s.companionVoyage || m.type === 'voyage' || superiorOnFlagship());
+  const _syncSupPort = superiorIsFleetAccompanied();   // v3.9.60 — 단일 판정 (동행·기함 탑승만 같은 함대)
   // v3.8 — 일부 횡령 선택지 삭제: 보고는 정직 보고 하나뿐
   let merit = superiorReportMeritLeft(m), trust = m.trust || 3, silver = m.rewardSilver;
   const note = '📜 임무 보고 — 신뢰·공적 온전히 인정';
@@ -16742,9 +16860,7 @@ function superiorCheckArrival(p){
   //   기착지마다 s.portId·homePortId 동기화. (v3.9.27 단독 개인 임무 — 동행 없음 — 일 때만 상관 항구 고정)
   // v3.9.57 — 동행 인정: 동행 원정(companionVoyage) · 동행 항해(voyage 임무) · 상관 기함 탑승(견습)뿐.
   //   잔류 s.accompanied 플래그만으로는 상관을 옮기지 않는다 (단독 개인 임무 진행 중·완료 직후 순간이동 방지)
-  const _compActive = !!(s.companionVoyage || (s.mission && s.mission.type === 'voyage'));
-  const _flagship = (typeof superiorOnFlagship === 'function') && superiorOnFlagship();
-  const _acc = _compActive || _flagship;
+  const _acc = superiorIsFleetAccompanied();   // v3.9.60 — 단일 판정 (지도 상관 위치도 같은 답을 따른다)
   if (_acc){ s.portId = p.id; s.homePortId = p.id; }
   // v3.9.15 — 동행 항해(개인 임무 병행) 기착 처리 — v3.9.18: 자동 출발 제거 · 정박 후 [⚓ 다음 기착지 출항] 버튼
   if (s.companionVoyage && typeof superiorCompanionVoyageStopVisited === 'function') superiorCompanionVoyageStopVisited(s, p);
@@ -20614,6 +20730,7 @@ function finishLandBattle(win){
   }
   if (!win && _v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') v36SuperiorBattleDeathRoll(false, _v36Ctx);   // v3.6 — 패배·중상 8%
   if (typeof sqOnLandFinish === 'function') sqOnLandFinish(b, !!win);   // v3.9.3 — 외부 의뢰 토벌·공성 진행 (점령 반영 후)
+  if (typeof royalEdictOnLandWin === 'function') royalEdictOnLandWin(b, !!win);   // v3.9.60 — 왕명·칙령 요충지 공성·방어 진행
   checkRegions(); renderHUD(true); saveGame(true);
 }
 
@@ -21605,6 +21722,8 @@ function cpCaptureDialogue(c){
 
 /* ---------- 생포 CTA (승리 결과 카드에 붙는 버튼) ---------- */
 function captureCtaHtml(info){
+  // v3.9.60 — 동맹군(명나라 등)이 생포한 적장은 동맹군 전리품 — 내 상관 인계·내 포로 관리 대상이 아니다
+  if (info && info.capturedBy === 'ally') return cpAllyTrophyNow(info);
   // v3.9.59 — 부하 신분: 버튼·모달 없이 생포 즉시 상관께 자동 압송, 결과창에 1줄 요약
   if (state && state.superior) return cpAutoHandoverNow(info);
   return `<div class="cp-cta" id="cp-cta" style="margin-top:8px;">` +
@@ -21612,12 +21731,35 @@ function captureCtaHtml(info){
     `<span class="tiny" style="margin-left:6px;">적장 생존 · 초상/2줄 대사 · 등용·몸값·압송·처형</span></div>`;
 }
 
-/* v3.9.59 — 부하 신분: 생포 적장은 묻지도 않고 상관께 자동 압송 (모달·버튼 없음) */
+/* v3.9.60 — 동맹군(명나라 등) 생포·나포: 동맹군 전리품 — 상관 인계·예비 함대 적립·handedOver·captives 어느 것도 남기지 않는다 */
+function cpAllyPrizeLine(c){
+  const fac = (c && c.allyFaction) || '동맹군';
+  return `🤝 동맹군(${fac})이 나포·생포 — 전투 공적·우호도 획득`;
+}
+function cpAllyTrophyNow(c){
+  if (!state || !c) return '';
+  const line = cpAllyPrizeLine(c);
+  if (c._allyPrizeRecorded) return `<div class="bt-res-loot" id="cp-ally-prize" data-name="${esc(c.name)}">${line}</div>`;
+  c._allyPrizeRecorded = true;
+  if (state.pendingCapture && state.pendingCapture.name === c.name) state.pendingCapture = null;
+  state.reputation = (state.reputation || 0) + 1;
+  state.warScore = clamp((state.warScore || 0) + 2, 0, 100);
+  if (c.allyFaction && typeof diploAdjust === 'function'){ try { diploAdjust(c.allyFaction, 2); } catch (e){} }
+  const txt = `🤝 동맹군(${c.allyFaction || '동맹군'})이 적장 ${c.name} 생포 — 전투 공적·우호도 획득 (동맹군 전리품 · 상관 인계·내 포로 아님)`;
+  if (typeof v35History === 'function') v35History('ally-prize', txt);
+  if (typeof addLog === 'function') addLog(txt);
+  if (typeof toast === 'function') toast(line, 2800);
+  return `<div class="bt-res-loot" id="cp-ally-prize" data-name="${esc(c.name)}">${line}</div>`;
+}
+
+/* v3.9.59 — 부하 신분: 생포 적장은 묻지도 않고 상관께 자동 압송 (모달·버튼 없음) · v3.9.60 — 상관 본진(항구)으로 압송·인계 편성 문구 */
 function cpSubAutoHandoverLine(c, rw){
-  return `🫡 적장 ${c.name} 자동 압송 완료 — 공적 +${rw.merit} · 신뢰 +${rw.trust} · 은화 +${rw.silver}냥`;
+  const _hpName = (typeof superiorHomePortLabel === 'function') ? superiorHomePortLabel() : '상관 본진';
+  return `🫡 적장 ${c.name} 상관 본진(${_hpName})으로 압송·인계 편성 — 공적 +${rw.merit} · 신뢰 +${rw.trust} · 은화 +${rw.silver}냥`;
 }
 function cpAutoHandoverNow(c){
   c = c || (state && state.pendingCapture);
+  if (c && c.capturedBy === 'ally') return cpAllyTrophyNow(c);
   if (!state || !c || !state.superior) return '';
   const rw = cpHandoverReward(c);
   state.pendingCapture = c;
@@ -21632,6 +21774,7 @@ function openCaptureModal(view){
   if (!state || !state.pendingCapture) return;
   captureView = view || 'main';
   const c = state.pendingCapture;
+  if (c.capturedBy === 'ally'){ cpAllyTrophyNow(c); return; }   // v3.9.60 — 동맹군 생포는 동맹군 전리품
   if (state.superior){ cpAutoHandoverNow(c); return; }   // v3.9.59 — 부하 신분: 모달 없이 즉시 상관께 자동 압송 (구세이브 pendingCapture 포함)
   document.getElementById('cp-title').textContent = '⛓ 적장 생포 — ' + c.name;
   document.getElementById('cp-body').innerHTML = captureView === 'dispose' ? captureDisposeHtml() : captureMainHtml();
@@ -22096,6 +22239,7 @@ function v35NavalCommander(b){
 }
 function v35NavalWinCapture(b){
   if (!state || !b) return null;
+  if (b.capturedBy === 'ally') return null;   // v3.9.60 — 동맹군이 항복·포획한 전투: 적장은 동맹군 전리품 (내 생포·압송 아님)
   const flag = (b.ships || []).find(s => s.side === 'enemy' && s.isFlag);
   if (!flag) return null;
   if (flag.fled) return null;   // v3.9.17 — 적 기함이 도주로 빠져나가면 생포·전사 판정 없음
@@ -22107,6 +22251,7 @@ function v35NavalWinCapture(b){
   const body = document.getElementById('mg-body');
   if (flag.captured){
     const info = makeCaptiveInfo({ name: c.name, faction: c.faction, img: c.img, kind, role: '장수', size: c.size, source: 'naval' });
+    info.capturedBy = 'player';   // v3.9.60 — 내 함대(접현 나포)가 생포한 적장
     state.pendingCapture = info;
     if (body) body.insertAdjacentHTML('beforeend', captureCtaHtml(info));
     return info;
@@ -31009,7 +31154,7 @@ function celebOnNavalFinish(b, win){
 /* ============================================================================
    part 20 (v3.9.2) — 원스토어 광고 텀 훅 사전 탑재
    · 사용자 확정: 전면광고 최소 600초(10분) 간격 · 하루 최대 3회
-   · 초반 보호: 게임 시작 후 첫 3분(180초) + 첫 입항 2회 완료 전 무광고
+   · 초반 보호: 게임 시작 후 첫 5분(300초) + 첫 입항 2회 완료 전 무광고
    · 노출 시점(v3.9.53): 해전·공성 결과 · 일기토 결과 · 역사 이벤트 · 캠페인 챕터 완료 모달을 닫은 직후에만
      (항구 입항 제외 · 모든 훅 600ms 뒤 busy 재검사 · 항해·전투·일기토 중·오클릭 금지)
    · 리워드(자발 시청, 하루 최대 5회) 3곳: ① 항구 무료 보급/수리 ② 대양 긴급 식수 ③ 해전 패배 재도전 1회
@@ -31019,7 +31164,7 @@ function celebOnNavalFinish(b, win){
 const OST_AD_LS_KEY = 'imjin_1592_ost_ads_v1';
 const OST_AD_INTERSTITIAL_GAP_MS = 600000;   // 600초(10분) 최소 간격
 const OST_AD_INTERSTITIAL_DAILY_MAX = 3;      // 하루 최대 3회
-const OST_AD_FIRST_PROTECT_MS = 180000;       // 게임 시작 후 첫 3분(180초) 무광고
+const OST_AD_FIRST_PROTECT_MS = 300000;       // 게임 시작 후 첫 5분(300초) 무광고 (v3.9.60 — 3분→5분 연장)
 const OST_AD_PROTECT_ENTRIES = 2;             // 첫 입항 2회 완료 전 무광고
 const OST_AD_REWARDED_DAILY_MAX = 5;          // 리워드 하루 최대 5회
 /* v3.9.53 — 전면광고 허용 시점: 입항(port_enter) 제거 → 해전·공성 결과 · 일기토 · 역사 이벤트 · 챕터 완료 */
@@ -37523,6 +37668,347 @@ function campaignVoyagePick(idx){
   renderHUD(true); if (typeof drawMap === 'function') drawMap(); saveGame(true);
   // 문서·단서 목표를 채웠다면 결과창을 닫을 때 완료 팝업이 뜨도록 대기 표시
   if (state.campaign && !state.campaign.cleared && state.campaign.status !== 'done' && campaignGoalMet()) state._campaignPending = true;
+}
+
+
+/* ============================================================================
+   part 28 (v3.9.60) — 👑 본국 왕명·칙령 하달 (국왕 → 상관 → 나)
+   · 각국 궁정 군주(MONARCH_IDS 17명 · 없는 세력은 '본국 조정')는 항상 궁정에 상주 — 절대 배를 타지 않는다
+   · 지휘 계통:
+       - 부하(state.superior) & 견습~부제독(rankIdx < 4): 국왕 → 상관 경유 📜 어명 임무 (보상 ×1.5 · 명성 보너스 · 신뢰 보너스)
+       - 총사령관(rankIdx === 4) 또는 독립(상관 없음 · 명성 25 이상): 국왕이 궁정 파발로 직속 👑 왕명·칙령
+   · 임무 4종: 제해권 토벌(sweep) · 전략 항구 정찰(scout) · 군수 물자 조달(supply) · 요충지 공성·방어(siege)
+   · 수락/보류 가능 · 완수: 왕실 하사 은화 · 대공적 · 명성(+신뢰) 지급 · 연대기 기록 · 쿨다운 25일
+============================================================================ */
+const ROYAL_EDICT_COOLDOWN_DAYS = 25;
+const ROYAL_EDICT_TYPES = ['sweep', 'scout', 'supply', 'siege'];
+const ROYAL_EDICT_SUPPLY_POWDER = 40;
+const ROYAL_EDICT_MONARCH_TITLE = { seonjo:'국왕', wanli:'황제', hideyoshi:'관백', elizabeth:'여왕', felipe:'국왕', felipe3:'국왕', henri:'국왕', murad:'술탄', mehmed3:'술탄', akbar:'황제', naresuan:'국왕', shonei:'국왕', abbas_i:'샤', boris_godunov:'차르', al_mansur:'술탄', idris_alooma:'마이', sulayman:'라자' };
+/* 세력별 궁정 군주 — 재위 연도 범위(from~to) 안일 때만 그 군주, 아니면 본국 조정 */
+const ROYAL_EDICT_COURT = {
+  '조선':[['seonjo',1567,1608]],
+  '명나라':[['wanli',1572,1620]],
+  '일본':[['hideyoshi',1585,1598]],
+  '잉글랜드':[['elizabeth',1558,1603]],
+  '스페인':[['felipe',1556,1598],['felipe3',1598,1621]],
+  '프랑스':[['henri',1589,1610]],
+  '오스만':[['murad',1574,1595],['mehmed3',1595,1603]],
+  '무굴':[['akbar',1556,1605]],
+  '아유타야':[['naresuan',1590,1605]],
+  '류큐':[['shonei',1589,1620]],
+  '페르시아':[['abbas_i',1588,1629]],
+  '러시아':[['boris_godunov',1584,1605]],
+  '모로코':[['al_mansur',1578,1601]],
+  '보르누':[['idris_alooma',1571,1602]]
+};
+function royalEdictEnsureState(){
+  if (typeof state === 'undefined' || !state) return null;
+  if (!state.royalEdict || typeof state.royalEdict !== 'object') state.royalEdict = { offer:null, active:null, cooldownUntilDay:0, doneCount:0, cycle:0 };
+  const re = state.royalEdict;
+  if (re.offer === undefined) re.offer = null;
+  if (re.active === undefined) re.active = null;
+  if (typeof re.cooldownUntilDay !== 'number') re.cooldownUntilDay = 0;
+  if (typeof re.doneCount !== 'number') re.doneCount = 0;
+  if (typeof re.cycle !== 'number') re.cycle = 0;
+  return re;
+}
+function royalEdictFaction(){ return (state && state.player && state.player.faction) || '무소속'; }
+/* 궁정 군주 — 항상 궁정 상주(atCourt true · aboard false). 배를 타는 일은 없다 */
+function royalEdictMonarch(){
+  const fac = royalEdictFaction();
+  const yr = Number(state && state.year) || 1592;
+  const list = ROYAL_EDICT_COURT[fac] || [];
+  const _mon = (typeof MONARCH_IDS !== 'undefined') ? MONARCH_IDS : [];
+  for (let i = 0; i < list.length; i++){
+    const row = list[i];
+    if (yr >= row[1] && yr <= row[2] && _mon.indexOf(row[0]) >= 0){
+      const h = (typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === row[0]) : null;
+      if (h) return { id: h.id, name: h.name, title: ROYAL_EDICT_MONARCH_TITLE[h.id] || '군주', faction: fac, atCourt: true, aboard: false, ship: null, icon: h.id };
+    }
+  }
+  return { id: null, name: '본국 조정', title: '조정', faction: fac, atCourt: true, aboard: false, ship: null, icon: null };
+}
+function royalEdictChannel(){
+  if (typeof state === 'undefined' || !state) return null;
+  if (!state.superior) return (Number(state.reputation) || 0) >= 25 ? 'chikryeong' : null;   // 독립 · 명성 25 이상 → 직속 칙령
+  const idx = (typeof superiorRankIdxNow === 'function') ? superiorRankIdxNow() : 0;
+  if (idx >= 4) return 'chikryeong';   // 총사령관 → 국왕 직속 칙령
+  return 'eodmyeong';                  // 견습~부제독 → 상관 경유 어명 임무
+}
+function royalEdictChannelLabel(ch){ return ch === 'chikryeong' ? '👑 왕명·칙령' : '📜 어명 임무'; }
+function royalEdictChainText(ch, monarch){
+  const m = monarch || royalEdictMonarch();
+  const who = m.id ? (m.title + ' ' + m.name) : '본국 조정';
+  if (ch === 'chikryeong') return who + ' → 나 (궁정 파발 직속 칙령)';
+  return who + ' → ' + ((state.superior && state.superior.name) || '상관') + ' → 나 (상관 경유 어명)';
+}
+function royalEdictRewardFor(type, channel){
+  const base = ({ sweep:{silver:260,merit:24,rep:6}, scout:{silver:190,merit:16,rep:5}, supply:{silver:170,merit:14,rep:4}, siege:{silver:320,merit:30,rep:8} })[type] || {silver:200,merit:16,rep:5};
+  const eod = channel === 'eodmyeong';
+  return { silver: Math.round(base.silver * (eod ? 1.5 : 1)), merit: Math.round(base.merit * (eod ? 1.5 : 1)), rep: base.rep + (eod ? 2 : 0), trust: eod ? 8 : 4 };
+}
+function royalEdictPickPort(seed){
+  try {
+    const cur = state.player && state.player.curPort;
+    const all = realPorts().filter(p => p && !p.virtual && p.id !== cur);
+    if (!all.length) return null;
+    const unvisited = all.filter(p => !(state.visitedPorts || []).includes(p.id));
+    const pool = unvisited.length ? unvisited : all;
+    return pool[Math.abs(seed) % pool.length] || pool[0];
+  } catch (e){ return null; }
+}
+function royalEdictBuildOffer(){
+  const re = royalEdictEnsureState(); if (!re) return null;
+  const ch = royalEdictChannel(); if (!ch) return null;
+  const monarch = royalEdictMonarch();
+  const day = state.dayCount || 0;
+  const seed = day + (re.cycle || 0) * 7 + (re.doneCount || 0) * 3;
+  const type = ROYAL_EDICT_TYPES[Math.abs(seed) % ROYAL_EDICT_TYPES.length];
+  const rw = royalEdictRewardFor(type, ch);
+  const ed = { id: 're-' + seed, type, channel: ch, monarchId: monarch.id, monarchName: monarch.name, monarchTitle: monarch.title, monarchAtCourt: true,
+    issuedDay: day, deadlineDay: day + 45, rewardSilver: rw.silver, rewardMerit: rw.merit, rewardRep: rw.rep, rewardTrust: rw.trust, progress: 0, deferCount: 0 };
+  ed.chain = royalEdictChainText(ch, monarch);
+  if (type === 'sweep'){
+    ed.need = 2; ed.label = '제해권 토벌 — 적 함대 격파 (해전 승리 2회)'; ed.targetText = '해전 승리 2회';
+  } else if (type === 'scout'){
+    const p = royalEdictPickPort(seed);
+    ed.targetPortId = p ? p.id : null; ed.need = 1;
+    ed.label = '전략 항구 정찰 — ' + (p ? p.name + ' 입항 정찰' : '전략 항구 입항 정찰');
+    ed.targetText = (p ? p.name : '전략 항구') + ' 입항';
+  } else if (type === 'supply'){
+    ed.need = ROYAL_EDICT_SUPPLY_POWDER;
+    ed.label = '군수 물자 조달 — 화약 ' + ROYAL_EDICT_SUPPLY_POWDER + '관 납품';
+    ed.targetText = '화약 ' + ROYAL_EDICT_SUPPLY_POWDER + '관';
+  } else {
+    ed.need = 1; ed.label = '요충지 공성·방어 — 공성전·수성전 승리 1회'; ed.targetText = '공성·수성 승리 1회';
+  }
+  return ed;
+}
+function royalEdictEnsureOffer(){
+  const re = royalEdictEnsureState(); if (!re) return null;
+  if (re.active || re.offer) return re.offer;
+  const ch = royalEdictChannel(); if (!ch) return null;
+  if ((state.dayCount || 0) < (re.cooldownUntilDay || 0)) return null;
+  re.offer = royalEdictBuildOffer();
+  return re.offer;
+}
+function royalEdictActive(){ const re = royalEdictEnsureState(); return re && re.active ? re.active : null; }
+function royalEdictProgressShort(ed){
+  if (!ed) return '';
+  if (ed.type === 'supply') return '화약 ' + Math.min(Math.round(state.powder || 0), ed.need) + '/' + ed.need + '관 보유';
+  if (ed.type === 'scout') return '입항 ' + Math.min(ed.progress || 0, ed.need || 1) + '/' + (ed.need || 1);
+  return (ed.type === 'sweep' ? '해전 승리 ' : '공성·수성 승리 ') + Math.min(ed.progress || 0, ed.need || 1) + '/' + (ed.need || 1);
+}
+function royalEdictCanClaim(ed){
+  ed = ed || royalEdictActive(); if (!ed) return false;
+  if (ed.type === 'supply') return (state.powder || 0) >= (ed.need || ROYAL_EDICT_SUPPLY_POWDER);
+  return (ed.progress || 0) >= (ed.need || 1);
+}
+/* ---------- 진행 훅 (해전 승리 · 공성/수성 승리 · 목표 항구 입항) ---------- */
+function royalEdictProgressAdd(n){
+  const ed = royalEdictActive(); if (!ed) return false;
+  if (ed.type !== 'sweep' && ed.type !== 'siege') return false;
+  ed.progress = Math.min(ed.need || 1, (ed.progress || 0) + (n || 1));
+  if (ed.progress >= (ed.need || 1)) toast((ed.channel === 'chikryeong' ? '👑 왕명·칙령' : '📜 어명 임무') + ' 목표 달성 — 왕명 확인에서 완수 보고', 2600);
+  royalEdictRefreshHud();
+  return true;
+}
+function royalEdictOnNavalWin(b, win){ if (!win) return false; return royalEdictProgressAdd(1); }
+function royalEdictOnLandWin(b, win){ if (!win) return false; if (!(b && b.siege)) return false; return royalEdictProgressAdd(1); }
+function royalEdictOnArrive(p){
+  if (!p || typeof state === 'undefined' || !state) return false;
+  const ed = royalEdictActive(); if (!ed || ed.type !== 'scout') return false;
+  if (ed.targetPortId && ed.targetPortId !== p.id) return false;
+  if ((ed.progress || 0) >= (ed.need || 1)) return false;
+  ed.progress = ed.need || 1;
+  addLog('📜 전략 항구 정찰 완료 — ' + p.name + ' 입항');
+  toast('📜 전략 항구 정찰 완료 — ' + p.name + ' · 왕명 확인에서 완수 보고', 2800);
+  royalEdictRefreshHud();
+  return true;
+}
+/* ---------- 수락 · 보류 · 완수 · 기한 초과 ---------- */
+function royalEdictAccept(){
+  const re = royalEdictEnsureState(); if (!re || !re.offer) return false;
+  const ed = re.offer;
+  ed.acceptedDay = state.dayCount || 0; ed.progress = 0;
+  re.active = ed; re.offer = null;
+  addLog((ed.channel === 'chikryeong' ? '👑 왕명·칙령 수락' : '📜 어명 임무 수락') + ' — ' + ed.label + ' (' + ed.chain + ')');
+  toast((ed.channel === 'chikryeong' ? '👑 왕명·칙령 수락' : '📜 어명 임무 수락') + ' — ' + ed.label, 2800);
+  sfx('bell');
+  royalEdictCloseModal();
+  if (typeof renderHUD === 'function') renderHUD(true);
+  if (typeof saveGame === 'function') saveGame(true);
+  return true;
+}
+function royalEdictDefer(){
+  const re = royalEdictEnsureState(); if (!re || !re.offer) return false;
+  re.offer.deferCount = (re.offer.deferCount || 0) + 1;
+  toast('📜 왕명 보류 — 다음에 다시 확인할 수 있다', 2400);
+  sfx('click');
+  royalEdictCloseModal();
+  if (typeof renderHUD === 'function') renderHUD(true);
+  if (typeof saveGame === 'function') saveGame(true);
+  return true;
+}
+function royalEdictClaim(){
+  const re = royalEdictEnsureState(); if (!re || !re.active) return false;
+  const ed = re.active;
+  if (!royalEdictCanClaim(ed)){
+    toast(ed.type === 'supply' ? ('화약 ' + ed.need + '관이 필요하다 (보유 ' + Math.round(state.powder || 0) + '관)') : ('아직 완수 조건을 채우지 못했다 — ' + royalEdictProgressShort(ed)), 2600);
+    return false;
+  }
+  if (ed.type === 'supply') state.powder = Math.max(0, (state.powder || 0) - ed.need);
+  state.silver = (state.silver || 0) + ed.rewardSilver;
+  state.reputation = (state.reputation || 0) + ed.rewardRep;
+  let _up = null;
+  if (state.superior){
+    _up = (typeof superiorAddMerit === 'function') ? superiorAddMerit(ed.rewardMerit) : null;
+    state.superior.trust = clamp((state.superior.trust || 0) + ed.rewardTrust, 0, 100);
+  } else {
+    state.warScore = clamp((state.warScore || 0) + 6, 0, 100);
+    state.reputation = (state.reputation || 0) + 3;   // 독립: 대공적 대신 명성·전황
+  }
+  state.stats = state.stats || {};
+  state.stats.royalEdicts = (state.stats.royalEdicts || 0) + 1;
+  state.stats.royalMerit = (state.stats.royalMerit || 0) + ed.rewardMerit;
+  const m = royalEdictMonarch();
+  const _who = m.id ? (m.title + ' ' + m.name) : '본국 조정';
+  const _kind = ed.channel === 'chikryeong' ? '칙령' : '어명';
+  const line = '👑 ' + _who + '의 ' + _kind + ' 완수 — ' + ed.label + ' · 왕실 하사 은화 +' + fmt(ed.rewardSilver) + '냥 · 대공적 +' + ed.rewardMerit + ' · 명성 +' + ed.rewardRep + (state.superior ? ' · 신뢰 +' + ed.rewardTrust : '');
+  addLog(line);
+  state.history = state.history || [];
+  state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type:'royal', text: line });
+  toast(line, 3200);
+  sfx('win');
+  re.active = null; re.doneCount = (re.doneCount || 0) + 1; re.cycle = (re.cycle || 0) + 1;
+  re.cooldownUntilDay = (state.dayCount || 0) + ROYAL_EDICT_COOLDOWN_DAYS;
+  if (typeof checkRank === 'function') checkRank(true);
+  if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
+  // 완수 결과 카드
+  const html = `<div class="bt-res ps-result re-panel" id="re-result" data-state="done" data-channel="${esc(ed.channel)}" data-type="${esc(ed.type)}">
+      <div class="bt-res-hero">👑 <b>${esc(_who)}</b>의 ${esc(_kind)} 완수 — ${esc(ed.label)}</div>
+      <div class="bt-res-grid">
+        <div><span>왕실 하사 은화</span><b id="re-rew-silver">+${fmt(ed.rewardSilver)}냥</b></div>
+        <div><span>대공적</span><b id="re-rew-merit">+${ed.rewardMerit}</b></div>
+        <div><span>명성</span><b id="re-rew-rep">+${ed.rewardRep}${state.superior ? '' : ' (+3)'}</b></div>
+        <div><span>신뢰</span><b id="re-rew-trust">${state.superior ? '+' + ed.rewardTrust : '—'}</b></div>
+        <div><span>지휘 계통</span><b>${esc(ed.chain)}</b></div>
+        <div><span>다음 하달</span><b>${ROYAL_EDICT_COOLDOWN_DAYS}일 후</b></div>
+      </div>
+      <div class="bt-res-loot" id="re-result-line">${esc(line)}</div>
+      ${_up ? `<div class="bt-res-loot" id="re-promotion"><b>🎖 승진!</b> ${esc(_up.name)}</div>` : ''}
+    </div>`;
+  openSimpleModal('👑 ' + _who + '의 ' + _kind + ' 완수 — ' + ed.label, html);
+  if (typeof renderHUD === 'function') renderHUD(true);
+  if (typeof saveGame === 'function') saveGame(true);
+  return true;
+}
+function royalEdictTick(){
+  const re = royalEdictEnsureState(); if (!re) return null;
+  const day = state.dayCount || 0;
+  if (re.active && re.active.deadlineDay && day > re.active.deadlineDay){
+    const ed = re.active;
+    re.active = null; re.cooldownUntilDay = day + ROYAL_EDICT_COOLDOWN_DAYS;
+    state.reputation = Math.max(0, (state.reputation || 0) - 2);
+    if (state.superior) state.superior.trust = clamp((state.superior.trust || 0) - 3, 0, 100);
+    const _lb = (ed.channel === 'chikryeong' ? '👑 왕명·칙령' : '📜 어명 임무');
+    addLog('⏳ ' + _lb + ' 기한 초과 — ' + ed.label + ' (명성 −2' + (state.superior ? ' · 신뢰 −3' : '') + ')');
+    toast('⏳ ' + _lb + ' 기한 초과 — ' + ed.label, 2800);
+  }
+  royalEdictEnsureOffer();
+  royalEdictRefreshHud();
+  return re;
+}
+/* ---------- HUD 1줄 · 상관 명령 모달 1줄 ---------- */
+function royalEdictHudLineHtml(){
+  if (typeof state === 'undefined' || !state || !state.started) return '';
+  const re = royalEdictEnsureState(); if (!re) return '';
+  const ed = re.active || re.offer || royalEdictEnsureOffer();
+  if (!ed) return '';
+  const lb = royalEdictChannelLabel(ed.channel);
+  const st = re.active
+    ? ('진행 중 · ' + royalEdictProgressShort(ed) + ' · D-' + Math.max(0, (ed.deadlineDay || 0) - (state.dayCount || 0)))
+    : ('수락 대기' + (ed.deferCount ? ' · 보류 ' + ed.deferCount : ''));
+  return `<button class="sup-line royal-edict-line" id="royal-edict-line" onclick="openRoyalEdictModal()" title="왕명·칙령"><span class="sup-txt">${lb} — ${esc(ed.label)} (${esc(st)})</span><span class="sup-cmd">왕명 확인</span></button>`;
+}
+function royalEdictRefreshHud(){
+  try {
+    const html = royalEdictHudLineHtml();
+    const el = document.getElementById('royal-edict-line');
+    if (el){ if ((el.outerHTML || '') !== html) el.outerHTML = html; return; }
+    if (html && typeof renderHUD === 'function' && state && state.started && document.getElementById('hud-tl')) renderHUD(true);
+  } catch (e){}
+}
+function royalEdictSuperiorHtml(){
+  const re = royalEdictEnsureState(); if (!re) return '';
+  const ch = royalEdictChannel(); if (!ch) return '';
+  const ed = re.active || re.offer || royalEdictEnsureOffer();
+  const m = royalEdictMonarch();
+  const _who = m.id ? (m.title + ' ' + m.name) : '본국 조정';
+  const head = ch === 'chikryeong'
+    ? `👑 <b>${esc(_who)}의 칙령</b> — 궁정 파발이 직접 내려왔다`
+    : `📜 <b>어명 임무</b> — ${esc(_who)}의 명이 <b>${esc(state.superior.name)}</b>을 거쳐 내려온다`;
+  if (!ed){
+    const cd = Math.max(0, (re.cooldownUntilDay || 0) - (state.dayCount || 0));
+    return `<div class="ps-note" id="sv-royal-edict">${head} · 다음 하달까지 <b>${cd}일</b></div>`;
+  }
+  const st = re.active
+    ? ('진행 중 · ' + royalEdictProgressShort(ed) + ' · D-' + Math.max(0, (ed.deadlineDay || 0) - (state.dayCount || 0)))
+    : '수락 대기';
+  return `<div class="ps-note" id="sv-royal-edict">${head}<br><b>${royalEdictChannelLabel(ed.channel)}</b> — ${esc(ed.label)} · ${esc(st)} <button class="small paper-btn" id="sv-royal-edict-btn" onclick="openRoyalEdictModal()">확인</button></div>`;
+}
+/* ---------- 왕명·칙령 모달 ---------- */
+function royalEdictCloseModal(){ try { closeGenericModal({ skipAutoReport: true }); } catch (e){} }
+function royalEdictModalHtml(){
+  const re = royalEdictEnsureState(); if (!re) return { title: '👑 왕명·칙령', html: '' };
+  const m = royalEdictMonarch();
+  const _who = m.id ? (m.title + ' ' + m.name) : '본국 조정';
+  const portrait = (m.icon && typeof PORTRAITS !== 'undefined' && PORTRAITS[m.icon]) ? `<img class="pt-md" src="${PORTRAITS[m.icon]}" alt="">` : `<div class="pt-md pt-icon-fallback">👑</div>`;
+  const ed = re.active || re.offer || royalEdictEnsureOffer();
+  if (!ed){
+    const ch = royalEdictChannel();
+    const cd = Math.max(0, (re.cooldownUntilDay || 0) - (state.dayCount || 0));
+    const why = !ch ? '독립 항해자 — 명성 25 이상이면 궁정 파발이 왕명을 전한다.' : `다음 하달까지 ${cd}일`;
+    return { title: '👑 왕명·칙령 — ' + _who, html: `<div class="re-panel" id="re-panel" data-state="none"><div class="ps-note" id="re-none">${esc(why)}</div></div>` };
+  }
+  const ch = ed.channel;
+  const lb = royalEdictChannelLabel(ch);
+  const active = !!re.active;
+  const claimable = active && royalEdictCanClaim(ed);
+  const prog = royalEdictProgressShort(ed);
+  const html = `<div class="re-panel" id="re-panel" data-state="${active ? 'active' : 'offer'}" data-channel="${esc(ch)}" data-type="${esc(ed.type)}" data-monarch="${esc(m.id || '')}">
+      <div class="ps-head">${portrait}
+        <div class="ps-say"><p>${esc(_who)}${m.atCourt === false ? '' : ' — 궁정에 상주하는 군주'}</p><p>${esc(ed.chain)}</p></div>
+      </div>
+      <div class="ps-badges">
+        <span class="ps-badge dark" id="re-channel-badge">${lb}</span>
+        <span class="ps-badge">${esc(ed.label)}</span>
+        <span class="ps-badge">📜 목표 ${esc(ed.targetText || '-')}</span>
+      </div>
+      <div class="ps-note" id="re-chain">지휘 계통: <b>${esc(ed.chain)}</b> · 군주는 궁정에 상주한다(출항 없음)</div>
+      <div class="ps-note" id="re-progress">진행: <b>${esc(prog)}</b>${active && ed.deadlineDay ? ` · 기한 D-${Math.max(0, ed.deadlineDay - (state.dayCount || 0))}` : ''}</div>
+      <div class="ps-badges">
+        <span class="ps-badge">💰 왕실 하사 은화 +${fmt(ed.rewardSilver)}냥</span>
+        <span class="ps-badge">🏅 대공적 +${ed.rewardMerit}</span>
+        <span class="ps-badge">⭐ 명성 +${ed.rewardRep}</span>
+        <span class="ps-badge">🤝 신뢰 +${ed.rewardTrust}</span>
+      </div>
+      ${active
+        ? `<div class="ps-acts one"><button class="paper-btn ps-btn" id="re-claim" ${claimable ? '' : 'disabled'} onclick="royalEdictClaim()"><b>👑 왕명 완수 보고</b><div class="ps-sub ${claimable ? 'ok' : 'no'}">${claimable ? '왕실 하사 · 대공적 · 명성 지급' : '목표 미달 — ' + esc(prog)}</div></button></div>`
+        : `<div class="ps-acts two">
+            <button class="paper-btn ps-btn" id="re-accept" onclick="royalEdictAccept()"><b>✅ 수락</b><div class="ps-sub ok">지금부터 수행 · 기한 45일</div></button>
+            <button class="paper-btn ps-btn" id="re-defer" onclick="royalEdictDefer()"><b>⏸ 보류</b><div class="ps-sub">나중에 다시 확인</div></button>
+          </div>`}
+      <button class="small paper-btn ps-back" id="re-close" onclick="royalEdictCloseModal()">← 닫기</button>
+    </div>`;
+  return { title: '👑 왕명·칙령 — ' + _who, html };
+}
+function openRoyalEdictModal(){
+  if (!state) return;
+  royalEdictEnsureOffer();
+  const r = royalEdictModalHtml();
+  openSimpleModal(r.title, r.html);
+  sfx('drum');
 }
 
 </script>
