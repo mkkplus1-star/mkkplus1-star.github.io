@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Age of Sail : Armada & Empire — Free Atlantic Age-of-Sail Browser Game</title>
-<meta name="description" content="A free English-language age-of-sail strategy game set after the 1588 Spanish Armada: sail 92 ports across 7 seas as Francis Drake, Walter Raleigh, Philip II, Elizabeth I or 25+ iconic heroes per era (1575, 1589, 1592, 1600). Trade, explore, invest, fight naval and land battles, duel enemy captains and shape Atlantic privateering, Caribbean silver galleons and the 1600 East India Companies.">
+<meta name="description" content="A free English-language age-of-sail strategy game set after the 1588 Spanish Armada: sail 92 ports across 7 seas as Francis Drake, Walter Raleigh, Philip II, Elizabeth I or 25+ iconic heroes per era (1580, 1589, 1592, 1600). Trade, explore, invest, fight naval and land battles, duel enemy captains and shape Atlantic privateering, Caribbean silver galleons and the 1600 East India Companies.">
 <meta name="keywords" content="Age of Sail, Armada & Empire, age of sail game, naval strategy, privateer, Spanish Armada, Francis Drake, Walter Raleigh, Atlantic trade, silver galleons, East India Company, browser game, free web game, 3D globe, historical simulation">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://mkkplus1-star.github.io/age-of-sail-1592/">
@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="Age of Sail : Armada & Empire">
 <meta name="twitter:description" content="Free age-of-sail game — 92 ports, 7 seas, 25+ iconic heroes per era, 3D globe, trade, naval battles and dynamic history">
 <meta name="twitter:image" content="https://mkkplus1-star.github.io/age-of-sail-1592/og-image.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Age of Sail : Armada & Empire","url":"https://mkkplus1-star.github.io/age-of-sail-1592/","description":"A free English-language age-of-sail strategy game set after the 1588 Spanish Armada: sail 92 ports across 7 seas as Francis Drake, Walter Raleigh, Philip II, Elizabeth I or 25+ iconic heroes per era (1575, 1589, 1592, 1600). Trade, explore, invest, fight naval and land battles, duel enemy captains and shape Atlantic privateering, Caribbean silver galleons and the 1600 East India Companies.","image":"https://mkkplus1-star.github.io/age-of-sail-1592/og-image.png","inLanguage":"en","genre":["Historical simulation","Age of Sail","Strategy","Naval"],"applicationCategory":"Game","operatingSystem":"Web","playMode":"SinglePlayer","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"DailySim Lab","url":"https://mkkplus1-star.github.io/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Age of Sail : Armada & Empire","url":"https://mkkplus1-star.github.io/age-of-sail-1592/","description":"A free English-language age-of-sail strategy game set after the 1588 Spanish Armada: sail 92 ports across 7 seas as Francis Drake, Walter Raleigh, Philip II, Elizabeth I or 25+ iconic heroes per era (1580, 1589, 1592, 1600). Trade, explore, invest, fight naval and land battles, duel enemy captains and shape Atlantic privateering, Caribbean silver galleons and the 1600 East India Companies.","image":"https://mkkplus1-star.github.io/age-of-sail-1592/og-image.png","inLanguage":"en","genre":["Historical simulation","Age of Sail","Strategy","Naval"],"applicationCategory":"Game","operatingSystem":"Web","playMode":"SinglePlayer","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"DailySim Lab","url":"https://mkkplus1-star.github.io/"}}</script>
 
 <!-- GA4: visit analytics -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NTSP6HP2P4"></script>
@@ -1445,7 +1445,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
     </div>
     <div class="start-opt-row" id="start-scenario-row">
       <span class="start-opt-lbl">Start Year</span>
-      <button id="sc-1575" onclick="setStartScenario(1575)">1575 Rise</button>
+      <button id="sc-1580" onclick="setStartScenario(1580)">1580 Rise</button>
       <button id="sc-1589" class="active" onclick="setStartScenario(1589)">1589 Eve of Storm</button>
       <button id="sc-1592" onclick="setStartScenario(1592)">1592 War Begins</button>
       <button id="sc-1600" onclick="setStartScenario(1600)">1600 East India Co.</button>
@@ -2243,7 +2243,7 @@ function v3910ApplyLifespan(){
 function isHeroAliveInYear(h, year){
   if (!h) return false;
   let y = Number(year);
-  if (!y) y = (typeof state !== 'undefined' && state && state.year) ? Number(state.year) : 1575;
+  if (!y) y = (typeof state !== 'undefined' && state && state.year) ? Number(state.year) : 1580;
   if (h.death != null && y > h.death) return false;
   if (h.birth != null && y < h.birth + 16) return false;
   if (h.birth == null && h.activeFrom != null && y < h.activeFrom) return false;
@@ -2257,7 +2257,7 @@ function heroLifeSpanText(h){
 }
 function heroExcludeReason(h, year){
   if (!h) return '';
-  const y = Number(year) || 1575;
+  const y = Number(year) || 1580;
   if (h.death != null && y > h.death) return 'deceased';
   if (h.birth != null && y < h.birth + 16) return 'under 16';
   if (h.birth == null && h.activeFrom != null && y < h.activeFrom) return 'not yet active';
@@ -2298,9 +2298,9 @@ const HEROES_V3910 = [
   v3910ApplyLifespan();
 })();
 
-/* elite start lineup per year (1575 / 1589 / 1592 / 1600) — 20-26 famous figures each; startHeroesForYear applies the alive filter */
-const V3910_ELITE_BY_YEAR = {"1575":["yisunsin","kwonyul","kwakjaeu","hideyoshi","ieyasu","konishi","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","oda","qi_jiguang","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","cervantes","alvaro_bazan","william_orange","juan_austria"],"1589":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1592":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1600":["ieyasu","konishi","kato","ryuseongryong","chenlin","nurhaci","shonei","naresuan","date","seonjo","yi_hangbok","wanli","ishida","ralegh","elizabeth","henri","maurits","adams","cervantes","champlain","galileo","abbas_i","hudson","felipe3","akbar"]};
-function v3910YearKey(year){ const y = Number(year) || 1575; return y >= 1600 ? 1600 : (y <= 1575 ? 1575 : (y <= 1589 ? 1589 : 1592)); }
+/* elite start lineup per year (1580 / 1589 / 1592 / 1600) — 20-26 famous figures each; startHeroesForYear applies the alive filter */
+const V3910_ELITE_BY_YEAR = {"1580":["yisunsin","kwonyul","kwakjaeu","hideyoshi","ieyasu","konishi","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","oda","qi_jiguang","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","cervantes","alvaro_bazan","william_orange","juan_austria"],"1589":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1592":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1600":["ieyasu","konishi","kato","ryuseongryong","chenlin","nurhaci","shonei","naresuan","date","seonjo","yi_hangbok","wanli","ishida","ralegh","elizabeth","henri","maurits","adams","cervantes","champlain","galileo","abbas_i","hudson","felipe3","akbar"]};
+function v3910YearKey(year){ const y = Number(year) || 1580; return y >= 1600 ? 1600 : (y <= 1580 ? 1580 : (y <= 1589 ? 1589 : 1592)); }
 function v3910EliteUnion(){
   const s = [];
   Object.keys(V3910_ELITE_BY_YEAR).forEach(k => V3910_ELITE_BY_YEAR[k].forEach(id => { if (!s.includes(id)) s.push(id); }));
@@ -8133,8 +8133,8 @@ function heroWestRank(h){ const i = WEST_HERO_ORDER.indexOf(h.id); return i < 0 
 function setHeroFilter(f){ heroRegionFilter = f; renderStartHeroes(); if (typeof sfx === 'function') sfx('click'); }
 function renderStartHeroes(){
   // v3.9.10 — elite lineup + true lifespan filter per start year (dead / too young / not yet active excluded)
-  let _year = 1575;
-  try { if (typeof startYear === 'number') _year = startYear; } catch (e) { _year = 1575; }
+  let _year = 1580;
+  try { if (typeof startYear === 'number') _year = startYear; } catch (e) { _year = 1580; }
   let list = (typeof startHeroesForYear === 'function') ? startHeroesForYear(_year) : playableHeroes();
   if (selectedHeroId !== '__random' && !list.some(h => h.id === selectedHeroId)){
     selectedHeroId = list.length ? list[0].id : '__random';
@@ -8212,15 +8212,15 @@ let proScenes = [], proIdx = 0, typeTimer = null, proChoiceMade = -1;
 
 
 const PRO_ERA = {
-  1575: { name:'Rise · Eve of Storm' },
+  1580: { name:'Rise · Eve of Storm' },
   1589: { name:'Eve of Storm' },
   1592: { name:'Outbreak of War' },
   1600: { name:'After the War · New Routes' }
 };
 const PRO_ACT1 = {
   'Joseon': { label:'Joseon',
-    1575: [
-      'In the 8th year of King Seonjo, small incursions by northern Jurchen and southern wokou come one after another, yet the court trusts in the peace of civil rule.',
+    1580: [
+      'In the 13th year of King Seonjo, small incursions by northern Jurchen and southern wokou come one after another, yet the court trusts in the peace of civil rule.',
       'Every station in Jeolla and Gyeongsang builds new panokseon, and young officers open their eyes to charts and matchlocks.',
       'An age when silver, spices and matchlocks cross the sea — the southern sea lanes are the nation\'s lifeline.' ],
     1589: [
@@ -8237,8 +8237,8 @@ const PRO_ACT1 = {
       'To a voyager carrying the memory of war, the sea is a new route to recover what was lost.' ]
   },
   'Japan': { label:'Japan',
-    1575: [
-      'At Nagashino Oda Nobunaga shattered Takeda\'s cavalry with three-rank matchlock fire. The board of the Sengoku age changes.',
+    1580: [
+      'Oda Nobunaga has Ishiyama Hongan-ji ringed and unification within his grasp. The board of the Sengoku age tilts.',
       'The gunsmiths of Sakai and Hirai pour out weapons that surpass the bow overnight.',
       'Daimyo holding silver mines and ports call in Southern Trade and Korean envoy ships, turning their eyes to the sea.' ],
     1589: [
@@ -8255,8 +8255,8 @@ const PRO_ACT1 = {
       'When the victor of Sekigahara takes the realm, the sea opens to a new age of routes.' ]
   },
   'Ming': { label:'Ming',
-    1575: [
-      'In the third year of Wanli, Grand Secretary Zhang Juzheng\'s reforms refill the treasury and southern ports loosen their sea bans.',
+    1580: [
+      'In the eighth year of Wanli, Grand Secretary Zhang Juzheng\'s reforms refill the treasury and southern ports loosen their sea bans.',
       'Qi Jiguang guards the coast with tiger cannons and the Mandarin Duck Formation in Zhejiang and Jizhou.',
       'Merchantmen from Guangzhou and Ningbo carry the silver of Joseon, Japan and the West, shaking the seas of East Asia.' ],
     1589: [
@@ -8273,7 +8273,7 @@ const PRO_ACT1 = {
       'The war in Joseon has ended, but beyond Liaodong Nurhaci\'s power grows alarmingly.' ]
   },
   'Jurchen': { label:'Jurchen',
-    1575: [
+    1580: [
       'Nurhaci, young chief of the Jianzhou Jurchen, slowly builds his power among Ming frontier generals.',
       'Ming rules the Jurchen tribes by dividing them, but the fur and ginseng routes are the tribes\' battleground.',
       'Between the steppe the hooves reach and the sea — the order of Northeast Asia is quietly rewoven.' ],
@@ -8291,8 +8291,8 @@ const PRO_ACT1 = {
       'Will he strike Liaodong first, or the sea trade routes?' ]
   },
   'Ryukyu': { label:'Ryukyu',
-    1575: [
-      'In 1575 the island kingdom of Ryukyu thrives as the entrepôt linking Ming, Japan, Joseon and Southeast Asia.',
+    1580: [
+      'In 1580 the island kingdom of Ryukyu thrives as the entrepôt linking Ming, Japan, Joseon and Southeast Asia.',
       'At Naha, Southern Trade ships and Joseon envoy vessels anchor side by side, and sugar and spices change hands.',
       'The small kingdom leans on the peace of its ships and lives by diplomacy between great powers.' ],
     1589: [
@@ -8309,7 +8309,7 @@ const PRO_ACT1 = {
       'A single small ship in the East China Sea stands where great nations\' fates divide.' ]
   },
   'Spain': { label:'Spain',
-    1575: [
+    1580: [
       'Philip II\'s Spain holds American silver, aims at Portugal\'s crown and commands the Atlantic.',
       'At the Casa de Indias in Seville, ledgers of silver fleets from Lima and Manila pile up.',
       'Admirals who remember Lepanto\'s victory ply between the Mediterranean and the Atlantic, drawing the next routes.' ],
@@ -8327,8 +8327,8 @@ const PRO_ACT1 = {
       'The Line of Tordesillas that split the world in two is crumbling.' ]
   },
   'Portugal': { label:'Portugal',
-    1575: [
-      'In 1575 Portuguese carracks keep the golden route from Lisbon to Goa, Malacca and Macao.',
+    1580: [
+      'In 1580 Portuguese carracks keep the golden route from Lisbon to Goa, Malacca and Macao.',
       'Macao\'s merchants traded Chinese silk for Japanese silver and held South China Sea trade in their grip.',
       'Jesuit missionaries board — men like Matteo Ricci hold maps and clocks.' ],
     1589: [
@@ -8345,7 +8345,7 @@ const PRO_ACT1 = {
       'Still Macao\'s lighthouse shines every night — guarding the last foothold on the South China Sea.' ]
   },
   'England': { label:'England',
-    1575: [
+    1580: [
       'Elizabeth I\'s England quietly nurtures privateers to prey on Spanish silver fleets.',
       'In the harbors of Plymouth and London, captains like Drake and Hawkins dream of circling the globe.',
       'Courtiers like Raleigh, eager to plant a flag on New World shores, turn their eyes to the sea.' ],
@@ -8363,7 +8363,7 @@ const PRO_ACT1 = {
       'Elizabeth\'s age draws to a close, and England\'s ships now turn to the world.' ]
   },
   'Netherlands': { label:'Netherlands',
-    1575: [
+    1580: [
       'The Dutch war of independence against Spain is in full swing. Maurits, son of the Prince of Orange, builds his army.',
       'Merchants of Amsterdam and Antwerp, dodging Spanish tariffs, turn to the North Sea and the Baltic.',
       'Seeking a Northeast Passage to replace Portugal\'s route, captains like Barentsz sail into the ice sea.' ],
@@ -8381,7 +8381,7 @@ const PRO_ACT1 = {
       'An age when merchants rule the sea — the Dutch flag goes up the mast first.' ]
   },
   'France': { label:'France',
-    1575: [
+    1580: [
       'France is split by the religious wars between Catholics and Huguenots.',
       'Henry, King of Navarre, raises the Huguenot banner against the Catholic League of Paris.',
       'Before the blood of St Bartholomew\'s Day has dried, Atlantic fishermen head for Newfoundland.' ],
@@ -8399,7 +8399,7 @@ const PRO_ACT1 = {
       'Explorers like Samuel de Champlain map Canada\'s rivers and lakes and dream of a new colony.' ]
   },
   'Venice': { label:'Venice',
-    1575: [
+    1580: [
       'Even after Lepanto, Venice remains locked in a contest with the Ottomans over the seas of Cyprus and Crete.',
       'The Arsenal shipyard turns out a galley a day, guarding Mediterranean trade.',
       'Scholars of Padua and Venice begin to measure sky and sea anew with lenses and astronomical instruments.' ],
@@ -8417,9 +8417,9 @@ const PRO_ACT1 = {
       'The Queen of the Mediterranean keeps her old glory and quietly watches the age of new routes.' ]
   },
   'Denmark': { label:'Denmark',
-    1575: [
+    1580: [
       'Frederick II of Denmark holds the key to Baltic trade through the Sound Dues.',
-      'In 1576 King Frederick grants the island of Hven, and Tycho Brahe builds the Uraniborg observatory.',
+      'At Uraniborg, Tycho Brahe charts the courses of stars and planets night after night.',
       'At Copenhagen\'s harbor, Hanseatic and Dutch merchantmen come and go paying the Sound Dues.' ],
     1589: [
       'In 1588 Frederick II dies and the young Christian IV takes the Danish throne.',
@@ -8435,7 +8435,7 @@ const PRO_ACT1 = {
       'The strait\'s toll still belongs to whoever rules the sea.' ]
   },
   'Russia': { label:'Russia',
-    1575: [
+    1580: [
       'Ivan the Terrible\'s Russia seeks a Baltic outlet through the Livonian War.',
       'Beyond the Urals, the Khanate of Siberia is a treasury of fur and silver — Cossack ataman Yermak eyes the road.',
       'Northern merchants cross the White Sea and the Baltic, trading furs with Western European ships.' ],
@@ -8453,7 +8453,7 @@ const PRO_ACT1 = {
       'The Baltic wind calls English and Dutch ships, and the court of Moscow staggers.' ]
   },
   'Ottoman': { label:'Ottoman',
-    1575: [
+    1580: [
       'Within a single year of Lepanto, Murad III\'s Ottomans raised a new fleet.',
       'Admirals like Uluch Ali lead galleasses and galleys to keep Mediterranean supremacy.',
       'Grand Vizier Sokollu Mehmed Pasha holds the empire\'s diplomacy and finances as elder statesman.' ],
@@ -8471,7 +8471,7 @@ const PRO_ACT1 = {
       'Dhows of the Red Sea and Indian Ocean bring spices and coffee back to Istanbul.' ]
   },
   'Persia': { label:'Persia',
-    1575: [
+    1580: [
       'Safavid Persia is weary of long fighting with the Ottomans in the last years of Shah Tahmasp I.',
       'Portugal\'s fortress at the Strait of Hormuz clashes with the pearl and silk trade of the Persian Gulf.',
       'At the Safavid court, the young Abbas Mirza grows up amid tribal wars.' ],
@@ -8489,7 +8489,7 @@ const PRO_ACT1 = {
       'Cannons brought by European adventurers transform the Safavid army — the sea\'s board is rearranged.' ]
   },
   'Mughal': { label:'Mughal',
-    1575: [
+    1580: [
       'Akbar\'s Mughal Empire takes Surat and Bengal and dominates the Indian Ocean spice route.',
       'At the court of the Emperor who subjugated Mewar, Hindu and Muslim sages gather to debate religion.',
       'Viziers like Birbal match wits in court and uphold the Emperor\'s policy of tolerance.' ],
@@ -8507,7 +8507,7 @@ const PRO_ACT1 = {
       'Spices and silk of the Indian Ocean still make the Mughal treasury the world\'s greatest wealth.' ]
   },
   'Ayutthaya': { label:'Ayutthaya',
-    1575: [
+    1580: [
       'To escape Burmese bondage, Ayutthaya pins its hopes on commanders like Naresuan.',
       'Ships of Ayutthaya and Bangkok head for China, Japan and Malacca laden with rice and spices.',
       'The South China Sea ports throng with Chinese, Portuguese and Malay merchantmen in transit trade.' ],
@@ -8525,9 +8525,9 @@ const PRO_ACT1 = {
       'The South China Sea is still no one\'s board, and every ship looks for its own chance.' ]
   },
   'Morocco': { label:'Morocco',
-    1575: [
+    1580: [
       'Saadian Morocco keeps the road beyond the Atlas between Portugal and the Ottomans.',
-      '1578, Alcácer Quibir — Princes Abd al-Malik and Ahmad stand ready to crush the Portuguese king.',
+      '1578, Alcácer Quibir — Princes Abd al-Malik and Ahmad crushed the Portuguese king. The Saadian dynasty rides high.',
       'Saharan salt and gold, West African sugar flow into the markets of Fez and Marrakesh.' ],
     1589: [
       'After beating Portugal at Alcácer Quibir in 1578, the Saadian dynasty seized supremacy in Morocco.',
@@ -8543,7 +8543,7 @@ const PRO_ACT1 = {
       'Recovering Atlantic ports is the first course of every Moroccan voyager.' ]
   },
   'Bornu': { label:'Bornu',
-    1575: [
+    1580: [
       'South of Lake Chad, the Bornu Empire sways between the northern Ya and the western Hausa.',
       'In the 1570s, Idris Alooma takes the throne and rebuilds Bornu\'s army.',
       'Saharan salt, North African horses and West African gold move along the Sahara routes.' ],
@@ -8561,8 +8561,8 @@ const PRO_ACT1 = {
       'Sands of the Sahara and the sea of the Gulf of Guinea — joining the two routes is today\'s voyage.' ]
   },
   'Manila': { label:'Manila',
-    1575: [
-      'In 1571 Legazpi of Spain takes Manila, and the old kingdom of Rajah Sulayman is falling apart.',
+    1580: [
+      'Spain\'s governorship holds Manila, and the old kingdom of Rajah Sulayman has fallen.',
       'The kings of Pasig and Tondo reweave their alliance against Spain and dream of a counterattack.',
       'Chinese and Japanese merchantmen line Manila Bay laden with silver and silk — this port is wealth itself.' ],
     1589: [
@@ -8579,7 +8579,7 @@ const PRO_ACT1 = {
       'Between silver galleons and Chinese merchantmen, Manila\'s navigators find their own way.' ]
   },
   'Africa': { label:'Africa',
-    1575: [
+    1580: [
       'From Elmina on the Gulf of Guinea to Mombasa on the Indian Ocean, the African coast is a gateway of gold, ivory and spice.',
       'Portuguese carracks link the coastal forts, and Ottoman galleys ply the Red Sea and Indian Ocean.',
       'Saharan caravans carry salt and gold, and coastal kingdoms welcome guests from the sea.' ],
@@ -8597,8 +8597,8 @@ const PRO_ACT1 = {
       'Among the ships laden with gold, ivory and spice, the master of the new route is decided.' ]
   },
   '__other': { label:'Sea of the Great Voyage',
-    1575: [
-      'In 1575 the world\'s seas are the heart of the Age of Sail, where silver, spices and matchlocks flow.',
+    1580: [
+      'In 1580 the world\'s seas are the heart of the Age of Sail, where silver, spices and matchlocks flow.',
       'From Eastern island realms to the Western Atlantic, every nation raises sail to find new routes.',
       'Even a single small ship, reading prices and wind, can make a fortune that shakes kingdoms.' ],
     1589: [
@@ -8635,13 +8635,13 @@ function prologueAct1Key(player){
   if (port && PRO_ACT1_PORT[port]) return PRO_ACT1_PORT[port];
   return '__other';
 }
-function prologueEraKey(yr){ return yr >= 1600 ? 1600 : (yr <= 1575 ? 1575 : (yr <= 1589 ? 1589 : 1592)); }
+function prologueEraKey(yr){ return yr >= 1600 ? 1600 : (yr <= 1580 ? 1580 : (yr <= 1589 ? 1589 : 1592)); }
 
 function prologueAct1(player, yr){
   const key = prologueAct1Key(player);
   const row = PRO_ACT1[key] || PRO_ACT1.__other;
-  const ek = prologueEraKey(yr || 1575);
-  const lines = row[ek] || row[1592] || row[1575] || PRO_ACT1.__other[1575];
+  const ek = prologueEraKey(yr || 1580);
+  const lines = row[ek] || row[1592] || row[1580] || PRO_ACT1.__other[1580];
   return { key, label: row.label || (player && player.faction) || '', lines };
 }
 
@@ -8711,8 +8711,8 @@ function proOriginIndepText(player, info){
   return base + reason;
 }
 function buildPrologue(player){
-  const yr = (typeof startYear !== 'undefined') ? startYear : 1575;
-  const era = PRO_ERA[prologueEraKey(yr)] || PRO_ERA[1575];
+  const yr = (typeof startYear !== 'undefined') ? startYear : 1580;
+  const era = PRO_ERA[prologueEraKey(yr)] || PRO_ERA[1580];
   
   const act1 = prologueAct1(player, yr);
   const act1Text = act1.lines.join('\n');
@@ -14317,7 +14317,7 @@ function prisonRecaptureBy(c, opponent){
 
 
 const START_SCENARIOS = [
-  { year:1575, id:'growth', label:'1575 Rise',     note:'Eve of the storm — 17 years until the Imjin War; grow freely.' },
+  { year:1580, id:'growth', label:'1580 Rise',     note:'Eve of the storm — 12 years until the Imjin War; grow freely.' },
   { year:1589, id:'eve',    label:'1589 Eve of Storm',  note:'A sea electric with war — open war in three years.' },
   { year:1592, id:'war',    label:'1592 Outbreak of War',       note:'The Imjin War begins — sail out in wartime.' },
   { year:1600, id:'eic',    label:'1600 East India Companies',  note:'After the war — the age of the East India Companies and new routes.' }
@@ -14538,19 +14538,19 @@ const SUPERIOR_ROLE_POOL = {
 };
 /* v3.9.49 — available field commanders by faction × year (rulers · scholars · foreign heroes removed · general/last fallback) */
 const SUPERIOR_BY_FACTION_YEAR = {
-  'Joseon':{ 1575:['yisunsin','kwonyul','ryuseongryong','won_gyun','kwakjaeu','kimsimin','na_daeyong','yi_hangbok','jeonggiryeong','leeeokgi'], 1589:['yisunsin','kwonyul','ryuseongryong','won_gyun','leeeokgi','kimsimin','jeonggiryeong','kwakjaeu','na_daeyong','yi_hangbok'], 1592:['yisunsin','kwonyul','ryuseongryong','won_gyun','leeeokgi','jeonggiryeong','kwakjaeu','na_daeyong','yi_hangbok','kim_deongnyeong'], 1600:['kwakjaeu','ryuseongryong','jeonggiryeong','na_daeyong','yi_hangbok'] },
-  'Japan':{ 1575:['wakizaka','kuki','mori','konishi','ieyasu','oda','akechi','shimazu'], 1589:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'], 1592:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'], 1600:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'] },
-  'Ming':{ 1575:['chenlin','dengzilong','qi_jiguang','lirusong','li_chengliang','yang_hao','shen_weijing'], 1589:['chenlin','dengzilong','lirusong','li_chengliang','shen_weijing','yang_hao'], 1592:['chenlin','dengzilong','lirusong','li_chengliang','shen_weijing','yang_hao'], 1600:['chenlin','li_chengliang','yang_hao'] },
-  'England':{ 1575:['drake','hawkins','ralegh'], 1589:['drake','hawkins','ralegh','adams','hudson'], 1592:['drake','hawkins','ralegh','adams','hudson'], 1600:['ralegh','adams','hudson'] },
-  'Spain':{ 1575:['alvaro_bazan','juan_austria','cervantes'], 1589:['cervantes'], 1592:['cervantes'], 1600:['cervantes'] },
-  'Portugal':{ 1575:['mendes_pinto','matteoricci'], 1589:['matteoricci','joao_rodrigues'], 1592:['matteoricci','joao_rodrigues'], 1600:['matteoricci','joao_rodrigues'] },
-  'Netherlands':{ 1575:['barentsz','william_orange'], 1589:['barentsz','maurits','van_neck','william_orange'], 1592:['barentsz','maurits','van_neck','william_orange'], 1600:['maurits','van_neck','barentsz'] },
-  'Ottoman':{ 1575:['uluch_ali','sokollu'], 1589:[], 1592:[], 1600:[] },
-  'Mughal':{ 1575:['malik_ambar','birbal'], 1589:['malik_ambar'], 1592:['malik_ambar'], 1600:['malik_ambar'] },
-  'Venice':{ 1575:['venier'], 1589:[], 1592:[], 1600:[] },
-  'France':{ 1575:[], 1589:['champlain'], 1592:['champlain'], 1600:['champlain'] },
-  'Russia':{ 1575:['yermak'], 1589:[], 1592:[], 1600:[] },
-  'Jurchen':{ 1575:['nurhaci'], 1589:['nurhaci'], 1592:['nurhaci'], 1600:['nurhaci'] }
+  'Joseon':{ 1580:['yisunsin','kwonyul','ryuseongryong','won_gyun','kwakjaeu','kimsimin','na_daeyong','yi_hangbok','jeonggiryeong','leeeokgi'], 1589:['yisunsin','kwonyul','ryuseongryong','won_gyun','leeeokgi','kimsimin','jeonggiryeong','kwakjaeu','na_daeyong','yi_hangbok'], 1592:['yisunsin','kwonyul','ryuseongryong','won_gyun','leeeokgi','jeonggiryeong','kwakjaeu','na_daeyong','yi_hangbok','kim_deongnyeong'], 1600:['kwakjaeu','ryuseongryong','jeonggiryeong','na_daeyong','yi_hangbok'] },
+  'Japan':{ 1580:['wakizaka','kuki','mori','konishi','ieyasu','oda','akechi','shimazu'], 1589:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'], 1592:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'], 1600:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'] },
+  'Ming':{ 1580:['chenlin','dengzilong','qi_jiguang','lirusong','li_chengliang','yang_hao','shen_weijing'], 1589:['chenlin','dengzilong','lirusong','li_chengliang','shen_weijing','yang_hao'], 1592:['chenlin','dengzilong','lirusong','li_chengliang','shen_weijing','yang_hao'], 1600:['chenlin','li_chengliang','yang_hao'] },
+  'England':{ 1580:['drake','hawkins','ralegh'], 1589:['drake','hawkins','ralegh','adams','hudson'], 1592:['drake','hawkins','ralegh','adams','hudson'], 1600:['ralegh','adams','hudson'] },
+  'Spain':{ 1580:['alvaro_bazan','cervantes'], 1589:['cervantes'], 1592:['cervantes'], 1600:['cervantes'] },
+  'Portugal':{ 1580:['mendes_pinto','matteoricci'], 1589:['matteoricci','joao_rodrigues'], 1592:['matteoricci','joao_rodrigues'], 1600:['matteoricci','joao_rodrigues'] },
+  'Netherlands':{ 1580:['barentsz','william_orange'], 1589:['barentsz','maurits','van_neck','william_orange'], 1592:['barentsz','maurits','van_neck','william_orange'], 1600:['maurits','van_neck','barentsz'] },
+  'Ottoman':{ 1580:['uluch_ali','sokollu'], 1589:[], 1592:[], 1600:[] },
+  'Mughal':{ 1580:['malik_ambar','birbal'], 1589:['malik_ambar'], 1592:['malik_ambar'], 1600:['malik_ambar'] },
+  'Venice':{ 1580:['venier'], 1589:[], 1592:[], 1600:[] },
+  'France':{ 1580:[], 1589:['champlain'], 1592:['champlain'], 1600:['champlain'] },
+  'Russia':{ 1580:['yermak'], 1589:[], 1592:[], 1600:[] },
+  'Jurchen':{ 1580:['nurhaci'], 1589:['nurhaci'], 1592:['nurhaci'], 1600:['nurhaci'] }
 };
 function superiorRoleFor(faction, heroId){
   if (heroId && HERO_ROLE_BY_ID[heroId]) return HERO_ROLE_BY_ID[heroId];
@@ -14571,7 +14571,7 @@ function superiorCanServe(h, faction, yr, heroId){
   return true;
 }
 function superiorPickFor(faction, heroId, yr){
-  const yv = yr || startYear || (state && state.year) || 1575;
+  const yv = yr || startYear || (state && state.year) || 1580;
   const ph = (heroId && typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === heroId) : null;
   const fac = faction || (ph && ph.faction) || (state && state.player && state.player.faction) || '';
   if (!fac || fac === 'Independent') return null;   // free ports / unaffiliated — independent captain with no superior
@@ -14592,9 +14592,9 @@ function superiorPickFor(faction, heroId, yr){
   }
   const yb = SUPERIOR_BY_FACTION_YEAR[fac];
   if (yb){
-    const key = yv >= 1600 ? 1600 : (yv <= 1575 ? 1575 : (yv <= 1589 ? 1589 : 1592));
+    const key = yv >= 1600 ? 1600 : (yv <= 1580 ? 1580 : (yv <= 1589 ? 1589 : 1592));
     if (yb[key]) lists.push(yb[key]);
-    [1575, 1589, 1592, 1600].forEach(k => { if (yb[k]) lists.push(yb[k]); });
+    [1580, 1589, 1592, 1600].forEach(k => { if (yb[k]) lists.push(yb[k]); });
   }
   lists.push(HEROES_MASTER.filter(h => h.faction === fac && !superiorForbiddenId(h.id)).map(h => h.id));   // last fallback — any deployable field commander of the same faction
   for (const ids of lists){
@@ -18454,7 +18454,7 @@ function superiorAfterLoad(){
 
 
 (function initV35StartOptions(){
-  // v3.9.11 — p5 init() runs before startYear (let, TDZ) and falls back to 1575 → re-render with the real default year after startYear is set
+  // v3.9.11 — p5 init() runs before startYear (let, TDZ) and falls back to 1580 → re-render with the real default year after startYear is set
   try { if (typeof renderStartHeroes === 'function') renderStartHeroes(); } catch (e) {}
   try { if (typeof refreshStartOptions === 'function') refreshStartOptions(); } catch (e) {}
 })();
@@ -25264,10 +25264,10 @@ let startRoleOverride = null;
 
 const START_ROLE_TABLE = {
   
-  yisunsin:       { 1575:['subordinate','Midshipman'], 1589:['subordinate','Deck Officer–Squadron Leader class'], 1592:['independent','Commander of Jeolla Left Naval Station'] },
-  ryuseongryong:  { 1575:['subordinate','Secretariat Scholar'], 1589:['independent','Chief State Councillor'], 1592:['independent','Chief State Councillor · Supreme Inspector'] },
-  kwonyul:        { 1575:['subordinate','Junior Officer'], 1589:['independent','Jeolla Inspector'], 1592:['independent','Supreme Commander'] },
-  kwakjaeu:       { 1575:['subordinate','Scholar Attendant'], 1589:['subordinate','Scholar Attendant'], 1592:['independent','Red-Robe Militia Chief'] },
+  yisunsin:       { 1580:['subordinate','Midshipman'], 1589:['subordinate','Deck Officer–Squadron Leader class'], 1592:['independent','Commander of Jeolla Left Naval Station'] },
+  ryuseongryong:  { 1580:['subordinate','Secretariat Scholar'], 1589:['independent','Chief State Councillor'], 1592:['independent','Chief State Councillor · Supreme Inspector'] },
+  kwonyul:        { 1580:['subordinate','Junior Officer'], 1589:['independent','Jeolla Inspector'], 1592:['independent','Supreme Commander'] },
+  kwakjaeu:       { 1580:['subordinate','Scholar Attendant'], 1589:['subordinate','Scholar Attendant'], 1592:['independent','Red-Robe Militia Chief'] },
   won_gyun:       { all:['subordinate','Naval Commander'] },
   leeeokgi:       { all:['subordinate','Commander of Jeolla Right Naval Station'] },
   kimsimin:       { all:['subordinate','Jinju Government Commander'] },
@@ -25277,19 +25277,19 @@ const START_ROLE_TABLE = {
   bae_seol:       { all:['subordinate','Court Official'] },
   sin_rip:        { all:['subordinate','Royal Inspector'] },
   hwang_jin:      { all:['subordinate','Defender of Pyongyang Fortress'] },
-  kim_deongnyeong:{ 1575:['subordinate','Warrior Trainee'], 1589:['subordinate','Warrior'], 1592:['independent','Damyang Militia Chief'] },
+  kim_deongnyeong:{ 1580:['subordinate','Warrior Trainee'], 1589:['subordinate','Warrior'], 1592:['independent','Damyang Militia Chief'] },
   na_daeyong:     { all:['subordinate','Turtle Ship Designer'] },
   
-  hideyoshi:      { 1575:['subordinate','Oda Retainer'], 1589:['independent','Kampaku'], 1592:['independent','Kampaku — Invasion of Joseon'] },
-  ieyasu:         { 1575:['subordinate','Oda Alliance'], 1589:['independent','Lord of Kantō'], 1592:['independent','Naidaijin'] },
+  hideyoshi:      { 1580:['subordinate','Oda Retainer'], 1589:['independent','Kampaku'], 1592:['independent','Kampaku — Invasion of Joseon'] },
+  ieyasu:         { 1580:['subordinate','Oda Alliance'], 1589:['independent','Lord of Kantō'], 1592:['independent','Naidaijin'] },
   oda:            { all:['independent','Daimyo of Owari'] },
-  kato:           { 1575:['subordinate','Hideyoshi Retainer','hideyoshi'], 1589:['subordinate','Under Hideyoshi','hideyoshi'], 1592:['choice','Joseon Vanguard','hideyoshi'] },
-  konishi:        { 1575:['subordinate','Armed Merchant under Hideyoshi','hideyoshi'], 1589:['subordinate','Lord of Kyushu','hideyoshi'], 1592:['choice','Joseon Vanguard','hideyoshi'] },
+  kato:           { 1580:['subordinate','Hideyoshi Retainer','hideyoshi'], 1589:['subordinate','Under Hideyoshi','hideyoshi'], 1592:['choice','Joseon Vanguard','hideyoshi'] },
+  konishi:        { 1580:['subordinate','Armed Merchant under Hideyoshi','hideyoshi'], 1589:['subordinate','Lord of Kyushu','hideyoshi'], 1592:['choice','Joseon Vanguard','hideyoshi'] },
   wakizaka:       { all:['subordinate','Naval Commander'] },
   akechi:         { all:['subordinate','Oda–Hideyoshi Retainer'] },
   mori:           { all:['subordinate','Mōri Clan Navy'] },
-  date:           { 1575:['subordinate','Petty Lord of Ōshū'], 1589:['independent','One-Eyed Dragon of Ōshū'], 1592:['independent','One-Eyed Dragon of Ōshū'] },
-  shimazu:        { 1575:['subordinate','Satsuma Retainer'], 1589:['independent','Daimyo of Satsuma'], 1592:['independent','Daimyo of Satsuma'] },
+  date:           { 1580:['subordinate','Petty Lord of Ōshū'], 1589:['independent','One-Eyed Dragon of Ōshū'], 1592:['independent','One-Eyed Dragon of Ōshū'] },
+  shimazu:        { 1580:['subordinate','Satsuma Retainer'], 1589:['independent','Daimyo of Satsuma'], 1592:['independent','Daimyo of Satsuma'] },
   kuki:           { all:['subordinate','Kumano Navy'] },
   ukita:          { all:['subordinate','Lord of Bizen'] },
   
@@ -25300,15 +25300,15 @@ const START_ROLE_TABLE = {
   li_chengliang:  { all:['subordinate','Liaodong Commander'] },
   shen_weijing:   { all:['subordinate','Ming Diplomat'] },
   yang_hao:       { all:['subordinate','Liaodong Vanguard'] },
-  nurhaci:        { 1575:['subordinate','Chief of Jianzhou'], 1589:['independent','Chief of Jianzhou Jurchen'], 1592:['independent','Chief of Jianzhou Jurchen'] },
+  nurhaci:        { 1580:['subordinate','Chief of Jianzhou'], 1589:['independent','Chief of Jianzhou Jurchen'], 1592:['independent','Chief of Jianzhou Jurchen'] },
   
   drake:          { all:['independent','Privateer Captain'] },
   hawkins:        { all:['subordinate','English Vice Admiral'] },
-  ralegh:         { 1575:['subordinate','Court Attendant'], 1589:['subordinate','Court Attendant'], 1592:['independent','Guiana Explorer'] },
+  ralegh:         { 1580:['subordinate','Court Attendant'], 1589:['subordinate','Court Attendant'], 1592:['independent','Guiana Explorer'] },
   elizabeth:      { all:['independent','Queen of England'] },
   felipe:         { all:['independent','King of Spain'] },
-  henri:          { 1575:['subordinate','King of Navarre'], 1589:['independent','King of France'], 1592:['independent','King of France'] },
-  maurits:        { 1575:['subordinate','Prince of Orange'], 1589:['independent','Dutch Governor'], 1592:['independent','Dutch Governor'] },
+  henri:          { 1580:['subordinate','King of Navarre'], 1589:['independent','King of France'], 1592:['independent','King of France'] },
+  maurits:        { 1580:['subordinate','Prince of Orange'], 1589:['independent','Dutch Governor'], 1592:['independent','Dutch Governor'] },
   matteoricci:    { all:['subordinate','Jesuit Attendant'] },
   barentsz:       { all:['independent','Northern Explorer Captain'] },
   coen:           { all:['subordinate','East India Company Merchant'] },
@@ -25316,29 +25316,29 @@ const START_ROLE_TABLE = {
   
   akbar:          { all:['independent','Mughal Emperor'] },
   murad:          { all:['independent','Ottoman Sultan'] },
-  shonei:         { 1575:['subordinate','Prince of Ryukyu'], 1589:['independent','King of Ryukyu'], 1592:['independent','King of Ryukyu'] },
-  naresuan:       { 1575:['subordinate','Ayutthaya Commander'], 1589:['independent','King of Ayutthaya'], 1592:['independent','King of Ayutthaya'] },
+  shonei:         { 1580:['subordinate','Prince of Ryukyu'], 1589:['independent','King of Ryukyu'], 1592:['independent','King of Ryukyu'] },
+  naresuan:       { 1580:['subordinate','Ayutthaya Commander'], 1589:['independent','King of Ayutthaya'], 1592:['independent','King of Ayutthaya'] },
   
-  alvaro_bazan:   { 1575:['subordinate','Spanish Fleet Officer'], 1589:['independent','Marquis of Santa Cruz'], 1592:['independent','Admiral of the Atlantic Fleet'], 1600:['independent','Admiral Escorting the Silver Fleet'] },
-  cervantes:      { 1575:['subordinate','Wounded Veteran of Lepanto'], 1589:['subordinate','Seville Grain Collector'], 1592:['subordinate','Seville Quartermaster'], 1600:['independent','Author of Don Quixote'] },
-  mendes_pinto:   { 1575:['independent','Adventurer Writing Peregrinação'], 1589:['independent','Author of Peregrinação'], 1592:['independent','Author of Peregrinação'], 1600:['independent','Author of Peregrinação'] },
-  joao_rodrigues: { 1575:['subordinate','Jesuit Interpreter at Macao'], 1589:['subordinate','Interpreter Priest in Japan'], 1592:['subordinate','Japanese Interpreter'], 1600:['independent','Japanese Grammarian'] },
-  champlain:      { 1575:['subordinate','Cabin Boy of Brouage'], 1589:['subordinate','Royal Navigator'], 1592:['subordinate','Henry IV\'s Navigator'], 1600:['independent','St. Lawrence Explorer'] },
-  galileo:        { 1575:['subordinate','Cadet of Vallombrosa Abbey'], 1589:['subordinate','Lecturer of Mathematics at Pisa'], 1592:['subordinate','Professor of Mathematics at Padua'], 1600:['independent','Astronomer of Padua'] },
+  alvaro_bazan:   { 1580:['subordinate','Spanish Fleet Officer'], 1589:['independent','Marquis of Santa Cruz'], 1592:['independent','Admiral of the Atlantic Fleet'], 1600:['independent','Admiral Escorting the Silver Fleet'] },
+  cervantes:      { 1580:['subordinate','Wounded Veteran of Lepanto'], 1589:['subordinate','Seville Grain Collector'], 1592:['subordinate','Seville Quartermaster'], 1600:['independent','Author of Don Quixote'] },
+  mendes_pinto:   { 1580:['independent','Adventurer Writing Peregrinação'], 1589:['independent','Author of Peregrinação'], 1592:['independent','Author of Peregrinação'], 1600:['independent','Author of Peregrinação'] },
+  joao_rodrigues: { 1580:['subordinate','Jesuit Interpreter at Macao'], 1589:['subordinate','Interpreter Priest in Japan'], 1592:['subordinate','Japanese Interpreter'], 1600:['independent','Japanese Grammarian'] },
+  champlain:      { 1580:['subordinate','Cabin Boy of Brouage'], 1589:['subordinate','Royal Navigator'], 1592:['subordinate','Henry IV\'s Navigator'], 1600:['independent','St. Lawrence Explorer'] },
+  galileo:        { 1580:['subordinate','Cadet of Vallombrosa Abbey'], 1589:['subordinate','Lecturer of Mathematics at Pisa'], 1592:['subordinate','Professor of Mathematics at Padua'], 1600:['independent','Astronomer of Padua'] },
   venier:         { all:['independent','Doge of Venice'] },
-  uluch_ali:      { 1575:['independent','Governor of Algiers'], 1589:['independent','Ottoman Grand Admiral'], 1592:['independent','Ottoman Grand Admiral'], 1600:['independent','Ottoman Grand Admiral'] },
+  uluch_ali:      { 1580:['independent','Governor of Algiers'], 1589:['independent','Ottoman Grand Admiral'], 1592:['independent','Ottoman Grand Admiral'], 1600:['independent','Ottoman Grand Admiral'] },
   sokollu:        { all:['independent','Ottoman Grand Vizier'] },
-  abbas_i:        { 1575:['independent','Young Prince of the Safavids'], 1589:['independent','Shah of Safavid'], 1592:['independent','Shah of Safavid'], 1600:['independent','Safavid Great King'] },
+  abbas_i:        { 1580:['independent','Young Prince of the Safavids'], 1589:['independent','Shah of Safavid'], 1592:['independent','Shah of Safavid'], 1600:['independent','Safavid Great King'] },
   birbal:         { all:['subordinate','Vizier of the Mughal Court'] },
   sulayman:       { all:['independent','Rajah of Manila'] },
-  al_mansur:      { 1575:['independent','Prince of the Saadian Dynasty'], 1589:['independent','Saadian Sultan'], 1592:['independent','Saadian Sultan'], 1600:['independent','Saadian Sultan'] },
-  idris_alooma:   { 1575:['independent','Prince of Bornu'], 1589:['independent','Mai of Bornu'], 1592:['independent','Mai of Bornu'], 1600:['independent','Mai of Bornu'] },
-  malik_ambar:    { 1575:['independent','Deccan Cavalryman'], 1589:['independent','Ahmadnagar Commander'], 1592:['independent','Deccan Guerrilla Captain'], 1600:['independent','Vizier of Ahmadnagar'] },
-  yermak:         { 1575:['independent','Volga Cossack Ataman'], 1589:['independent','Conqueror of Siberia'], 1592:['independent','Siberian Pioneer'], 1600:['independent','Siberian Pioneer'] },
-  tycho_brahe:    { 1575:['independent','Master of Uraniborg Observatory'], 1589:['independent','Astronomer of Uraniborg'], 1592:['independent','Astronomer of Uraniborg'], 1600:['independent','Imperial Astronomer'] },
+  al_mansur:      { 1580:['independent','Prince of the Saadian Dynasty'], 1589:['independent','Saadian Sultan'], 1592:['independent','Saadian Sultan'], 1600:['independent','Saadian Sultan'] },
+  idris_alooma:   { 1580:['independent','Prince of Bornu'], 1589:['independent','Mai of Bornu'], 1592:['independent','Mai of Bornu'], 1600:['independent','Mai of Bornu'] },
+  malik_ambar:    { 1580:['independent','Deccan Cavalryman'], 1589:['independent','Ahmadnagar Commander'], 1592:['independent','Deccan Guerrilla Captain'], 1600:['independent','Vizier of Ahmadnagar'] },
+  yermak:         { 1580:['independent','Volga Cossack Ataman'], 1589:['independent','Conqueror of Siberia'], 1592:['independent','Siberian Pioneer'], 1600:['independent','Siberian Pioneer'] },
+  tycho_brahe:    { 1580:['independent','Master of Uraniborg Observatory'], 1589:['independent','Astronomer of Uraniborg'], 1592:['independent','Astronomer of Uraniborg'], 1600:['independent','Imperial Astronomer'] },
   /* v3.9.10 elite newcomers */
-  william_orange: { 1575:['independent','Stadtholder of Orange'] },
-  juan_austria:   { 1575:['independent','Governor of the Netherlands'] },
+  william_orange: { 1580:['independent','Stadtholder of Orange'] },
+  juan_austria:   { 1580:['independent','Governor of the Netherlands'] },
   seonjo:         { all:['independent','King of Joseon'] },
   yi_hangbok:     { all:['subordinate','Senior Court Minister'] },
   wanli:          { all:['independent','Ming Emperor'] },
@@ -25351,8 +25351,8 @@ const START_ROLE_TABLE = {
 };
 
 function startRoleYearKey(year){
-  const y = year || 1575;
-  return y >= 1600 ? 1600 : (y <= 1575 ? 1575 : y <= 1589 ? 1589 : 1592);
+  const y = year || 1580;
+  return y >= 1600 ? 1600 : (y <= 1580 ? 1580 : y <= 1589 ? 1589 : 1592);
 }
 
 function getInitialRole(heroId, year, overrideChoice){
@@ -25361,7 +25361,7 @@ function getInitialRole(heroId, year, overrideChoice){
   const row = START_ROLE_TABLE[heroId];
   if (!row) return { role:'subordinate', reason:'Midshipman', optional:false, superiorId:null, heroId };
   let cell = row[key] || row.all;
-  if (!cell && key === 1600) cell = row[1600] || row[1592] || row[1589] || row[1575];   
+  if (!cell && key === 1600) cell = row[1600] || row[1592] || row[1589] || row[1580];   
   if (!cell) cell = ['subordinate', 'Midshipman'];
   let role = cell[0];
   if (role === 'choice') role = (overrideChoice === 'independent') ? 'independent' : 'subordinate';
@@ -25379,7 +25379,7 @@ function toggleStartRoleOverride(){
 function currentStartRole(){
   const mode = (typeof startMode !== 'undefined') ? startMode : 'real';
   const sel = (typeof selectedHeroId !== 'undefined') ? selectedHeroId : null;
-  const yr = (typeof startYear !== 'undefined') ? startYear : 1575;
+  const yr = (typeof startYear !== 'undefined') ? startYear : 1580;
   if (mode !== 'real') {
     const info = getInitialRole(null, yr, null);
     
@@ -25828,7 +25828,7 @@ const FINAL_ENDINGS = {
     'He who kept the seas without drawing a blade — where he passed, a 16th century of peace remained.' ] },
   final_sailor: { emoji: '🌊', name: 'Voyager of the Age', rank: 'Navigator', title: 'Voyager of the Age', narrative: [
     'He crossed an age of upheaval in a single ship. The sea called him neither hero nor loser — only one who sailed to the end.',
-    'From the sea lanes of 1575 to the last sail of 1620, the wake he left became the map of an age.' ] }
+    'From the sea lanes of 1580 to the last sail of 1620, the wake he left became the map of an age.' ] }
 };
 
 function endingFinalDue(){
@@ -31862,7 +31862,7 @@ const V3910_EXTRA_CAPTAINS = {
   jacob_van_neck: {"name":"Jacob van Neck","heroId":null,"faction":"Netherlands","title":"Dutch East India Fleet","stats5":{"lead":80,"naval":92,"land":58,"wit":82,"diplo":76},"fleetType":"merchant","fame":74,"merit":68},
   luis_vaz_torres: {"name":"Luis Váez de Torres","heroId":null,"faction":"Spain","title":"South Pacific Expedition","stats5":{"lead":78,"naval":90,"land":58,"wit":78,"diplo":66},"fleetType":"merchant","fame":66,"merit":58}
 };
-const V3910_FLEET_ERA_CAPTAINS = {"f1":{"1575":"wakizaka","1589":"wakizaka","1592":"wakizaka","1600":"wakizaka"},"f2":{"1575":"antonio_mota","1589":"antonio_mota","1592":"antonio_mota","1600":"antonio_mota"},"f3":{"1575":"li_chengliang","1589":"li_chengliang","1592":"yang_hao","1600":"yang_hao"},"f5":{"1575":"juan_de_garay","1589":"pedro_sarmiento","1592":"pedro_sarmiento","1600":"sebastian_vizcaino"},"f6":{"1575":null,"1589":"cornelis_houtman","1592":"cornelis_houtman","1600":"jacob_van_neck"},"f7":{"1575":"uluch_ali","1589":"cigalazade","1592":"cigalazade","1600":"cigalazade"},"f9":{"1575":"bae_seol","1589":"jeonggiryeong","1592":"jeonggiryeong","1600":"jeonggiryeong"},"f10":{"1575":"won_gyun","1589":"kim_deongnyeong","1592":"kim_deongnyeong","1600":null},"f11":{"1575":null,"1589":"bae_seol","1592":"bae_seol","1600":null},"f12":{"1575":"mori","1589":"mori","1592":"mori","1600":"mori"},"f13":{"1575":"kuki","1589":"kuki","1592":"kuki","1600":"kuki"},"f14":{"1575":"richard_grenville","1589":"thomas_cavendish","1592":"thomas_cavendish","1600":"george_clifford"},"f18":{"1575":null,"1589":null,"1592":null,"1600":"luis_vaz_torres"}};
+const V3910_FLEET_ERA_CAPTAINS = {"f1":{"1580":"wakizaka","1589":"wakizaka","1592":"wakizaka","1600":"wakizaka"},"f2":{"1580":"antonio_mota","1589":"antonio_mota","1592":"antonio_mota","1600":"antonio_mota"},"f3":{"1580":"li_chengliang","1589":"li_chengliang","1592":"yang_hao","1600":"yang_hao"},"f5":{"1580":"juan_de_garay","1589":"pedro_sarmiento","1592":"pedro_sarmiento","1600":"sebastian_vizcaino"},"f6":{"1580":null,"1589":"cornelis_houtman","1592":"cornelis_houtman","1600":"jacob_van_neck"},"f7":{"1580":"uluch_ali","1589":"cigalazade","1592":"cigalazade","1600":"cigalazade"},"f9":{"1580":"bae_seol","1589":"jeonggiryeong","1592":"jeonggiryeong","1600":"jeonggiryeong"},"f10":{"1580":"won_gyun","1589":"kim_deongnyeong","1592":"kim_deongnyeong","1600":null},"f11":{"1580":null,"1589":"bae_seol","1592":"bae_seol","1600":null},"f12":{"1580":"mori","1589":"mori","1592":"mori","1600":"mori"},"f13":{"1580":"kuki","1589":"kuki","1592":"kuki","1600":"kuki"},"f14":{"1580":"richard_grenville","1589":"thomas_cavendish","1592":"thomas_cavendish","1600":"george_clifford"},"f18":{"1580":null,"1589":null,"1592":null,"1600":"luis_vaz_torres"}};
 Object.keys(V3910_EXTRA_CAPTAINS).forEach(k => { if (!NAMED_FLEET_CAPTAINS[k]) NAMED_FLEET_CAPTAINS[k] = V3910_EXTRA_CAPTAINS[k]; });
 function v3910CaptainAlive(capId, year){
   if (!capId || !NAMED_FLEET_CAPTAINS[capId]) return false;
@@ -31883,7 +31883,7 @@ function v3910CaptainAlive(capId, year){
 function aiFleetEraCaptainFor(slotId, year){
   const m = V3910_FLEET_ERA_CAPTAINS[slotId];
   if (!m) return undefined;
-  const key = String((typeof v3910YearKey === 'function') ? v3910YearKey(year) : (year >= 1600 ? 1600 : year <= 1575 ? 1575 : year <= 1589 ? 1589 : 1592));
+  const key = String((typeof v3910YearKey === 'function') ? v3910YearKey(year) : (year >= 1600 ? 1600 : year <= 1580 ? 1580 : year <= 1589 ? 1589 : 1592));
   return (key in m) ? m[key] : (m['1592'] != null ? m['1592'] : null);
 }
 const NAMED_FLEET_BY_NAME = {};

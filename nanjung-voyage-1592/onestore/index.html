@@ -1455,12 +1455,12 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
     </div>
     <div class="start-opt-row" id="start-scenario-row">
       <span class="start-opt-lbl">시작 연도</span>
-      <button id="sc-1575" class="active" onclick="setStartScenario(1575)">1575 성장기</button>
+      <button id="sc-1580" class="active" onclick="setStartScenario(1580)">1580 성장기</button>
       <button id="sc-1589" onclick="setStartScenario(1589)">1589 폭풍 전야</button>
       <button id="sc-1592" onclick="setStartScenario(1592)">1592 개전</button>
       <button id="sc-1600" onclick="setStartScenario(1600)">1600 동인도회사</button>
     </div>
-    <div class="start-opt-note" id="start-mode-note">🫡 1575년 · 상관 휘하 견습 항해원으로 출발 — 총사령관(공적 2000·복무 730일) 후 독립</div>
+    <div class="start-opt-note" id="start-mode-note">🫡 1580년 · 상관 휘하 견습 항해원으로 출발 — 총사령관(공적 2000·복무 730일) 후 독립</div>
     <div style="display:flex;gap:6px;margin-bottom:6px;">
       <button id="btn-mode-real" class="active" style="flex:1;" onclick="switchStartMode('real')">실존 인물</button>
       <button id="btn-mode-custom" style="flex:1;" onclick="switchStartMode('custom')">가상 인물</button>
@@ -2254,7 +2254,7 @@ function v3910ApplyLifespan(){
 function isHeroAliveInYear(h, year){
   if (!h) return false;
   let y = Number(year);
-  if (!y) y = (typeof state !== 'undefined' && state && state.year) ? Number(state.year) : 1575;
+  if (!y) y = (typeof state !== 'undefined' && state && state.year) ? Number(state.year) : 1580;
   if (h.death != null && y > h.death) return false;
   if (h.birth != null && y < h.birth + 16) return false;
   if (h.birth == null && h.activeFrom != null && y < h.activeFrom) return false;
@@ -2268,7 +2268,7 @@ function heroLifeSpanText(h){
 }
 function heroExcludeReason(h, year){
   if (!h) return '';
-  const y = Number(year) || 1575;
+  const y = Number(year) || 1580;
   if (h.death != null && y > h.death) return '사망';
   if (h.birth != null && y < h.birth + 16) return '미성년';
   if (h.birth == null && h.activeFrom != null && y < h.activeFrom) return '미활동';
@@ -2309,9 +2309,9 @@ const HEROES_V3910 = [
   v3910ApplyLifespan();
 })();
 
-/* elite start lineup per year (1575 / 1589 / 1592 / 1600) — 20-26 famous figures each; startHeroesForYear applies the alive filter */
-const V3910_ELITE_BY_YEAR = {"1575":["yisunsin","kwonyul","kwakjaeu","hideyoshi","ieyasu","konishi","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","oda","qi_jiguang","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","cervantes","alvaro_bazan","william_orange","juan_austria"],"1589":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1592":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1600":["ieyasu","konishi","kato","ryuseongryong","chenlin","nurhaci","shonei","naresuan","date","seonjo","yi_hangbok","wanli","ishida","ralegh","elizabeth","henri","maurits","adams","cervantes","champlain","galileo","abbas_i","hudson","felipe3","akbar"]};
-function v3910YearKey(year){ const y = Number(year) || 1575; return y >= 1600 ? 1600 : (y <= 1575 ? 1575 : (y <= 1589 ? 1589 : 1592)); }
+/* elite start lineup per year (1580 / 1589 / 1592 / 1600) — 20-26 famous figures each; startHeroesForYear applies the alive filter */
+const V3910_ELITE_BY_YEAR = {"1580":["yisunsin","kwonyul","kwakjaeu","hideyoshi","ieyasu","konishi","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","oda","qi_jiguang","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","cervantes","alvaro_bazan","william_orange","juan_austria"],"1589":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1592":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1600":["ieyasu","konishi","kato","ryuseongryong","chenlin","nurhaci","shonei","naresuan","date","seonjo","yi_hangbok","wanli","ishida","ralegh","elizabeth","henri","maurits","adams","cervantes","champlain","galileo","abbas_i","hudson","felipe3","akbar"]};
+function v3910YearKey(year){ const y = Number(year) || 1580; return y >= 1600 ? 1600 : (y <= 1580 ? 1580 : (y <= 1589 ? 1589 : 1592)); }
 function v3910EliteUnion(){
   const s = [];
   Object.keys(V3910_ELITE_BY_YEAR).forEach(k => V3910_ELITE_BY_YEAR[k].forEach(id => { if (!s.includes(id)) s.push(id); }));
@@ -8186,8 +8186,8 @@ function switchStartMode(m){
 }
 function renderStartHeroes(){
   // v3.9.10 — 시점(startYear)별 정예 유명인 라인업 + 실제 생몰년 생존자만 (사망·미성년·미활동 자동 제외)
-  let _year = 1575;
-  try { if (typeof startYear === 'number') _year = startYear; } catch (e) { _year = 1575; }
+  let _year = 1580;
+  try { if (typeof startYear === 'number') _year = startYear; } catch (e) { _year = 1580; }
   const list = (typeof startHeroesForYear === 'function') ? startHeroesForYear(_year) : playableHeroes();
   if (selectedHeroId !== '__random' && !list.some(h => h.id === selectedHeroId)){
     selectedHeroId = list.length ? list[0].id : '__random';   // 새 시점에서 제외된 인물 → 첫 번째 생존 인물로 자동 전환
@@ -8254,19 +8254,19 @@ function spawnAIFleets(){
 
 /* ===== 프롤로그 (v3.5 — 4장면 서사: 시대의 기류 · 부하가 된 계기 · 상관과의 첫 만남 · 출항의 다짐) ===== */
 let proScenes = [], proIdx = 0, typeTimer = null, proChoiceMade = -1;
-/* v3.9.0 — 프롤로그 제1막: 나라·권역별 × 시대별(1575 / 1589 / 1592 / 1600) 맞춤 서사
+/* v3.9.0 — 프롤로그 제1막: 나라·권역별 × 시대별(1580 / 1589 / 1592 / 1600) 맞춤 서사
    · 기존 전 세계 공용 하드코딩(오다 노부나가 나가시노) → 플레이어 소속 세력(또는 출발 항구 권역)에 맞는 3줄 정세로 교체
    · PRO_ACT1[세력키][연도] = [3줄] · 1600년(전후 재건)은 1600+ 시작 시 문턱 서사로 사용 */
 const PRO_ERA = {
-  1575: { name:'성장기 · 폭풍 전야' },
+  1580: { name:'성장기 · 폭풍 전야' },
   1589: { name:'폭풍 전야' },
   1592: { name:'개전' },
   1600: { name:'전후 · 새 항로' }
 };
 const PRO_ACT1 = {
   '조선': { label:'조선',
-    1575: [
-      '선조 8년, 북방 여진과 남해 왜구의 작은 침입이 잇따르지만 조정은 문치의 태평을 믿는다.',
+    1580: [
+      '선조 13년, 북방 여진과 남해 왜구의 작은 침입이 잇따르지만 조정은 문치의 태평을 믿는다.',
       '전라·경상 수영마다 판옥선을 새로 짓고, 젊은 무관들이 해도와 조총에 눈을 뜬다.',
       '은과 향신료, 철포가 바다를 건너오는 시대 — 남해의 물길이 곧 나라의 목줄이다.' ],
     1589: [
@@ -8283,8 +8283,8 @@ const PRO_ACT1 = {
       '전란의 기억을 안은 항해자에게, 바다는 잃은 것을 되찾을 새 항로다.' ]
   },
   '일본': { label:'일본',
-    1575: [
-      '오다 노부나가가 나가시노에서 철포 삼단사격으로 다케다의 기병을 무너뜨렸다. 전국 시대의 판이 바뀐다.',
+    1580: [
+      '오다 노부나가가 이시야마 혼간지를 에워싸고 전국 통일을 눈앞에 두었다. 전국 시대의 판이 기우는 순간이다.',
       '사카이와 히라이의 철포 공방은 하루아침에 활을 뛰어넘는 무기를 쏟아낸다.',
       '은광과 항구를 쥔 다이묘들이 남만선과 견출선을 부르며 바다로 눈을 돌린다.' ],
     1589: [
@@ -8301,8 +8301,8 @@ const PRO_ACT1 = {
       '세키가하라의 승자가 천하를 쥐면, 바다는 다시 새 항로의 시대로 열린다.' ]
   },
   '명나라': { label:'명나라',
-    1575: [
-      '만력 3년, 수보 장거정의 개혁으로 국고가 차오르고 남방 항구의 해금이 조금씩 풀린다.',
+    1580: [
+      '만력 8년, 수보 장거정의 개혁으로 국고가 차오르고 남방 항구의 해금이 조금씩 풀린다.',
       '척계광이 절강과 계주에서 호준포와 원앙진으로 변방을 다스린다.',
       '광저우와 닝보의 상선이 조선·일본·서양의 은을 실어 나르며 동아시아의 바다를 흔든다.' ],
     1589: [
@@ -8319,7 +8319,7 @@ const PRO_ACT1 = {
       '조선의 전란은 막을 내렸지만, 요동 너머에서 누르하치의 기세가 무섭게 자란다.' ]
   },
   '여진': { label:'여진',
-    1575: [
+    1580: [
       '건주 여진의 어린 소수장 누르하치가 명의 변방 장수들 틈에서 천천히 세를 키운다.',
       '명은 여진 부족을 나누어 다스리지만, 모피와 인삼의 교역로는 부족들의 전쟁터다.',
       '말발굽이 닿는 초원과 바다 사이 — 동북아의 질서가 조용히 다시 짜인다.' ],
@@ -8337,8 +8337,8 @@ const PRO_ACT1 = {
       '그가 먼저 칠 것은 요동인가, 아니면 바다의 교역로인가.' ]
   },
   '류큐': { label:'류큐',
-    1575: [
-      '1575년, 중산왕국 류큐는 명과 일본·조선·동남아를 잇는 중계무역으로 붐빈다.',
+    1580: [
+      '1580년, 중산왕국 류큐는 명과 일본·조선·동남아를 잇는 중계무역으로 붐빈다.',
       '나하의 항구에는 남만선과 조선 사신의 배가 나란히 닻을 내리고, 설탕과 향료가 오간다.',
       '작은 왕국은 가는 배의 평화를 등에 업고, 큰 나라들의 틈바구니에서 외교로 산다.' ],
     1589: [
@@ -8355,7 +8355,7 @@ const PRO_ACT1 = {
       '동중국해의 작은 배 한 척이 큰 나라들의 운명을 가르는 길목에 서 있다.' ]
   },
   '스페인': { label:'스페인',
-    1575: [
+    1580: [
       '펠리페 2세의 스페인은 아메리카의 은을 쥐고, 포르투갈의 왕관까지 노리며 대서양을 호령한다.',
       '세비야의 인디아스 무역청에는 리마와 마닐라에서 온 은선의 장부가 쌓인다.',
       '레판토의 승리를 기억하는 제독들이 지중해와 대서양 사이를 오가며 다음 항로를 그린다.' ],
@@ -8373,8 +8373,8 @@ const PRO_ACT1 = {
       '세계를 반으로 나눈 토르데시야스의 선은 어느덧 깨져 가고 있다.' ]
   },
   '포르투갈': { label:'포르투갈',
-    1575: [
-      '1575년, 포르투갈의 카락선은 리스본에서 고아·말라카·마카오를 잇는 황금 항로를 지킨다.',
+    1580: [
+      '1580년, 포르투갈의 카락선은 리스본에서 고아·말라카·마카오를 잇는 황금 항로를 지킨다.',
       '마카오의 상인들은 중국 비단과 일본 은을 바꿔 팔며 남중국해의 교역을 손에 쥐었다.',
       '예수회 선교사들이 배에 오른다 — 마테오 리치 같은 이들의 손에는 지도와 시계가 들려 있다.' ],
     1589: [
@@ -8391,7 +8391,7 @@ const PRO_ACT1 = {
       '그래도 마카오의 등대는 밤마다 켜진다 — 남중국해의 마지막 거점을 지키며.' ]
   },
   '잉글랜드': { label:'잉글랜드',
-    1575: [
+    1580: [
       '엘리자베스 1세의 잉글랜드는 스페인의 은선을 노리는 사략선을 조용히 키운다.',
       '플리머스와 런던의 항구에서 드레이크와 호킨스 같은 선장들이 세계 일주의 꿈을 꾼다.',
       '신대륙의 해안에 깃발을 꽂으려는 롤리 같은 궁정인도 바다로 눈을 돌린다.' ],
@@ -8409,7 +8409,7 @@ const PRO_ACT1 = {
       '엘리자베스의 시대가 저물어 가고, 잉글랜드의 배는 이제 세계를 향한다.' ]
   },
   '네덜란드': { label:'네덜란드',
-    1575: [
+    1580: [
       '스페인에 맞선 네덜란드의 독립 전쟁이 한창이다. 오라녜 공의 아들 마우리츠가 군사를 키운다.',
       '암스테르담과 안트베르펜의 상인들은 스페인의 관세를 피해 북해와 발트해로 눈을 돌린다.',
       '포르투갈의 항로를 대신할 북동 항로를 찾아, 바렌츠 같은 선장들이 얼음바다로 나선다.' ],
@@ -8427,7 +8427,7 @@ const PRO_ACT1 = {
       '바다를 상인들이 지배하는 시대 — 네덜란드의 깃발이 가장 먼저 돛대에 오른다.' ]
   },
   '프랑스': { label:'프랑스',
-    1575: [
+    1580: [
       '프랑스는 가톨릭과 위그노의 종교 전쟁으로 나라가 갈라져 있다.',
       '나바라의 왕 앙리가 위그노의 깃발을 들고, 파리의 가톨릭 동맹과 맞선다.',
       '생바르톨로메오의 피가 아직 마르지 않은 채, 대서양의 어부들은 뉴펀들랜드로 나간다.' ],
@@ -8445,7 +8445,7 @@ const PRO_ACT1 = {
       '사무엘 드 샹플랭 같은 탐험가가 캐나다의 강과 호수를 그리며 새 식민지를 꿈꾼다.' ]
   },
   '베네치아': { label:'베네치아',
-    1575: [
+    1580: [
       '레판토의 승리 뒤에도 베네치아는 오스만과 키프로스·크레타의 바다를 두고 신경전을 벗어나지 못한다.',
       '아르세날레의 조선소는 하루에 한 척의 갤리선을 만들어 내며 지중해 무역을 지킨다.',
       '파도바와 베네치아의 학자들은 렌즈와 천문 도구로 하늘과 바다를 새로 재기 시작한다.' ],
@@ -8463,9 +8463,9 @@ const PRO_ACT1 = {
       '지중해의 여왕은 옛 영광을 지키며, 새 항로의 시대를 조용히 지켜본다.' ]
   },
   '덴마크': { label:'덴마크',
-    1575: [
+    1580: [
       '덴마크의 프레데리크 2세는 외레순 해협의 통행세로 발트해 무역의 열쇠를 쥐고 있다.',
-      '1576년, 프레데리크 왕이 브라헤 섬을 내려 티코 브라헤가 우라니보르 천문대를 세운다.',
+      '우라니보르 천문대에는 티코 브라헤가 밤마다 별과 행성의 궤도를 그린다.',
       '코펜하겐의 항구에는 한자 동맹과 네덜란드의 상선이 통행세를 내고 드나든다.' ],
     1589: [
       '1588년 프레데리크 2세가 세상을 떠나고, 어린 크리스티안 4세가 왕위에 오른다.',
@@ -8481,7 +8481,7 @@ const PRO_ACT1 = {
       '해협의 세금은 여전히, 바다를 지배하는 자의 몫이다.' ]
   },
   '러시아': { label:'러시아',
-    1575: [
+    1580: [
       '이반 뇌제의 러시아는 리보니아 전쟁으로 발트해의 출구를 노리고 있다.',
       '우랄 너머 시베리아의 칸국은 모피와 은의 보고 — 코사크 아타만 예르마크가 그 길을 엿본다.',
       '북방의 상인들은 백해와 발트해를 지나 서유럽의 배와 모피를 바꾼다.' ],
@@ -8499,7 +8499,7 @@ const PRO_ACT1 = {
       '발트해의 바람은 잉글랜드와 네덜란드의 배를 부르고, 모스크바의 궁정은 휘청인다.' ]
   },
   '오스만': { label:'오스만',
-    1575: [
+    1580: [
       '무라드 3세의 오스만은 레판토의 패배를 딛고 불과 한 해 만에 새로운 함대를 띄웠다.',
       '울루치 알리 같은 제독들이 갤리어스와 갤리선을 이끌고 지중해의 패권을 지킨다.',
       '대재상 소콜루 메흐메드 파샤가 원로로서 제국의 외교와 재정을 쥐고 있다.' ],
@@ -8517,7 +8517,7 @@ const PRO_ACT1 = {
       '홍해와 인도양의 다우선들이 향신료와 커피를 싣고 이스탄불로 돌아온다.' ]
   },
   '페르시아': { label:'페르시아',
-    1575: [
+    1580: [
       '사파비 페르시아는 샤 타흐마스프 1세의 말년에 오스만과의 오랜 전투에 지쳐 있다.',
       '호르무즈 해협의 포르투갈 요새와 페르시아만의 진주·비단 교역이 부딪힌다.',
       '사파비의 궁정에서 아직 어린 아바스 미르자는 부족들의 전쟁 속에 자란다.' ],
@@ -8535,7 +8535,7 @@ const PRO_ACT1 = {
       '유럽의 모험가들이 들여온 화포가 사파비의 군대를 바꾼다 — 바다의 판이 다시 짜인다.' ]
   },
   '무굴': { label:'무굴',
-    1575: [
+    1580: [
       '아크바르의 무굴 제국은 수라트와 벵골을 손에 넣고 인도양의 향신료 항로를 지배한다.',
       '메와르를 굴복시킨 황제의 궁정에는 힌두와 이슬람의 현자들이 모여 종교를 논한다.',
       '비르발 같은 재상은 궁정의 지혜를 겨루며, 황제의 관용 정책을 받든다.' ],
@@ -8553,7 +8553,7 @@ const PRO_ACT1 = {
       '인도양의 향신료와 비단은 여전히 무굴의 국고를 세계 제일의 부로 만든다.' ]
   },
   '아유타야': { label:'아유타야',
-    1575: [
+    1580: [
       '아유타야는 버마의 속박에서 벗어나기 위해 나레수안 같은 장수에게 기대를 건다.',
       '아유타야와 방콕의 배는 중국과 일본, 말라카로 향하며 쌀과 향신료를 싣는다.',
       '남중국해에는 중국·포르투갈·말레이의 상선들이 모여드는 중계무역의 항구들이다.' ],
@@ -8571,9 +8571,9 @@ const PRO_ACT1 = {
       '남중국해의 판은 아직 누구의 것도 아니고, 모든 배가 저마다의 기회를 노린다.' ]
   },
   '모로코': { label:'모로코',
-    1575: [
+    1580: [
       '사아드 왕조의 모로코는 포르투갈과 오스만 사이에서 아틀라스산 너머의 길을 지킨다.',
-      '1578년 알카세르키비르 — 왕자 압드 알말리크와 아흐마드가 포르투갈 왕을 꺾을 태세다.',
+      '1578년 알카세르키비르에서 압드 알말리크와 아흐마드 형제가 포르투갈 왕을 꺾었다. 사아드 왕조의 기세가 하늘을 찌른다.',
       '사하라의 소금과 금, 서아프리카의 설탕이 페스와 마라케시의 시장으로 흐른다.' ],
     1589: [
       '1578년 알카세르키비르에서 포르투갈을 꺾은 사아드 왕조가 모로코의 패권을 쥐었다.',
@@ -8589,7 +8589,7 @@ const PRO_ACT1 = {
       '대서양의 항구를 되찾는 것이 모로코 항해자의 첫 항로다.' ]
   },
   '보르누': { label:'보르누',
-    1575: [
+    1580: [
       '차드호 남쪽의 보르누 제국은 북쪽의 야자와 서쪽의 하우사 사이에서 흔들리고 있다.',
       '1570년대, 이드리스 알루마가 왕위에 올라 보르누의 군대를 다시 세운다.',
       '사하라의 소금과 북아프리카의 말, 서아프리카의 금이 사하라 교역로를 오간다.' ],
@@ -8607,8 +8607,8 @@ const PRO_ACT1 = {
       '사하라의 모래와 기니만의 바다 — 두 항로를 이어 세우는 것이 오늘의 항해다.' ]
   },
   '마닐라': { label:'마닐라',
-    1575: [
-      '1571년 스페인의 레가스피가 마닐라를 함락하고, 옛 라자 술라이만의 왕국은 무너져 가고 있다.',
+    1580: [
+      '스페인의 총독부가 마닐라를 장악하고, 옛 라자 술라이만의 왕국은 무너진 뒤다.',
       '파시그와 톤도, 마닐라의 왕들은 스페인에 맞서 연합을 다시 짜며 반격을 꿈꾼다.',
       '중국과 일본의 상선이 은과 비단을 싣고 마닐라만에 늘어선다 — 이 항구가 곧 부다.' ],
     1589: [
@@ -8625,7 +8625,7 @@ const PRO_ACT1 = {
       '은의 갤리온과 중국의 상선 사이에서, 마닐라의 항해자는 제 갈 길을 찾는다.' ]
   },
   '아프리카': { label:'아프리카',
-    1575: [
+    1580: [
       '기니만의 엘미나에서 인도양의 몸바사까지, 아프리카 해안은 금과 상아, 향신료의 문이다.',
       '포르투갈의 카락선이 해안 요새를 잇고, 오스만의 갤리는 홍해와 인도양을 누빈다.',
       '사하라의 대상들은 소금과 금을 나르고, 해안의 왕국들은 바다의 손님을 맞는다.' ],
@@ -8643,8 +8643,8 @@ const PRO_ACT1 = {
       '금·상아·향신료를 신는 배들 사이에서, 새 항로의 주인이 가려진다.' ]
   },
   '__other': { label:'대항해의 바다',
-    1575: [
-      '1575년, 세계의 바다는 은과 향신료, 그리고 철포가 오가는 대항해의 한복판이다.',
+    1580: [
+      '1580년, 세계의 바다는 은과 향신료, 그리고 철포가 오가는 대항해의 한복판이다.',
       '동방의 섬나라에서 서양의 대서양까지, 각국이 새 항로를 찾아 돛을 올린다.',
       '작은 배 한 척도 시세와 풍향을 읽으면 왕국을 흔드는 부자가 될 수 있다.' ],
     1589: [
@@ -8681,13 +8681,13 @@ function prologueAct1Key(player){
   if (port && PRO_ACT1_PORT[port]) return PRO_ACT1_PORT[port];
   return '__other';
 }
-function prologueEraKey(yr){ return yr >= 1600 ? 1600 : (yr <= 1575 ? 1575 : (yr <= 1589 ? 1589 : 1592)); }
+function prologueEraKey(yr){ return yr >= 1600 ? 1600 : (yr <= 1580 ? 1580 : (yr <= 1589 ? 1589 : 1592)); }
 /* 플레이어 소속 세력/권역 × 시작 연도 → { key, label, lines:[3줄] } */
 function prologueAct1(player, yr){
   const key = prologueAct1Key(player);
   const row = PRO_ACT1[key] || PRO_ACT1.__other;
-  const ek = prologueEraKey(yr || 1575);
-  const lines = row[ek] || row[1592] || row[1575] || PRO_ACT1.__other[1575];
+  const ek = prologueEraKey(yr || 1580);
+  const lines = row[ek] || row[1592] || row[1580] || PRO_ACT1.__other[1580];
   return { key, label: row.label || (player && player.faction) || '', lines };
 }
 
@@ -8757,8 +8757,8 @@ function proOriginIndepText(player, info){
   return base + reason;
 }
 function buildPrologue(player){
-  const yr = (typeof startYear !== 'undefined') ? startYear : 1575;
-  const era = PRO_ERA[prologueEraKey(yr)] || PRO_ERA[1575];
+  const yr = (typeof startYear !== 'undefined') ? startYear : 1580;
+  const era = PRO_ERA[prologueEraKey(yr)] || PRO_ERA[1580];
   // v3.9.0 — 제1막은 플레이어 세력/권역 × 시작 연도별 맞춤 서사 (전 세계 공용 문구 폐기)
   const act1 = prologueAct1(player, yr);
   const act1Text = act1.lines.join('\n');
@@ -14371,14 +14371,14 @@ function prisonRecaptureBy(c, opponent){
            · 상관 동행 돌발 이벤트 · 5종 심화 임무 + 보고 분기)
 ============================================================================ */
 
-/* ---------- 시작 시나리오 (기본 1575) ---------- */
+/* ---------- 시작 시나리오 (기본 1580) ---------- */
 const START_SCENARIOS = [
-  { year:1575, id:'growth', label:'1575 성장기',     note:'폭풍 전야 — 임진왜란까지 17년, 자유롭게 성장하라.' },
+  { year:1580, id:'growth', label:'1580 성장기',     note:'폭풍 전야 — 임진왜란까지 12년, 자유롭게 성장하라.' },
   { year:1589, id:'eve',    label:'1589 폭풍 전야',  note:'전운이 감도는 바다 — 3년 뒤 개전.' },
   { year:1592, id:'war',    label:'1592 개전',       note:'임진왜란 개전 — 전시기로 출항.' },
   { year:1600, id:'eic',    label:'1600 동인도회사', note:'전후의 바다 — 동인도회사 시대, 새 항로가 열린다.' }
 ];
-let startYear = 1575;
+let startYear = 1580;
 let startSubordinate = true;          // v3.5 — 처음에는 무조건 부하 신분으로 시작
 let superiorOrderFlag = false;
 let superiorView = 'main';
@@ -14594,19 +14594,19 @@ const SUPERIOR_ROLE_POOL = {
 };
 /* v3.9.49 — 세력×시점별 출항 가능한 현장 지휘관 (통치자·학자·타국 인물 제거 · 일반/최후 폴백) */
 const SUPERIOR_BY_FACTION_YEAR = {
-  '조선':{ 1575:['yisunsin','kwonyul','ryuseongryong','won_gyun','kwakjaeu','kimsimin','na_daeyong','yi_hangbok','jeonggiryeong','leeeokgi'], 1589:['yisunsin','kwonyul','ryuseongryong','won_gyun','leeeokgi','kimsimin','jeonggiryeong','kwakjaeu','na_daeyong','yi_hangbok'], 1592:['yisunsin','kwonyul','ryuseongryong','won_gyun','leeeokgi','jeonggiryeong','kwakjaeu','na_daeyong','yi_hangbok','kim_deongnyeong'], 1600:['kwakjaeu','ryuseongryong','jeonggiryeong','na_daeyong','yi_hangbok'] },
-  '일본':{ 1575:['wakizaka','kuki','mori','konishi','ieyasu','oda','akechi','shimazu'], 1589:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'], 1592:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'], 1600:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'] },
-  '명나라':{ 1575:['chenlin','dengzilong','qi_jiguang','lirusong','li_chengliang','yang_hao','shen_weijing'], 1589:['chenlin','dengzilong','lirusong','li_chengliang','shen_weijing','yang_hao'], 1592:['chenlin','dengzilong','lirusong','li_chengliang','shen_weijing','yang_hao'], 1600:['chenlin','li_chengliang','yang_hao'] },
-  '잉글랜드':{ 1575:['drake','hawkins','ralegh'], 1589:['drake','hawkins','ralegh','adams','hudson'], 1592:['drake','hawkins','ralegh','adams','hudson'], 1600:['ralegh','adams','hudson'] },
-  '스페인':{ 1575:['alvaro_bazan','juan_austria','cervantes'], 1589:['cervantes'], 1592:['cervantes'], 1600:['cervantes'] },
-  '포르투갈':{ 1575:['mendes_pinto','matteoricci'], 1589:['matteoricci','joao_rodrigues'], 1592:['matteoricci','joao_rodrigues'], 1600:['matteoricci','joao_rodrigues'] },
-  '네덜란드':{ 1575:['barentsz','william_orange'], 1589:['barentsz','maurits','van_neck','william_orange'], 1592:['barentsz','maurits','van_neck','william_orange'], 1600:['maurits','van_neck','barentsz'] },
-  '오스만':{ 1575:['uluch_ali','sokollu'], 1589:[], 1592:[], 1600:[] },
-  '무굴':{ 1575:['malik_ambar','birbal'], 1589:['malik_ambar'], 1592:['malik_ambar'], 1600:['malik_ambar'] },
-  '베네치아':{ 1575:['venier'], 1589:[], 1592:[], 1600:[] },
-  '프랑스':{ 1575:[], 1589:['champlain'], 1592:['champlain'], 1600:['champlain'] },
-  '러시아':{ 1575:['yermak'], 1589:[], 1592:[], 1600:[] },
-  '여진':{ 1575:['nurhaci'], 1589:['nurhaci'], 1592:['nurhaci'], 1600:['nurhaci'] }
+  '조선':{ 1580:['yisunsin','kwonyul','ryuseongryong','won_gyun','kwakjaeu','kimsimin','na_daeyong','yi_hangbok','jeonggiryeong','leeeokgi'], 1589:['yisunsin','kwonyul','ryuseongryong','won_gyun','leeeokgi','kimsimin','jeonggiryeong','kwakjaeu','na_daeyong','yi_hangbok'], 1592:['yisunsin','kwonyul','ryuseongryong','won_gyun','leeeokgi','jeonggiryeong','kwakjaeu','na_daeyong','yi_hangbok','kim_deongnyeong'], 1600:['kwakjaeu','ryuseongryong','jeonggiryeong','na_daeyong','yi_hangbok'] },
+  '일본':{ 1580:['wakizaka','kuki','mori','konishi','ieyasu','oda','akechi','shimazu'], 1589:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'], 1592:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'], 1600:['wakizaka','kuki','konishi','kato','ieyasu','ishida','mori','date','shimazu','ukita'] },
+  '명나라':{ 1580:['chenlin','dengzilong','qi_jiguang','lirusong','li_chengliang','yang_hao','shen_weijing'], 1589:['chenlin','dengzilong','lirusong','li_chengliang','shen_weijing','yang_hao'], 1592:['chenlin','dengzilong','lirusong','li_chengliang','shen_weijing','yang_hao'], 1600:['chenlin','li_chengliang','yang_hao'] },
+  '잉글랜드':{ 1580:['drake','hawkins','ralegh'], 1589:['drake','hawkins','ralegh','adams','hudson'], 1592:['drake','hawkins','ralegh','adams','hudson'], 1600:['ralegh','adams','hudson'] },
+  '스페인':{ 1580:['alvaro_bazan','cervantes'], 1589:['cervantes'], 1592:['cervantes'], 1600:['cervantes'] },
+  '포르투갈':{ 1580:['mendes_pinto','matteoricci'], 1589:['matteoricci','joao_rodrigues'], 1592:['matteoricci','joao_rodrigues'], 1600:['matteoricci','joao_rodrigues'] },
+  '네덜란드':{ 1580:['barentsz','william_orange'], 1589:['barentsz','maurits','van_neck','william_orange'], 1592:['barentsz','maurits','van_neck','william_orange'], 1600:['maurits','van_neck','barentsz'] },
+  '오스만':{ 1580:['uluch_ali','sokollu'], 1589:[], 1592:[], 1600:[] },
+  '무굴':{ 1580:['malik_ambar','birbal'], 1589:['malik_ambar'], 1592:['malik_ambar'], 1600:['malik_ambar'] },
+  '베네치아':{ 1580:['venier'], 1589:[], 1592:[], 1600:[] },
+  '프랑스':{ 1580:[], 1589:['champlain'], 1592:['champlain'], 1600:['champlain'] },
+  '러시아':{ 1580:['yermak'], 1589:[], 1592:[], 1600:[] },
+  '여진':{ 1580:['nurhaci'], 1589:['nurhaci'], 1592:['nurhaci'], 1600:['nurhaci'] }
 };
 function superiorRoleFor(faction, heroId){
   if (heroId && HERO_ROLE_BY_ID[heroId]) return HERO_ROLE_BY_ID[heroId];
@@ -14627,7 +14627,7 @@ function superiorCanServe(h, faction, yr, heroId){
   return true;
 }
 function superiorPickFor(faction, heroId, yr){
-  const yv = yr || startYear || (state && state.year) || 1575;
+  const yv = yr || startYear || (state && state.year) || 1580;
   const ph = (heroId && typeof HEROES_MASTER !== 'undefined') ? HEROES_MASTER.find(x => x.id === heroId) : null;
   const fac = faction || (ph && ph.faction) || (state && state.player && state.player.faction) || '';
   if (!fac || fac === '무소속' || fac === 'Independent') return null;   // 무소속·자유항 — 상관 없는 독립 항해자
@@ -14648,9 +14648,9 @@ function superiorPickFor(faction, heroId, yr){
   }
   const yb = SUPERIOR_BY_FACTION_YEAR[fac];
   if (yb){
-    const key = yv >= 1600 ? 1600 : (yv <= 1575 ? 1575 : (yv <= 1589 ? 1589 : 1592));
+    const key = yv >= 1600 ? 1600 : (yv <= 1580 ? 1580 : (yv <= 1589 ? 1589 : 1592));
     if (yb[key]) lists.push(yb[key]);
-    [1575, 1589, 1592, 1600].forEach(k => { if (yb[k]) lists.push(yb[k]); });
+    [1580, 1589, 1592, 1600].forEach(k => { if (yb[k]) lists.push(yb[k]); });
   }
   lists.push(HEROES_MASTER.filter(h => h.faction === fac && !superiorForbiddenId(h.id)).map(h => h.id));   // 최후 폴백 — 같은 세력의 출항 가능한 현장 지휘관
   for (const ids of lists){
@@ -18529,7 +18529,7 @@ function superiorAfterLoad(){
 
 /* v3.5 초기화 훅 — 시작 화면 옵션(연도) 버튼 상태 반영 (부하 시작 고정) */
 (function initV35StartOptions(){
-  // v3.9.11 — p5 init() 은 startYear(let, TDZ) 보다 먼저 실행돼 1575 로 폴백 렌더된다 → startYear 확정 후 기본 연도 라인업으로 다시 렌더
+  // v3.9.11 — p5 init() 은 startYear(let, TDZ) 보다 먼저 실행돼 1580 로 폴백 렌더된다 → startYear 확정 후 기본 연도 라인업으로 다시 렌더
   try { if (typeof renderStartHeroes === 'function') renderStartHeroes(); } catch (e) {}
   try { if (typeof refreshStartOptions === 'function') refreshStartOptions(); } catch (e) {}
 })();
@@ -25325,7 +25325,7 @@ function personaWeightedPick(weights){
 
 /* ============================================================================
    part 15 (v3.8 후속): 시작 신분 — 시대(연도)와 인물에 따라 부하 / 독립 지휘관
-   · 1575 / 1589 / 1592 × heroId → getInitialRole(heroId, year)
+   · 1580 / 1589 / 1592 × heroId → getInitialRole(heroId, year)
    · 시작 화면 1줄 신분 배지, 프롤로그 2·3장면 분기, 지휘 한도(독립=전 함대)
 ============================================================================ */
 let startRoleOverride = null;   // 'choice'(가토·고니시 1592) 인물의 부하↔독립 선택
@@ -25334,10 +25334,10 @@ let startRoleOverride = null;   // 'choice'(가토·고니시 1592) 인물의 �
    'subordinate' 부하 출발 · 'independent' 독립 출발 · 'choice' 기본 부하 + 선택 가능 */
 const START_ROLE_TABLE = {
   /* ---- 조선 ---- */
-  yisunsin:       { 1575:['subordinate','견습 항해원'], 1589:['subordinate','갑판장~편대장급'], 1592:['independent','전라좌수사'] },
-  ryuseongryong:  { 1575:['subordinate','승문원 관료'], 1589:['independent','영의정'], 1592:['independent','영의정·도체찰사'] },
-  kwonyul:        { 1575:['subordinate','하급 장교'], 1589:['independent','전라순찰사'], 1592:['independent','도원수'] },
-  kwakjaeu:       { 1575:['subordinate','유생 수행원'], 1589:['subordinate','유생 수행원'], 1592:['independent','홍의 의병장'] },
+  yisunsin:       { 1580:['subordinate','견습 항해원'], 1589:['subordinate','갑판장~편대장급'], 1592:['independent','전라좌수사'] },
+  ryuseongryong:  { 1580:['subordinate','승문원 관료'], 1589:['independent','영의정'], 1592:['independent','영의정·도체찰사'] },
+  kwonyul:        { 1580:['subordinate','하급 장교'], 1589:['independent','전라순찰사'], 1592:['independent','도원수'] },
+  kwakjaeu:       { 1580:['subordinate','유생 수행원'], 1589:['subordinate','유생 수행원'], 1592:['independent','홍의 의병장'] },
   won_gyun:       { all:['subordinate','수군 장수'] },
   leeeokgi:       { all:['subordinate','전라우수영 장수'] },
   kimsimin:       { all:['subordinate','진주 관군 장수'] },
@@ -25347,19 +25347,19 @@ const START_ROLE_TABLE = {
   bae_seol:       { all:['subordinate','조정 관료'] },
   sin_rip:        { all:['subordinate','도순변사'] },
   hwang_jin:      { all:['subordinate','평양성 수성장'] },
-  kim_deongnyeong:{ 1575:['subordinate','무인 수련생'], 1589:['subordinate','무인'], 1592:['independent','담양 의병장'] },
+  kim_deongnyeong:{ 1580:['subordinate','무인 수련생'], 1589:['subordinate','무인'], 1592:['independent','담양 의병장'] },
   na_daeyong:     { all:['subordinate','거북선 설계 기술자'] },
   /* ---- 일본 ---- */
-  hideyoshi:      { 1575:['subordinate','오다 가신'], 1589:['independent','관백'], 1592:['independent','관백 — 조선 침공'] },
-  ieyasu:         { 1575:['subordinate','오다 동맹'], 1589:['independent','간토 영주'], 1592:['independent','내대신'] },
+  hideyoshi:      { 1580:['subordinate','오다 가신'], 1589:['independent','관백'], 1592:['independent','관백 — 조선 침공'] },
+  ieyasu:         { 1580:['subordinate','오다 동맹'], 1589:['independent','간토 영주'], 1592:['independent','내대신'] },
   oda:            { all:['independent','오와리 다이묘'] },
-  kato:           { 1575:['subordinate','히데요시 가신','hideyoshi'], 1589:['subordinate','히데요시 휘하','hideyoshi'], 1592:['choice','조선 선봉장','hideyoshi'] },
-  konishi:        { 1575:['subordinate','히데요시 휘하 상인 무장','hideyoshi'], 1589:['subordinate','규슈 영주','hideyoshi'], 1592:['choice','조선 선봉장','hideyoshi'] },
+  kato:           { 1580:['subordinate','히데요시 가신','hideyoshi'], 1589:['subordinate','히데요시 휘하','hideyoshi'], 1592:['choice','조선 선봉장','hideyoshi'] },
+  konishi:        { 1580:['subordinate','히데요시 휘하 상인 무장','hideyoshi'], 1589:['subordinate','규슈 영주','hideyoshi'], 1592:['choice','조선 선봉장','hideyoshi'] },
   wakizaka:       { all:['subordinate','수군 장수'] },
   akechi:         { all:['subordinate','오다·히데요시 가신'] },
   mori:           { all:['subordinate','모리 가문 수군'] },
-  date:           { 1575:['subordinate','오슈 소영주'], 1589:['independent','오슈의 독안룡'], 1592:['independent','오슈의 독안룡'] },
-  shimazu:        { 1575:['subordinate','사쓰마 가신'], 1589:['independent','사쓰마 다이묘'], 1592:['independent','사쓰마 다이묘'] },
+  date:           { 1580:['subordinate','오슈 소영주'], 1589:['independent','오슈의 독안룡'], 1592:['independent','오슈의 독안룡'] },
+  shimazu:        { 1580:['subordinate','사쓰마 가신'], 1589:['independent','사쓰마 다이묘'], 1592:['independent','사쓰마 다이묘'] },
   kuki:           { all:['subordinate','구마노 수군'] },
   ukita:          { all:['subordinate','비젠 영주'] },
   /* ---- 명·여진 ---- */
@@ -25370,15 +25370,15 @@ const START_ROLE_TABLE = {
   li_chengliang:  { all:['subordinate','요동 장수'] },
   shen_weijing:   { all:['subordinate','명 외교관'] },
   yang_hao:       { all:['subordinate','요동 선봉'] },
-  nurhaci:        { 1575:['subordinate','건주 소수장'], 1589:['independent','건주여진 수장'], 1592:['independent','건주여진 수장'] },
+  nurhaci:        { 1580:['subordinate','건주 소수장'], 1589:['independent','건주여진 수장'], 1592:['independent','건주여진 수장'] },
   /* ---- 유럽 ---- */
   drake:          { all:['independent','사략 선장'] },
   hawkins:        { all:['subordinate','잉글랜드 부제독'] },
-  ralegh:         { 1575:['subordinate','궁정 수행원'], 1589:['subordinate','궁정 수행원'], 1592:['independent','기아나 탐험가'] },
+  ralegh:         { 1580:['subordinate','궁정 수행원'], 1589:['subordinate','궁정 수행원'], 1592:['independent','기아나 탐험가'] },
   elizabeth:      { all:['independent','잉글랜드 여왕'] },
   felipe:         { all:['independent','스페인 국왕'] },
-  henri:          { 1575:['subordinate','나바라 왕'], 1589:['independent','프랑스 국왕'], 1592:['independent','프랑스 국왕'] },
-  maurits:        { 1575:['subordinate','오라녜 공자'], 1589:['independent','네덜란드 총독'], 1592:['independent','네덜란드 총독'] },
+  henri:          { 1580:['subordinate','나바라 왕'], 1589:['independent','프랑스 국왕'], 1592:['independent','프랑스 국왕'] },
+  maurits:        { 1580:['subordinate','오라녜 공자'], 1589:['independent','네덜란드 총독'], 1592:['independent','네덜란드 총독'] },
   matteoricci:    { all:['subordinate','예수회 수행원'] },
   barentsz:       { all:['independent','북방 탐험 선장'] },
   coen:           { all:['subordinate','동인도회사 상인'] },
@@ -25386,29 +25386,29 @@ const START_ROLE_TABLE = {
   /* ---- 기타 ---- */
   akbar:          { all:['independent','무굴 황제'] },
   murad:          { all:['independent','오스만 술탄'] },
-  shonei:         { 1575:['subordinate','류큐 왕자'], 1589:['independent','류큐 국왕'], 1592:['independent','류큐 국왕'] },
-  naresuan:       { 1575:['subordinate','아유타야 장수'], 1589:['independent','아유타야 국왕'], 1592:['independent','아유타야 국왕'] },
-  /* ---- v3.9.0 신규 세계 위인 17인 (1575 / 1589 / 1592 / 1600) ---- */
-  alvaro_bazan:   { 1575:['subordinate','스페인 함대 장교'], 1589:['independent','산타 크루스 후작'], 1592:['independent','대서양 함대 제독'], 1600:['independent','은선단 호위 제독'] },
-  cervantes:      { 1575:['subordinate','레판토의 상이 용사'], 1589:['subordinate','세비야 곡물 징수원'], 1592:['subordinate','세비야 보급관'], 1600:['independent','《돈키호테》의 작가'] },
-  mendes_pinto:   { 1575:['independent','《동방기행》을 쓰는 모험가'], 1589:['independent','《동방기행》의 저자'], 1592:['independent','《동방기행》의 저자'], 1600:['independent','《동방기행》의 저자'] },
-  joao_rodrigues: { 1575:['subordinate','마카오 예수회 통역관'], 1589:['subordinate','일본 통역 사제'], 1592:['subordinate','일본어 통역관'], 1600:['independent','일본어 문법학자'] },
-  champlain:      { 1575:['subordinate','브루아주 항해 소년'], 1589:['subordinate','왕실 항해사'], 1592:['subordinate','앙리 4세의 항해사'], 1600:['independent','세인트로렌스 탐험가'] },
-  galileo:        { 1575:['subordinate','발렘브로사 수도원 생도'], 1589:['subordinate','피사 대학 수학 강사'], 1592:['subordinate','파도바 대학 수학 교수'], 1600:['independent','파도바의 천문학자'] },
+  shonei:         { 1580:['subordinate','류큐 왕자'], 1589:['independent','류큐 국왕'], 1592:['independent','류큐 국왕'] },
+  naresuan:       { 1580:['subordinate','아유타야 장수'], 1589:['independent','아유타야 국왕'], 1592:['independent','아유타야 국왕'] },
+  /* ---- v3.9.0 신규 세계 위인 17인 (1580 / 1589 / 1592 / 1600) ---- */
+  alvaro_bazan:   { 1580:['subordinate','스페인 함대 장교'], 1589:['independent','산타 크루스 후작'], 1592:['independent','대서양 함대 제독'], 1600:['independent','은선단 호위 제독'] },
+  cervantes:      { 1580:['subordinate','레판토의 상이 용사'], 1589:['subordinate','세비야 곡물 징수원'], 1592:['subordinate','세비야 보급관'], 1600:['independent','《돈키호테》의 작가'] },
+  mendes_pinto:   { 1580:['independent','《동방기행》을 쓰는 모험가'], 1589:['independent','《동방기행》의 저자'], 1592:['independent','《동방기행》의 저자'], 1600:['independent','《동방기행》의 저자'] },
+  joao_rodrigues: { 1580:['subordinate','마카오 예수회 통역관'], 1589:['subordinate','일본 통역 사제'], 1592:['subordinate','일본어 통역관'], 1600:['independent','일본어 문법학자'] },
+  champlain:      { 1580:['subordinate','브루아주 항해 소년'], 1589:['subordinate','왕실 항해사'], 1592:['subordinate','앙리 4세의 항해사'], 1600:['independent','세인트로렌스 탐험가'] },
+  galileo:        { 1580:['subordinate','발렘브로사 수도원 생도'], 1589:['subordinate','피사 대학 수학 강사'], 1592:['subordinate','파도바 대학 수학 교수'], 1600:['independent','파도바의 천문학자'] },
   venier:         { all:['independent','베네치아 도제'] },
-  uluch_ali:      { 1575:['independent','알제 총독'], 1589:['independent','오스만 대제독'], 1592:['independent','오스만 대제독'], 1600:['independent','오스만 대제독'] },
+  uluch_ali:      { 1580:['independent','알제 총독'], 1589:['independent','오스만 대제독'], 1592:['independent','오스만 대제독'], 1600:['independent','오스만 대제독'] },
   sokollu:        { all:['independent','오스만 대재상'] },
-  abbas_i:        { 1575:['independent','사파비의 어린 왕자'], 1589:['independent','사파비의 샤'], 1592:['independent','사파비의 샤'], 1600:['independent','사파비 대제'] },
+  abbas_i:        { 1580:['independent','사파비의 어린 왕자'], 1589:['independent','사파비의 샤'], 1592:['independent','사파비의 샤'], 1600:['independent','사파비 대제'] },
   birbal:         { all:['subordinate','무굴 궁정의 재상'] },
   sulayman:       { all:['independent','마닐라의 라자'] },
-  al_mansur:      { 1575:['independent','사아드 왕가의 왕자'], 1589:['independent','사아드 술탄'], 1592:['independent','사아드 술탄'], 1600:['independent','사아드 술탄'] },
-  idris_alooma:   { 1575:['independent','보르누의 왕자'], 1589:['independent','보르누의 마이'], 1592:['independent','보르누의 마이'], 1600:['independent','보르누의 마이'] },
-  malik_ambar:    { 1575:['independent','데칸의 기병'], 1589:['independent','아흐마드나가르 장수'], 1592:['independent','데칸의 유격대장'], 1600:['independent','아흐마드나가르 재상'] },
-  yermak:         { 1575:['independent','볼가 코사크 아타만'], 1589:['independent','시베리아 정복자'], 1592:['independent','시베리아 개척자'], 1600:['independent','시베리아 개척자'] },
-  tycho_brahe:    { 1575:['independent','우라니보르 천문대 주인'], 1589:['independent','우라니보르의 천문학자'], 1592:['independent','우라니보르의 천문학자'], 1600:['independent','제국 천문관'] },
+  al_mansur:      { 1580:['independent','사아드 왕가의 왕자'], 1589:['independent','사아드 술탄'], 1592:['independent','사아드 술탄'], 1600:['independent','사아드 술탄'] },
+  idris_alooma:   { 1580:['independent','보르누의 왕자'], 1589:['independent','보르누의 마이'], 1592:['independent','보르누의 마이'], 1600:['independent','보르누의 마이'] },
+  malik_ambar:    { 1580:['independent','데칸의 기병'], 1589:['independent','아흐마드나가르 장수'], 1592:['independent','데칸의 유격대장'], 1600:['independent','아흐마드나가르 재상'] },
+  yermak:         { 1580:['independent','볼가 코사크 아타만'], 1589:['independent','시베리아 정복자'], 1592:['independent','시베리아 개척자'], 1600:['independent','시베리아 개척자'] },
+  tycho_brahe:    { 1580:['independent','우라니보르 천문대 주인'], 1589:['independent','우라니보르의 천문학자'], 1592:['independent','우라니보르의 천문학자'], 1600:['independent','제국 천문관'] },
   /* ---- v3.9.10 정예 신규 — 시대별 유명인 ---- */
-  william_orange: { 1575:['independent','오라녜의 총독'] },
-  juan_austria:   { 1575:['independent','네덜란드 총독'] },
+  william_orange: { 1580:['independent','오라녜의 총독'] },
+  juan_austria:   { 1580:['independent','네덜란드 총독'] },
   seonjo:         { all:['independent','조선의 왕'] },
   yi_hangbok:     { all:['subordinate','조정 중신'] },
   wanli:          { all:['independent','명 황제'] },
@@ -25421,8 +25421,8 @@ const START_ROLE_TABLE = {
 };
 
 function startRoleYearKey(year){
-  const y = year || 1575;
-  return y >= 1600 ? 1600 : (y <= 1575 ? 1575 : y <= 1589 ? 1589 : 1592);
+  const y = year || 1580;
+  return y >= 1600 ? 1600 : (y <= 1580 ? 1580 : y <= 1589 ? 1589 : 1592);
 }
 /* 인물·연도 → { role:'subordinate'|'independent', reason, optional, superiorId, heroId } */
 function getInitialRole(heroId, year, overrideChoice){
@@ -25431,7 +25431,7 @@ function getInitialRole(heroId, year, overrideChoice){
   const row = START_ROLE_TABLE[heroId];
   if (!row) return { role:'subordinate', reason:'견습 항해원', optional:false, superiorId:null, heroId };
   let cell = row[key] || row.all;
-  if (!cell && key === 1600) cell = row[1600] || row[1592] || row[1589] || row[1575];   // v3.9.0 — 1600 전후 시작: 1600 신분이 없으면 1592 신분으로
+  if (!cell && key === 1600) cell = row[1600] || row[1592] || row[1589] || row[1580];   // v3.9.0 — 1600 전후 시작: 1600 신분이 없으면 1592 신분으로
   if (!cell) cell = ['subordinate', '견습 항해원'];
   let role = cell[0];
   if (role === 'choice') role = (overrideChoice === 'independent') ? 'independent' : 'subordinate';
@@ -25449,7 +25449,7 @@ function toggleStartRoleOverride(){
 function currentStartRole(){
   const mode = (typeof startMode !== 'undefined') ? startMode : 'real';
   const sel = (typeof selectedHeroId !== 'undefined') ? selectedHeroId : null;
-  const yr = (typeof startYear !== 'undefined') ? startYear : 1575;
+  const yr = (typeof startYear !== 'undefined') ? startYear : 1580;
   if (mode !== 'real') {
     const info = getInitialRole(null, yr, null);
     // 가상 인물: 출신 소속을 골라 두었으면 그 세력의 상관을 미리 보여 준다
@@ -25900,7 +25900,7 @@ const FINAL_ENDINGS = {
     '검을 뽑지 않고도 바다를 지킨 자 — 그가 지난 자리에는 평화의 16세기가 남았다.' ] },
   final_sailor: { emoji: '🌊', name: '시대의 항해사', rank: '항해사', title: '시대의 항해사', narrative: [
     '격변의 시대를 한 척의 배로 건너왔다. 바다는 그를 영웅이라 부르지도, 패자라 부르지도 않았다 — 그저 끝까지 항해한 자라 불렀다.',
-    '1575년의 물길에서 1620년의 마지막 돛까지, 그가 남긴 항적은 한 시대의 지도가 되었다.' ] }
+    '1580년의 물길에서 1620년의 마지막 돛까지, 그가 남긴 항적은 한 시대의 지도가 되었다.' ] }
 };
 
 function endingFinalDue(){
@@ -33017,7 +33017,7 @@ const V3910_EXTRA_CAPTAINS = {
   jacob_van_neck: {"name":"야코프 반 네크","heroId":null,"faction":"네덜란드","title":"네덜란드 동인도선단","stats5":{"lead":80,"naval":92,"land":58,"wit":82,"diplo":76},"fleetType":"merchant","fame":74,"merit":68},
   luis_vaz_torres: {"name":"루이스 바에스 데 토레스","heroId":null,"faction":"스페인","title":"남태평양 탐험대","stats5":{"lead":78,"naval":90,"land":58,"wit":78,"diplo":66},"fleetType":"merchant","fame":66,"merit":58}
 };
-const V3910_FLEET_ERA_CAPTAINS = {"f1":{"1575":"wakizaka","1589":"wakizaka","1592":"wakizaka","1600":"wakizaka"},"f2":{"1575":"antonio_mota","1589":"antonio_mota","1592":"antonio_mota","1600":"antonio_mota"},"f3":{"1575":"li_chengliang","1589":"li_chengliang","1592":"yang_hao","1600":"yang_hao"},"f5":{"1575":"juan_de_garay","1589":"pedro_sarmiento","1592":"pedro_sarmiento","1600":"sebastian_vizcaino"},"f6":{"1575":null,"1589":"cornelis_houtman","1592":"cornelis_houtman","1600":"jacob_van_neck"},"f7":{"1575":"uluch_ali","1589":"cigalazade","1592":"cigalazade","1600":"cigalazade"},"f9":{"1575":"bae_seol","1589":"jeonggiryeong","1592":"jeonggiryeong","1600":"jeonggiryeong"},"f10":{"1575":"won_gyun","1589":"kim_deongnyeong","1592":"kim_deongnyeong","1600":null},"f11":{"1575":null,"1589":"bae_seol","1592":"bae_seol","1600":null},"f12":{"1575":"mori","1589":"mori","1592":"mori","1600":"mori"},"f13":{"1575":"kuki","1589":"kuki","1592":"kuki","1600":"kuki"},"f14":{"1575":"richard_grenville","1589":"thomas_cavendish","1592":"thomas_cavendish","1600":"george_clifford"},"f18":{"1575":null,"1589":null,"1592":null,"1600":"luis_vaz_torres"}};
+const V3910_FLEET_ERA_CAPTAINS = {"f1":{"1580":"wakizaka","1589":"wakizaka","1592":"wakizaka","1600":"wakizaka"},"f2":{"1580":"antonio_mota","1589":"antonio_mota","1592":"antonio_mota","1600":"antonio_mota"},"f3":{"1580":"li_chengliang","1589":"li_chengliang","1592":"yang_hao","1600":"yang_hao"},"f5":{"1580":"juan_de_garay","1589":"pedro_sarmiento","1592":"pedro_sarmiento","1600":"sebastian_vizcaino"},"f6":{"1580":null,"1589":"cornelis_houtman","1592":"cornelis_houtman","1600":"jacob_van_neck"},"f7":{"1580":"uluch_ali","1589":"cigalazade","1592":"cigalazade","1600":"cigalazade"},"f9":{"1580":"bae_seol","1589":"jeonggiryeong","1592":"jeonggiryeong","1600":"jeonggiryeong"},"f10":{"1580":"won_gyun","1589":"kim_deongnyeong","1592":"kim_deongnyeong","1600":null},"f11":{"1580":null,"1589":"bae_seol","1592":"bae_seol","1600":null},"f12":{"1580":"mori","1589":"mori","1592":"mori","1600":"mori"},"f13":{"1580":"kuki","1589":"kuki","1592":"kuki","1600":"kuki"},"f14":{"1580":"richard_grenville","1589":"thomas_cavendish","1592":"thomas_cavendish","1600":"george_clifford"},"f18":{"1580":null,"1589":null,"1592":null,"1600":"luis_vaz_torres"}};
 Object.keys(V3910_EXTRA_CAPTAINS).forEach(k => { if (!NAMED_FLEET_CAPTAINS[k]) NAMED_FLEET_CAPTAINS[k] = V3910_EXTRA_CAPTAINS[k]; });
 function v3910CaptainAlive(capId, year){
   if (!capId || !NAMED_FLEET_CAPTAINS[capId]) return false;
@@ -33038,7 +33038,7 @@ function v3910CaptainAlive(capId, year){
 function aiFleetEraCaptainFor(slotId, year){
   const m = V3910_FLEET_ERA_CAPTAINS[slotId];
   if (!m) return undefined;
-  const key = String((typeof v3910YearKey === 'function') ? v3910YearKey(year) : (year >= 1600 ? 1600 : year <= 1575 ? 1575 : year <= 1589 ? 1589 : 1592));
+  const key = String((typeof v3910YearKey === 'function') ? v3910YearKey(year) : (year >= 1600 ? 1600 : year <= 1580 ? 1580 : year <= 1589 ? 1589 : 1592));
   return (key in m) ? m[key] : (m['1592'] != null ? m['1592'] : null);
 }
 const NAMED_FLEET_BY_NAME = {};
