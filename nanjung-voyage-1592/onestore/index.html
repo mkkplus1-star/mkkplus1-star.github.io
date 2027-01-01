@@ -498,6 +498,10 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 .cp-btn b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cp-btn .ps-sub{font-size:9.5px;font-weight:800;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.95;color:#6a4a22}
 .cp-btn .ps-sub.ok{color:#2c6a37}.cp-btn .ps-sub.no{color:#a62c2c}
+.cp-btn.sub-wide b{white-space:normal;line-height:1.15}
+.cp-btn.sub-wide .ps-sub{white-space:normal;line-height:1.2;letter-spacing:-0.2px}
+button.paper-btn.primary{background:linear-gradient(180deg,#b83a3a,#822222);color:#fff3d4;border-color:#f0d080}
+button.paper-btn.primary:hover{background:linear-gradient(180deg,#ce4545,#962828)}
 /* v3.8.6 — 진한 빨간 기본 버튼(엔딩 계속/후계자 계승) 안 보조 글씨 대비 상향: 밝은 연크림색 */
 button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,button.primary.cp-btn .ps-sub,button.primary.cp-btn .ps-sub.ok,button.primary.cp-btn .ps-sub.no{color:rgba(255,248,235,0.88)}
 .cp-btn:disabled{opacity:.5}
@@ -1225,6 +1229,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
 .sr-cap-list{display:flex;flex-direction:column;gap:4px;margin:6px 0}
 .sr-cap-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border:1px solid #d8c9a4;border-radius:6px;background:#fffaf0;cursor:pointer}
 .sr-cap-row input[type=checkbox]{width:16px;height:16px;flex:0 0 auto;margin:0}
+.sr-cap-row.ro{cursor:default}
 .sr-cap-nm{font-size:12.5px;font-weight:700;color:#2a2a2a;white-space:normal;line-height:1.25}
 .sr-cap-sub{flex-basis:100%;padding-left:22px;color:#5c5340;line-height:1.25;white-space:normal}
 #sr-cap-count{font-size:11px;color:#6b5a34;margin:2px 0 4px}
@@ -11753,6 +11758,18 @@ function srEnemyCaptureRowsHtml(cap){
       `<span class="tiny sr-cap-sub">${sub}</span></label>`;
   }).join('');
 }
+/* v3.9.56 — 부하 신분: 나포선 읽기 전용 목록 (체크박스·선택 없음) */
+function srSubCaptureRowsHtml(cap){
+  const supName = (state && state.superior && state.superior.name) || '상관';
+  return cap.map(s => {
+    const nm = btSurrenderShipName(s);
+    const pct = Math.max(0, Math.round(Math.max(0, s.hp) / Math.max(1, s.maxHp) * 100));
+    const rw = btSurrenderShipReward(nm);
+    return `<div class="sr-cap-row ro" data-id="${esc(s.id)}">` +
+      `<span class="sr-cap-nm"><b>${esc(s.name)}</b> → ${esc(nm)}</span>` +
+      `<span class="tiny sr-cap-sub">→ 상관 함대(${esc(supName)}) 귀속 · 잔여 내구 ${pct}% · 공적 +${rw.merit} · 신뢰 +${rw.trust} · 은화 +${rw.silver}냥</span></div>`;
+  }).join('');
+}
 function srCaptureSelCount(){
   const all = document.querySelectorAll('#sr-body .sr-cap-chk');
   const n = document.querySelectorAll('#sr-body .sr-cap-chk:checked').length;
@@ -11768,10 +11785,22 @@ function srOpenEnemyShipStep(){
   if (!cap.length){ if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep(); else btFinalizeEnemySurrender(null); return; }
   const isSub = !!(state && state.superior);
   const supName = (isSub && state.superior.name) || '상관';
-  const note = isSub
-    ? `적이 백기를 들었다. <b>부하 신분 — 나포선은 상관 함대(${esc(supName)})에 귀속되며 포상(공적·신뢰·은화)을 받습니다.</b> 나포 척수·크기에 비례해 공적·신뢰·명성·포상 은화가 지급되며, 내 개인 배가 되지는 않는다.`
-    : `적이 백기를 들었다. 나포할 적선을 골라 <b>내 함대에 바로 편입</b>할 수 있다. <b>잔여 내구도는 전투 중 남은 그대로</b> 승계된다 — 보관·매각은 항구 조선소에서.`;
-  srOpen('enemy_ship', '🤝 항복 수용 — 나포할 배', `<div id="sr-enemy-ship" data-mode="${isSub ? 'sub' : 'indep'}">
+  if (isSub){   // v3.9.56 — 부하 신분: 선택·방기 없이 상관 함대 일괄 보고·인계
+    let mSum = 0, tSum = 0, sSum = 0;
+    cap.forEach(s => { const rw = btSurrenderShipReward(btSurrenderShipName(s)); mSum += rw.merit; tSum += rw.trust; sSum += rw.silver; });
+    srOpen('enemy_ship', '🤝 항복 수용 — 상관 함대 보고·인계', `<div id="sr-enemy-ship" data-mode="sub">
+      <div class="ps-note" id="sr-cap-note">적이 백기를 들었다. <b>부하 신분 — 나포선은 상관 함대(${esc(supName)})에 귀속되며 포상(공적·신뢰·명성·은화)을 받습니다.</b> 어떤 배를 가져오거나 버릴지는 상관이 정한다. 생존 적선 ${cap.length}척을 모두 보고·인계하라.</div>
+      <div class="sr-cap-list" id="sr-cap-list">${srSubCaptureRowsHtml(cap)}</div>
+      <div class="tiny" id="sr-cap-count">나포 가능 ${cap.length}척 — 전부 상관 함대(${esc(supName)}) 귀속</div>
+      <div class="ps-acts one">
+        <button class="paper-btn ps-btn sr-btn primary" id="sr-handover-all" onclick="surrenderHandoverAllEnemyShips()"><b>🫡 상관 함대에 보고·인계</b><div class="ps-sub ok">${cap.length}척 모두 상관 함대 귀속 · 공적 +${mSum} · 신뢰 +${tSum} · 명성 +${cap.length * 2} · 은화 +${fmt(sSum)}냥</div></button>
+      </div>
+    </div>`);
+    sfx('drum');
+    return;
+  }
+  const note = `적이 백기를 들었다. 나포할 적선을 골라 <b>내 함대에 바로 편입</b>할 수 있다. <b>잔여 내구도는 전투 중 남은 그대로</b> 승계된다 — 보관·매각은 항구 조선소에서.`;
+  srOpen('enemy_ship', '🤝 항복 수용 — 나포할 배', `<div id="sr-enemy-ship" data-mode="indep">
       <div class="ps-note" id="sr-cap-note">${note}</div>
       <div class="sr-cap-list" id="sr-cap-list">${srEnemyCaptureRowsHtml(cap)}</div>
       <div class="tiny" id="sr-cap-count">선택 ${cap.length}척 / 전체 ${cap.length}척</div>
@@ -11785,9 +11814,11 @@ function srOpenEnemyShipStep(){
     </div>`);
   sfx('drum');
 }
+
 function surrenderCaptureEnemyShips(ids){
   if (!battle || !battle.enemySurrenderAccepted) return 0;
   const b = battle;
+  if (state && state.superior) ids = btEnemySurrenderShips().map(s => s.id);   // v3.9.56 — 부하 신분: 임의 선택 없이 생존 적선 전부 상관 함대 귀속
   const seen = new Set();
   const list = (ids || []).map(id => b.ships.find(x => x.id === id)).filter(s => {
     if (!s || s.side !== 'enemy' || !s.alive || !btSurrenderShipName(s)) return false;
@@ -11847,24 +11878,34 @@ function surrenderCaptureEnemyShips(ids){
   else btFinalizeEnemySurrender(null);
   return captured.length;
 }
+function surrenderHandoverAllEnemyShips(){   // v3.9.56 — 부하 신분 단일 버튼: 생존 적선 전부 상관 함대 보고·인계
+  if (!battle || !battle.enemySurrenderAccepted) return 0;
+  const ids = btEnemySurrenderShips().map(s => s.id);
+  if (!ids.length) return 0;
+  return surrenderCaptureEnemyShips(ids);
+}
 function surrenderCaptureSelectedEnemyShips(){
+  if (state && state.superior){ toast('🫡 상관이 있는 동안은 나포선을 골라 가질 수 없습니다 — 상관 함대에 보고·인계하세요', 2400); return surrenderHandoverAllEnemyShips(); }
   const ids = [...document.querySelectorAll('#sr-body .sr-cap-chk:checked')].map(el => el.dataset.id);
   if (!ids.length){ toast('⚓ 나포할 적선을 선택하세요', 2000); return 0; }
   return surrenderCaptureEnemyShips(ids);
 }
 function surrenderCaptureAllEnemyShips(){
+  if (state && state.superior) return surrenderHandoverAllEnemyShips();
   const ids = [...document.querySelectorAll('#sr-body .sr-cap-chk')].map(el => el.dataset.id);
   return surrenderCaptureEnemyShips(ids);
 }
 function surrenderCaptureEnemyShip(id){ return surrenderCaptureEnemyShips([id]); }   // 구 단일 나포 호환
 function surrenderAbandonEnemyShips(){
   if (!battle) return;
+  if (state && state.superior){ toast('🫡 상관이 있는 동안은 나포선을 임의로 방기할 수 없습니다 — 상관 함대에 보고·인계하세요', 2400); return; }   // v3.9.56
   battle.surrenderShipName = null;
   battle.surrenderShips = [];
   battle.logs.unshift('🏳 적선 나포 전부 포기 — 배를 버리고 떠났다(방기)');
   if (btSurrenderCaptiveInfo()) srOpenEnemyCmdStep();
   else btFinalizeEnemySurrender(null);
 }
+
 function srOpenEnemyCmdStep(){
   if (!battle) return;
   const info = btSurrenderCaptiveInfo();
@@ -11872,6 +11913,29 @@ function srOpenEnemyCmdStep(){
   const can = (typeof captureCanRecruit === 'function') ? captureCanRecruit(info) : false;
   const sub = (typeof captureReqShort === 'function') ? captureReqShort(info) : '';
   const com = battle.enemyCom || {};
+  const isSub = !!(state && state.superior);
+  if (isSub){   // v3.9.56 — 부하 신분: 적장도 상관께 압송·인계 또는 등용 건의만
+    const rw = (typeof cpHandoverReward === 'function') ? cpHandoverReward(info) : { merit: 0, trust: 0, rep: 0, silver: 0 };
+    srOpen('enemy_cmd', '🤝 항복 수용 — 적장 처우', `<div id="sr-enemy-cmd" data-mode="sub">
+      <div class="ps-head">
+        ${srEnemyPortrait(com, '⛓')}
+        <div class="ps-say"><p>${esc(info.name)} — ${esc(info.faction)} 장수, 무릎을 꿇었다. “목숨만은 살려 주시오.”</p><p>부하 신분 — 적장의 처분은 상관의 몫이다. 상관께 압송·인계하거나 등용을 건의한다.</p></div>
+      </div>
+      <div class="ps-badges">
+        <span class="ps-badge dark">🏳 ${esc(info.faction)} · 적장</span>
+        <span class="ps-badge">🤝 충성 잠재 ${info.loyalty}</span>
+        <span class="ps-badge">🪙 몸값 ${fmt(info.ransom)}냥</span>
+        <span class="ps-badge warn">🫡 부하 · 상관 ${esc(state.superior.name)}</span>
+      </div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn sr-btn primary" id="sr-cmd-handover" onclick="surrenderEnemyCmd('handover')"><b>🫡 상관께 압송·인계</b><div class="ps-sub ok">공적 +${rw.merit} · 신뢰 +${rw.trust} · 명성 +${rw.rep} · 은화 +${rw.silver}냥</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="sr-cmd-recruit" ${can ? '' : 'disabled'} onclick="surrenderEnemyCmd('recruit')"><b>📜 등용 건의</b><div class="ps-sub ${can ? 'ok' : 'no'}">${esc(sub)}</div></button>
+      </div>
+      <div class="ps-note" id="sr-cmd-note">적장을 사사로이 감금·석방하지 않는다. <b>등용 건의</b>가 수락되면 상관의 허가 아래 합류하고, 거절되면 거절만 기록한 뒤 <b>상관께 압송·인계</b>한다.</div>
+    </div>`);
+    sfx('drum');
+    return;
+  }
   srOpen('enemy_cmd', '🤝 항복 수용 — 적장 처우', `<div id="sr-enemy-cmd">
       <div class="ps-head">
         ${srEnemyPortrait(com, '⛓')}
@@ -11891,17 +11955,25 @@ function srOpenEnemyCmdStep(){
     </div>`);
   sfx('drum');
 }
+
 function surrenderEnemyCmd(kind){
   if (!battle) return;
+  const _sub = !!(state && state.superior);   // v3.9.56 — 부하 신분: 사적 감금·석방 차단
+  if (_sub && (kind === 'hold' || kind === 'release')){
+    toast(kind === 'hold' ? '🫡 상관이 있는 동안은 적장을 사사로이 감금할 수 없습니다 — 상관께 압송·인계하세요' : '🫡 상관이 있는 동안은 적장을 임의로 석방할 수 없습니다 — 상관께 압송·인계하세요', 2600);
+    return;
+  }
   if (kind === 'recruit' && battle._surCaptive && typeof captureCanRecruit === 'function' && !captureCanRecruit(battle._surCaptive)){
     toast('등용 조건 미달 — ' + captureReqShort(battle._surCaptive)); return;
   }
   btFinalizeEnemySurrender(kind);
 }
+
 function btFinalizeEnemySurrender(cmd){
   if (!battle || !battle.enemySurrenderAccepted) return;
   const b = battle;
   closeSurrenderModal();
+  if (state && state.superior && (cmd === 'hold' || cmd === 'release')){ toast('🫡 상관이 있는 동안은 적장을 사사로이 처분할 수 없습니다 — 상관께 압송·인계하세요', 2600); cmd = null; }   // v3.9.56
   b.surrenderCmd = cmd || null;
   if (typeof growthOnSurrender === 'function') growthOnSurrender(cmd);   // v3.9.29 — 항복 수용·포로 처리: 외교 XP
   const info = b._surCaptive || btSurrenderCaptiveInfo();
@@ -11919,6 +11991,10 @@ function btFinalizeEnemySurrender(cmd){
     state.reputation = (state.reputation || 0) + 3;
     try { if (typeof diploAdjust === 'function' && b.enemyCom.faction) diploAdjust(b.enemyCom.faction, 6); } catch (e){}
     if (typeof v35History === 'function') v35History('release', `🕊 적장 ${b.enemyCom.name} 석방 — 백기 항복 후 풀어줌 (명성 +3 · ${b.enemyCom.faction} 우호 +6)`);
+  } else if (cmd === 'handover' && info){   // v3.9.56 — 부하 신분: 적장을 상관께 압송·인계
+    b.surrenderCaptive = info;
+    b.surrenderHandoverReward = (typeof cpHandoverReward === 'function') ? cpHandoverReward(info) : null;
+    if (typeof captureHandover === 'function') captureHandover(info, { silent: true });
   } else if (cmd === 'recruit' && info){
     b.surrenderCaptive = info;
     state.pendingCapture = info;
@@ -12554,7 +12630,7 @@ function finishBattle(win, opts){
         _surrShipNote = ` · ⚓ <b>${_namesTxt}</b>${_cntTxt} 나포 → 내 함대 편입 (잔여 내구 승계 · 보관·매각은 항구 조선소)`;
       }
     }
-    const _surrCmdNote = b.surrenderCmd === 'hold' ? ` · ⛓ 적장 ${esc((b.surrenderCaptive || {}).name || (b.enemyCom || {}).name || '')} 포로 압송` : b.surrenderCmd === 'release' ? ` · 🕊 적장 ${esc((b.enemyCom || {}).name || '')} 석방 (명성 +3 · 우호 +6)` : b.surrenderCmd === 'recruit' ? ` · 🤝 적장 ${esc((b.surrenderCaptive || {}).name || '')} 즉시 등용 시도` : '';
+    const _surrCmdNote = b.surrenderCmd === 'hold' ? ` · ⛓ 적장 ${esc((b.surrenderCaptive || {}).name || (b.enemyCom || {}).name || '')} 포로 압송` : b.surrenderCmd === 'release' ? ` · 🕊 적장 ${esc((b.enemyCom || {}).name || '')} 석방 (명성 +3 · 우호 +6)` : b.surrenderCmd === 'recruit' ? ` · 🤝 적장 ${esc((b.surrenderCaptive || {}).name || '')} 즉시 등용 시도` : b.surrenderCmd === 'handover' ? ` · 🫡 적장 ${esc((b.surrenderCaptive || {}).name || '')} 상관께 압송·인계${b.surrenderHandoverReward ? ` (공적 +${b.surrenderHandoverReward.merit} · 신뢰 +${b.surrenderHandoverReward.trust} · 명성 +${b.surrenderHandoverReward.rep} · 은화 +${b.surrenderHandoverReward.silver}냥)` : ''}` : '';
     const _surrHtml = `${surr ? `<div class="bt-res-loot" id="bt-res-surrender"><b>🏳 항복 수용</b> — 무혈 승리 (추가 피해 없음)${_surrShipNote}${_surrCmdNote}</div>` : ''}${refusePen ? `<div class="bt-res-loot" id="bt-res-refuse-pen"><b>⚔ 항복 거부 후 격침</b> — 백기를 무시하고 격침했다 · 명성 −${refusePen}</div>` : ''}`;
     const _resTitle = surr ? ('🏳 적 항복 수용 — ' + b.enemyName) : (fled ? '🏳 적 함대 도주 — 전선 확보' : ('🏆 해전 승리 — ' + b.enemyName));
     if (!(opts && opts.skipModal)) openSimpleModal(_resTitle, `<div class="bt-res" id="bt-result" data-win="1"${fled ? ' data-enemy-fled="1"' : ''}${surr ? ' data-surrender="1"' : ''}>
@@ -21001,6 +21077,7 @@ function cpEnemyBlockSet(opts){
   Object.values(state.cabins || {}).forEach(addName);
   Object.keys(state.recruits || {}).forEach(addName);
   (state.captives || []).forEach(c => { if (!c) return; addName(c.name); addId(c.img); addId(c.kindId); addId(c.heroId); });
+  (state.handedOver || []).forEach(c => { if (!c) return; addName(c.name); addId(c.img); addId(c.kindId); addId(c.heroId); });   // v3.9.56 — 상관께 압송·인계한 적장
   if (!opts.skipPending && state.pendingCapture){ const c = state.pendingCapture; addName(c.name); addId(c.img); addId(c.kindId); addId(c.heroId); }
   (state.deadHeroes || []).forEach(d => { if (!d) return; addName(d.name); addId(d.id); addId(d.heroId); });
   if (Array.isArray(state.executed)) state.executed.forEach(e => { if (!e) return; if (typeof e === 'string') addName(e); else { addName(e.name); addId(e.id); addId(e.heroId); } });
@@ -21354,7 +21431,7 @@ function cpCaptureDialogue(c){
 function captureCtaHtml(info){
   return `<div class="cp-cta" id="cp-cta" style="margin-top:8px;">` +
     `<button class="primary" id="cp-open-btn" onclick="openCaptureModal()">⛓ 적장 생포 — ${esc(info.name)}</button>` +
-    `<span class="tiny" style="margin-left:6px;">적장 생존 · 초상/2줄 대사 · 등용·몸값·압송·처형</span></div>`;
+    `<span class="tiny" style="margin-left:6px;">적장 생존 · 초상/2줄 대사 · ${(state && state.superior) ? '상관 인계·등용 건의' : '등용·몸값·압송·처형'}</span></div>`;
 }
 
 /* ---------- 생포 모달 ---------- */
@@ -21363,17 +21440,46 @@ function openCaptureModal(view){
   captureView = view || 'main';
   const c = state.pendingCapture;
   document.getElementById('cp-title').textContent = '⛓ 적장 생포 — ' + c.name;
+  if (captureView === 'dispose' && state.superior) captureView = 'main';   // v3.9.56 — 부하 신분은 처형·추방 화면 없음
   document.getElementById('cp-body').innerHTML = captureView === 'dispose' ? captureDisposeHtml() : captureMainHtml();
   document.getElementById('modal-capture').classList.add('show');
   sfx('drum');
 }
 function closeCaptureModal(){ document.getElementById('modal-capture').classList.remove('show'); }
 
+/* v3.9.56 — 부하 신분: 적장 처분은 상관의 권한 · 상관께 압송·인계(기본) + 등용 건의만 허용 */
+function captureSubMainHtml(c, L){
+  const s = state.superior;
+  const can = captureCanRecruit(c);
+  const rw = cpHandoverReward(c);
+  return `<div class="ps-head">
+      ${cpPortraitHtml(c)}
+      <div class="ps-say"><p>${esc(L[0])}</p><p>${esc(L[1])}</p></div>
+    </div>
+    <div class="ps-badges">
+      <span class="ps-badge dark">🏳 ${esc(c.faction)} · ${esc(c.role)}</span>
+      <span class="ps-badge">🤝 충성 잠재 ${c.loyalty}</span>
+      <span class="ps-badge">🪙 몸값 ${fmt(c.ransom)}냥</span>
+      <span class="ps-badge">${c.source === 'naval' ? '⚓ 해전' : c.source === 'siege' ? '🏰 공성전' : c.source === 'duel' ? '🤺 일기토' : '🐎 육상전'} 생포</span>
+      <span class="ps-badge warn">🫡 부하 · 상관 ${esc(s.name)}</span>
+      ${(c.recruitRefusals || 0) > 0 ? `<span class="ps-badge" id="cp-refusal-warn">📜 등용 건의 거절 ${c.recruitRefusals}회</span>` : ''}
+    </div>
+    <div class="cmd-badge-line" id="cp-stat-badge">${cmdStatBadgeHtml({ name: c.name, img: c.img, faction: c.faction })}</div>
+    <div class="cp-stats">${cpStatLine(c)}</div>
+    <div class="ps-acts cp-acts two">
+      <button class="paper-btn cp-btn primary sub-wide" id="cp-handover" onclick="captureHandover()"><b>🫡 상관께 압송·인계</b><div class="ps-sub ok">공적 +${rw.merit} · 신뢰 +${rw.trust} · 명성 +${rw.rep} · 은화 +${rw.silver}냥</div></button>
+      <button class="paper-btn cp-btn sub-wide" id="cp-recommend-recruit" ${can ? '' : 'disabled'} onclick="captureRecommendRecruit()"><b>📜 등용 건의</b><div class="ps-sub ${can ? 'ok' : 'no'}">${esc(captureReqShort(c))}</div></button>
+    </div>
+    <div class="ps-note" id="cp-basis">${esc(cpRecruitBasis(c))}</div>
+    ${(state._cpFailNote && state._cpFailName === c.name) ? `<div class="ps-note" id="cp-fail-note">${esc(state._cpFailNote)}</div>` : ''}
+    <div class="ps-note">부하 신분 — 적장을 사사로이 처형·석방·감금할 수 없다. <b>등용 건의</b>가 수락되면 상관의 허가 아래 휘하로 합류하고, 거절되면 거절만 기록한 뒤 <b>상관께 압송·인계</b>한다.</div>`;
+}
 function captureMainHtml(){
   const c = state.pendingCapture;
   if (!c) return '';
   const can = captureCanRecruit(c);
   const L = cpCaptureDialogue(c);
+  if (state.superior) return captureSubMainHtml(c, L);   // v3.9.56 — 부하 신분: 상관 인계·등용 건의만
   return `<div class="ps-head">
       ${cpPortraitHtml(c)}
       <div class="ps-say"><p>${esc(L[0])}</p><p>${esc(L[1])}</p></div>
@@ -21419,11 +21525,14 @@ function captureDisposeHtml(){
 }
 function captureAct(kind){
   const c = state.pendingCapture; if (!c) return;
-  if (kind === 'recruit'){ if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; } captureRecruit(c, false); }
-  else if (kind === 'coerce'){ if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; } captureRecruit(c, true); }
-  else if (kind === 'ransom') captureRansomAct(c);
-  else if (kind === 'hold') captureHold(c);
-  else if (kind === 'dispose') openCaptureModal('dispose');
+  const _sub = !!(state && state.superior);   // v3.9.56 — 부하 신분: 사적 처분 차단
+  if (kind === 'recruit'){ if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; } if (_sub) captureRecommendRecruit(c); else captureRecruit(c, false); }
+  else if (kind === 'coerce'){ if (_sub){ toast('🫡 상관이 있는 동안은 압박·협박을 할 수 없습니다 — 상관께 인계하거나 등용을 건의하세요', 2600); return; } if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; } captureRecruit(c, true); }
+  else if (kind === 'handover') captureHandover(c);
+  else if (kind === 'recommend') captureRecommendRecruit(c);
+  else if (kind === 'ransom'){ if (_sub){ toast('🫡 상관이 있는 동안은 몸값 석방을 할 수 없습니다 — 상관께 압송·인계하세요', 2600); return; } captureRansomAct(c); }
+  else if (kind === 'hold'){ if (_sub){ toast('🫡 상관이 있는 동안은 사적으로 감금할 수 없습니다 — 상관께 압송·인계하세요', 2600); return; } captureHold(c); }
+  else if (kind === 'dispose'){ if (_sub){ toast('🫡 상관이 있는 동안은 처형·추방을 할 수 없습니다 — 상관께 압송·인계하세요', 2600); return; } openCaptureModal('dispose'); }
 }
 
 /* ---------- 포로 등용 (합류) ---------- */
@@ -21442,11 +21551,16 @@ function v35RestoreTalents(){
       desc: r.desc || ('생포 후 등용한 장수'), stats: r.stats, captured: true, img: r.img || null });
   });
 }
-function captureRecruit(c, coerce){
+function captureRecruit(c, coerce, opts){
+  opts = opts || {};
   if (!c) return;
   if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; }
+  if (state.superior && !opts.recommend){   // v3.9.56 — 부하 신분: 사적 등용·압박 금지 → 등용 건의
+    if (coerce){ toast('🫡 상관이 있는 동안은 압박·협박을 할 수 없습니다 — 상관께 인계하거나 등용을 건의하세요', 2600); return; }
+    captureRecommendRecruit(c); return;
+  }
   const pct = coerce ? Math.min(85, cpRecruitChance(c) + 10) : cpRecruitChance(c);
-  if (Math.random() * 100 >= pct){ captureRecruitFail(c, coerce, pct); return; }
+  if (!opts.forceSuccess && Math.random() * 100 >= pct){ captureRecruitFail(c, coerce, pct); return; }
   state.officers = state.officers || [];
   if (!state.officers.includes(c.name)) state.officers.push(c.name);
   const loy = clamp(randInt(CP_RECRUIT_LOYALTY_RANGE[0], CP_RECRUIT_LOYALTY_RANGE[1]) - (coerce ? 10 : 0) + (c.rapport || 0) * 2, 6, 50);
@@ -21464,12 +21578,15 @@ function captureRecruit(c, coerce){
   state.stats.recruited = (state.stats.recruited || 0) + 1;
   closeCaptureModal();
   if (typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();   // v3.9.5 — 등용된 함장은 AI 함대에서 제외
-  v35History('recruit', `${coerce ? '⚖️ 압박 등용' : '🤝 적장 등용'} — ${c.name} (${c.role}) · 충성 ${loy} · ${cabinNote}`);
+  if (opts.recommend && state.superior){ state.superior.trust = clamp((state.superior.trust || 0) - 2, 0, 100); if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine(); }   // v3.9.56 — 상관의 허가를 쓰는 대가
+  v35History('recruit', opts.recommend
+    ? `📜 등용 건의 수락 — ${c.name} (${c.role}) · 상관 ${state.superior ? state.superior.name : ''}의 허가 아래 합류 · 충성 ${loy} · 신뢰 −2 · ${cabinNote}`
+    : `${coerce ? '⚖️ 압박 등용' : '🤝 적장 등용'} — ${c.name} (${c.role}) · 충성 ${loy} · ${cabinNote}`);
   sfx('win');
   const lowNote = loy < 40 ? `<b>초기 충성 ${loy} — 낮다.</b> 배신·이탈 위험이 있으니 선실 배치·선물로 충성을 올려라.` : `초기 충성 ${loy} — 부관 합류.`;
   const _ce = (typeof cpEffectiveStats === 'function') ? cpEffectiveStats(c) : c.stats;
-  const html = `<div class="bt-res cp-res" id="cp-result" data-act="recruit" data-name="${esc(c.name)}">
-      <div class="bt-res-hero">🤝 <b>${esc(c.name)}</b> 등용 — 부관 합류!</div>
+  const html = `<div class="bt-res cp-res" id="cp-result" data-act="${opts.recommend ? 'recommend-recruit' : 'recruit'}" data-name="${esc(c.name)}">
+      <div class="bt-res-hero">${opts.recommend ? `📜 <b>${esc(c.name)}</b> 등용 건의 수락 — 상관 ${esc((state.superior || {}).name || '')}의 허가 아래 합류!` : `🤝 <b>${esc(c.name)}</b> 등용 — 부관 합류!`}</div>
       <div class="cp-head-sm">${cpPortraitHtml(c, 'pt-sm')}<div><b>${esc(c.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(c.role)}</span> <span class="loy ${loy < 40 ? 'lt-low' : 'lt-mid'}">충성 ${loy}</span><div class="tiny">${esc(c.faction)} 출신 · ${esc(c.statLineShort || cpStatLine(c))}</div></div></div>
       <div class="bt-res-grid">
         <div><span>직책</span><b>${esc(c.role)}</b></div>
@@ -21479,9 +21596,9 @@ function captureRecruit(c, coerce){
         <div><span>항해</span><b>${_ce.nav}</b></div>
         <div><span>부관 수</span><b>${state.officers.length}명</b></div>
       </div>
-      <div class="bt-res-loot"><b>부하 영입 완료</b> — ${esc(c.name)}${josaPart(c.name, '이/가')} 즉시 부관으로 합류했다. ${lowNote}</div>
+      <div class="bt-res-loot">${opts.recommend ? `<b>상관 허가 아래 합류</b> — ${esc((state.superior || {}).name || '')}의 허가를 받아 ` : '<b>부하 영입 완료</b> — '}${esc(c.name)}${josaPart(c.name, '이/가')} 즉시 부관으로 합류했다.${opts.recommend ? ' 상관 신뢰 −2.' : ''} ${lowNote}</div>
     </div>`;
-  openSimpleModal('🤝 적장 등용 — ' + c.name, html);
+  openSimpleModal(opts.recommend ? ('📜 등용 건의 수락 — ' + c.name) : ('🤝 적장 등용 — ' + c.name), html);
   renderHUD(true); saveGame(true);
 }
 /* v3.8.3 — 설득·압박 실패: 경계↑ · 재시도 쿨다운 · 사기/명성 대가 · 탈출·자결 위험 */
@@ -21531,6 +21648,7 @@ function captureRecruitFail(c, coerce, pct){
 /* ---------- 몸값·석방 ---------- */
 function captureRansomAct(c){
   if (!c) return;
+  if (state && state.superior){ toast('🫡 상관이 있는 동안은 몸값 석방을 할 수 없습니다 — 상관께 압송·인계하세요', 2600); return; }   // v3.9.56
   const gain = c.ransom;
   state.silver = (state.silver || 0) + gain;
   state.reputation = (state.reputation || 0) + 3;
@@ -21554,6 +21672,7 @@ function captureRansomAct(c){
 /* ---------- 포로 압송(감금) ---------- */
 function captureHold(c){
   if (!c) return;
+  if (state && state.superior){ toast('🫡 상관이 있는 동안은 사적으로 감금할 수 없습니다 — 상관께 압송·인계하세요', 2600); return; }   // v3.9.56
   state.captives = state.captives || [];
   let already = state.captives.some(x => x.name === c.name);
   if (!already) state.captives.push(c);
@@ -21578,9 +21697,70 @@ function captureHold(c){
   renderHUD(true); saveGame(true);
 }
 
+/* ---------- v3.9.56 — 상관께 압송·인계(부하 신분 기본) · 등용 건의 ---------- */
+function cpHandoverReward(c){
+  const tier = cpFameTier(c);
+  const ransom = Math.max(0, Number(c && c.ransom) || 100);
+  const merit = [10, 16, 24][tier] + Math.round(ransom / 40);        // 적장 등급 + 몸값 비례
+  const trust = [2, 3, 4][tier];
+  const rep = [1, 2, 3][tier];
+  const silver = Math.max(10, Math.round(ransom * 0.25));            // 몸값의 25% 포상 은화
+  return { tier, merit, trust, rep, silver };
+}
+function captureHandover(c, opts){
+  opts = opts || {};
+  c = c || (state && state.pendingCapture);
+  if (!state || !c) return;
+  if (!state.superior){ toast('상관이 없습니다 — 독립 항해자로서 직접 처분하세요', 2200); return; }
+  const s = state.superior;
+  const rw = cpHandoverReward(c);
+  const up = (typeof superiorAddMerit === 'function') ? superiorAddMerit(rw.merit) : null;
+  s.trust = clamp((s.trust || 0) + rw.trust, 0, 100);
+  state.reputation = (state.reputation || 0) + rw.rep;
+  state.silver = (state.silver || 0) + rw.silver;
+  state.handedOver = state.handedOver || [];
+  if (!state.handedOver.some(x => x && x.name === c.name)) state.handedOver.push({ name: c.name, img: c.img || null, kindId: c.kindId || null, faction: c.faction || null, day: state.dayCount || 0 });
+  state.captives = (state.captives || []).filter(x => x.name !== c.name);   // 사적 수감 금지
+  if (state.pendingCapture && state.pendingCapture.name === c.name) state.pendingCapture = null;
+  if (typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();
+  closeCaptureModal();
+  v35History('handover', opts.afterRecommendFail
+    ? `📜 등용 건의 거부 — ${c.name} (${Math.round(opts.pct || 0)}%) · 🫡 상관 ${s.name}에게 압송·인계 — 공적 +${rw.merit} · 신뢰 +${rw.trust} · 명성 +${rw.rep} · 포상 은화 +${rw.silver}냥`
+    : `🫡 적장 ${c.name} 상관 ${s.name}에게 압송·인계 — 공적 +${rw.merit} · 신뢰 +${rw.trust} · 명성 +${rw.rep} · 포상 은화 +${rw.silver}냥`);
+  if (up && typeof checkRank === 'function') checkRank(true);
+  if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
+  if (typeof refreshCommandLine === 'function') refreshCommandLine();
+  sfx('drum');
+  if (!opts.silent) openSimpleModal('🫡 상관께 압송·인계 — ' + c.name, `<div class="bt-res cp-res" id="cp-result" data-act="handover" data-name="${esc(c.name)}">
+      <div class="bt-res-hero">🫡 <b>${esc(c.name)}</b> — ${esc(s.name)}에게 압송·인계</div>
+      <div class="cp-head-sm">${cpPortraitHtml(c, 'pt-sm')}<div><b>${esc(c.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(c.role)}</span><div class="tiny">${esc(c.faction)} 출신 · ${esc(cpStatLine(c))}</div></div></div>
+      <div class="bt-res-grid">
+        <div><span>공적</span><b>+${rw.merit}</b></div>
+        <div><span>신뢰</span><b>+${rw.trust}</b></div>
+        <div><span>명성</span><b>+${rw.rep}</b></div>
+        <div><span>포상 은화</span><b>+${fmt(rw.silver)}냥</b></div>
+        <div><span>상관</span><b>${esc(s.name)}</b></div>
+        <div><span>처분</span><b>상관 판단</b></div>
+      </div>
+      <div class="bt-res-loot" id="cp-handover-note">${opts.afterRecommendFail ? `등용 건의가 거절되어 거절만 기록하고 <b>${esc(s.name)}</b>에게 넘겼다. ` : ''}적장의 처분은 이제 <b>${esc(s.name)}</b>의 몫이다 — 이 바다의 포로막에는 넣지 않는다.</div>
+    </div>`);
+  renderHUD(true); saveGame(true);
+}
+function captureRecommendRecruit(c){
+  c = c || (state && state.pendingCapture);
+  if (!state || !c) return;
+  if (!state.superior){ toast('상관이 없습니다 — 직접 등용 설득을 하세요', 2200); return; }
+  if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; }
+  const pct = cpRecruitChance(c);
+  if (Math.random() * 100 < pct){ captureRecruit(c, false, { recommend: true, forceSuccess: true }); return; }
+  c.recruitRefusals = (c.recruitRefusals || 0) + 1;
+  captureHandover(c, { afterRecommendFail: true, pct });
+}
+
 /* ---------- 처형·추방 ---------- */
 function captureDispose(how){
   const c = state.pendingCapture; if (!c) return;
+  if (state && state.superior){ toast('🫡 상관이 있는 동안은 처형·추방을 할 수 없습니다 — 상관께 압송·인계하세요', 2600); return; }   // v3.9.56
   state.pendingCapture = null;
   closeCaptureModal();
   if (how === 'execute'){
@@ -21633,22 +21813,30 @@ function captureDispose(how){
 function openCaptivesModal(){
   if (!state) return;
   const list = state.captives || [];
+  const isSub = !!state.superior;   // v3.9.56 — 부하 신분 호환: 상관 인계·등용 건의만
   const rows = list.length ? list.map((c, i) => {
     const can = captureCanRecruit(c);
+    const rw = cpHandoverReward(c);
+    const acts = isSub
+      ? `<div class="cp-acts two">
+        <button class="paper-btn cp-btn primary sub-wide" id="cp-list-handover-${i}" onclick="captiveAct('${esc(c.id)}','handover')"><b>🫡 상관께 압송·인계</b><div class="ps-sub ok">공적 +${rw.merit} · 신뢰 +${rw.trust} · 명성 +${rw.rep} · 은화 +${rw.silver}냥</div></button>
+        <button class="paper-btn cp-btn sub-wide" id="cp-list-recruit-${i}" ${can ? '' : 'disabled'} onclick="captiveAct('${esc(c.id)}','recruit')"><b>📜 등용 건의</b><div class="ps-sub ${can ? 'ok' : 'no'}">${esc(captureReqShort(c))}</div></button>
+      </div>`
+      : `<div class="cp-acts four">
+        <button class="paper-btn cp-btn" id="cp-list-recruit-${i}" ${can ? '' : 'disabled'} onclick="captiveAct('${esc(c.id)}','recruit')"><b>🤝 등용 설득</b><div class="ps-sub ${can ? 'ok' : 'no'}">${esc(captureReqShort(c))}</div></button>
+        <button class="paper-btn cp-btn" id="cp-list-coerce-${i}" ${can ? '' : 'disabled'} onclick="captiveAct('${esc(c.id)}','coerce')"><b>⚖️ 압박</b><div class="ps-sub">${Math.round(Math.min(85, cpRecruitChance(c) + 10))}% · 자결·탈출 위험</div></button>
+        <button class="paper-btn cp-btn" id="cp-list-ransom-${i}" onclick="captiveAct('${esc(c.id)}','ransom')"><b>🪙 몸값 석방</b><div class="ps-sub ok">+${fmt(c.ransom)}냥 · 명성+3</div></button>
+        <button class="paper-btn cp-btn" id="cp-list-exile-${i}" onclick="captiveAct('${esc(c.id)}','exile')"><b>🏃 추방</b><div class="ps-sub">전리품 소액</div></button>
+      </div>`;
     return `<div class="cp-row" data-cp="${esc(c.id)}">
       <div class="cp-row-head">${cpPortraitHtml(c, 'pt-sm')}
         <div style="min-width:0;flex:1;"><div class="tline1">${cpRoleIcon(c.role)} <b>${esc(c.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(c.role)}</span> <span class="loy lt-mid">충성 잠재 ${c.loyalty}</span> ${(c.recruitRefusals || 0) > 0 ? `<span class="loy ${(c.recruitRefusals || 0) >= 3 ? 'lt-lo' : 'lt-mid'}">⚠ 누적 거절 ${c.recruitRefusals}회</span>` : ''} <span class="tiny">${esc(c.faction)} · ${esc(c.date)} 포획</span></div>
         <div class="cmd-badge-line">${cmdStatBadgeHtml({ name: c.name, img: c.img, faction: c.faction })} <span class="talent-stats">${cpStatLine(c)} · 몸값 ${fmt(c.ransom)}냥</span></div></div>
       </div>
-      <div class="cp-acts four">
-        <button class="paper-btn cp-btn" id="cp-list-recruit-${i}" ${can ? '' : 'disabled'} onclick="captiveAct('${esc(c.id)}','recruit')"><b>🤝 등용 설득</b><div class="ps-sub ${can ? 'ok' : 'no'}">${esc(captureReqShort(c))}</div></button>
-        <button class="paper-btn cp-btn" id="cp-list-coerce-${i}" ${can ? '' : 'disabled'} onclick="captiveAct('${esc(c.id)}','coerce')"><b>⚖️ 압박</b><div class="ps-sub">${Math.round(Math.min(85, cpRecruitChance(c) + 10))}% · 자결·탈출 위험</div></button>
-        <button class="paper-btn cp-btn" id="cp-list-ransom-${i}" onclick="captiveAct('${esc(c.id)}','ransom')"><b>🪙 몸값 석방</b><div class="ps-sub ok">+${fmt(c.ransom)}냥 · 명성+3</div></button>
-        <button class="paper-btn cp-btn" id="cp-list-exile-${i}" onclick="captiveAct('${esc(c.id)}','exile')"><b>🏃 추방</b><div class="ps-sub">전리품 소액</div></button>
-      </div>
+      ${acts}
       <div class="tiny" style="margin-top:3px;">${esc(cpRecruitBasis(c))}</div>
     </div>`;
-  }).join('') : '<p class="muted">보유한 포로가 없습니다. 적장을 생포하면 ‘⛓ 포로 압송’으로 가둘 수 있습니다.</p>';
+  }).join('') : `<p class="muted">보유한 포로가 없습니다. 적장을 생포하면 ${isSub ? '‘🫡 상관께 압송·인계’' : '‘⛓ 포로 압송’'}으로 ${isSub ? '상관에게 넘길' : '가둘'} 수 있습니다.</p>`;
   const dead = (state.deadHeroes || []);
   const deadTxt = dead.length ? dead.slice(-12).map(d => `<span class="dead-chip">🪦 ${esc(d.name)} <span class="tiny">(${esc(d.cause)})</span></span>`).join(' ') : '<span class="muted">없음</span>';
   openSimpleModal('⛓ 포로 관리 (' + list.length + '명)',
@@ -21659,9 +21847,15 @@ function openCaptivesModal(){
 function captiveById(id){ return (state.captives || []).find(c => c.id === id) || null; }
 function captiveAct(id, act){
   const c = captiveById(id); if (!c) return;
+  const isSub = !!(state && state.superior);   // v3.9.56 — 부하 신분: 사적 처분 차단
+  if (act === 'handover'){ captureHandover(c); return; }
+  if (isSub && (act === 'coerce' || act === 'ransom' || act === 'exile')){
+    toast(act === 'ransom' ? '🫡 상관이 있는 동안은 몸값 석방을 할 수 없습니다 — 상관께 압송·인계하세요' : act === 'exile' ? '🫡 상관이 있는 동안은 추방을 할 수 없습니다 — 상관께 압송·인계하세요' : '🫡 상관이 있는 동안은 압박·협박을 할 수 없습니다 — 상관께 인계하거나 등용을 건의하세요', 2600);
+    return;
+  }
   if (act === 'recruit'){
     if (!captureCanRecruit(c)){ toast('등용 조건 미달 — ' + captureReqText(c)); return; }
-    captureRecruit(c, false);
+    if (isSub) captureRecommendRecruit(c); else captureRecruit(c, false);
     return;
   }
   if (act === 'coerce'){
@@ -22071,6 +22265,7 @@ function v35AfterLoad(){
   if (typeof v36AfterLoad === 'function') v36AfterLoad();
   if (typeof v37AfterLoad === 'function') v37AfterLoad();   // v3.7 — 외교 우호도·수배 기본값 보충
   state.captives = state.captives || [];
+  state.handedOver = state.handedOver || [];   // v3.9.56 — 상관께 압송·인계한 적장
   state.deadHeroes = state.deadHeroes || [];
   state.pendingCapture = state.pendingCapture || null;
   state.pendingDeath = state.pendingDeath || null;
