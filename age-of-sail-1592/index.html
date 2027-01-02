@@ -108,6 +108,12 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 .loy.lt-mid{background:#fdf2d6;color:#8a5a12;border-color:#c99a3e}
 .loy.lt-low{background:#f6dede;color:#8a1f1f;border-color:#c96a6a}
 .loy.lt-lo{background:#fbe2de;color:#a62c2c;border-color:#c0705a}
+/* v3.9.66 — officer loyalty cause line · desertion warning badge */
+.loy-danger{display:inline-block;padding:0 5px;border-radius:8px;font-size:10px;font-weight:900;background:#a62c2c;color:#fff;border:1px solid #7a1c1c;white-space:nowrap;line-height:1.45}
+.loy-reason{font-size:10.5px;font-weight:700;line-height:1.45;margin:1px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.loy-reason.dn{color:#a62c2c}
+.loy-reason.up{color:#2c6a37}
+.loy-reason.flat{color:#6a5a3a}
 
 .sc-dest{font-size:12px;margin-bottom:5px}
 .sc-handler{font-size:12px;font-weight:700;background:#fff6e2;border:1.5px solid var(--gold);border-radius:6px;padding:5px 8px;margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -627,6 +633,8 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
 .diplo-warn.siege-bar{margin:0;border-radius:0;border-left:0;border-right:0;border-top:0;border-bottom:1px solid #c99a3e;font-size:10.5px;padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
 .fleet-type-line{font-size:11px;font-weight:800;color:#4a2f12;background:#f6ead2;border:1px solid #b58a4a;border-radius:6px;padding:3px 8px;margin:4px 0;line-height:1.5}
 .bt-diplo{font-size:10.5px;font-weight:800;color:#2c4a2a;background:#e8f1dc;border:1px solid #6a9a5a;border-radius:6px;padding:2px 7px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+/* v3.9.66 — naval/siege environment variable line */
+.bt-env{font-size:10.5px;font-weight:800;color:#2a3e5a;background:#e2ecf6;border:1px solid #5a7a9a;border-radius:6px;padding:2px 7px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
 .bt-fleettype{font-size:10.5px;font-weight:800;color:#4a2f12;background:#f6ead2;border:1px solid #b58a4a;border-radius:6px;padding:2px 7px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
 @media (max-width:640px){.bt-fleettype{font-size:9.5px;padding:2px 5px}}
 .diplo-result{margin-top:6px;font-size:11.5px;font-weight:700;line-height:1.5;background:#fff8e8;border:1px dashed var(--gold);border-radius:6px;padding:5px 8px;overflow-wrap:anywhere}
@@ -663,6 +671,7 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
   .diplo-warn{font-size:10px;padding:3px 6px}
   .diplo-warn.siege-bar{font-size:9.5px;padding:2px 6px}
   .bt-diplo{font-size:9.5px;padding:2px 5px}
+  .bt-env{font-size:9.5px;padding:2px 5px}
   .diplo-row-top{gap:4px}
   .diplo-name{font-size:11.5px}
   .diplo-row-bot .tiny{font-size:9.5px}
@@ -1593,6 +1602,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
     <div class="bt-fleettype" id="bt-fleet-type" style="display:none"></div>
     <div class="bt-cmdline" id="bt-cmdline"></div>
     <div class="bt-diplo" id="bt-diplo-line" style="display:none;"></div>
+    <div class="bt-env" id="bt-env-line" style="display:none;"></div>
     <div class="stat-line" id="bt-stat-line"></div>
     <div id="bt-tactics" class="bt-tactics"></div>
     <div id="bt-controls" class="bt-actions"></div>
@@ -1754,6 +1764,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       </div>
     </div>
     <div class="diplo-warn" id="lb-diplo-warn" style="display:none;"></div>
+    <div class="bt-env" id="lb-env-line" style="display:none;"></div>
     <div class="cmd-badge-line" id="lb-en-badge-line"><span id="lb-en-badge"></span></div>
     <div class="stat-line" id="lb-stat-line"></div>
     <div class="lb-morale-row">
@@ -1858,28 +1869,28 @@ const GOODS = [
   { id: 'jade', name: 'Jade', base: 104 }
 ];
 const SHIPS_MASTER = [
-  { name: 'Panokseon', cost: 550, hp: 120, atk: 24, spd: 1.0, range: 210, knots: 4.6, cargo: 28, windward: 0.9, ocean: 0.82, region: 'Joseon', owners: ['Joseon'], desc: 'Sturdy Joseon warship · slow on the open ocean' },
-  { name: 'Turtle Ship', cost: 1140, hp: 170, atk: 33, spd: 1.02, range: 175, knots: 4.2, cargo: 20, windward: 0.88, ocean: 0.78, region: 'Joseon', owners: ['Joseon'], desc: 'Ironclad ram · blocks boarding' },
-  { name: 'Grain Barge', cost: 300, hp: 95, atk: 12, spd: 0.95, range: 120, knots: 4.4, cargo: 72, windward: 0.92, ocean: 0.85, region: 'Joseon', owners: ['Joseon'], desc: 'Tax-grain transport · large capacity' },
-  { name: 'Swift Scout', cost: 260, hp: 85, atk: 15, spd: 1.28, range: 125, knots: 5.8, cargo: 20, windward: 1.0, ocean: 0.8, region: 'Joseon', owners: ['Joseon'], desc: 'Fast scout · reconnaissance & raids' },
-  { name: 'Atakebune', cost: 600, hp: 132, atk: 22, spd: 0.94, range: 140, knots: 4.7, cargo: 30, windward: 0.9, ocean: 0.84, region: 'Japan', owners: ['Japan'], desc: 'Japanese large warship · strong boarding' },
-  { name: 'Sekibune', cost: 320, hp: 95, atk: 16, spd: 1.22, range: 130, knots: 5.9, cargo: 34, windward: 1.02, ocean: 0.86, region: 'Japan', owners: ['Japan'], desc: 'Fast coastal transport' },
-  { name: 'Fu-chuan', cost: 680, hp: 138, atk: 25, spd: 1.0, range: 195, knots: 5.4, cargo: 46, windward: 1.05, ocean: 0.98, region: 'Ming', owners: ['Ming','Annam'], desc: 'Ming ocean warship · strong in headwinds' },
-  { name: 'Sha-chuan', cost: 530, hp: 108, atk: 18, spd: 1.1, range: 155, knots: 5.7, cargo: 78, windward: 1.08, ocean: 1.0, region: 'Ming', owners: ['Ming','Annam'], desc: 'Fujian great junk · capacity & headwinds' },
-  { name: 'Junk', cost: 490, hp: 105, atk: 17, spd: 1.1, range: 150, knots: 5.5, cargo: 58, windward: 1.12, ocean: 0.97, region: 'East Asia', owners: ['Joseon','Japan','Ming','Ryukyu','Ayutthaya','Annam','Independent'], desc: 'Mainstay trade junk · strong in headwinds' },
-  { name: 'Merchant Junk', cost: 450, hp: 95, atk: 14, spd: 1.12, range: 140, knots: 5.3, cargo: 70, windward: 1.0, ocean: 0.94, region: 'East Asia', owners: ['Joseon','Japan','Ming','Ryukyu','Ayutthaya','Independent'], desc: 'High-capacity merchant ship' },
-  { name: 'Official Junk', cost: 280, hp: 90, atk: 16, spd: 1.25, range: 125, knots: 6.0, cargo: 22, windward: 1.0, ocean: 0.85, region: 'East Asia', owners: ['Joseon','Japan','Ming'], desc: 'Fast ship for scouting and raids' },
-  { name: 'Prahu', cost: 240, hp: 70, atk: 11, spd: 1.42, range: 105, knots: 7.2, cargo: 26, windward: 1.08, ocean: 0.9, region: 'Southeast Asia', owners: ['Ayutthaya','Independent','Ryukyu'], desc: 'Southeast Asian fast boat · shallow waters' },
-  { name: 'Dhow', cost: 350, hp: 92, atk: 14, spd: 1.2, range: 132, knots: 6.1, cargo: 52, windward: 1.06, ocean: 1.05, region: 'Indian Ocean', owners: ['Ottoman','Mughal','Persia','Ayutthaya','Independent'], desc: 'Indian Ocean lateen-rigged ship' },
-  { name: 'Baghlah', cost: 630, hp: 125, atk: 20, spd: 1.08, range: 165, knots: 5.8, cargo: 74, windward: 1.04, ocean: 1.06, region: 'Indian Ocean', owners: ['Mughal','Persia','Ottoman'], desc: 'Large dhow · high capacity' },
-  { name: 'Galley', cost: 580, hp: 115, atk: 26, spd: 1.3, range: 150, knots: 6.4, cargo: 24, windward: 1.18, ocean: 0.8, region: 'Mediterranean', owners: ['Ottoman','Venice','Genoa','France','Spain'], desc: 'Oared warship · weak on the open ocean' },
-  { name: 'Galleass', cost: 1020, hp: 150, atk: 32, spd: 1.18, range: 205, knots: 6.2, cargo: 38, windward: 1.1, ocean: 0.9, region: 'Mediterranean', owners: ['Venice','Ottoman','France','Spain'], desc: 'Large sail-and-oar galley · strong firepower' },
-  { name: 'Carrack', cost: 990, hp: 148, atk: 27, spd: 1.02, range: 215, knots: 5.9, cargo: 82, windward: 0.94, ocean: 1.1, region: 'Iberia', owners: ['Portugal','Spain'], desc: 'Portuguese ocean nau · high capacity' },
-  { name: 'Galleon', cost: 1110, hp: 158, atk: 31, spd: 1.1, range: 235, knots: 6.5, cargo: 66, windward: 0.96, ocean: 1.12, region: 'Europe', owners: ['Spain','Portugal','England','France'], desc: 'European ocean-going sailer · firepower & capacity' },
-  { name: 'Fluyt', cost: 650, hp: 105, atk: 15, spd: 1.12, range: 155, knots: 6.0, cargo: 96, windward: 1.0, ocean: 1.08, region: 'Netherlands', owners: ['Netherlands','Hanseatic','Denmark'], desc: 'Dutch freighter · high capacity' },
-  { name: 'Cog', cost: 340, hp: 100, atk: 16, spd: 0.98, range: 140, knots: 5.2, cargo: 62, windward: 0.92, ocean: 0.92, region: 'Northern Europe', owners: ['Hanseatic','Denmark','Sweden','Netherlands'], desc: 'Hanseatic North Sea freighter' },
-  { name: 'Hulk', cost: 600, hp: 122, atk: 21, spd: 1.06, range: 175, knots: 5.8, cargo: 68, windward: 0.98, ocean: 1.02, region: 'Northern Europe', owners: ['Hanseatic','Netherlands','England','Denmark','Sweden'], desc: 'Northern European armed merchantman' },
-  { name: 'Amphibious Vessel', cost: 12000, hp: 200, atk: 34, spd: 1.15, range: 235, knots: 6.9, cargo: 80, windward: 1.05, ocean: 1.05, region: 'Legend', owners: ['Legend'], amphibious: true, desc: 'Atlantis–Lemuria Joint Vessel — crosses land and sea' }
+  { name: 'Panokseon', cost: 550, hp: 120, crewCap: 160, atk: 24, spd: 1.0, range: 210, knots: 4.6, cargo: 28, windward: 0.9, ocean: 0.82, region: 'Joseon', owners: ['Joseon'], desc: 'Sturdy Joseon warship · slow on the open ocean' },
+  { name: 'Turtle Ship', cost: 1140, hp: 170, crewCap: 180, atk: 33, spd: 1.02, range: 175, knots: 4.2, cargo: 20, windward: 0.88, ocean: 0.78, region: 'Joseon', owners: ['Joseon'], desc: 'Ironclad ram · blocks boarding' },
+  { name: 'Grain Barge', cost: 300, hp: 95, crewCap: 100, atk: 12, spd: 0.95, range: 120, knots: 4.4, cargo: 72, windward: 0.92, ocean: 0.85, region: 'Joseon', owners: ['Joseon'], desc: 'Tax-grain transport · large capacity' },
+  { name: 'Swift Scout', cost: 260, hp: 85, crewCap: 70, atk: 15, spd: 1.28, range: 125, knots: 5.8, cargo: 20, windward: 1.0, ocean: 0.8, region: 'Joseon', owners: ['Joseon'], desc: 'Fast scout · reconnaissance & raids' },
+  { name: 'Atakebune', cost: 600, hp: 132, crewCap: 150, atk: 22, spd: 0.94, range: 140, knots: 4.7, cargo: 30, windward: 0.9, ocean: 0.84, region: 'Japan', owners: ['Japan'], desc: 'Japanese large warship · strong boarding' },
+  { name: 'Sekibune', cost: 320, hp: 95, crewCap: 80, atk: 16, spd: 1.22, range: 130, knots: 5.9, cargo: 34, windward: 1.02, ocean: 0.86, region: 'Japan', owners: ['Japan'], desc: 'Fast coastal transport' },
+  { name: 'Fu-chuan', cost: 680, hp: 138, crewCap: 165, atk: 25, spd: 1.0, range: 195, knots: 5.4, cargo: 46, windward: 1.05, ocean: 0.98, region: 'Ming', owners: ['Ming','Annam'], desc: 'Ming ocean warship · strong in headwinds' },
+  { name: 'Sha-chuan', cost: 530, hp: 108, crewCap: 160, atk: 18, spd: 1.1, range: 155, knots: 5.7, cargo: 78, windward: 1.08, ocean: 1.0, region: 'Ming', owners: ['Ming','Annam'], desc: 'Fujian great junk · capacity & headwinds' },
+  { name: 'Junk', cost: 490, hp: 105, crewCap: 110, atk: 17, spd: 1.1, range: 150, knots: 5.5, cargo: 58, windward: 1.12, ocean: 0.97, region: 'East Asia', owners: ['Joseon','Japan','Ming','Ryukyu','Ayutthaya','Annam','Independent'], desc: 'Mainstay trade junk · strong in headwinds' },
+  { name: 'Merchant Junk', cost: 450, hp: 95, crewCap: 105, atk: 14, spd: 1.12, range: 140, knots: 5.3, cargo: 70, windward: 1.0, ocean: 0.94, region: 'East Asia', owners: ['Joseon','Japan','Ming','Ryukyu','Ayutthaya','Independent'], desc: 'High-capacity merchant ship' },
+  { name: 'Official Junk', cost: 280, hp: 90, crewCap: 70, atk: 16, spd: 1.25, range: 125, knots: 6.0, cargo: 22, windward: 1.0, ocean: 0.85, region: 'East Asia', owners: ['Joseon','Japan','Ming'], desc: 'Fast ship for scouting and raids' },
+  { name: 'Prahu', cost: 240, hp: 70, crewCap: 60, atk: 11, spd: 1.42, range: 105, knots: 7.2, cargo: 26, windward: 1.08, ocean: 0.9, region: 'Southeast Asia', owners: ['Ayutthaya','Independent','Ryukyu'], desc: 'Southeast Asian fast boat · shallow waters' },
+  { name: 'Dhow', cost: 350, hp: 92, crewCap: 90, atk: 14, spd: 1.2, range: 132, knots: 6.1, cargo: 52, windward: 1.06, ocean: 1.05, region: 'Indian Ocean', owners: ['Ottoman','Mughal','Persia','Ayutthaya','Independent'], desc: 'Indian Ocean lateen-rigged ship' },
+  { name: 'Baghlah', cost: 630, hp: 125, crewCap: 155, atk: 20, spd: 1.08, range: 165, knots: 5.8, cargo: 74, windward: 1.04, ocean: 1.06, region: 'Indian Ocean', owners: ['Mughal','Persia','Ottoman'], desc: 'Large dhow · high capacity' },
+  { name: 'Galley', cost: 580, hp: 115, crewCap: 140, atk: 26, spd: 1.3, range: 150, knots: 6.4, cargo: 24, windward: 1.18, ocean: 0.8, region: 'Mediterranean', owners: ['Ottoman','Venice','Genoa','France','Spain'], desc: 'Oared warship · weak on the open ocean' },
+  { name: 'Galleass', cost: 1020, hp: 150, crewCap: 190, atk: 32, spd: 1.18, range: 205, knots: 6.2, cargo: 38, windward: 1.1, ocean: 0.9, region: 'Mediterranean', owners: ['Venice','Ottoman','France','Spain'], desc: 'Large sail-and-oar galley · strong firepower' },
+  { name: 'Carrack', cost: 990, hp: 148, crewCap: 220, atk: 27, spd: 1.02, range: 215, knots: 5.9, cargo: 82, windward: 0.94, ocean: 1.1, region: 'Iberia', owners: ['Portugal','Spain'], desc: 'Portuguese ocean nau · high capacity' },
+  { name: 'Galleon', cost: 1110, hp: 158, crewCap: 260, atk: 31, spd: 1.1, range: 235, knots: 6.5, cargo: 66, windward: 0.96, ocean: 1.12, region: 'Europe', owners: ['Spain','Portugal','England','France'], desc: 'European ocean-going sailer · firepower & capacity' },
+  { name: 'Fluyt', cost: 650, hp: 105, crewCap: 115, atk: 15, spd: 1.12, range: 155, knots: 6.0, cargo: 96, windward: 1.0, ocean: 1.08, region: 'Netherlands', owners: ['Netherlands','Hanseatic','Denmark'], desc: 'Dutch freighter · high capacity' },
+  { name: 'Cog', cost: 340, hp: 100, crewCap: 90, atk: 16, spd: 0.98, range: 140, knots: 5.2, cargo: 62, windward: 0.92, ocean: 0.92, region: 'Northern Europe', owners: ['Hanseatic','Denmark','Sweden','Netherlands'], desc: 'Hanseatic North Sea freighter' },
+  { name: 'Hulk', cost: 600, hp: 122, crewCap: 130, atk: 21, spd: 1.06, range: 175, knots: 5.8, cargo: 68, windward: 0.98, ocean: 1.02, region: 'Northern Europe', owners: ['Hanseatic','Netherlands','England','Denmark','Sweden'], desc: 'Northern European armed merchantman' },
+  { name: 'Amphibious Vessel', cost: 12000, hp: 200, crewCap: 300, atk: 34, spd: 1.15, range: 235, knots: 6.9, cargo: 80, windward: 1.05, ocean: 1.05, region: 'Legend', owners: ['Legend'], amphibious: true, desc: 'Atlantis–Lemuria Joint Vessel — crosses land and sea' }
 ];
 const HEROES_MASTER = [
   { id: 'yisunsin', name: 'Yi Sun-sin', faction: 'Joseon', startPort: 'yeosu', lead: 98, naval: 100, land: 80, wit: 95, diplo: 78, skill: 'Crane Wing Broadside', playable: true },
@@ -3309,7 +3320,8 @@ function addLoyaltyAll(delta, activeOnly){
 function loyaltyBadge(name){
   const l = officerLoyaltyOf(name);
   const cls = l >= 70 ? 'lt-hi' : l >= 50 ? 'lt-mid' : 'lt-lo';
-  return `<span class="loy ${cls}">Loyalty  ${l}</span>`;
+  const _danger = (typeof officerLoyaltyDesertBadge === 'function') ? officerLoyaltyDesertBadge(name) : '';   // v3.9.66 — loyalty 30 or below ⚠ Desertion risk
+  return `<span class="loy ${cls}">Loyalty  ${l}</span>${_danger ? ' ' + _danger : ''}`;
 }
 function fleetCallHandler(){
   if (!state || !state.officers || !state.officers.length) return null;
@@ -4117,6 +4129,37 @@ function clampView(){
 function screenToWorld(sx, sy){
   if (viewMode === 'globe') return globeScreenToWorld(sx, sy);
   return { x: (sx - mapOffX) / mapScale, y: (sy - mapOffY) / mapScaleY };
+}
+/* v3.9.66 — keep world-war badges clear of the right-side map toolbar (.map-tools): toolbar rect (canvas CSS px) + dodge position */
+let _mapToolbarRectCache = null, _mapToolbarRectAt = 0;
+function mapToolbarKeepout(){
+  const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  if (_mapToolbarRectCache && now - _mapToolbarRectAt < 400) return _mapToolbarRectCache;
+  _mapToolbarRectAt = now;
+  let out = null;
+  try {
+    const cv = document.getElementById('map-canvas');
+    const tl = document.querySelector('#map-view .map-tools') || document.querySelector('.map-tools');
+    if (cv && tl){
+      const cr = cv.getBoundingClientRect(), tr = tl.getBoundingClientRect();
+      if (cr.width > 0 && tr.width > 0 && tr.height > 0){
+        out = { x0: tr.left - cr.left, y0: tr.top - cr.top, x1: tr.right - cr.left, y1: tr.bottom - cr.top };
+      }
+    }
+  } catch (e){ out = null; }
+  _mapToolbarRectCache = out;
+  return out;
+}
+function mapDodgeToolbar(bx, by, bw, bh){
+  const k = mapToolbarKeepout();
+  if (!k) return { x: bx, y: by, dodged: false };
+  const hit = (x, y) => (x < k.x1 + 4 && x + bw > k.x0 - 4 && y < k.y1 + 4 && y + bh > k.y0 - 4);
+  if (!hit(bx, by)) return { x: bx, y: by, dodged: false };
+  const left = Math.round(k.x0 - bw - 8);            // ① dodge to the left of the toolbar
+  if (left >= 4) return { x: left, y: by, dodged: true };
+  const up = Math.round(k.y0 - bh - 6);              // ② lift above the toolbar
+  if (up >= 4) return { x: Math.max(4, Math.min(bx, left < 4 ? bx : left)), y: up, dodged: true };
+  return { x: 4, y: by, dodged: true };
 }
 function worldToScreen(wx, wy){
   if (viewMode === 'globe') return globeWorldToScreen(wx, wy);
@@ -6382,6 +6425,7 @@ function advanceDay(){
   if (typeof superiorDeadlineCheck === 'function') superiorDeadlineCheck();
   if (typeof royalEdictTick === 'function') royalEdictTick();   // v3.9.60 — royal edict deadline · cooldown · offer refresh
   if (typeof worldWarsDayTick === 'function') worldWarsDayTick();   // v3.9.65 — world war (expiry · spawning · preemptive siege · nearby join prompt)
+  if (typeof portRebuildDayTick === 'function') portRebuildDayTick();   // v3.9.66 — captured-port rebuild period ends → order recovers
   if (typeof cpVerdictTick === 'function') cpVerdictTick();   // v3.9.61 — HQ courier notice for escorted captains' verdicts
   if (typeof sqAdvanceDayCheck === 'function') sqAdvanceDayCheck();   
   if (!quietAdvance && typeof superiorPendingReportCheck === 'function') superiorPendingReportCheck();   
@@ -7007,7 +7051,12 @@ function portTariffRate(p){
     else if (rel >= -59) base = 0.12 * 1.25; 
     else base = 0.18;                      
   }
-  return shareDiscountedTariff(base, influencePct(p), isOwn);
+  let rate = shareDiscountedTariff(base, influencePct(p), isOwn);
+  if (typeof portRebuildActive === 'function' && portRebuildActive(p)){   // v3.9.66 — rebuild period after capture: tariff (tax) temporarily lower
+    const cut = (typeof PORT_REBUILD_TARIFF_CUT === 'number') ? PORT_REBUILD_TARIFF_CUT : 0.03;
+    rate = Math.max(isOwn ? 0.01 : 0, rate - cut);
+  }
+  return rate;
 }
 function tradeBuyQuote(p, id, q){      
   q = Math.max(1, Math.floor(q));
@@ -7041,6 +7090,8 @@ function tradePrice(port, goodId, dir){
   const f = dir > 0 ? (1 + TRADE.buySpread + tariff - devBonus - merch) : (1 - TRADE.sellSpread - tariff + devBonus + merch);
   let price = port.market[goodId] * f;
   const b = boomFor(port, goodId); if (b) price *= b.mult;
+  const _wm = (typeof worldWarPriceMult === 'function') ? worldWarPriceMult(port, goodId) : 1;   // v3.9.66 — war prices (food · gunpowder material · iron)
+  if (_wm > 1) price *= _wm;
   if (typeof mythTradePriceMult === 'function') price *= mythTradePriceMult(dir);   
   if (typeof celebTradePriceMult === 'function') price *= celebTradePriceMult(port, dir);   
   return Math.max(1, Math.round(price));
@@ -7132,6 +7183,8 @@ function renderPortBody(){
 
 function renderMarket(el, p){
   const prof = portTradeProfile(p);
+  const _wi = (typeof worldWarPortWarInfo === 'function') ? worldWarPortWarInfo(p) : null;   // v3.9.66 — war prices
+  const _rb = (typeof portRebuildActive === 'function' && portRebuildActive(p)) ? portRebuildDaysLeft(p) : 0;
   const rank = g => prof.exports.includes(g.id) ? 0 : prof.stock.includes(g.id) ? 1 : prof.demands.includes(g.id) ? 2 : 3;
   const list = GOODS.filter(g => prof.stock.includes(g.id) || (state.cargo[g.id] || 0) > 0).sort((a, b) => rank(a) - rank(b));
   const rows = list.map(g => {
@@ -7154,7 +7207,7 @@ function renderMarket(el, p){
       ownHtml = `Held  <b>${own}</b>  · Avg. cost  <b>${fmtAvg(avg)}</b> Ducats ·  ${plBadge(profit, pct)}`;
     }
     return `<div class="mkt-row">
-      <div class="mkt-name"><b>${g.name}</b>${badge}${boom ? ' <span class="badge" style="background:#d35400;color:#fff;">🔥 ×' + boom.mult + '</span>' : ''}</div>
+      <div class="mkt-name"><b>${g.name}</b>${badge}${boom ? ' <span class="badge" style="background:#d35400;color:#fff;">🔥 ×' + boom.mult + '</span>' : ''}${(_wi && typeof worldWarIsWarGood === 'function' && worldWarIsWarGood(g.id)) ? ' <span class="badge war-price-badge" style="background:#8a2b1c;color:#fff;">⚔ War prices</span>' : ''}</div>
       <div class="mkt-price">${stocked ? 'Buy <b>' + buyP + '</b> ' : '<span class="muted">Cannot buy</span> '} · Sell  <b>${sellP}</b> ${diff} ${sparkline(p.hist && p.hist[g.id])}</div>
       <div class="mkt-btns">
         ${stocked ? `<button class="paper-btn" onclick="trade('${g.id}',1)">+1</button><button class="paper-btn" onclick="trade('${g.id}',5)">+5</button>` : ''}
@@ -7173,6 +7226,8 @@ function renderMarket(el, p){
   el.innerHTML = `<div class="card">
     <h3>${p.name} Market <span>Ducats  <b>${fmt(state.silver)}</b> · Cargo  ${cargoUsed()}/${cargoCapNow()}${sep ? ' satchel' : ` (supplies ${supplyCargoWeight(state)})`}</span></h3>
     ${sep ? `<div class="fleet-lock">🚶 You left your ship at  ${esc(fName)} — small trades only · satchel  ${SATCHEL_CAP} ${portCallFleetBtnHtml('mkt-call-fleet')}</div>` : ''}
+    ${_wi ? `<div class="diplo-warn own" id="mkt-war-note" data-where="${_wi.where}" data-kind="${_wi.kind}" data-mult="${_wi.mult}">⚔ War prices — ${_wi.where === 'target' ? 'this port is the front' : 'a nearby port is the front'} (${_wi.kind === 'siege' ? 'siege' : 'naval battle'} in progress) · food (rice) · gunpowder material (sulfur) · iron +${Math.round((_wi.mult - 1) * 100)}%</div>` : ''}
+    ${_rb ? `<div class="tiny" id="mkt-rebuild-note" data-rebuild="${_rb}">🏗 Rebuilding D-${_rb} — order and tax are low right after capture (tariff −3%p · recovers when rebuilding ends)</div>` : ''}
     ${_tm > 1 ? `<div class="diplo-tariff" id="mkt-tariff">⚠ ${esc(p.owner)} Discord — +25% tariff surcharge in effect (buy ↑ · sell ↓)</div>` : ''}
     <div class="mkt-head"><span>Port Development  <b>${Math.round(p.dev)}</b>  · Tariff  <b id="mkt-tariff-rate">${_tariffPct}%</b>  · Share  <b>${influencePct(p)}%</b></span>
       <span>Export ${prof.exports.map(goodName).join('·')} <span class="muted">(cheap)</span>  / Demand  ${prof.demands.map(goodName).join('·')} <span class="muted">(high price)</span></span></div>
@@ -7249,6 +7304,7 @@ function talentRowHtml(t, isOwnedList, cabinOfOfficer){
     <div class="tmain">
       <div class="tline1">${roleIcon} <b>${esc(t.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${t.role}</span><span class="apt-stars">${best.stars}</span> <span class="tiny">${best.cabinName} ${best.stat}</span> ${joined ? loyaltyBadge(t.name) : ''} ${status}${crewTag} ${lowWarn}</div>
       <div class="talent-stats">${talentStatLine(t.name, false)} <span class="tiny">Hire ${hireCost}${disc > 0 ? ` <b style="color:#2c6a37;">Renown discount −${disc}%</b>` : ''}</span></div>
+      ${isOwnedList && typeof officerLoyaltyReasonHtml === 'function' ? officerLoyaltyReasonHtml(t.name) : ''}
       <div class="tiny">${t.desc}${isOwnedList ? '' : ` · Required Renown  ${t.rep}${okRep ? '' : ' (short)'}`}</div>
     </div>
     ${isOwnedList ? `<div class="trow-acts"><button class="small paper-btn gift-btn" data-gift="${esc(t.name)}" onclick="giftOfficer('${esc(t.name)}')">🎁 Gift</button><button class="small paper-btn dismiss-btn" data-dismiss="${esc(t.name)}" onclick="openDismissConfirm('${esc(t.name)}')">Dismiss</button></div>` : (joined ? '<span class="tiny" style="white-space:nowrap;">Joining</span>' : `<button class="small" ${okRep && okSilver ? '' : 'disabled'} onclick="recruitTalent('${esc(t.name)}')">Recruit</button>`)}
@@ -7909,8 +7965,13 @@ function renderOffice(el, p){
     rankHtml = `<div class="tiny" id="office-rank-line">Currently  <b>${r.name}</b>  (Renown  ${Math.round(state.reputation)}  · Overall score  ${Math.round(rSc)})${nextR ? ` → Next title  <b>${nextR.name}</b> (${nextR.score} pts)` : ' — highest rank'}</div>`;
   }
   const ownRegions = REGIONS.map(rg => ({ rg, st: regionStats(rg.id) }));
+  const _rbD = (typeof portRebuildActive === 'function' && portRebuildActive(p)) ? portRebuildDaysLeft(p) : 0;
+  const _garHtml = (typeof portGarrisonBadgeHtml === 'function') ? `<div class="tiny" id="office-garrison-line" style="margin:2px 0 4px;">${portGarrisonBadgeHtml(p)}</div>` : '';
+  const _rbHtml = _rbD ? `<div class="tiny" id="office-rebuild-note" data-rebuild="${_rbD}" style="color:#8a2b1c;font-weight:700;">🏗 Rebuilding D-${_rbD} — order · tax low after capture (recovers when rebuilding ends)</div>` : '';
   el.innerHTML = `<div class="card">
     <h3>🏛 ${p.name} Office <span>${p.owner}  · Development  ${Math.round(p.dev)}  · Security  ${Math.round(p.stability)}%</span></h3>
+    ${_garHtml}
+    ${_rbHtml}
     ${(typeof v37OfficeDiploHtml === 'function') ? v37OfficeDiploHtml(p) : ''}
     <div class="row" style="margin-bottom:3px;"><span><b>Share </b> ${pct}% <span class="tiny"> (My investment  ${fmt(mine)} Ducats · Rival  ${fmt(riv)} Ducats)</span></span></div>
     <div class="bar-wrap" style="height:10px;"><div class="bar-fill gold" style="width:${pct}%"></div></div>
@@ -7924,6 +7985,7 @@ function renderOffice(el, p){
     </div>
     <p class="muted">Development↑ Buy price↓ · 30%+ share: tariff discount · monthly dividend</p>
     ${(typeof acadOfficeHtml === 'function') ? acadOfficeHtml(p) : ((unreported.length ? `<div class="sect-t">🏛 Academy Report — unreported discoveries  ${unreported.length} cases</div><button class="primary small" onclick="reportDiscoveries()">Academy Report</button>` : '<div class="sect-t">🏛 Academy Report</div><div class="muted">No discoveries to report</div>'))}
+    ${officeRecruitHtml(p)}
     <div class="sect-t">🎖 Title </div>
     ${rankHtml}
     <div class="sect-t">🗺 Seven Seas Mastery Status</div>
@@ -7931,6 +7993,126 @@ function renderOffice(el, p){
   </div>
   ${(typeof sqFacilityCardHtml === 'function') ? sqFacilityCardHtml('office', p) : ''}`;
 }
+/* ============================================================================
+   v3.9.66 — per-class crew capacity (crewCap) · port ⚔️ recruit · free home resupply for subordinate officers
+============================================================================ */
+const RECRUIT_FREE_CD_DAYS = 30;         // free home resupply interval for subordinate officers (days)
+const RECRUIT_FREE_MEN = 50;             // free resupply headcount
+function shipCrewCapDefault(sh){
+  if (!sh) return 60;
+  return Math.max(50, Math.round(50 + (sh.hp || 100) * 0.6 + (sh.cost || 300) * 0.05));   // price/HP proportional default
+}
+function shipCrewCap(nameOrShip){
+  const sh = (typeof nameOrShip === 'string') ? (SHIPS_MASTER.find(x => x.name === nameOrShip) || null) : nameOrShip;
+  if (!sh) return 60;
+  return Math.round(sh.crewCap || shipCrewCapDefault(sh));
+}
+function playerMaxTroops(){
+  if (!state || !Array.isArray(state.ships)) return 0;
+  return state.ships.reduce((a, n) => a + shipCrewCap(n), 0);
+}
+function portRecruitRatePer10(p){        // ducats per 10 men — own 8 · ally 10 · neutral/foreign 15 (mercenary surcharge) · hostile none
+  if (!p || !state || !state.player) return null;
+  const pf = state.player.faction;
+  if (p.owner === pf) return 8;
+  if (p.owner === 'Independent') return 15;
+  let band = 'neutral';
+  try { band = (typeof diploBand === 'function') ? diploBand(p.owner) : 'neutral'; } catch (e){}
+  if (band === 'hostile') return null;
+  if (band === 'ally') return 10;
+  return 15;
+}
+function portRecruitCost(p, men){
+  const rate = portRecruitRatePer10(p);
+  if (rate == null) return null;
+  return Math.ceil(Math.max(0, men) / 10) * rate;
+}
+function portRecruitTroops(p, men){
+  if (!state || !p) return null;
+  const rate = portRecruitRatePer10(p);
+  if (rate == null){ toast('⚔ Hostile port — recruiting is not possible', 2200); return null; }
+  const cap = playerMaxTroops();
+  const cur = state.troops || 0;
+  const room = Math.max(0, cap - cur);
+  if (room <= 0){ toast(`⚔ At full capacity — active fleet cap ${cap} men`, 2400); return null; }
+  const add = Math.max(0, Math.min(men, room));
+  const cost = Math.ceil(add / 10) * rate;
+  if ((state.silver || 0) < cost){ toast(`Not enough silver — recruiting costs ${cost}`, 2200); return null; }
+  state.silver -= cost; state.troops = cur + add;
+  addLog(`⚔ Recruited +${add} men — ${p.name} (${cost} · troops ${state.troops}/${cap})`);
+  sfx('coin'); toast(`⚔ Recruited +${add} men (${cost}) — troops ${state.troops}/${cap}`, 2400);
+  renderHUD(true); if (document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  autoSave();
+  return { add, cost, troops: state.troops, cap };
+}
+function portRecruitFill(p){
+  const room = Math.max(0, playerMaxTroops() - (state.troops || 0));
+  if (room <= 0){ toast('⚔ Already at full capacity', 2000); return null; }
+  return portRecruitTroops(p, room);
+}
+function portFreeSupplyLeft(){
+  if (!state) return 0;
+  const last = state.lastFreeTroopSupplyDay;
+  if (last == null) return 0;
+  return Math.max(0, RECRUIT_FREE_CD_DAYS - ((state.dayCount || 0) - last));
+}
+function portFreeSupplyAvailable(p){
+  if (!state || !p || !state.superior) return false;     // subordinate officer (before independence) only
+  if (p.owner !== state.player.faction) return false;    // home ports only
+  if (p.virtual || p.realInland) return false;
+  return true;
+}
+function portFreeSupplyTroops(){
+  if (!state) return null;
+  const p = getPort(state.player.curPort);
+  if (!portFreeSupplyAvailable(p)) return null;
+  const left = portFreeSupplyLeft();
+  if (left > 0){ toast(`🎖 Home resupply — ${left} more days to wait`, 2200); return null; }
+  const cap = playerMaxTroops();
+  const room = Math.max(0, cap - (state.troops || 0));
+  if (room <= 0){ toast(`⚔ Already at full capacity — ${cap} men`, 2000); return null; }
+  const add = Math.min(RECRUIT_FREE_MEN, room);
+  state.troops = (state.troops || 0) + add;
+  state.lastFreeTroopSupplyDay = state.dayCount || 0;
+  addLog(`🎖 Home resupply +${add} men — ${p.name} (free · once every 30 days)`);
+  toast(`🎖 Home resupply +${add} men (free) — troops ${state.troops}/${cap}`, 2400);
+  renderHUD(true); renderPortBody(); autoSave();
+  return { add, troops: state.troops, cap };
+}
+function officeRecruitHtml(p){
+  if (!state || !p) return '';
+  const cap = playerMaxTroops();
+  const cur = state.troops || 0;
+  const room = Math.max(0, cap - cur);
+  const rate = portRecruitRatePer10(p);
+  const shipN = (state.ships || []).length;
+  const over = cur > cap ? ` <b style="color:#a62c2c;">Over capacity — no further recruiting</b>` : '';
+  let inn;
+  if (rate == null){
+    inn = `<div class="tiny" id="office-recruit-none" data-rate="hostile">⚔ Hostile port — recruiting is not possible (no mercenaries will serve)</div>`;
+  } else {
+    const cAll = room > 0 ? portRecruitCost(p, room) : 0;
+    const tier = (p.owner === state.player.faction) ? 'Own nation' : (rate === 10 ? 'Ally' : 'Neutral/foreign mercenaries');
+    const dis = room <= 0 ? 'disabled' : '';
+    inn = `<div class="tiny" id="office-recruit-rate" data-rate="${rate}">${tier} — ${rate} per 10 men${p.owner === state.player.faction ? '' : ' (mercenary surcharge)'}${dis ? ' · <b>at full capacity</b>' : ''}</div>` +
+      `<div class="wrap" id="office-recruit-acts" style="margin-top:4px;">` +
+      `<button class="small paper-btn" id="recruit-50" ${dis} onclick="portRecruitTroops(getPort(state.player.curPort),50)">⚔ +50 men (${portRecruitCost(p, 50)})</button>` +
+      `<button class="small paper-btn" id="recruit-100" ${dis} onclick="portRecruitTroops(getPort(state.player.curPort),100)">⚔ +100 men (${portRecruitCost(p, 100)})</button>` +
+      `<button class="small primary" id="recruit-full" ${dis} onclick="portRecruitFill(getPort(state.player.curPort))">⚔ Fill to cap (${room} men · ${cAll})</button>` +
+      `</div>`;
+  }
+  let free = '';
+  if (portFreeSupplyAvailable(p)){
+    const left = portFreeSupplyLeft();
+    free = `<button class="small" id="port-supply-troops" data-left="${left}" ${left > 0 ? 'disabled' : ''} onclick="portFreeSupplyTroops()">🎖 Home resupply +${RECRUIT_FREE_MEN} men (free${left > 0 ? ` · D-${left}` : ''})</button>`;
+  }
+  return `<div class="sect-t">⚔️ Recruit</div>` +
+    `<div class="card" id="office-recruit" style="margin:0 0 6px;" data-troops="${cur}" data-cap="${cap}" data-room="${room}">` +
+    `<div class="tiny" id="office-troops-line">Troops <b id="office-troops">${fmt(cur)}</b> / cap <b id="office-troops-cap">${fmt(cap)}</b> men <span class="muted">(active fleet ${shipN} ships · crewCap total)</span>${over}</div>` +
+    inn + (free ? `<div class="wrap" style="margin-top:4px;">${free}<span class="tiny" id="port-supply-note">Subordinate officer · home port · once every 30 days</span></div>` : '') +
+    `</div>`;
+}
+
 function investPort(amount){
   const p = getPort(state.player.curPort); if (!p) return;
   if (state.silver < amount) { toast('Not enough Ducats'); return; }
@@ -10491,6 +10673,36 @@ function btEnsureCanvas(){
   btCtx = c.getContext('2d'); btDpr = dpr; btCw = cw; btCh = ch;
 }
 function battleWeatherName(){ const w = windAt(state.player.x, state.player.y, state.month); return w.name; }
+/* ============================================================================
+   v3.9.66 — naval battle environment (one applied by season/region · header/log one line)
+     🌫 Sea fog      — both sides accuracy −12%
+     🌙 Night raid   — close range (critical distance) accuracy +15% · boarding duel bonus +10%
+     ⛰ Narrow strait — defending side (enemy fleet) takes −10% accuracy
+============================================================================ */
+const BT_ENV = {
+  fog:    { id:'fog',    icon:'🌫', name:'Sea fog',      desc:'both sides accuracy −12%' },
+  night:  { id:'night',  icon:'🌙', name:'Night raid',   desc:'close range (critical distance) accuracy +15% · boarding duel bonus +10%' },
+  strait: { id:'strait', icon:'⛰', name:'Narrow strait', desc:'defending side (enemy fleet) hit accuracy −10%' }
+};
+const BT_ENV_HIT_FOG = 0.88;          // fog — accuracy ×0.88
+const BT_ENV_HIT_NIGHT_CLOSE = 1.15;  // night raid — critical-distance (close) accuracy ×1.15
+const BT_ENV_BOARD_NIGHT = 1.10;      // night raid — boarding duel bonus ×1.10
+const BT_ENV_HIT_STRAIT_DEF = 0.90;   // narrow strait — defending (enemy) side hit accuracy ×0.90
+function btEnvPick(o){
+  o = o || {};
+  const month = (state && state.month) || 1;
+  let rk = null;
+  try {
+    if (o.regionKey) rk = o.regionKey;
+    else if (o.portId && typeof getPort === 'function'){ const pp = getPort(o.portId); if (pp && typeof tradeRegionOf === 'function') rk = tradeRegionOf(pp); }
+  } catch (e){}
+  if ((month >= 3 && month <= 6) || (month === 11 && ['europe','iberia','north','americas'].includes(rk))) return 'fog';
+  if (month >= 9 || month <= 2) return 'night';
+  return 'strait';
+}
+function btEnvForBattle(o){ const k = btEnvPick(o); const e = BT_ENV[k]; return e ? Object.assign({}, e) : null; }
+function btEnvLineText(env){ return env ? `${env.icon} ${env.name} — ${env.desc}` : ''; }
+function btEnvCurrent(){ return (typeof battle !== 'undefined' && battle && battle.env) ? battle.env : null; }
 
 function startNavalBattle(enemyName, portId, opts = {}){
   if (state) state.pendingCapture = null;
@@ -10707,7 +10919,8 @@ function startNavalBattle(enemyName, portId, opts = {}){
     // v3.9.47 — enemy fleet type · renown/merit · condition composition
     fleetType: comp.fleetType, fleetTypeName: _ti.name, fleetTypeIcon: _ti.icon, fleetGrade: comp.grade, fleetFame: comp.fame, fleetMerit: comp.merit,
     fleetCond: comp.cond, fleetDiff: comp.diff, fleetTotal: comp.total, enemyNaval: _eNaval, ffWarn: null,
-    shake: 0, banner: { text: _v37Banner, life: 2.6, max: 2.6 }, endTimer: 0, endWin: false, uiT: 0, lastCannonSfx: -9, lastHitSfx: -9
+    shake: 0, banner: { text: _v37Banner, life: 2.6, max: 2.6 }, endTimer: 0, endWin: false, uiT: 0, lastCannonSfx: -9, lastHitSfx: -9,
+    env: btEnvForBattle({ portId: portId || null })   // v3.9.66 — one naval environment variable
   };
   battle.logs = [
     '⚓ ' + josa(enemyName, 'and') + ' — naval battle begins! Enemy ' + (comp.escorts.length + 1) + ' ships (flagship + escorts) · ' + _ti.icon + ' ' + _ti.name,
@@ -10716,8 +10929,14 @@ function startNavalBattle(enemyName, portId, opts = {}){
   if (_v37AllyJoin) battle.logs.unshift(`📯 ${_v37AllyJoin.faction} ${_v37AllyJoin.source === 'distress' ? 'relief ships' : 'reinforcement fleet'} ${_v37AllyJoin.count} ships joined!`);
   if (_soloNote){ battle.soloNote = _soloNote; battle.logs.unshift(_soloNote); }   // v3.9.27 — personal mission: rank limit only
   if (_capNotes.length) battle.logs.unshift('👤 Captain bonus — ' + _capNotes.join(' · '));   // v3.9.24 — captains assigned to ships
+  if (battle.env) battle.logs.unshift('🌩 Environment — ' + btEnvLineText(battle.env));   // v3.9.66 — naval environment one line
   document.getElementById('bt-title').textContent = '⚓ ' + enemyName;   // v3.9.23 — shorter title keeps the battle header on one line on 360px phones
   document.getElementById('bt-weather').textContent = battleWeatherName();
+  const _envEl = document.getElementById('bt-env-line');   // v3.9.66 — naval environment header line
+  if (_envEl){
+    if (battle.env){ _envEl.textContent = btEnvLineText(battle.env); _envEl.dataset.env = battle.env.id; _envEl.style.display = ''; }
+    else { _envEl.textContent = ''; _envEl.dataset.env = ''; _envEl.style.display = 'none'; }
+  }
   btRenderStatLine();
   document.getElementById('bt-ally-pt').innerHTML = state.player.heroId && PORTRAITS[state.player.heroId] ? `<img src="${PORTRAITS[state.player.heroId]}" alt="">` : '';
   document.getElementById('bt-enemy-pt').innerHTML = opts.img && PORTRAITS[opts.img] ? `<img src="${PORTRAITS[opts.img]}" alt="">` : '';
@@ -10993,6 +11212,12 @@ function btHitChance(shooter, target, dist){
   if (shooter.side === 'ally' && shooter.capHitMul) ch *= shooter.capHitMul;   // v3.9.24 — captain accuracy bonus
   if (target.evade > 0) ch *= 0.28;
   if (target.curSpeed > target.maxSpeed * 0.72) ch *= 0.85;
+  const _env = (typeof battle !== 'undefined' && battle && battle.env) ? battle.env : null;   // v3.9.66 — naval environment variable
+  if (_env){
+    if (_env.id === 'fog') ch *= BT_ENV_HIT_FOG;
+    else if (_env.id === 'night'){ if (dist <= BT_CRIT_R) ch *= BT_ENV_HIT_NIGHT_CLOSE; }
+    else if (_env.id === 'strait' && target.side === 'enemy') ch *= BT_ENV_HIT_STRAIT_DEF;   // narrow strait — defender (enemy) favoured
+  }
   return clamp(ch, 0.04, 0.93);
 }
 /* v3.9.47 — first living ship (allies included) on the shot line (muzzle → impact point) */
@@ -11202,7 +11427,7 @@ function battleBoard(){
   let bcmd = null;
   if (tgt.isFlag && battle.enemyCom) bcmd = Object.assign({}, battle.enemyCom);
   else if (typeof cpResolveEnemyCommander === 'function') bcmd = cpResolveEnemyCommander({ enemyName: tgt.name, name: tgt.name, kind: battle.kind, faction: battle.faction, img: tgt.img || null, heroFromImg: false, remember: true, seed: 'board|' + tgt.id + '|' + (battle.enemyName || '') + '|' + ((state && state.dayCount) || 0) });
-  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul, duelCtx: battle, after: win => btAfterBoard(tgt.id, win) });
+  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul * ((battle && battle.env && battle.env.id === 'night') ? BT_ENV_BOARD_NIGHT : 1), duelCtx: battle, after: win => btAfterBoard(tgt.id, win) });
 }
 
 /* ---------- v3.9.15 — Challenge-to-Duel merged into Boarding Assault: winning a flagship boarding duel triggers enemy morale collapse ---------- */
@@ -19058,6 +19283,29 @@ const LB_FORTRESS = {
   3: { grade:3, icon:'🏯', name:'Great Citadel', title:'Great citadel · impregnable', short:'Grade 3 Great citadel', taken:0.45, gateMul:2.05, defMul:1.22, lastStand:1.22, arrowMul:1.12, oilMul:1.20, repairMul:1.12, note:'Capital·mega fortress — cannot fall without engines, blockade and 2.5~3× numbers' }
 };
 const LB_SIEGE_PHASE_NAME = { 1:'Stage 1 Siege Prep', 2:'Stage 2 Break the Gate', 3:'Stage 3 Inner Keep' };
+/* v3.9.66 — siege/defence environment variable (one by season · header/log one line)
+     🌫 Sea fog     — ranged (musket · artillery) damage −12%
+     🌙 Night raid  — melee (spear · cavalry) damage +15%
+     ⛰ Narrow defile — defending side takes −10% damage
+*/
+const LB_ENV = {
+  fog:    { id:'fog',    icon:'🌫', name:'Sea fog',      desc:'ranged (musket · artillery) damage −12%' },
+  night:  { id:'night',  icon:'🌙', name:'Night raid',   desc:'melee (spear · cavalry) damage +15%' },
+  strait: { id:'strait', icon:'⛰', name:'Narrow defile', desc:'defending side takes −10% damage' }
+};
+const LB_ENV_FOG_RANGED = 0.88;
+const LB_ENV_NIGHT_MELEE = 1.15;
+const LB_ENV_STRAIT_DEF = 0.90;
+function lbEnvPick(o){
+  const month = (state && state.month) || 1;
+  let rk = null;
+  try { if (o && o.portId){ const pp = getPort(o.portId); if (pp && typeof tradeRegionOf === 'function') rk = tradeRegionOf(pp); } } catch (e){}
+  if ((month >= 3 && month <= 6) || (month === 11 && ['europe','iberia','north','americas'].includes(rk))) return 'fog';
+  if (month >= 9 || month <= 2) return 'night';
+  return 'strait';
+}
+function lbEnvForBattle(siegePort){ if (!siegePort) return null; const e = LB_ENV[lbEnvPick({ portId: siegePort.id })]; return e ? Object.assign({}, e) : null; }
+function lbEnvLineText(env){ return env ? `${env.icon} ${env.name} — ${env.desc}` : ''; }
 const LB_ENGINE_TYPES = {
   ram:      { id:'ram',      icon:'🪵', name:'Battering Ram',   cost:{ silver:60 },            build:3.6, hp:150, cd:2.4, desc:'Gate specialist — closes on the wall and smashes the gate' },
   catapult: { id:'catapult', icon:'🪨', name:'Catapult', cost:{ silver:90 },            build:4.2, hp:110, cd:4.8, desc:'Bombards defenders on the wall from range' },
@@ -19263,6 +19511,10 @@ function startLandBattle(enemyName, opts = {}){
   const pRole = (siegePort && opts.siegeRole === 'def') ? 'def' : 'atk';   // v3.9.48 — player role (attack / defend)
   const terrainId = opts.terrain || (siegePort ? 'wall' : (Math.random() < 0.4 ? 'plain' : Math.random() < 0.5 ? 'forest' : 'hill'));
   const boss = !!opts.boss;
+  // v3.9.66 — relief defence: 'relief force rear surprise attack' (field battle · surprise morale +10 · home garrison sortie)
+  const relief = !!opts.relief;
+  const reliefPort = (relief && opts.reliefPortId) ? getPort(opts.reliefPortId) : null;
+  const reliefPortName = reliefPort ? reliefPort.name : ((opts && opts.reliefBesieger) || enemyName || 'port');
   const com = lbCommanderFor(kind, enemyName, opts);
   const siegeOwnerLbl = siegePort ? lbSiegeOwnerOf(siegePort, com) : null;   // v3.9.49 — normalized to the real enemy faction / port name
   const grade = siegePort ? lbFortressGradeOf(siegePort) : 0;
@@ -19308,7 +19560,7 @@ function startLandBattle(enemyName, opts = {}){
     let x, y;
     if (aPos){ x = aPos[i].x; y = aPos[i].y; }
     else { x = (T.cls === 'melee' ? 250 : T.cls === 'ranged' ? 170 : 120) + (i % 2) * 46; y = aYs[i]; }
-    squads.push(lbMakeSquad({ id:'a' + i, side:'ally', type:u.type, name:u.name || (T.name + ' Sq ' + (i + 1)), soldiers:u.soldiers, morale: Math.round(clamp(74 + (state.player.lead || 50) * 0.18, 0, 95)), x, y }));
+    squads.push(lbMakeSquad({ id:'a' + i, side:'ally', type:u.type, name:u.name || (T.name + ' Sq ' + (i + 1)), soldiers:u.soldiers, morale: Math.round(clamp(74 + (state.player.lead || 50) * 0.18 + (relief ? 10 : 0), 0, relief ? 100 : 95)), x, y }));
   });
   const eYs = lbLaneYs(enemyLine.length).map(y => LB_H / 2 + (y - LB_H / 2) * 0.62 + 18);
   enemyLine.forEach((u, i) => {
@@ -19318,7 +19570,7 @@ function startLandBattle(enemyName, opts = {}){
     else if (siegePort){ x = 680 + (T.cls === 'ranged' ? 30 : 10) + (i % 2) * 34; y = eYs[i]; }
     else { x = (T.cls === 'melee' ? 760 : 880 - (i % 2) * 40); y = eYs[i]; }
     const eName = siegePort ? ((pRole === 'atk' ? 'Garrison ' : 'Siege ') + T.name + ' ' + (i + 1)) : (T.name + ' Sq ' + (i + 1));
-    squads.push(lbMakeSquad({ id:'e' + i, side:'enemy', type:u.type, name:eName, soldiers:u.soldiers, morale: boss ? 84 : 76, x, y, isCommander: i === 0, captain: i === 0 ? com.name : null }));
+    squads.push(lbMakeSquad({ id:'e' + i, side:'enemy', type:u.type, name:eName, soldiers:u.soldiers, morale: (boss ? 84 : 76) - (relief ? 10 : 0), x, y, isCommander: i === 0, captain: i === 0 ? com.name : null }));
   });
   let siege = null;
   if (siegePort){
@@ -19351,6 +19603,14 @@ function startLandBattle(enemyName, opts = {}){
     _aSq.npcAlly = true; _aSq.allyFaction = _v37Ally.faction;
     squads.push(_aSq);
   }
+  // v3.9.66 — relief rear surprise attack: home garrison opens the gate and sorties as allies (small support by fort grade)
+  if (relief && reliefPort){
+    const _gN = (typeof portGarrisonSize === 'function') ? portGarrisonSize(reliefPort) : 140;
+    const _gsN = Math.max(24, Math.round(_gN * 0.25));   // earthen 35 · stone 43 · citadel 49
+    const _gsq = lbMakeSquad({ id:'ag0', side:'ally', type:'spear', name:'Garrison sortie', soldiers:_gsN, morale: 86, x: 232, y: LB_H - 44 });
+    _gsq.npcAlly = true; _gsq.allyFaction = state.player.faction; _gsq.garrisonSortie = true;
+    squads.push(_gsq);
+  }
   const _defMode = !!(siege && pRole === 'def');
   landBattle = {
     mode: siege ? 'siege' : 'field', paused: false, phase: 'fight', t: 0, speed: 1,
@@ -19359,7 +19619,8 @@ function startLandBattle(enemyName, opts = {}){
     terrainId, siege, squads, selected: 0,
     shots: [], parts: [], pops: [], logs: [],
     enemyCom: com, stats: { killed:0, lost:0, routed:0, enemyLost:0, allyLost:0 },
-    banner: { text: _v37AllyJoin ? ('📯 ' + _v37AllyJoin.faction + ' militia joins!') : (siege ? (_defMode ? '🛡️ Besiegers at the walls — defend the port!' : 'Stage 1 Siege Prep — build your siege engines!') : '⚔ Land battle begins!'), life: 2.8, max: 2.8 },
+    banner: { text: relief ? ('🛡️ ' + reliefPortName + ' relief force rear surprise attack!') : (_v37AllyJoin ? ('📯 ' + _v37AllyJoin.faction + ' militia joins!') : (siege ? (_defMode ? '🛡️ Besiegers at the walls — defend the port!' : 'Stage 1 Siege Prep — build your siege engines!') : '⚔ Land battle begins!')), life: 2.8, max: 2.8 },
+    relief: relief, reliefPortId: reliefPort ? reliefPort.id : null,   // v3.9.66 — relief rear surprise attack flag
     endTimer: 0, endWin: false, uiT: 0, shake: 0,
     volleyCd: 0, bombardCd: 0, duelCd: 0, duelUsed: 0, source: opts.source || 'field',
     sideQuestId: opts.sideQuestId || null,   // v3.9.3 — side quest (bandit hunt · siege) hook
@@ -19368,13 +19629,18 @@ function startLandBattle(enemyName, opts = {}){
     enemySurrenderChecked: false, enemySurrendered: false, enemySurrenderAccepted: false, enemySurrenderRefused: false,
     worldWarId: opts.worldWarId || null, wwPlayerSide: opts.wwPlayerSide || null
   };
+  if (siegePort) landBattle.env = lbEnvForBattle(siegePort);   // v3.9.66 — one siege environment variable
   const T = lbTerrainNow();
   landBattle.logs = [
     '⚔ ' + (siege ? (siegePort.name + (_defMode ? ' Defense' : ' Siege') + ' begins — ' + F.icon + ' ' + F.title + ' · Gate ' + siege.gate.maxHp) : (josa(enemyName, 'and') + ' — land battle begins — ' + T.name + ' (' + T.note + ')')),
     '🐎Cavalry>🔫Matchlock>🛡Spear>🐎Cavalry ×1.45 · 💣Artillery excels vs gates and dense ranks'
   ];
   if (siege) landBattle.logs.unshift('🏰 3-stage siege — ① Siege Prep → ② Break the Gate → ③ Inner Keep' + (_defMode ? ' · We hold the walls!' : ' · defenders on the wall take −' + Math.round((1 - F.taken) * 100) + '%'));
+  if (landBattle.env) landBattle.logs.unshift('🌩 Environment — ' + lbEnvLineText(landBattle.env));   // v3.9.66 — siege environment one line
   if (_v37AllyJoin) landBattle.logs.unshift('📯 ' + _v37AllyJoin.faction + ' militia (' + _v37AllyJoin.soldiers + ' men) joins — allied reinforcement');
+  if (relief){
+    landBattle.logs.unshift('🛡️ ' + reliefPortName + ' relief force rear surprise attack — striking the rear of the ' + (opts.reliefBesieger || 'enemy') + ' siege force! (surprise morale +10 · enemy morale −10 · garrison sortie)');
+  }
   // v3.7 — one-line diplomacy warning (v3.9.48 — defense briefing)
   const _lbw = document.getElementById('lb-diplo-warn');
   if (_lbw){
@@ -19386,9 +19652,14 @@ function startLandBattle(enemyName, opts = {}){
       else { _lbw.textContent = ''; _lbw.style.display = 'none'; }
     }
   }
-  document.getElementById('lb-title').textContent = (siege ? (_defMode ? '🛡 Defense: ' : '⚔ Siege: ') + siegePort.name : '⚔ Land battle: ' + enemyName);
+  document.getElementById('lb-title').textContent = (relief ? ('🛡️ ' + reliefPortName + ' relief force rear surprise attack') : (siege ? (_defMode ? '🛡 Defense: ' : '⚔ Siege: ') + siegePort.name : '⚔ Land battle: ' + enemyName));
   const tb = document.getElementById('lb-terrain'); tb.textContent = siege ? (F.icon + ' ' + F.name) : T.name; tb.style.background = T.color; tb.style.color = '#fff';
   document.getElementById('lb-speed').textContent = '1×';
+  const _lbEnvEl = document.getElementById('lb-env-line');   // v3.9.66 — siege environment header line
+  if (_lbEnvEl){
+    if (landBattle.env){ _lbEnvEl.textContent = lbEnvLineText(landBattle.env); _lbEnvEl.dataset.env = landBattle.env.id; _lbEnvEl.style.display = ''; }
+    else { _lbEnvEl.textContent = ''; _lbEnvEl.dataset.env = ''; _lbEnvEl.style.display = 'none'; }
+  }
   lbChipSig = '';
   lbRenderStatLine();
   // v3.9.2 — enemy commander stat badge
@@ -19757,7 +20028,13 @@ function lbStrike(att, tgt, o){
   } else if ((A.cls === 'ranged' || A.cls === 'siege') && B.cls === 'ranged' && T.taken < 1) mult *= T.taken;
 
   if ((A.cls === 'ranged' || A.cls === 'siege') && B.cls === 'ranged' && T.taken < 1) mult *= T.taken;
-  
+  // v3.9.66 — siege environment variable (sea fog · night raid · narrow defile)
+  const _lbEnv = landBattle.env;
+  if (_lbEnv){
+    if (_lbEnv.id === 'fog' && (A.cls === 'ranged' || A.cls === 'siege')) mult *= LB_ENV_FOG_RANGED;
+    else if (_lbEnv.id === 'night' && A.cls === 'melee') mult *= LB_ENV_NIGHT_MELEE;
+    else if (_lbEnv.id === 'strait' && SG && lbSqRole(tgt) === 'def') mult *= LB_ENV_STRAIT_DEF;
+  }
   const mor = clamp(att.morale / 70, 0.55, 1.15);
   mult *= mor;
   dmg *= mult * rand(0.86, 1.14);
@@ -20636,6 +20913,7 @@ function lbApplyPlayerSurrender(){
     const oldOwner = siegePort.owner;
     const newOwner = fac || b.siegeOwner || oldOwner;
     siegePort.owner = newOwner;
+    if (typeof portRebuildBegin === 'function') portRebuildBegin(siegePort);   // v3.9.66 — ownership changed by surrender → rebuild period
     state.safePorts = (state.safePorts || []).filter(id => id !== siegePort.id);
     state.conqueredPorts = (state.conqueredPorts || []).filter(id => id !== siegePort.id);
     if (state.portBans && state.portBans[siegePort.id]){ try { delete state.portBans[siegePort.id]; } catch (e){} }
@@ -20903,6 +21181,7 @@ function finishLandBattle(win, opts){
     } else if (siegePort){
       const oldOwner = siegePort.owner;
       siegePort.owner = state.player.faction;
+      if (typeof portRebuildBegin === 'function') portRebuildBegin(siegePort);   // v3.9.66 — captured by siege → order & tax drop, rebuild period
       siegePort.invested = (siegePort.invested || 0) + 150;
       state.conqueredPorts = state.conqueredPorts || [];
       if (!state.conqueredPorts.includes(siegePort.id)) state.conqueredPorts.push(siegePort.id);
@@ -24274,14 +24553,14 @@ const DIPLO_BASE_PAIRS = [
   ['Ming','Ryukyu', 15], ['Ming','Japan', -15], ['Ming','Jurchen', -15], ['Ming','Annam', -10],
   ['Japan','Ryukyu', 5], ['Japan','Jurchen', -5], ['Japan','Annam', -5],
   ['Ryukyu','Ayutthaya', 10], ['Ayutthaya','Annam', 5],
-  ['Portugal','Spain', 15], ['Portugal','Netherlands', -15], ['Spain','Netherlands', -25],
-  ['Spain','England', -25], ['England','Netherlands', 10], ['France','England', -10],
+  ['Portugal','Spain', 45], ['Portugal','Netherlands', -45], ['Spain','Netherlands', -65],   // v3.9.66 — Iberian Union (1580–1640) ally · Dutch Revolt hostile
+  ['Spain','England', -60], ['England','Netherlands', 45], ['France','England', -35],   // v3.9.66 — Armada (1588) hostile · Treaty of Nonsuch (1585) ally
   ['France','Spain', 10], ['Portugal','Mughal', -10], ['Portugal','Ayutthaya', -10],
-  ['Portugal','Ottoman', -20], ['Spain','Ottoman', -20], ['Venice','Ottoman', -25],
+  ['Portugal','Ottoman', -50], ['Spain','Ottoman', -50], ['Venice','Ottoman', -60],   // v3.9.66 — Mediterranean hostility (Lepanto · Cyprus) trouble to hostile
   ['Hanseatic','Denmark', 10], ['Hanseatic','Netherlands', 10], ['Hanseatic','Sweden', 10],
   ['Joseon','Portugal', 0], ['Ming','Portugal', -5], ['Ming','Spain', 5],
-  ['Portugal','Morocco', -30], ['Spain','Morocco', -10], ['Ottoman','Morocco', -10],   
-  ['Russia','Sweden', -15], ['Russia','Hanseatic', 5], ['Bornu','Ottoman', -5]
+  ['Portugal','Morocco', -60], ['Spain','Morocco', -10], ['Ottoman','Morocco', -10],   // v3.9.66 Portugal hostile
+  ['Russia','Sweden', -45], ['Russia','Hanseatic', 5], ['Bornu','Ottoman', -5]   // v3.9.66 Sweden trouble (Livonian War)
 ];
 
 
@@ -24900,15 +25179,85 @@ function v37AdvanceDayCheck(){
     return true;
   }
   
-  if (day - (state.lastDistressDay ?? -999) >= 8 && Math.random() < 0.05){
-    const cands = DIPLO_NATIONS.filter(f => f !== state.player.faction && diploRel(f) >= V37_STATUS_ALLY_MIN && diploGetWanted(f).level === 0 && diploBand(f) !== 'hostile');
-    if (cands.length){
+  // 2) ally rescue request — v3.9.66: empty-sea random popup removed. Only when an allied fleet on the real map is
+  //    next to an enemy/pirate fleet, or an ongoing worldWars naval front is in my home waters · cooldown 30 days · 1.5%/day
+  if (day - (state.lastDistressDay ?? -999) >= V37_DISTRESS_CD_DAYS && Math.random() < V37_DISTRESS_CHANCE){
+    const sc = v37DistressSceneFind();
+    if (sc && sc.fac){
       state.lastDistressDay = day;
-      openDistressModal(pick(cands));
+      openDistressModal(sc.fac, sc);
       return true;
     }
   }
   return false;
+}
+/* v3.9.66 — find the 'real scene' where an ally rescue request can actually open (no hollow popups)
+   (A) an ongoing world-war naval front where an ally fights, and I am near enough to join
+   (B) an allied fleet on the map locked with an enemy/pirate fleet within V37_DISTRESS_FLEET_NEAR, and my ship is near */
+const V37_DISTRESS_CD_DAYS = 30;       // rescue request cooldown (days) — was 8
+const V37_DISTRESS_CHANCE = 0.015;     // daily chance 1.5% — was 5%
+const V37_DISTRESS_FLEET_NEAR = 110;   // ally fleet ↔ enemy/pirate fleet distance (px)
+const V37_DISTRESS_PLAYER_NEAR = 260;  // my ship ↔ scene distance (px)
+function v37IsAllyFaction(f){
+  if (!state || !f || f === state.player.faction) return false;
+  if (!DIPLO_NATIONS.includes(f)) return false;
+  try {
+    if (diploRel(f) < V37_STATUS_ALLY_MIN) return false;
+    if (diploGetWanted(f).level !== 0) return false;
+    if (diploBand(f) === 'hostile') return false;
+  } catch (e){ return false; }
+  return true;
+}
+function v37DistressSceneFind(){
+  if (!state || !state.player) return null;
+  const pf = state.player.faction;
+  const px = state.player.x, py = state.player.y;
+  // (A) world-war naval front — ally side, and I can join from nearby waters
+  try {
+    if (state.worldWars && Array.isArray(state.worldWars.fronts) && typeof worldWarCanJoin === 'function'){
+      const fronts = state.worldWars.fronts.filter(f => f && f.kind === 'naval');
+      for (const f of fronts){
+        const allySide = v37IsAllyFaction(f.defender) ? 'defender' : (v37IsAllyFaction(f.attacker) ? 'attacker' : null);
+        if (!allySide) continue;
+        if (!worldWarCanJoin(f)) continue;
+        const fac = allySide === 'defender' ? f.defender : f.attacker;
+        const enemyFac = allySide === 'defender' ? f.attacker : f.defender;
+        return { src: 'worldwar', fac: fac, frontId: f.id, allySide: allySide, dist: 0,
+          enemy: { name: enemyFac + ' Fleet', kind: v37KindFor(enemyFac), faction: enemyFac, img: v37ImgFor(enemyFac) } };
+      }
+    }
+  } catch (e){}
+  // (B) real fleet encounter on the map
+  const fleets = (state.aiFleets || []).filter(f => f && f.x != null && !f.sideQuestId);
+  if (!fleets.length) return null;
+  const allyFleets = fleets.filter(f => v37IsAllyFaction(f.faction));
+  if (!allyFleets.length) return null;
+  const foeFleets = fleets.filter(f => {
+    if (!f) return false;
+    if (f.kind === 'pirate') return true;
+    if (f.faction && f.faction !== pf && f.faction !== 'Independent'){
+      try { return diploBand(f.faction) === 'hostile'; } catch (e){ return false; }
+    }
+    return false;
+  });
+  if (!foeFleets.length) return null;
+  let best = null;
+  allyFleets.forEach(a => {
+    foeFleets.forEach(e => {
+      if (a === e) return;
+      const dAE = (typeof wDist === 'function') ? wDist(a.x, a.y, e.x, e.y) : Math.hypot(a.x - e.x, a.y - e.y);
+      if (dAE > V37_DISTRESS_FLEET_NEAR) return;
+      const mx = (a.x + e.x) / 2, my = (a.y + e.y) / 2;
+      const dx = (typeof wrapDX === 'function') ? wrapDX(px - mx) : (px - mx);
+      const dP = Math.hypot(dx, py - my);
+      if (dP > V37_DISTRESS_PLAYER_NEAR) return;
+      if (!best || dP < best.dist){
+        best = { src: 'fleet', fac: a.faction, allyFleetId: a.id, allyCaptain: a.captain || a.name || null, foeFleetId: e.id, dist: dP,
+          enemy: { name: e.name || (e.captain || 'Pirate Fleet'), kind: e.kind || 'pirate', faction: e.faction || null, img: e.captainImg || null } };
+      }
+    });
+  });
+  return best;
 }
 
 function v37PunitiveBribeCost(fac){ const w = diploGetWanted(fac); return 120 + (w.level || 0) * 120; }
@@ -24981,16 +25330,20 @@ function v37PickDistressEnemy(){
   }
   return { name: 'Pirate Blockade Fleet', kind: 'pirate', faction: null, img: 'drake' };
 }
-function openDistressModal(fac){
+function openDistressModal(fac, scene){
   if (!state || !fac) return;
   v37InitDiplomacy();
   fac = String(fac);
-  if (fac === 'Independent') return;   
-  const enemy = v37PickDistressEnemy();
-  state.pendingDistress = { faction: fac, enemy };
+  if (fac === 'Independent') return;   // free ports / independent label is not a diplomacy target
+  const sc = scene || ((typeof v37DistressSceneFind === 'function') ? v37DistressSceneFind() : null) || null;
+  const enemy = (sc && sc.enemy) || v37PickDistressEnemy();
+  state.pendingDistress = { faction: fac, enemy, scene: sc };
+  const _where = (sc && sc.src === 'worldwar')
+    ? `🆘 ${esc(fac)}'s fleet is fighting <b>${esc(enemy.name)}</b> — the battle waters are right here.`
+    : `🆘 ${esc(fac)}'s fleet is locked with <b>${esc(enemy.name)}</b> — right in front of you.`;
   openSimpleModal(`🆘 ${fac} Rescue Request`, `
-    <div class="ev-head"><h3>🆘 ${esc(fac)}  merchantman — Calls for Help</h3></div>
-    <div class="diplo-warn ally" id="distress-warn" data-faction="${esc(fac)}">🆘 ${esc(fac)}  merchantman  <b>${esc(enemy.name)}</b> is surrounded. Will you go to the rescue?</div>
+    <div class="ev-head"><h3>🆘 ${esc(fac)} fleet — Calls for Help</h3></div>
+    <div class="diplo-warn ally" id="distress-warn" data-faction="${esc(fac)}" data-src="${sc ? esc(sc.src) : ''}">${_where} Will you go to the rescue?</div>
     <p class="ev-text">On the sails of the surrounded ship  <b>${esc(fac)}</b>  flag flutters. On rescue victory  <b>Relations +20 · Renown +10 · reward 100~200 Ducats</b>${state.superior ? ' · Merit +5' : ''}.</p>
     <div class="wrap" id="distress-acts">
       <button class="primary" id="distress-help" onclick="v37DistressHelp()">⚔ Join Rescue</button>
@@ -25002,9 +25355,22 @@ function v37DistressHelp(){
   const d = state.pendingDistress || null;
   state.pendingDistress = null;
   closeGenericModal();
-  if (!d || !d.faction) return;
+  if (!d || !d.faction) return null;
+  const sc = d.scene || null;
+  // (A) world-war naval battle — join that side (ally) at once (worldWarJoin · allied trophy split rules)
+  if (sc && sc.src === 'worldwar' && sc.frontId && typeof worldWarJoin === 'function'){
+    const _f = (typeof worldWarFindFront === 'function') ? worldWarFindFront(sc.frontId) : null;
+    if (_f && (!worldWarCanJoin || worldWarCanJoin(_f))){
+      const r = worldWarJoin(sc.frontId, sc.allySide || 'defender');
+      if (r) return r;
+    }
+    toast('⚔ The battle waters are too far to join', 2200);
+    return null;
+  }
+  // (B) real fleet encounter on the map — naval battle with that enemy/pirate fleet
   const enemy = d.enemy || { name: 'Pirate Blockade Fleet', kind: 'pirate', faction: null, img: 'drake' };
   startNavalBattle(enemy.name, null, { kind: enemy.kind, faction: enemy.faction || null, img: enemy.img || 'drake', distress: { faction: d.faction } });
+  return null;
 }
 function v37DistressPass(){
   const d = state.pendingDistress || null;
@@ -25229,6 +25595,7 @@ window.__v37 = {
   v37RepairCost, v37DiploAction, v37DiploBtnText, V37_DIPLO_COST, V37_GIFT_TIERS, V37_GIFT_COOLDOWN, V37_TRUCE_DAYS, diploRepair, v37BribeCost, v37PunitiveBribeCost,
   v37BestAllyNear, v37NavalAllySpec, v37LandAllySpec, v37AdvanceDayCheck,
   v37KindFor, v37ImgFor, v37FactionNavalLook,
+  v37IsAllyFaction, v37DistressSceneFind, V37_DISTRESS_CD_DAYS, V37_DISTRESS_CHANCE, V37_DISTRESS_FLEET_NEAR, V37_DISTRESS_PLAYER_NEAR,
   v37SiegeRetreat, v37PortBanOf, v37PortBanDaysLeft, V37_SIEGE_BAN_DAYS
 };
 
@@ -33269,7 +33636,13 @@ const AI_FLEET_SLOTS = [
   { id:'f16', baseName:'Guinea Coast Pirates', title:'', kind:'pirate', faction:null, captainId:null, area:'af', region:'mea', anchor:'elmina', angle:190, dist:64, patrolR:58, dx:-0.18, dy:0.14 },
   
   { id:'f17', baseName:'South American Pacific Privateer', title:'', kind:'pirate', faction:null, captainId:null, area:'am', region:'am', anchor:'callao', angle:220, dist:65, patrolR:58, dx:-0.2, dy:-0.12 },
-  { id:'f18', baseName:'South Pacific Ocean Expedition', title:'', kind:'trade', faction:null, captainId:null, area:'oc', region:'oc', anchor:'sydney', angle:110, dist:70, patrolR:64, dx:0.2, dy:0.1 }
+  { id:'f18', baseName:'South Pacific Ocean Expedition', title:'', kind:'trade', faction:null, captainId:null, area:'oc', region:'oc', anchor:'sydney', angle:110, dist:70, patrolR:64, dx:0.2, dy:0.1 },
+  // v3.9.66 — more real pirate / wokou / Barbary fleets by sea (East Asia · SE Asia · Indian Ocean · Mediterranean · Caribbean)
+  { id:'f19', baseName:'Wokou raiders', title:'', kind:'pirate', faction:null, captainId:null, area:'ea', region:'ea', anchor:'tsushima', angle:215, dist:40, patrolR:36, dx:-0.18, dy:0.12 },
+  { id:'f20', baseName:'South China Sea Pirates', title:'', kind:'pirate', faction:null, captainId:null, area:'sea', region:'sea', anchor:'palembang', angle:45, dist:66, patrolR:54, dx:0.18, dy:0.14 },
+  { id:'f21', baseName:'Malabar Pirates', title:'', kind:'pirate', faction:null, captainId:null, area:'inme', region:'in', anchor:'calicut', angle:250, dist:62, patrolR:54, dx:-0.18, dy:-0.14 },
+  { id:'f22', baseName:'Barbary Corsairs', title:'', kind:'pirate', faction:null, captainId:null, area:'af', region:'mea', anchor:'algiers', angle:25, dist:58, patrolR:50, dx:0.16, dy:-0.12 },
+  { id:'f23', baseName:'Caribbean Privateers', title:'', kind:'pirate', faction:null, captainId:null, area:'am', region:'am', anchor:'santodomingo', angle:205, dist:62, patrolR:56, dx:-0.18, dy:0.12 }
 ];
 
 
@@ -34526,6 +34899,32 @@ function crewAssignedSet(){
   return s;
 }
 function crewLoyaltyText(name){ return `Loyalty ${officerLoyaltyOf(name)}`; }
+/* v3.9.66 — officer loyalty movement causes (same daily tick rules) + desertion warning line at 30 or below */
+function officerLoyaltyReasons(name){
+  const out = [];
+  if (!state || !name) return out;
+  if ((state.morale || 0) < 28) out.push({ t: 'Low morale −0.6/day', d: -0.6 });
+  else if ((state.morale || 0) >= 65 && crewIsAssigned(name)) out.push({ t: 'Steady +0.12/day', d: 0.12 });
+  if ((state.silver || 0) < 20) out.push({ t: 'Low silver −0.15/day', d: -0.15 });
+  if (!crewIsAssigned(name) && officerLoyaltyOf(name) > CREW_IDLE_FLOOR) out.push({ t: 'Unassigned −1/7 days', d: -1 / 7 });
+  return out;
+}
+function officerLoyaltyReasonText(name){
+  const rs = officerLoyaltyReasons(name);
+  if (!rs.length) return 'No change (steady)';
+  return rs.map(r => r.t).join(' · ');
+}
+function officerLoyaltyReasonHtml(name){
+  const rs = officerLoyaltyReasons(name);
+  const neg = rs.some(r => r.d < 0);
+  const cls = rs.length ? (neg ? 'loy-reason dn' : 'loy-reason up') : 'loy-reason flat';
+  const icon = neg ? '📉' : (rs.length ? '📈' : '•');
+  return `<div class="${cls}" data-loy-reason="${esc(rs.map(r => r.t).join('|'))}">${icon} ${esc(officerLoyaltyReasonText(name))}</div>`;
+}
+function officerLoyaltyDesertBadge(name){
+  if (officerLoyaltyOf(name) <= CREW_DESERT_LOYALTY) return '<span class="loy-danger" data-loy-danger="1">⚠ Desertion risk</span>';
+  return '';
+}
 function crewCaptainWarnHtml(name){
   const l = officerLoyaltyOf(name);
   if (l < CREW_DESERT_LOYALTY) return '<span class="cap-warn">⚠ mutiny/desertion risk</span>';
@@ -34550,6 +34949,7 @@ function openDismissConfirm(name){
   const remain = m ? Math.max(0, (m.endDay || 0) - (state.dayCount || 0)) : 0;
   const html =
     `<div class="dm-head">${ROLE_ICON[t.role] || '👤'} <b>${esc(name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(t.role)}</span> ${loyaltyBadge(name)}</div>` +
+    `<div class="dm-loy" id="dismiss-loy-reason">${officerLoyaltyReasonHtml(name)}</div>` +
     `<p class="dm-line">Dismissing <b>${esc(name)}</b> removes them from the fleet and releases every <b>cabin and captain assignment</b>. No severance pay.</p>` +
     `<p class="dm-line">Re-hiring means recruiting again at a tavern, with a fresh loyalty roll.</p>` +
     (m ? `<p class="dm-warn" id="dismiss-lock">🛰 On mission${crewMissionEscortOf(m, name) ? ' (escort)' : ''} — ${esc(crewMissionShipOf(m, name))} · ${esc(def.name)} · D-${remain} · can be dismissed after returning</p>` : '') +
@@ -36394,8 +36794,8 @@ const VOYAGE_EVENTS = [
   { id:'drift_ship', ttl:'Adrift Merchant Ship', tag:'🌊 On the Waves · Broken Sail', scene:'A merchant ship with a snapped mast rolls on the waves. Sailors wave and shout for rescue.', lines:[
       { s:'npc', who:'Deck officer', t:'That merchantman looks short on water and food. Shall we rescue them?' } ],
     choices:[
-      { label:'Rescue them', sub:'Rice -12 · Water -8 -> Ducats +60 · Renown +3 · Clue +1', fx:{ rice:-12, water:-8, silver:60, rep:3, relic:1 }, result:'In thanks the crew hands over silver and an old voyage document.' },
-      { label:'Hand over some supplies', sub:'Rice -6 -> Renown +1', fx:{ rice:-6, rep:1 }, result:'The merchant ship barely made for port. The crew bowed their heads.' },
+      { label:'Rescue them', sub:'Rice -16 · Water -10 -> Ducats +50 · Renown +4 · Clue +1', fx:{ rice:-16, water:-10, silver:50, rep:4, relic:1 }, result:'In thanks the crew hands over silver and an old voyage document. The rescue took a good deal of food and water.' },
+      { label:'Hand over some supplies', sub:'Rice -6 -> Renown +2 · Morale +1', fx:{ rice:-6, rep:2, morale:1 }, result:'The merchant ship barely made for port. The crew bowed their heads in thanks.' },
       { label:'Sail past', sub:'No change', fx:{}, result:'Their shouts fade into the waves.' }
     ] },
   { id:'smuggler', ttl:'Smuggler Offer', tag:'🏴 Night Sea · Black Sails', scene:'A ship with its lanterns out pulls alongside and shows a crate of spice. The smuggler chief grins.', lines:[
@@ -36403,7 +36803,7 @@ const VOYAGE_EVENTS = [
     choices:[
       { label:'Buy the spice', sub:'Ducats -60 -> Spice +8', fx:{ silver:-60, goods:{ id:'spice', qty:8 } }, result:'Eight crates of spice come down on deck, far cheaper than in port.' },
       { label:'Buy half and split it', sub:'Ducats -30 -> Spice +4', fx:{ silver:-30, goods:{ id:'spice', qty:4 } }, result:'You take four crates and never ask the smuggler name.' },
-      { label:'Crack down on the smugglers', sub:'Renown +4 · Morale -2', fx:{ rep:4, morale:-2 }, result:'You report them to the officials. They flee, but the crew is bitter.' }
+      { label:'Crack down on the smugglers', sub:'Renown +5 · Morale -2 · Ducats +45 (seized)', fx:{ rep:5, morale:-2, silver:45 }, result:'You report them and seize the contraband. The smugglers flee, but the crew is bitter.' }
     ] },
   { id:'fog_flow', ttl:'Thick Fog and Air Currents', tag:'🌫 Fog · Grey Horizon', scene:'Blind fog swallows the ship. High on the mast the air current shakes hard.', lines:[
       { s:'npc', who:'Navigator', t:'Going round the fog is safe but slow. Pushing through is faster.' } ],
@@ -36414,8 +36814,8 @@ const VOYAGE_EVENTS = [
   { id:'hidden_isle', ttl:'Water and Herbs on a Forgotten Isle', tag:'🏝 Uninhabited Island · White Sand', scene:'A small island missing from the chart appears. Herbs grow in rock cracks and fresh water trickles.', lines:[
       { s:'npc', who:'Deck officer', t:'Stopping to gather costs a day. What shall we do?' } ],
     choices:[
-      { label:'Gather water and herbs', sub:'Water +30 · Morale +3 · Fatigue -4', fx:{ water:30, morale:3, fatigue:-4 }, result:'Water casks filled and herbs dried. Colour returns to the faces of the crew.' },
-      { label:'Take only some dew', sub:'Water +10', fx:{ water:10 }, result:'Wringing dew and rain from the sails adds a little water.' },
+      { label:'Gather water and herbs', sub:'Water +30 · Morale +3 · Fatigue +4 · Hull -4 (a day at anchor)', fx:{ water:30, morale:3, fatigue:4, shipHp:-4 }, result:'Water casks filled and herbs dried. A day spent at the island tired the crew, and the hull scraped on the shallows.' },
+      { label:'Take only some dew', sub:'Water +10 · Fatigue -1', fx:{ water:10, fatigue:-1 }, result:'Wringing dew and rain from the sails adds a little water. A short rest eased the fatigue.' },
       { label:'Hurry on the route', sub:'No change', fx:{}, result:'The island falls astern at once. The waves swallow the regret.' }
     ] },
   { id:'wanderer_chart', ttl:'Wandering Sailor Old Chart', tag:'📜 Small Port · Under a Lantern', scene:'A wandering sailor with an old chart hails the ship. New marks are drawn along the margins.', lines:[
@@ -36430,7 +36830,7 @@ const VOYAGE_EVENTS = [
     choices:[
       { label:'Pay them off with silver', sub:'Ducats -50 · Safe passage', fx:{ silver:-50 }, result:'You toss them a pouch of silver and the pirates vanish.' },
       { label:'Turn the sails and flee', sub:'Morale -3 · Hull -4', fx:{ morale:-3, shipHp:-4 }, result:'Turning hard the hull scrapes. Pirate laughter fades astern.' },
-      { label:'Stand and fight', sub:'Hull -8 · Renown +4 · Ducats +30', fx:{ shipHp:-8, rep:4, silver:30 }, result:'One broadside sends the scout running. Silver comes out of the plunder.' }
+      { label:'Stand and fight', sub:'Naval battle — fight the pirate scout for real (plunder on victory)', fx:{}, battle:{ name:'Pirate Scout', opts:{ kind:'pirate' } }, result:'The pirate scout opens its gunports and charges — it leads into a real naval battle.' }
     ] },
   { id:'crew_morale', ttl:'Crew Morale Drops on Deck', tag:'🍲 Deck · Evening Bell', scene:'Days of the same dried fish and hard bread. Sailors lean on the rail and speak little.', lines:[
       { s:'npc', who:'Quartermaster', t:'One feast would bring them back. Though food is not plentiful.' } ],
@@ -36441,8 +36841,9 @@ const VOYAGE_EVENTS = [
   { id:'foreign_merchant', ttl:'Trade with Eastern and Western Merchants', tag:'🛶 Open Sea · One Strange Ship', scene:'A merchant ship with strange cargo comes alongside. A sailor calls prices in a familiar tongue.', lines:[
       { s:'npc', who:'Strange merchant', t:'Glass for tea. Tea for silk.' } ],
     choices:[
-      { label:'Trade glass for tea', sub:'Ducats -30 -> Tea +6', fx:{ silver:-30, goods:{ id:'tea', qty:6 } }, result:'Glass and mirrors change hands for chests of tea.' },
-      { label:'Trade for silk', sub:'Ducats -20 -> Silk +3', fx:{ silver:-20, goods:{ id:'silk', qty:3 } }, result:'Tea chests turn into three bolts of silk.' },
+      { label:'Trade glass for tea', sub:'Glass 1 -> Tea 3 (cargo checked)', requires:{ glass:1 }, fx:{ cargoTake:{ glass:1 }, goods:{ id:'tea', qty:3 } }, result:'One pane of glass and mirrors change hands for three chests of tea.' },
+      { label:'Trade tea for silk', sub:'Tea 2 -> Silk 1 (cargo checked)', requires:{ tea:2 }, fx:{ cargoTake:{ tea:2 }, goods:{ id:'silk', qty:1 } }, result:'Two tea chests change hands for one bolt of silk.' },
+      { label:'Buy tea with ducats', sub:'Ducats -80 -> Tea +2', fx:{ silver:-80, goods:{ id:'tea', qty:2 } }, result:'You pay 80 ducats for two chests of tea.' },
       { label:'Decline the trade', sub:'No change', fx:{}, result:'The merchant ship soon sails on to other sails.' }
     ] },
   { id:'star_gaze', ttl:'Curiosity of Star Observation', tag:'🌌 Night Sky · Calm Waves', scene:'The clouds clear and a sky full of stars pours over the horizon. The navigators look up.', lines:[
@@ -36460,7 +36861,7 @@ const VOYAGE_EVENTS = [
   { id:'fishing_advice', ttl:'Fisherman Harbour Rumour', tag:'🎣 Small Port · Fishing Boat', scene:'A small fishing boat comes alongside with a bright smile. Fresh fish still hang from the hand.', lines:[
       { s:'npc', who:'Old fisherman', t:'Share a word of the sea and I will tell you news of the ports ahead.' } ],
     choices:[
-      { label:'Listen to the rumour', sub:'Ducats -10 · Renown +1 · Document / Clue +1', fx:{ silver:-10, rep:1, relic:1 }, result:'In the fisherman words you find news of the next port and a small note.' },
+      { label:'Listen to the rumour', sub:'Ducats -28 · Renown +1 · Document / Clue +1', fx:{ silver:-28, rep:1, relic:1 }, result:'In the fisherman words you find news of the next port and a small note. You paid a fair sum for the talk.' },
       { label:'Buy fish to share', sub:'Ducats -15 · Morale +4', fx:{ silver:-15, morale:4 }, result:'Fresh fish hits the deck and the evening laughter grows louder.' },
       { label:'Wave and sail on', sub:'No change', fx:{}, result:'The fisherman turns the boat back to fishing.' }
     ] },
@@ -36989,8 +37390,10 @@ function campaignOpenVoyageEvent(forceId){
   ve.legEvents = (ve.legEvents || 0) + 1;
   ve.count = (ve.count || 0) + 1;
   const lines = campaignDialogueLinesHtml(E.lines || []);
-  const btns = (E.choices || []).map((c, i) =>
-    `<button class="paper-btn" id="cmp-ev-choice-${i}" data-idx="${i}" onclick="campaignVoyagePick(${i})"><b>${esc(c.label)}</b><span class="sc-sub">${esc(c.sub || '')}</span></button>`).join('');
+  const btns = (E.choices || []).map((c, i) => {
+    const ok = (typeof campaignChoiceAvailable === 'function') ? campaignChoiceAvailable(c) : true;
+    return `<button class="paper-btn" id="cmp-ev-choice-${i}" data-idx="${i}" ${ok ? '' : 'disabled'} data-req="${ok ? '' : esc(campaignChoiceReqText(c))}" onclick="campaignVoyagePick(${i})"><b>${esc(c.label)}</b><span class="sc-sub">${esc(c.sub || '')}${ok ? '' : ' · not enough cargo'}</span></button>`;
+  }).join('');
   const html = `<div class="cmp-ev" id="cmp-voyage-event" data-ev="${esc(E.id)}">
       <div class="celeb-dlg">
         <div class="celeb-dlg-top"><span class="celeb-scene-tag">${esc(E.tag || ('🧭 ' + E.ttl))}</span><span class="celeb-dots"><i class="on now"></i></span></div>
@@ -37030,6 +37433,20 @@ function campaignApplyVoyageFx(fx){
     ve.speedUntilDay = Math.max(ve.speedUntilDay || 0, (state.dayCount || 0) + fx.speed);
     parts.push('Speed +8% for ' + fx.speed + ' days');
   }
+  if (fx.cargoTake){   // v3.9.66 — actually deduct cargo held (barter)
+    const _tk = [];
+    Object.keys(fx.cargoTake || {}).forEach(gid => {
+      const want = fx.cargoTake[gid] || 0;
+      const have = (state.cargo && state.cargo[gid]) || 0;
+      const q = Math.min(want, have);
+      if (q > 0){
+        state.cargo[gid] = have - q;
+        if (state.cargo[gid] <= 0){ delete state.cargo[gid]; if (state.cargoCost) delete state.cargoCost[gid]; }
+        _tk.push((typeof goodName === 'function' ? goodName(gid) : gid) + ' −' + q);
+      }
+    });
+    if (_tk.length) parts.push(_tk.join(' · '));
+  }
   if (fx.goods && fx.goods.id){
     const room = Math.max(0, cargoCapNow() - cargoUsed());
     const q = Math.min(fx.goods.qty || 0, room);
@@ -37059,12 +37476,36 @@ function campaignApplyVoyageFx(fx){
   }
   return { parts: parts, text: parts.join(' · ') };
 }
+/* v3.9.66 — choice requires: check cargo held (disabled / refused if short) */
+function campaignChoiceAvailable(ch){
+  if (!ch || !ch.requires) return true;
+  if (!state) return false;
+  return Object.keys(ch.requires).every(gid => ((state.cargo && state.cargo[gid]) || 0) >= ch.requires[gid]);
+}
+function campaignChoiceReqText(ch){
+  if (!ch || !ch.requires) return '';
+  return Object.keys(ch.requires).map(gid => (typeof goodName === 'function' ? goodName(gid) : gid) + ' × ' + ch.requires[gid] + ' needed').join(' · ');
+}
 function campaignVoyagePick(idx){
   if (!state) return;
   const E = VOYAGE_EVENTS.find(e => e.id === state._voyageEvId);
   if (!E) return;
   const ch = E.choices && E.choices[idx]; if (!ch) return;
+  if (!campaignChoiceAvailable(ch)){   // v3.9.66 — refuse when cargo is short
+    if (typeof toast === 'function') toast('📦 Not enough cargo — ' + campaignChoiceReqText(ch), 2400);
+    return;
+  }
   const res = campaignApplyVoyageFx(ch.fx || {});
+  if (ch.battle){   // v3.9.66 — choice leads into a real naval battle (pirate scout 'Stand and fight')
+    addLog('🧭 ' + E.ttl + ' — ' + ch.label + (res.text ? ' (' + res.text + ')' : ''));
+    renderHUD(true); saveGame(true);
+    if (typeof startNavalBattle === 'function'){
+      closeGenericModal();
+      const b = ch.battle;
+      startNavalBattle(b.name || 'Pirate Scout', null, Object.assign({ kind: 'pirate' }, b.opts || {}));
+      return { battle: true };
+    }
+  }
   addLog('🧭 ' + E.ttl + ' — ' + ch.label + (res.text ? ' (' + res.text + ')' : ''));
   const html = `<div class="cmp-ev" id="cmp-voyage-result" data-ev="${esc(E.id)}" data-choice="${idx}">
       <div class="celeb-dlg">
@@ -37600,7 +38041,8 @@ function royalEdictSuperiorHtml(){
     : `📜 <b>Royal Order</b> — ${esc(_who)}'s command comes through <b>${esc(state.superior.name)}</b>`;
   if (!ed){
     const cd = Math.max(0, (re.cooldownUntilDay || 0) - (state.dayCount || 0));
-    return `<div class="ps-note" id="sv-royal-edict">${head} · next edict in <b>${cd} day(s)</b></div>`;
+    const _wait = cd > 0 ? `next edict in <b>${cd} day(s)</b>` : '<b>Awaiting war / historic event</b>';   // v3.9.66 — no "0 days" when cooldown is 0
+    return `<div class="ps-note" id="sv-royal-edict">${head} · ${_wait}</div>`;
   }
   const st = re.active
     ? ('in progress · ' + royalEdictProgressShort(ed) + ' · D-' + Math.max(0, (ed.deadlineDay || 0) - (state.dayCount || 0)))
@@ -37621,7 +38063,7 @@ function royalEdictModalHtml(){
     let why;
     if (state.superior && !ch) why = 'Royal orders begin at Squadron Leader — for now build merit sailing with your superior.';
     else if (!ch) why = 'Independent captain — at renown 25+ the court courier brings royal edicts.';
-    else why = `Next edict in ${cd} day(s)`;
+    else why = cd > 0 ? `Next edict in ${cd} day(s)` : 'Awaiting war / historic event';   // v3.9.66 — drop the "0 days" label
     return { title: '👑 Royal Edict — ' + _who, html: `<div class="re-panel" id="re-panel" data-state="none"><div class="ps-note" id="re-none">${esc(why)}</div></div>` };
   }
   const ch = ed.channel;
@@ -37975,9 +38417,13 @@ function worldWarTryPreemptSiege(opts){
 }
 
 /* ---------- resolution · ownership change ---------- */
+/* v3.9.66 — NPC counter-siege defence & auto-settlement = besieging corps (faction power + base) vs home garrison (faction power + fort grade & order) */
+const WW_SIEGE_ATTACK_BASE = 22;   // besieging corps base strength
+const WW_SIEGE_DEF_BASE = 4;       // defender base bonus (terrain · walls)
 function worldWarSiegeOutcome(f){
-  const ap = worldWarFactionPower(f.attacker) + (f.preempt ? 6 : 0) + Math.random() * 14;
-  const dp = worldWarFactionPower(f.defender) + (f.defender === state.player.faction ? 12 : 6) + Math.random() * 14;
+  const port = f.portId ? getPort(f.portId) : null;
+  const ap = worldWarFactionPower(f.attacker) + WW_SIEGE_ATTACK_BASE + (f.preempt ? 6 : 0) + Math.random() * 14;
+  const dp = worldWarFactionPower(f.defender) + WW_SIEGE_DEF_BASE + (port ? portGarrisonPower(port) : 0) + Math.random() * 14;
   return ap > dp;
 }
 function worldWarNavalOutcome(f){
@@ -37985,6 +38431,96 @@ function worldWarNavalOutcome(f){
   const dp = worldWarFactionPower(f.defender) + Math.random() * 16;
   return ap >= dp;
 }
+/* ============================================================================
+   v3.9.66 — war economy (siege/naval port + adjacent ports war prices) · captured-port rebuild · home garrison
+============================================================================ */
+const WW_WAR_GOODS = ['rice', 'sulfur', 'iron'];   // food (rice) · gunpowder material (sulfur) · iron
+const WW_WAR_PRICE_NEAR = 230;                     // adjacent-port range (world px)
+const WW_WAR_MULT_TARGET = 1.30;                   // port at the front +30%
+const WW_WAR_MULT_NEAR = 1.15;                     // adjacent port +15%
+const PORT_REBUILD_DAYS_MIN = 15, PORT_REBUILD_DAYS_MAX = 30;   // rebuild period (days)
+const PORT_REBUILD_STAB_DROP = 18;                 // order drop right after capture (%p)
+const PORT_REBUILD_TARIFF_CUT = 0.03;              // rebuild-period tariff (tax) cut −3%p
+
+/* relation to active fronts (besieged port · naval battle port) — at the front / adjacent */
+function worldWarPortWarInfo(p){
+  if (!state || !p) return null;
+  const w = worldWarsEnsure(); if (!w) return null;
+  const day = state.dayCount || 0;
+  const fronts = w.fronts.filter(f => f && (f.endDay == null || day < f.endDay));
+  if (!fronts.length) return null;
+  const px = (p.dockX != null ? p.dockX : p.x), py = (p.dockY != null ? p.dockY : p.y);
+  for (const f of fronts){
+    if (f.kind === 'siege' && f.portId === p.id) return { kind:'siege', mult: WW_WAR_MULT_TARGET, where:'target', front:f };
+    if (f.kind === 'naval' && f.areaPortId === p.id) return { kind:'naval', mult: WW_WAR_MULT_TARGET, where:'target', front:f };
+  }
+  for (const f of fronts){
+    const tp = (f.kind === 'siege') ? getPort(f.portId) : (f.areaPortId ? getPort(f.areaPortId) : null);
+    if (!tp || tp.id === p.id) continue;
+    const tx = (tp.dockX != null ? tp.dockX : tp.x), ty = (tp.dockY != null ? tp.dockY : tp.y);
+    const d = (typeof wDist === 'function') ? wDist(tx, ty, px, py) : Math.hypot(tx - px, ty - py);
+    if (d <= WW_WAR_PRICE_NEAR) return { kind:f.kind, mult: WW_WAR_MULT_NEAR, where:'near', front:f, withPort: tp.id };
+  }
+  return null;
+}
+function worldWarIsWarGood(goodId){ return WW_WAR_GOODS.includes(goodId); }
+function worldWarPriceMult(p, goodId){
+  if (!WW_WAR_GOODS.includes(goodId)) return 1;
+  const wi = worldWarPortWarInfo(p);
+  return wi ? wi.mult : 1;
+}
+
+/* ---------- captured-port rebuild: order & tax drop for a while → recover when it ends ---------- */
+function portRebuildActive(p){ return !!(p && p.rebuildUntil && ((state && state.dayCount) || 0) < p.rebuildUntil); }
+function portRebuildDaysLeft(p){ return portRebuildActive(p) ? Math.max(0, (p.rebuildUntil || 0) - ((state && state.dayCount) || 0)) : 0; }
+function portRebuildBegin(port, opts){
+  if (!port || !state) return null;
+  opts = opts || {};
+  const day = state.dayCount || 0;
+  const dur = opts.dur || randInt(PORT_REBUILD_DAYS_MIN, PORT_REBUILD_DAYS_MAX);
+  const drop = Math.min(port.stability || 0, opts.drop != null ? opts.drop : PORT_REBUILD_STAB_DROP);
+  port.stability = Math.max(0, (port.stability || 0) - drop);
+  port.rebuildUntil = day + dur;
+  port.rebuildDrop = drop;
+  port.rebuildFrom = port.owner || null;
+  return { dur, drop, until: port.rebuildUntil };
+}
+function portRebuildDayTick(){   // daily — order recovers once the rebuild period ends
+  if (!state || !Array.isArray(state.ports)) return 0;
+  const day = state.dayCount || 0;
+  let n = 0;
+  state.ports.forEach(p => {
+    if (!p || !p.rebuildUntil || day < p.rebuildUntil) return;
+    p.stability = clamp((p.stability || 0) + (p.rebuildDrop || 0), 0, 100);
+    delete p.rebuildUntil; delete p.rebuildDrop; delete p.rebuildFrom;
+    n++;
+  });
+  return n;
+}
+
+/* ---------- home garrison (every nation port is Crown-run · 0 upkeep) ---------- */
+function portGarrisonGrade(p){ if (!p) return 1; return (typeof lbFortressGradeOf === 'function') ? lbFortressGradeOf(p) : 1; }
+function portGarrisonSpec(p){
+  const g = portGarrisonGrade(p);
+  if (typeof lbSiegeGarrisonSpec === 'function') return lbSiegeGarrisonSpec(g);
+  return [{ type:'spear', soldiers:50 }, { type:'musket', soldiers:56 }, { type:'musket', soldiers:34 }];
+}
+function portGarrisonSize(p){ return portGarrisonSpec(p).reduce((a, u) => a + ((u && u.soldiers) || 0), 0); }
+function portGarrisonPower(p){   // NPC counter-attack / auto-settlement defence = garrison size × (fort grade + order)
+  if (!p) return 0;
+  const size = portGarrisonSize(p);
+  const st = clamp(p.stability != null ? p.stability : 60, 0, 100);
+  return Math.round(size * (0.095 + 0.06 * (st / 100)));   // Lv1 order 60 = 18 · Lv2 23 · Lv3 26 (±5 from order 30~100)
+}
+function portGarrisonBadgeHtml(p){
+  if (!p) return '';
+  const g = portGarrisonGrade(p), F = (typeof LB_FORTRESS !== 'undefined' && LB_FORTRESS[g]) || null;
+  const n = portGarrisonSize(p);
+  const st = Math.round(p.stability || 0);
+  const gname = F ? (' ' + F.name) : '';
+  return `<span class="ps-badge" id="office-garrison-badge" data-garrison="${n}" data-grade="${g}" data-stability="${st}">🛡️ Home garrison ${n} (fort Lv.${g}${gname} · order ${st}%)</span><span class="tiny" id="office-garrison-note"> Crown-run · 0 upkeep · auto-garrisoned on capture</span>`;
+}
+
 function worldWarAfterOwnerChange(port, front){
   if (!port || !front || !state || !state.player) return;
   const pf = state.player.faction;
@@ -38022,6 +38558,8 @@ function worldWarResolveFront(front, opts){
     if (attackerWins && !blocked){
       port.owner = front.attacker;
       out.ownerChanged = true; out.attackerWins = true; out.winner = front.attacker;
+      const _rb = portRebuildBegin(port);   // v3.9.66 — siege capture → order & tax drop, rebuild period
+      if (_rb) out.rebuild = _rb;
       worldWarAfterOwnerChange(port, front);
       out.text = '⚔ ' + port.name + ' fell — ' + front.attacker + ' took it from ' + front.defender;
     } else {
@@ -38075,6 +38613,8 @@ function worldWarPlayerJoinFinish(front, playerSide, win){
     if (front.kind === 'siege' && out.winner === front.attacker){
       if (port && port.owner === front.defender && !worldWarIsProtectedPort(port, front.defender)){
         port.owner = front.attacker; out.ownerChanged = true;
+        const _rb = portRebuildBegin(port);   // v3.9.66 — port fell → rebuild period
+        if (_rb) out.rebuild = _rb;
         worldWarAfterOwnerChange(port, front);
       }
     }
@@ -38173,6 +38713,7 @@ function worldWarDrawMarkers(c, w, h){
       if (!placed.some(q => rx < q.x + q.w && rx + rw > q.x && ry < q.y + q.h && ry + rh > q.y)) break;
       ty += 22;
     }
+    if (typeof mapDodgeToolbar === 'function'){ const _d = mapDodgeToolbar(tx - 4, ty - 10, tw + 8, 20); if (_d.dodged){ tx = _d.x + 4; ty = _d.y + 10; } }   // v3.9.66 — keep clear of the right-side toolbar
     placed.push({ x: tx - 4, y: ty - 10, w: tw + 8, h: 20 });
     c.fillStyle = 'rgba(22,10,8,0.88)';
     if (c.roundRect){ c.beginPath(); c.roundRect(tx - 4, ty - 10, tw + 8, 20, 5); c.fill(); } else c.fillRect(tx - 4, ty - 10, tw + 8, 20);
@@ -38188,7 +38729,8 @@ function worldWarDrawMarkers(c, w, h){
       c.font = 'bold 11px sans-serif'; c.textAlign = 'left';
       const jw = c.measureText(jt).width;
       let jx = tx + tw + 8; if (jx + jw + 4 > w) jx = Math.max(4, tx - jw - 10);
-      const jy = ty;
+      let jy = ty;
+      if (typeof mapDodgeToolbar === 'function'){ const _d = mapDodgeToolbar(jx - 4, jy - 9, jw + 8, 18); if (_d.dodged){ jx = _d.x + 4; jy = _d.y + 9; } }   // v3.9.66 — ⚔ Join badge dodges the toolbar
       c.fillStyle = 'rgba(22,58,30,0.95)';
       if (c.roundRect){ c.beginPath(); c.roundRect(jx - 4, jy - 9, jw + 8, 18, 5); c.fill(); } else c.fillRect(jx - 4, jy - 9, jw + 8, 18);
       c.strokeStyle = '#8ff0a4'; c.lineWidth = 1.6; c.stroke();
@@ -38277,8 +38819,17 @@ function worldWarJoin(frontId, side){
     const port = getPort(f.portId); if (!port) return null;
     if (sd === 'attacker'){
       startSiegeBattle(port.id, { worldWarId: f.id, wwPlayerSide: 'attacker' });
-    } else {
+    } else if (state.docked === true && state.player.curPort === port.id){
+      // v3.9.66 — already inside the port when the siege begins: defence from within the walls
       startSiegeDefense(port.id, { besieger: f.attacker, worldWarId: f.id, wwPlayerSide: 'defender', allyDefend: true });
+    } else {
+      // v3.9.66 — joining a siege in progress from outside (at sea): relief force rear surprise attack, field battle
+      const _kind = (typeof v37KindFor === 'function') ? v37KindFor(f.attacker) : 'japan';
+      startLandBattle(f.attacker + ' siege force', {
+        kind: _kind, faction: f.attacker, img: (typeof v37ImgFor === 'function') ? v37ImgFor(f.attacker) : null,
+        relief: true, reliefPortId: port.id, reliefBesieger: f.attacker,
+        worldWarId: f.id, wwPlayerSide: 'defender', source: 'worldwar'
+      });
     }
     return f;
   }
@@ -38320,7 +38871,11 @@ if (typeof window !== 'undefined'){
     worldWarsEnsure, worldWarPairHostile, worldWarProtectedPortIds, worldWarIsProtectedPort, worldWarValidSiegeTargets,
     worldWarTrySpawnSiege, worldWarTrySpawnNaval, worldWarTryPreemptSiege, worldWarsDayTick, worldWarResolveFront,
     worldWarMarkers, worldWarCanJoin, worldWarOpenFront, worldWarJoin, wwOnNavalFinish, wwOnLandFinish,
-    worldWarFrontLabel, worldWarDaysLeft, worldWarPlayerJoinFinish
+    worldWarFrontLabel, worldWarDaysLeft, worldWarPlayerJoinFinish,
+    worldWarSiegeOutcome, worldWarPortWarInfo, worldWarPriceMult, worldWarIsWarGood,
+    portRebuildActive, portRebuildDaysLeft, portRebuildBegin, portRebuildDayTick,
+    portGarrisonGrade, portGarrisonSpec, portGarrisonSize, portGarrisonPower, portGarrisonBadgeHtml,
+    ww_war_goods: WW_WAR_GOODS, ww_mult_target: WW_WAR_MULT_TARGET, ww_mult_near: WW_WAR_MULT_NEAR
   };
 }
 

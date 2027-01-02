@@ -111,6 +111,12 @@ input,select{font-family:inherit;background:#fff9eb;color:var(--ink);border:1.5p
 .loy.lt-mid{background:#fdf2d6;color:#8a5a12;border-color:#c99a3e}
 .loy.lt-low{background:#f6dede;color:#8a1f1f;border-color:#c96a6a}
 .loy.lt-lo{background:#fbe2de;color:#a62c2c;border-color:#c0705a}
+/* v3.9.66 — 부하 충성 원인 1줄 · 이탈 경고 배지 */
+.loy-danger{display:inline-block;padding:0 5px;border-radius:8px;font-size:10px;font-weight:900;background:#a62c2c;color:#fff;border:1px solid #7a1c1c;white-space:nowrap;line-height:1.45}
+.loy-reason{font-size:10.5px;font-weight:700;line-height:1.45;margin:1px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.loy-reason.dn{color:#a62c2c}
+.loy-reason.up{color:#2c6a37}
+.loy-reason.flat{color:#6a5a3a}
 /* v3.1 함대 선택·배신자 모달 */
 .sc-dest{font-size:12px;margin-bottom:5px}
 .sc-handler{font-size:12px;font-weight:700;background:#fff6e2;border:1.5px solid var(--gold);border-radius:6px;padding:5px 8px;margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -629,6 +635,8 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
 .diplo-warn.hostile,.diplo-warn.pirate{background:#e4ecf5;border-color:#5a7a9a;color:#1f3a5a}
 .diplo-warn.siege-bar{margin:0;border-radius:0;border-left:0;border-right:0;border-top:0;border-bottom:1px solid #c99a3e;font-size:10.5px;padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
 .bt-diplo{font-size:10.5px;font-weight:800;color:#2c4a2a;background:#e8f1dc;border:1px solid #6a9a5a;border-radius:6px;padding:2px 7px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+/* v3.9.66 — 해전·공성 환경 변수 1줄 */
+.bt-env{font-size:10.5px;font-weight:800;color:#2a3e5a;background:#e2ecf6;border:1px solid #5a7a9a;border-radius:6px;padding:2px 7px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
 .fleet-type-line{font-size:11px;font-weight:800;color:#4a2f12;background:#f6ead2;border:1px solid #b58a4a;border-radius:6px;padding:3px 8px;margin:4px 0;line-height:1.5}
 .bt-fleettype{font-size:10.5px;font-weight:800;color:#4a2f12;background:#f6ead2;border:1px solid #b58a4a;border-radius:6px;padding:2px 7px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
 @media (max-width:640px){.bt-fleettype{font-size:9.5px;padding:2px 5px}}
@@ -666,6 +674,7 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
   .diplo-warn{font-size:10px;padding:3px 6px}
   .diplo-warn.siege-bar{font-size:9.5px;padding:2px 6px}
   .bt-diplo{font-size:9.5px;padding:2px 5px}
+  .bt-env{font-size:9.5px;padding:2px 5px}
   .diplo-row-top{gap:4px}
   .diplo-name{font-size:11.5px}
   .diplo-row-bot .tiny{font-size:9.5px}
@@ -1603,6 +1612,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
     <div class="bt-fleettype" id="bt-fleet-type" style="display:none"></div>
     <div class="bt-cmdline" id="bt-cmdline"></div>
     <div class="bt-diplo" id="bt-diplo-line" style="display:none;"></div>
+    <div class="bt-env" id="bt-env-line" style="display:none;"></div>
     <div class="stat-line" id="bt-stat-line"></div>
     <div id="bt-tactics" class="bt-tactics"></div>
     <div id="bt-controls" class="bt-actions"></div>
@@ -1764,6 +1774,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
       </div>
     </div>
     <div class="diplo-warn" id="lb-diplo-warn" style="display:none;"></div>
+    <div class="bt-env" id="lb-env-line" style="display:none;"></div>
     <div class="cmd-badge-line" id="lb-en-badge-line"><span id="lb-en-badge"></span></div>
     <div class="stat-line" id="lb-stat-line"></div>
     <div class="lb-morale-row">
@@ -1868,28 +1879,28 @@ const GOODS = [
   { id: 'jade', name: '옥', base: 104 }
 ];
 const SHIPS_MASTER = [
-  { name: '판옥선', cost: 550, hp: 120, atk: 24, spd: 1.0, range: 210, knots: 4.6, cargo: 28, windward: 0.9, ocean: 0.82, region: '조선', owners: ['조선'], desc: '견고한 조선 전선 · 대양은 느림' },
-  { name: '거북선', cost: 1140, hp: 170, atk: 33, spd: 1.02, range: 175, knots: 4.2, cargo: 20, windward: 0.88, ocean: 0.78, region: '조선', owners: ['조선'], desc: '철갑 돌격선 · 백병 차단' },
-  { name: '조운선', cost: 300, hp: 95, atk: 12, spd: 0.95, range: 120, knots: 4.4, cargo: 72, windward: 0.92, ocean: 0.85, region: '조선', owners: ['조선'], desc: '세곡 운반선 · 적재 큼' },
-  { name: '맹선', cost: 260, hp: 85, atk: 15, spd: 1.28, range: 125, knots: 5.8, cargo: 20, windward: 1.0, ocean: 0.8, region: '조선', owners: ['조선'], desc: '빠른 쾌선 · 정찰·기습' },
-  { name: '안택선', cost: 600, hp: 132, atk: 22, spd: 0.94, range: 140, knots: 4.7, cargo: 30, windward: 0.9, ocean: 0.84, region: '일본', owners: ['일본'], desc: '일본 대형 전선 · 백병 강함' },
-  { name: '세키부네', cost: 320, hp: 95, atk: 16, spd: 1.22, range: 130, knots: 5.9, cargo: 34, windward: 1.02, ocean: 0.86, region: '일본', owners: ['일본'], desc: '빠른 연안 수송선' },
-  { name: '복선', cost: 680, hp: 138, atk: 25, spd: 1.0, range: 195, knots: 5.4, cargo: 46, windward: 1.05, ocean: 0.98, region: '명나라', owners: ['명나라','대월'], desc: '명 대양 전선 · 역풍 강함' },
-  { name: '사선', cost: 530, hp: 108, atk: 18, spd: 1.1, range: 155, knots: 5.7, cargo: 78, windward: 1.08, ocean: 1.0, region: '명나라', owners: ['명나라','대월'], desc: '복건 대형 정크 · 적재·역풍' },
-  { name: '정크선', cost: 490, hp: 105, atk: 17, spd: 1.1, range: 150, knots: 5.5, cargo: 58, windward: 1.12, ocean: 0.97, region: '동아시아', owners: ['조선','일본','명나라','류큐','아유타야','대월','무소속'], desc: '무역 주력 정크 · 역풍 강함' },
-  { name: '무역선', cost: 450, hp: 95, atk: 14, spd: 1.12, range: 140, knots: 5.3, cargo: 70, windward: 1.0, ocean: 0.94, region: '동아시아', owners: ['조선','일본','명나라','류큐','아유타야','무소속'], desc: '적재 큰 상단선' },
-  { name: '관선', cost: 280, hp: 90, atk: 16, spd: 1.25, range: 125, knots: 6.0, cargo: 22, windward: 1.0, ocean: 0.85, region: '동아시아', owners: ['조선','일본','명나라'], desc: '정찰·기습용 쾌선' },
-  { name: '프로아', cost: 240, hp: 70, atk: 11, spd: 1.42, range: 105, knots: 7.2, cargo: 26, windward: 1.08, ocean: 0.9, region: '동남아시아', owners: ['아유타야','무소속','류큐'], desc: '동남아 쾌속선 · 얕은 바다' },
-  { name: '다우선', cost: 350, hp: 92, atk: 14, spd: 1.2, range: 132, knots: 6.1, cargo: 52, windward: 1.06, ocean: 1.05, region: '인도양', owners: ['오스만','무굴','페르시아','아유타야','무소속'], desc: '인도양 삼각돛 배' },
-  { name: '바글라', cost: 630, hp: 125, atk: 20, spd: 1.08, range: 165, knots: 5.8, cargo: 74, windward: 1.04, ocean: 1.06, region: '인도양', owners: ['무굴','페르시아','오스만'], desc: '대형 다우 · 적재 큼' },
-  { name: '갤리선', cost: 580, hp: 115, atk: 26, spd: 1.3, range: 150, knots: 6.4, cargo: 24, windward: 1.18, ocean: 0.8, region: '지중해', owners: ['오스만','베네치아','제노바','프랑스','스페인'], desc: '노 젓는 전선 · 대양 약함' },
-  { name: '갤리어스', cost: 1020, hp: 150, atk: 32, spd: 1.18, range: 205, knots: 6.2, cargo: 38, windward: 1.1, ocean: 0.9, region: '지중해', owners: ['베네치아','오스만','프랑스','스페인'], desc: '돛·노 대형 갤리 · 화력 강' },
-  { name: '카락선', cost: 990, hp: 148, atk: 27, spd: 1.02, range: 215, knots: 5.9, cargo: 82, windward: 0.94, ocean: 1.1, region: '이베리아', owners: ['포르투갈','스페인'], desc: '포르투갈 대양 나우 · 적재 큼' },
-  { name: '갈레온선', cost: 1110, hp: 158, atk: 31, spd: 1.1, range: 235, knots: 6.5, cargo: 66, windward: 0.96, ocean: 1.12, region: '유럽', owners: ['스페인','포르투갈','잉글랜드','프랑스'], desc: '유럽 대양 범선 · 화력·적재' },
-  { name: '플루이트', cost: 650, hp: 105, atk: 15, spd: 1.12, range: 155, knots: 6.0, cargo: 96, windward: 1.0, ocean: 1.08, region: '네덜란드', owners: ['네덜란드','한자','덴마크'], desc: '네덜란드 화물선 · 대량 수송' },
-  { name: '코그선', cost: 340, hp: 100, atk: 16, spd: 0.98, range: 140, knots: 5.2, cargo: 62, windward: 0.92, ocean: 0.92, region: '북유럽', owners: ['한자','덴마크','스웨덴','네덜란드'], desc: '한자 동맹 북해 화물선' },
-  { name: '홀크선', cost: 600, hp: 122, atk: 21, spd: 1.06, range: 175, knots: 5.8, cargo: 68, windward: 0.98, ocean: 1.02, region: '북유럽', owners: ['한자','네덜란드','잉글랜드','덴마크','스웨덴'], desc: '북유럽 무장 상선' },
-  { name: '수륙양용선', cost: 12000, hp: 200, atk: 34, spd: 1.15, range: 235, knots: 6.9, cargo: 80, windward: 1.05, ocean: 1.05, region: '전설', owners: ['전설'], amphibious: true, desc: '아틀란티스·레무리아 합작선 — 땅과 바다를 가른다' }
+  { name: '판옥선', cost: 550, hp: 120, crewCap: 160, atk: 24, spd: 1.0, range: 210, knots: 4.6, cargo: 28, windward: 0.9, ocean: 0.82, region: '조선', owners: ['조선'], desc: '견고한 조선 전선 · 대양은 느림' },
+  { name: '거북선', cost: 1140, hp: 170, crewCap: 180, atk: 33, spd: 1.02, range: 175, knots: 4.2, cargo: 20, windward: 0.88, ocean: 0.78, region: '조선', owners: ['조선'], desc: '철갑 돌격선 · 백병 차단' },
+  { name: '조운선', cost: 300, hp: 95, crewCap: 100, atk: 12, spd: 0.95, range: 120, knots: 4.4, cargo: 72, windward: 0.92, ocean: 0.85, region: '조선', owners: ['조선'], desc: '세곡 운반선 · 적재 큼' },
+  { name: '맹선', cost: 260, hp: 85, crewCap: 70, atk: 15, spd: 1.28, range: 125, knots: 5.8, cargo: 20, windward: 1.0, ocean: 0.8, region: '조선', owners: ['조선'], desc: '빠른 쾌선 · 정찰·기습' },
+  { name: '안택선', cost: 600, hp: 132, crewCap: 150, atk: 22, spd: 0.94, range: 140, knots: 4.7, cargo: 30, windward: 0.9, ocean: 0.84, region: '일본', owners: ['일본'], desc: '일본 대형 전선 · 백병 강함' },
+  { name: '세키부네', cost: 320, hp: 95, crewCap: 80, atk: 16, spd: 1.22, range: 130, knots: 5.9, cargo: 34, windward: 1.02, ocean: 0.86, region: '일본', owners: ['일본'], desc: '빠른 연안 수송선' },
+  { name: '복선', cost: 680, hp: 138, crewCap: 165, atk: 25, spd: 1.0, range: 195, knots: 5.4, cargo: 46, windward: 1.05, ocean: 0.98, region: '명나라', owners: ['명나라','대월'], desc: '명 대양 전선 · 역풍 강함' },
+  { name: '사선', cost: 530, hp: 108, crewCap: 160, atk: 18, spd: 1.1, range: 155, knots: 5.7, cargo: 78, windward: 1.08, ocean: 1.0, region: '명나라', owners: ['명나라','대월'], desc: '복건 대형 정크 · 적재·역풍' },
+  { name: '정크선', cost: 490, hp: 105, crewCap: 110, atk: 17, spd: 1.1, range: 150, knots: 5.5, cargo: 58, windward: 1.12, ocean: 0.97, region: '동아시아', owners: ['조선','일본','명나라','류큐','아유타야','대월','무소속'], desc: '무역 주력 정크 · 역풍 강함' },
+  { name: '무역선', cost: 450, hp: 95, crewCap: 105, atk: 14, spd: 1.12, range: 140, knots: 5.3, cargo: 70, windward: 1.0, ocean: 0.94, region: '동아시아', owners: ['조선','일본','명나라','류큐','아유타야','무소속'], desc: '적재 큰 상단선' },
+  { name: '관선', cost: 280, hp: 90, crewCap: 70, atk: 16, spd: 1.25, range: 125, knots: 6.0, cargo: 22, windward: 1.0, ocean: 0.85, region: '동아시아', owners: ['조선','일본','명나라'], desc: '정찰·기습용 쾌선' },
+  { name: '프로아', cost: 240, hp: 70, crewCap: 60, atk: 11, spd: 1.42, range: 105, knots: 7.2, cargo: 26, windward: 1.08, ocean: 0.9, region: '동남아시아', owners: ['아유타야','무소속','류큐'], desc: '동남아 쾌속선 · 얕은 바다' },
+  { name: '다우선', cost: 350, hp: 92, crewCap: 90, atk: 14, spd: 1.2, range: 132, knots: 6.1, cargo: 52, windward: 1.06, ocean: 1.05, region: '인도양', owners: ['오스만','무굴','페르시아','아유타야','무소속'], desc: '인도양 삼각돛 배' },
+  { name: '바글라', cost: 630, hp: 125, crewCap: 155, atk: 20, spd: 1.08, range: 165, knots: 5.8, cargo: 74, windward: 1.04, ocean: 1.06, region: '인도양', owners: ['무굴','페르시아','오스만'], desc: '대형 다우 · 적재 큼' },
+  { name: '갤리선', cost: 580, hp: 115, crewCap: 140, atk: 26, spd: 1.3, range: 150, knots: 6.4, cargo: 24, windward: 1.18, ocean: 0.8, region: '지중해', owners: ['오스만','베네치아','제노바','프랑스','스페인'], desc: '노 젓는 전선 · 대양 약함' },
+  { name: '갤리어스', cost: 1020, hp: 150, crewCap: 190, atk: 32, spd: 1.18, range: 205, knots: 6.2, cargo: 38, windward: 1.1, ocean: 0.9, region: '지중해', owners: ['베네치아','오스만','프랑스','스페인'], desc: '돛·노 대형 갤리 · 화력 강' },
+  { name: '카락선', cost: 990, hp: 148, crewCap: 220, atk: 27, spd: 1.02, range: 215, knots: 5.9, cargo: 82, windward: 0.94, ocean: 1.1, region: '이베리아', owners: ['포르투갈','스페인'], desc: '포르투갈 대양 나우 · 적재 큼' },
+  { name: '갈레온선', cost: 1110, hp: 158, crewCap: 260, atk: 31, spd: 1.1, range: 235, knots: 6.5, cargo: 66, windward: 0.96, ocean: 1.12, region: '유럽', owners: ['스페인','포르투갈','잉글랜드','프랑스'], desc: '유럽 대양 범선 · 화력·적재' },
+  { name: '플루이트', cost: 650, hp: 105, crewCap: 115, atk: 15, spd: 1.12, range: 155, knots: 6.0, cargo: 96, windward: 1.0, ocean: 1.08, region: '네덜란드', owners: ['네덜란드','한자','덴마크'], desc: '네덜란드 화물선 · 대량 수송' },
+  { name: '코그선', cost: 340, hp: 100, crewCap: 90, atk: 16, spd: 0.98, range: 140, knots: 5.2, cargo: 62, windward: 0.92, ocean: 0.92, region: '북유럽', owners: ['한자','덴마크','스웨덴','네덜란드'], desc: '한자 동맹 북해 화물선' },
+  { name: '홀크선', cost: 600, hp: 122, crewCap: 130, atk: 21, spd: 1.06, range: 175, knots: 5.8, cargo: 68, windward: 0.98, ocean: 1.02, region: '북유럽', owners: ['한자','네덜란드','잉글랜드','덴마크','스웨덴'], desc: '북유럽 무장 상선' },
+  { name: '수륙양용선', cost: 12000, hp: 200, crewCap: 300, atk: 34, spd: 1.15, range: 235, knots: 6.9, cargo: 80, windward: 1.05, ocean: 1.05, region: '전설', owners: ['전설'], amphibious: true, desc: '아틀란티스·레무리아 합작선 — 땅과 바다를 가른다' }
 ];
 const HEROES_MASTER = [
   { id: 'yisunsin', name: '이순신', faction: '조선', startPort: 'yeosu', lead: 98, naval: 100, land: 80, wit: 95, diplo: 78, skill: '학익진 일제포격', playable: true },
@@ -3342,7 +3353,8 @@ function addLoyaltyAll(delta, activeOnly){
 function loyaltyBadge(name){
   const l = officerLoyaltyOf(name);
   const cls = l >= 70 ? 'lt-hi' : l >= 50 ? 'lt-mid' : 'lt-lo';
-  return `<span class="loy ${cls}">충성 ${l}</span>`;
+  const _danger = (typeof officerLoyaltyDesertBadge === 'function') ? officerLoyaltyDesertBadge(name) : '';   // v3.9.66 — 충성 30 이하 ⚠ 이탈 위험
+  return `<span class="loy ${cls}">충성 ${l}</span>${_danger ? ' ' + _danger : ''}`;
 }
 function fleetCallHandler(){
   if (!state || !state.officers || !state.officers.length) return null;
@@ -4161,6 +4173,37 @@ function clampView(){
 function screenToWorld(sx, sy){
   if (viewMode === 'globe') return globeScreenToWorld(sx, sy);
   return { x: (sx - mapOffX) / mapScale, y: (sy - mapOffY) / mapScaleY };
+}
+/* v3.9.66 — 모바일 지도 우측 툴바(.map-tools) 겹침 방지: 툴바 화면 사각형(캔버스 CSS px) + 배지 회피 위치 */
+let _mapToolbarRectCache = null, _mapToolbarRectAt = 0;
+function mapToolbarKeepout(){
+  const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  if (_mapToolbarRectCache && now - _mapToolbarRectAt < 400) return _mapToolbarRectCache;
+  _mapToolbarRectAt = now;
+  let out = null;
+  try {
+    const cv = document.getElementById('map-canvas');
+    const tl = document.querySelector('#map-view .map-tools') || document.querySelector('.map-tools');
+    if (cv && tl){
+      const cr = cv.getBoundingClientRect(), tr = tl.getBoundingClientRect();
+      if (cr.width > 0 && tr.width > 0 && tr.height > 0){
+        out = { x0: tr.left - cr.left, y0: tr.top - cr.top, x1: tr.right - cr.left, y1: tr.bottom - cr.top };
+      }
+    }
+  } catch (e){ out = null; }
+  _mapToolbarRectCache = out;
+  return out;
+}
+function mapDodgeToolbar(bx, by, bw, bh){
+  const k = mapToolbarKeepout();
+  if (!k) return { x: bx, y: by, dodged: false };
+  const hit = (x, y) => (x < k.x1 + 4 && x + bw > k.x0 - 4 && y < k.y1 + 4 && y + bh > k.y0 - 4);
+  if (!hit(bx, by)) return { x: bx, y: by, dodged: false };
+  const left = Math.round(k.x0 - bw - 8);            // ① 툴바 왼쪽으로 비키기
+  if (left >= 4) return { x: left, y: by, dodged: true };
+  const up = Math.round(k.y0 - bh - 6);              // ② 툴바 위로 올리기
+  if (up >= 4) return { x: Math.max(4, Math.min(bx, left < 4 ? bx : left)), y: up, dodged: true };
+  return { x: 4, y: by, dodged: true };
 }
 function worldToScreen(wx, wy){
   if (viewMode === 'globe') return globeWorldToScreen(wx, wy);
@@ -6426,6 +6469,7 @@ function advanceDay(){
   if (typeof superiorDeadlineCheck === 'function') superiorDeadlineCheck();
   if (typeof royalEdictTick === 'function') royalEdictTick();   // v3.9.60 — 왕명·칙령 기한·쿨다운·하달 갱신
   if (typeof worldWarsDayTick === 'function') worldWarsDayTick();   // v3.9.65 — 세계 전쟁(만료 결산·발동·선제 공성·근해 참전 안내)
+  if (typeof portRebuildDayTick === 'function') portRebuildDayTick();   // v3.9.66 — 점령 항구 재건기 종료 → 치안 회복
   if (typeof cpVerdictTick === 'function') cpVerdictTick();   // v3.9.61 — 압송 적장 후속 처분 본진 파발 통지
   if (typeof sqAdvanceDayCheck === 'function') sqAdvanceDayCheck();   // v3.9.3 — 외부 의뢰 기한 만료·진행 동기화
   if (!quietAdvance && typeof superiorPendingReportCheck === 'function') superiorPendingReportCheck();   // v3.8 — 서면 보고 도착 정산
@@ -7052,7 +7096,12 @@ function portTariffRate(p){           // 관세율 — v3.9.37 자국 2% · 무�
     else if (rel >= -59) base = 0.12 * 1.25; // 불화(+25% 할증)
     else base = 0.18;                      // 적대
   }
-  return shareDiscountedTariff(base, influencePct(p), isOwn);
+  let rate = shareDiscountedTariff(base, influencePct(p), isOwn);
+  if (typeof portRebuildActive === 'function' && portRebuildActive(p)){   // v3.9.66 — 점령 직후 재건기: 세율(관세) 일시 하락
+    const cut = (typeof PORT_REBUILD_TARIFF_CUT === 'number') ? PORT_REBUILD_TARIFF_CUT : 0.03;
+    rate = Math.max(isOwn ? 0.01 : 0, rate - cut);
+  }
+  return rate;
 }
 function tradeBuyQuote(p, id, q){      // q개 매입 견적 — 시장 충격(기하급수) 평균 단가 + 시장세
   q = Math.max(1, Math.floor(q));
@@ -7086,6 +7135,8 @@ function tradePrice(port, goodId, dir){
   const f = dir > 0 ? (1 + TRADE.buySpread + tariff - devBonus - merch) : (1 - TRADE.sellSpread - tariff + devBonus + merch);
   let price = port.market[goodId] * f;
   const b = boomFor(port, goodId); if (b) price *= b.mult;
+  const _wm = (typeof worldWarPriceMult === 'function') ? worldWarPriceMult(port, goodId) : 1;   // v3.9.66 — 전시 시세(식량·화약 원료·철)
+  if (_wm > 1) price *= _wm;
   if (typeof mythTradePriceMult === 'function') price *= mythTradePriceMult(dir);   // v3.8.9 — 페트라 정화: 매입 -5% · 매각 +5%
   if (typeof celebTradePriceMult === 'function') price *= celebTradePriceMult(port, dir);   // v3.9.2 — 비르발 향신료 분쟁: 무굴 매입 −3%
   return Math.max(1, Math.round(price));
@@ -7177,6 +7228,8 @@ function renderPortBody(){
 
 function renderMarket(el, p){
   const prof = portTradeProfile(p);
+  const _wi = (typeof worldWarPortWarInfo === 'function') ? worldWarPortWarInfo(p) : null;   // v3.9.66 — 전시 시세
+  const _rb = (typeof portRebuildActive === 'function' && portRebuildActive(p)) ? portRebuildDaysLeft(p) : 0;
   const rank = g => prof.exports.includes(g.id) ? 0 : prof.stock.includes(g.id) ? 1 : prof.demands.includes(g.id) ? 2 : 3;
   const list = GOODS.filter(g => prof.stock.includes(g.id) || (state.cargo[g.id] || 0) > 0).sort((a, b) => rank(a) - rank(b));
   const rows = list.map(g => {
@@ -7199,7 +7252,7 @@ function renderMarket(el, p){
       ownHtml = `보유 <b>${own}</b> · 평단 <b>${fmtAvg(avg)}</b>냥 · ${plBadge(profit, pct)}`;
     }
     return `<div class="mkt-row">
-      <div class="mkt-name"><b>${g.name}</b>${badge}${boom ? ' <span class="badge" style="background:#d35400;color:#fff;">🔥 ×' + boom.mult + '</span>' : ''}</div>
+      <div class="mkt-name"><b>${g.name}</b>${badge}${boom ? ' <span class="badge" style="background:#d35400;color:#fff;">🔥 ×' + boom.mult + '</span>' : ''}${(_wi && typeof worldWarIsWarGood === 'function' && worldWarIsWarGood(g.id)) ? ' <span class="badge war-price-badge" style="background:#8a2b1c;color:#fff;">⚔ 전시 시세</span>' : ''}</div>
       <div class="mkt-price">${stocked ? '매입 <b>' + buyP + '</b> ' : '<span class="muted">매입 불가</span> '}· 매각 <b>${sellP}</b> ${diff} ${sparkline(p.hist && p.hist[g.id])}</div>
       <div class="mkt-btns">
         ${stocked ? `<button class="paper-btn" onclick="trade('${g.id}',1)">+1</button><button class="paper-btn" onclick="trade('${g.id}',5)">+5</button>` : ''}
@@ -7218,6 +7271,8 @@ function renderMarket(el, p){
   el.innerHTML = `<div class="card">
     <h3>${p.name} 교역소 <span>은화 <b>${fmt(state.silver)}</b>냥 · 적재 ${cargoUsed()}/${cargoCapNow()}${sep ? ' 행낭' : ` (보급 ${supplyCargoWeight(state)})`}</span></h3>
     ${sep ? `<div class="fleet-lock">🚶 배를 ${esc(fName)}에 두고 왔습니다 — 소량 거래 가능 · 행낭 ${SATCHEL_CAP} ${portCallFleetBtnHtml('mkt-call-fleet')}</div>` : ''}
+    ${_wi ? `<div class="diplo-warn own" id="mkt-war-note" data-where="${_wi.where}" data-kind="${_wi.kind}" data-mult="${_wi.mult}">⚔ 전시 시세 — ${_wi.where === 'target' ? '이 항구가 전장' : '인근 항구가 전장'} (${_wi.kind === 'siege' ? '공성' : '해전'} 진행 중) · 식량(쌀)·화약 원료(유황)·철 +${Math.round((_wi.mult - 1) * 100)}%</div>` : ''}
+    ${_rb ? `<div class="tiny" id="mkt-rebuild-note" data-rebuild="${_rb}">🏗 재건기 D-${_rb} — 점령 직후라 치안·세율이 낮다 (관세 −3%p · 재건이 끝나면 회복)</div>` : ''}
     ${_tm > 1 ? `<div class="diplo-tariff" id="mkt-tariff">⚠ ${esc(p.owner)} 불화 — 관세할증 +25% 적용 중 (매입 ↑ · 매각 ↓)</div>` : ''}
     <div class="mkt-head"><span>항구 발전도 <b>${Math.round(p.dev)}</b> · 관세 <b id="mkt-tariff-rate">${_tariffPct}%</b> · 점유율 <b>${influencePct(p)}%</b></span>
       <span>수출 ${prof.exports.map(goodName).join('·')} <span class="muted">(싸게)</span> / 수요 ${prof.demands.map(goodName).join('·')} <span class="muted">(비싸게)</span></span></div>
@@ -7294,6 +7349,7 @@ function talentRowHtml(t, isOwnedList, cabinOfOfficer){
     <div class="tmain">
       <div class="tline1">${roleIcon} <b>${esc(t.name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${t.role}</span><span class="apt-stars">${best.stars}</span> <span class="tiny">${best.cabinName} ${best.stat}</span> ${joined ? loyaltyBadge(t.name) : ''} ${status}${crewTag} ${lowWarn}</div>
       <div class="talent-stats">${talentStatLine(t.name, false)} <span class="tiny">고용 ${hireCost}냥${disc > 0 ? ` <b style="color:#2c6a37;">명성 할인 −${disc}%</b>` : ''}</span></div>
+      ${isOwnedList && typeof officerLoyaltyReasonHtml === 'function' ? officerLoyaltyReasonHtml(t.name) : ''}
       <div class="tiny">${t.desc}${isOwnedList ? '' : ` · 필요 명성 ${t.rep}${okRep ? '' : ' (부족)'}`}</div>
     </div>
     ${isOwnedList ? `<div class="trow-acts"><button class="small paper-btn gift-btn" data-gift="${esc(t.name)}" onclick="giftOfficer('${esc(t.name)}')">🎁 선물</button><button class="small paper-btn dismiss-btn" data-dismiss="${esc(t.name)}" onclick="openDismissConfirm('${esc(t.name)}')">해고</button></div>` : (joined ? '<span class="tiny" style="white-space:nowrap;">합류 중</span>' : `<button class="small" ${okRep && okSilver ? '' : 'disabled'} onclick="recruitTalent('${esc(t.name)}')">영입</button>`)}
@@ -7967,8 +8023,13 @@ function renderOffice(el, p){
     rankHtml = `<div class="tiny" id="office-rank-line">현재 <b>${r.name}</b> (명성 ${Math.round(state.reputation)} · 종합 점수 ${Math.round(rSc)})${nextR ? ` → 다음 작위 <b>${nextR.name}</b> (${nextR.score}점)` : ' — 최고 작위'}</div>`;
   }
   const ownRegions = REGIONS.map(rg => ({ rg, st: regionStats(rg.id) }));
+  const _rbD = (typeof portRebuildActive === 'function' && portRebuildActive(p)) ? portRebuildDaysLeft(p) : 0;
+  const _garHtml = (typeof portGarrisonBadgeHtml === 'function') ? `<div class="tiny" id="office-garrison-line" style="margin:2px 0 4px;">${portGarrisonBadgeHtml(p)}</div>` : '';
+  const _rbHtml = _rbD ? `<div class="tiny" id="office-rebuild-note" data-rebuild="${_rbD}" style="color:#8a2b1c;font-weight:700;">🏗 재건기 D-${_rbD} — 점령 직후 치안 · 세율 하락 (재건이 끝나면 회복)</div>` : '';
   el.innerHTML = `<div class="card">
     <h3>🏛 ${p.name} 관청 <span>${p.owner} · 발전도 ${Math.round(p.dev)} · 치안 ${Math.round(p.stability)}%</span></h3>
+    ${_garHtml}
+    ${_rbHtml}
     ${(typeof v37OfficeDiploHtml === 'function') ? v37OfficeDiploHtml(p) : ''}
     <div class="row" style="margin-bottom:3px;"><span><b>점유율</b> ${pct}% <span class="tiny">(내 투자 ${fmt(mine)}냥 · 경쟁 ${fmt(riv)}냥)</span></span></div>
     <div class="bar-wrap" style="height:10px;"><div class="bar-fill gold" style="width:${pct}%"></div></div>
@@ -7982,6 +8043,7 @@ function renderOffice(el, p){
     </div>
     <p class="muted">발전도↑ 매입가↓ · 점유율 30%↑ 관세 할인·매달 상단 배당</p>
     ${(typeof acadOfficeHtml === 'function') ? acadOfficeHtml(p) : ((unreported.length ? `<div class="sect-t">🏛 학회 보고 — 미보고 발견물 ${unreported.length}건</div><button class="primary small" onclick="reportDiscoveries()">학회 보고</button>` : '<div class="sect-t">🏛 학회 보고</div><div class="muted">보고할 발견물 없음</div>'))}
+    ${officeRecruitHtml(p)}
     <div class="sect-t">🎖 작위</div>
     ${rankHtml}
     <div class="sect-t">🗺 7해역 제패 현황</div>
@@ -7989,6 +8051,126 @@ function renderOffice(el, p){
   </div>
   ${(typeof sqFacilityCardHtml === 'function') ? sqFacilityCardHtml('office', p) : ''}`;
 }
+/* ============================================================================
+   v3.9.66 — 선종별 병력 정원(crewCap) · 항구 ⚔️ 모병 · 부하 신분 본국 무료 보충
+============================================================================ */
+const RECRUIT_FREE_CD_DAYS = 30;         // 부하 신분 본국 무료 보충 간격(일)
+const RECRUIT_FREE_MEN = 50;             // 무료 보충 인원
+function shipCrewCapDefault(sh){
+  if (!sh) return 60;
+  return Math.max(50, Math.round(50 + (sh.hp || 100) * 0.6 + (sh.cost || 300) * 0.05));   // 가격·HP 비례 기본값
+}
+function shipCrewCap(nameOrShip){
+  const sh = (typeof nameOrShip === 'string') ? (SHIPS_MASTER.find(x => x.name === nameOrShip) || null) : nameOrShip;
+  if (!sh) return 60;
+  return Math.round(sh.crewCap || shipCrewCapDefault(sh));
+}
+function playerMaxTroops(){
+  if (!state || !Array.isArray(state.ships)) return 0;
+  return state.ships.reduce((a, n) => a + shipCrewCap(n), 0);
+}
+function portRecruitRatePer10(p){        // 10명당 냥 — 자국 8 · 동맹 10 · 중립·타국 15(용병 할증) · 적대 불가
+  if (!p || !state || !state.player) return null;
+  const pf = state.player.faction;
+  if (p.owner === pf) return 8;
+  if (p.owner === '무소속') return 15;
+  let band = 'neutral';
+  try { band = (typeof diploBand === 'function') ? diploBand(p.owner) : 'neutral'; } catch (e){}
+  if (band === 'hostile') return null;
+  if (band === 'ally') return 10;
+  return 15;
+}
+function portRecruitCost(p, men){
+  const rate = portRecruitRatePer10(p);
+  if (rate == null) return null;
+  return Math.ceil(Math.max(0, men) / 10) * rate;
+}
+function portRecruitTroops(p, men){
+  if (!state || !p) return null;
+  const rate = portRecruitRatePer10(p);
+  if (rate == null){ toast('⚔ 적대 항구 — 모병 불가', 2200); return null; }
+  const cap = playerMaxTroops();
+  const cur = state.troops || 0;
+  const room = Math.max(0, cap - cur);
+  if (room <= 0){ toast(`⚔ 정원 초과 — 활성 함선 정원 ${cap}명`, 2400); return null; }
+  const add = Math.max(0, Math.min(men, room));
+  const cost = Math.ceil(add / 10) * rate;
+  if ((state.silver || 0) < cost){ toast(`은화 부족 — 모병 ${cost}냥`, 2200); return null; }
+  state.silver -= cost; state.troops = cur + add;
+  addLog(`⚔ 모병 +${add}명 — ${p.name} (${cost}냥 · 병력 ${state.troops}/${cap})`);
+  sfx('coin'); toast(`⚔ 모병 +${add}명 (${cost}냥) — 병력 ${state.troops}/${cap}`, 2400);
+  renderHUD(true); if (document.getElementById('port-view').classList.contains('show')) renderPortBody();
+  autoSave();
+  return { add, cost, troops: state.troops, cap };
+}
+function portRecruitFill(p){
+  const room = Math.max(0, playerMaxTroops() - (state.troops || 0));
+  if (room <= 0){ toast('⚔ 이미 정원 — 모병 불필요', 2000); return null; }
+  return portRecruitTroops(p, room);
+}
+function portFreeSupplyLeft(){
+  if (!state) return 0;
+  const last = state.lastFreeTroopSupplyDay;
+  if (last == null) return 0;
+  return Math.max(0, RECRUIT_FREE_CD_DAYS - ((state.dayCount || 0) - last));
+}
+function portFreeSupplyAvailable(p){
+  if (!state || !p || !state.superior) return false;     // 부하 신분(독립 전)만
+  if (p.owner !== state.player.faction) return false;    // 본국 항구만
+  if (p.virtual || p.realInland) return false;
+  return true;
+}
+function portFreeSupplyTroops(){
+  if (!state) return null;
+  const p = getPort(state.player.curPort);
+  if (!portFreeSupplyAvailable(p)) return null;
+  const left = portFreeSupplyLeft();
+  if (left > 0){ toast(`🎖 본국 보충 — 아직 ${left}일 남았다`, 2200); return null; }
+  const cap = playerMaxTroops();
+  const room = Math.max(0, cap - (state.troops || 0));
+  if (room <= 0){ toast(`⚔ 이미 정원 — ${cap}명`, 2000); return null; }
+  const add = Math.min(RECRUIT_FREE_MEN, room);
+  state.troops = (state.troops || 0) + add;
+  state.lastFreeTroopSupplyDay = state.dayCount || 0;
+  addLog(`🎖 본국 보충 +${add}명 — ${p.name} (무료 · 30일마다 1회)`);
+  toast(`🎖 본국 보충 +${add}명 (무료) — 병력 ${state.troops}/${cap}`, 2400);
+  renderHUD(true); renderPortBody(); autoSave();
+  return { add, troops: state.troops, cap };
+}
+function officeRecruitHtml(p){
+  if (!state || !p) return '';
+  const cap = playerMaxTroops();
+  const cur = state.troops || 0;
+  const room = Math.max(0, cap - cur);
+  const rate = portRecruitRatePer10(p);
+  const shipN = (state.ships || []).length;
+  const over = cur > cap ? ` <b style="color:#a62c2c;">정원 초과 — 추가 모병 불가</b>` : '';
+  let inn;
+  if (rate == null){
+    inn = `<div class="tiny" id="office-recruit-none" data-rate="hostile">⚔ 적대 항구 — 모병 불가 (용병을 구할 수 없다)</div>`;
+  } else {
+    const c50 = portRecruitCost(p, Math.min(50, room) || 50), c100 = portRecruitCost(p, Math.min(100, room) || 100), cAll = room > 0 ? portRecruitCost(p, room) : 0;
+    const tier = (p.owner === state.player.faction) ? '자국' : (rate === 10 ? '동맹' : '중립·타국 용병');
+    const dis = room <= 0 ? 'disabled' : '';
+    inn = `<div class="tiny" id="office-recruit-rate" data-rate="${rate}">${tier} — 10명당 ${rate}냥${p.owner === state.player.faction ? '' : ' (용병 할증)'}${dis ? ' · <b>정원 가득</b>' : ''}</div>` +
+      `<div class="wrap" id="office-recruit-acts" style="margin-top:4px;">` +
+      `<button class="small paper-btn" id="recruit-50" ${dis} onclick="portRecruitTroops(getPort(state.player.curPort),50)">⚔ +50명 (${portRecruitCost(p, 50)}냥)</button>` +
+      `<button class="small paper-btn" id="recruit-100" ${dis} onclick="portRecruitTroops(getPort(state.player.curPort),100)">⚔ +100명 (${portRecruitCost(p, 100)}냥)</button>` +
+      `<button class="small primary" id="recruit-full" ${dis} onclick="portRecruitFill(getPort(state.player.curPort))">⚔ 정원 채우기 (${room}명 · ${cAll}냥)</button>` +
+      `</div>`;
+  }
+  let free = '';
+  if (portFreeSupplyAvailable(p)){
+    const left = portFreeSupplyLeft();
+    free = `<button class="small" id="port-supply-troops" data-left="${left}" ${left > 0 ? 'disabled' : ''} onclick="portFreeSupplyTroops()">🎖 본국 보충 +${RECRUIT_FREE_MEN}명 (무료${left > 0 ? ` · D-${left}` : ''})</button>`;
+  }
+  return `<div class="sect-t">⚔️ 모병</div>` +
+    `<div class="card" id="office-recruit" style="margin:0 0 6px;" data-troops="${cur}" data-cap="${cap}" data-room="${room}">` +
+    `<div class="tiny" id="office-troops-line">병력 <b id="office-troops">${fmt(cur)}</b> / 정원 <b id="office-troops-cap">${fmt(cap)}</b>명 <span class="muted">(활성 함선 ${shipN}척 crewCap 합계)</span>${over}</div>` +
+    inn + (free ? `<div class="wrap" style="margin-top:4px;">${free}<span class="tiny" id="port-supply-note">부하 신분 · 본국 항구 30일마다 1회</span></div>` : '') +
+    `</div>`;
+}
+
 function investPort(amount){
   const p = getPort(state.player.curPort); if (!p) return;
   if (state.silver < amount) { toast('은화 부족'); return; }
@@ -10536,6 +10718,36 @@ function btEnsureCanvas(){
   btCtx = c.getContext('2d'); btDpr = dpr; btCw = cw; btCh = ch;
 }
 function battleWeatherName(){ const w = windAt(state.player.x, state.player.y, state.month); return w.name; }
+/* ============================================================================
+   v3.9.66 — 해전 환경 변수 (계절·해역에 따라 1개 적용 · 헤더/로그 1줄)
+     🌫 해무      — 양측 명중 −12%
+     🌙 야간 기습  — 근접(치명타 거리) 명중 +15% · 접현 일기토 보정 +10%
+     ⛰ 좁은 해협  — 방어 측(적 함대) 피격 명중 −10%
+============================================================================ */
+const BT_ENV = {
+  fog:    { id:'fog',    icon:'🌫', name:'해무',     desc:'양측 명중 −12%' },
+  night:  { id:'night',  icon:'🌙', name:'야간 기습', desc:'근접(치명타 거리) 명중 +15% · 접현 일기토 보정 +10%' },
+  strait: { id:'strait', icon:'⛰', name:'좁은 해협', desc:'방어 측(적 함대) 피격 명중 −10%' }
+};
+const BT_ENV_HIT_FOG = 0.88;          // 해무 — 명중 ×0.88
+const BT_ENV_HIT_NIGHT_CLOSE = 1.15;  // 야간 기습 — 치명타 거리(근접) 명중 ×1.15
+const BT_ENV_BOARD_NIGHT = 1.10;      // 야간 기습 — 접현 일기토 보정 ×1.10
+const BT_ENV_HIT_STRAIT_DEF = 0.90;   // 좁은 해협 — 방어 측(적) 피격 명중 ×0.90
+function btEnvPick(o){
+  o = o || {};
+  const month = (state && state.month) || 1;
+  let rk = null;
+  try {
+    if (o.regionKey) rk = o.regionKey;
+    else if (o.portId && typeof getPort === 'function'){ const pp = getPort(o.portId); if (pp && typeof tradeRegionOf === 'function') rk = tradeRegionOf(pp); }
+  } catch (e){}
+  if ((month >= 3 && month <= 6) || (month === 11 && ['europe','iberia','north','americas'].includes(rk))) return 'fog';   // 봄·초여름 안개 / 늦가을 북해역 안개
+  if (month >= 9 || month <= 2) return 'night';   // 밤이 긴 계절
+  return 'strait';                                  // 한여름 좁은 해협
+}
+function btEnvForBattle(o){ const k = btEnvPick(o); const e = BT_ENV[k]; return e ? Object.assign({}, e) : null; }
+function btEnvLineText(env){ return env ? `${env.icon} ${env.name} — ${env.desc}` : ''; }
+function btEnvCurrent(){ return (typeof battle !== 'undefined' && battle && battle.env) ? battle.env : null; }
 
 function startNavalBattle(enemyName, portId, opts = {}){
   if (state) state.pendingCapture = null;   // v3.5 — 새 전투 시작 시 이전 생포 대기 정리
@@ -10756,7 +10968,8 @@ function startNavalBattle(enemyName, portId, opts = {}){
     // v3.9.47 — 적 함대 유형·명성/공적·조건 편성 정보
     fleetType: comp.fleetType, fleetTypeName: _ti.name, fleetTypeIcon: _ti.icon, fleetGrade: comp.grade, fleetFame: comp.fame, fleetMerit: comp.merit,
     fleetCond: comp.cond, fleetDiff: comp.diff, fleetTotal: comp.total, enemyNaval: _eNaval, ffWarn: null,
-    shake: 0, banner: { text: _v37Banner, life: 2.6, max: 2.6 }, endTimer: 0, endWin: false, uiT: 0, lastCannonSfx: -9, lastHitSfx: -9
+    shake: 0, banner: { text: _v37Banner, life: 2.6, max: 2.6 }, endTimer: 0, endWin: false, uiT: 0, lastCannonSfx: -9, lastHitSfx: -9,
+    env: btEnvForBattle({ portId: portId || null })   // v3.9.66 — 해전 환경 변수 1개
   };
   battle.logs = [
     '⚓ ' + josa(enemyName, '와/과') + ' 해전 개시! 적 ' + (comp.escorts.length + 1) + '척(기함+호위) · ' + _ti.icon + ' ' + _ti.name,
@@ -10765,8 +10978,14 @@ function startNavalBattle(enemyName, portId, opts = {}){
   if (_v37AllyJoin) battle.logs.unshift(`📯 ${_v37AllyJoin.faction} ${_v37AllyJoin.source === 'distress' ? '구원 함선' : '원군 함대'} ${_v37AllyJoin.count}척 합류!`);
   if (_soloNote){ battle.soloNote = _soloNote; battle.logs.unshift(_soloNote); }   // v3.9.27 — 개인 임무 중 직급 한도만 출전
   if (_capNotes.length) battle.logs.unshift('👤 함장 보정 — ' + _capNotes.join(' · '));   // v3.9.24 — 함장 배정 함선 해전 보정
+  if (battle.env) battle.logs.unshift('🌩 환경 — ' + btEnvLineText(battle.env));   // v3.9.66 — 해전 환경 1줄
   document.getElementById('bt-title').textContent = '⚓ 해전: ' + enemyName;
   document.getElementById('bt-weather').textContent = battleWeatherName();
+  const _envEl = document.getElementById('bt-env-line');   // v3.9.66 — 해전 환경 헤더 1줄
+  if (_envEl){
+    if (battle.env){ _envEl.textContent = btEnvLineText(battle.env); _envEl.dataset.env = battle.env.id; _envEl.style.display = ''; }
+    else { _envEl.textContent = ''; _envEl.dataset.env = ''; _envEl.style.display = 'none'; }
+  }
   btRenderStatLine();
   document.getElementById('bt-ally-pt').innerHTML = state.player.heroId && PORTRAITS[state.player.heroId] ? `<img src="${PORTRAITS[state.player.heroId]}" alt="">` : '';
   document.getElementById('bt-enemy-pt').innerHTML = opts.img && PORTRAITS[opts.img] ? `<img src="${PORTRAITS[opts.img]}" alt="">` : '';
@@ -11041,6 +11260,12 @@ function btHitChance(shooter, target, dist){
   if (shooter.side === 'ally' && shooter.capHitMul) ch *= shooter.capHitMul;   // v3.9.24 — 함장 지휘 명중 보정
   if (target.evade > 0) ch *= 0.28;
   if (target.curSpeed > target.maxSpeed * 0.72) ch *= 0.85;
+  const _env = (typeof battle !== 'undefined' && battle && battle.env) ? battle.env : null;   // v3.9.66 — 해전 환경 변수
+  if (_env){
+    if (_env.id === 'fog') ch *= BT_ENV_HIT_FOG;
+    else if (_env.id === 'night'){ if (dist <= BT_CRIT_R) ch *= BT_ENV_HIT_NIGHT_CLOSE; }
+    else if (_env.id === 'strait' && target.side === 'enemy') ch *= BT_ENV_HIT_STRAIT_DEF;   // 좁은 해협 — 방어 측(적) 유리
+  }
   return clamp(ch, 0.04, 0.93);
 }
 /* v3.9.47 — 사선(발사 좌표 → 탄착 좌표) 위 가장 먼저 닿는 살아있는 함선을 찾는다 (아군 포함) */
@@ -11250,7 +11475,7 @@ function battleBoard(){
   let bcmd = null;
   if (tgt.isFlag && battle.enemyCom) bcmd = Object.assign({}, battle.enemyCom);
   else if (typeof cpResolveEnemyCommander === 'function') bcmd = cpResolveEnemyCommander({ enemyName: tgt.name, name: tgt.name, kind: battle.kind, faction: battle.faction, img: tgt.img || null, heroFromImg: false, remember: true, seed: 'board|' + tgt.id + '|' + (battle.enemyName || '') + '|' + ((state && state.dayCount) || 0) });
-  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul, duelCtx: battle, after: win => btAfterBoard(tgt.id, win) });
+  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul * ((battle && battle.env && battle.env.id === 'night') ? BT_ENV_BOARD_NIGHT : 1), duelCtx: battle, after: win => btAfterBoard(tgt.id, win) });
 }
 /* ---------- v3.9.15 — ⚔️ 일기토 도전 버튼은 접현 돌격(battleBoard)으로 통합 — 기함 접현 승리 시 적 사기 붕괴 보상 발동 ---------- */
 function boardingFromBattle(){ battleBoard(); }
@@ -19135,6 +19360,29 @@ const LB_FORTRESS = {
   3: { grade:3, icon:'🏯', name:'천수성', title:'천수성·난공불락', short:'3등급 천수성', taken:0.45, gateMul:2.05, defMul:1.22, lastStand:1.22, arrowMul:1.12, oilMul:1.20, repairMul:1.12, note:'수도·거대 요새 — 병기·포위·수적 우위(2.5~3배) 없이는 함락 불가' }
 };
 const LB_SIEGE_PHASE_NAME = { 1:'1단계 포위·준비', 2:'2단계 성문 돌파', 3:'3단계 내성 결전' };
+/* v3.9.66 — 공성·수성 환경 변수 (계절에 따라 1개 · 헤더/로그 1줄)
+     🌫 해무      — 사격(조총·포병) 피해 −12%
+     🌙 야간 기습  — 근접(창병·기병) 피해 +15%
+     ⛰ 좁은 협로  — 수성(방어) 측 피격 피해 −10%
+*/
+const LB_ENV = {
+  fog:    { id:'fog',    icon:'🌫', name:'해무',     desc:'사격(조총·포병) 피해 −12%' },
+  night:  { id:'night',  icon:'🌙', name:'야간 기습', desc:'근접(창병·기병) 피해 +15%' },
+  strait: { id:'strait', icon:'⛰', name:'좁은 협로', desc:'수성(방어) 측 피격 피해 −10%' }
+};
+const LB_ENV_FOG_RANGED = 0.88;
+const LB_ENV_NIGHT_MELEE = 1.15;
+const LB_ENV_STRAIT_DEF = 0.90;
+function lbEnvPick(o){
+  const month = (state && state.month) || 1;
+  let rk = null;
+  try { if (o && o.portId){ const pp = getPort(o.portId); if (pp && typeof tradeRegionOf === 'function') rk = tradeRegionOf(pp); } } catch (e){}
+  if ((month >= 3 && month <= 6) || (month === 11 && ['europe','iberia','north','americas'].includes(rk))) return 'fog';
+  if (month >= 9 || month <= 2) return 'night';
+  return 'strait';
+}
+function lbEnvForBattle(siegePort){ if (!siegePort) return null; const e = LB_ENV[lbEnvPick({ portId: siegePort.id })]; return e ? Object.assign({}, e) : null; }
+function lbEnvLineText(env){ return env ? `${env.icon} ${env.name} — ${env.desc}` : ''; }
 const LB_ENGINE_TYPES = {
   ram:      { id:'ram',      icon:'🪵', name:'충차',   cost:{ silver:60 },            build:3.6, hp:150, cd:2.4, desc:'성문 특화 — 성벽 아래까지 접근해 성문을 부순다' },
   catapult: { id:'catapult', icon:'🪨', name:'투석기', cost:{ silver:90 },            build:4.2, hp:110, cd:4.8, desc:'성벽 위 수비병을 원거리 포격' },
@@ -19340,6 +19588,10 @@ function startLandBattle(enemyName, opts = {}){
   const pRole = (siegePort && opts.siegeRole === 'def') ? 'def' : 'atk';   // v3.9.48 — 플레이어 역할(공격/수성)
   const terrainId = opts.terrain || (siegePort ? 'wall' : (Math.random() < 0.4 ? 'plain' : Math.random() < 0.5 ? 'forest' : 'hill'));
   const boss = !!opts.boss;
+  // v3.9.66 — 외부 참전 수성: '구원군 배후 기습' (성안 순간이동 없이 야전 · 아군 선제 기습 사기 +10 · 본국 수비대 출격)
+  const relief = !!opts.relief;
+  const reliefPort = (relief && opts.reliefPortId) ? getPort(opts.reliefPortId) : null;
+  const reliefPortName = reliefPort ? reliefPort.name : ((opts && opts.reliefBesieger) || enemyName || '항구');
   const com = lbCommanderFor(kind, enemyName, opts);
   const siegeOwnerLbl = siegePort ? lbSiegeOwnerOf(siegePort, com) : null;   // v3.9.49 — 실제 적 세력/항구 이름으로 정규화
   const grade = siegePort ? lbFortressGradeOf(siegePort) : 0;
@@ -19385,7 +19637,7 @@ function startLandBattle(enemyName, opts = {}){
     let x, y;
     if (aPos){ x = aPos[i].x; y = aPos[i].y; }
     else { x = (T.cls === 'melee' ? 250 : T.cls === 'ranged' ? 170 : 120) + (i % 2) * 46; y = aYs[i]; }
-    squads.push(lbMakeSquad({ id:'a' + i, side:'ally', type:u.type, name:u.name || (T.name + '대 ' + (i + 1)), soldiers:u.soldiers, morale: Math.round(clamp(74 + (state.player.lead || 50) * 0.18, 0, 95)), x, y }));
+    squads.push(lbMakeSquad({ id:'a' + i, side:'ally', type:u.type, name:u.name || (T.name + '대 ' + (i + 1)), soldiers:u.soldiers, morale: Math.round(clamp(74 + (state.player.lead || 50) * 0.18 + (relief ? 10 : 0), 0, relief ? 100 : 95)), x, y }));
   });
   const eYs = lbLaneYs(enemyLine.length).map(y => LB_H / 2 + (y - LB_H / 2) * 0.62 + 18);
   enemyLine.forEach((u, i) => {
@@ -19395,7 +19647,7 @@ function startLandBattle(enemyName, opts = {}){
     else if (siegePort){ x = 680 + (T.cls === 'ranged' ? 30 : 10) + (i % 2) * 34; y = eYs[i]; }
     else { x = (T.cls === 'melee' ? 760 : 880 - (i % 2) * 40); y = eYs[i]; }
     const eName = siegePort ? ((pRole === 'atk' ? '수성 ' : '공성 ') + T.name + '대 ' + (i + 1)) : (T.name + '대 ' + (i + 1));
-    squads.push(lbMakeSquad({ id:'e' + i, side:'enemy', type:u.type, name:eName, soldiers:u.soldiers, morale: boss ? 84 : 76, x, y, isCommander: i === 0, captain: i === 0 ? com.name : null }));
+    squads.push(lbMakeSquad({ id:'e' + i, side:'enemy', type:u.type, name:eName, soldiers:u.soldiers, morale: (boss ? 84 : 76) - (relief ? 10 : 0), x, y, isCommander: i === 0, captain: i === 0 ? com.name : null }));
   });
   let siege = null;
   if (siegePort){
@@ -19428,6 +19680,14 @@ function startLandBattle(enemyName, opts = {}){
     _aSq.npcAlly = true; _aSq.allyFaction = _v37Ally.faction;
     squads.push(_aSq);
   }
+  // v3.9.66 — 구원군 배후 기습: 본국 수비대가 성문을 열고 출격해 우군으로 합류 (요새 등급별 소규모 지원)
+  if (relief && reliefPort){
+    const _gN = (typeof portGarrisonSize === 'function') ? portGarrisonSize(reliefPort) : 140;
+    const _gsN = Math.max(24, Math.round(_gN * 0.25));   // 토성 35 · 석성 43 · 천수성 49
+    const _gsq = lbMakeSquad({ id:'ag0', side:'ally', type:'spear', name:'수비대 출격', soldiers:_gsN, morale: 86, x: 232, y: LB_H - 44 });
+    _gsq.npcAlly = true; _gsq.allyFaction = state.player.faction; _gsq.garrisonSortie = true;
+    squads.push(_gsq);
+  }
   const _defMode = !!(siege && pRole === 'def');
   landBattle = {
     mode: siege ? 'siege' : 'field', paused: false, phase: 'fight', t: 0, speed: 1,
@@ -19436,7 +19696,8 @@ function startLandBattle(enemyName, opts = {}){
     terrainId, siege, squads, selected: 0,
     shots: [], parts: [], pops: [], logs: [],
     enemyCom: com, stats: { killed:0, lost:0, routed:0, enemyLost:0, allyLost:0 },
-    banner: { text: _v37AllyJoin ? ('📯 ' + _v37AllyJoin.faction + ' 의병대 합류!') : (siege ? (_defMode ? '🛡️ 적 공성군 내습 — 수성 개시!' : '1단계 포위·준비 — 공성병기를 지어라!') : '⚔ 육상전 개시!'), life: 2.8, max: 2.8 },
+    banner: { text: relief ? ('🛡️ ' + reliefPortName + ' 구원군 배후 기습!') : (_v37AllyJoin ? ('📯 ' + _v37AllyJoin.faction + ' 의병대 합류!') : (siege ? (_defMode ? '🛡️ 적 공성군 내습 — 수성 개시!' : '1단계 포위·준비 — 공성병기를 지어라!') : '⚔ 육상전 개시!')), life: 2.8, max: 2.8 },
+    relief: relief, reliefPortId: reliefPort ? reliefPort.id : null,   // v3.9.66 — 구원군 배후 기습 표식
     endTimer: 0, endWin: false, uiT: 0, shake: 0,
     volleyCd: 0, bombardCd: 0, duelCd: 0, duelUsed: 0, source: opts.source || 'field',
     sideQuestId: opts.sideQuestId || null,   // v3.9.3 — 외부 의뢰(산적 토벌·공성 참전) 연동
@@ -19445,13 +19706,18 @@ function startLandBattle(enemyName, opts = {}){
     enemySurrenderChecked: false, enemySurrendered: false, enemySurrenderAccepted: false, enemySurrenderRefused: false,
     worldWarId: opts.worldWarId || null, wwPlayerSide: opts.wwPlayerSide || null
   };
+  if (siegePort) landBattle.env = lbEnvForBattle(siegePort);   // v3.9.66 — 공성·수성 환경 변수 1개
   const T = lbTerrainNow();
   landBattle.logs = [
     '⚔ ' + (siege ? (siegePort.name + (_defMode ? ' 수성전' : ' 공성전') + ' 개시 — ' + F.icon + ' ' + F.title + ' · 성문 ' + siege.gate.maxHp) : (josa(enemyName, '와/과') + ' 육상전 개시 — ' + T.name + ' (' + T.note + ')')),
     '🐎기병>🔫조총>🛡창병>🐎기병 상성 ×1.45 · 💣포병은 성문·밀집에 특효'
   ];
   if (siege) landBattle.logs.unshift('🏰 3단계 공성 — ① 포위·준비 → ② 성문 돌파 → ③ 내성 결전' + (_defMode ? ' · 우리가 수성군!' : ' · 성벽 위 수성군 피해 −' + Math.round((1 - F.taken) * 100) + '%'));
+  if (landBattle.env) landBattle.logs.unshift('🌩 환경 — ' + lbEnvLineText(landBattle.env));   // v3.9.66 — 공성 환경 1줄
   if (_v37AllyJoin) landBattle.logs.unshift('📯 ' + _v37AllyJoin.faction + ' 의병대 ' + _v37AllyJoin.soldiers + '명 합류! — 우방 원군');
+  if (relief){
+    landBattle.logs.unshift('🛡️ ' + reliefPortName + ' 구원군 배후 기습 — ' + (opts.reliefBesieger || '적') + ' 공성군의 배후를 친다! (아군 선제 기습 사기 +10 · 적 사기 −10 · 수비대 출격)');
+  }
   // v3.7 — 공성전·조우 외교 경고 1줄 (v3.9.48 — 수성전 전용 안내)
   const _lbw = document.getElementById('lb-diplo-warn');
   if (_lbw){
@@ -19463,9 +19729,14 @@ function startLandBattle(enemyName, opts = {}){
       else { _lbw.textContent = ''; _lbw.style.display = 'none'; }
     }
   }
-  document.getElementById('lb-title').textContent = (siege ? (_defMode ? '🛡 수성전: ' : '⚔ 공성전: ') + siegePort.name : '⚔ 육상전: ' + enemyName);
+  document.getElementById('lb-title').textContent = (relief ? ('🛡️ ' + reliefPortName + ' 구원군 배후 기습') : (siege ? (_defMode ? '🛡 수성전: ' : '⚔ 공성전: ') + siegePort.name : '⚔ 육상전: ' + enemyName));
   const tb = document.getElementById('lb-terrain'); tb.textContent = siege ? (F.icon + ' ' + F.name) : T.name; tb.style.background = T.color; tb.style.color = '#fff';
   document.getElementById('lb-speed').textContent = '1×';
+  const _lbEnvEl = document.getElementById('lb-env-line');   // v3.9.66 — 공성 환경 헤더 1줄
+  if (_lbEnvEl){
+    if (landBattle.env){ _lbEnvEl.textContent = lbEnvLineText(landBattle.env); _lbEnvEl.dataset.env = landBattle.env.id; _lbEnvEl.style.display = ''; }
+    else { _lbEnvEl.textContent = ''; _lbEnvEl.dataset.env = ''; _lbEnvEl.style.display = 'none'; }
+  }
   lbChipSig = '';
   lbRenderStatLine();
   // v3.9.2 — 적장 능력치 1줄 배지
@@ -19834,6 +20105,13 @@ function lbStrike(att, tgt, o){
   } else if ((A.cls === 'ranged' || A.cls === 'siege') && B.cls === 'ranged' && T.taken < 1) mult *= T.taken;
 
   if ((A.cls === 'ranged' || A.cls === 'siege') && B.cls === 'ranged' && T.taken < 1) mult *= T.taken;
+  // v3.9.66 — 공성 환경 변수 (해무 · 야간 기습 · 좁은 협로)
+  const _lbEnv = landBattle.env;
+  if (_lbEnv){
+    if (_lbEnv.id === 'fog' && (A.cls === 'ranged' || A.cls === 'siege')) mult *= LB_ENV_FOG_RANGED;
+    else if (_lbEnv.id === 'night' && A.cls === 'melee') mult *= LB_ENV_NIGHT_MELEE;
+    else if (_lbEnv.id === 'strait' && SG && lbSqRole(tgt) === 'def') mult *= LB_ENV_STRAIT_DEF;
+  }
   // 사기 저하 시 타격력 감소
   const mor = clamp(att.morale / 70, 0.55, 1.15);
   mult *= mor;
@@ -20712,6 +20990,7 @@ function lbApplyPlayerSurrender(){
     const oldOwner = siegePort.owner;
     const newOwner = fac || b.siegeOwner || oldOwner;
     siegePort.owner = newOwner;
+    if (typeof portRebuildBegin === 'function') portRebuildBegin(siegePort);   // v3.9.66 — 수성 항복으로 소유권 변경 → 재건기
     state.safePorts = (state.safePorts || []).filter(id => id !== siegePort.id);
     state.conqueredPorts = (state.conqueredPorts || []).filter(id => id !== siegePort.id);
     if (state.portBans && state.portBans[siegePort.id]){ try { delete state.portBans[siegePort.id]; } catch (e){} }
@@ -20979,6 +21258,7 @@ function finishLandBattle(win, opts){
     } else if (siegePort){
       const oldOwner = siegePort.owner;
       siegePort.owner = state.player.faction;
+      if (typeof portRebuildBegin === 'function') portRebuildBegin(siegePort);   // v3.9.66 — 공성 점령 → 치안·세율 하락 + 재건기
       siegePort.invested = (siegePort.invested || 0) + 150;
       state.conqueredPorts = state.conqueredPorts || [];
       if (!state.conqueredPorts.includes(siegePort.id)) state.conqueredPorts.push(siegePort.id);
@@ -24345,14 +24625,14 @@ const DIPLO_BASE_PAIRS = [
   ['명나라','류큐', 15], ['명나라','일본', -15], ['명나라','여진', -15], ['명나라','대월', -10],
   ['일본','류큐', 5], ['일본','여진', -5], ['일본','대월', -5],
   ['류큐','아유타야', 10], ['아유타야','대월', 5],
-  ['포르투갈','스페인', 15], ['포르투갈','네덜란드', -15], ['스페인','네덜란드', -25],
-  ['스페인','잉글랜드', -25], ['잉글랜드','네덜란드', 10], ['프랑스','잉글랜드', -10],
+  ['포르투갈','스페인', 45], ['포르투갈','네덜란드', -45], ['스페인','네덜란드', -65],   // v3.9.66 — 이베리아 연합(1580~1640) 우방 · 네덜란드 독립 전쟁 적대
+  ['스페인','잉글랜드', -60], ['잉글랜드','네덜란드', 45], ['프랑스','잉글랜드', -35],   // v3.9.66 — 무적함대(1588) 적대 · 넌서치 조약(1585) 우방
   ['프랑스','스페인', 10], ['포르투갈','무굴', -10], ['포르투갈','아유타야', -10],
-  ['포르투갈','오스만', -20], ['스페인','오스만', -20], ['베네치아','오스만', -25],
+  ['포르투갈','오스만', -50], ['스페인','오스만', -50], ['베네치아','오스만', -60],   // v3.9.66 — 지중해 적대(레판토·키프로스)는 불화~적대
   ['한자','덴마크', 10], ['한자','네덜란드', 10], ['한자','스웨덴', 10],
   ['조선','포르투갈', 0], ['명나라','포르투갈', -5], ['명나라','스페인', 5],
-  ['포르투갈','모로코', -30], ['스페인','모로코', -10], ['오스만','모로코', -10],   // v3.9.0 — 알카세르키비르(1578) 이후 사아드 모로코
-  ['러시아','스웨덴', -15], ['러시아','한자', 5], ['보르누','오스만', -5]
+  ['포르투갈','모로코', -60], ['스페인','모로코', -10], ['오스만','모로코', -10],   // v3.9.0 — 알카세르키비르(1578) 이후 사아드 모로코 · v3.9.66 포르투갈 적대
+  ['러시아','스웨덴', -45], ['러시아','한자', 5], ['보르누','오스만', -5]   // v3.9.66 — 스웨덴과는 불화(리보니아 전쟁)
 ];
 
 /* 임진왜란(1592+) 적대 — [A, B, 우호도] */
@@ -24971,16 +25251,85 @@ function v37AdvanceDayCheck(){
     openPunitiveModal(fac);
     return true;
   }
-  // 2) 우방 구원 요청 — 우호도 ≥ +40 세력이 있을 때
-  if (day - (state.lastDistressDay ?? -999) >= 8 && Math.random() < 0.05){
-    const cands = DIPLO_NATIONS.filter(f => f !== state.player.faction && diploRel(f) >= V37_STATUS_ALLY_MIN && diploGetWanted(f).level === 0 && diploBand(f) !== 'hostile');
-    if (cands.length){
+  // 2) 우방 구원 요청 — v3.9.66: 빈 바다 랜덤 팝업 제거. 실제 지도 위 우방 함대가 적·해적 함대 근처에 있거나
+  //    진행 중인 worldWars 해전 해역이 내 근해일 때만 · 쿨다운 30일 · 확률 1.5%/일
+  if (day - (state.lastDistressDay ?? -999) >= V37_DISTRESS_CD_DAYS && Math.random() < V37_DISTRESS_CHANCE){
+    const sc = v37DistressSceneFind();
+    if (sc && sc.fac){
       state.lastDistressDay = day;
-      openDistressModal(pick(cands));
+      openDistressModal(sc.fac, sc);
       return true;
     }
   }
   return false;
+}
+/* v3.9.66 — 우방 구원 요청이 실제로 열릴 수 있는 '진짜 현장'을 찾는다 (허공 팝업 금지)
+   (A) 진행 중인 세계 전쟁 해전(worldWars naval front)에 우방이 참전 중이고 내가 근해 참전 가능할 때
+   (B) 지도 위 우방 함대가 적·해적 함대와 V37_DISTRESS_FLEET_NEAR 이내에서 맞서고, 내 배도 현장 근처일 때 */
+const V37_DISTRESS_CD_DAYS = 30;       // 구원 요청 쿨다운(일) — 옛 8일
+const V37_DISTRESS_CHANCE = 0.015;     // 일일 확률 1.5% — 옛 5%
+const V37_DISTRESS_FLEET_NEAR = 110;   // 우방 함대 ↔ 적·해적 함대 거리(px)
+const V37_DISTRESS_PLAYER_NEAR = 260;  // 내 배 ↔ 현장 거리(px)
+function v37IsAllyFaction(f){
+  if (!state || !f || f === state.player.faction) return false;
+  if (!DIPLO_NATIONS.includes(f)) return false;
+  try {
+    if (diploRel(f) < V37_STATUS_ALLY_MIN) return false;
+    if (diploGetWanted(f).level !== 0) return false;
+    if (diploBand(f) === 'hostile') return false;
+  } catch (e){ return false; }
+  return true;
+}
+function v37DistressSceneFind(){
+  if (!state || !state.player) return null;
+  const pf = state.player.faction;
+  const px = state.player.x, py = state.player.y;
+  // (A) 세계 전쟁 해전 — 우방 편 참전, 내가 근해라 참전 가능
+  try {
+    if (state.worldWars && Array.isArray(state.worldWars.fronts) && typeof worldWarCanJoin === 'function'){
+      const fronts = state.worldWars.fronts.filter(f => f && f.kind === 'naval');
+      for (const f of fronts){
+        const allySide = v37IsAllyFaction(f.defender) ? 'defender' : (v37IsAllyFaction(f.attacker) ? 'attacker' : null);
+        if (!allySide) continue;
+        if (!worldWarCanJoin(f)) continue;
+        const fac = allySide === 'defender' ? f.defender : f.attacker;
+        const enemyFac = allySide === 'defender' ? f.attacker : f.defender;
+        return { src: 'worldwar', fac: fac, frontId: f.id, allySide: allySide, dist: 0,
+          enemy: { name: enemyFac + ' 함대', kind: v37KindFor(enemyFac), faction: enemyFac, img: v37ImgFor(enemyFac) } };
+      }
+    }
+  } catch (e){}
+  // (B) 지도 위 실제 함대 조우
+  const fleets = (state.aiFleets || []).filter(f => f && f.x != null && !f.sideQuestId);
+  if (!fleets.length) return null;
+  const allyFleets = fleets.filter(f => v37IsAllyFaction(f.faction));
+  if (!allyFleets.length) return null;
+  const foeFleets = fleets.filter(f => {
+    if (!f) return false;
+    if (f.kind === 'pirate') return true;
+    if (f.faction && f.faction !== pf && f.faction !== '무소속'){
+      try { return diploBand(f.faction) === 'hostile'; } catch (e){ return false; }
+    }
+    return false;
+  });
+  if (!foeFleets.length) return null;
+  let best = null;
+  allyFleets.forEach(a => {
+    foeFleets.forEach(e => {
+      if (a === e) return;
+      const dAE = (typeof wDist === 'function') ? wDist(a.x, a.y, e.x, e.y) : Math.hypot(a.x - e.x, a.y - e.y);
+      if (dAE > V37_DISTRESS_FLEET_NEAR) return;
+      const mx = (a.x + e.x) / 2, my = (a.y + e.y) / 2;
+      const dx = (typeof wrapDX === 'function') ? wrapDX(px - mx) : (px - mx);
+      const dP = Math.hypot(dx, py - my);
+      if (dP > V37_DISTRESS_PLAYER_NEAR) return;
+      if (!best || dP < best.dist){
+        best = { src: 'fleet', fac: a.faction, allyFleetId: a.id, allyCaptain: a.captain || a.name || null, foeFleetId: e.id, dist: dP,
+          enemy: { name: e.name || (e.captain || '해적 함대'), kind: e.kind || 'pirate', faction: e.faction || null, img: e.captainImg || null } };
+      }
+    });
+  });
+  return best;
 }
 
 function v37PunitiveBribeCost(fac){ const w = diploGetWanted(fac); return 120 + (w.level || 0) * 120; }
@@ -25053,17 +25402,21 @@ function v37PickDistressEnemy(){
   }
   return { name: '해적 포위대', kind: 'pirate', faction: null, img: 'drake' };
 }
-function openDistressModal(fac){
+function openDistressModal(fac, scene){
   if (!state || !fac) return;
   v37InitDiplomacy();
   fac = String(fac);
   if (fac === '무소속') return;   // 자유항·무소속 라벨은 외교 대상 아님
-  const enemy = v37PickDistressEnemy();
-  state.pendingDistress = { faction: fac, enemy };
+  const sc = scene || ((typeof v37DistressSceneFind === 'function') ? v37DistressSceneFind() : null) || null;
+  const enemy = (sc && sc.enemy) || v37PickDistressEnemy();
+  state.pendingDistress = { faction: fac, enemy, scene: sc };
+  const _where = (sc && sc.src === 'worldwar')
+    ? `🆘 ${esc(fac)} 함대가 <b>${esc(enemy.name)}</b>과 해전 중 — 해역이 코앞이다.`
+    : `🆘 ${esc(fac)} 함대가 <b>${esc(enemy.name)}</b>에 맞서고 있다 — 바로 눈앞이다.`;
   openSimpleModal(`🆘 ${fac} 구원 요청`, `
-    <div class="ev-head"><h3>🆘 ${esc(fac)} 상선 — 구원 요청</h3></div>
-    <div class="diplo-warn ally" id="distress-warn" data-faction="${esc(fac)}">🆘 ${esc(fac)} 상선이 <b>${esc(enemy.name)}</b>에게 포위됐다. 구하러 가겠는가?</div>
-    <p class="ev-text">포위된 배의 돛에는 <b>${esc(fac)}</b> 깃발이 나부낀다. 구원 승리 시 <b>우호도 +20 · 명성 +10 · 사은금 100~200냥</b>${state.superior ? ' · 공적 +5' : ''}.</p>
+    <div class="ev-head"><h3>🆘 ${esc(fac)} 함대 — 구원 요청</h3></div>
+    <div class="diplo-warn ally" id="distress-warn" data-faction="${esc(fac)}" data-src="${sc ? esc(sc.src) : ''}">${_where} 구하러 가겠는가?</div>
+    <p class="ev-text">포위된 배의 돛에는 <b>${esc(fac)}</b> 깃발이 나부킨다. 구원 승리 시 <b>우호도 +20 · 명성 +10 · 사은금 100~200냥</b>${state.superior ? ' · 공적 +5' : ''}.</p>
     <div class="wrap" id="distress-acts">
       <button class="primary" id="distress-help" onclick="v37DistressHelp()">⚔ 구원 참전</button>
       <button class="paper-btn" id="distress-pass" onclick="v37DistressPass()">🕊 지나치기</button>
@@ -25074,9 +25427,22 @@ function v37DistressHelp(){
   const d = state.pendingDistress || null;
   state.pendingDistress = null;
   closeGenericModal();
-  if (!d || !d.faction) return;
+  if (!d || !d.faction) return null;
+  const sc = d.scene || null;
+  // (A) 세계 전쟁 해전 — 그 편(우방)으로 즉시 참전 (worldWarJoin · 동맹군 전리품 분리 규칙)
+  if (sc && sc.src === 'worldwar' && sc.frontId && typeof worldWarJoin === 'function'){
+    const _f = (typeof worldWarFindFront === 'function') ? worldWarFindFront(sc.frontId) : null;
+    if (_f && (!worldWarCanJoin || worldWarCanJoin(_f))){
+      const r = worldWarJoin(sc.frontId, sc.allySide || 'defender');
+      if (r) return r;
+    }
+    toast('⚔ 해전 해역이 멀어 참전할 수 없다', 2200);
+    return null;
+  }
+  // (B) 지도 위 실제 함대 조우 — 그 적·해적 함대와 해전
   const enemy = d.enemy || { name: '해적 포위대', kind: 'pirate', faction: null, img: 'drake' };
   startNavalBattle(enemy.name, null, { kind: enemy.kind, faction: enemy.faction || null, img: enemy.img || 'drake', distress: { faction: d.faction } });
+  return null;
 }
 function v37DistressPass(){
   const d = state.pendingDistress || null;
@@ -25301,6 +25667,7 @@ window.__v37 = {
   v37RepairCost, v37DiploAction, v37DiploBtnText, V37_DIPLO_COST, V37_GIFT_TIERS, V37_GIFT_COOLDOWN, V37_TRUCE_DAYS, diploRepair, v37BribeCost, v37PunitiveBribeCost,
   v37BestAllyNear, v37NavalAllySpec, v37LandAllySpec, v37AdvanceDayCheck,
   v37KindFor, v37ImgFor, v37FactionNavalLook,
+  v37IsAllyFaction, v37DistressSceneFind, V37_DISTRESS_CD_DAYS, V37_DISTRESS_CHANCE, V37_DISTRESS_FLEET_NEAR, V37_DISTRESS_PLAYER_NEAR,
   v37SiegeRetreat, v37PortBanOf, v37PortBanDaysLeft, V37_SIEGE_BAN_DAYS
 };
 
@@ -34427,7 +34794,13 @@ const AI_FLEET_SLOTS = [
   { id:'f16', baseName:'기니 해안 해적단', title:'', kind:'pirate', faction:null, captainId:null, area:'af', region:'mea', anchor:'elmina', angle:190, dist:64, patrolR:58, dx:-0.18, dy:0.14 },
   // 아메리카 (1 추가) · 오세아니아·태평양 (1)
   { id:'f17', baseName:'남미 태평양 사략선', title:'', kind:'pirate', faction:null, captainId:null, area:'am', region:'am', anchor:'callao', angle:220, dist:65, patrolR:58, dx:-0.2, dy:-0.12 },
-  { id:'f18', baseName:'남태평양 원양 탐험대', title:'', kind:'trade', faction:null, captainId:null, area:'oc', region:'oc', anchor:'sydney', angle:110, dist:70, patrolR:64, dx:0.2, dy:0.1 }
+  { id:'f18', baseName:'남태평양 원양 탐험대', title:'', kind:'trade', faction:null, captainId:null, area:'oc', region:'oc', anchor:'sydney', angle:110, dist:70, patrolR:64, dx:0.2, dy:0.1 },
+  // v3.9.66 — 해역별 실제 해적·왜구·바르바리 해적 보강 (동아시아·동남아·인도양·지중해·카리브)
+  { id:'f19', baseName:'왜구 약탈선단', title:'', kind:'pirate', faction:null, captainId:null, area:'ea', region:'ea', anchor:'tsushima', angle:215, dist:40, patrolR:36, dx:-0.18, dy:0.12 },
+  { id:'f20', baseName:'남중국해 해적단', title:'', kind:'pirate', faction:null, captainId:null, area:'sea', region:'sea', anchor:'palembang', angle:45, dist:66, patrolR:54, dx:0.18, dy:0.14 },
+  { id:'f21', baseName:'말라바르 해적단', title:'', kind:'pirate', faction:null, captainId:null, area:'inme', region:'in', anchor:'calicut', angle:250, dist:62, patrolR:54, dx:-0.18, dy:-0.14 },
+  { id:'f22', baseName:'바르바리 해적단', title:'', kind:'pirate', faction:null, captainId:null, area:'af', region:'mea', anchor:'algiers', angle:25, dist:58, patrolR:50, dx:0.16, dy:-0.12 },
+  { id:'f23', baseName:'카리브 사략선', title:'', kind:'pirate', faction:null, captainId:null, area:'am', region:'am', anchor:'santodomingo', angle:205, dist:62, patrolR:56, dx:-0.18, dy:0.12 }
 ];
 
 /* 외형 — v3.9.32: heroId 없는 유명 함장도 역사화풍 초상(PORTRAITS_PATROL)을 쓰고, 초상이 없을 때만 이니셜 카드 SVG 로 폴백 */
@@ -35685,6 +36058,32 @@ function crewAssignedSet(){
   return s;
 }
 function crewLoyaltyText(name){ return `충성 ${officerLoyaltyOf(name)}`; }
+/* v3.9.66 — 부하 충성도 증감 원인 (일일 틱 규칙 그대로) + 30 이하 이탈 경고 1줄 */
+function officerLoyaltyReasons(name){
+  const out = [];
+  if (!state || !name) return out;
+  if ((state.morale || 0) < 28) out.push({ t: '사기 저하 −0.6/일', d: -0.6 });
+  else if ((state.morale || 0) >= 65 && crewIsAssigned(name)) out.push({ t: '안정 +0.12/일', d: 0.12 });
+  if ((state.silver || 0) < 20) out.push({ t: '은화 부족 −0.15/일', d: -0.15 });
+  if (!crewIsAssigned(name) && officerLoyaltyOf(name) > CREW_IDLE_FLOOR) out.push({ t: '보직 대기 −1/7일', d: -1 / 7 });
+  return out;
+}
+function officerLoyaltyReasonText(name){
+  const rs = officerLoyaltyReasons(name);
+  if (!rs.length) return '변동 없음 (안정)';
+  return rs.map(r => r.t).join(' · ');
+}
+function officerLoyaltyReasonHtml(name){
+  const rs = officerLoyaltyReasons(name);
+  const neg = rs.some(r => r.d < 0);
+  const cls = rs.length ? (neg ? 'loy-reason dn' : 'loy-reason up') : 'loy-reason flat';
+  const icon = neg ? '📉' : (rs.length ? '📈' : '•');
+  return `<div class="${cls}" data-loy-reason="${esc(rs.map(r => r.t).join('|'))}">${icon} ${esc(officerLoyaltyReasonText(name))}</div>`;
+}
+function officerLoyaltyDesertBadge(name){
+  if (officerLoyaltyOf(name) <= CREW_DESERT_LOYALTY) return '<span class="loy-danger" data-loy-danger="1">⚠ 이탈 위험</span>';
+  return '';
+}
 function crewCaptainWarnHtml(name){
   const l = officerLoyaltyOf(name);
   if (l < CREW_DESERT_LOYALTY) return '<span class="cap-warn">⚠ 불복·탈주 위험</span>';
@@ -35709,6 +36108,7 @@ function openDismissConfirm(name){
   const remain = m ? Math.max(0, (m.endDay || 0) - (state.dayCount || 0)) : 0;
   const html =
     `<div class="dm-head">${ROLE_ICON[t.role] || '👤'} <b>${esc(name)}</b> <span class="badge" style="background:#5c4a72;color:#fff;">${esc(t.role)}</span> ${loyaltyBadge(name)}</div>` +
+    `<div class="dm-loy" id="dismiss-loy-reason">${officerLoyaltyReasonHtml(name)}</div>` +
     `<p class="dm-line">${esc(josa(name, '을/를'))} 해고하면 함대에서 떠나며 <b>선실·함장 배정이 모두 해제</b>됩니다. 퇴직금은 없습니다.</p>` +
     `<p class="dm-line">다시 부르려면 주점에서 새로 영입해야 하고, 충성도는 새로 매겨집니다.</p>` +
     (m ? `<p class="dm-warn" id="dismiss-lock">🛰 파견 중${crewMissionEscortOf(m, name) ? '(호위)' : ''} — ${esc(crewMissionShipOf(m, name))} · ${esc(def.name)} · D-${remain} · 귀환 후 해고할 수 있습니다</p>` : '') +
@@ -37557,8 +37957,8 @@ const VOYAGE_EVENTS = [
   { id:'drift_ship', ttl:'표류 상선 구조', tag:'🌊 파도 위 · 부서진 돛', scene:'돛대가 꺾인 상선이 파도에 흔들린다. 선원들이 손을 흔들며 살려 달라고 외친다.', lines:[
       { s:'npc', who:'갑판장', t:'저 상선, 식수와 군량이 떨어져 보입니다. 구조하시겠습니까?' } ],
     choices:[
-      { label:'구조한다', sub:'군량 −12 · 식수 −8 → 은화 +60 · 명성 +3 · 단서 +1', fx:{ rice:-12, water:-8, silver:60, rep:3, relic:1 }, result:'상선 선원들이 보답으로 은화와 낡은 항해 문서를 건넸다.' },
-      { label:'물자만 건넨다', sub:'군량 −6 → 명성 +1', fx:{ rice:-6, rep:1 }, result:'상선은 간신히 항구로 향했다. 선원들이 고개를 숙였다.' },
+      { label:'구조한다', sub:'군량 −16 · 식수 −10 → 은화 +50 · 명성 +4 · 단서 +1', fx:{ rice:-16, water:-10, silver:50, rep:4, relic:1 }, result:'상선 선원들이 보답으로 은화와 낡은 항해 문서를 건넸다. 구조에 군량과 식수가 넉넉히 들었다.' },
+      { label:'물자만 건넨다', sub:'군량 −6 → 명성 +2 · 사기 +1', fx:{ rice:-6, rep:2, morale:1 }, result:'상선은 간신히 항구로 향했다. 선원들이 고개를 숙이고 고마워했다.' },
       { label:'지나친다', sub:'변화 없음', fx:{}, result:'상선의 외침이 파도에 잦아들었다.' }
     ] },
   { id:'smuggler', ttl:'밀수 상단의 거래 제안', tag:'🏴 밤바다 · 검은 돛', scene:'등불을 끈 배가 나란히 붙어 향신료 상자를 내민다. 밀수 상단의 두목이 웃고 있다.', lines:[
@@ -37566,7 +37966,7 @@ const VOYAGE_EVENTS = [
     choices:[
       { label:'향신료를 산다', sub:'은화 −60 → 향신료 8개', fx:{ silver:-60, goods:{ id:'spice', qty:8 } }, result:'향신료 상자 8개가 갑판에 내려졌다. 값은 항구보다 훨씬 쌌다.' },
       { label:'절반만 사고 나눈다', sub:'은화 −30 → 향신료 4개', fx:{ silver:-30, goods:{ id:'spice', qty:4 } }, result:'향신료 4개만 받고 밀수 상단의 이름은 묻지 않았다.' },
-      { label:'밀수 상단을 단속한다', sub:'명성 +4 · 사기 −2', fx:{ rep:4, morale:-2 }, result:'관청에 알렸다. 상단은 달아났지만 선원들은 씁쓸해했다.' }
+      { label:'밀수 상단을 단속한다', sub:'명성 +5 · 사기 −2 · 은화 +45 (압수)', fx:{ rep:5, morale:-2, silver:45 }, result:'관청에 알리고 밀수품을 압수했다. 상단은 달아났지만 선원들은 씁쓸해했다.' }
     ] },
   { id:'fog_flow', ttl:'짙은 해무와 기류', tag:'🌫 해무 · 회색 수평선', scene:'앞이 보이지 않는 해무가 배를 덮친다. 돛대 위에서 기류가 거세게 흔들린다.', lines:[
       { s:'npc', who:'항해사', t:'해무를 우회하면 안전하지만 늦어집니다. 뚫으면 빠르지요.' } ],
@@ -37577,8 +37977,8 @@ const VOYAGE_EVENTS = [
   { id:'hidden_isle', ttl:'잊힌 섬의 식수와 약초', tag:'🏝 무인도 · 하얀 모래', scene:'지도에 없는 작은 섬이 보인다. 바위 틈에 약초가 자라고 담수도 들린다.', lines:[
       { s:'npc', who:'갑판장', t:'들러서 채우면 하루가 늦어집니다. 어쩌시겠습니까?' } ],
     choices:[
-      { label:'식수와 약초를 채집한다', sub:'식수 +30 · 사기 +3 · 피로 −4', fx:{ water:30, morale:3, fatigue:-4 }, result:'식수통을 채우고 약초를 말렸다. 선원들의 얼굴에 핏기가 돌았다.' },
-      { label:'이슬만 받아 간다', sub:'식수 +10', fx:{ water:10 }, result:'돛천에 맺힌 이슬과 빗물을 짜서 식수를 조금 늘렸다.' },
+      { label:'식수와 약초를 채집한다', sub:'식수 +30 · 사기 +3 · 피로 +4 · 내구 −4 (하루 정박)', fx:{ water:30, morale:3, fatigue:4, shipHp:-4 }, result:'식수통을 채우고 약초를 말렸다. 하루를 섬에서 보내 선원들이 지쳤고, 배를 대다 선저가 긁혔다.' },
+      { label:'이슬만 받아 간다', sub:'식수 +10 · 피로 −1', fx:{ water:10, fatigue:-1 }, result:'돛천에 맺힌 이슬과 빗물을 짜서 식수를 조금 늘렸다. 잠시 쉬어 간 덕에 피로가 덜했다.' },
       { label:'항로를 서두른다', sub:'변화 없음', fx:{}, result:'섬은 금세 뒤로 멀어졌다. 아쉬움은 파도가 삼켰다.' }
     ] },
   { id:'wanderer_chart', ttl:'떠돌이 항해사의 낡은 해도', tag:'📜 작은 포구 · 등불 아래', scene:'낡은 해도를 든 떠돌이 항해사가 배를 불러 세운다. 해도 가장자리에 새 표시가 있다.', lines:[
@@ -37593,7 +37993,7 @@ const VOYAGE_EVENTS = [
     choices:[
       { label:'은화로 회유한다', sub:'은화 −50 · 무사 통과', fx:{ silver:-50 }, result:'은화 주머니를 던져 주자 해적들은 사라졌다.' },
       { label:'돛을 돌려 피한다', sub:'사기 −3 · 내구 −4', fx:{ morale:-3, shipHp:-4 }, result:'급히 돛을 돌리다 선체가 부딪혔다. 해적의 웃음이 뒤로 멀어졌다.' },
-      { label:'맞서 싸운다', sub:'내구 −8 · 명성 +4 · 은화 +30', fx:{ shipHp:-8, rep:4, silver:30 }, result:'포격 한 번에 해적 척후선이 달아났다. 노획물에서 은화가 나왔다.' }
+      { label:'맞서 싸운다', sub:'해전 — 해적 척후선과 실제 교전 (승리 시 전리품)', fx:{}, battle:{ name:'해적 척후선', opts:{ kind:'pirate' } }, result:'해적 척후선이 포문을 열고 달려든다 — 실제 해전으로 이어진다.' }
     ] },
   { id:'crew_morale', ttl:'갑판 위 선원들의 사기 저하', tag:'🍲 갑판 · 저녁 종소리', scene:'며칠째 같은 건어와 마른 빵이다. 선원들이 갑판에 기대어 말수가 줄었다.', lines:[
       { s:'npc', who:'보급관', t:'만찬을 한 번 베풀면 사람들이 살아납니다. 군량이 넉넉지는 않지만요.' } ],
@@ -37604,8 +38004,9 @@ const VOYAGE_EVENTS = [
   { id:'foreign_merchant', ttl:'동방·서방 상인과의 교환', tag:'🛶 외해 · 낯선 배 한 척', scene:'낯선 화물을 실은 상선이 나란히 붙는다. 선원이 익숙한 말로 값을 부른다.', lines:[
       { s:'npc', who:'낯선 상인', t:'유리를 주면 차를 드리지요. 차를 주면 비단을 드리고.' } ],
     choices:[
-      { label:'유리를 건네고 차를 받는다', sub:'은화 −30 → 차 6개', fx:{ silver:-30, goods:{ id:'tea', qty:6 } }, result:'유리·거울과 차(茶) 상자를 맞바꿨다.' },
-      { label:'차를 주고 비단을 받는다', sub:'은화 −20 → 비단 3개', fx:{ silver:-20, goods:{ id:'silk', qty:3 } }, result:'차 상자와 비단 세 필을 맞바꿨다.' },
+      { label:'유리를 건네고 차를 받는다', sub:'유리 1개 → 차 3개 (보유 화물 확인)', requires:{ glass:1 }, fx:{ cargoTake:{ glass:1 }, goods:{ id:'tea', qty:3 } }, result:'유리·거울 한 점과 차(茶) 상자 세 개를 맞바꿨다.' },
+      { label:'차를 주고 비단을 받는다', sub:'차 2개 → 비단 1개 (보유 화물 확인)', requires:{ tea:2 }, fx:{ cargoTake:{ tea:2 }, goods:{ id:'silk', qty:1 } }, result:'차 상자 두 개와 비단 한 필을 맞바꿨다.' },
+      { label:'은화로 차를 산다', sub:'은화 −80 → 차 2개', fx:{ silver:-80, goods:{ id:'tea', qty:2 } }, result:'은화 80냥을 내고 차 상자 두 개를 샀다.' },
       { label:'거래를 사양한다', sub:'변화 없음', fx:{}, result:'상선은 곧 다른 돛을 향해 떠났다.' }
     ] },
   { id:'star_gaze', ttl:'별자리 관측의 호기', tag:'🌌 밤하늘 · 맑은 물결', scene:'구름이 걷히고 쏟아질 듯한 별이 수평선 위를 덮었다. 항해사들이 하늘을 올려다본다.', lines:[
@@ -37623,7 +38024,7 @@ const VOYAGE_EVENTS = [
   { id:'fishing_advice', ttl:'어부의 항구 소문', tag:'🎣 작은 포구 · 어부의 배', scene:'작은 어부 배가 배 옆에 붙어 환하게 웃는다. 손에는 방금 잡은 고기가 들려 있다.', lines:[
       { s:'npc', who:'늙은 어부', t:'바다 일 이야기를 나누면, 앞 항구 소식을 알려 드리지요.' } ],
     choices:[
-      { label:'소문을 듣는다', sub:'은화 −10 · 명성 +1 · 문서·단서 +1', fx:{ silver:-10, rep:1, relic:1 }, result:'어부의 말 속에서 다음 항구의 소문과 작은 쪽지 한 장을 얻었다.' },
+      { label:'소문을 듣는다', sub:'은화 −28 · 명성 +1 · 문서·단서 +1', fx:{ silver:-28, rep:1, relic:1 }, result:'어부의 말 속에서 다음 항구의 소문과 작은 쪽지 한 장을 얻었다. 삯으로 은화를 넉넉히 건넸다.' },
       { label:'생선을 사서 나눈다', sub:'은화 −15 · 사기 +4', fx:{ silver:-15, morale:4 }, result:'싱싱한 생선이 갑판에 오르자 저녁의 웃음소리가 커졌다.' },
       { label:'손을 흔들고 지나친다', sub:'변화 없음', fx:{}, result:'어부는 배를 돌려 고기잡이로 돌아갔다.' }
     ] },
@@ -38157,8 +38558,10 @@ function campaignOpenVoyageEvent(forceId){
   ve.legEvents = (ve.legEvents || 0) + 1;
   ve.count = (ve.count || 0) + 1;
   const lines = campaignDialogueLinesHtml(E.lines || []);
-  const btns = (E.choices || []).map((c, i) =>
-    `<button class="paper-btn" id="cmp-ev-choice-${i}" data-idx="${i}" onclick="campaignVoyagePick(${i})"><b>${esc(c.label)}</b><span class="sc-sub">${esc(c.sub || '')}</span></button>`).join('');
+  const btns = (E.choices || []).map((c, i) => {
+    const ok = (typeof campaignChoiceAvailable === 'function') ? campaignChoiceAvailable(c) : true;
+    return `<button class="paper-btn" id="cmp-ev-choice-${i}" data-idx="${i}" ${ok ? '' : 'disabled'} data-req="${ok ? '' : esc(campaignChoiceReqText(c))}" onclick="campaignVoyagePick(${i})"><b>${esc(c.label)}</b><span class="sc-sub">${esc(c.sub || '')}${ok ? '' : ' · 보유 화물 부족'}</span></button>`;
+  }).join('');
   const html = `<div class="cmp-ev" id="cmp-voyage-event" data-ev="${esc(E.id)}">
       <div class="celeb-dlg">
         <div class="celeb-dlg-top"><span class="celeb-scene-tag">${esc(E.tag || ('🧭 ' + E.ttl))}</span><span class="celeb-dots"><i class="on now"></i></span></div>
@@ -38198,6 +38601,20 @@ function campaignApplyVoyageFx(fx){
     ve.speedUntilDay = Math.max(ve.speedUntilDay || 0, (state.dayCount || 0) + fx.speed);
     parts.push(fx.speed + '일 항속 +8%');
   }
+  if (fx.cargoTake){   // v3.9.66 — 실제 보유 화물 차감 (물물교환)
+    const _tk = [];
+    Object.keys(fx.cargoTake || {}).forEach(gid => {
+      const want = fx.cargoTake[gid] || 0;
+      const have = (state.cargo && state.cargo[gid]) || 0;
+      const q = Math.min(want, have);
+      if (q > 0){
+        state.cargo[gid] = have - q;
+        if (state.cargo[gid] <= 0){ delete state.cargo[gid]; if (state.cargoCost) delete state.cargoCost[gid]; }
+        _tk.push((typeof goodName === 'function' ? goodName(gid) : gid) + ' −' + q);
+      }
+    });
+    if (_tk.length) parts.push(_tk.join(' · '));
+  }
   if (fx.goods && fx.goods.id){
     const room = Math.max(0, cargoCapNow() - cargoUsed());
     const q = Math.min(fx.goods.qty || 0, room);
@@ -38227,12 +38644,36 @@ function campaignApplyVoyageFx(fx){
   }
   return { parts: parts, text: parts.join(' · ') };
 }
+/* v3.9.66 — 선택지 requires: 보유 화물 확인 (없으면 비활성·거절) */
+function campaignChoiceAvailable(ch){
+  if (!ch || !ch.requires) return true;
+  if (!state) return false;
+  return Object.keys(ch.requires).every(gid => ((state.cargo && state.cargo[gid]) || 0) >= ch.requires[gid]);
+}
+function campaignChoiceReqText(ch){
+  if (!ch || !ch.requires) return '';
+  return Object.keys(ch.requires).map(gid => (typeof goodName === 'function' ? goodName(gid) : gid) + ' ' + ch.requires[gid] + '개 필요').join(' · ');
+}
 function campaignVoyagePick(idx){
   if (!state) return;
   const E = VOYAGE_EVENTS.find(e => e.id === state._voyageEvId);
   if (!E) return;
   const ch = E.choices && E.choices[idx]; if (!ch) return;
+  if (!campaignChoiceAvailable(ch)){   // v3.9.66 — 화물 부족 시 거절
+    if (typeof toast === 'function') toast('📦 보유 화물 부족 — ' + campaignChoiceReqText(ch), 2400);
+    return;
+  }
   const res = campaignApplyVoyageFx(ch.fx || {});
+  if (ch.battle){   // v3.9.66 — 선택지 → 실제 해전 연결 (해적 척후선 조우 '맞서 싸운다')
+    addLog('🧭 ' + E.ttl + ' — ' + ch.label + (res.text ? ' (' + res.text + ')' : ''));
+    renderHUD(true); saveGame(true);
+    if (typeof startNavalBattle === 'function'){
+      closeGenericModal();
+      const b = ch.battle;
+      startNavalBattle(b.name || '해적 척후선', null, Object.assign({ kind: 'pirate' }, b.opts || {}));
+      return { battle: true };
+    }
+  }
   addLog('🧭 ' + E.ttl + ' — ' + ch.label + (res.text ? ' (' + res.text + ')' : ''));
   const html = `<div class="cmp-ev" id="cmp-voyage-result" data-ev="${esc(E.id)}" data-choice="${idx}">
       <div class="celeb-dlg">
@@ -38769,7 +39210,8 @@ function royalEdictSuperiorHtml(){
     : `📜 <b>어명 임무</b> — ${esc(_who)}의 명이 <b>${esc(state.superior.name)}</b>을 거쳐 내려온다`;
   if (!ed){
     const cd = Math.max(0, (re.cooldownUntilDay || 0) - (state.dayCount || 0));
-    return `<div class="ps-note" id="sv-royal-edict">${head} · 다음 하달까지 <b>${cd}일</b></div>`;
+    const _wait = cd > 0 ? `다음 하달까지 <b>${cd}일</b>` : '<b>전시·역사 사건 대기 중</b>';   // v3.9.66 — 쿨다운 0일이면 '0일' 대신 대기 문구
+    return `<div class="ps-note" id="sv-royal-edict">${head} · ${_wait}</div>`;
   }
   const st = re.active
     ? ('진행 중 · ' + royalEdictProgressShort(ed) + ' · D-' + Math.max(0, (ed.deadlineDay || 0) - (state.dayCount || 0)))
@@ -38790,7 +39232,7 @@ function royalEdictModalHtml(){
     let why;
     if (state.superior && !ch) why = '편대장 이상부터 어명이 내려온다 — 지금은 상관 동행으로 공적을 쌓으라.';
     else if (!ch) why = '독립 항해자 — 명성 25 이상이면 궁정 파발이 왕명을 전한다.';
-    else why = `다음 하달까지 ${cd}일`;
+    else why = cd > 0 ? `다음 하달까지 ${cd}일` : '전시·역사 사건 대기 중';   // v3.9.66 — 쿨다운 0일 표기 제거
     return { title: '👑 왕명·칙령 — ' + _who, html: `<div class="re-panel" id="re-panel" data-state="none"><div class="ps-note" id="re-none">${esc(why)}</div></div>` };
   }
   const ch = ed.channel;
@@ -39143,9 +39585,13 @@ function worldWarTryPreemptSiege(opts){
 }
 
 /* ---------- 결산·소유권 변경 ---------- */
+/* v3.9.66 — NPC 역공 방어력·자동 결산 = 포위 원정군(세력 전력 + 원정 기본) vs 본국 수비대(세력 전력 + 요새 등급·치안) */
+const WW_SIEGE_ATTACK_BASE = 22;   // 포위 원정군 기본 전력 (원정 규모 상수)
+const WW_SIEGE_DEF_BASE = 4;       // 수성 측 기본 보정 (지형·성벽)
 function worldWarSiegeOutcome(f){
-  const ap = worldWarFactionPower(f.attacker) + (f.preempt ? 6 : 0) + Math.random() * 14;
-  const dp = worldWarFactionPower(f.defender) + (f.defender === state.player.faction ? 12 : 6) + Math.random() * 14;
+  const port = f.portId ? getPort(f.portId) : null;
+  const ap = worldWarFactionPower(f.attacker) + WW_SIEGE_ATTACK_BASE + (f.preempt ? 6 : 0) + Math.random() * 14;
+  const dp = worldWarFactionPower(f.defender) + WW_SIEGE_DEF_BASE + (port ? portGarrisonPower(port) : 0) + Math.random() * 14;
   return ap > dp;
 }
 function worldWarNavalOutcome(f){
@@ -39153,6 +39599,96 @@ function worldWarNavalOutcome(f){
   const dp = worldWarFactionPower(f.defender) + Math.random() * 16;
   return ap >= dp;
 }
+/* ============================================================================
+   v3.9.66 — 전시 경제 (공성·해전 항구 + 인접 항구 전시 시세) · 점령 항구 재건기 · 본국 수비대
+============================================================================ */
+const WW_WAR_GOODS = ['rice', 'sulfur', 'iron'];   // 식량(쌀) · 화약 원료(유황) · 철
+const WW_WAR_PRICE_NEAR = 230;                     // 인접 항구 판정 거리(world px)
+const WW_WAR_MULT_TARGET = 1.30;                   // 공성·해전 당사 항구 +30%
+const WW_WAR_MULT_NEAR = 1.15;                     // 인접 항구 +15%
+const PORT_REBUILD_DAYS_MIN = 15, PORT_REBUILD_DAYS_MAX = 30;   // 재건 기간(일)
+const PORT_REBUILD_STAB_DROP = 18;                 // 점령 직후 치안 하락(%p)
+const PORT_REBUILD_TARIFF_CUT = 0.03;              // 재건기 관세(세율) −3%p
+
+/* 진행 중 전선(공성 대상 항구 · 해전 해역 항구)과의 관계 — 당사 항구 / 인접 항구 */
+function worldWarPortWarInfo(p){
+  if (!state || !p) return null;
+  const w = worldWarsEnsure(); if (!w) return null;
+  const day = state.dayCount || 0;
+  const fronts = w.fronts.filter(f => f && (f.endDay == null || day < f.endDay));
+  if (!fronts.length) return null;
+  const px = (p.dockX != null ? p.dockX : p.x), py = (p.dockY != null ? p.dockY : p.y);
+  for (const f of fronts){
+    if (f.kind === 'siege' && f.portId === p.id) return { kind:'siege', mult: WW_WAR_MULT_TARGET, where:'target', front:f };
+    if (f.kind === 'naval' && f.areaPortId === p.id) return { kind:'naval', mult: WW_WAR_MULT_TARGET, where:'target', front:f };
+  }
+  for (const f of fronts){
+    const tp = (f.kind === 'siege') ? getPort(f.portId) : (f.areaPortId ? getPort(f.areaPortId) : null);
+    if (!tp || tp.id === p.id) continue;
+    const tx = (tp.dockX != null ? tp.dockX : tp.x), ty = (tp.dockY != null ? tp.dockY : tp.y);
+    const d = (typeof wDist === 'function') ? wDist(tx, ty, px, py) : Math.hypot(tx - px, ty - py);
+    if (d <= WW_WAR_PRICE_NEAR) return { kind:f.kind, mult: WW_WAR_MULT_NEAR, where:'near', front:f, withPort: tp.id };
+  }
+  return null;
+}
+function worldWarIsWarGood(goodId){ return WW_WAR_GOODS.includes(goodId); }
+function worldWarPriceMult(p, goodId){
+  if (!WW_WAR_GOODS.includes(goodId)) return 1;
+  const wi = worldWarPortWarInfo(p);
+  return wi ? wi.mult : 1;
+}
+
+/* ---------- 점령 항구 재건기: 치안·세율 일시 하락 → 기간 종료 시 회복 ---------- */
+function portRebuildActive(p){ return !!(p && p.rebuildUntil && ((state && state.dayCount) || 0) < p.rebuildUntil); }
+function portRebuildDaysLeft(p){ return portRebuildActive(p) ? Math.max(0, (p.rebuildUntil || 0) - ((state && state.dayCount) || 0)) : 0; }
+function portRebuildBegin(port, opts){
+  if (!port || !state) return null;
+  opts = opts || {};
+  const day = state.dayCount || 0;
+  const dur = opts.dur || randInt(PORT_REBUILD_DAYS_MIN, PORT_REBUILD_DAYS_MAX);
+  const drop = Math.min(port.stability || 0, opts.drop != null ? opts.drop : PORT_REBUILD_STAB_DROP);
+  port.stability = Math.max(0, (port.stability || 0) - drop);
+  port.rebuildUntil = day + dur;
+  port.rebuildDrop = drop;
+  port.rebuildFrom = port.owner || null;
+  return { dur, drop, until: port.rebuildUntil };
+}
+function portRebuildDayTick(){   // 매일 — 재건 기간이 끝난 항구 치안 회복
+  if (!state || !Array.isArray(state.ports)) return 0;
+  const day = state.dayCount || 0;
+  let n = 0;
+  state.ports.forEach(p => {
+    if (!p || !p.rebuildUntil || day < p.rebuildUntil) return;
+    p.stability = clamp((p.stability || 0) + (p.rebuildDrop || 0), 0, 100);
+    delete p.rebuildUntil; delete p.rebuildDrop; delete p.rebuildFrom;
+    n++;
+  });
+  return n;
+}
+
+/* ---------- 본국 수비대 (모든 소속국 항구 = 나라 소유 · 유지비 0냥 · 조정 소관) ---------- */
+function portGarrisonGrade(p){ if (!p) return 1; return (typeof lbFortressGradeOf === 'function') ? lbFortressGradeOf(p) : 1; }
+function portGarrisonSpec(p){
+  const g = portGarrisonGrade(p);
+  if (typeof lbSiegeGarrisonSpec === 'function') return lbSiegeGarrisonSpec(g);
+  return [{ type:'spear', soldiers:50 }, { type:'musket', soldiers:56 }, { type:'musket', soldiers:34 }];
+}
+function portGarrisonSize(p){ return portGarrisonSpec(p).reduce((a, u) => a + ((u && u.soldiers) || 0), 0); }
+function portGarrisonPower(p){   // NPC 역공·자동 결산 방어 전력 = 수비대 규모 × (요새 등급 + 치안/안정도)
+  if (!p) return 0;
+  const size = portGarrisonSize(p);
+  const st = clamp(p.stability != null ? p.stability : 60, 0, 100);
+  return Math.round(size * (0.095 + 0.06 * (st / 100)));   // Lv1 치안60 18 · Lv2 23 · Lv3 26 (치안 30~100 에서 ±5)
+}
+function portGarrisonBadgeHtml(p){
+  if (!p) return '';
+  const g = portGarrisonGrade(p), F = (typeof LB_FORTRESS !== 'undefined' && LB_FORTRESS[g]) || null;
+  const n = portGarrisonSize(p);
+  const st = Math.round(p.stability || 0);
+  const gname = F ? (' ' + F.name) : '';
+  return `<span class="ps-badge" id="office-garrison-badge" data-garrison="${n}" data-grade="${g}" data-stability="${st}">🛡️ 본국 수비대 ${n}명 (요새 Lv.${g}${gname} · 치안 ${st}%)</span><span class="tiny" id="office-garrison-note"> 나라 소관 · 유지비 0냥 · 점령 시 자동 주둔</span>`;
+}
+
 function worldWarAfterOwnerChange(port, front){
   if (!port || !front || !state || !state.player) return;
   const pf = state.player.faction;
@@ -39190,6 +39726,8 @@ function worldWarResolveFront(front, opts){
     if (attackerWins && !blocked){
       port.owner = front.attacker;
       out.ownerChanged = true; out.attackerWins = true; out.winner = front.attacker;
+      const _rb = portRebuildBegin(port);   // v3.9.66 — 공성 점령 → 치안·세율 일시 하락 + 재건기
+      if (_rb) out.rebuild = _rb;
       worldWarAfterOwnerChange(port, front);
       out.text = '⚔ ' + port.name + ' 함락 — ' + front.attacker + '이(가) ' + front.defender + '에게서 빼앗았다';
     } else {
@@ -39243,6 +39781,8 @@ function worldWarPlayerJoinFinish(front, playerSide, win){
     if (front.kind === 'siege' && out.winner === front.attacker){
       if (port && port.owner === front.defender && !worldWarIsProtectedPort(port, front.defender)){
         port.owner = front.attacker; out.ownerChanged = true;
+        const _rb = portRebuildBegin(port);   // v3.9.66 — 공성 함락 → 재건기
+        if (_rb) out.rebuild = _rb;
         worldWarAfterOwnerChange(port, front);
       }
     }
@@ -39341,6 +39881,7 @@ function worldWarDrawMarkers(c, w, h){
       if (!placed.some(q => rx < q.x + q.w && rx + rw > q.x && ry < q.y + q.h && ry + rh > q.y)) break;
       ty += 22;
     }
+    if (typeof mapDodgeToolbar === 'function'){ const _d = mapDodgeToolbar(tx - 4, ty - 10, tw + 8, 20); if (_d.dodged){ tx = _d.x + 4; ty = _d.y + 10; } }   // v3.9.66 — 우측 툴바와 겹치지 않게
     placed.push({ x: tx - 4, y: ty - 10, w: tw + 8, h: 20 });
     c.fillStyle = 'rgba(22,10,8,0.88)';
     if (c.roundRect){ c.beginPath(); c.roundRect(tx - 4, ty - 10, tw + 8, 20, 5); c.fill(); } else c.fillRect(tx - 4, ty - 10, tw + 8, 20);
@@ -39356,7 +39897,8 @@ function worldWarDrawMarkers(c, w, h){
       c.font = 'bold 11px sans-serif'; c.textAlign = 'left';
       const jw = c.measureText(jt).width;
       let jx = tx + tw + 8; if (jx + jw + 4 > w) jx = Math.max(4, tx - jw - 10);
-      const jy = ty;
+      let jy = ty;
+      if (typeof mapDodgeToolbar === 'function'){ const _d = mapDodgeToolbar(jx - 4, jy - 9, jw + 8, 18); if (_d.dodged){ jx = _d.x + 4; jy = _d.y + 9; } }   // v3.9.66 — ⚔ 참전 배지 툴바 회피
       c.fillStyle = 'rgba(22,58,30,0.95)';
       if (c.roundRect){ c.beginPath(); c.roundRect(jx - 4, jy - 9, jw + 8, 18, 5); c.fill(); } else c.fillRect(jx - 4, jy - 9, jw + 8, 18);
       c.strokeStyle = '#8ff0a4'; c.lineWidth = 1.6; c.stroke();
@@ -39445,8 +39987,17 @@ function worldWarJoin(frontId, side){
     const port = getPort(f.portId); if (!port) return null;
     if (sd === 'attacker'){
       startSiegeBattle(port.id, { worldWarId: f.id, wwPlayerSide: 'attacker' });
-    } else {
+    } else if (state.docked === true && state.player.curPort === port.id){
+      // v3.9.66 — 공성 시작 전부터 성안에 정박 중: 성내 수성전 (성문·성벽 안에서 방어)
       startSiegeDefense(port.id, { besieger: f.attacker, worldWarId: f.id, wwPlayerSide: 'defender', allyDefend: true });
+    } else {
+      // v3.9.66 — 공성 진행 중 외부(바다)에서 달려온 참전: 성안 순간이동 없이 '구원군 배후 기습' 육상 야전
+      const _kind = (typeof v37KindFor === 'function') ? v37KindFor(f.attacker) : 'japan';
+      startLandBattle(f.attacker + ' 공성군', {
+        kind: _kind, faction: f.attacker, img: (typeof v37ImgFor === 'function') ? v37ImgFor(f.attacker) : null,
+        relief: true, reliefPortId: port.id, reliefBesieger: f.attacker,
+        worldWarId: f.id, wwPlayerSide: 'defender', source: 'worldwar'
+      });
     }
     return f;
   }
@@ -39488,7 +40039,11 @@ if (typeof window !== 'undefined'){
     worldWarsEnsure, worldWarPairHostile, worldWarProtectedPortIds, worldWarIsProtectedPort, worldWarValidSiegeTargets,
     worldWarTrySpawnSiege, worldWarTrySpawnNaval, worldWarTryPreemptSiege, worldWarsDayTick, worldWarResolveFront,
     worldWarMarkers, worldWarCanJoin, worldWarOpenFront, worldWarJoin, wwOnNavalFinish, wwOnLandFinish,
-    worldWarFrontLabel, worldWarDaysLeft, worldWarPlayerJoinFinish
+    worldWarFrontLabel, worldWarDaysLeft, worldWarPlayerJoinFinish,
+    worldWarSiegeOutcome, worldWarPortWarInfo, worldWarPriceMult, worldWarIsWarGood,
+    portRebuildActive, portRebuildDaysLeft, portRebuildBegin, portRebuildDayTick,
+    portGarrisonGrade, portGarrisonSpec, portGarrisonSize, portGarrisonPower, portGarrisonBadgeHtml,
+    ww_war_goods: WW_WAR_GOODS, ww_mult_target: WW_WAR_MULT_TARGET, ww_mult_near: WW_WAR_MULT_NEAR
   };
 }
 
