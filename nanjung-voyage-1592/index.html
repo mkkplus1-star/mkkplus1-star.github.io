@@ -1756,6 +1756,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
         <button class="small" id="lb-advance" onclick="lbAdvance()" title="선택 부대 전진">▲전진</button>
         <button class="small" id="lb-retreat" onclick="lbRetreat()" title="선택 부대 후퇴">▼후퇴</button>
         <button class="small" id="lb-speed" onclick="toggleLandSpeed()" title="배속 전환">1×</button>
+        <button class="small" id="lb-surrender-btn" onclick="lbOpenPlayerSurrender()" title="항복 — 적장에게 포로·등용 제안">🏳 항복</button>
         <button class="small" id="lb-flee" onclick="fleeLandBattle()">도망</button>
       </div>
     </div>
@@ -4458,6 +4459,7 @@ function drawFlatMap(c, w, h){
   drawAIFleetNames(c, screenPpd());   // v3.9.5 — 평면 지도에서도 확대 시 유명 함장·토벌 목표 이름 표시
   drawShipAndMarkers(c, w, h, p, true);
   drawFormerSuperiorMarkers(c, w, h);   // v3.9.38 — 옛 상관 마커
+  if (typeof worldWarDrawMarkers === 'function') worldWarDrawMarkers(c, w, h);   // v3.9.65 — 세계 전쟁(⚔ 공성·해전) 마커
   if (w >= 720) drawCompass(c, w - 58, h - 78, wind);
 
   // 날짜 변경선 (지도 좌우 경계 = ±180°)
@@ -4861,6 +4863,7 @@ function handleMapTap(cx, cy){
   const wx = wp.x, wy = wp.y;
   const pxw = Math.max(0.02, screenPxPerWorld());
   const hitR = clamp(24 / pxw, 10, 70);
+  if (typeof worldWarHandleMapTap === 'function' && worldWarHandleMapTap(wx, wy, hitR)) return;   // v3.9.65 — 세계 전쟁 마커 탭 → 상태·참전 창
   if (typeof landNpcEnsure === 'function'){   // v3.9.20 — 육로 NPC 부대 클릭(플레이어 선공·교역·통과)
     const _lu = landNpcEnsure();
     const hitR2 = clamp(20 / pxw, 8, 34);
@@ -5536,6 +5539,7 @@ function drawGlobeMap(c, w, h){
   drawFleetAnchorMarker(c);
   drawShipAndMarkers(c, w, h, p, false);
   drawFormerSuperiorMarkers(c, w, h);   // v3.9.38 — 옛 상관 마커 (지구본)
+  if (typeof worldWarDrawMarkers === 'function') worldWarDrawMarkers(c, w, h);   // v3.9.65 — 세계 전쟁(⚔ 공성·해전) 마커 (지구본)
   // 항적 (지구본: 화면좌표 폴리라인)
   if (state.trail && state.trail.length > 1) {
     c.beginPath(); let pen = false;
@@ -6436,6 +6440,7 @@ function advanceDay(){
   if (typeof superiorServiceCheck === 'function') superiorServiceCheck();   // v3.8.3 — 복무 일수 충족 시 승진
   if (typeof superiorDeadlineCheck === 'function') superiorDeadlineCheck();
   if (typeof royalEdictTick === 'function') royalEdictTick();   // v3.9.60 — 왕명·칙령 기한·쿨다운·하달 갱신
+  if (typeof worldWarsDayTick === 'function') worldWarsDayTick();   // v3.9.65 — 세계 전쟁(만료 결산·발동·선제 공성·근해 참전 안내)
   if (typeof cpVerdictTick === 'function') cpVerdictTick();   // v3.9.61 — 압송 적장 후속 처분 본진 파발 통지
   if (typeof sqAdvanceDayCheck === 'function') sqAdvanceDayCheck();   // v3.9.3 — 외부 의뢰 기한 만료·진행 동기화
   if (!quietAdvance && typeof superiorPendingReportCheck === 'function') superiorPendingReportCheck();   // v3.8 — 서면 보고 도착 정산
@@ -6869,6 +6874,7 @@ function enterCurrentPort(preferredId){
   // v3.9.36 — 옛 상관 재회 이벤트: 해당 항구 재입항 시 (60일 쿨다운 · 다른 모달 없을 때)
   if (typeof checkFormerSuperiorReunion === 'function') setTimeout(() => checkFormerSuperiorReunion({ retry: true }), 840);
   if (typeof sqOnPortEnter === 'function') sqOnPortEnter(p);   // v3.9.3 — 외부 의뢰(전달·수색·순찰·납품·첩보·공성) 진행 동기화
+  if (typeof worldWarOnPortEnter === 'function') worldWarOnPortEnter(p);   // v3.9.65 — 이 항구가 세계 전쟁 전선이면 상태·참전 창
   checkRegions(); renderHUD(true);
   setTimeout(() => checkMission(), 60);
   setTimeout(() => checkBetrayerAtPort(), 480);
@@ -8150,6 +8156,7 @@ function loadStateFromJsonText(rawText, fromFile){
     if (typeof celebEnsureDefaults === 'function') celebEnsureDefaults(state);      // v3.9.2 — 유명인 연계 미션 기본값
     if (typeof campaignEnsureDefaults === 'function') campaignEnsureDefaults(state);   // v3.9.44 — 메인 스토리 캠페인 복원·구세이브 자동 초기화
     if (typeof sqAfterLoad === 'function') sqAfterLoad();                          // v3.9.3 — 외부 의뢰 복원·만료·적장 중복 정리
+    if (typeof worldWarsEnsure === 'function') worldWarsEnsure();                  // v3.9.65 — 세계 전쟁 구세이브 자동 초기화
     if (typeof ostAdNoteGameStart === 'function') ostAdNoteGameStart(false);       // v3.9.2 — 원스토어 광고 초반 보호 시각(미설정 시에만)
     document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
     if (typeof migrateSaveV38 === 'function') migrateSaveV38(state);   // v3.8 — 구 좌표(3000×1700) 세이브를 새 1:1 좌표계로 변환
@@ -10753,6 +10760,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     reload: pSt.reload * _witR, reloadMax: pSt.reload * _witR, fireCd:0, boardCd:0, utilityLeft:2, mods: _mods,
     tactic: null, tacticCd: 0, moraleCollapse: false, celebArc: opts.celebArc || null,
     sideQuestId: opts.sideQuestId || null,   // v3.9.3 — 외부 의뢰(해적·왜구 토벌) 연동
+    worldWarId: opts.worldWarId || null, wwPlayerSide: opts.wwPlayerSide || null,   // v3.9.65 — 세계 전쟁 해전 참전 표식
     steer: { active:false, x:0, y:0 }, steerHold: 0, orbitDir: 1, retreating: false, camX: null, camY: null, fireshipsUsed: 0,
     enemyRetreating: false, enemyFled: false, escaped: 0, enemyRetreatEdges: null, enemyRetreatAt: 0,   // v3.9.17 — 적 함대 도주(후퇴)
     surrenderCd: 0, surrenderRefused: false, surrenderRefuseCount: 0,   // v3.9.23 — 내 항복 (거부 쿨다운)
@@ -11481,6 +11489,8 @@ function surrenderModalDismiss(){
   if (srView === 'player_confirm') cancelPlayerSurrender();
   else if (srView === 'player_offer') surrenderRefuseImmediateRecruit();
   else if (srView === 'enemy_offer' || srView === 'enemy_ship' || srView === 'enemy_cmd') surrenderContinueAttack();
+  else if (srView === 'lb_player_confirm'){ if (typeof lbCancelPlayerSurrender === 'function') lbCancelPlayerSurrender(); else closeSurrenderModal(); }   // v3.9.65 — 육상전 항복 확인 닫기
+  else if (srView === 'lb_enemy_offer'){ if (typeof lbContinueEnemyAttack === 'function') lbContinueEnemyAttack(); else closeSurrenderModal(); }   // v3.9.65 — 육상전 적 백기 제안 닫기
   else closeSurrenderModal();
 }
 function btEnemyPersonaArch(icon){
@@ -12803,6 +12813,7 @@ function finishBattle(win, opts){
   if (typeof campaignOnNavalFinish === 'function') campaignOnNavalFinish(b, !!win);   // v3.9.51 — 메인 스토리 캠페인 해전 승리 목표 복구(누락 훅)
   if (typeof sqOnNavalFinish === 'function') sqOnNavalFinish(b, !!win);         // v3.9.3 — 외부 의뢰 토벌 진행
   if (typeof royalEdictOnNavalWin === 'function') royalEdictOnNavalWin(b, !!win);   // v3.9.60 — 왕명·칙령 제해권 토벌 진행
+  if (typeof wwOnNavalFinish === 'function') wwOnNavalFinish(b, !!win);   // v3.9.65 — 세계 전쟁 해전 참전 결산 → 전선 종결
   if (!win && _v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') v36SuperiorBattleDeathRoll(false, _v36Ctx);   // v3.6 — 패배·중상 8%
   if (typeof shipHpsEnsure === 'function') shipHpsEnsure();   // v3.9.25 — 기함 HP 미러 동기
   checkRegions(); renderHUD(true); saveGame(true);
@@ -19111,6 +19122,9 @@ const LB_TYPES = {
   art:    { id:'art',    name:'포병', icon:'💣', cls:'siege',  range:440, speed:24,  dmg:17,  reloadMax:5.4,  strong:null,     weak:null,     unit:'문', color:'#8a4a22', ring:'#ff9a3c' }
 };
 const LB_CANDY = ['강','울','발','태','진','해','용','돌','산','송','운','백'];
+/* v3.9.65 — 육상전·공성전 양방향 항복 (해전 p6_battle.js 항복 규칙과 대칭) */
+const LB_SURRENDER_CD = 15;          // 내 항복 거부 후 재시도 대기(초)
+const LB_SURRENDER_REFUSE_PCT = 12;  // 호전적 적장 항복 거부 기본 확률(%) → clamp 10~15
 
 /* ===== v3.9.48 — 공성전 풀 리빌드: 3단계(포위·성문·내성) · 요새 3등급 · 공성병기/수성 수단 ===== */
 const LB_SIEGE_PREP_SEC = 12;            // 1단계 포위·준비(초) — 포위율 100%까지
@@ -19440,7 +19454,11 @@ function startLandBattle(enemyName, opts = {}){
     banner: { text: _v37AllyJoin ? ('📯 ' + _v37AllyJoin.faction + ' 의병대 합류!') : (siege ? (_defMode ? '🛡️ 적 공성군 내습 — 수성 개시!' : '1단계 포위·준비 — 공성병기를 지어라!') : '⚔ 육상전 개시!'), life: 2.8, max: 2.8 },
     endTimer: 0, endWin: false, uiT: 0, shake: 0,
     volleyCd: 0, bombardCd: 0, duelCd: 0, duelUsed: 0, source: opts.source || 'field',
-    sideQuestId: opts.sideQuestId || null   // v3.9.3 — 외부 의뢰(산적 토벌·공성 참전) 연동
+    sideQuestId: opts.sideQuestId || null,   // v3.9.3 — 외부 의뢰(산적 토벌·공성 참전) 연동
+    // v3.9.65 — 육상전·공성전 양방향 항복 + 세계 전쟁 참전 표식
+    surrenderCd: 0, surrenderRefused: false, surrenderRefuseCount: 0,
+    enemySurrenderChecked: false, enemySurrendered: false, enemySurrenderAccepted: false, enemySurrenderRefused: false,
+    worldWarId: opts.worldWarId || null, wwPlayerSide: opts.wwPlayerSide || null
   };
   const T = lbTerrainNow();
   landBattle.logs = [
@@ -20514,11 +20532,13 @@ function stepLandBattle(dt){
   if (landBattle.volleyCd > 0) landBattle.volleyCd = Math.max(0, landBattle.volleyCd - d);
   if (landBattle.bombardCd > 0) landBattle.bombardCd = Math.max(0, landBattle.bombardCd - d);
   if (landBattle.duelCd > 0 && landBattle.duelCd < 900) landBattle.duelCd = Math.max(0, landBattle.duelCd - d);
+  if (landBattle.surrenderCd > 0) landBattle.surrenderCd = Math.max(0, landBattle.surrenderCd - d);   // v3.9.65 — 항복 거부 쿨다운
   if (landBattle.phase === 'fight'){
     if (landBattle.siege) lbStepSiegeGlobal(d);
     if (landBattle.phase === 'fight') landBattle.squads.forEach(sq => { if (sq.alive) lbStepSquad(sq, d); });
     landBattle.squads.forEach(sq => { if (!sq.alive) sq.fade = Math.min(1, sq.fade + d * 0.8); });
     lbCheckEnd();
+    if (landBattle && landBattle.phase === 'fight' && lbMaybeEnemySurrender()) return;   // v3.9.65 — 적 백기 항복 제안
   }
   // 투사체·파티클·팝업
   for (let i = landBattle.shots.length - 1; i >= 0; i--){
@@ -20545,8 +20565,7 @@ function fleeLandBattle(){
     finishLandBattle(false);
     return;
   }
-  landBattle.paused = true; landBattle = null;
-  landBattle.paused = true; landBattle = null;
+  landBattle.paused = true; landBattle = null;   // v3.9.65 — duplicate line fixed (was throwing on null)
   document.getElementById('modal-landbattle').classList.remove('show');
   state.morale = clamp((state.morale || 80) - 6, 0, 100);
   state.troops = Math.max(30, Math.round((state.troops || 0) * 0.94));
@@ -20576,6 +20595,269 @@ function fleeLandBattle(){
   renderHUD(true); saveGame(true);
 }
 
+/* ============================================================================
+   v3.9.65 — 육상전·공성전 양방향 항복 (해전 p6_battle.js v3.9.23 항복 규칙과 대칭)
+   · 내 항복 [🏳 항복]: 확인 → 거부(호전적 적장 10~15% · 15초 쿨다운 lbSurrenderCd) 또는 수용
+       → 패배 처리 + 적장의 포로·등용 제안 (수성전이면 성 소유권 이전·후퇴/포로)
+   · 적 항복 [🏳 백기]: 적 병력·사기가 크게 열세일 때 전투당 1회 → 🤝 항복 수용 / ⚔ 계속 공격
+       → 부하 신분: 기존 v3.9.59 규칙 그대로 상관께 포로 자동 압송 / 독립: 등용·포로·석방·처형 선택
+   · 기존 도주(#lb-flee)는 그대로
+============================================================================ */
+function lbPlayerSurrenderRefuseChance(){
+  let p = LB_SURRENDER_REFUSE_PCT;
+  if (!landBattle) return p;
+  if (landBattle.boss) p += 3;
+  if (landBattle.kind === 'pirate' || landBattle.kind === 'bandit') p += 2;
+  const arch = (typeof btEnemyPersonaArch === 'function') ? btEnemyPersonaArch(landBattle.enemyCom && (landBattle.enemyCom.img || landBattle.enemyCom.kindId)) : null;
+  if (arch === 'conqueror' || arch === 'corsair') p += 2;
+  else if (arch === 'merchant' || arch === 'statesman' || arch === 'scholar') p -= 2;
+  return clamp(p, 10, 15);
+}
+function lbSurrenderModalOpen(view, title, html){
+  const sm = document.getElementById('modal-surrender');
+  if (sm) sm.style.zIndex = 110;   // 육상전 모달(#modal-landbattle)이 DOM 뒤에 있어 그 위로 올린다
+  srOpen(view, title, html);
+}
+function lbOpenPlayerSurrender(){
+  if (!landBattle || landBattle.phase !== 'fight' || landBattle.paused) return;
+  if ((landBattle.surrenderCd || 0) > 0){ toast('🏳 적장이 항복을 거부했다 — 잠시 후 다시 시도하라', 2200); return; }
+  landBattle.paused = true;
+  lbRefreshControls();
+  lbSurrenderModalOpen('lb_player_confirm', '🏳 항복 — ' + landBattle.enemyName, `<div id="lb-sr-player-confirm">
+      <div class="ps-head">
+        <div class="pt-md pt-icon-fallback">🏳</div>
+        <div class="ps-say"><p>“적이 우세하다. 백기를 들면 이 육상전은 지금 멈춘다.”</p><p>항복하면 병력·은화를 잃고 적장의 포로가 된다 — 무의미한 전사는 피한다.</p></div>
+      </div>
+      <div class="ps-badges">
+        <span class="ps-badge dark">🏳 내 항복</span>
+        <span class="ps-badge">⛓ 적장의 포로</span>
+        <span class="ps-badge">🤝 적장 즉시 등용 제안 가능</span>
+      </div>
+      <div class="ps-note" id="lb-sr-player-terms">항복하면 전투는 즉시 끝난다. <b>적장이 항복을 거부할 수도</b> 있다. 수락되면 <b>패배 처리</b>(병력·사기·은화 손실) 후 적장에게 <b>포로·등용 제안</b>을 받는다. 수성전이면 성 소유권이 적에게 넘어가고 성 밖으로 후퇴한다.</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn sr-btn" id="lb-sr-confirm-btn" onclick="lbConfirmPlayerSurrender()"><b>🏳 항복</b><div class="ps-sub no">전투 종료 · 적장의 포로</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="lb-sr-cancel-btn" onclick="lbCancelPlayerSurrender()"><b>⚔ 계속 싸우기</b><div class="ps-sub ok">전투 재개</div></button>
+      </div>
+    </div>`);
+  sfx('drum');
+}
+function lbCancelPlayerSurrender(){
+  if (!landBattle){ closeSurrenderModal(); return; }
+  closeSurrenderModal();
+  if (landBattle.phase === 'fight') landBattle.paused = false;
+  lbUpdateUI(); lbRefreshControls();
+}
+function lbConfirmPlayerSurrender(){
+  if (!landBattle || landBattle.phase !== 'fight' || !landBattle.paused) return;
+  const refusePct = lbPlayerSurrenderRefuseChance();
+  if (Math.random() * 100 < refusePct){
+    closeSurrenderModal();
+    landBattle.paused = false;
+    landBattle.surrenderRefused = true;
+    landBattle.surrenderCd = LB_SURRENDER_CD;
+    landBattle.surrenderRefuseCount = (landBattle.surrenderRefuseCount || 0) + 1;
+    lbLog('🏳 적장이 항복을 거부했다! — 계속 싸우거나 도망쳐야 한다 (' + LB_SURRENDER_CD + '초 후 재시도)');
+    landBattle.banner = { text: '🏳 항복 거부 — 계속 싸우거나 도망쳐라!', life: 2, max: 2 };
+    toast('🏳 적장이 항복을 거부했다 — 계속 싸우거나 도망쳐야 한다', 2800);
+    sfx('lose');
+    lbUpdateUI(); lbRefreshControls();
+    return;
+  }
+  lbApplyPlayerSurrender();
+}
+function lbSurrenderCaptorKind(b){
+  const k = b && b.kind;
+  if (k === 'japan' || k === 'ming' || k === 'pirate') return k;
+  const fac = (b && b.faction) || (b && b.enemyCom && b.enemyCom.faction) || '';
+  if (fac === '일본') return 'japan';
+  if (fac === '명나라') return 'ming';
+  return 'pirate';
+}
+function lbBeginCaptivityFromSurrender(b){
+  if (!state || state.captivity) return null;
+  const kind = lbSurrenderCaptorKind(b);
+  const owners = (typeof PRISON_OWNERS !== 'undefined') ? (PRISON_OWNERS[kind] || PRISON_OWNERS.japan) : null;
+  let port = null;
+  try { port = (typeof prisonNearestPort === 'function') ? prisonNearestPort(owners) : null; } catch (e){}
+  const portId = port ? port.id : ((b && b.siege && b.siege.portId) || state.player.curPort);
+  const com = (b && b.enemyCom) || {};
+  const captorIcon = com.img || ({ japan:'konishi', ming:'lirusong', pirate:'drake' }[kind] || 'konishi');
+  const captorName = com.name || (b && b.enemyName) || '적장';
+  let ransomCost = clamp(Math.round(90 + (state.reputation || 0) * 0.6 + ((b && b.siege) ? 30 : 0)), 100, 280);
+  if ((state.reputation || 0) >= 50) ransomCost = Math.round(ransomCost * 0.75);
+  const seizedSilver = Math.min(state.silver || 0, Math.round(15 + (state.silver || 0) * 0.12));
+  state.silver = Math.max(0, (state.silver || 0) - seizedSilver);
+  const c = {
+    mode: 'port',
+    captorName, captorFaction: kind, captorKind: kind, captorIcon, portId, ransomCost,
+    daysHeld: 1, attemptCount: 0, canDefect: true,
+    reason: ((b && b.siege) ? '공성전' : '육상전') + ' 항복 — 포로',
+    seizedSilver, seizedShip: null, seizedUpg: null, seizedHp: null, lastResult: null,
+    recruitRefusals: 0, nextRecruitDay: (state.dayCount || 0) + ((typeof prisonOfferCooldown === 'function') ? prisonOfferCooldown(captorName || 'captor', 0) : 5),
+    lastShipBattleDay: null, surrender: true, landSurrender: true
+  };
+  state.captivity = c;
+  state.stats = state.stats || {};
+  state.stats.captured = (state.stats.captured || 0) + 1;
+  if (typeof prisonMoveTo === 'function'){ try { prisonMoveTo(portId); } catch (e){} }
+  if (typeof prisonHistory === 'function') prisonHistory('surrender', `🏳 ${(b && b.enemyName) ? b.enemyName : captorName}에 항복 — ${port ? port.name : '적 항구'} 포로 (몸값 ${ransomCost}냥)`);
+  if (typeof superiorOnCapture === 'function'){ try { superiorOnCapture(); } catch (e){} }
+  return c;
+}
+function lbApplyPlayerSurrender(){
+  if (!landBattle) return;
+  const b = landBattle;
+  const defMode = !!(b.siege && b.siege.pRole === 'def');
+  const siegePort = b.siege ? getPort(b.siege.portId) : null;
+  const fac = b.faction || (b.enemyCom && b.enemyCom.faction) || null;
+  landBattle = null;
+  closeSurrenderModal();
+  document.getElementById('modal-landbattle').classList.remove('show');
+  const lost = Math.max(0, b.stats.lost || 0), killed = Math.max(0, b.stats.killed || 0);
+  state.stats = state.stats || {};
+  // 패배 처리 (기존 패배와 같은 축 — 다만 전사 판정 없이 적장의 포로)
+  state.troops = Math.max(30, Math.round((state.troops || 0) * 0.9));
+  state.morale = clamp((state.morale || 80) - 12, 0, 100);
+  const fee = Math.min(state.silver || 0, (defMode ? 50 : 30) + randInt(0, 20));
+  state.silver = Math.max(0, (state.silver || 0) - fee);
+  state.stats.losses = (state.stats.losses || 0) + 1;
+  let ownerTxt = '';
+  if (defMode && siegePort){
+    // 수성전 항복 — 성 소유권을 적 공성군에게 넘기고 후퇴
+    const oldOwner = siegePort.owner;
+    const newOwner = fac || b.siegeOwner || oldOwner;
+    siegePort.owner = newOwner;
+    state.safePorts = (state.safePorts || []).filter(id => id !== siegePort.id);
+    state.conqueredPorts = (state.conqueredPorts || []).filter(id => id !== siegePort.id);
+    if (state.portBans && state.portBans[siegePort.id]){ try { delete state.portBans[siegePort.id]; } catch (e){} }
+    const pv = document.getElementById('port-view'); if (pv) pv.classList.remove('show');
+    document.body.classList.remove('in-port'); state.docked = false;
+    let to = null, bd = 1e9;
+    (state.ports || []).forEach(q => { if (!q || q.virtual || q.realInland) return; if (q.id === siegePort.id) return; if (q.owner !== state.player.faction && !(state.safePorts || []).includes(q.id)) return; const d = Math.hypot((q.x || 0) - (siegePort.x || 0), (q.y || 0) - (siegePort.y || 0)); if (d < bd){ bd = d; to = q; } });
+    if (to){ state.player.curPort = to.id; state.player.x = to.dockX != null ? to.dockX : to.x; state.player.y = to.dockY != null ? to.dockY : to.y; }
+    else { const ex = (typeof seaExitPoint === 'function') ? seaExitPoint(siegePort.dockX, siegePort.dockY) : null; state.player.curPort = siegePort.id; state.player.x = (ex && isFinite(ex.x)) ? ex.x : siegePort.dockX; state.player.y = (ex && isFinite(ex.y)) ? ex.y : siegePort.dockY; }
+    if (state.fleetPortId === siegePort.id) state.fleetPortId = to ? to.id : siegePort.id;
+    state.player.route = null; state.player.target = null; state.player.routeMode = null; state.player.passenger = false;
+    if (typeof curSpeedKnot !== 'undefined') curSpeedKnot = 0;
+    state.lastReveal = [state.player.x, state.player.y];
+    if (typeof view !== 'undefined' && view){ view.follow = true; view.target = null; }
+    ownerTxt = `🛡 수성 항복 — ${siegePort.name} 소유권 ${oldOwner} → ${newOwner} · ${to ? to.name + '으로 후퇴' : '성 밖 바다로 후퇴'}`;
+    if (typeof updatePortSiegeBtn === 'function') updatePortSiegeBtn(siegePort);
+  } else if (b.siege && siegePort){
+    // 공성전 포기 — 기존 공성전 패배와 같은 강제 퇴각·항구 경계 태세
+    if (typeof v37SiegeRetreat === 'function'){ try { v37SiegeRetreat(b, 'defeat'); } catch (e){} }
+  }
+  addLog('🏳 ' + b.enemyName + ' 항복 — 적 ' + killed + '명 격파 · 아군 손실 ' + lost + '명 · 병력 −10% · 사기 −12 · 은화 −' + fee + '냥' + (ownerTxt ? ' · ' + ownerTxt : ''));
+  if (ownerTxt && typeof v35History === 'function') v35History('surrender', '🏳 ' + b.enemyName + ' 항복 — ' + ownerTxt);
+  sfx('lose');
+  if (typeof v37OnLandFinish === 'function'){ try { v37OnLandFinish(b, false); } catch (e){} }
+  if (typeof superiorLandDefeat === 'function') superiorLandDefeat();
+  if (typeof sqOnLandFinish === 'function') sqOnLandFinish(b, false);
+  if (typeof royalEdictOnLandWin === 'function') royalEdictOnLandWin(b, false);
+  if (typeof wwOnLandFinish === 'function') wwOnLandFinish(b, false);   // v3.9.65 — 세계 전쟁 참전 중 항복 → 전선 결산
+  // 적장의 포로·등용 제안 (해전 항복의 prisonBeginFromSurrender + srOpenPlayerRecruitOffer 와 같은 흐름)
+  const cap = lbBeginCaptivityFromSurrender(b);
+  if (cap){
+    const offerPct = (typeof btImmediateRecruitChance === 'function') ? btImmediateRecruitChance(cap) : 0;
+    const offer = cap.canDefect && offerPct > 0 && (Math.random() * 100 < offerPct);
+    cap.immediateOffer = offer;
+    renderHUD(true);
+    if (typeof drawMap === 'function') drawMap();
+    saveGame(true);
+    if (offer && typeof srOpenPlayerRecruitOffer === 'function'){ srOpenPlayerRecruitOffer(cap); }
+    else if (typeof openPrisonModal === 'function') openPrisonModal('main');
+    return { surrendered: true, captive: true, offer };
+  }
+  checkRegions(); renderHUD(true); saveGame(true);
+  return { surrendered: true, captive: false, offer: false };
+}
+/* ---------- 적 백기 항복 (대칭) ---------- */
+function lbEnemySurrenderChance(){
+  if (!landBattle) return 0;
+  let p = 55;
+  if (landBattle.boss) p -= 12;
+  if (landBattle.siege) p -= 6;
+  if (landBattle.kind === 'pirate' || landBattle.kind === 'bandit') p -= 6;
+  const arch = (typeof btEnemyPersonaArch === 'function') ? btEnemyPersonaArch(landBattle.enemyCom && (landBattle.enemyCom.img || landBattle.enemyCom.kindId)) : null;
+  if (arch === 'conqueror' || arch === 'corsair') p -= 10;
+  else if (arch === 'merchant' || arch === 'statesman') p += 8;
+  return clamp(Math.round(p), 15, 85);
+}
+function lbEnemySurrenderAllowed(){
+  if (!landBattle || landBattle.phase !== 'fight' || landBattle.paused) return false;
+  if (landBattle.enemySurrenderChecked || landBattle.enemySurrenderAccepted) return false;
+  return true;
+}
+function lbMaybeEnemySurrender(){
+  if (!landBattle || landBattle.phase !== 'fight' || landBattle.paused) return false;
+  if (!lbEnemySurrenderAllowed()) return false;
+  const en = landBattle.squads.filter(s => s.side === 'enemy' && s.alive);
+  const al = landBattle.squads.filter(s => s.side === 'ally' && s.alive);
+  if (!en.length || !al.length) return false;
+  const eS = en.reduce((a, s) => a + s.soldiers, 0);
+  const eMax = landBattle.squads.filter(s => s.side === 'enemy').reduce((a, s) => a + (s.max || 0), 0);
+  const aS = al.reduce((a, s) => a + s.soldiers, 0);
+  const ePct = eMax > 0 ? eS / eMax : 0;
+  const em = lbArmyMorale('enemy');
+  const cornered = (ePct <= 0.32 && em <= 60 && aS >= eS * 1.5) || (ePct <= 0.22 && aS >= eS * 1.3) || (em <= 22 && ePct <= 0.5 && aS > eS);
+  if (!cornered) return false;
+  landBattle.enemySurrenderChecked = true;   // 전투당 1회 판정
+  if (Math.random() * 100 >= lbEnemySurrenderChance()) return false;
+  return lbStartEnemySurrender();
+}
+function lbStartEnemySurrender(){
+  if (!landBattle || landBattle.enemySurrendered) return false;
+  landBattle.enemySurrendered = true;
+  landBattle.paused = true;
+  landBattle.banner = { text: '🏳 적장 백기 — 항복 제안!', life: 3, max: 3 };
+  lbLog('🏳 적장이 백기를 들었다 — 항복 제안!');
+  toast('🏳 적장 백기 — 항복 제안', 2400);
+  lbUpdateUI(); lbRefreshControls(); drawLandBattle();
+  const com = landBattle.enemyCom || {};
+  const img = (com.img && typeof PORTRAITS !== 'undefined' && PORTRAITS[com.img]) ? PORTRAITS[com.img] : '';
+  const en = landBattle.squads.filter(s => s.side === 'enemy');
+  const eS = en.reduce((a, s) => a + (s.alive ? s.soldiers : 0), 0), eMax = en.reduce((a, s) => a + (s.max || 0), 0);
+  const ePct = Math.round(eMax > 0 ? eS / eMax * 100 : 0);
+  lbSurrenderModalOpen('lb_enemy_offer', '🏳 적 항복 — 백기', `<div id="lb-enemy-offer" data-enemy-pct="${ePct}">
+      <div class="ps-head">
+        ${img ? `<img class="pt-md" src="${img}" alt="">` : `<div class="pt-md pt-icon-fallback">🏳</div>`}
+        <div class="ps-say"><p>“항복하겠다. 부하들의 목숨만은 살려 주시오.”</p><p>${esc(com.name || landBattle.enemyName)} — ${esc(com.faction || '')} 적장이 백기를 들었다.</p></div>
+      </div>
+      <div class="ps-badges">
+        <span class="ps-badge dark">🏳 백기 항복</span>
+        <span class="ps-badge">적장 ${esc(com.name || '적장')}</span>
+        <span class="ps-badge">적 잔여 ${ePct}%</span>
+        <span class="ps-badge">적 사기 ${lbArmyMorale('enemy')}</span>
+      </div>
+      <div class="ps-note" id="lb-enemy-terms">수용하면 추가 피해 없이 <b>무혈 승리</b> — 적장은 ${state.superior ? '상관께 자동 압송' : '등용·포로·석방·처형으로 처분'}한다.</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn sr-btn" id="lb-enemy-accept" onclick="lbAcceptEnemySurrender()"><b>🤝 항복 수용</b><div class="ps-sub ok">무혈 승리 · 적장 처우</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="lb-enemy-continue" onclick="lbContinueEnemyAttack()"><b>⚔ 계속 공격</b><div class="ps-sub no">전투 재개 · 격파 시 명성 −3</div></button>
+      </div>
+    </div>`);
+  sfx('drum');
+  return true;
+}
+function lbContinueEnemyAttack(){
+  if (!landBattle){ closeSurrenderModal(); return; }
+  closeSurrenderModal();
+  landBattle.enemySurrendered = false;
+  landBattle.enemySurrenderAccepted = false;
+  landBattle.enemySurrenderRefused = true;
+  landBattle.paused = false;
+  lbLog('⚔ 항복 거부 — 백기를 무시하고 계속 공격한다! (격파하면 명성 −3)');
+  landBattle.banner = { text: '⚔ 항복 거부 — 계속 공격!', life: 1.8, max: 1.8 };
+  toast('⚔ 항복 거부 — 계속 공격! 격파하면 명성 −3', 2600);
+  lbUpdateUI(); lbRefreshControls();
+}
+function lbAcceptEnemySurrender(){
+  if (!landBattle || !landBattle.enemySurrendered) return;
+  landBattle.enemySurrenderAccepted = true;
+  closeSurrenderModal();
+  landBattle.paused = false;
+  finishLandBattle(true, { surrender: true });
+}
+
 /* ---------- 상태 UI ---------- */
 function lbArmyMorale(side){
   const l = landBattle.squads.filter(s => s.side === side);
@@ -20602,6 +20884,9 @@ function lbUpdateUI(){
   const emv = document.getElementById('lb-enemy-morale'); if (emv) emv.textContent = em;
   const lg = document.getElementById('lb-log'); if (lg){ const lh = landBattle.logs.slice(0, 5).map(l => `<div>${esc(l)}</div>`).join(''); if (lg.dataset.sig !== lh){ lg.dataset.sig = lh; lg.innerHTML = lh; } }
   const sp = document.getElementById('lb-speed'); if (sp) sp.textContent = landBattle.speed + '×';
+  // v3.9.65 — 항복 버튼 상태 (거부 쿨다운 동안 비활성 · 남은 초 표시)
+  const _srb = document.getElementById('lb-surrender-btn');
+  if (_srb){ const _scd = landBattle.surrenderCd || 0; const _srt = _scd > 0 ? ('🏳 거부됨 ' + Math.ceil(_scd) + 's') : '🏳 항복'; if (_srb.textContent !== _srt) _srb.textContent = _srt; if (_srb.disabled !== (_scd > 0)) _srb.disabled = _scd > 0; }
   // 부대 칩 (선택·병력·체력바)
   const sig = ally.map(s => s.id + ':' + s.soldiers + ':' + (s.alive ? 1 : 0)).join('|') + '|' + (landBattle.selected || 0) + '|' + (sg ? sg.phase + ':' + sg.gate.hp + ':' + (sg.gate.broken ? 1 : 0) : '');
   if (sig !== lbChipSig){
@@ -20675,9 +20960,11 @@ function lbUpdateSiegeHud(sg){
 }
 
 /* ---------- 결과 ---------- */
-function finishLandBattle(win){
+function finishLandBattle(win, opts){
   if (!landBattle) return;
+  opts = opts || {};
   const b = landBattle; landBattle = null;
+  const surr = !!win && !!opts.surrender;   // v3.9.65 — 적 백기 항복 수용 (무혈 승리)
   const _v36Ctx = (typeof v36SuperiorBattleContext === 'function') ? v36SuperiorBattleContext('land') : null;   // v3.6 — 상관 동행 공성·토벌 전사 판정용
   const _v37 = (typeof v37OnLandFinish === 'function') ? v37OnLandFinish(b, !!win) : null;   // v3.7 — 외교·수배·원군 결과 적용
   const _v37Html = (_v37 && _v37.html) ? _v37.html : '';
@@ -20693,7 +20980,9 @@ function finishLandBattle(win){
     const siegePort = b.siege ? getPort(b.siege.portId) : null;
     const silver = 60 + Math.round(killed * 0.7) + (b.boss ? 50 : 0) + (siegePort ? (defMode ? 90 : 120) : 0) + randInt(0, 20);
     const rep = 4 + (b.boss ? 3 : 0) + (siegePort ? (defMode ? 5 : 6) : 0);
+    const refusePen = (!surr && b.enemySurrenderRefused) ? 3 : 0;   // v3.9.65 — 백기 무시하고 격파 → 명성 −3
     state.silver += silver; state.reputation += rep;
+    if (refusePen) state.reputation = Math.max(0, (state.reputation || 0) - refusePen);
     state.stats.landWins = (state.stats.landWins || 0) + 1;
     state.stats.landKills = (state.stats.landKills || 0) + killed;
     state.troops = Math.max(30, Math.round(state.troops - lost * (defMode ? 0.5 : 0.6)));
@@ -20717,10 +21006,30 @@ function finishLandBattle(win){
     const rankNote = (state.rankIdx || 0) > preRank ? `<p class="muted" style="margin-top:5px;">🎖 승급 — ${RANKS[state.rankIdx].name}</p>` : '';
     addLog('⚔ ' + b.enemyName + (defMode ? ' 수성전' : ' 육상전') + ' 승리 — 적 ' + killed + '명 격퇴 · 아군 손실 ' + lost + '명 · 은화 +' + silver + (seigeTxt ? ' · ' + (defMode ? siegePort.name + ' 수성 성공' : siegePort.name + ' 점령') : ''));
     sfx('win');
-    // 적장 생존 → 생포 대기 / 전사 롤
-    const fate = (typeof v35LandWinFate === 'function') ? v35LandWinFate(b) : null;   // {capture, deathText}
-    const html = `<div class="bt-res lb-res" id="lb-result" data-win="1">
-      <div class="bt-res-hero">⚔ <b>${esc(b.enemyName)}</b> 격파!${b.enemyCom && b.enemyCom.name ? ` <span class="tiny" id="lb-res-com">— 적장 ${esc(b.enemyCom.name)} (${esc(b.enemyCom.faction || '')} 장수)</span>` : ''}</div>
+    // 적장 생존 → 생포 대기 / 전사 롤 (v3.9.65 — 항복 수용이면 전사 롤 없이 적장 포로)
+    let fate = null, surrNote = '';
+    if (surr){
+      const _sc = b.enemyCom || {};
+      if (_sc.name && typeof makeCaptiveInfo === 'function'){
+        const info = makeCaptiveInfo({ name: _sc.name, faction: _sc.faction, img: _sc.img || null, kind: b.kind, role: _sc.role || '장수', size: b.boss ? 3 : 1, source: b.siege ? 'siege' : 'land' });
+        fate = { capture: info };
+        if (state.superior && typeof captureHandover === 'function'){
+          // v3.9.59 규칙 그대로 — 부하 신분이면 포로 자동 압송·인계 (선택 없음)
+          const _rw = (typeof cpHandoverReward === 'function') ? cpHandoverReward(info) : null;
+          const _hr = captureHandover(info, { silent: true, noToast: true });
+          state.pendingCapture = null;
+          fate.capture = null;
+          surrNote = `🫡 적장 <b>${esc(info.name)}</b> — 상관 ${esc(state.superior.name)}께 압송·인계 (자동)` + (_rw ? ` · 공적 +${_rw.merit} · 신뢰 +${_rw.trust} · 명성 +${_rw.rep} · 은화 +${_rw.silver}냥` : '') + ((_hr && _hr.entry && _hr.entry.verdictMode === 'immediate' && _hr.line) ? ' · ' + esc(_hr.line) : '');
+        } else {
+          state.pendingCapture = info;   // 독립 신분 — 등용/포로/석방/처형 선택 (생포 모달)
+        }
+      }
+    } else {
+      fate = (typeof v35LandWinFate === 'function') ? v35LandWinFate(b) : null;
+    }
+    const html = `<div class="bt-res lb-res" id="lb-result" data-win="1"${surr ? ' data-surrender="1"' : ''}>
+      <div class="bt-res-hero">${surr ? `🏳 <b>${esc(b.enemyName)}</b> 항복 수용 — 무혈 승리!` : `⚔ <b>${esc(b.enemyName)}</b> 격파!`}${b.enemyCom && b.enemyCom.name ? ` <span class="tiny" id="lb-res-com">— 적장 ${esc(b.enemyCom.name)} (${esc(b.enemyCom.faction || '')} 장수)</span>` : ''}</div>
+      ${surr ? `<div class="bt-res-loot" id="lb-res-surrender"><b>🏳 항복 수용</b> — 무혈 승리 (추가 피해 없음)${surrNote ? '<br>' + surrNote : ''}</div>` : ''}${refusePen ? `<div class="bt-res-loot" id="lb-res-refuse-pen"><b>⚔ 항복 거부 후 격파</b> — 백기를 무시하고 격파했다 · 명성 −${refusePen}</div>` : ''}
       <div class="bt-res-grid">
         <div><span>격퇴</span><b id="lb-res-killed">${killed}명</b></div>
         <div><span>아군 손실</span><b id="lb-res-lost">${lost}명</b></div>
@@ -20737,7 +21046,7 @@ function finishLandBattle(win){
       ${fate && fate.tributeHtml ? fate.tributeHtml : ''}
       ${fate && fate.capture ? (typeof captureCtaHtml === 'function' ? captureCtaHtml(fate.capture) : '') : ''}
     </div>`;
-    openSimpleModal((b.siege ? (defMode ? '🏆 수성 승리 — ' : '🏆 공성전 승리 — ') : '🏆 육상전 승리 — ') + b.enemyName, html);
+    openSimpleModal(surr ? ('🏳 적 항복 수용 — ' + b.enemyName) : ((b.siege ? (defMode ? '🏆 수성 승리 — ' : '🏆 공성전 승리 — ') : '🏆 육상전 승리 — ') + b.enemyName), html);
     let _v36SupDead = false;
     if (_v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') _v36SupDead = v36SuperiorBattleDeathRoll(true, _v36Ctx);   // v3.6 — 승리 격전 3.5%
     if (!_v36SupDead && typeof superiorLandVictory === 'function') superiorLandVictory();
@@ -20787,6 +21096,7 @@ function finishLandBattle(win){
   if (!win && _v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') v36SuperiorBattleDeathRoll(false, _v36Ctx);   // v3.6 — 패배·중상 8%
   if (typeof sqOnLandFinish === 'function') sqOnLandFinish(b, !!win);   // v3.9.3 — 외부 의뢰 토벌·공성 진행 (점령 반영 후)
   if (typeof royalEdictOnLandWin === 'function') royalEdictOnLandWin(b, !!win);   // v3.9.60 — 왕명·칙령 요충지 공성·방어 진행
+  if (typeof wwOnLandFinish === 'function') wwOnLandFinish(b, !!win);   // v3.9.65 — 세계 전쟁(공성·수성) 참전 결산 → 전선 종결
   checkRegions(); renderHUD(true); saveGame(true);
 }
 
@@ -20839,7 +21149,8 @@ function startSiegeBattle(portId, opts){
   updatePortSiegeBtn(p);
   const com = lbCommanderFor('garrison', nm, { faction: ownLbl });
   startLandBattle(nm, { kind:'garrison', siege: p.id, terrain:'wall', boss:true, enemyCom: com, source:'siege', faction: ownLbl, siegeOwner: ownLbl,
-    sideQuestId: (opts && opts.sideQuestId) || null });   // v3.9.3 — 외부 의뢰(공성 참전) 연동
+    sideQuestId: (opts && opts.sideQuestId) || null,   // v3.9.3 — 외부 의뢰(공성 참전) 연동
+    worldWarId: (opts && opts.worldWarId) || null, wwPlayerSide: (opts && opts.wwPlayerSide) || null });   // v3.9.65 — 세계 전쟁 참전 표식
 }
 /* ---------- v3.9.48 — 수성 방어전 진입 (자국·점령 항구 🛡️ 수성전 버튼) ---------- */
 function lbPickBesiegerFaction(port){
@@ -20861,15 +21172,15 @@ function startSiegeDefense(portId, opts){
   if (!state) return;
   if (state.captivity){ prisonBlocksAction(); return; }
   const p = getPort(portId || state.player.curPort); if (!p) return;
-  const own = p.owner === state.player.faction || (state.safePorts || []).includes(p.id) || (state.conqueredPorts || []).includes(p.id);
+  const own = (opts && opts.allyDefend) || p.owner === state.player.faction || (state.safePorts || []).includes(p.id) || (state.conqueredPorts || []).includes(p.id);   // v3.9.65 — 세계 전쟁 수성 참전(allyDefend) 허용
   if (!own){ toast('우리 항구가 아니다 — 수성전 불가', 2000); return; }
   if (p.virtual){ toast('이곳은 공성전 대상이 아니다', 2000); return; }
   updatePortSiegeBtn(p);
-  const fac = lbPickBesiegerFaction(p);
+  const fac = (opts && opts.besieger) || lbPickBesiegerFaction(p);   // v3.9.65 — 선제 공성 세력/참전 편 지정
   const nm = fac + ' 공성군';
   const com = lbCommanderFor('garrison', nm, { faction: fac });
   startLandBattle(nm, { kind:'garrison', siege: p.id, terrain:'wall', boss:true, enemyCom: com, source:'siege-def', faction: fac, siegeRole:'def',
-    sideQuestId: null });
+    sideQuestId: null, worldWarId: (opts && opts.worldWarId) || null, wwPlayerSide: (opts && opts.wwPlayerSide) || 'defender' });   // v3.9.65 — 세계 전쟁 참전 표식
 }
 
 
@@ -24863,6 +25174,10 @@ function v37NavalAllySpec(opts){
   // 구원 참전 — 해당 우방 함선 1척 확정 동행
   if (opts.distress && opts.distress.faction && opts.distress.faction !== state.player.faction){
     return { faction: String(opts.distress.faction), count: 1, source: 'distress' };
+  }
+  // v3.9.65 — 세계 전쟁 참전: 내가 고른 편(동맹군) 함선 1척 확정 합류 (coalitionAlly · v3.9.60 동맹군 전리품 분리 규칙)
+  if (opts.worldWarAlly && opts.worldWarAlly !== state.player.faction){
+    return { faction: String(opts.worldWarAlly), count: 1, source: 'ally' };
   }
   const forced = (typeof window !== 'undefined' && window.__forceAllyJoin) ? String(window.__forceAllyJoin) : null;
   if (forced){
@@ -38553,6 +38868,653 @@ function openRoyalEdictModal(opts){
   if (cb) cb.style.display = (re && (re.offer || re.active)) ? 'none' : '';
   const mg = document.getElementById('modal-generic'); if (mg && mg.dataset) mg.dataset.adReason = '';
   sfx('drum');
+}
+
+
+/* ============================================================================
+   part 29: v3.9.65 — 세계 전쟁 (NPC 세력 간 공성·해전 + 전시 NPC 선제 공성 + 실시간 참전)
+
+   · state.worldWars = { fronts:[], seq, lastNpcSiegeDay, lastNpcNavalDay, lastPreemptDay, promptedId }
+   · 발동 조건: 이미 전시·적대 관계인 NPC 세력 쌍만 (무소속 제외 · 평화 세력 난전 방지)
+   · 빈도·안정 가드: 공성전 30~45일 · 해전 20~30일 쿨다운 · 동시 최대 1~2개 전선
+                     수도 및 세력별 최후 1~2개 거점 보호 · 가상 내륙 도시(p.virtual) 제외
+   · 지도(p2_map.js · 평면/지구본 공용): 진행 중 NPC 공성전 → 항구 옆 '⚔ 공성 (A→B · D-N)'
+                                       진행 중 NPC 해전 → 해역 앞바다 '⚔ 해전 (A vs B · D-N)'
+                                       탭/클릭 시 상태·참전 창(worldWarOpenFront)
+   · 실시간 참전(⚔ 참전): 해당 항구 정박/근접 또는 해전 해역 근처 진입 시
+       - 편 선택(외교 관계 반영 · 아군/동맹 편 기본 추천 · 관망 가능)
+       - 해전 → startNavalBattle + allyJoin (동맹군 함선 coalitionAlly · v3.9.60 전리품 분리 규칙 그대로)
+       - 공성 → startSiegeBattle / 수성 → startSiegeDefense
+       - 플레이어 승리 → 즉시 해당 전선 종결 + 보상/명성/전황 반영
+   · 자동 결산: 참전 없이 만료 → 전력 비교 + 소폭 난수 → 공성 성공 시 p.owner 실제 변경 + 연대기·토스트
+   · 전시 NPC 선제 공성전(내 세력/점령 항구 대상): 45일+ 쿨다운 · 1회 1전선
+       - 그 항구에 정박 중이면 파발/경보 후 🛡️ 수성전 자동 발동(startSiegeDefense)
+       - 다른 곳에 있으면 진행 중 공성 사건으로 등록 → 연대기 + 토스트 → 항구로 이동하면 ⚔ 수성 참전
+   · 구세이브 호환: state.worldWars 없으면 자동 초기화, 오류 0
+============================================================================ */
+const WW_SIEGE_CD_MIN = 30, WW_SIEGE_CD_MAX = 45;    // NPC 공성전 쿨다운(일)
+const WW_NAVAL_CD_MIN = 20, WW_NAVAL_CD_MAX = 30;    // NPC 해전 쿨다운(일)
+const WW_PREEMPT_CD = 45;                             // 전시 NPC 선제 공성 쿨다운(일)
+const WW_MAX_SIEGE_FRONTS = 2;                        // 동시 최대 NPC 공성 전선
+const WW_MAX_NAVAL_FRONTS = 2;                        // 동시 최대 NPC 해전 해역
+const WW_SIEGE_FRONT_DAYS = [8, 12];                  // NPC 공성 전선 지속(일)
+const WW_NAVAL_FRONT_DAYS = [4, 7];                   // NPC 해전 해역 지속(일)
+const WW_PREEMPT_FRONT_DAYS = [6, 10];                // 선제 공성 지속(일)
+const WW_JOIN_NAVAL_RANGE = 260;                      // 근해 참전 거리(world px)
+const WW_JOIN_PORT_RANGE = 90;                        // 항구 정박/근접 거리(world px)
+/* 역사적 적대 쌍 — 전시(임진왜란) 외에도 이미 적대 관계로 보는 NPC 세력 쌍 */
+const WW_RIVAL_PAIRS = [
+  ['조선', '일본'], ['명나라', '일본'],
+  ['스페인', '네덜란드'], ['포르투갈', '네덜란드'], ['스페인', '잉글랜드'],
+  ['베네치아', '오스만'], ['스페인', '오스만'], ['포르투갈', '오스만'],
+  ['러시아', '스웨덴'], ['포르투갈', '모로코'], ['스페인', '모로코'], ['잉글랜드', '프랑스']
+];
+
+/* ---------- 초기화·구세이브 호환 ---------- */
+function worldWarPairKey(a, b){ return [String(a), String(b)].sort().join('|'); }
+function worldWarsEnsure(){
+  if (!state) return null;
+  if (!state.worldWars || typeof state.worldWars !== 'object' || Array.isArray(state.worldWars)) state.worldWars = {};
+  const w = state.worldWars;
+  if (!Array.isArray(w.fronts)) w.fronts = [];
+  w.fronts = w.fronts.filter(f => f && typeof f === 'object' && (f.kind === 'siege' || f.kind === 'naval') && f.attacker && f.defender && f.attacker !== f.defender);
+  if (w.seq == null || !isFinite(w.seq)) w.seq = 0;
+  if (w.lastNpcSiegeDay == null) w.lastNpcSiegeDay = -999;
+  if (w.lastNpcNavalDay == null) w.lastNpcNavalDay = -999;
+  if (w.lastPreemptDay == null) w.lastPreemptDay = -999;
+  if (w.promptedId === undefined) w.promptedId = null;
+  return w;
+}
+
+/* ---------- 관계·거점 조회 ---------- */
+function worldWarPairHostile(a, b){
+  if (!a || !b || a === b) return false;
+  if (a === '무소속' || b === '무소속') return false;
+  const key = worldWarPairKey(a, b);
+  if (typeof v37IsWarTime === 'function' && v37IsWarTime() && typeof DIPLO_WAR_MAP !== 'undefined' && DIPLO_WAR_MAP[key] != null) return true;
+  if (typeof DIPLO_BASE_MAP !== 'undefined'){ const base = DIPLO_BASE_MAP[key]; if (base != null && base <= -60) return true; }
+  return WW_RIVAL_PAIRS.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+}
+function worldWarRealPorts(){ return (state && state.ports ? state.ports : []).filter(p => p && !p.virtual); }
+function worldWarFactionPorts(fac){ return worldWarRealPorts().filter(p => p.owner === fac && !p.realInland); }
+function worldWarFactionPortCount(fac){ return worldWarFactionPorts(fac).length; }
+function worldWarPlayerOwned(p){
+  if (!p || !state || !state.player) return false;
+  const pf = state.player.faction;
+  return p.owner === pf || (state.conqueredPorts || []).includes(p.id) || (state.safePorts || []).includes(p.id);
+}
+function worldWarPlayerPorts(){ return worldWarRealPorts().filter(p => worldWarPlayerOwned(p) && !p.realInland); }
+function worldWarCapitalScore(p){
+  let s = (p.tax || 0) + (p.stability || 0) * 0.01;
+  if (p.type === '거대항') s += 100;
+  if (p.id === 'tianjin') s += 60;         // 수도 베이징의 관문
+  if (p.id === 'pyongyang' || p.id === 'incheon') s += 6;
+  return s;
+}
+/* 수도 + 최후 1~2개 거점 보호 집합 (세력이 랜덤으로 전멸하지 않게) */
+function worldWarProtectedPortIds(fac){
+  const set = new Set();
+  if (!fac || !state) return set;
+  const pf = state.player && state.player.faction;
+  const ps = (fac === pf) ? worldWarPlayerPorts() : worldWarFactionPorts(fac);
+  if (!ps.length) return set;
+  const sorted = ps.slice().sort((a, b) => worldWarCapitalScore(b) - worldWarCapitalScore(a));
+  set.add(sorted[0].id);                                          // 수도
+  if (sorted.length <= 2){ sorted.forEach(p => set.add(p.id)); }   // 최후 1~2개 거점
+  else if (sorted.length === 3){ set.add(sorted[1].id); }          // 3곳 남으면 수도+2번째 거점 보호 → 최후 2거점 확보
+  return set;
+}
+function worldWarIsProtectedPort(portOrId, fac){
+  const id = (typeof portOrId === 'string') ? portOrId : (portOrId && portOrId.id);
+  return worldWarProtectedPortIds(fac).has(id);
+}
+function worldWarValidSiegeTargets(defender){
+  const prot = worldWarProtectedPortIds(defender);
+  return worldWarFactionPorts(defender).filter(p => !prot.has(p.id) && !p.virtual && !p.realInland);
+}
+function worldWarFactionPower(fac){
+  if (!fac || !state) return 0;
+  const pf = state.player && state.player.faction;
+  const n = (fac === pf) ? worldWarPlayerPorts().length : worldWarFactionPorts(fac).length;
+  return 15 + n * 10;
+}
+
+/* ---------- 전선 목록·라벨 ---------- */
+function worldWarFindFront(id){
+  const w = worldWarsEnsure(); if (!w || !id) return null;
+  return w.fronts.find(f => f.id === id) || null;
+}
+function worldWarDaysLeft(f){ return Math.max(0, (f.endDay || 0) - ((state && state.dayCount) || 0)); }
+function worldWarFrontLabel(f){
+  const left = worldWarDaysLeft(f);
+  if (f.kind === 'siege') return '⚔ 공성 (' + f.attacker + '→' + f.defender + ' · D-' + left + ')';
+  return '⚔ 해전 (' + f.attacker + ' vs ' + f.defender + ' · D-' + left + ')';
+}
+function worldWarAddFront(f){
+  const w = worldWarsEnsure(); if (!w) return null;
+  w.seq = (w.seq || 0) + 1;
+  f.id = 'ww' + w.seq;
+  f.startDay = (state && state.dayCount) || 0;
+  w.fronts.push(f);
+  return f;
+}
+function worldWarsNpcFactions(){
+  if (!state || !state.player) return [];
+  const pf = state.player.faction;
+  return (typeof DIPLO_NATIONS !== 'undefined' ? DIPLO_NATIONS : []).filter(f => f !== pf && f !== '무소속');
+}
+function worldWarNpcSiegeCandidates(){
+  const out = [];
+  const facs = worldWarsNpcFactions();
+  for (let i = 0; i < facs.length; i++) for (let j = i + 1; j < facs.length; j++){
+    const a = facs[i], b = facs[j];
+    if (!worldWarPairHostile(a, b)) continue;
+    [[a, b], [b, a]].forEach(([att, def]) => {
+      const tg = worldWarValidSiegeTargets(def);
+      if (tg.length) out.push({ attacker: att, defender: def, ports: tg });
+    });
+  }
+  return out;
+}
+function worldWarNpcNavalCandidates(){
+  const out = [];
+  const facs = worldWarsNpcFactions();
+  for (let i = 0; i < facs.length; i++) for (let j = i + 1; j < facs.length; j++){
+    const a = facs[i], b = facs[j];
+    if (!worldWarPairHostile(a, b)) continue;
+    const pa = worldWarFactionPorts(a), pb = worldWarFactionPorts(b);
+    if (!pa.length && !pb.length) continue;
+    out.push({ attacker: a, defender: b, ports: pa.concat(pb) });
+  }
+  return out;
+}
+
+/* ---------- NPC vs NPC 공성전 발동 ---------- */
+function worldWarTrySpawnSiege(opts){
+  opts = opts || {};
+  const w = worldWarsEnsure(); if (!w || !state || !state.player) return null;
+  const day = state.dayCount || 0;
+  if (!opts.force){
+    if (day - (w.lastNpcSiegeDay ?? -999) < WW_SIEGE_CD_MIN) return null;
+    if (w.fronts.filter(f => f.kind === 'siege' && !f.preempt).length >= WW_MAX_SIEGE_FRONTS) return null;
+    if (Math.random() >= (opts.chance != null ? opts.chance : 0.14)) return null;
+  }
+  if (w.fronts.filter(f => f.kind === 'siege' && !f.preempt).length >= WW_MAX_SIEGE_FRONTS) return null;
+  let attacker = opts.attacker || null, defender = opts.defender || null, portId = opts.portId || null;
+  const pf = state.player.faction;
+  if (!attacker || !defender){
+    const cands = worldWarNpcSiegeCandidates();
+    if (!cands.length) return null;
+    const c = cands[Math.floor(Math.random() * cands.length)];
+    attacker = c.attacker; defender = c.defender;
+    if (!portId) portId = c.ports[Math.floor(Math.random() * c.ports.length)].id;
+  }
+  if (attacker === defender || attacker === '무소속' || defender === '무소속') return null;
+  if (attacker === pf || defender === pf) return null;            // NPC vs NPC 전용 (내 세력 대상은 선제 공성전)
+  if (!worldWarPairHostile(attacker, defender)) return null;     // 전시·적대 관계만
+  let port = portId ? getPort(portId) : null;
+  if (portId && !port) return null;
+  if (port){
+    if (port.virtual || port.realInland) return null;            // 가상 내륙 도시 제외
+    if (port.owner !== defender) return null;                    // 대상 항구는 수성 세력 소유
+    if (worldWarIsProtectedPort(port, defender)) return null;    // 수도·최후 거점 보호
+  } else {
+    const tg = worldWarValidSiegeTargets(defender);
+    if (!tg.length) return null;
+    port = tg[Math.floor(Math.random() * tg.length)];
+  }
+  if (w.fronts.some(f => f.kind === 'siege' && f.portId === port.id)) return null;   // 같은 항구 중복 전선 금지
+  const dur = randInt(WW_SIEGE_FRONT_DAYS[0], WW_SIEGE_FRONT_DAYS[1]);
+  const f = worldWarAddFront({ kind: 'siege', attacker, defender, portId: port.id, dur, endDay: day + dur, preempt: false });
+  w.lastNpcSiegeDay = day;
+  const txt = '⚔ ' + attacker + '이(가) ' + port.name + '에 공성 — ' + defender + ' 수성 (D-' + dur + ')';
+  if (typeof v35History === 'function') v35History('world-war', txt); else if (typeof addLog === 'function') addLog(txt);
+  if (typeof toast === 'function') toast('⚔ ' + attacker + '→' + defender + ' · ' + port.name + ' 공성 (D-' + dur + ')', 3000);
+  return f;
+}
+
+/* ---------- NPC vs NPC 해전 발동 ---------- */
+function worldWarTrySpawnNaval(opts){
+  opts = opts || {};
+  const w = worldWarsEnsure(); if (!w || !state || !state.player) return null;
+  const day = state.dayCount || 0;
+  if (!opts.force){
+    if (day - (w.lastNpcNavalDay ?? -999) < WW_NAVAL_CD_MIN) return null;
+    if (w.fronts.filter(f => f.kind === 'naval').length >= WW_MAX_NAVAL_FRONTS) return null;
+    if (Math.random() >= (opts.chance != null ? opts.chance : 0.16)) return null;
+  }
+  if (w.fronts.filter(f => f.kind === 'naval').length >= WW_MAX_NAVAL_FRONTS) return null;
+  let a = opts.attacker || null, b = opts.defender || null;
+  const pf = state.player.faction;
+  let ports = null;
+  if (!a || !b){
+    const cands = worldWarNpcNavalCandidates();
+    if (!cands.length) return null;
+    const c = cands[Math.floor(Math.random() * cands.length)];
+    a = c.attacker; b = c.defender; ports = c.ports;
+  }
+  if (a === b || a === '무소속' || b === '무소속' || a === pf || b === pf) return null;
+  if (!worldWarPairHostile(a, b)) return null;
+  if (!ports) ports = worldWarFactionPorts(a).concat(worldWarFactionPorts(b));
+  if (opts.areaPortId){ const ap = getPort(opts.areaPortId); if (ap) ports = [ap]; }
+  if (!ports || !ports.length) return null;
+  const areaPort = ports[Math.floor(Math.random() * ports.length)];
+  const x = (areaPort.dockX != null ? areaPort.dockX : areaPort.x), y = (areaPort.dockY != null ? areaPort.dockY : areaPort.y);
+  const dur = randInt(WW_NAVAL_FRONT_DAYS[0], WW_NAVAL_FRONT_DAYS[1]);
+  const f = worldWarAddFront({ kind: 'naval', attacker: a, defender: b, x, y, area: areaPort.name + ' 앞바다', areaPortId: areaPort.id, dur, endDay: day + dur });
+  w.lastNpcNavalDay = day;
+  const txt = '⚔ ' + a + '·' + b + ' 함대가 ' + areaPort.name + ' 앞바다에서 해전 (D-' + dur + ')';
+  if (typeof v35History === 'function') v35History('world-war', txt); else if (typeof addLog === 'function') addLog(txt);
+  if (typeof toast === 'function') toast('⚔ 해전 — ' + a + ' vs ' + b + ' (' + areaPort.name + ' 앞바다 · D-' + dur + ')', 3000);
+  return f;
+}
+
+/* ---------- 전시 NPC 선제 공성전 (내 세력/점령 항구 대상) ---------- */
+function worldWarHostileFacsToPlayer(){
+  if (!state || !state.player) return [];
+  const pf = state.player.faction;
+  const out = [];
+  (typeof DIPLO_NATIONS !== 'undefined' ? DIPLO_NATIONS : []).forEach(f => {
+    if (f === pf || f === '무소속') return;
+    let band = 'neutral'; try { band = diploBand(f); } catch (e){}
+    if (band === 'hostile') out.push(f);
+  });
+  return out;
+}
+function worldWarTryPreemptSiege(opts){
+  opts = opts || {};
+  const w = worldWarsEnsure(); if (!w || !state || !state.player) return null;
+  const day = state.dayCount || 0;
+  const pf = state.player.faction;
+  if (state.captivity) return null;
+  if (!opts.force){
+    if (day - (w.lastPreemptDay ?? -999) < WW_PREEMPT_CD) return null;   // 45일+ 쿨다운
+    if (w.fronts.some(f => f.preempt)) return null;                        // 1회 1전선
+    if (Math.random() >= (opts.chance != null ? opts.chance : 0.12)) return null;
+  }
+  if (w.fronts.some(f => f.preempt)) return null;
+  let fac = opts.attacker || null;
+  if (!fac){
+    const hs = worldWarHostileFacsToPlayer();
+    if (!hs.length) return null;
+    fac = hs[Math.floor(Math.random() * hs.length)];
+  }
+  if (fac === pf || fac === '무소속') return null;
+  let band = 'neutral'; try { band = diploBand(fac); } catch (e){}
+  if (band !== 'hostile') return null;                                     // 전시·적대 세력만
+  const prot = worldWarProtectedPortIds(pf);
+  const mine = worldWarPlayerPorts().filter(p => !prot.has(p.id) && !p.realInland && !p.virtual);
+  let port = null;
+  if (opts.portId){
+    port = getPort(opts.portId);
+    if (port && (prot.has(port.id) || !worldWarPlayerOwned(port) || port.realInland || port.virtual)) port = null;
+  } else if (mine.length){ port = mine[Math.floor(Math.random() * mine.length)]; }
+  if (!port) return null;                                                  // 수도·최후 거점은 선제 공성 대상 제외
+  const dur = randInt(WW_PREEMPT_FRONT_DAYS[0], WW_PREEMPT_FRONT_DAYS[1]);
+  const f = worldWarAddFront({ kind: 'siege', attacker: fac, defender: pf, portId: port.id, dur, endDay: day + dur, preempt: true });
+  w.lastPreemptDay = day;
+  const txt = '🚩 ' + fac + '이(가) ' + port.name + '에 선제 공성 — ' + pf + ' 수성 (D-' + dur + ')';
+  if (typeof v35History === 'function') v35History('world-war', txt); else if (typeof addLog === 'function') addLog(txt);
+  if (typeof toast === 'function') toast('🚩 ' + fac + ' 선제 공성 — ' + port.name + ' (D-' + dur + ')', 3200);
+  // 내가 그 항구에 정박 중이면 파발/경보 후 수성전 자동 발동
+  if (state.docked === true && state.player.curPort === port.id){
+    if (typeof addLog === 'function') addLog('🚩 파발 — ' + fac + '이(가) ' + port.name + '을(를) 포위했다! 수성전 개시');
+    if (typeof toast === 'function') toast('🚩 경보! ' + fac + ' 공성군 내습 — ' + port.name + ' 수성전!', 2600);
+    if (typeof startSiegeDefense === 'function'){
+      try { startSiegeDefense(port.id, { besieger: fac, worldWarId: f.id, wwPlayerSide: 'defender' }); } catch (e){}
+    }
+  }
+  return f;
+}
+
+/* ---------- 결산·소유권 변경 ---------- */
+function worldWarSiegeOutcome(f){
+  const ap = worldWarFactionPower(f.attacker) + (f.preempt ? 6 : 0) + Math.random() * 14;
+  const dp = worldWarFactionPower(f.defender) + (f.defender === state.player.faction ? 12 : 6) + Math.random() * 14;
+  return ap > dp;
+}
+function worldWarNavalOutcome(f){
+  const ap = worldWarFactionPower(f.attacker) + Math.random() * 16;
+  const dp = worldWarFactionPower(f.defender) + Math.random() * 16;
+  return ap >= dp;
+}
+function worldWarAfterOwnerChange(port, front){
+  if (!port || !front || !state || !state.player) return;
+  const pf = state.player.faction;
+  if (front.defender === pf){
+    state.safePorts = (state.safePorts || []).filter(id => id !== port.id);
+    state.conqueredPorts = (state.conqueredPorts || []).filter(id => id !== port.id);
+    if (state.portBans && state.portBans[port.id]){ try { delete state.portBans[port.id]; } catch (e){} }
+  }
+  if (front.attacker === pf){
+    state.safePorts = state.safePorts || []; if (!state.safePorts.includes(port.id)) state.safePorts.push(port.id);
+    state.conqueredPorts = state.conqueredPorts || []; if (!state.conqueredPorts.includes(port.id)) state.conqueredPorts.push(port.id);
+  }
+  try {
+    const ow = document.getElementById('pv-owner');
+    if (ow && state.player.curPort === port.id){ ow.textContent = port.owner; ow.className = 'badge b-' + port.owner; }
+  } catch (e){}
+}
+function worldWarResolveFront(front, opts){
+  opts = opts || {};
+  if (!front || !state) return null;
+  const w = worldWarsEnsure(); if (!w) return null;
+  const i = w.fronts.indexOf(front); if (i < 0) return null;
+  w.fronts.splice(i, 1);
+  const day = state.dayCount || 0;
+  const out = { id: front.id, kind: front.kind, attacker: front.attacker, defender: front.defender, portId: front.portId || null,
+    winner: null, attackerWins: false, ownerChanged: false, text: '' };
+  if (front.kind === 'siege'){
+    let attackerWins;
+    if (opts.winner === 'attacker') attackerWins = true;
+    else if (opts.winner === 'defender') attackerWins = false;
+    else if (typeof opts.winner === 'string' && opts.winner) attackerWins = (opts.winner === front.attacker);
+    else attackerWins = worldWarSiegeOutcome(front);
+    const port = getPort(front.portId);
+    const blocked = !port || port.owner !== front.defender || worldWarIsProtectedPort(port, front.defender);
+    if (attackerWins && !blocked){
+      port.owner = front.attacker;
+      out.ownerChanged = true; out.attackerWins = true; out.winner = front.attacker;
+      worldWarAfterOwnerChange(port, front);
+      out.text = '⚔ ' + port.name + ' 함락 — ' + front.attacker + '이(가) ' + front.defender + '에게서 빼앗았다';
+    } else {
+      out.attackerWins = false; out.winner = front.defender;
+      out.text = '🛡 ' + (port ? port.name : '항구') + ' 수성 성공 — ' + front.defender + '이(가) ' + front.attacker + '의 공성을 막아냈다';
+    }
+  } else {
+    let attackerWins;
+    if (opts.winner === 'attacker') attackerWins = true;
+    else if (opts.winner === 'defender') attackerWins = false;
+    else if (typeof opts.winner === 'string' && opts.winner) attackerWins = (opts.winner === front.attacker);
+    else attackerWins = worldWarNavalOutcome(front);
+    out.attackerWins = attackerWins;
+    out.winner = attackerWins ? front.attacker : front.defender;
+    out.text = '⚔ ' + (front.area || '앞바다') + ' 해전 — ' + out.winner + '이(가) ' + (attackerWins ? front.defender : front.attacker) + ' 함대를 격퇴';
+  }
+  out.day = day;
+  if (typeof v35History === 'function') v35History('world-war', out.text); else if (typeof addLog === 'function') addLog(out.text);
+  if (typeof toast === 'function') toast(out.text, 3200);
+  if (out.ownerChanged && typeof drawMap === 'function'){ try { drawMap(); } catch (e){} }
+  if (out.ownerChanged && typeof renderHUD === 'function'){ try { renderHUD(true); } catch (e){} }
+  return out;
+}
+
+/* ---------- 플레이어 참전 승리·패배 → 전선 즉시 종결 ---------- */
+function worldWarPlayerJoinFinish(front, playerSide, win){
+  if (!front || !state) return null;
+  const w = worldWarsEnsure(); if (!w) return null;
+  const i = w.fronts.indexOf(front); if (i < 0) return null;
+  w.fronts.splice(i, 1);
+  const out = { id: front.id, kind: front.kind, playerSide: playerSide || 'attacker', win: !!win, winner: null, ownerChanged: false, text: '', reward: null };
+  const side = (playerSide === 'defender') ? 'defender' : 'attacker';
+  const port = front.kind === 'siege' ? getPort(front.portId) : null;
+  if (win){
+    out.winner = (side === 'attacker') ? front.attacker : front.defender;
+    const reward = { rep: 8, war: 6, silver: 140 };
+    out.reward = reward;
+    state.reputation = (state.reputation || 0) + reward.rep;
+    state.warScore = clamp((state.warScore || 0) + reward.war, 0, 100);
+    state.silver = (state.silver || 0) + reward.silver;
+    if (typeof diploAdjust === 'function'){ try { diploAdjust(out.winner, 6); } catch (e){} }
+    if (front.kind === 'siege'){
+      out.text = (side === 'attacker')
+        ? '⚔ ' + (port ? port.name : '항구') + ' 공성 참전 승리 — ' + out.winner + ' 편 · 전선 종결 (명성 +' + reward.rep + ' · 전황 +' + reward.war + ' · 은화 +' + reward.silver + '냥)'
+        : '🛡 ' + (port ? port.name : '항구') + ' 수성 참전 승리 — ' + out.winner + ' 편 · 적 공성군 격퇴 · 전선 종결 (명성 +' + reward.rep + ' · 전황 +' + reward.war + ' · 은화 +' + reward.silver + '냥)';
+    } else {
+      out.text = '⚔ ' + (front.area || '앞바다') + ' 해전 참전 승리 — ' + out.winner + ' 편 · 전선 종결 (명성 +' + reward.rep + ' · 전황 +' + reward.war + ' · 은화 +' + reward.silver + '냥)';
+    }
+  } else {
+    out.winner = (side === 'attacker') ? front.defender : front.attacker;
+    if (front.kind === 'siege' && out.winner === front.attacker){
+      if (port && port.owner === front.defender && !worldWarIsProtectedPort(port, front.defender)){
+        port.owner = front.attacker; out.ownerChanged = true;
+        worldWarAfterOwnerChange(port, front);
+      }
+    }
+    out.text = '⚔ 참전 패배 — ' + out.winner + '이(가) ' + (front.kind === 'siege' ? ((port ? port.name : '항구') + ' 전선') : ((front.area || '해전') + ' 해역')) + '을(를) 가져갔다';
+  }
+  if (typeof v35History === 'function') v35History('world-war', out.text); else if (typeof addLog === 'function') addLog(out.text);
+  if (typeof toast === 'function') toast(out.text, 3400);
+  if (out.ownerChanged && typeof drawMap === 'function'){ try { drawMap(); } catch (e){} }
+  return out;
+}
+function wwOnNavalFinish(b, win){
+  if (!state || !b || !b.worldWarId) return null;
+  const f = worldWarFindFront(b.worldWarId); if (!f) return null;
+  return worldWarPlayerJoinFinish(f, b.wwPlayerSide || 'attacker', !!win);
+}
+function wwOnLandFinish(b, win){
+  if (!state || !b || !b.worldWarId) return null;
+  const f = worldWarFindFront(b.worldWarId); if (!f) return null;
+  const ps = b.wwPlayerSide || ((b.siege && b.siege.pRole === 'def') ? 'defender' : 'attacker');
+  return worldWarPlayerJoinFinish(f, ps, !!win);
+}
+
+/* ---------- 하루 진행: 만료 결산 · 발동 · 근접 안내 ---------- */
+function worldWarNearbyPrompt(){
+  const w = worldWarsEnsure(); if (!w || !state || !state.player) return null;
+  const f = w.fronts.find(x => worldWarCanJoin(x));
+  if (!f){ if (w.promptedId && !w.fronts.some(x => x.id === w.promptedId)) w.promptedId = null; return null; }
+  if (w.promptedId === f.id) return f;
+  w.promptedId = f.id;
+  if (typeof toast === 'function') toast('⚔ 참전 가능 — ' + worldWarFrontLabel(f) + ' · 지도 마커를 눌러 편을 고르세요', 3200);
+  return f;
+}
+function worldWarsDayTick(){
+  if (!state || !state.player) return false;
+  const w = worldWarsEnsure(); if (!w) return false;
+  const day = state.dayCount || 0;
+  let fired = false;
+  // 1) 만료 결산 (전력 비교 + 소폭 난수 → 공성 성공 시 p.owner 실제 변경)
+  for (let i = w.fronts.length - 1; i >= 0; i--){
+    const f = w.fronts[i];
+    if (!f) continue;
+    if (day >= (f.endDay || 0)){ worldWarResolveFront(f, {}); fired = true; }
+  }
+  if (state.captivity) return fired;
+  // 2) 전시 NPC 선제 공성전 — 45일+ 쿨다운 · 1회 1전선
+  if (day - (w.lastPreemptDay ?? -999) >= WW_PREEMPT_CD && !w.fronts.some(f => f.preempt)){
+    if (Math.random() < 0.10){ const f = worldWarTryPreemptSiege({ chance: 1 }); if (f) fired = true; }
+  }
+  // 3) NPC vs NPC 공성전 — 30~45일 쿨다운 · 동시 최대 2전선
+  if (day - (w.lastNpcSiegeDay ?? -999) >= WW_SIEGE_CD_MIN && w.fronts.filter(f => f.kind === 'siege' && !f.preempt).length < WW_MAX_SIEGE_FRONTS){
+    if (Math.random() < 0.12) worldWarTrySpawnSiege({ chance: 1 });
+  }
+  // 4) NPC vs NPC 해전 — 20~30일 쿨다운 · 동시 최대 2해역
+  if (day - (w.lastNpcNavalDay ?? -999) >= WW_NAVAL_CD_MIN && w.fronts.filter(f => f.kind === 'naval').length < WW_MAX_NAVAL_FRONTS){
+    if (Math.random() < 0.14) worldWarTrySpawnNaval({ chance: 1 });
+  }
+  worldWarNearbyPrompt();
+  return fired;
+}
+
+/* ---------- 지도 마커 (평면·지구본 공용, p2_map.js 에서 호출) ---------- */
+function worldWarMarkers(){
+  const w = worldWarsEnsure(); if (!w || !state) return [];
+  const out = [];
+  w.fronts.forEach(f => {
+    if (f.kind === 'siege'){
+      const p = getPort(f.portId); if (!p) return;
+      out.push({ id: f.id, kind: 'siege', x: p.x, y: p.y, front: f, label: worldWarFrontLabel(f) });
+    } else if (f.kind === 'naval'){
+      out.push({ id: f.id, kind: 'naval', x: f.x, y: f.y, front: f, label: worldWarFrontLabel(f) });
+    }
+  });
+  return out;
+}
+function worldWarDrawMarkers(c, w, h){
+  if (!state || !state.worldWars) return;
+  const list = worldWarMarkers(); if (!list.length) return;
+  const pulse = 0.5 + 0.5 * Math.sin((typeof waveT !== 'undefined' ? waveT : 0) * 3.4);
+  const placed = [];
+  list.forEach(m => {
+    const s = worldToScreen(m.x, m.y);
+    if (!s || s.vis === false) return;
+    if (s.x < -140 || s.x > w + 140 || s.y < 24 || s.y > h - 6) return;
+    const canJoin = worldWarCanJoin(m.front);
+    const col = m.kind === 'siege' ? '#ff8a5c' : '#6fd6ff';
+    c.save();
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.font = 'bold 11.5px sans-serif';
+    const tw = c.measureText(m.label).width;
+    let tx = s.x + 9, ty = s.y - 26;
+    if (tx + tw + 6 > w) tx = Math.max(4, s.x - 9 - tw);   // off the right edge → draw on the left
+    if (ty < 14) ty = 14;
+    // nearby markers: stagger labels downward so they never sit on top of each other
+    for (let tries = 0; tries < 5; tries++){
+      const rx = tx - 4, ry = ty - 10, rw = tw + 8, rh = 20;
+      if (!placed.some(q => rx < q.x + q.w && rx + rw > q.x && ry < q.y + q.h && ry + rh > q.y)) break;
+      ty += 22;
+    }
+    placed.push({ x: tx - 4, y: ty - 10, w: tw + 8, h: 20 });
+    c.fillStyle = 'rgba(22,10,8,0.88)';
+    if (c.roundRect){ c.beginPath(); c.roundRect(tx - 4, ty - 10, tw + 8, 20, 5); c.fill(); } else c.fillRect(tx - 4, ty - 10, tw + 8, 20);
+    c.strokeStyle = col; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = '#fff2d8'; c.fillText(m.label, tx, ty + 0.5);
+    // ⚔ ring over the port / sea area
+    c.beginPath(); c.arc(s.x, s.y, 7 + (canJoin ? pulse * 3.5 : 0), 0, Math.PI * 2);
+    c.strokeStyle = col; c.lineWidth = 2.2; c.stroke();
+    c.beginPath(); c.arc(s.x, s.y, 6.5, 0, Math.PI * 2); c.fillStyle = 'rgba(22,10,8,0.92)'; c.fill();
+    c.fillStyle = col; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('⚔', s.x, s.y + 0.5);
+    if (canJoin){
+      const jt = '⚔ 참전';
+      c.font = 'bold 11px sans-serif'; c.textAlign = 'left';
+      const jw = c.measureText(jt).width;
+      let jx = tx + tw + 8; if (jx + jw + 4 > w) jx = Math.max(4, tx - jw - 10);
+      const jy = ty;
+      c.fillStyle = 'rgba(22,58,30,0.95)';
+      if (c.roundRect){ c.beginPath(); c.roundRect(jx - 4, jy - 9, jw + 8, 18, 5); c.fill(); } else c.fillRect(jx - 4, jy - 9, jw + 8, 18);
+      c.strokeStyle = '#8ff0a4'; c.lineWidth = 1.6; c.stroke();
+      c.fillStyle = '#c9ffd6'; c.fillText(jt, jx, jy + 0.5);
+    }
+    c.restore();
+  });
+}
+function worldWarHandleMapTap(wx, wy, hitR){
+  if (!state || !state.worldWars) return false;
+  const list = worldWarMarkers(); if (!list.length) return false;
+  let best = null, bd = 1e9;
+  list.forEach(m => { const d = (typeof wDist === 'function') ? wDist(m.x, m.y, wx, wy) : Math.hypot(m.x - wx, m.y - wy); if (d < bd){ bd = d; best = m; } });
+  if (best && bd <= (hitR || 24) + 4){ worldWarOpenFront(best.id); return true; }   // nearest marker wins when several are close
+  return false;
+}
+
+/* ---------- 실시간 참전 ---------- */
+function worldWarCanJoin(f){
+  if (!f || !state || !state.player) return false;
+  if (state.captivity) return false;
+  if (f.endDay != null && (state.dayCount || 0) >= f.endDay) return false;
+  if (f.kind === 'siege'){
+    if (state.docked === true && state.player.curPort === f.portId) return true;
+    const p = getPort(f.portId); if (!p) return false;
+    const px = (p.dockX != null ? p.dockX : p.x), py = (p.dockY != null ? p.dockY : p.y);
+    return Math.hypot(px - state.player.x, py - state.player.y) <= WW_JOIN_PORT_RANGE;
+  }
+  if (f.kind === 'naval'){
+    return Math.hypot((f.x || 0) - state.player.x, (f.y || 0) - state.player.y) <= WW_JOIN_NAVAL_RANGE;
+  }
+  return false;
+}
+function worldWarSideInfo(f){
+  const pf = (state && state.player && state.player.faction) || null;
+  const relA = (f.attacker === pf) ? 100 : ((typeof diploRel === 'function') ? diploRel(f.attacker) : 0);
+  const relD = (f.defender === pf) ? 100 : ((typeof diploRel === 'function') ? diploRel(f.defender) : 0);
+  return { relA, relD, recommend: (relA >= relD ? 'attacker' : 'defender') };
+}
+function worldWarSideName(f, side){ return side === 'defender' ? f.defender : f.attacker; }
+function worldWarOpenFront(id){
+  const f = worldWarFindFront(id); if (!f) return null;
+  const left = worldWarDaysLeft(f);
+  const can = worldWarCanJoin(f);
+  const si = worldWarSideInfo(f);
+  const isSiege = f.kind === 'siege';
+  const port = isSiege ? getPort(f.portId) : null;
+  const title = isSiege
+    ? '⚔ 공성전 — ' + f.attacker + ' → ' + f.defender + ' · ' + (port ? port.name : '') + ' (D-' + left + ')'
+    : '⚔ 해전 — ' + f.attacker + ' vs ' + f.defender + ' · ' + (f.area || '앞바다') + ' (D-' + left + ')';
+  const head = isSiege
+    ? '⚔ <b>' + esc(f.attacker) + '</b>이(가) <b>' + esc(port ? port.name : '항구') + '</b>을(를) 공성 중 — 수성 <b>' + esc(f.defender) + '</b>'
+    : '⚔ <b>' + esc(f.attacker) + '</b> 함대와 <b>' + esc(f.defender) + '</b> 함대가 <b>' + esc(f.area || '앞바다') + '</b>에서 해전';
+  const sideBtn = (side) => {
+    const fac = worldWarSideName(f, side);
+    const role = isSiege ? (side === 'attacker' ? '공성' : '수성') : '해전';
+    const rec = (si.recommend === side);
+    return '<button class="' + (rec ? 'primary' : 'paper-btn') + '" id="ww-join-' + (side === 'attacker' ? 'a' : 'b') + '" data-side="' + side + '" data-faction="' + esc(fac) + '" onclick="worldWarJoin(\'' + f.id + '\',\'' + side + '\')">⚔ 참전 — ' + esc(fac) + ' 편 (' + role + (rec ? ' · 추천' : '') + ')</button>';
+  };
+  const body = '<div class="ww-card" id="ww-front" data-id="' + f.id + '" data-kind="' + f.kind + '" data-attacker="' + esc(f.attacker) + '" data-defender="' + esc(f.defender) + '" data-left="' + left + '">' +
+      '<div class="ev-text" id="ww-status" style="margin-top:0;">' + head + '</div>' +
+      '<div class="ps-badges">' +
+        '<span class="ps-badge dark">' + (isSiege ? '⚔ 공성전' : '⚔ 해전') + '</span>' +
+        '<span class="ps-badge">공격 ' + esc(f.attacker) + '</span>' +
+        '<span class="ps-badge">' + (isSiege ? '수성 ' : '방어 ') + esc(f.defender) + '</span>' +
+        '<span class="ps-badge warn">D-' + left + '</span>' +
+      '</div>' +
+      (can
+        ? '<div class="ps-note" id="ww-join-note">참전할 편을 고르세요 — 외교 관계상 <b>' + esc(worldWarSideName(f, si.recommend)) + '</b> 편을 추천합니다. 관망하면 전선은 그대로 진행되고, 만료 시 전력 비교로 결산됩니다.</div>' +
+          '<div class="wrap" id="ww-join-acts">' + sideBtn('attacker') + sideBtn('defender') +
+          '<button class="paper-btn" id="ww-pass" onclick="closeGenericModal()">👀 관망</button></div>'
+        : '<div class="ps-note" id="ww-join-far">⚔ 참전하려면 가까이 가야 합니다 — ' + (isSiege ? '해당 항구에 정박하거나 항구 근처로 이동하세요.' : '해전 해역 근처로 항해하세요.') + '</div>' +
+          '<div class="wrap" id="ww-join-acts"><button class="paper-btn" id="ww-pass" onclick="closeGenericModal()">닫기</button></div>') +
+    '</div>';
+  openSimpleModal(title, body);
+  return f;
+}
+function worldWarJoin(frontId, side){
+  const f = worldWarFindFront(frontId);
+  if (!f){ toast('이미 끝난 전선이다', 1800); return null; }
+  if (state.captivity){ if (typeof prisonBlocksAction === 'function') prisonBlocksAction(); return null; }
+  if (!worldWarCanJoin(f)){ toast('⚔ 아직 참전 거리가 아니다 — 가까이 이동하라', 2200); return null; }
+  const sd = (side === 'defender') ? 'defender' : 'attacker';
+  closeGenericModal();
+  if (f.kind === 'siege'){
+    const port = getPort(f.portId); if (!port) return null;
+    if (sd === 'attacker'){
+      startSiegeBattle(port.id, { worldWarId: f.id, wwPlayerSide: 'attacker' });
+    } else {
+      startSiegeDefense(port.id, { besieger: f.attacker, worldWarId: f.id, wwPlayerSide: 'defender', allyDefend: true });
+    }
+    return f;
+  }
+  // 해전 참전 — 편 선택 편(동맹군)이 allyJoin 으로 합류 (v3.9.60 동맹군 전리품 분리 규칙)
+  const allyFac = worldWarSideName(f, sd);
+  const enemyFac = (sd === 'attacker') ? f.defender : f.attacker;
+  startNavalBattle(enemyFac + ' 함대', null, {
+    kind: (typeof v37KindFor === 'function') ? v37KindFor(enemyFac) : 'japan',
+    faction: enemyFac, img: (typeof v37ImgFor === 'function') ? v37ImgFor(enemyFac) : null,
+    worldWarAlly: allyFac, worldWarId: f.id, wwPlayerSide: sd, source: 'worldwar'
+  });
+  return f;
+}
+
+/* ---------- 항구 입항 시: 그 항구가 전선이면 상태·참전 창 ---------- */
+function worldWarOnPortEnter(p){
+  if (!state || !p) return null;
+  const w = worldWarsEnsure(); if (!w) return null;
+  const f = w.fronts.find(x => x.kind === 'siege' && x.portId === p.id);
+  if (!f) return null;
+  const id = f.id;
+  try {
+    setTimeout(() => {
+      try {
+        if (!state) return;
+        const ff = worldWarFindFront(id); if (!ff) return;
+        if (document.querySelector('.modal-overlay.show')) return;
+        if (!(state.docked === true && state.player.curPort === p.id)) return;
+        worldWarOpenFront(id);
+      } catch (e){}
+    }, 900);
+  } catch (e){}
+  return f;
+}
+
+/* ---------- 테스트 훅 ---------- */
+if (typeof window !== 'undefined'){
+  window.__ww = {
+    worldWarsEnsure, worldWarPairHostile, worldWarProtectedPortIds, worldWarIsProtectedPort, worldWarValidSiegeTargets,
+    worldWarTrySpawnSiege, worldWarTrySpawnNaval, worldWarTryPreemptSiege, worldWarsDayTick, worldWarResolveFront,
+    worldWarMarkers, worldWarCanJoin, worldWarOpenFront, worldWarJoin, wwOnNavalFinish, wwOnLandFinish,
+    worldWarFrontLabel, worldWarDaysLeft, worldWarPlayerJoinFinish
+  };
 }
 
 </script>

@@ -1731,6 +1731,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
         <button class="small" id="lb-advance" onclick="lbAdvance()" title="Advance selected unit">▲Advance</button>
         <button class="small" id="lb-retreat" onclick="lbRetreat()" title="Retreat selected unit">▼Retreat</button>
         <button class="small" id="lb-speed" onclick="toggleLandSpeed()" title="Toggle Speed">1×</button>
+        <button class="small" id="lb-surrender-btn" onclick="lbOpenPlayerSurrender()" title="Surrender — enemy captain offers captivity or recruitment">🏳 Surrender</button>
         <button class="small" id="lb-flee" onclick="fleeLandBattle()">Flee</button>
       </div>
     </div>
@@ -4399,6 +4400,7 @@ function drawFlatMap(c, w, h){
   drawAIFleetNames(c, screenPpd());   
   drawShipAndMarkers(c, w, h, p, true);
   drawFormerSuperiorMarkers(c, w, h);   // v3.9.38 — former superior markers
+  if (typeof worldWarDrawMarkers === 'function') worldWarDrawMarkers(c, w, h);   // v3.9.65 — world war (⚔ siege · naval) markers
   if (w >= 720) drawCompass(c, w - 58, h - 78, wind);
 
   
@@ -4803,6 +4805,7 @@ function handleMapTap(cx, cy){
   const wx = wp.x, wy = wp.y;
   const pxw = Math.max(0.02, screenPxPerWorld());
   const hitR = clamp(24 / pxw, 10, 70);
+  if (typeof worldWarHandleMapTap === 'function' && worldWarHandleMapTap(wx, wy, hitR)) return;   // v3.9.65 — world war marker tap → status / join window
   if (typeof landNpcEnsure === 'function'){   // v3.9.20 — land NPC band click (fight · trade · pass)
     const _lu = landNpcEnsure();
     const hitR2 = clamp(20 / pxw, 8, 34);
@@ -5477,6 +5480,7 @@ function drawGlobeMap(c, w, h){
   drawFleetAnchorMarker(c);
   drawShipAndMarkers(c, w, h, p, false);
   drawFormerSuperiorMarkers(c, w, h);   // v3.9.38 — former superior markers (globe)
+  if (typeof worldWarDrawMarkers === 'function') worldWarDrawMarkers(c, w, h);   // v3.9.65 — world war (⚔ siege · naval) markers (globe)
   
   if (state.trail && state.trail.length > 1) {
     c.beginPath(); let pen = false;
@@ -6377,6 +6381,7 @@ function advanceDay(){
   if (typeof superiorServiceCheck === 'function') superiorServiceCheck();   
   if (typeof superiorDeadlineCheck === 'function') superiorDeadlineCheck();
   if (typeof royalEdictTick === 'function') royalEdictTick();   // v3.9.60 — royal edict deadline · cooldown · offer refresh
+  if (typeof worldWarsDayTick === 'function') worldWarsDayTick();   // v3.9.65 — world war (expiry · spawning · preemptive siege · nearby join prompt)
   if (typeof cpVerdictTick === 'function') cpVerdictTick();   // v3.9.61 — HQ courier notice for escorted captains' verdicts
   if (typeof sqAdvanceDayCheck === 'function') sqAdvanceDayCheck();   
   if (!quietAdvance && typeof superiorPendingReportCheck === 'function') superiorPendingReportCheck();   
@@ -6810,6 +6815,7 @@ function enterCurrentPort(preferredId){
   // v3.9.36 — former-superior reunion event on re-entering that port (60-day cooldown, only when no modal is open)
   if (typeof checkFormerSuperiorReunion === 'function') setTimeout(() => checkFormerSuperiorReunion({ retry: true }), 840);
   if (typeof sqOnPortEnter === 'function') sqOnPortEnter(p);   
+  if (typeof worldWarOnPortEnter === 'function') worldWarOnPortEnter(p);   // v3.9.65 — if this port is a world-war front, open its status / join window
   checkRegions(); renderHUD(true);
   setTimeout(() => checkMission(), 60);
   setTimeout(() => checkBetrayerAtPort(), 480);
@@ -8077,6 +8083,7 @@ function loadStateFromJsonText(rawText, fromFile){
     if (typeof celebEnsureDefaults === 'function') celebEnsureDefaults(state);      
     if (typeof campaignEnsureDefaults === 'function') campaignEnsureDefaults(state);   // v3.9.44 — main story campaign restore / old-save auto init
     if (typeof sqAfterLoad === 'function') sqAfterLoad();                          
+    if (typeof worldWarsEnsure === 'function') worldWarsEnsure();                  // v3.9.65 — world war old-save auto init
     if (typeof ostAdNoteGameStart === 'function') ostAdNoteGameStart(false);       
     document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
     if (typeof migrateSaveV38 === 'function') migrateSaveV38(state);   
@@ -10689,6 +10696,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     reload: pSt.reload * _witR, reloadMax: pSt.reload * _witR, fireCd:0, boardCd:0, utilityLeft:2, mods: _mods,
     tactic: null, tacticCd: 0, moraleCollapse: false, celebArc: opts.celebArc || null,
     sideQuestId: opts.sideQuestId || null,   
+    worldWarId: opts.worldWarId || null, wwPlayerSide: opts.wwPlayerSide || null,   // v3.9.65 — world-war naval join marker
     steer: { active:false, x:0, y:0 }, steerHold: 0, orbitDir: 1, retreating: false, camX: null, camY: null, fireshipsUsed: 0,
     enemyRetreating: false, enemyFled: false, escaped: 0, enemyRetreatEdges: null, enemyRetreatAt: 0,   // v3.9.17 — enemy fleet retreat
     surrenderCd: 0, surrenderRefused: false, surrenderRefuseCount: 0,   // v3.9.23 — player surrender (refusal cooldown)
@@ -11419,6 +11427,8 @@ function surrenderModalDismiss(){
   if (srView === 'player_confirm') cancelPlayerSurrender();
   else if (srView === 'player_offer') surrenderRefuseImmediateRecruit();
   else if (srView === 'enemy_offer' || srView === 'enemy_ship' || srView === 'enemy_cmd') surrenderContinueAttack();
+  else if (srView === 'lb_player_confirm'){ if (typeof lbCancelPlayerSurrender === 'function') lbCancelPlayerSurrender(); else closeSurrenderModal(); }   // v3.9.65 — close land surrender confirm
+  else if (srView === 'lb_enemy_offer'){ if (typeof lbContinueEnemyAttack === 'function') lbContinueEnemyAttack(); else closeSurrenderModal(); }   // v3.9.65 — close land white-flag offer
   else closeSurrenderModal();
 }
 function btEnemyPersonaArch(icon){
@@ -12738,6 +12748,7 @@ function finishBattle(win, opts){
   if (typeof campaignOnNavalFinish === 'function') campaignOnNavalFinish(b, !!win);   // v3.9.51 — restore main story campaign naval victory goal hook
   if (typeof sqOnNavalFinish === 'function') sqOnNavalFinish(b, !!win);         
   if (typeof royalEdictOnNavalWin === 'function') royalEdictOnNavalWin(b, !!win);   // v3.9.60 — royal edict naval sweep progress
+  if (typeof wwOnNavalFinish === 'function') wwOnNavalFinish(b, !!win);   // v3.9.65 — world-war naval join resolution → close the front
   if (!win && _v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') v36SuperiorBattleDeathRoll(false, _v36Ctx);   
   if (typeof shipHpsEnsure === 'function') shipHpsEnsure();   // v3.9.25 — sync flagship HP mirror
   checkRegions(); renderHUD(true); saveGame(true);
@@ -19019,6 +19030,9 @@ const LB_TYPES = {
   art:    { id:'art',    name:'Artillery', icon:'💣', cls:'siege',  range:440, speed:24,  dmg:17,  reloadMax:5.4,  strong:null,     weak:null,     unit:' guns', color:'#8a4a22', ring:'#ff9a3c' }
 };
 const LB_CANDY = ['River','Ul',' hits','Tae','Jin','NAV','Yong','Stone','San','Song','Un','Baek'];
+/* v3.9.65 — land & siege two-way surrender (mirrors the naval p6_battle.js surrender rules) */
+const LB_SURRENDER_CD = 15;          // retry cooldown after a refused surrender (seconds)
+const LB_SURRENDER_REFUSE_PCT = 12;  // base refusal chance for aggressive captains (%) → clamp 10-15
 
 /* ===== v3.9.48 — Siege full rebuild: 3 stages (siege prep / gate / inner keep) · 3 fortress grades · siege engines / defense measures ===== */
 const LB_SIEGE_PREP_SEC = 12;            // Stage 1 siege prep (seconds) until 100% encirclement
@@ -19348,7 +19362,11 @@ function startLandBattle(enemyName, opts = {}){
     banner: { text: _v37AllyJoin ? ('📯 ' + _v37AllyJoin.faction + ' militia joins!') : (siege ? (_defMode ? '🛡️ Besiegers at the walls — defend the port!' : 'Stage 1 Siege Prep — build your siege engines!') : '⚔ Land battle begins!'), life: 2.8, max: 2.8 },
     endTimer: 0, endWin: false, uiT: 0, shake: 0,
     volleyCd: 0, bombardCd: 0, duelCd: 0, duelUsed: 0, source: opts.source || 'field',
-    sideQuestId: opts.sideQuestId || null   // v3.9.3 — side quest (bandit hunt · siege) hook
+    sideQuestId: opts.sideQuestId || null,   // v3.9.3 — side quest (bandit hunt · siege) hook
+    // v3.9.65 — land/siege two-way surrender + world-war join marker
+    surrenderCd: 0, surrenderRefused: false, surrenderRefuseCount: 0,
+    enemySurrenderChecked: false, enemySurrendered: false, enemySurrenderAccepted: false, enemySurrenderRefused: false,
+    worldWarId: opts.worldWarId || null, wwPlayerSide: opts.wwPlayerSide || null
   };
   const T = lbTerrainNow();
   landBattle.logs = [
@@ -20422,11 +20440,13 @@ function stepLandBattle(dt){
   if (landBattle.volleyCd > 0) landBattle.volleyCd = Math.max(0, landBattle.volleyCd - d);
   if (landBattle.bombardCd > 0) landBattle.bombardCd = Math.max(0, landBattle.bombardCd - d);
   if (landBattle.duelCd > 0 && landBattle.duelCd < 900) landBattle.duelCd = Math.max(0, landBattle.duelCd - d);
+  if (landBattle.surrenderCd > 0) landBattle.surrenderCd = Math.max(0, landBattle.surrenderCd - d);   // v3.9.65 — surrender refusal cooldown
   if (landBattle.phase === 'fight'){
     if (landBattle.siege) lbStepSiegeGlobal(d);
     if (landBattle.phase === 'fight') landBattle.squads.forEach(sq => { if (sq.alive) lbStepSquad(sq, d); });
     landBattle.squads.forEach(sq => { if (!sq.alive) sq.fade = Math.min(1, sq.fade + d * 0.8); });
     lbCheckEnd();
+    if (landBattle && landBattle.phase === 'fight' && lbMaybeEnemySurrender()) return;   // v3.9.65 — enemy white-flag offer
   }
   
   for (let i = landBattle.shots.length - 1; i >= 0; i--){
@@ -20453,8 +20473,7 @@ function fleeLandBattle(){
     finishLandBattle(false);
     return;
   }
-  landBattle.paused = true; landBattle = null;
-  landBattle.paused = true; landBattle = null;
+  landBattle.paused = true; landBattle = null;   // v3.9.65 — duplicate line fixed (was throwing on null)
   document.getElementById('modal-landbattle').classList.remove('show');
   state.morale = clamp((state.morale || 80) - 6, 0, 100);
   state.troops = Math.max(30, Math.round((state.troops || 0) * 0.94));
@@ -20485,6 +20504,270 @@ function fleeLandBattle(){
 }
 
 
+/* ============================================================================
+   v3.9.65 — land & siege two-way surrender (mirrors p6_battle.js v3.9.23 naval surrender)
+   · My surrender [🏳 Surrender]: confirm → refused (aggressive captain 10-15% · 15s cooldown lbSurrenderCd) or accepted
+       → defeat handling + enemy captain's captivity / recruitment offer (in a defense siege: port ownership passes · retreat / captive)
+   · Enemy surrender [🏳 white flag]: when enemy strength & morale are far below, once per battle → 🤝 Accept surrender / ⚔ Keep attacking
+       → subordinate: v3.9.59 rule — captive auto-escorted to the superior / independent: recruit · captive · release · execute
+   · Existing flee (#lb-flee) unchanged
+============================================================================ */
+function lbPlayerSurrenderRefuseChance(){
+  let p = LB_SURRENDER_REFUSE_PCT;
+  if (!landBattle) return p;
+  if (landBattle.boss) p += 3;
+  if (landBattle.kind === 'pirate' || landBattle.kind === 'bandit') p += 2;
+  const arch = (typeof btEnemyPersonaArch === 'function') ? btEnemyPersonaArch(landBattle.enemyCom && (landBattle.enemyCom.img || landBattle.enemyCom.kindId)) : null;
+  if (arch === 'conqueror' || arch === 'corsair') p += 2;
+  else if (arch === 'merchant' || arch === 'statesman' || arch === 'scholar') p -= 2;
+  return clamp(p, 10, 15);
+}
+function lbSurrenderModalOpen(view, title, html){
+  const sm = document.getElementById('modal-surrender');
+  if (sm) sm.style.zIndex = 110;   // #modal-landbattle sits later in the DOM — lift the surrender modal above it
+  srOpen(view, title, html);
+}
+function lbOpenPlayerSurrender(){
+  if (!landBattle || landBattle.phase !== 'fight' || landBattle.paused) return;
+  if ((landBattle.surrenderCd || 0) > 0){ toast('🏳 The captain refused your surrender — try again shortly', 2200); return; }
+  landBattle.paused = true;
+  lbRefreshControls();
+  lbSurrenderModalOpen('lb_player_confirm', '🏳 Surrender — ' + landBattle.enemyName, `<div id="lb-sr-player-confirm">
+      <div class="ps-head">
+        <div class="pt-md pt-icon-fallback">🏳</div>
+        <div class="ps-say"><p>“The enemy has the upper hand. Raise the white flag and this land battle stops now.”</p><p>Surrendering costs troops and ducats and makes you the captain's prisoner — it spares a pointless death.</p></div>
+      </div>
+      <div class="ps-badges">
+        <span class="ps-badge dark">🏳 My surrender</span>
+        <span class="ps-badge">⛓ Prisoner of the enemy captain</span>
+        <span class="ps-badge">🤝 Immediate recruitment offer possible</span>
+      </div>
+      <div class="ps-note" id="lb-sr-player-terms">Surrendering ends the battle at once. <b>The captain may refuse</b> it. If accepted, <b>defeat is applied</b> (troops · morale · ducats) and the captain gives you a <b>captivity / recruitment offer</b>. In a defense siege the port passes to the enemy and you retreat out of the walls.</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn sr-btn" id="lb-sr-confirm-btn" onclick="lbConfirmPlayerSurrender()"><b>🏳 Surrender</b><div class="ps-sub no">Battle ends · captain's prisoner</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="lb-sr-cancel-btn" onclick="lbCancelPlayerSurrender()"><b>⚔ Keep fighting</b><div class="ps-sub ok">Resume the battle</div></button>
+      </div>
+    </div>`);
+  sfx('drum');
+}
+function lbCancelPlayerSurrender(){
+  if (!landBattle){ closeSurrenderModal(); return; }
+  closeSurrenderModal();
+  if (landBattle.phase === 'fight') landBattle.paused = false;
+  lbUpdateUI(); lbRefreshControls();
+}
+function lbConfirmPlayerSurrender(){
+  if (!landBattle || landBattle.phase !== 'fight' || !landBattle.paused) return;
+  const refusePct = lbPlayerSurrenderRefuseChance();
+  if (Math.random() * 100 < refusePct){
+    closeSurrenderModal();
+    landBattle.paused = false;
+    landBattle.surrenderRefused = true;
+    landBattle.surrenderCd = LB_SURRENDER_CD;
+    landBattle.surrenderRefuseCount = (landBattle.surrenderRefuseCount || 0) + 1;
+    lbLog('🏳 The captain refused your surrender! — keep fighting or flee (retry in ' + LB_SURRENDER_CD + 's)');
+    landBattle.banner = { text: '🏳 Surrender refused — fight on or flee!', life: 2, max: 2 };
+    toast('🏳 The captain refused your surrender — fight on or flee', 2800);
+    sfx('lose');
+    lbUpdateUI(); lbRefreshControls();
+    return;
+  }
+  lbApplyPlayerSurrender();
+}
+function lbSurrenderCaptorKind(b){
+  const k = b && b.kind;
+  if (k === 'japan' || k === 'ming' || k === 'pirate') return k;
+  const fac = (b && b.faction) || (b && b.enemyCom && b.enemyCom.faction) || '';
+  if (fac === 'Japan') return 'japan';
+  if (fac === 'Ming') return 'ming';
+  return 'pirate';
+}
+function lbBeginCaptivityFromSurrender(b){
+  if (!state || state.captivity) return null;
+  const kind = lbSurrenderCaptorKind(b);
+  const owners = (typeof PRISON_OWNERS !== 'undefined') ? (PRISON_OWNERS[kind] || PRISON_OWNERS.japan) : null;
+  let port = null;
+  try { port = (typeof prisonNearestPort === 'function') ? prisonNearestPort(owners) : null; } catch (e){}
+  const portId = port ? port.id : ((b && b.siege && b.siege.portId) || state.player.curPort);
+  const com = (b && b.enemyCom) || {};
+  const captorIcon = com.img || ({ japan:'konishi', ming:'lirusong', pirate:'drake' }[kind] || 'konishi');
+  const captorName = com.name || (b && b.enemyName) || 'enemy captain';
+  let ransomCost = clamp(Math.round(90 + (state.reputation || 0) * 0.6 + ((b && b.siege) ? 30 : 0)), 100, 280);
+  if ((state.reputation || 0) >= 50) ransomCost = Math.round(ransomCost * 0.75);
+  const seizedSilver = Math.min(state.silver || 0, Math.round(15 + (state.silver || 0) * 0.12));
+  state.silver = Math.max(0, (state.silver || 0) - seizedSilver);
+  const c = {
+    mode: 'port',
+    captorName, captorFaction: kind, captorKind: kind, captorIcon, portId, ransomCost,
+    daysHeld: 1, attemptCount: 0, canDefect: true,
+    reason: ((b && b.siege) ? 'Siege' : 'Land battle') + ' surrender — prisoner',
+    seizedSilver, seizedShip: null, seizedUpg: null, seizedHp: null, lastResult: null,
+    recruitRefusals: 0, nextRecruitDay: (state.dayCount || 0) + ((typeof prisonOfferCooldown === 'function') ? prisonOfferCooldown(captorName || 'captor', 0) : 5),
+    lastShipBattleDay: null, surrender: true, landSurrender: true
+  };
+  state.captivity = c;
+  state.stats = state.stats || {};
+  state.stats.captured = (state.stats.captured || 0) + 1;
+  if (typeof prisonMoveTo === 'function'){ try { prisonMoveTo(portId); } catch (e){} }
+  if (typeof prisonHistory === 'function') prisonHistory('surrender', `🏳 Surrendered to ${(b && b.enemyName) ? b.enemyName : captorName} — prisoner at ${port ? port.name : 'the enemy port'} (ransom ${ransomCost})`);
+  if (typeof superiorOnCapture === 'function'){ try { superiorOnCapture(); } catch (e){} }
+  return c;
+}
+function lbApplyPlayerSurrender(){
+  if (!landBattle) return;
+  const b = landBattle;
+  const defMode = !!(b.siege && b.siege.pRole === 'def');
+  const siegePort = b.siege ? getPort(b.siege.portId) : null;
+  const fac = b.faction || (b.enemyCom && b.enemyCom.faction) || null;
+  landBattle = null;
+  closeSurrenderModal();
+  document.getElementById('modal-landbattle').classList.remove('show');
+  const lost = Math.max(0, b.stats.lost || 0), killed = Math.max(0, b.stats.killed || 0);
+  state.stats = state.stats || {};
+  // defeat handling (same axis as a normal defeat — but prisoner of the captain instead of a death roll)
+  state.troops = Math.max(30, Math.round((state.troops || 0) * 0.9));
+  state.morale = clamp((state.morale || 80) - 12, 0, 100);
+  const fee = Math.min(state.silver || 0, (defMode ? 50 : 30) + randInt(0, 20));
+  state.silver = Math.max(0, (state.silver || 0) - fee);
+  state.stats.losses = (state.stats.losses || 0) + 1;
+  let ownerTxt = '';
+  if (defMode && siegePort){
+    // surrender in a defense siege — the port passes to the besieging faction and we retreat
+    const oldOwner = siegePort.owner;
+    const newOwner = fac || b.siegeOwner || oldOwner;
+    siegePort.owner = newOwner;
+    state.safePorts = (state.safePorts || []).filter(id => id !== siegePort.id);
+    state.conqueredPorts = (state.conqueredPorts || []).filter(id => id !== siegePort.id);
+    if (state.portBans && state.portBans[siegePort.id]){ try { delete state.portBans[siegePort.id]; } catch (e){} }
+    const pv = document.getElementById('port-view'); if (pv) pv.classList.remove('show');
+    document.body.classList.remove('in-port'); state.docked = false;
+    let to = null, bd = 1e9;
+    (state.ports || []).forEach(q => { if (!q || q.virtual || q.realInland) return; if (q.id === siegePort.id) return; if (q.owner !== state.player.faction && !(state.safePorts || []).includes(q.id)) return; const d = Math.hypot((q.x || 0) - (siegePort.x || 0), (q.y || 0) - (siegePort.y || 0)); if (d < bd){ bd = d; to = q; } });
+    if (to){ state.player.curPort = to.id; state.player.x = to.dockX != null ? to.dockX : to.x; state.player.y = to.dockY != null ? to.dockY : to.y; }
+    else { const ex = (typeof seaExitPoint === 'function') ? seaExitPoint(siegePort.dockX, siegePort.dockY) : null; state.player.curPort = siegePort.id; state.player.x = (ex && isFinite(ex.x)) ? ex.x : siegePort.dockX; state.player.y = (ex && isFinite(ex.y)) ? ex.y : siegePort.dockY; }
+    if (state.fleetPortId === siegePort.id) state.fleetPortId = to ? to.id : siegePort.id;
+    state.player.route = null; state.player.target = null; state.player.routeMode = null; state.player.passenger = false;
+    if (typeof curSpeedKnot !== 'undefined') curSpeedKnot = 0;
+    state.lastReveal = [state.player.x, state.player.y];
+    if (typeof view !== 'undefined' && view){ view.follow = true; view.target = null; }
+    ownerTxt = `🛡 Defense surrendered — ${siegePort.name} owner ${oldOwner} → ${newOwner} · retreated to ${to ? to.name : 'the sea outside'}`;
+    if (typeof updatePortSiegeBtn === 'function') updatePortSiegeBtn(siegePort);
+  } else if (b.siege && siegePort){
+    // abandoning a siege — same forced withdrawal / port alert as a siege defeat
+    if (typeof v37SiegeRetreat === 'function'){ try { v37SiegeRetreat(b, 'defeat'); } catch (e){} }
+  }
+  addLog('🏳 Surrendered to ' + b.enemyName + ' — ' + killed + ' enemies repelled · ' + lost + ' losses · Troops −10% · Morale −12 · Ducats −' + fee + (ownerTxt ? ' · ' + ownerTxt : ''));
+  if (ownerTxt && typeof v35History === 'function') v35History('surrender', '🏳 Surrendered to ' + b.enemyName + ' — ' + ownerTxt);
+  sfx('lose');
+  if (typeof v37OnLandFinish === 'function'){ try { v37OnLandFinish(b, false); } catch (e){} }
+  if (typeof superiorLandDefeat === 'function') superiorLandDefeat();
+  if (typeof sqOnLandFinish === 'function') sqOnLandFinish(b, false);
+  if (typeof royalEdictOnLandWin === 'function') royalEdictOnLandWin(b, false);
+  if (typeof wwOnLandFinish === 'function') wwOnLandFinish(b, false);   // v3.9.65 — joined world-war front → settle on surrender
+  // the captain's captivity / recruitment offer (same flow as the naval prisonBeginFromSurrender + srOpenPlayerRecruitOffer)
+  const cap = lbBeginCaptivityFromSurrender(b);
+  if (cap){
+    const offerPct = (typeof btImmediateRecruitChance === 'function') ? btImmediateRecruitChance(cap) : 0;
+    const offer = cap.canDefect && offerPct > 0 && (Math.random() * 100 < offerPct);
+    cap.immediateOffer = offer;
+    renderHUD(true);
+    if (typeof drawMap === 'function') drawMap();
+    saveGame(true);
+    if (offer && typeof srOpenPlayerRecruitOffer === 'function'){ srOpenPlayerRecruitOffer(cap); }
+    else if (typeof openPrisonModal === 'function') openPrisonModal('main');
+    return { surrendered: true, captive: true, offer };
+  }
+  checkRegions(); renderHUD(true); saveGame(true);
+  return { surrendered: true, captive: false, offer: false };
+}
+/* ---------- enemy white-flag surrender (mirror) ---------- */
+function lbEnemySurrenderChance(){
+  if (!landBattle) return 0;
+  let p = 55;
+  if (landBattle.boss) p -= 12;
+  if (landBattle.siege) p -= 6;
+  if (landBattle.kind === 'pirate' || landBattle.kind === 'bandit') p -= 6;
+  const arch = (typeof btEnemyPersonaArch === 'function') ? btEnemyPersonaArch(landBattle.enemyCom && (landBattle.enemyCom.img || landBattle.enemyCom.kindId)) : null;
+  if (arch === 'conqueror' || arch === 'corsair') p -= 10;
+  else if (arch === 'merchant' || arch === 'statesman') p += 8;
+  return clamp(Math.round(p), 15, 85);
+}
+function lbEnemySurrenderAllowed(){
+  if (!landBattle || landBattle.phase !== 'fight' || landBattle.paused) return false;
+  if (landBattle.enemySurrenderChecked || landBattle.enemySurrenderAccepted) return false;
+  return true;
+}
+function lbMaybeEnemySurrender(){
+  if (!landBattle || landBattle.phase !== 'fight' || landBattle.paused) return false;
+  if (!lbEnemySurrenderAllowed()) return false;
+  const en = landBattle.squads.filter(s => s.side === 'enemy' && s.alive);
+  const al = landBattle.squads.filter(s => s.side === 'ally' && s.alive);
+  if (!en.length || !al.length) return false;
+  const eS = en.reduce((a, s) => a + s.soldiers, 0);
+  const eMax = landBattle.squads.filter(s => s.side === 'enemy').reduce((a, s) => a + (s.max || 0), 0);
+  const aS = al.reduce((a, s) => a + s.soldiers, 0);
+  const ePct = eMax > 0 ? eS / eMax : 0;
+  const em = lbArmyMorale('enemy');
+  const cornered = (ePct <= 0.32 && em <= 60 && aS >= eS * 1.5) || (ePct <= 0.22 && aS >= eS * 1.3) || (em <= 22 && ePct <= 0.5 && aS > eS);
+  if (!cornered) return false;
+  landBattle.enemySurrenderChecked = true;   // once per battle
+  if (Math.random() * 100 >= lbEnemySurrenderChance()) return false;
+  return lbStartEnemySurrender();
+}
+function lbStartEnemySurrender(){
+  if (!landBattle || landBattle.enemySurrendered) return false;
+  landBattle.enemySurrendered = true;
+  landBattle.paused = true;
+  landBattle.banner = { text: '🏳 Enemy captain raises the white flag!', life: 3, max: 3 };
+  lbLog('🏳 The enemy captain raised the white flag — surrender offered!');
+  toast('🏳 Enemy white flag — surrender offered', 2400);
+  lbUpdateUI(); lbRefreshControls(); drawLandBattle();
+  const com = landBattle.enemyCom || {};
+  const img = (com.img && typeof PORTRAITS !== 'undefined' && PORTRAITS[com.img]) ? PORTRAITS[com.img] : '';
+  const en = landBattle.squads.filter(s => s.side === 'enemy');
+  const eS = en.reduce((a, s) => a + (s.alive ? s.soldiers : 0), 0), eMax = en.reduce((a, s) => a + (s.max || 0), 0);
+  const ePct = Math.round(eMax > 0 ? eS / eMax * 100 : 0);
+  lbSurrenderModalOpen('lb_enemy_offer', '🏳 Enemy surrender — white flag', `<div id="lb-enemy-offer" data-enemy-pct="${ePct}">
+      <div class="ps-head">
+        ${img ? `<img class="pt-md" src="${img}" alt="">` : `<div class="pt-md pt-icon-fallback">🏳</div>`}
+        <div class="ps-say"><p>“We surrender. Spare the lives of my men.”</p><p>${esc(com.name || landBattle.enemyName)} — ${esc(com.faction || '')} captain raises the white flag.</p></div>
+      </div>
+      <div class="ps-badges">
+        <span class="ps-badge dark">🏳 White-flag surrender</span>
+        <span class="ps-badge">Captain ${esc(com.name || 'captain')}</span>
+        <span class="ps-badge">Enemy left ${ePct}%</span>
+        <span class="ps-badge">Enemy morale ${lbArmyMorale('enemy')}</span>
+      </div>
+      <div class="ps-note" id="lb-enemy-terms">Accepting gives <b>a bloodless victory</b> — the captain is ${state.superior ? 'escorted to your superior automatically' : 'disposed of as recruit · captive · release · execution'}.</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn sr-btn" id="lb-enemy-accept" onclick="lbAcceptEnemySurrender()"><b>🤝 Accept surrender</b><div class="ps-sub ok">Bloodless victory · captain's fate</div></button>
+        <button class="paper-btn ps-btn sr-btn" id="lb-enemy-continue" onclick="lbContinueEnemyAttack()"><b>⚔ Keep attacking</b><div class="ps-sub no">Resume · Renown −3 if destroyed</div></button>
+      </div>
+    </div>`);
+  sfx('drum');
+  return true;
+}
+function lbContinueEnemyAttack(){
+  if (!landBattle){ closeSurrenderModal(); return; }
+  closeSurrenderModal();
+  landBattle.enemySurrendered = false;
+  landBattle.enemySurrenderAccepted = false;
+  landBattle.enemySurrenderRefused = true;
+  landBattle.paused = false;
+  lbLog('⚔ Surrender refused — ignoring the white flag and attacking on! (Renown −3 if destroyed)');
+  landBattle.banner = { text: '⚔ Surrender refused — attack on!', life: 1.8, max: 1.8 };
+  toast('⚔ Surrender refused — attack on! Renown −3 if destroyed', 2600);
+  lbUpdateUI(); lbRefreshControls();
+}
+function lbAcceptEnemySurrender(){
+  if (!landBattle || !landBattle.enemySurrendered) return;
+  landBattle.enemySurrenderAccepted = true;
+  closeSurrenderModal();
+  landBattle.paused = false;
+  finishLandBattle(true, { surrender: true });
+}
+
+
 function lbArmyMorale(side){
   const l = landBattle.squads.filter(s => s.side === side);
   if (!l.length) return 0;
@@ -20510,6 +20793,9 @@ function lbUpdateUI(){
   const emv = document.getElementById('lb-enemy-morale'); if (emv) emv.textContent = em;
   const lg = document.getElementById('lb-log'); if (lg){ const lh = landBattle.logs.slice(0, 5).map(l => `<div>${esc(l)}</div>`).join(''); if (lg.dataset.sig !== lh){ lg.dataset.sig = lh; lg.innerHTML = lh; } }
   const sp = document.getElementById('lb-speed'); if (sp) sp.textContent = landBattle.speed + '×';
+  // v3.9.65 — surrender button state (disabled during refusal cooldown · shows seconds left)
+  const _srb = document.getElementById('lb-surrender-btn');
+  if (_srb){ const _scd = landBattle.surrenderCd || 0; const _srt = _scd > 0 ? ('🏳 Refused ' + Math.ceil(_scd) + 's') : '🏳 Surrender'; if (_srb.textContent !== _srt) _srb.textContent = _srt; if (_srb.disabled !== (_scd > 0)) _srb.disabled = _scd > 0; }
   // squad chips (selection · strength · HP bar)
   const sig = ally.map(s => s.id + ':' + s.soldiers + ':' + (s.alive ? 1 : 0)).join('|') + '|' + (landBattle.selected || 0) + '|' + (sg ? sg.phase + ':' + sg.gate.hp + ':' + (sg.gate.broken ? 1 : 0) : '');
   if (sig !== lbChipSig){
@@ -20583,9 +20869,11 @@ function lbUpdateSiegeHud(sg){
 }
 
 
-function finishLandBattle(win){
+function finishLandBattle(win, opts){
   if (!landBattle) return;
+  opts = opts || {};
   const b = landBattle; landBattle = null;
+  const surr = !!win && !!opts.surrender;   // v3.9.65 — enemy white-flag surrender accepted (bloodless victory)
   const _v36Ctx = (typeof v36SuperiorBattleContext === 'function') ? v36SuperiorBattleContext('land') : null;   
   const _v37 = (typeof v37OnLandFinish === 'function') ? v37OnLandFinish(b, !!win) : null;   
   const _v37Html = (_v37 && _v37.html) ? _v37.html : '';
@@ -20601,7 +20889,9 @@ function finishLandBattle(win){
     const siegePort = b.siege ? getPort(b.siege.portId) : null;
     const silver = 60 + Math.round(killed * 0.7) + (b.boss ? 50 : 0) + (siegePort ? (defMode ? 90 : 120) : 0) + randInt(0, 20);
     const rep = 4 + (b.boss ? 3 : 0) + (siegePort ? (defMode ? 5 : 6) : 0);
+    const refusePen = (!surr && b.enemySurrenderRefused) ? 3 : 0;   // v3.9.65 — ignored the white flag and destroyed them → Renown −3
     state.silver += silver; state.reputation += rep;
+    if (refusePen) state.reputation = Math.max(0, (state.reputation || 0) - refusePen);
     state.stats.landWins = (state.stats.landWins || 0) + 1;
     state.stats.landKills = (state.stats.landKills || 0) + killed;
     state.troops = Math.max(30, Math.round(state.troops - lost * (defMode ? 0.5 : 0.6)));
@@ -20625,10 +20915,30 @@ function finishLandBattle(win){
     const rankNote = (state.rankIdx || 0) > preRank ? `<p class="muted" style="margin-top:5px;">🎖 Promotion —  ${RANKS[state.rankIdx].name}</p>` : '';
     addLog('⚔ ' + b.enemyName + (defMode ? ' Defense' : ' Land battle') + ' won — ' + killed + ' enemies repelled · ' + lost + ' losses · Ducats +' + silver + (seigeTxt ? ' · ' + (defMode ? siegePort.name + ' held' : siegePort.name + ' captured') : ''));
     sfx('win');
-    
-    const fate = (typeof v35LandWinFate === 'function') ? v35LandWinFate(b) : null;   // {capture, deathText}
-    const html = `<div class="bt-res lb-res" id="lb-result" data-win="1">
-      <div class="bt-res-hero">⚔ <b>${esc(b.enemyName)}</b> Defeated!${b.enemyCom && b.enemyCom.name ? ` <span class="tiny" id="lb-res-com"> — enemy captain  ${esc(b.enemyCom.name)} (${esc(b.enemyCom.faction || '')}  commanders)</span>` : ''}</div>
+    // v3.9.65 — captain fate: on surrender no death roll, the captain becomes a prisoner; otherwise death roll / capture
+    let fate = null, surrNote = '';
+    if (surr){
+      const _sc = b.enemyCom || {};
+      if (_sc.name && typeof makeCaptiveInfo === 'function'){
+        const info = makeCaptiveInfo({ name: _sc.name, faction: _sc.faction, img: _sc.img || null, kind: b.kind, role: _sc.role || 'commander', size: b.boss ? 3 : 1, source: b.siege ? 'siege' : 'land' });
+        fate = { capture: info };
+        if (state.superior && typeof captureHandover === 'function'){
+          // v3.9.59 rule — a subordinate's prisoner is auto-escorted to the superior (no choice)
+          const _rw = (typeof cpHandoverReward === 'function') ? cpHandoverReward(info) : null;
+          const _hr = captureHandover(info, { silent: true, noToast: true });
+          state.pendingCapture = null;
+          fate.capture = null;
+          surrNote = `🫡 Captain <b>${esc(info.name)}</b> — escorted to ${esc(state.superior.name)} (automatic)` + (_rw ? ` · Merit +${_rw.merit} · Trust +${_rw.trust} · Renown +${_rw.rep} · Ducats +${_rw.silver}` : '') + ((_hr && _hr.entry && _hr.entry.verdictMode === 'immediate' && _hr.line) ? ' · ' + esc(_hr.line) : '');
+        } else {
+          state.pendingCapture = info;   // independent — recruit / captive / release / execute (capture modal)
+        }
+      }
+    } else {
+      fate = (typeof v35LandWinFate === 'function') ? v35LandWinFate(b) : null;
+    }
+    const html = `<div class="bt-res lb-res" id="lb-result" data-win="1"${surr ? ' data-surrender="1"' : ''}>
+      <div class="bt-res-hero">${surr ? `🏳 <b>${esc(b.enemyName)}</b> surrender accepted — bloodless victory!` : `⚔ <b>${esc(b.enemyName)}</b> Defeated!`}${b.enemyCom && b.enemyCom.name ? ` <span class="tiny" id="lb-res-com"> — enemy captain  ${esc(b.enemyCom.name)} (${esc(b.enemyCom.faction || '')}  commanders)</span>` : ''}</div>
+      ${surr ? `<div class="bt-res-loot" id="lb-res-surrender"><b>🏳 Surrender accepted</b> — bloodless victory (no further losses)${surrNote ? '<br>' + surrNote : ''}</div>` : ''}${refusePen ? `<div class="bt-res-loot" id="lb-res-refuse-pen"><b>⚔ Destroyed after refusing surrender</b> — ignored the white flag · Renown −${refusePen}</div>` : ''}
       <div class="bt-res-grid">
         <div><span>Repelled</span><b id="lb-res-killed">${killed} men</b></div>
         <div><span>Ally losses </span><b id="lb-res-lost">${lost} men</b></div>
@@ -20645,7 +20955,7 @@ function finishLandBattle(win){
       ${fate && fate.tributeHtml ? fate.tributeHtml : ''}
       ${fate && fate.capture ? (typeof captureCtaHtml === 'function' ? captureCtaHtml(fate.capture) : '') : ''}
     </div>`;
-    openSimpleModal((b.siege ? (defMode ? '🏆 Defense Won — ' : '🏆 Siege Won — ') : '🏆 Land Battle Won — ') + b.enemyName, html);
+    openSimpleModal(surr ? ('🏳 Enemy surrender accepted — ' + b.enemyName) : ((b.siege ? (defMode ? '🏆 Defense Won — ' : '🏆 Siege Won — ') : '🏆 Land Battle Won — ') + b.enemyName), html);
     let _v36SupDead = false;
     if (_v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') _v36SupDead = v36SuperiorBattleDeathRoll(true, _v36Ctx);   
     if (!_v36SupDead && typeof superiorLandVictory === 'function') superiorLandVictory();
@@ -20695,6 +21005,7 @@ function finishLandBattle(win){
   if (!win && _v36Ctx && typeof v36SuperiorBattleDeathRoll === 'function') v36SuperiorBattleDeathRoll(false, _v36Ctx);   
   if (typeof sqOnLandFinish === 'function') sqOnLandFinish(b, !!win);   
   if (typeof royalEdictOnLandWin === 'function') royalEdictOnLandWin(b, !!win);   // v3.9.60 — royal edict siege/defence progress
+  if (typeof wwOnLandFinish === 'function') wwOnLandFinish(b, !!win);   // v3.9.65 — world-war (siege · defense) join resolution → close the front
   checkRegions(); renderHUD(true); saveGame(true);
 }
 
@@ -20747,7 +21058,8 @@ function startSiegeBattle(portId, opts){
   updatePortSiegeBtn(p);
   const com = lbCommanderFor('garrison', nm, { faction: ownLbl });
   startLandBattle(nm, { kind:'garrison', siege: p.id, terrain:'wall', boss:true, enemyCom: com, source:'siege', faction: ownLbl, siegeOwner: ownLbl,
-    sideQuestId: (opts && opts.sideQuestId) || null });   // v3.9.3 — side quest (siege participation) hook
+    sideQuestId: (opts && opts.sideQuestId) || null,   // v3.9.3 — side quest (siege participation) hook
+    worldWarId: (opts && opts.worldWarId) || null, wwPlayerSide: (opts && opts.wwPlayerSide) || null });   // v3.9.65 — world-war join marker
 }
 /* ---------- v3.9.48 — enter a defense battle (🛡️ Defend button at own/captured ports) ---------- */
 function lbPickBesiegerFaction(port){
@@ -20769,15 +21081,15 @@ function startSiegeDefense(portId, opts){
   if (!state) return;
   if (state.captivity){ prisonBlocksAction(); return; }
   const p = getPort(portId || state.player.curPort); if (!p) return;
-  const own = p.owner === state.player.faction || (state.safePorts || []).includes(p.id) || (state.conqueredPorts || []).includes(p.id);
+  const own = (opts && opts.allyDefend) || p.owner === state.player.faction || (state.safePorts || []).includes(p.id) || (state.conqueredPorts || []).includes(p.id);   // v3.9.65 — allow world-war defense join (allyDefend)
   if (!own){ toast('Not our port — defense not possible', 2000); return; }
   if (p.virtual){ toast('This place cannot be besieged', 2000); return; }
   updatePortSiegeBtn(p);
-  const fac = lbPickBesiegerFaction(p);
+  const fac = (opts && opts.besieger) || lbPickBesiegerFaction(p);   // v3.9.65 — preemptive siege faction / chosen side
   const nm = fac + ' besiegers';
   const com = lbCommanderFor('garrison', nm, { faction: fac });
   startLandBattle(nm, { kind:'garrison', siege: p.id, terrain:'wall', boss:true, enemyCom: com, source:'siege-def', faction: fac, siegeRole:'def',
-    sideQuestId: null });
+    sideQuestId: null, worldWarId: (opts && opts.worldWarId) || null, wwPlayerSide: (opts && opts.wwPlayerSide) || 'defender' });   // v3.9.65 — world-war join marker
 }
 
 
@@ -24775,6 +25087,10 @@ function v37NavalAllySpec(opts){
   
   if (opts.distress && opts.distress.faction && opts.distress.faction !== state.player.faction){
     return { faction: String(opts.distress.faction), count: 1, source: 'distress' };
+  }
+  // v3.9.65 — world-war join: the chosen side (allied fleet) joins with 1 ship (coalitionAlly · v3.9.60 allied-trophy split)
+  if (opts.worldWarAlly && opts.worldWarAlly !== state.player.faction){
+    return { faction: String(opts.worldWarAlly), count: 1, source: 'ally' };
   }
   const forced = (typeof window !== 'undefined' && window.__forceAllyJoin) ? String(window.__forceAllyJoin) : null;
   if (forced){
@@ -37358,6 +37674,654 @@ function openRoyalEdictModal(opts){
   if (cb) cb.style.display = (re && (re.offer || re.active)) ? 'none' : '';
   const mg = document.getElementById('modal-generic'); if (mg && mg.dataset) mg.dataset.adReason = '';
   sfx('drum');
+}
+
+
+/* ============================================================================
+   part 29: v3.9.65 — World War (NPC-vs-NPC siege & naval war + wartime NPC preemptive siege + real-time joining)
+
+   · state.worldWars = { fronts:[], seq, lastNpcSiegeDay, lastNpcNavalDay, lastPreemptDay, promptedId }
+   · Only already warring / hostile NPC faction pairs (Independent excluded · no peacetime free-for-all)
+   · Guards: siege 30–45 day cooldown · naval 20–30 day cooldown · max 1–2 fronts at once
+             capital and each faction's last 1–2 strongholds protected · virtual inland cities (p.virtual) excluded
+   · Map (p2_map.js · flat + globe): NPC siege → beside the port '⚔ Siege (A→B · D-N)'
+                                     NPC naval → off the coast '⚔ Naval (A vs B · D-N)'
+                                     tap/click opens the status / join window (worldWarOpenFront)
+   · Real-time join (⚔ Join): docked at / near the port or within range of the naval area
+       - choose a side (diplomacy-aware · own/allied side recommended · may watch instead)
+       - naval → startNavalBattle + allyJoin (allied ships coalitionAlly · v3.9.60 allied-trophy split)
+       - siege → startSiegeBattle / defend → startSiegeDefense
+       - player victory → that front closes at once + reward / renown / war score
+   · Auto resolution: expires without a join → power comparison + small random → on success p.owner really changes
+                      + chronicle + short toast
+   · Wartime NPC preemptive siege (player-held / conquered ports): 45+ day cooldown · one front at a time
+       - docked there → dispatch/alert then 🛡️ defense battle starts automatically (startSiegeDefense)
+       - elsewhere → registered as an active siege front → chronicle + toast → sail there for ⚔ defense join
+   · Old-save compatible: state.worldWars auto-initialised when missing, zero errors
+============================================================================ */
+const WW_SIEGE_CD_MIN = 30, WW_SIEGE_CD_MAX = 45;    // NPC siege cooldown (days)
+const WW_NAVAL_CD_MIN = 20, WW_NAVAL_CD_MAX = 30;    // NPC naval cooldown (days)
+const WW_PREEMPT_CD = 45;                             // wartime NPC preemptive siege cooldown (days)
+const WW_MAX_SIEGE_FRONTS = 2;                        // max NPC siege fronts at once
+const WW_MAX_NAVAL_FRONTS = 2;                        // max NPC naval areas at once
+const WW_SIEGE_FRONT_DAYS = [8, 12];                  // NPC siege front duration (days)
+const WW_NAVAL_FRONT_DAYS = [4, 7];                   // NPC naval area duration (days)
+const WW_PREEMPT_FRONT_DAYS = [6, 10];                // preemptive siege duration (days)
+const WW_JOIN_NAVAL_RANGE = 260;                      // naval join range (world px)
+const WW_JOIN_PORT_RANGE = 90;                        // port dock / near range (world px)
+/* Historical enmity pairs — treated as hostile NPC pairs even outside the Imjin War */
+const WW_RIVAL_PAIRS = [
+  ['Joseon', 'Japan'], ['Ming', 'Japan'],
+  ['Spain', 'Netherlands'], ['Portugal', 'Netherlands'], ['Spain', 'England'],
+  ['Venice', 'Ottoman'], ['Spain', 'Ottoman'], ['Portugal', 'Ottoman'],
+  ['Russia', 'Sweden'], ['Portugal', 'Morocco'], ['Spain', 'Morocco'], ['England', 'France']
+];
+
+/* ---------- init · old-save compatibility ---------- */
+function worldWarPairKey(a, b){ return [String(a), String(b)].sort().join('|'); }
+function worldWarsEnsure(){
+  if (!state) return null;
+  if (!state.worldWars || typeof state.worldWars !== 'object' || Array.isArray(state.worldWars)) state.worldWars = {};
+  const w = state.worldWars;
+  if (!Array.isArray(w.fronts)) w.fronts = [];
+  w.fronts = w.fronts.filter(f => f && typeof f === 'object' && (f.kind === 'siege' || f.kind === 'naval') && f.attacker && f.defender && f.attacker !== f.defender);
+  if (w.seq == null || !isFinite(w.seq)) w.seq = 0;
+  if (w.lastNpcSiegeDay == null) w.lastNpcSiegeDay = -999;
+  if (w.lastNpcNavalDay == null) w.lastNpcNavalDay = -999;
+  if (w.lastPreemptDay == null) w.lastPreemptDay = -999;
+  if (w.promptedId === undefined) w.promptedId = null;
+  return w;
+}
+
+/* ---------- relations · holdings ---------- */
+function worldWarPairHostile(a, b){
+  if (!a || !b || a === b) return false;
+  if (a === 'Independent' || b === 'Independent') return false;
+  const key = worldWarPairKey(a, b);
+  if (typeof v37IsWarTime === 'function' && v37IsWarTime() && typeof DIPLO_WAR_MAP !== 'undefined' && DIPLO_WAR_MAP[key] != null) return true;
+  if (typeof DIPLO_BASE_MAP !== 'undefined'){ const base = DIPLO_BASE_MAP[key]; if (base != null && base <= -60) return true; }
+  return WW_RIVAL_PAIRS.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+}
+function worldWarRealPorts(){ return (state && state.ports ? state.ports : []).filter(p => p && !p.virtual); }
+function worldWarFactionPorts(fac){ return worldWarRealPorts().filter(p => p.owner === fac && !p.realInland); }
+function worldWarFactionPortCount(fac){ return worldWarFactionPorts(fac).length; }
+function worldWarPlayerOwned(p){
+  if (!p || !state || !state.player) return false;
+  const pf = state.player.faction;
+  return p.owner === pf || (state.conqueredPorts || []).includes(p.id) || (state.safePorts || []).includes(p.id);
+}
+function worldWarPlayerPorts(){ return worldWarRealPorts().filter(p => worldWarPlayerOwned(p) && !p.realInland); }
+function worldWarCapitalScore(p){
+  let s = (p.tax || 0) + (p.stability || 0) * 0.01;
+  if (p.type === 'Grand Port' || p.type === 'Mega Port') s += 100;
+  if (p.id === 'tianjin') s += 60;         // gateway to the capital, Beijing
+  if (p.id === 'pyongyang' || p.id === 'incheon') s += 6;
+  return s;
+}
+/* capital + last 1–2 strongholds protected (a faction never gets wiped out at random) */
+function worldWarProtectedPortIds(fac){
+  const set = new Set();
+  if (!fac || !state) return set;
+  const pf = state.player && state.player.faction;
+  const ps = (fac === pf) ? worldWarPlayerPorts() : worldWarFactionPorts(fac);
+  if (!ps.length) return set;
+  const sorted = ps.slice().sort((a, b) => worldWarCapitalScore(b) - worldWarCapitalScore(a));
+  set.add(sorted[0].id);                                          // capital
+  if (sorted.length <= 2){ sorted.forEach(p => set.add(p.id)); }   // last 1–2 strongholds
+  else if (sorted.length === 3){ set.add(sorted[1].id); }          // 3 left → capital + 2nd protected → last two stand
+  return set;
+}
+function worldWarIsProtectedPort(portOrId, fac){
+  const id = (typeof portOrId === 'string') ? portOrId : (portOrId && portOrId.id);
+  return worldWarProtectedPortIds(fac).has(id);
+}
+function worldWarValidSiegeTargets(defender){
+  const prot = worldWarProtectedPortIds(defender);
+  return worldWarFactionPorts(defender).filter(p => !prot.has(p.id) && !p.virtual && !p.realInland);
+}
+function worldWarFactionPower(fac){
+  if (!fac || !state) return 0;
+  const pf = state.player && state.player.faction;
+  const n = (fac === pf) ? worldWarPlayerPorts().length : worldWarFactionPorts(fac).length;
+  return 15 + n * 10;
+}
+
+/* ---------- front list · labels ---------- */
+function worldWarFindFront(id){
+  const w = worldWarsEnsure(); if (!w || !id) return null;
+  return w.fronts.find(f => f.id === id) || null;
+}
+function worldWarDaysLeft(f){ return Math.max(0, (f.endDay || 0) - ((state && state.dayCount) || 0)); }
+function worldWarFrontLabel(f){
+  const left = worldWarDaysLeft(f);
+  if (f.kind === 'siege') return '⚔ Siege (' + f.attacker + '→' + f.defender + ' · D-' + left + ')';
+  return '⚔ Naval (' + f.attacker + ' vs ' + f.defender + ' · D-' + left + ')';
+}
+function worldWarAddFront(f){
+  const w = worldWarsEnsure(); if (!w) return null;
+  w.seq = (w.seq || 0) + 1;
+  f.id = 'ww' + w.seq;
+  f.startDay = (state && state.dayCount) || 0;
+  w.fronts.push(f);
+  return f;
+}
+function worldWarsNpcFactions(){
+  if (!state || !state.player) return [];
+  const pf = state.player.faction;
+  return (typeof DIPLO_NATIONS !== 'undefined' ? DIPLO_NATIONS : []).filter(f => f !== pf && f !== 'Independent');
+}
+function worldWarNpcSiegeCandidates(){
+  const out = [];
+  const facs = worldWarsNpcFactions();
+  for (let i = 0; i < facs.length; i++) for (let j = i + 1; j < facs.length; j++){
+    const a = facs[i], b = facs[j];
+    if (!worldWarPairHostile(a, b)) continue;
+    [[a, b], [b, a]].forEach(([att, def]) => {
+      const tg = worldWarValidSiegeTargets(def);
+      if (tg.length) out.push({ attacker: att, defender: def, ports: tg });
+    });
+  }
+  return out;
+}
+function worldWarNpcNavalCandidates(){
+  const out = [];
+  const facs = worldWarsNpcFactions();
+  for (let i = 0; i < facs.length; i++) for (let j = i + 1; j < facs.length; j++){
+    const a = facs[i], b = facs[j];
+    if (!worldWarPairHostile(a, b)) continue;
+    const pa = worldWarFactionPorts(a), pb = worldWarFactionPorts(b);
+    if (!pa.length && !pb.length) continue;
+    out.push({ attacker: a, defender: b, ports: pa.concat(pb) });
+  }
+  return out;
+}
+
+/* ---------- NPC vs NPC siege ---------- */
+function worldWarTrySpawnSiege(opts){
+  opts = opts || {};
+  const w = worldWarsEnsure(); if (!w || !state || !state.player) return null;
+  const day = state.dayCount || 0;
+  if (!opts.force){
+    if (day - (w.lastNpcSiegeDay ?? -999) < WW_SIEGE_CD_MIN) return null;
+    if (w.fronts.filter(f => f.kind === 'siege' && !f.preempt).length >= WW_MAX_SIEGE_FRONTS) return null;
+    if (Math.random() >= (opts.chance != null ? opts.chance : 0.14)) return null;
+  }
+  if (w.fronts.filter(f => f.kind === 'siege' && !f.preempt).length >= WW_MAX_SIEGE_FRONTS) return null;
+  let attacker = opts.attacker || null, defender = opts.defender || null, portId = opts.portId || null;
+  const pf = state.player.faction;
+  if (!attacker || !defender){
+    const cands = worldWarNpcSiegeCandidates();
+    if (!cands.length) return null;
+    const c = cands[Math.floor(Math.random() * cands.length)];
+    attacker = c.attacker; defender = c.defender;
+    if (!portId) portId = c.ports[Math.floor(Math.random() * c.ports.length)].id;
+  }
+  if (attacker === defender || attacker === 'Independent' || defender === 'Independent') return null;
+  if (attacker === pf || defender === pf) return null;            // NPC vs NPC only (player side handled by preemptive siege)
+  if (!worldWarPairHostile(attacker, defender)) return null;     // warring / hostile pairs only
+  let port = portId ? getPort(portId) : null;
+  if (portId && !port) return null;
+  if (port){
+    if (port.virtual || port.realInland) return null;
+    if (port.owner !== defender) return null;
+    if (worldWarIsProtectedPort(port, defender)) return null;    // capital · last strongholds protected
+  } else {
+    const tg = worldWarValidSiegeTargets(defender);
+    if (!tg.length) return null;
+    port = tg[Math.floor(Math.random() * tg.length)];
+  }
+  if (w.fronts.some(f => f.kind === 'siege' && f.portId === port.id)) return null;
+  const dur = randInt(WW_SIEGE_FRONT_DAYS[0], WW_SIEGE_FRONT_DAYS[1]);
+  const f = worldWarAddFront({ kind: 'siege', attacker, defender, portId: port.id, dur, endDay: day + dur, preempt: false });
+  w.lastNpcSiegeDay = day;
+  const txt = '⚔ ' + attacker + ' besieges ' + port.name + ' — ' + defender + ' defends (D-' + dur + ')';
+  if (typeof v35History === 'function') v35History('world-war', txt); else if (typeof addLog === 'function') addLog(txt);
+  if (typeof toast === 'function') toast('⚔ ' + attacker + '→' + defender + ' · ' + port.name + ' siege (D-' + dur + ')', 3000);
+  return f;
+}
+
+/* ---------- NPC vs NPC naval battle ---------- */
+function worldWarTrySpawnNaval(opts){
+  opts = opts || {};
+  const w = worldWarsEnsure(); if (!w || !state || !state.player) return null;
+  const day = state.dayCount || 0;
+  if (!opts.force){
+    if (day - (w.lastNpcNavalDay ?? -999) < WW_NAVAL_CD_MIN) return null;
+    if (w.fronts.filter(f => f.kind === 'naval').length >= WW_MAX_NAVAL_FRONTS) return null;
+    if (Math.random() >= (opts.chance != null ? opts.chance : 0.16)) return null;
+  }
+  if (w.fronts.filter(f => f.kind === 'naval').length >= WW_MAX_NAVAL_FRONTS) return null;
+  let a = opts.attacker || null, b = opts.defender || null;
+  const pf = state.player.faction;
+  let ports = null;
+  if (!a || !b){
+    const cands = worldWarNpcNavalCandidates();
+    if (!cands.length) return null;
+    const c = cands[Math.floor(Math.random() * cands.length)];
+    a = c.attacker; b = c.defender; ports = c.ports;
+  }
+  if (a === b || a === 'Independent' || b === 'Independent' || a === pf || b === pf) return null;
+  if (!worldWarPairHostile(a, b)) return null;
+  if (!ports) ports = worldWarFactionPorts(a).concat(worldWarFactionPorts(b));
+  if (opts.areaPortId){ const ap = getPort(opts.areaPortId); if (ap) ports = [ap]; }
+  if (!ports || !ports.length) return null;
+  const areaPort = ports[Math.floor(Math.random() * ports.length)];
+  const x = (areaPort.dockX != null ? areaPort.dockX : areaPort.x), y = (areaPort.dockY != null ? areaPort.dockY : areaPort.y);
+  const dur = randInt(WW_NAVAL_FRONT_DAYS[0], WW_NAVAL_FRONT_DAYS[1]);
+  const f = worldWarAddFront({ kind: 'naval', attacker: a, defender: b, x, y, area: areaPort.name + ' waters', areaPortId: areaPort.id, dur, endDay: day + dur });
+  w.lastNpcNavalDay = day;
+  const txt = '⚔ ' + a + ' and ' + b + ' fleets clash off ' + areaPort.name + ' (D-' + dur + ')';
+  if (typeof v35History === 'function') v35History('world-war', txt); else if (typeof addLog === 'function') addLog(txt);
+  if (typeof toast === 'function') toast('⚔ Naval battle — ' + a + ' vs ' + b + ' (off ' + areaPort.name + ' · D-' + dur + ')', 3000);
+  return f;
+}
+
+/* ---------- wartime NPC preemptive siege (player-held / conquered ports) ---------- */
+function worldWarHostileFacsToPlayer(){
+  if (!state || !state.player) return [];
+  const pf = state.player.faction;
+  const out = [];
+  (typeof DIPLO_NATIONS !== 'undefined' ? DIPLO_NATIONS : []).forEach(f => {
+    if (f === pf || f === 'Independent') return;
+    let band = 'neutral'; try { band = diploBand(f); } catch (e){}
+    if (band === 'hostile') out.push(f);
+  });
+  return out;
+}
+function worldWarTryPreemptSiege(opts){
+  opts = opts || {};
+  const w = worldWarsEnsure(); if (!w || !state || !state.player) return null;
+  const day = state.dayCount || 0;
+  const pf = state.player.faction;
+  if (state.captivity) return null;
+  if (!opts.force){
+    if (day - (w.lastPreemptDay ?? -999) < WW_PREEMPT_CD) return null;   // 45+ day cooldown
+    if (w.fronts.some(f => f.preempt)) return null;                        // one front at a time
+    if (Math.random() >= (opts.chance != null ? opts.chance : 0.12)) return null;
+  }
+  if (w.fronts.some(f => f.preempt)) return null;
+  let fac = opts.attacker || null;
+  if (!fac){
+    const hs = worldWarHostileFacsToPlayer();
+    if (!hs.length) return null;
+    fac = hs[Math.floor(Math.random() * hs.length)];
+  }
+  if (fac === pf || fac === 'Independent') return null;
+  let band = 'neutral'; try { band = diploBand(fac); } catch (e){}
+  if (band !== 'hostile') return null;                                     // warring / hostile factions only
+  const prot = worldWarProtectedPortIds(pf);
+  const mine = worldWarPlayerPorts().filter(p => !prot.has(p.id) && !p.realInland && !p.virtual);
+  let port = null;
+  if (opts.portId){
+    port = getPort(opts.portId);
+    if (port && (prot.has(port.id) || !worldWarPlayerOwned(port) || port.realInland || port.virtual)) port = null;
+  } else if (mine.length){ port = mine[Math.floor(Math.random() * mine.length)]; }
+  if (!port) return null;                                                  // capital · last strongholds never targeted
+  const dur = randInt(WW_PREEMPT_FRONT_DAYS[0], WW_PREEMPT_FRONT_DAYS[1]);
+  const f = worldWarAddFront({ kind: 'siege', attacker: fac, defender: pf, portId: port.id, dur, endDay: day + dur, preempt: true });
+  w.lastPreemptDay = day;
+  const txt = '🚩 ' + fac + ' launches a preemptive siege on ' + port.name + ' — ' + pf + ' defends (D-' + dur + ')';
+  if (typeof v35History === 'function') v35History('world-war', txt); else if (typeof addLog === 'function') addLog(txt);
+  if (typeof toast === 'function') toast('🚩 ' + fac + ' preemptive siege — ' + port.name + ' (D-' + dur + ')', 3200);
+  // docked there → dispatch/alert then the defense battle starts automatically
+  if (state.docked === true && state.player.curPort === port.id){
+    if (typeof addLog === 'function') addLog('🚩 Dispatch — ' + fac + ' has surrounded ' + port.name + '! Defense battle begins');
+    if (typeof toast === 'function') toast('🚩 Alert! ' + fac + ' besiegers — ' + port.name + ' defense!', 2600);
+    if (typeof startSiegeDefense === 'function'){
+      try { startSiegeDefense(port.id, { besieger: fac, worldWarId: f.id, wwPlayerSide: 'defender' }); } catch (e){}
+    }
+  }
+  return f;
+}
+
+/* ---------- resolution · ownership change ---------- */
+function worldWarSiegeOutcome(f){
+  const ap = worldWarFactionPower(f.attacker) + (f.preempt ? 6 : 0) + Math.random() * 14;
+  const dp = worldWarFactionPower(f.defender) + (f.defender === state.player.faction ? 12 : 6) + Math.random() * 14;
+  return ap > dp;
+}
+function worldWarNavalOutcome(f){
+  const ap = worldWarFactionPower(f.attacker) + Math.random() * 16;
+  const dp = worldWarFactionPower(f.defender) + Math.random() * 16;
+  return ap >= dp;
+}
+function worldWarAfterOwnerChange(port, front){
+  if (!port || !front || !state || !state.player) return;
+  const pf = state.player.faction;
+  if (front.defender === pf){
+    state.safePorts = (state.safePorts || []).filter(id => id !== port.id);
+    state.conqueredPorts = (state.conqueredPorts || []).filter(id => id !== port.id);
+    if (state.portBans && state.portBans[port.id]){ try { delete state.portBans[port.id]; } catch (e){} }
+  }
+  if (front.attacker === pf){
+    state.safePorts = state.safePorts || []; if (!state.safePorts.includes(port.id)) state.safePorts.push(port.id);
+    state.conqueredPorts = state.conqueredPorts || []; if (!state.conqueredPorts.includes(port.id)) state.conqueredPorts.push(port.id);
+  }
+  try {
+    const ow = document.getElementById('pv-owner');
+    if (ow && state.player.curPort === port.id){ ow.textContent = port.owner; ow.className = 'badge b-' + port.owner; }
+  } catch (e){}
+}
+function worldWarResolveFront(front, opts){
+  opts = opts || {};
+  if (!front || !state) return null;
+  const w = worldWarsEnsure(); if (!w) return null;
+  const i = w.fronts.indexOf(front); if (i < 0) return null;
+  w.fronts.splice(i, 1);
+  const day = state.dayCount || 0;
+  const out = { id: front.id, kind: front.kind, attacker: front.attacker, defender: front.defender, portId: front.portId || null,
+    winner: null, attackerWins: false, ownerChanged: false, text: '' };
+  if (front.kind === 'siege'){
+    let attackerWins;
+    if (opts.winner === 'attacker') attackerWins = true;
+    else if (opts.winner === 'defender') attackerWins = false;
+    else if (typeof opts.winner === 'string' && opts.winner) attackerWins = (opts.winner === front.attacker);
+    else attackerWins = worldWarSiegeOutcome(front);
+    const port = getPort(front.portId);
+    const blocked = !port || port.owner !== front.defender || worldWarIsProtectedPort(port, front.defender);
+    if (attackerWins && !blocked){
+      port.owner = front.attacker;
+      out.ownerChanged = true; out.attackerWins = true; out.winner = front.attacker;
+      worldWarAfterOwnerChange(port, front);
+      out.text = '⚔ ' + port.name + ' fell — ' + front.attacker + ' took it from ' + front.defender;
+    } else {
+      out.attackerWins = false; out.winner = front.defender;
+      out.text = '🛡 ' + (port ? port.name : 'Port') + ' held — ' + front.defender + ' repelled the siege of ' + front.attacker;
+    }
+  } else {
+    let attackerWins;
+    if (opts.winner === 'attacker') attackerWins = true;
+    else if (opts.winner === 'defender') attackerWins = false;
+    else if (typeof opts.winner === 'string' && opts.winner) attackerWins = (opts.winner === front.attacker);
+    else attackerWins = worldWarNavalOutcome(front);
+    out.attackerWins = attackerWins;
+    out.winner = attackerWins ? front.attacker : front.defender;
+    out.text = '⚔ Naval battle off ' + (front.area || 'the coast') + ' — ' + out.winner + ' drove off the ' + (attackerWins ? front.defender : front.attacker) + ' fleet';
+  }
+  out.day = day;
+  if (typeof v35History === 'function') v35History('world-war', out.text); else if (typeof addLog === 'function') addLog(out.text);
+  if (typeof toast === 'function') toast(out.text, 3200);
+  if (out.ownerChanged && typeof drawMap === 'function'){ try { drawMap(); } catch (e){} }
+  if (out.ownerChanged && typeof renderHUD === 'function'){ try { renderHUD(true); } catch (e){} }
+  return out;
+}
+
+/* ---------- player joins and wins / loses → front closes at once ---------- */
+function worldWarPlayerJoinFinish(front, playerSide, win){
+  if (!front || !state) return null;
+  const w = worldWarsEnsure(); if (!w) return null;
+  const i = w.fronts.indexOf(front); if (i < 0) return null;
+  w.fronts.splice(i, 1);
+  const out = { id: front.id, kind: front.kind, playerSide: playerSide || 'attacker', win: !!win, winner: null, ownerChanged: false, text: '', reward: null };
+  const side = (playerSide === 'defender') ? 'defender' : 'attacker';
+  const port = front.kind === 'siege' ? getPort(front.portId) : null;
+  if (win){
+    out.winner = (side === 'attacker') ? front.attacker : front.defender;
+    const reward = { rep: 8, war: 6, silver: 140 };
+    out.reward = reward;
+    state.reputation = (state.reputation || 0) + reward.rep;
+    state.warScore = clamp((state.warScore || 0) + reward.war, 0, 100);
+    state.silver = (state.silver || 0) + reward.silver;
+    if (typeof diploAdjust === 'function'){ try { diploAdjust(out.winner, 6); } catch (e){} }
+    if (front.kind === 'siege'){
+      out.text = (side === 'attacker')
+        ? '⚔ ' + (port ? port.name : 'Port') + ' siege joined and won — ' + out.winner + ' side · front closed (Renown +' + reward.rep + ' · War +' + reward.war + ' · Ducats +' + reward.silver + ')'
+        : '🛡 ' + (port ? port.name : 'Port') + ' defense joined and won — ' + out.winner + ' side · besiegers repelled · front closed (Renown +' + reward.rep + ' · War +' + reward.war + ' · Ducats +' + reward.silver + ')';
+    } else {
+      out.text = '⚔ Naval battle off ' + (front.area || 'the coast') + ' joined and won — ' + out.winner + ' side · front closed (Renown +' + reward.rep + ' · War +' + reward.war + ' · Ducats +' + reward.silver + ')';
+    }
+  } else {
+    out.winner = (side === 'attacker') ? front.defender : front.attacker;
+    if (front.kind === 'siege' && out.winner === front.attacker){
+      if (port && port.owner === front.defender && !worldWarIsProtectedPort(port, front.defender)){
+        port.owner = front.attacker; out.ownerChanged = true;
+        worldWarAfterOwnerChange(port, front);
+      }
+    }
+    out.text = '⚔ Join failed — ' + out.winner + ' took the ' + (front.kind === 'siege' ? ((port ? port.name : 'port') + ' front') : ((front.area || 'naval') + ' waters'));
+  }
+  if (typeof v35History === 'function') v35History('world-war', out.text); else if (typeof addLog === 'function') addLog(out.text);
+  if (typeof toast === 'function') toast(out.text, 3400);
+  if (out.ownerChanged && typeof drawMap === 'function'){ try { drawMap(); } catch (e){} }
+  return out;
+}
+function wwOnNavalFinish(b, win){
+  if (!state || !b || !b.worldWarId) return null;
+  const f = worldWarFindFront(b.worldWarId); if (!f) return null;
+  return worldWarPlayerJoinFinish(f, b.wwPlayerSide || 'attacker', !!win);
+}
+function wwOnLandFinish(b, win){
+  if (!state || !b || !b.worldWarId) return null;
+  const f = worldWarFindFront(b.worldWarId); if (!f) return null;
+  const ps = b.wwPlayerSide || ((b.siege && b.siege.pRole === 'def') ? 'defender' : 'attacker');
+  return worldWarPlayerJoinFinish(f, ps, !!win);
+}
+
+/* ---------- daily tick: expiry · spawning · nearby prompt ---------- */
+function worldWarNearbyPrompt(){
+  const w = worldWarsEnsure(); if (!w || !state || !state.player) return null;
+  const f = w.fronts.find(x => worldWarCanJoin(x));
+  if (!f){ if (w.promptedId && !w.fronts.some(x => x.id === w.promptedId)) w.promptedId = null; return null; }
+  if (w.promptedId === f.id) return f;
+  w.promptedId = f.id;
+  if (typeof toast === 'function') toast('⚔ Join available — ' + worldWarFrontLabel(f) + ' · tap the map marker to pick a side', 3200);
+  return f;
+}
+function worldWarsDayTick(){
+  if (!state || !state.player) return false;
+  const w = worldWarsEnsure(); if (!w) return false;
+  const day = state.dayCount || 0;
+  let fired = false;
+  // 1) expiry resolution (power comparison + small random → p.owner really changes on a successful siege)
+  for (let i = w.fronts.length - 1; i >= 0; i--){
+    const f = w.fronts[i];
+    if (!f) continue;
+    if (day >= (f.endDay || 0)){ worldWarResolveFront(f, {}); fired = true; }
+  }
+  if (state.captivity) return fired;
+  // 2) wartime NPC preemptive siege — 45+ day cooldown · one front
+  if (day - (w.lastPreemptDay ?? -999) >= WW_PREEMPT_CD && !w.fronts.some(f => f.preempt)){
+    if (Math.random() < 0.10){ const f = worldWarTryPreemptSiege({ chance: 1 }); if (f) fired = true; }
+  }
+  // 3) NPC vs NPC siege — 30–45 day cooldown · max 2 fronts
+  if (day - (w.lastNpcSiegeDay ?? -999) >= WW_SIEGE_CD_MIN && w.fronts.filter(f => f.kind === 'siege' && !f.preempt).length < WW_MAX_SIEGE_FRONTS){
+    if (Math.random() < 0.12) worldWarTrySpawnSiege({ chance: 1 });
+  }
+  // 4) NPC vs NPC naval — 20–30 day cooldown · max 2 areas
+  if (day - (w.lastNpcNavalDay ?? -999) >= WW_NAVAL_CD_MIN && w.fronts.filter(f => f.kind === 'naval').length < WW_MAX_NAVAL_FRONTS){
+    if (Math.random() < 0.14) worldWarTrySpawnNaval({ chance: 1 });
+  }
+  worldWarNearbyPrompt();
+  return fired;
+}
+
+/* ---------- map markers (flat · globe; called from p2_map.js) ---------- */
+function worldWarMarkers(){
+  const w = worldWarsEnsure(); if (!w || !state) return [];
+  const out = [];
+  w.fronts.forEach(f => {
+    if (f.kind === 'siege'){
+      const p = getPort(f.portId); if (!p) return;
+      out.push({ id: f.id, kind: 'siege', x: p.x, y: p.y, front: f, label: worldWarFrontLabel(f) });
+    } else if (f.kind === 'naval'){
+      out.push({ id: f.id, kind: 'naval', x: f.x, y: f.y, front: f, label: worldWarFrontLabel(f) });
+    }
+  });
+  return out;
+}
+function worldWarDrawMarkers(c, w, h){
+  if (!state || !state.worldWars) return;
+  const list = worldWarMarkers(); if (!list.length) return;
+  const pulse = 0.5 + 0.5 * Math.sin((typeof waveT !== 'undefined' ? waveT : 0) * 3.4);
+  const placed = [];
+  list.forEach(m => {
+    const s = worldToScreen(m.x, m.y);
+    if (!s || s.vis === false) return;
+    if (s.x < -140 || s.x > w + 140 || s.y < 24 || s.y > h - 6) return;
+    const canJoin = worldWarCanJoin(m.front);
+    const col = m.kind === 'siege' ? '#ff8a5c' : '#6fd6ff';
+    c.save();
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.font = 'bold 11.5px sans-serif';
+    const tw = c.measureText(m.label).width;
+    let tx = s.x + 9, ty = s.y - 26;
+    if (tx + tw + 6 > w) tx = Math.max(4, s.x - 9 - tw);   // off the right edge → draw on the left
+    if (ty < 14) ty = 14;
+    // nearby markers: stagger labels downward so they never sit on top of each other
+    for (let tries = 0; tries < 5; tries++){
+      const rx = tx - 4, ry = ty - 10, rw = tw + 8, rh = 20;
+      if (!placed.some(q => rx < q.x + q.w && rx + rw > q.x && ry < q.y + q.h && ry + rh > q.y)) break;
+      ty += 22;
+    }
+    placed.push({ x: tx - 4, y: ty - 10, w: tw + 8, h: 20 });
+    c.fillStyle = 'rgba(22,10,8,0.88)';
+    if (c.roundRect){ c.beginPath(); c.roundRect(tx - 4, ty - 10, tw + 8, 20, 5); c.fill(); } else c.fillRect(tx - 4, ty - 10, tw + 8, 20);
+    c.strokeStyle = col; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = '#fff2d8'; c.fillText(m.label, tx, ty + 0.5);
+    // ⚔ ring over the port / sea area
+    c.beginPath(); c.arc(s.x, s.y, 7 + (canJoin ? pulse * 3.5 : 0), 0, Math.PI * 2);
+    c.strokeStyle = col; c.lineWidth = 2.2; c.stroke();
+    c.beginPath(); c.arc(s.x, s.y, 6.5, 0, Math.PI * 2); c.fillStyle = 'rgba(22,10,8,0.92)'; c.fill();
+    c.fillStyle = col; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('⚔', s.x, s.y + 0.5);
+    if (canJoin){
+      const jt = '⚔ Join';
+      c.font = 'bold 11px sans-serif'; c.textAlign = 'left';
+      const jw = c.measureText(jt).width;
+      let jx = tx + tw + 8; if (jx + jw + 4 > w) jx = Math.max(4, tx - jw - 10);
+      const jy = ty;
+      c.fillStyle = 'rgba(22,58,30,0.95)';
+      if (c.roundRect){ c.beginPath(); c.roundRect(jx - 4, jy - 9, jw + 8, 18, 5); c.fill(); } else c.fillRect(jx - 4, jy - 9, jw + 8, 18);
+      c.strokeStyle = '#8ff0a4'; c.lineWidth = 1.6; c.stroke();
+      c.fillStyle = '#c9ffd6'; c.fillText(jt, jx, jy + 0.5);
+    }
+    c.restore();
+  });
+}
+function worldWarHandleMapTap(wx, wy, hitR){
+  if (!state || !state.worldWars) return false;
+  const list = worldWarMarkers(); if (!list.length) return false;
+  let best = null, bd = 1e9;
+  list.forEach(m => { const d = (typeof wDist === 'function') ? wDist(m.x, m.y, wx, wy) : Math.hypot(m.x - wx, m.y - wy); if (d < bd){ bd = d; best = m; } });
+  if (best && bd <= (hitR || 24) + 4){ worldWarOpenFront(best.id); return true; }   // nearest marker wins when several are close
+  return false;
+}
+
+/* ---------- real-time join ---------- */
+function worldWarCanJoin(f){
+  if (!f || !state || !state.player) return false;
+  if (state.captivity) return false;
+  if (f.endDay != null && (state.dayCount || 0) >= f.endDay) return false;
+  if (f.kind === 'siege'){
+    if (state.docked === true && state.player.curPort === f.portId) return true;
+    const p = getPort(f.portId); if (!p) return false;
+    const px = (p.dockX != null ? p.dockX : p.x), py = (p.dockY != null ? p.dockY : p.y);
+    return Math.hypot(px - state.player.x, py - state.player.y) <= WW_JOIN_PORT_RANGE;
+  }
+  if (f.kind === 'naval'){
+    return Math.hypot((f.x || 0) - state.player.x, (f.y || 0) - state.player.y) <= WW_JOIN_NAVAL_RANGE;
+  }
+  return false;
+}
+function worldWarSideInfo(f){
+  const pf = (state && state.player && state.player.faction) || null;
+  const relA = (f.attacker === pf) ? 100 : ((typeof diploRel === 'function') ? diploRel(f.attacker) : 0);
+  const relD = (f.defender === pf) ? 100 : ((typeof diploRel === 'function') ? diploRel(f.defender) : 0);
+  return { relA, relD, recommend: (relA >= relD ? 'attacker' : 'defender') };
+}
+function worldWarSideName(f, side){ return side === 'defender' ? f.defender : f.attacker; }
+function worldWarOpenFront(id){
+  const f = worldWarFindFront(id); if (!f) return null;
+  const left = worldWarDaysLeft(f);
+  const can = worldWarCanJoin(f);
+  const si = worldWarSideInfo(f);
+  const isSiege = f.kind === 'siege';
+  const port = isSiege ? getPort(f.portId) : null;
+  const title = isSiege
+    ? '⚔ Siege — ' + f.attacker + ' → ' + f.defender + ' · ' + (port ? port.name : '') + ' (D-' + left + ')'
+    : '⚔ Naval Battle — ' + f.attacker + ' vs ' + f.defender + ' · ' + (f.area || 'waters') + ' (D-' + left + ')';
+  const head = isSiege
+    ? '⚔ <b>' + esc(f.attacker) + '</b> besieges <b>' + esc(port ? port.name : 'the port') + '</b> — <b>' + esc(f.defender) + '</b> defends'
+    : '⚔ <b>' + esc(f.attacker) + '</b> and <b>' + esc(f.defender) + '</b> fleets clash at <b>' + esc(f.area || 'sea') + '</b>';
+  const sideBtn = (side) => {
+    const fac = worldWarSideName(f, side);
+    const role = isSiege ? (side === 'attacker' ? 'besieger' : 'defender') : 'naval';
+    const rec = (si.recommend === side);
+    return '<button class="' + (rec ? 'primary' : 'paper-btn') + '" id="ww-join-' + (side === 'attacker' ? 'a' : 'b') + '" data-side="' + side + '" data-faction="' + esc(fac) + '" onclick="worldWarJoin(\'' + f.id + '\',\'' + side + '\')">⚔ Join — ' + esc(fac) + ' side (' + role + (rec ? ' · recommended' : '') + ')</button>';
+  };
+  const body = '<div class="ww-card" id="ww-front" data-id="' + f.id + '" data-kind="' + f.kind + '" data-attacker="' + esc(f.attacker) + '" data-defender="' + esc(f.defender) + '" data-left="' + left + '">' +
+      '<div class="ev-text" id="ww-status" style="margin-top:0;">' + head + '</div>' +
+      '<div class="ps-badges">' +
+        '<span class="ps-badge dark">' + (isSiege ? '⚔ Siege' : '⚔ Naval battle') + '</span>' +
+        '<span class="ps-badge">Attacker ' + esc(f.attacker) + '</span>' +
+        '<span class="ps-badge">Defender ' + esc(f.defender) + '</span>' +
+        '<span class="ps-badge warn">D-' + left + '</span>' +
+      '</div>' +
+      (can
+        ? '<div class="ps-note" id="ww-join-note">Pick a side — by diplomacy <b>' + esc(worldWarSideName(f, si.recommend)) + '</b> is recommended. If you stay out, the front runs on and is settled by a power comparison at expiry.</div>' +
+          '<div class="wrap" id="ww-join-acts">' + sideBtn('attacker') + sideBtn('defender') +
+          '<button class="paper-btn" id="ww-pass" onclick="closeGenericModal()">👀 Watch</button></div>'
+        : '<div class="ps-note" id="ww-join-far">⚔ Get closer to join — ' + (isSiege ? 'dock at that port or move near it.' : 'sail close to the battle area.') + '</div>' +
+          '<div class="wrap" id="ww-join-acts"><button class="paper-btn" id="ww-pass" onclick="closeGenericModal()">Close</button></div>') +
+    '</div>';
+  openSimpleModal(title, body);
+  return f;
+}
+function worldWarJoin(frontId, side){
+  const f = worldWarFindFront(frontId);
+  if (!f){ toast('That front is already over', 1800); return null; }
+  if (state.captivity){ if (typeof prisonBlocksAction === 'function') prisonBlocksAction(); return null; }
+  if (!worldWarCanJoin(f)){ toast('⚔ Too far to join — move closer', 2200); return null; }
+  const sd = (side === 'defender') ? 'defender' : 'attacker';
+  closeGenericModal();
+  if (f.kind === 'siege'){
+    const port = getPort(f.portId); if (!port) return null;
+    if (sd === 'attacker'){
+      startSiegeBattle(port.id, { worldWarId: f.id, wwPlayerSide: 'attacker' });
+    } else {
+      startSiegeDefense(port.id, { besieger: f.attacker, worldWarId: f.id, wwPlayerSide: 'defender', allyDefend: true });
+    }
+    return f;
+  }
+  // naval join — the chosen side (allied fleet) joins through allyJoin (v3.9.60 allied-trophy split)
+  const allyFac = worldWarSideName(f, sd);
+  const enemyFac = (sd === 'attacker') ? f.defender : f.attacker;
+  startNavalBattle(enemyFac + ' Fleet', null, {
+    kind: (typeof v37KindFor === 'function') ? v37KindFor(enemyFac) : 'japan',
+    faction: enemyFac, img: (typeof v37ImgFor === 'function') ? v37ImgFor(enemyFac) : null,
+    worldWarAlly: allyFac, worldWarId: f.id, wwPlayerSide: sd, source: 'worldwar'
+  });
+  return f;
+}
+
+/* ---------- on entering a port: if it is a front, open the status/join window ---------- */
+function worldWarOnPortEnter(p){
+  if (!state || !p) return null;
+  const w = worldWarsEnsure(); if (!w) return null;
+  const f = w.fronts.find(x => x.kind === 'siege' && x.portId === p.id);
+  if (!f) return null;
+  const id = f.id;
+  try {
+    setTimeout(() => {
+      try {
+        if (!state) return;
+        const ff = worldWarFindFront(id); if (!ff) return;
+        if (document.querySelector('.modal-overlay.show')) return;
+        if (!(state.docked === true && state.player.curPort === p.id)) return;
+        worldWarOpenFront(id);
+      } catch (e){}
+    }, 900);
+  } catch (e){}
+  return f;
+}
+
+/* ---------- test hook ---------- */
+if (typeof window !== 'undefined'){
+  window.__ww = {
+    worldWarsEnsure, worldWarPairHostile, worldWarProtectedPortIds, worldWarIsProtectedPort, worldWarValidSiegeTargets,
+    worldWarTrySpawnSiege, worldWarTrySpawnNaval, worldWarTryPreemptSiege, worldWarsDayTick, worldWarResolveFront,
+    worldWarMarkers, worldWarCanJoin, worldWarOpenFront, worldWarJoin, wwOnNavalFinish, wwOnLandFinish,
+    worldWarFrontLabel, worldWarDaysLeft, worldWarPlayerJoinFinish
+  };
 }
 
 </script>
