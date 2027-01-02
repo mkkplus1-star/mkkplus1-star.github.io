@@ -38222,6 +38222,7 @@ const WW_NAVAL_FRONT_DAYS = [4, 7];                   // NPC naval area duration
 const WW_PREEMPT_FRONT_DAYS = [6, 10];                // preemptive siege duration (days)
 const WW_JOIN_NAVAL_RANGE = 260;                      // naval join range (world px)
 const WW_JOIN_PORT_RANGE = 90;                        // port dock / near range (world px)
+const WW_ALERT_NEAR_PX = 450;                         // v3.9.68 — only NPC battles within this distance show a toast (far ones stay in the chronicle & map markers only)
 /* Historical enmity pairs — treated as hostile NPC pairs even outside the Imjin War */
 const WW_RIVAL_PAIRS = [
   ['Joseon', 'Japan'], ['Ming', 'Japan'],
@@ -38244,6 +38245,15 @@ function worldWarsEnsure(){
   if (w.lastPreemptDay == null) w.lastPreemptDay = -999;
   if (w.promptedId === undefined) w.promptedId = null;
   return w;
+}
+
+/* v3.9.68 — is the player near (450 world px)? used to drop far-away NPC battle alert toasts */
+function wwIsNearPlayer(x, y){
+  if (!state || !state.player || x == null || y == null) return false;
+  const px = state.player.x, py = state.player.y;
+  if (px == null || py == null) return false;
+  const d = (typeof wDist === 'function') ? wDist(x, y, px, py) : Math.hypot(x - px, y - py);
+  return d <= WW_ALERT_NEAR_PX;
 }
 
 /* ---------- relations · holdings ---------- */
@@ -38389,7 +38399,7 @@ function worldWarTrySpawnSiege(opts){
   w.lastNpcSiegeDay = day;
   const txt = '⚔ ' + attacker + ' besieges ' + port.name + ' — ' + defender + ' defends (D-' + dur + ')';
   if (typeof v35History === 'function') v35History('world-war', txt); else if (typeof addLog === 'function') addLog(txt);
-  if (typeof toast === 'function') toast('⚔ ' + attacker + '→' + defender + ' · ' + port.name + ' siege (D-' + dur + ')', 3000);
+  if (typeof toast === 'function' && wwIsNearPlayer(port.x, port.y)) toast('⚔ ' + attacker + '→' + defender + ' · ' + port.name + ' siege (D-' + dur + ')', 3000);   // v3.9.68 — no toast for a far-away siege start
   return f;
 }
 
@@ -38425,7 +38435,7 @@ function worldWarTrySpawnNaval(opts){
   w.lastNpcNavalDay = day;
   const txt = '⚔ ' + a + ' and ' + b + ' fleets clash off ' + areaPort.name + ' (D-' + dur + ')';
   if (typeof v35History === 'function') v35History('world-war', txt); else if (typeof addLog === 'function') addLog(txt);
-  if (typeof toast === 'function') toast('⚔ Naval battle — ' + a + ' vs ' + b + ' (off ' + areaPort.name + ' · D-' + dur + ')', 3000);
+  if (typeof toast === 'function' && wwIsNearPlayer(f.x, f.y)) toast('⚔ Naval battle — ' + a + ' vs ' + b + ' (off ' + areaPort.name + ' · D-' + dur + ')', 3000);   // v3.9.68 — no toast for a far-away naval start
   return f;
 }
 
@@ -38651,7 +38661,15 @@ function worldWarResolveFront(front, opts){
   }
   out.day = day;
   if (typeof v35History === 'function') v35History('world-war', out.text); else if (typeof addLog === 'function') addLog(out.text);
-  if (typeof toast === 'function') toast(out.text, 3200);
+  // v3.9.68 — far-away NPC results stay in the chronicle & map markers only: toast only when near, player-faction related, or a port actually changed hands
+  {
+    const _rp = (front.kind === 'siege') ? getPort(front.portId) : null;
+    const _rx = (front.kind === 'siege') ? (_rp ? _rp.x : null) : front.x;
+    const _ry = (front.kind === 'siege') ? (_rp ? _rp.y : null) : front.y;
+    const _pf = (state.player && state.player.faction) || null;
+    const _mine = !!_pf && (front.attacker === _pf || front.defender === _pf);
+    if (typeof toast === 'function' && (wwIsNearPlayer(_rx, _ry) || _mine || out.ownerChanged)) toast(out.text, 3200);
+  }
   if (out.ownerChanged && typeof drawMap === 'function'){ try { drawMap(); } catch (e){} }
   if (out.ownerChanged && typeof renderHUD === 'function'){ try { renderHUD(true); } catch (e){} }
   return out;
@@ -38944,7 +38962,7 @@ if (typeof window !== 'undefined'){
     worldWarsEnsure, worldWarPairHostile, worldWarProtectedPortIds, worldWarIsProtectedPort, worldWarValidSiegeTargets,
     worldWarTrySpawnSiege, worldWarTrySpawnNaval, worldWarTryPreemptSiege, worldWarsDayTick, worldWarResolveFront,
     worldWarMarkers, worldWarCanJoin, worldWarOpenFront, worldWarJoin, wwOnNavalFinish, wwOnLandFinish,
-    worldWarFrontLabel, worldWarDaysLeft, worldWarPlayerJoinFinish,
+    worldWarFrontLabel, worldWarDaysLeft, worldWarPlayerJoinFinish, wwIsNearPlayer, ww_alert_near_px: WW_ALERT_NEAR_PX,
     worldWarSiegeOutcome, worldWarPortWarInfo, worldWarPriceMult, worldWarIsWarGood,
     portRebuildActive, portRebuildDaysLeft, portRebuildBegin, portRebuildDayTick,
     portGarrisonGrade, portGarrisonSpec, portGarrisonSize, portGarrisonPower, portGarrisonBadgeHtml,

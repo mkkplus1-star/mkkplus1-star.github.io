@@ -39390,6 +39390,7 @@ const WW_NAVAL_FRONT_DAYS = [4, 7];                   // NPC 해전 해역 지�
 const WW_PREEMPT_FRONT_DAYS = [6, 10];                // 선제 공성 지속(일)
 const WW_JOIN_NAVAL_RANGE = 260;                      // 근해 참전 거리(world px)
 const WW_JOIN_PORT_RANGE = 90;                        // 항구 정박/근접 거리(world px)
+const WW_ALERT_NEAR_PX = 450;                         // v3.9.68 — 이 거리 안에서 벌어진 NPC 전투만 토스트로 알린다(멀리는 연대기·지도 마커로만)
 /* 역사적 적대 쌍 — 전시(임진왜란) 외에도 이미 적대 관계로 보는 NPC 세력 쌍 */
 const WW_RIVAL_PAIRS = [
   ['조선', '일본'], ['명나라', '일본'],
@@ -39412,6 +39413,15 @@ function worldWarsEnsure(){
   if (w.lastPreemptDay == null) w.lastPreemptDay = -999;
   if (w.promptedId === undefined) w.promptedId = null;
   return w;
+}
+
+/* v3.9.68 — 플레이어 근처(월드 450px)인가: 원거리 NPC 전투 알림(토스트) 정리용 */
+function wwIsNearPlayer(x, y){
+  if (!state || !state.player || x == null || y == null) return false;
+  const px = state.player.x, py = state.player.y;
+  if (px == null || py == null) return false;
+  const d = (typeof wDist === 'function') ? wDist(x, y, px, py) : Math.hypot(x - px, y - py);
+  return d <= WW_ALERT_NEAR_PX;
 }
 
 /* ---------- 관계·거점 조회 ---------- */
@@ -39557,7 +39567,7 @@ function worldWarTrySpawnSiege(opts){
   w.lastNpcSiegeDay = day;
   const txt = '⚔ ' + attacker + '이(가) ' + port.name + '에 공성 — ' + defender + ' 수성 (D-' + dur + ')';
   if (typeof v35History === 'function') v35History('world-war', txt); else if (typeof addLog === 'function') addLog(txt);
-  if (typeof toast === 'function') toast('⚔ ' + attacker + '→' + defender + ' · ' + port.name + ' 공성 (D-' + dur + ')', 3000);
+  if (typeof toast === 'function' && wwIsNearPlayer(port.x, port.y)) toast('⚔ ' + attacker + '→' + defender + ' · ' + port.name + ' 공성 (D-' + dur + ')', 3000);   // v3.9.68 — 원거리 공성 시작은 토스트 생략
   return f;
 }
 
@@ -39593,7 +39603,7 @@ function worldWarTrySpawnNaval(opts){
   w.lastNpcNavalDay = day;
   const txt = '⚔ ' + a + '·' + b + ' 함대가 ' + areaPort.name + ' 앞바다에서 해전 (D-' + dur + ')';
   if (typeof v35History === 'function') v35History('world-war', txt); else if (typeof addLog === 'function') addLog(txt);
-  if (typeof toast === 'function') toast('⚔ 해전 — ' + a + ' vs ' + b + ' (' + areaPort.name + ' 앞바다 · D-' + dur + ')', 3000);
+  if (typeof toast === 'function' && wwIsNearPlayer(f.x, f.y)) toast('⚔ 해전 — ' + a + ' vs ' + b + ' (' + areaPort.name + ' 앞바다 · D-' + dur + ')', 3000);   // v3.9.68 — 원거리 해전 시작은 토스트 생략
   return f;
 }
 
@@ -39819,7 +39829,15 @@ function worldWarResolveFront(front, opts){
   }
   out.day = day;
   if (typeof v35History === 'function') v35History('world-war', out.text); else if (typeof addLog === 'function') addLog(out.text);
-  if (typeof toast === 'function') toast(out.text, 3200);
+  // v3.9.68 — 원거리 NPC 결산은 토스트 생략(연대기·지도 마커로만). 근처 · 내 세력 관련 · 실제 항구 함락(소유권 변경)만 토스트
+  {
+    const _rp = (front.kind === 'siege') ? getPort(front.portId) : null;
+    const _rx = (front.kind === 'siege') ? (_rp ? _rp.x : null) : front.x;
+    const _ry = (front.kind === 'siege') ? (_rp ? _rp.y : null) : front.y;
+    const _pf = (state.player && state.player.faction) || null;
+    const _mine = !!_pf && (front.attacker === _pf || front.defender === _pf);
+    if (typeof toast === 'function' && (wwIsNearPlayer(_rx, _ry) || _mine || out.ownerChanged)) toast(out.text, 3200);
+  }
   if (out.ownerChanged && typeof drawMap === 'function'){ try { drawMap(); } catch (e){} }
   if (out.ownerChanged && typeof renderHUD === 'function'){ try { renderHUD(true); } catch (e){} }
   return out;
@@ -40112,7 +40130,7 @@ if (typeof window !== 'undefined'){
     worldWarsEnsure, worldWarPairHostile, worldWarProtectedPortIds, worldWarIsProtectedPort, worldWarValidSiegeTargets,
     worldWarTrySpawnSiege, worldWarTrySpawnNaval, worldWarTryPreemptSiege, worldWarsDayTick, worldWarResolveFront,
     worldWarMarkers, worldWarCanJoin, worldWarOpenFront, worldWarJoin, wwOnNavalFinish, wwOnLandFinish,
-    worldWarFrontLabel, worldWarDaysLeft, worldWarPlayerJoinFinish,
+    worldWarFrontLabel, worldWarDaysLeft, worldWarPlayerJoinFinish, wwIsNearPlayer, ww_alert_near_px: WW_ALERT_NEAR_PX,
     worldWarSiegeOutcome, worldWarPortWarInfo, worldWarPriceMult, worldWarIsWarGood,
     portRebuildActive, portRebuildDaysLeft, portRebuildBegin, portRebuildDayTick,
     portGarrisonGrade, portGarrisonSpec, portGarrisonSize, portGarrisonPower, portGarrisonBadgeHtml,
