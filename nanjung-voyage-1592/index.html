@@ -652,6 +652,8 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
 .bt-diplo{font-size:10.5px;font-weight:800;color:#2c4a2a;background:#e8f1dc;border:1px solid #6a9a5a;border-radius:6px;padding:2px 7px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
 /* v3.9.66 — 해전·공성 환경 변수 1줄 */
 .bt-env{font-size:10.5px;font-weight:800;color:#2a3e5a;background:#e2ecf6;border:1px solid #5a7a9a;border-radius:6px;padding:2px 7px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+/* v3.9.67 — 해전 승선율 1줄 (병력/정원 · 장전·백병 보정) */
+.bt-crew{font-size:10.5px;font-weight:800;color:#3d3010;background:#fbf1cf;border:1px solid #b08a3e;border-radius:6px;padding:2px 7px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
 .fleet-type-line{font-size:11px;font-weight:800;color:#4a2f12;background:#f6ead2;border:1px solid #b58a4a;border-radius:6px;padding:3px 8px;margin:4px 0;line-height:1.5}
 .bt-fleettype{font-size:10.5px;font-weight:800;color:#4a2f12;background:#f6ead2;border:1px solid #b58a4a;border-radius:6px;padding:2px 7px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
 @media (max-width:640px){.bt-fleettype{font-size:9.5px;padding:2px 5px}}
@@ -690,6 +692,7 @@ button.primary .ps-sub,button.primary .ps-sub.ok,button.primary .ps-sub.no,butto
   .diplo-warn.siege-bar{font-size:9.5px;padding:2px 6px}
   .bt-diplo{font-size:9.5px;padding:2px 5px}
   .bt-env{font-size:9.5px;padding:2px 5px}
+  .bt-crew{font-size:9.5px;padding:2px 5px}
   .diplo-row-top{gap:4px}
   .diplo-name{font-size:11.5px}
   .diplo-row-bot .tiny{font-size:9.5px}
@@ -1628,6 +1631,7 @@ html.sa-fallback-bottom{ --sab-fb:14px; }
     <div class="bt-cmdline" id="bt-cmdline"></div>
     <div class="bt-diplo" id="bt-diplo-line" style="display:none;"></div>
     <div class="bt-env" id="bt-env-line" style="display:none;"></div>
+    <div class="bt-crew" id="bt-crew-line" style="display:none;"></div>
     <div class="stat-line" id="bt-stat-line"></div>
     <div id="bt-tactics" class="bt-tactics"></div>
     <div id="bt-controls" class="bt-actions"></div>
@@ -2303,7 +2307,7 @@ function playableHeroes(){ return (typeof HEROES_MASTER !== 'undefined') ? HEROE
 
 /* ==== v3.9.10_ERA_BLOCK ==== */
 /* v3.9.10 — verified lifespans · year-based alive filter (isHeroAliveInYear) · elite start lineup · era tavern recruits */
-const V3910_HERO_LIFESPAN = {"yisunsin":[1545,1598,null],"kwonyul":[1537,1599,null],"kwakjaeu":[1552,1617,null],"konishi":[1558,1600,null],"kato":[1562,1611,null],"lirusong":[1549,1598,null],"ryuseongryong":[1542,1607,null],"leeeokgi":[1561,1597,null],"kimsimin":[1554,1592,null],"jeonggiryeong":[1562,1622,null],"hideyoshi":[1537,1598,null],"ieyasu":[1543,1616,null],"chenlin":[1543,1607,null],"dengzilong":[1528,1598,null],"nurhaci":[1559,1626,null],"shonei":[1564,1620,null],"naresuan":[1555,1605,null],"akbar":[1542,1605,null],"murad":[1546,1595,null],"matteoricci":[1552,1610,null],"drake":[1540,1596,null],"ralegh":[1552,1618,null],"maurits":[1567,1625,null],"henri":[1553,1610,null],"felipe":[1527,1598,null],"adams":[1564,1620,null],"won_gyun":[1540,1597,null],"song_sanghyeon":[1551,1592,null],"jeong_bal":[1553,1592,null],"bae_seol":[1551,1599,null],"sin_rip":[1546,1592,null],"hwang_jin":[1550,1593,null],"kim_deongnyeong":[1567,1596,null],"na_daeyong":[1556,1612,null],"oda":[1534,1582,null],"akechi":[1528,1582,null],"mori":[1553,1625,null],"date":[1567,1636,null],"shimazu":[1533,1611,null],"wakizaka":[1554,1615,null],"kuki":[1542,1600,null],"ukita":[1572,1655,null],"qi_jiguang":[1528,1588,null],"li_chengliang":[1526,1618,null],"shen_weijing":[1537,1597,null],"yang_hao":[null,1629,1580],"elizabeth":[1533,1603,null],"hawkins":[1532,1595,null],"barentsz":[1550,1597,null],"coen":[1587,1629,null],"alvaro_bazan":[1526,1588,null],"cervantes":[1547,1616,null],"mendes_pinto":[1511,1583,null],"joao_rodrigues":[1561,1633,null],"champlain":[1567,1635,null],"galileo":[1564,1642,null],"venier":[1518,1578,null],"uluch_ali":[1519,1587,null],"sokollu":[1505,1579,null],"abbas_i":[1571,1629,null],"birbal":[1528,1586,null],"malik_ambar":[1548,1626,null],"sulayman":[1558,1575,null],"al_mansur":[1549,1601,null],"idris_alooma":[null,1602,1571],"yermak":[1532,1585,null],"tycho_brahe":[1546,1601,null],"william_orange":[1533,1584,null],"juan_austria":[1547,1578,null],"seonjo":[1552,1608,null],"yi_hangbok":[1556,1618,null],"wanli":[1563,1620,null],"ishida":[1560,1600,null],"hudson":[1565,1611,null],"felipe3":[1578,1621,null],"van_neck":[1564,1627,null],"mehmed3":[1566,1603,null],"boris_godunov":[1552,1605,null]};
+const V3910_HERO_LIFESPAN = {"cigalazade":[1544,1605,null],"yisunsin":[1545,1598,null],"kwonyul":[1537,1599,null],"kwakjaeu":[1552,1617,null],"konishi":[1558,1600,null],"kato":[1562,1611,null],"lirusong":[1549,1598,null],"ryuseongryong":[1542,1607,null],"leeeokgi":[1561,1597,null],"kimsimin":[1554,1592,null],"jeonggiryeong":[1562,1622,null],"hideyoshi":[1537,1598,null],"ieyasu":[1543,1616,null],"chenlin":[1543,1607,null],"dengzilong":[1528,1598,null],"nurhaci":[1559,1626,null],"shonei":[1564,1620,null],"naresuan":[1555,1605,null],"akbar":[1542,1605,null],"murad":[1546,1595,null],"matteoricci":[1552,1610,null],"drake":[1540,1596,null],"ralegh":[1552,1618,null],"maurits":[1567,1625,null],"henri":[1553,1610,null],"felipe":[1527,1598,null],"adams":[1564,1620,null],"won_gyun":[1540,1597,null],"song_sanghyeon":[1551,1592,null],"jeong_bal":[1553,1592,null],"bae_seol":[1551,1599,null],"sin_rip":[1546,1592,null],"hwang_jin":[1550,1593,null],"kim_deongnyeong":[1567,1596,null],"na_daeyong":[1556,1612,null],"oda":[1534,1582,null],"akechi":[1528,1582,null],"mori":[1553,1625,null],"date":[1567,1636,null],"shimazu":[1533,1611,null],"wakizaka":[1554,1615,null],"kuki":[1542,1600,null],"ukita":[1572,1655,null],"qi_jiguang":[1528,1588,null],"li_chengliang":[1526,1618,null],"shen_weijing":[1537,1597,null],"yang_hao":[null,1629,1580],"elizabeth":[1533,1603,null],"hawkins":[1532,1595,null],"barentsz":[1550,1597,null],"coen":[1587,1629,null],"alvaro_bazan":[1526,1588,null],"cervantes":[1547,1616,null],"mendes_pinto":[1511,1583,null],"joao_rodrigues":[1561,1633,null],"champlain":[1567,1635,null],"galileo":[1564,1642,null],"venier":[1518,1578,null],"uluch_ali":[1519,1587,null],"sokollu":[1505,1579,null],"abbas_i":[1571,1629,null],"birbal":[1528,1586,null],"malik_ambar":[1548,1626,null],"sulayman":[1558,1575,null],"al_mansur":[1549,1601,null],"idris_alooma":[null,1602,1571],"yermak":[1532,1585,null],"tycho_brahe":[1546,1601,null],"william_orange":[1533,1584,null],"juan_austria":[1547,1578,null],"seonjo":[1552,1608,null],"yi_hangbok":[1556,1618,null],"wanli":[1563,1620,null],"ishida":[1560,1600,null],"hudson":[1565,1611,null],"felipe3":[1578,1621,null],"van_neck":[1564,1627,null],"mehmed3":[1566,1603,null],"boris_godunov":[1552,1605,null]};
 function v3910ApplyLifespan(){
   if (typeof HEROES_MASTER === 'undefined') return;
   HEROES_MASTER.forEach(h => {
@@ -2348,7 +2352,8 @@ const HEROES_V3910 = [
   { id:'felipe3', name:'펠리페 3세', faction:'스페인', startPort:'seville', lead:76, naval:64, land:70, wit:76, diplo:82, skill:'이베리아 동군연합', desc:'펠리페 2세의 아들 — 1598년 즉위한 스페인 국왕', playable:false, birth:1578, death:1621 },
   { id:'van_neck', name:'야코프 반 네크', faction:'네덜란드', startPort:'amsterdam', lead:80, naval:92, land:56, wit:82, diplo:76, skill:'동인도 향료 항로', desc:'1598년 네덜란드 함대를 이끌고 향신료 제도를 다녀온 항해가', playable:false, birth:1564, death:1627 },
   { id:'mehmed3', name:'메흐메드 3세', faction:'오스만', startPort:'istanbul', lead:80, naval:64, land:82, wit:76, diplo:78, skill:'오스만의 계승', desc:'무라드 3세의 아들 — 1595년 즉위한 오스만 술탄', playable:false, birth:1566, death:1603 },
-  { id:'boris_godunov', name:'보리스 고두노프', faction:'러시아', startPort:'danzig', lead:84, naval:52, land:76, wit:92, diplo:90, skill:'러시아의 섭정', desc:'이반 뇌제의 뒤를 이어 러시아를 다스린 실권자 — 1598년 즉위', playable:false, birth:1552, death:1605 }
+  { id:'boris_godunov', name:'보리스 고두노프', faction:'러시아', startPort:'danzig', lead:84, naval:52, land:76, wit:92, diplo:90, skill:'러시아의 섭정', desc:'이반 뇌제의 뒤를 이어 러시아를 다스린 실권자 — 1598년 즉위', playable:false, birth:1552, death:1605 },
+  { id:'cigalazade', name:'지갈라자데 유수프 파샤', faction:'오스만', startPort:'istanbul', lead:84, naval:88, land:82, wit:80, diplo:74, skill:'지중해 함대 사령', desc:'헝가리에서 태어나 포로로 오스만에 들어가 카푸단 파샤(대제독)에 오른 지중해의 제독 — 1591년부터 오스만 함대를 이끌었다', playable:true, birth:1544, death:1605 }   // v3.9.67 — 플레이어블 오스만 제독
 ];
 (function initHeroesV3910(){
   if (typeof HEROES_MASTER === 'undefined') return;
@@ -2373,7 +2378,7 @@ const HEROES_V3910 = [
 })();
 
 /* elite start lineup per year (1580 / 1589 / 1592 / 1600) — 20-26 famous figures each; startHeroesForYear applies the alive filter */
-const V3910_ELITE_BY_YEAR = {"1580":["yisunsin","kwonyul","kwakjaeu","hideyoshi","ieyasu","konishi","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","oda","qi_jiguang","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","cervantes","alvaro_bazan","william_orange","juan_austria"],"1589":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1592":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes"],"1600":["ieyasu","konishi","kato","ryuseongryong","chenlin","nurhaci","shonei","naresuan","date","seonjo","yi_hangbok","wanli","ishida","ralegh","elizabeth","henri","maurits","adams","cervantes","champlain","galileo","abbas_i","hudson","felipe3","akbar"]};
+const V3910_ELITE_BY_YEAR = {"1580":["yisunsin","kwonyul","kwakjaeu","hideyoshi","ieyasu","konishi","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","oda","qi_jiguang","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","cervantes","alvaro_bazan","william_orange","juan_austria","uluch_ali","cigalazade"],"1589":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes","cigalazade"],"1592":["yisunsin","kwonyul","hideyoshi","ieyasu","konishi","kato","lirusong","ryuseongryong","nurhaci","naresuan","akbar","matteoricci","chenlin","leeeokgi","kimsimin","na_daeyong","drake","ralegh","elizabeth","hawkins","felipe","henri","barentsz","maurits","adams","cervantes","cigalazade"],"1600":["ieyasu","konishi","kato","ryuseongryong","chenlin","nurhaci","shonei","naresuan","date","seonjo","yi_hangbok","wanli","ishida","ralegh","elizabeth","henri","maurits","adams","cervantes","champlain","galileo","abbas_i","hudson","felipe3","akbar","cigalazade","joao_rodrigues"]};
 function v3910YearKey(year){ const y = Number(year) || 1580; return y >= 1600 ? 1600 : (y <= 1580 ? 1580 : (y <= 1589 ? 1589 : 1592)); }
 function v3910EliteUnion(){
   const s = [];
@@ -2634,6 +2639,7 @@ function patrolPortraitForNamedCaptain(capId, cap, seqIdx){
 const CELEB_PORTRAIT_KEYS = ["shakespeare", "mendoza", "abulfazl", "sinan_pasha", "kepler"];
 const PORTRAITS_CELEB = {"shakespeare":"data:image/jpeg;base64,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","mendoza":"data:image/jpeg;base64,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","abulfazl":"data:image/jpeg;base64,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","sinan_pasha":"data:image/jpeg;base64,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","kepler":"data:image/jpeg;base64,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"};
 Object.keys(PORTRAITS_CELEB).forEach(k => { if (typeof PORTRAITS !== 'undefined') PORTRAITS[k] = PORTRAITS_CELEB[k]; });
+if (typeof PORTRAITS !== 'undefined' && PORTRAITS_CELEB && PORTRAITS_CELEB.sinan_pasha) PORTRAITS['cigalazade'] = PORTRAITS_CELEB.sinan_pasha;   // v3.9.67 — 플레이어블 오스만 제독 지갈라자데(치갈라자데 시난 파샤) 초상
 
 </script>
 <script>
@@ -2848,14 +2854,14 @@ const EVENTS = [
     choices:[
       { label:'거북선 건조 (은화 -120)', fx:{silver:-120, war:6, rep:4}, result:'철갑선이 물에 떴다.' },
       { label:'쓰시마 첩보 (은화 -50)', fx:{silver:-50, war:3, rep:2}, result:'왜의 동향이 손에 들어왔다.' },
-      { label:'지켜본다', fx:{war:1}, result:'조정은 여전히 느긋하다.' }
+      { label:'지켜본다', fx:{}, result:'조정은 여전히 느긋하다.' }
     ]},
   { id:'busan', y:1592, m:4, img:'kato', title:'부산진성 함락 · 임진왜란 개전',
     text:'1592년 4월. 왜군이 부산진과 동래를 무너뜨렸다.',
     choices:[
-      { label:'함대 출격 (화약 -20)', fx:{war:6, powder:-20}, result:'옥포에서 왜선 30척이 불탔다.' },
+      { label:'함대 출격 (화약 -20)', fx:{war:6, powder:-20, rep:5, morale:3}, result:'옥포에서 왜선 30척이 불탔다. 남해 수군의 사기가 올랐다.' },
       { label:'의병·군량 지원 (은화 -80)', fx:{silver:-80, rep:5, morale:4}, result:'의병이 일어났다.' },
-      { label:'전열 정비', fx:{morale:2}, result:'때를 기다린다.' }
+      { label:'전열 정비', fx:{morale:2, war:1}, result:'때를 기다린다. 그 사이 적도 움직인다.' }
     ]},
   { id:'hansando', y:1592, m:7, img:'yisunsin', title:'한산도 대첩',
     text:'이순신의 학익진이 왜 함대를 날개로 몰아넣었다.',
@@ -2868,7 +2874,7 @@ const EVENTS = [
     text:'왜군 3만이 진주성을 포위했다. 김시민이 맞선다.',
     choices:[
       { label:'군량·병력 지원 (은화 -100)', fx:{silver:-100, troops:-30, rep:6, war:5}, result:'성이 아흐레를 버텼다.' },
-      { label:'남해 해로 봉쇄', fx:{war:4}, result:'왜군 보급선이 끊겼다.' },
+      { label:'남해 해로 봉쇄', fx:{war:4, rep:4, morale:2}, result:'왜군 보급선이 끊겼다. 남해 백성이 고개를 들었다.' },
       { label:'나서지 않는다', fx:{}, result:'함성만 바다 건너 들린다.' }
     ]},
   { id:'naresuan', y:1593, m:1, img:'naresuan', title:'나레수안, 코끼리 결전',
@@ -2881,8 +2887,8 @@ const EVENTS = [
     text:'권율이 행주산성에서 왜군을 막았다.',
     choices:[
       { label:'군수품 지원 (은화 -70)', fx:{silver:-70, war:6, rep:4}, result:'성이 버텼다.' },
-      { label:'평양 탈환 합류 (병력 -20)', fx:{troops:-20, war:5}, result:'평양성을 되찾았다.' },
-      { label:'지켜본다', fx:{war:1}, result:'바람이 조선 쪽으로 분다.' }
+      { label:'평양 탈환 합류 (병력 -20)', fx:{troops:-20, war:5, rep:5, morale:3}, result:'평양성을 되찾았다. 이름이 조정에 오르고 군의 사기가 올랐다.' },
+      { label:'지켜본다', fx:{}, result:'바람이 조선 쪽으로 분다.' }
     ]},
   { id:'murad', y:1595, m:1, img:'murad', title:'무라드 3세 서거',
     text:'무라드 3세 서거. 메흐메드 3세가 술탄이 됐다.',
@@ -2906,14 +2912,14 @@ const EVENTS = [
   { id:'chilcheon', y:1597, m:8, img:'leeeokgi', title:'정유재란 · 칠천량 해전',
     text:'원균의 함대가 칠천량에서 무너졌다. 남은 배는 열세 척.',
     choices:[
-      { label:'남은 배 수습 (병력 -40)', fx:{war:5, troops:-40}, result:'부서진 함대를 다시 띄웠다.' },
-      { label:'백성 후송', fx:{rep:4, morale:3}, result:'피난민의 배가 바다를 메웠다.' }
+      { label:'남은 배 수습 (병력 -40)', fx:{war:5, troops:-40, rep:6, morale:3}, result:'부서진 함대를 다시 띄웠다. 남은 배를 건진 공이 컸다.' },
+      { label:'백성 후송 (은화 -30)', fx:{rep:4, morale:3, silver:-30}, result:'피난민의 배가 바다를 메웠다. 뱃삯과 군량이 적잖이 들었다.' }
     ]},
   { id:'myeongnyang', y:1597, m:9, img:'yisunsin', title:'명량 — 열세 척의 기적',
     text:'울돌목. 13척으로 왜선 330척을 맞는다.',
     choices:[
       { label:'울돌목 결전 — 해전', fx:{battle:{name:'명량 왜수군', kind:'japan', img:'konishi'}, war:10, rep:10}, result:'왜선이 소용돌이에 뒤집혔다.' },
-      { label:'후퇴 (은화 +60)', fx:{war:-6, silver:60}, result:'함대는 보존, 서해 길은 열렸다.' }
+      { label:'후퇴 (은화 +60)', fx:{war:-6, silver:60, rep:-3, morale:-2}, result:'함대는 보존, 서해 길은 열렸다. 그러나 등을 돌렸다는 소문이 돌았다.' }
     ]},
   { id:'nantes', y:1598, m:4, img:'henri', title:'앙리 4세, 낭트 칙령',
     text:'앙리 4세가 낭트 칙령으로 종교전쟁을 끝냈다.',
@@ -2931,8 +2937,8 @@ const EVENTS = [
     text:'히데요시가 죽고, 노량에서 마지막 왜 함대가 걸렸다.',
     choices:[
       { label:'노량 결전 — 해전', fx:{battle:{name:'노량 왜수군', kind:'japan', img:'konishi'}, war:12, rep:12}, result:'철수로가 불길로 막혔다.' },
-      { label:'철수로 개방 (은화 +50)', fx:{war:-3, rep:5, silver:50}, result:'왜군은 살아서 돌아갔다.' },
-      { label:'전쟁의 끝을 본다', fx:{war:2}, result:'7년 전쟁이 막을 내린다.' }
+      { label:'철수로 개방 (은화 +50)', fx:{war:-3, rep:3, silver:50, morale:-3}, result:'왜군은 살아서 돌아갔다. 전쟁은 끝났지만 적을 놓쳤다는 불만이 남았다.' },
+      { label:'전쟁의 끝을 본다', fx:{war:2, rep:4, morale:2}, result:'7년 전쟁이 막을 내린다. 조정과 백성이 안도했다.' }
     ]},
   { id:'adams', y:1600, m:4, img:'adams', title:'윌리엄 애덤스, 일본에 닿다',
     text:'애덤스가 이지마에 닿았다. 곧 이에야스의 고문이 된다.',
@@ -2950,7 +2956,7 @@ const EVENTS = [
     text:'이에야스가 일본을 통일했다. 에도 막부가 열렸다.',
     choices:[
       { label:'에도·오사카 시세 (은화 +50)', fx:{silver:50, boom:{good:'silver', mult:1.5, regions:['japan']}}, result:'은화가 오사카로 몰린다.' },
-      { label:'정세 기록', fx:{rep:3}, result:'"이에야스, 천하를 잡다."' }
+      { label:'정세 기록 (은화 -20)', fx:{rep:3, silver:-20}, result:'"이에야스, 천하를 잡다." 서기에게 준 사례가 들었다.' }
     ]},
   { id:'eic', y:1600, m:12, img:'ralegh', title:'영국 동인도회사 설립',
     text:'영국 동인도회사가 세워졌다. 런던의 차가 동방을 향한다.',
@@ -2962,13 +2968,13 @@ const EVENTS = [
     text:'마테오 리치가 베이징에 들었다. 곤여만국전도가 세상을 바꾼다.',
     choices:[
       { label:'세계지도 구입 (은화 -60)', fx:{silver:-60, perk:'optics', rep:4}, result:'눈이 트인다.' },
-      { label:'이야기만 듣는다', fx:{rep:2}, result:'서양 학문이 퍼진다.' }
+      { label:'이야기만 듣는다 (은화 -10)', fx:{rep:2, silver:-10}, result:'서양 학문이 퍼진다. 강론 자리의 차값이 들었다.' }
     ]},
   { id:'voc', y:1602, m:3, img:'maurits', title:'네덜란드 동인도회사(VOC) 설립',
     text:'네덜란드 동인도회사가 설립됐다.',
     choices:[
       { label:'향신료 투자 (은화 -80)', fx:{silver:-80, boom:{good:'spice', mult:2.0, regions:['europe','seasia','india']}}, result:'향신료가 폭등했다.' },
-      { label:'정보 판매 (은화 +40)', fx:{silver:40}, result:'동방 항로 정보가 비싸게 팔렸다.' }
+      { label:'정보 판매 (은화 +40 · 명성 -2)', fx:{silver:40, rep:-2}, result:'동방 항로 정보가 비싸게 팔렸다. 다만 동료들의 눈총을 샀다.' }
     ]},
   { id:'akbar', y:1605, m:10, img:'akbar', title:'아크바르 대제 서거',
     text:'아크바르 대제 서거. 자한기르가 즉위했다.',
@@ -2985,7 +2991,7 @@ const EVENTS = [
   { id:'amsbank', y:1609, m:1, img:'maurits', title:'암스테르담 은행 설립',
     text:'암스테르담 은행이 문을 열었다.',
     choices:[
-      { label:'은 거래 (은화 +60)', fx:{silver:60}, result:'환차익으로 은화가 늘었다.' },
+      { label:'은 거래 (은화 +60 · 명성 -1)', fx:{silver:60, rep:-1}, result:'환차익으로 은화가 늘었지만, 투기꾼이라는 소문이 돌았다.' },
       { label:'관망', fx:{}, result:'돈이 돈을 낳는다.' }
     ]},
   { id:'ryukyu', y:1609, m:4, img:'shonei', title:'사쓰마의 류큐 침공',
@@ -3010,7 +3016,7 @@ const EVENTS = [
   { id:'sarhu', y:1619, m:3, img:'nurhaci', title:'사르후 전투',
     text:'누르하치가 사르후에서 명·조선 연합군을 꺾었다.',
     choices:[
-      { label:'명군 지원 (은화 -60)', fx:{silver:-60, war:3}, result:'북방 전운이 짙어졌다.' },
+      { label:'명군 지원 (은화 -60)', fx:{silver:-60, war:3, rep:4}, result:'북방 전운이 짙어졌다. 명 조정이 내 이름을 기억했다.' },
       { label:'후금 교역 (은화 +50)', fx:{silver:50, rep:-3}, result:'만주로 모피와 철이 흐른다.' }
     ]}
 ];
@@ -8080,9 +8086,14 @@ function shipCrewCap(nameOrShip){
   if (!sh) return 60;
   return Math.round(sh.crewCap || shipCrewCapDefault(sh));
 }
+const RECRUIT_APPRENTICE_GUARD_CAP = 80;   // v3.9.67 — 견습(지휘 0척 · 상관 기함 승선) 개인 호위 정원
 function playerMaxTroops(){
   if (!state || !Array.isArray(state.ships)) return 0;
-  return state.ships.reduce((a, n) => a + shipCrewCap(n), 0);
+  const cap = state.ships.reduce((a, n) => a + shipCrewCap(n), 0);
+  try {
+    if (state.superior && typeof getCommandLimit === 'function' && getCommandLimit(state) === 0) return Math.min(cap, RECRUIT_APPRENTICE_GUARD_CAP);   // v3.9.67 — 견습은 개인 호위 80명
+  } catch (e){}
+  return cap;
 }
 function portRecruitRatePer10(p){        // 10명당 냥 — 자국 8 · 동맹 10 · 중립·타국 15(용병 할증) · 적대 불가
   if (!p || !state || !state.player) return null;
@@ -8181,7 +8192,7 @@ function officeRecruitHtml(p){
   }
   return `<div class="sect-t">⚔️ 모병</div>` +
     `<div class="card" id="office-recruit" style="margin:0 0 6px;" data-troops="${cur}" data-cap="${cap}" data-room="${room}">` +
-    `<div class="tiny" id="office-troops-line">병력 <b id="office-troops">${fmt(cur)}</b> / 정원 <b id="office-troops-cap">${fmt(cap)}</b>명 <span class="muted">(활성 함선 ${shipN}척 crewCap 합계)</span>${over}</div>` +
+    `<div class="tiny" id="office-troops-line">병력 <b id="office-troops">${fmt(cur)}</b> / 정원 <b id="office-troops-cap">${fmt(cap)}</b>명 <span class="muted" id="office-troops-note">${(state.superior && typeof getCommandLimit === 'function' && getCommandLimit(state) === 0) ? `견습 개인 호위 정원 (상관 기함 승선 · 최대 ${RECRUIT_APPRENTICE_GUARD_CAP}명)` : `활성 함선 ${shipN}척 crewCap 합계`}</span>${over}</div>` +
     inn + (free ? `<div class="wrap" style="margin-top:4px;">${free}<span class="tiny" id="port-supply-note">부하 신분 · 본국 항구 30일마다 1회</span></div>` : '') +
     `</div>`;
 }
@@ -9121,6 +9132,8 @@ function beginPrologue(){
   else if (player.job === '화약장인') state.powder += 120;
   else if (player.job === '자유해적') { state.reputation = 30; state.silver += 150; }
   else if (player.job === '암행밀사') { state.reputation += 15; }
+  // v3.9.67 — 새 게임 시작 병력이 정원을 넘지 않게(견습은 개인 호위 80명). 구세이브 초과분은 그대로 허용
+  try { const _tc = (typeof playerMaxTroops === 'function') ? playerMaxTroops() : 0; if (_tc > 0 && state.troops > _tc) state.troops = _tc; } catch (e){}
   addLog(player.name + ' · ' + getPortIn(ports, player.curPort).name + ' 출항 준비');
   autoSave();
   document.getElementById('modal-start').classList.remove('show');
@@ -10376,6 +10389,10 @@ const BT_CRIT_R = 135;         // 근접 치명타 거리
 const BT_BOARD_R = 162;        // 접현 돌격 거리
 const BT_COST_VOLLEY = 4, BT_COST_CHAIN = 3, BT_COST_FIRE = 35;
 const BT_FIRESHIP_MAX = 2;   // v3.9.13 — 화공선 전투당 2회 제한
+/* v3.9.67 — 승선율(crewRatio = 병력/정원) 해전 반영: 접현 백병 ×0.87~×1.15 · 장전 속도 ×0.84~×1.05 (예비 병력 180명 초과 소폭 가산 최대 +6%) */
+const BT_CREW_BOARD_BASE = 0.75, BT_CREW_BOARD_SPAN = 0.40;
+const BT_CREW_RELOAD_BASE = 0.75, BT_CREW_RELOAD_SPAN = 0.30;
+const BT_CREW_SURPLUS_FROM = 180, BT_CREW_SURPLUS_STEP = 1000, BT_CREW_SURPLUS_CAP = 0.06;
 
 /* ============================================================================
    v3.9.47 — 해전 전면 리밸런스
@@ -10403,6 +10420,7 @@ const BT_FLEET_SIZE_BY_GRADE = {
   raider:   { low:2, mid:2, high:3, admiral:5 }
 };
 const BT_FLEET_SIZE_CAP = { merchant:3, treasure:7, combat:10, raider:6 };
+const BT_FLEET_SIZE_CAP_BY_PSHIPS = [1, 3, 4, 5, 6, 7, 8, 9, 10];   // v3.9.67 — 내 함선 수(인덱스)별 적 최대 척수 (1→3 · 2→4 · 3→5 … 8+→10)
 const BT_REGION_DANGER = { ea:1, sea:2, in:2, mea:1, eu:2, am:2, oc:1 };
 const BT_DIFF_LABEL = ['매우 쉬움', '쉬움', '보통', '어려움', '매우 어려움'];
 const BT_HERO_FAME = { drake:{ fame:92, merit:90 }, ralegh:{ fame:86, merit:82 }, maurits:{ fame:84, merit:80 }, konishi:{ fame:84, merit:80 }, kato:{ fame:80, merit:78 } };
@@ -10510,9 +10528,9 @@ function btFleetPlan(kind, enemyName, opts, enemyCom){
   const cond = btEnemyCond({ faction: (enemyCom && enemyCom.faction) || opts.faction || null, war: war, kind: kind });
   const base = (BT_FLEET_SIZE_BY_GRADE[fleetType] || BT_FLEET_SIZE_BY_GRADE.combat)[grade];
   let total = base + cond.bonus + (boss ? 1 : 0);
-  if (pShips === 1) total = Math.min(total, 3);
-  if (pShips <= 2 && grade !== 'admiral' && !boss) total = Math.min(total, 4);   // v3.9.63 — 초반 보호 (2척 이하 · 대제독·보스 제외)
+  const _pCap = BT_FLEET_SIZE_CAP_BY_PSHIPS[Math.min(pShips, 8)] || BT_FLEET_SIZE_CAP.combat;   // v3.9.67 — 내 함선 척수별 적 척수 상한(대제독·보스도 2척 이하 구간은 캡)
   if (grade === 'admiral' && fleetType === 'combat' && pShips >= 6) total = Math.min(BT_FLEET_SIZE_CAP.combat, total + Math.min(2, Math.floor((pShips - 5) / 2)));   // v3.9.63 — 총사령관 대함대 6척+ 강적 대제독 최대 10척까지 스케일링
+  total = Math.min(total, _pCap);
   total = Math.max(1, Math.min(BT_FLEET_SIZE_CAP[fleetType] || 7, total));
   const dIdx = BT_FAME_GRADE_IDX[grade] || 0;
   const diff = Math.max(1, Math.min(5, Math.round(1 + (total - 2) * 0.5 + dIdx * 0.4 + (ti.diffAdj || 0))));
@@ -10787,6 +10805,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
   const pHp = state.shipHp != null ? Math.max(25, Math.min(pMax, state.shipHp)) : pMax;
   const naval = state.player.naval || 50;
   const _mods = btStatMods(); const _witR = 1 - _mods.witReload;   // v3.8.4 — 지략: 아군 전 함선 재장전 단축
+  const _crew = btCrewMods(); const _crewRl = (base) => base / _crew.reloadMul;   // v3.9.67 — 승선율: 아군 기함·호위선 장전 속도 반영
   const gunPow = (1 + 0.09 * cabinPower('gunner')) * (1 + 0.10 * _fUp.cannon);
   const pDmg = pSt.dmg * (0.5 + naval / 300) * gunPow;
   const pSpd = pSt.speed * (1 + 0.05 * cabinPower('navigator')) * (1 + 0.03 * _fUp.sail);
@@ -10807,7 +10826,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
   const _flagWitR = (_aboard && _supSt) ? (1 - _supSt.witReload) : _witR;
   const _flagDmg = (_aboard && _supSt) ? (pSt.dmg * _supSt.dmgMul * (1 + 0.10 * _fUp.cannon)) : pDmg;   // 탑승 시 상관의 해전 능력치 · 포수 선실(내 배 전용) 제외
   const pShip = btMakeShip({ id:'a0', side:'ally', isFlag: !_isEscortRole, isPlayer: true, name: shipName, style: pStyleId, x: 520, y: BT_H/2, heading: 0,
-    hp: pHp, maxHp: pMax, armor: pArmor, gunsSide: pSt.gunsSide, dmg: _flagDmg, reloadMax: pSt.reload * _flagWitR, reload: pSt.reload * _flagWitR,
+    hp: pHp, maxHp: pMax, armor: pArmor, gunsSide: pSt.gunsSide, dmg: _flagDmg, reloadMax: _crewRl(pSt.reload * _flagWitR), reload: _crewRl(pSt.reload * _flagWitR),
     speed: pSpd, flag: pSt.flag, captain: state.player.name, img: state.player.heroId });
   pShip.ai.mode = 'player';
   pShip.isPlayer = true;
@@ -10883,7 +10902,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     const _cb = (_capNm && typeof shipCaptainBonus === 'function') ? shipCaptainBonus(_capNm) : null;
     const _es = btMakeShip({ id:'a' + (i + 1), side:'ally', name: n, originName: n, style: sid, x: 440 - i * 16 - (aOffs[i] === 0 && escNames.length > 1 ? 22 : 0), y: BT_H/2 + aOffs[i], heading: 0,
       hp, maxHp: _eMax, armor: st.armor + ((_eUp.hull) || 0), gunsSide: st.gunsSide, dmg: st.dmg * (0.5 + naval / 300) * gunPow * 0.9 * (1 + 0.10 * ((_eUp.cannon) || 0)) * (_cb ? _cb.dmgMul : 1),
-      reloadMax: st.reload * 1.08 * _witR, reload: st.reload * 0.55 * _witR, speed: st.speed * (1 + 0.04 * cabinPower('navigator')) * (1 + 0.03 * ((_eUp.sail) || 0)), flag: st.flag, commandRole: _isDirect ? 'direct' : 'delegate' });
+      reloadMax: _crewRl(st.reload * 1.08 * _witR), reload: _crewRl(st.reload * 0.55 * _witR), speed: st.speed * (1 + 0.04 * cabinPower('navigator')) * (1 + 0.03 * ((_eUp.sail) || 0)), flag: st.flag, commandRole: _isDirect ? 'direct' : 'delegate' });
     _es.fleetIdx = _eIdx;
     if (_cb){
       _es.captainName = _capNm; _es.capLoyalty = _cb.loyalty; _es.capHitMul = _cb.hitMul; _es.capDmgTaken = _cb.dmgTaken; _es.capMoraleResist = _cb.moraleResist; _es.capDmgMul = _cb.dmgMul;
@@ -10969,7 +10988,8 @@ function startNavalBattle(enemyName, portId, opts = {}){
     mode:'naval', paused:false, phase:'fight', t:0, speed:1, enemyName, enemyCom, portId: portId || null, kind: opts.kind || 'japan',
     img: opts.img || null, boss: comp.boss, war: comp.war, ships, playerShip: pShip, aboard: !!_aboard, source: opts.source || null,
     faction: opts.faction || null, distress: opts.distress || null, allyJoin: _v37AllyJoin, punitive: !!opts.punitive, govEscorts: _govEscortN, govRole: _govRole, govAccomp: _govAccomp, superiorFlagshipId: _supFlagId,
-    reload: pSt.reload * _witR, reloadMax: pSt.reload * _witR, fireCd:0, boardCd:0, utilityLeft:2, mods: _mods,
+    reload: _crewRl(pSt.reload * _witR), reloadMax: _crewRl(pSt.reload * _witR), fireCd:0, boardCd:0, utilityLeft:2, mods: _mods,
+    crew: { cap: _crew.cap, troops: _crew.troops, ratio: _crew.ratio, surplus: _crew.surplus, boardMul: _crew.boardMul, reloadMul: _crew.reloadMul },   // v3.9.67 — 승선율 보정
     tactic: null, tacticCd: 0, moraleCollapse: false, celebArc: opts.celebArc || null,
     sideQuestId: opts.sideQuestId || null,   // v3.9.3 — 외부 의뢰(해적·왜구 토벌) 연동
     worldWarId: opts.worldWarId || null, wwPlayerSide: opts.wwPlayerSide || null,   // v3.9.65 — 세계 전쟁 해전 참전 표식
@@ -10994,6 +11014,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
   if (_soloNote){ battle.soloNote = _soloNote; battle.logs.unshift(_soloNote); }   // v3.9.27 — 개인 임무 중 직급 한도만 출전
   if (_capNotes.length) battle.logs.unshift('👤 함장 보정 — ' + _capNotes.join(' · '));   // v3.9.24 — 함장 배정 함선 해전 보정
   if (battle.env) battle.logs.unshift('🌩 환경 — ' + btEnvLineText(battle.env));   // v3.9.66 — 해전 환경 1줄
+  battle.logs.unshift('👥 ' + btCrewLineText());   // v3.9.67 — 승선율 1줄(병력/정원 · 장전·백병 보정)
   document.getElementById('bt-title').textContent = '⚓ 해전: ' + enemyName;
   document.getElementById('bt-weather').textContent = battleWeatherName();
   const _envEl = document.getElementById('bt-env-line');   // v3.9.66 — 해전 환경 헤더 1줄
@@ -11002,6 +11023,7 @@ function startNavalBattle(enemyName, portId, opts = {}){
     else { _envEl.textContent = ''; _envEl.dataset.env = ''; _envEl.style.display = 'none'; }
   }
   btRenderStatLine();
+  btRenderCrewLine();
   document.getElementById('bt-ally-pt').innerHTML = state.player.heroId && PORTRAITS[state.player.heroId] ? `<img src="${PORTRAITS[state.player.heroId]}" alt="">` : '';
   document.getElementById('bt-enemy-pt').innerHTML = opts.img && PORTRAITS[opts.img] ? `<img src="${PORTRAITS[opts.img]}" alt="">` : '';
   // v3.9.2 — 상대 대장 능력치 1줄 배지
@@ -11226,6 +11248,30 @@ function btSuperiorStatLine(){
   const st = btSuperiorStatBlock(); if (!st) return '';
   return `🫡 상관 기함: ${st.name} 능력치 (해${st.naval}·지${st.wit}·통${st.lead})`;
 }
+/* v3.9.67 — 승선율(crewRatio = 병력 / 정원) 보정: 접현 백병 ×(0.75+0.40×ratio) · 장전 속도 ×(0.75+0.30×ratio), 180명 초과 예비 병력은 최대 +6% */
+function btCrewMods(){
+  const cap = Math.max(1, (typeof playerMaxTroops === 'function') ? playerMaxTroops() : 180);
+  const t = Math.max(0, Math.round((state && state.troops) || 0));
+  const ratio = clamp(t / cap, 0.3, 1.0);
+  const surplus = (t >= BT_CREW_SURPLUS_FROM) ? Math.min(BT_CREW_SURPLUS_CAP, (t - BT_CREW_SURPLUS_FROM) / BT_CREW_SURPLUS_STEP) : 0;
+  return { cap, troops: t, ratio, surplus, boardMul: (BT_CREW_BOARD_BASE + BT_CREW_BOARD_SPAN * ratio) * (1 + surplus), reloadMul: BT_CREW_RELOAD_BASE + BT_CREW_RELOAD_SPAN * ratio };
+}
+function btCrewLineText(){
+  const c = btCrewMods();
+  return `👥 병력 ${c.troops}/${c.cap}명 · 승선 ${Math.round(c.ratio * 100)}% · 장전 ×${c.reloadMul.toFixed(2)} · 백병 ×${c.boardMul.toFixed(2)}${c.surplus > 0 ? ' · 예비 +' + Math.round(c.surplus * 100) + '%' : ''}`;
+}
+function btRefreshCrew(){
+  const c = btCrewMods();
+  if (typeof battle !== 'undefined' && battle) battle.crew = { cap: c.cap, troops: c.troops, ratio: c.ratio, surplus: c.surplus, boardMul: c.boardMul, reloadMul: c.reloadMul };
+  btRenderCrewLine();
+  return c;
+}
+function btRenderCrewLine(){
+  const el = document.getElementById('bt-crew-line'); if (!el) return;
+  if (typeof battle === 'undefined' || !battle){ el.textContent = ''; el.style.display = 'none'; return; }
+  const c = btCrewMods(); const txt = btCrewLineText();
+  el.textContent = txt; el.title = txt; el.dataset.ratio = c.ratio.toFixed(2); el.dataset.reload = c.reloadMul.toFixed(2); el.dataset.board = c.boardMul.toFixed(2); el.style.display = '';
+}
 /* v3.8.4 — 해전 지휘 보정: 해전(naval) · 통솔(lead) · 지략(wit) · 외교(diplo)를 전투에 연결 */
 function btStatMods(){
   const p = (state && state.player) || {};
@@ -11259,6 +11305,7 @@ function btStatLineText(){
 function btRenderStatLine(){
   const el = document.getElementById('bt-stat-line'); if (!el) return;
   const txt = btStatLineText(); el.textContent = txt; el.title = txt;
+  if (typeof btRenderCrewLine === 'function') btRenderCrewLine();   // v3.9.67
 }
 /* v3.9.47 — 피아 대칭 명중률 (기존 ally 0.85 vs enemy 0.47 비대칭 제거)
    기본 0.45 × 해전 능력(0.55~1.90배) × 지략(±6%) × 포수 × 거리 × 측면각(btFireSide) × 상대 속도·회피
@@ -11490,7 +11537,7 @@ function battleBoard(){
   let bcmd = null;
   if (tgt.isFlag && battle.enemyCom) bcmd = Object.assign({}, battle.enemyCom);
   else if (typeof cpResolveEnemyCommander === 'function') bcmd = cpResolveEnemyCommander({ enemyName: tgt.name, name: tgt.name, kind: battle.kind, faction: battle.faction, img: tgt.img || null, heroFromImg: false, remember: true, seed: 'board|' + tgt.id + '|' + (battle.enemyName || '') + '|' + ((state && state.dayCount) || 0) });
-  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul * ((battle && battle.env && battle.env.id === 'night') ? BT_ENV_BOARD_NIGHT : 1), duelCtx: battle, after: win => btAfterBoard(tgt.id, win) });
+  startDuel(tgt.captain || tgt.name, { img: tgt.img, kind: battle.kind, faction: battle.faction || null, commanderName: bcmd ? bcmd.name : null, tag: tgt.name, sea: true, boardBonus: btStatMods().witBoard * btTacticMods().boardBonusMul * ((battle && battle.env && battle.env.id === 'night') ? BT_ENV_BOARD_NIGHT : 1) * ((battle && battle.crew) ? battle.crew.boardMul : 1), duelCtx: battle, after: win => btAfterBoard(tgt.id, win) });
 }
 /* ---------- v3.9.15 — ⚔️ 일기토 도전 버튼은 접현 돌격(battleBoard)으로 통합 — 기함 접현 승리 시 적 사기 붕괴 보상 발동 ---------- */
 function boardingFromBattle(){ battleBoard(); }
@@ -11541,6 +11588,7 @@ function btAfterBoard(tgtId, win){
     }
     battle.stats.boardFail = (battle.stats.boardFail || 0) + 1;
     state.troops = Math.max(30, state.troops - 12);
+    if (typeof btRefreshCrew === 'function') btRefreshCrew();   // v3.9.67 — 병력 −12 → 승선율·보정 갱신
     if (ps && ps.alive) ps.hp = Math.max(1, ps.hp - 8 * (1 - btStatMods().leadArmor));
     battle.boardCd = 5;
     battle.logs.unshift('⚔ 백병전에 밀려 후퇴했다 (병력 -12 · 내구 -8)');
@@ -13769,7 +13817,7 @@ function drawBattle(){
       text:'마닐라에 아카풀코의 은을 싣는 갈레온이 닿았다. 태평양을 건너는 은의 물길이 열린다.',
       choices:[
         { label:'은 거래 (은화 -60)', fx:{ silver:-60, boom:{ good:'silver', mult:1.5, regions:['seasia','americas'] }, rep:3 }, result:'은값이 들썩인다.' },
-        { label:'정탐선 파견 (은화 -20)', fx:{ silver:-20, war:2 }, result:'갈레온 항로가 눈에 들어온다.' },
+        { label:'정탐선 파견 (은화 -20)', fx:{ silver:-20, war:2, rep:3 }, result:'갈레온 항로가 눈에 들어온다. 항로 정보값이 이름으로 남았다.' },
         { label:'지켜본다', fx:{}, result:'은의 물길이 먼저 움직인다.' } ] },
     { id:'nagashino', y:1575, m:6, img:'oda', title:'나가시노 전투 — 철포 전술',
       text:'오다·도쿠가와 연합이 철포 삼단사격으로 다케다 기병을 무너뜨렸다.',
@@ -13780,7 +13828,7 @@ function drawBattle(){
     { id:'yisunsin_gwa', y:1576, m:8, img:'yisunsin', title:'이순신, 무과에 급제하다',
       text:'한산도에서 활을 쏘던 젊은 무인이 무과에 이름을 올렸다.',
       choices:[
-        { label:'축하 잔치 (은화 +30)', fx:{ silver:30, rep:2 }, result:'수군에 젊은 인재가 들어왔다.' },
+        { label:'축하 잔치 (은화 -20)', fx:{ silver:-20, rep:4, morale:3 }, result:'수군에 젊은 인재가 들어왔다. 잔치 사례가 적잖이 들었다.' },
         { label:'인재 추천 (명성 +4)', fx:{ rep:4, war:2 }, result:'조정에 이름이 오른다.' } ] },
     { id:'drake_depart', y:1577, m:12, img:'drake', title:'드레이크의 세계일주 출항',
       text:'드레이크가 다섯 척을 이끌고 플리머스에서 세계일주 항해를 떠났다.',
@@ -13796,8 +13844,8 @@ function drawBattle(){
     { id:'honnoji', y:1582, m:6, img:'akechi', title:'혼노지의 변 — 노부나가 최후',
       text:'아케치 미쓰히데가 혼노지에서 오다 노부나가를 치니, 히데요시가 대두한다.',
       choices:[
-        { label:'일본 정세 염탐 (은화 -30)', fx:{ silver:-30, war:3 }, result:'천하의 주인이 바뀌고 있다.' },
-        { label:'난민·상인 수용 (은화 +40)', fx:{ silver:40, rep:2 }, result:'피난 상인이 항구에 몰렸다.' },
+        { label:'일본 정세 염탐 (은화 -30)', fx:{ silver:-30, war:3, rep:4 }, result:'천하의 주인이 바뀌고 있다. 정세를 꿰뚫은 정보가 이름을 높였다.' },
+        { label:'난민·상인 수용 (은화 +40 · 군량 -12)', fx:{ silver:40, rep:2, rice:-12 }, result:'피난 상인이 항구에 몰렸다. 이들을 먹이느라 군량이 줄었다.' },
         { label:'지켜본다', fx:{}, result:'일본이 다시 소용돌이친다.' } ] },
     { id:'shizugatake', y:1583, m:4, img:'hideyoshi', title:'시즈가타케 — 히데요시 집권',
       text:'히데요시가 시바타를 꺾고 오다의 유산을 손에 넣었다.',
@@ -13818,7 +13866,7 @@ function drawBattle(){
     { id:'odawara', y:1590, m:7, img:'hideyoshi', title:'오다와라 정벌 — 히데요시 천하통일',
       text:'호조가 무너지고 히데요시가 일본 60여 주를 모두 손에 넣었다.',
       choices:[
-        { label:'조선 수군 점검 (은화 -40)', fx:{ silver:-40, war:4, rep:2 }, result:'남해의 포구가 바빠졌다.' },
+        { label:'조선 수군 점검 (은화 -40)', fx:{ silver:-40, war:4, rep:5 }, result:'남해의 포구가 바빠졌다. 수군 정비의 공이 컸다.' },
         { label:'무역 사절 파견 (은화 -30)', fx:{ silver:-30, rep:3 }, result:'정세가 어지럽다.' },
         { label:'지켜본다', fx:{}, result:'그의 눈이 이제 바다를 향한다.' } ] }
   ];
@@ -14914,6 +14962,8 @@ const HERO_ROLE_BY_ID = {
   'murad':'army',
   'sokollu':'diplomat',
   'uluch_ali':'navy',
+  'cigalazade':'navy',   // v3.9.67 — 플레이어블 오스만 제독
+  'cigalazade':'navy',   // v3.9.67 — 플레이어블 오스만 제독
   'akbar':'army',
   'birbal':'diplomat',
   'malik_ambar':'army',
@@ -14994,6 +15044,8 @@ const HERO_SUPERIOR_MAP = {
   'coen':['maurits','van_neck'],
   'sokollu':[],
   'uluch_ali':['sokollu'],
+  'cigalazade':['uluch_ali'],   // v3.9.67 — 우선 상관(1580년대 생존 시) · 그 뒤 자동 매칭/독립
+  'cigalazade':['uluch_ali'],   // v3.9.67 — 우선 상관(1580년대 생존 시) · 그 뒤 자동 매칭/독립
   'murad':['uluch_ali','sokollu'],
   'mehmed3':['uluch_ali','sokollu'],
   'birbal':[],
@@ -15094,7 +15146,7 @@ const SUPERIOR_ROLE_POOL = {
   '스페인':{ navy:['alvaro_bazan','juan_austria','cervantes'],army:['juan_austria','alvaro_bazan','cervantes'],diplomat:['cervantes','alvaro_bazan','juan_austria'],merchant:['cervantes','alvaro_bazan','juan_austria'],privateer:['alvaro_bazan','cervantes'] },
   '포르투갈':{ navy:['mendes_pinto','matteoricci','joao_rodrigues'],army:['mendes_pinto','matteoricci','joao_rodrigues'],diplomat:['matteoricci','joao_rodrigues','mendes_pinto'],merchant:['mendes_pinto','matteoricci','joao_rodrigues'],privateer:['mendes_pinto','matteoricci'] },
   '네덜란드':{ navy:['barentsz','van_neck','maurits','william_orange'],army:['maurits','william_orange','barentsz','van_neck'],diplomat:['william_orange','maurits','van_neck'],merchant:['van_neck','barentsz','maurits','william_orange'],privateer:['van_neck','barentsz','maurits'] },
-  '오스만':{ navy:['uluch_ali','sokollu'],army:['sokollu','uluch_ali'],diplomat:['sokollu','uluch_ali'],merchant:['sokollu','uluch_ali'],privateer:['uluch_ali','sokollu'] },
+  '오스만':{ navy:['cigalazade','uluch_ali','sokollu'],army:['cigalazade','sokollu','uluch_ali'],diplomat:['sokollu','cigalazade','uluch_ali'],merchant:['cigalazade','sokollu','uluch_ali'],privateer:['cigalazade','uluch_ali','sokollu'] },
   '무굴':{ navy:['malik_ambar','birbal'],army:['malik_ambar','birbal'],diplomat:['birbal','malik_ambar'],merchant:['birbal','malik_ambar'],privateer:['malik_ambar','birbal'] },
   '베네치아':{ navy:['venier'],army:['venier'],diplomat:['venier'],merchant:['venier'],privateer:['venier'] },
   '프랑스':{ navy:['champlain'],army:['champlain'],diplomat:['champlain'],merchant:['champlain'],privateer:['champlain'] },
@@ -15110,7 +15162,7 @@ const SUPERIOR_BY_FACTION_YEAR = {
   '스페인':{ 1580:['alvaro_bazan','cervantes'], 1589:['cervantes'], 1592:['cervantes'], 1600:['cervantes'] },
   '포르투갈':{ 1580:['mendes_pinto','matteoricci'], 1589:['matteoricci','joao_rodrigues'], 1592:['matteoricci','joao_rodrigues'], 1600:['matteoricci','joao_rodrigues'] },
   '네덜란드':{ 1580:['barentsz','william_orange'], 1589:['barentsz','maurits','van_neck','william_orange'], 1592:['barentsz','maurits','van_neck','william_orange'], 1600:['maurits','van_neck','barentsz'] },
-  '오스만':{ 1580:['uluch_ali','sokollu'], 1589:[], 1592:[], 1600:[] },
+  '오스만':{ 1580:['uluch_ali','sokollu','cigalazade'], 1589:['cigalazade'], 1592:['cigalazade'], 1600:['cigalazade'] },   // v3.9.67 — 1589~1600 오스만 현장 지휘관(지갈라자데)
   '무굴':{ 1580:['malik_ambar','birbal'], 1589:['malik_ambar'], 1592:['malik_ambar'], 1600:['malik_ambar'] },
   '베네치아':{ 1580:['venier'], 1589:[], 1592:[], 1600:[] },
   '프랑스':{ 1580:[], 1589:['champlain'], 1592:['champlain'], 1600:['champlain'] },
@@ -17056,8 +17108,8 @@ function superiorVoyageEvent(kindOverride){
     const spec = (typeof superiorMissionEnemySpec === 'function') ? superiorMissionEnemySpec(s.faction, 'naval') : { name:'해적 약탈선', kind:'pirate', img:'drake' };
     openSimpleModal('🏴 돌발 — 해적·왜구 조우', `<p>안개 너머 낯선 돛이 상관의 함대를 막아선다. <b>${esc(spec.name)}</b>다.</p>
       <div class="ev-choices" style="margin-top:8px;">
-        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'해적 조우 — 해전');closeGenericModal();state.superior.voyageBattle={merit:${EM(18)},trust:${ET(6)}};startNavalBattle('${esc(spec.name)}', null, {kind:'${esc(spec.kind)}', img:'${esc(spec.img)}', withSuperior:true});">⚔ 해전으로 맞선다 (승리 시 공적 +${EM(18)}${TR(6)})</button>
-        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(-2,-1,0,0,'해적 회피 — 공적 −2 · 신뢰 −1');closeGenericModal();">🏃 피한다 (공적 −2 · 신뢰 −1)</button>
+        <button class="primary" id="sv-ev-a" onclick="__svPush(0,0,0,0,'해적 조우 — 해전');closeGenericModal();state.superior.voyageBattle={merit:${EM(12)},trust:${ET(4)}};startNavalBattle('${esc(spec.name)}', null, {kind:'${esc(spec.kind)}', img:'${esc(spec.img)}', withSuperior:true});">⚔ 해전으로 맞선다 (승리 시 공적 +${EM(12)}${TR(4)})</button>
+        <button class="paper-btn" id="sv-ev-b" onclick="__svPush(-1,-1,0,0,'해적 회피 — 공적 −1 · 신뢰 −1');closeGenericModal();">🏃 피한다 (공적 −1 · 신뢰 −1)</button>
       </div>`);
   } else if (k === 'storm'){
     openSimpleModal('🌩 돌발 — 돌풍', `<p>갑자기 몰아친 돌풍에 상관의 함대가 흔들린다. 돛대가 삐걱인다.</p>
@@ -19458,7 +19510,7 @@ function lbDefSide(){ const sg = lbSiegeMode(); return sg ? (sg.pRole === 'def' 
 function lbVibrate(ms){ try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); } catch (e){} }
 function lbStatDamage(sq, k){
   if (!landBattle || !landBattle.stats || !sq || !(k > 0)) return;
-  if (sq.side === 'ally') landBattle.stats.lost += k; else landBattle.stats.killed += k;
+  if (sq.side === 'ally'){ landBattle.stats.lost += k; if (sq.plSquad) landBattle.stats.playerLost = (landBattle.stats.playerLost || 0) + k; } else landBattle.stats.killed += k;
 }
 function lbAttackCmdsOk(){
   const sg = lbSiegeMode();
@@ -19564,19 +19616,30 @@ function lbMakeSquad(o){
     chargeT: 0, guardT: 0, holdT: 0, moveT: 0, mx: 0, my: 0, targetId: null,
     alive: true, routed: false, dead: false, fade: 0, flash: 0,
     isCommander: !!o.isCommander, captain: o.captain || null,
+    plSquad: !!o.plSquad,   // v3.9.67 — 플레이어 직할 부대(내 부대 손실만 troops 반영)
     popCd: 0, moraleLow: false
   };
 }
-function lbPlayerLineup(){
+function lbPlayerLineup(prefix){
   const t = Math.max(60, state.troops || 180);
+  const pfx = prefix || '';
   const list = [];
-  list.push({ type:'spear',  soldiers: Math.max(16, Math.round(t * 0.34)), name:'창병대' });
-  list.push({ type:'musket', soldiers: Math.max(14, Math.round(t * 0.32)), name:'조총대' });
+  list.push({ type:'spear',  soldiers: Math.max(16, Math.round(t * 0.34)), name: pfx + '창병대', plSquad: true });
+  list.push({ type:'musket', soldiers: Math.max(14, Math.round(t * 0.32)), name: pfx + '조총대', plSquad: true });
   const cav = Math.round(t * 0.20);
-  if (cav >= 12) list.push({ type:'cav', soldiers: cav, name:'기병대' });
-  if ((state.powder || 0) >= 10) list.push({ type:'art', soldiers: 2 + (((typeof shipFlagUpgrade === 'function' ? shipFlagUpgrade('cannon') : ((state.upgrades && state.upgrades.cannon) || 0)) >= 2) ? 1 : 0), name:'포병대' });
+  if (cav >= 12) list.push({ type:'cav', soldiers: cav, name: pfx + '기병대', plSquad: true });
+  if ((state.powder || 0) >= 10) list.push({ type:'art', soldiers: 2 + (((typeof shipFlagUpgrade === 'function' ? shipFlagUpgrade('cannon') : ((state.upgrades && state.upgrades.cannon) || 0)) >= 2) ? 1 : 0), name: pfx + '포병대', plSquad: true });
   return list;
 }
+/* v3.9.67 — 지휘 직급(부하 신분 = 상관 직급 · 독립 = 작위) 0~4 — 적 육상전 스케일은 내 병력이 아니라 직급·승수·유형·보스로만 */
+function lbCareerRankIdx(){
+  try {
+    if (state && state.superior && typeof superiorRankIdx === 'function') return clamp(superiorRankIdx(state.superior.merit || 0, superiorServiceDays(state.superior)), 0, 4);
+    return clamp((state && state.rankIdx) || 0, 0, 4);
+  } catch (e){ return 0; }
+}
+/* v3.9.67 — 육상전 적 규모 계수: 기본 0.84(견습 80명도 산적·소규모 부대와 싸울 수 있게) + 승수 0.02/승(최대 +0.35) + 직급 0.05/단계(최대 +0.20) · 지휘 직급이 오를수록 적도 강해진다 */
+const LB_ENEMY_BASE_SC = 0.84, LB_ENEMY_WIN_STEP = 0.02, LB_ENEMY_WIN_CAP = 0.35, LB_ENEMY_CAREER_STEP = 0.05, LB_ENEMY_CAREER_CAP = 0.20;
 function lbEnemyLineup(kind, boss){
   const base = {
     japan:    [{ type:'musket', soldiers:56 }, { type:'spear', soldiers:62 }, { type:'cav', soldiers:38 }, { type:'musket', soldiers:44 }],
@@ -19587,8 +19650,8 @@ function lbEnemyLineup(kind, boss){
   }[kind] || [{ type:'spear', soldiers:54 }, { type:'musket', soldiers:40 }];
   const wins = (state.stats && state.stats.wins) || 0;
   const landWins = (state.stats && state.stats.landWins) || 0;
-  let sc = 1.12 + Math.min(0.35, (wins + landWins) * 0.02);
-  sc *= clamp((state.troops || 180) / 180, 0.8, 1.35);
+  // v3.9.67 — 내 병력 비례 스케일 제거(모병 우위 체감). 적은 직급·승수·적 유형·보스로만 스케일
+  let sc = LB_ENEMY_BASE_SC + Math.min(LB_ENEMY_WIN_CAP, (wins + landWins) * LB_ENEMY_WIN_STEP) + Math.min(LB_ENEMY_CAREER_CAP, lbCareerRankIdx() * LB_ENEMY_CAREER_STEP);
   if (boss) sc *= 1.12;
   return base.map(b => ({ type: b.type, soldiers: Math.max(12, Math.round(b.soldiers * sc)) }));
 }
@@ -19617,7 +19680,7 @@ function startLandBattle(enemyName, opts = {}){
       allyLine = lbPlayerLineup();                 // 플레이어 = 공성군
       enemyLine = lbSiegeGarrisonSpec(grade);      // AI 수성군 — 요새 등급별 편성
     } else {
-      allyLine = lbSiegeGarrisonSpec(grade);       // 플레이어 = 수성군 (항구 수비대)
+      allyLine = lbSiegeGarrisonSpec(grade).concat(lbPlayerLineup('수성 '));   // v3.9.67 — 본국 수비대 + 플레이어 병력 협공
       enemyLine = lbSiegeAttackSpec(grade);        // AI 공성군
     }
   } else {
@@ -19630,7 +19693,8 @@ function startLandBattle(enemyName, opts = {}){
     const n = line.length;
     return line.map((u, i) => {
       const T = lbTypeOf(u.type);
-      const y = clamp(LB_H / 2 + (i - (n - 1) / 2) * (n >= 4 ? 72 : 80), 72, LB_H - 64);
+      const _step = n <= 1 ? 0 : Math.min(n >= 4 ? 72 : 80, (LB_H - 148) / (n - 1));   // v3.9.67 — 수비대+내 부대 최대 8부대까지 겹침 없이 배치
+      const y = clamp(LB_H / 2 + (i - (n - 1) / 2) * _step, 72, LB_H - 64);
       const x = wallX + 26 + (i % 2) * 14 + (T.cls === 'siege' ? 26 : 0);
       return { type:u.type, x, y };
     });
@@ -19652,7 +19716,7 @@ function startLandBattle(enemyName, opts = {}){
     let x, y;
     if (aPos){ x = aPos[i].x; y = aPos[i].y; }
     else { x = (T.cls === 'melee' ? 250 : T.cls === 'ranged' ? 170 : 120) + (i % 2) * 46; y = aYs[i]; }
-    squads.push(lbMakeSquad({ id:'a' + i, side:'ally', type:u.type, name:u.name || (T.name + '대 ' + (i + 1)), soldiers:u.soldiers, morale: Math.round(clamp(74 + (state.player.lead || 50) * 0.18 + (relief ? 10 : 0), 0, relief ? 100 : 95)), x, y }));
+    squads.push(lbMakeSquad({ id:'a' + i, side:'ally', type:u.type, name:u.name || (T.name + '대 ' + (i + 1)), soldiers:u.soldiers, morale: Math.round(clamp(74 + (state.player.lead || 50) * 0.18 + (relief ? 10 : 0), 0, relief ? 100 : 95)), x, y, plSquad: !!u.plSquad }));
   });
   const eYs = lbLaneYs(enemyLine.length).map(y => LB_H / 2 + (y - LB_H / 2) * 0.62 + 18);
   enemyLine.forEach((u, i) => {
@@ -19710,7 +19774,7 @@ function startLandBattle(enemyName, opts = {}){
     faction: opts.faction || null, siegeOwner: siege ? (_defMode ? null : siegeOwnerLbl) : null, allyJoin: _v37AllyJoin,
     terrainId, siege, squads, selected: 0,
     shots: [], parts: [], pops: [], logs: [],
-    enemyCom: com, stats: { killed:0, lost:0, routed:0, enemyLost:0, allyLost:0 },
+    enemyCom: com, stats: { killed:0, lost:0, routed:0, enemyLost:0, allyLost:0, playerLost:0 },
     banner: { text: relief ? ('🛡️ ' + reliefPortName + ' 구원군 배후 기습!') : (_v37AllyJoin ? ('📯 ' + _v37AllyJoin.faction + ' 의병대 합류!') : (siege ? (_defMode ? '🛡️ 적 공성군 내습 — 수성 개시!' : '1단계 포위·준비 — 공성병기를 지어라!') : '⚔ 육상전 개시!')), life: 2.8, max: 2.8 },
     relief: relief, reliefPortId: reliefPort ? reliefPort.id : null,   // v3.9.66 — 구원군 배후 기습 표식
     endTimer: 0, endWin: false, uiT: 0, shake: 0,
@@ -19729,6 +19793,7 @@ function startLandBattle(enemyName, opts = {}){
   ];
   if (siege) landBattle.logs.unshift('🏰 3단계 공성 — ① 포위·준비 → ② 성문 돌파 → ③ 내성 결전' + (_defMode ? ' · 우리가 수성군!' : ' · 성벽 위 수성군 피해 −' + Math.round((1 - F.taken) * 100) + '%'));
   if (landBattle.env) landBattle.logs.unshift('🌩 환경 — ' + lbEnvLineText(landBattle.env));   // v3.9.66 — 공성 환경 1줄
+  if (_defMode) landBattle.logs.unshift(`🛡️ 수성 편성 — 본국 수비대 ${lbSiegeGarrisonSpec(grade).reduce((a, u) => a + (u.soldiers || 0), 0)}명 + 내 병력 ${Math.round(state.troops || 0)}명 협공`);   // v3.9.67
   if (_v37AllyJoin) landBattle.logs.unshift('📯 ' + _v37AllyJoin.faction + ' 의병대 ' + _v37AllyJoin.soldiers + '명 합류! — 우방 원군');
   if (relief){
     landBattle.logs.unshift('🛡️ ' + reliefPortName + ' 구원군 배후 기습 — ' + (opts.reliefBesieger || '적') + ' 공성군의 배후를 친다! (아군 선제 기습 사기 +10 · 적 사기 −10 · 수비대 출격)');
@@ -20145,7 +20210,7 @@ function lbStrike(att, tgt, o){
   if (SG && SG.phase === 2 && lbSqRole(tgt) === 'def') tgt.morale = Math.max(tgt.morale, 18);
   att.morale = clamp(att.morale + Math.min(4, kills * 0.12), 0, 100);
   if (landBattle.stats){
-    if (att.side === 'ally') landBattle.stats.killed += kills; else landBattle.stats.lost += kills;
+    if (att.side === 'ally') landBattle.stats.killed += kills; else { landBattle.stats.lost += kills; if (tgt.plSquad) landBattle.stats.playerLost = (landBattle.stats.playerLost || 0) + kills; }
   }
   // 팝업 (상성·돌격은 쿨다운으로 제한)
   const canPop = (att.popCd || 0) <= 0;
@@ -21264,7 +21329,9 @@ function finishLandBattle(win, opts){
     if (refusePen) state.reputation = Math.max(0, (state.reputation || 0) - refusePen);
     state.stats.landWins = (state.stats.landWins || 0) + 1;
     state.stats.landKills = (state.stats.landKills || 0) + killed;
-    state.troops = Math.max(30, Math.round(state.troops - lost * (defMode ? 0.5 : 0.6)));
+    const _plost = Math.max(0, Math.min(lost, (b.stats.playerLost != null) ? b.stats.playerLost : lost));   // v3.9.67 — 내 부대 손실 0.6배 · 수성전 수비대 손실은 0.5배
+    const _glost = Math.max(0, lost - _plost);
+    state.troops = Math.max(30, Math.round(state.troops - _plost * 0.6 - _glost * (defMode ? 0.5 : 0.6)));
     state.morale = clamp((state.morale || 80) + 6, 0, 100);
     let seigeTxt = '';
     if (siegePort && defMode){
@@ -24646,7 +24713,9 @@ const DIPLO_BASE_PAIRS = [
   ['포르투갈','오스만', -50], ['스페인','오스만', -50], ['베네치아','오스만', -60],   // v3.9.66 — 지중해 적대(레판토·키프로스)는 불화~적대
   ['한자','덴마크', 10], ['한자','네덜란드', 10], ['한자','스웨덴', 10],
   ['조선','포르투갈', 0], ['명나라','포르투갈', -5], ['명나라','스페인', 5],
-  ['포르투갈','모로코', -60], ['스페인','모로코', -10], ['오스만','모로코', -10],   // v3.9.0 — 알카세르키비르(1578) 이후 사아드 모로코 · v3.9.66 포르투갈 적대
+  ['포르투갈','모로코', -60], ['스페인','모로코', -10], ['오스만','모로코', 40],   // v3.9.67 — 오스만·모로코 우호(사아드 왕조) · 1578 알카세르키비르 이후 포르투갈 적대
+  ['오스만','프랑스', 42],   // v3.9.67 — 프랑스-오스만 동맹(1536) · 오스만의 우방(구원 요청 성립)
+  ['오스만','무굴', 40],   // v3.9.67 — 오스만-무굴 우호(수니파 교류 · 인도양 무역) · 무굴 함대(f8)가 해적과 맞닿는 현장
   ['러시아','스웨덴', -45], ['러시아','한자', 5], ['보르누','오스만', -5]   // v3.9.66 — 스웨덴과는 불화(리보니아 전쟁)
 ];
 
@@ -25771,14 +25840,14 @@ ev38Def('tongshinsa', e => {
     d.tag = '🔀 대체역사'; d.text = '황윤길은 "왜가 온다", 김성일은 "아니다". 그러나 조일 사이에 이미 화친의 물길이 열려 있었다.';
     d.choices = [
       { label:'공동 항로 개척 (은화 -90)', fx:{ silver:-90, rep:4, diplo:{ '일본':6, '조선':3 } }, result:'대마도에 공동 창고가 섰다.' },
-      { label:'첩보만 조용히 (은화 -40)', fx:{ silver:-40, war:2 }, result:'보고는 여전히 엇갈린다.' },
-      { label:'지켜본다', fx:{ war:1 }, result:'조정은 느긋하다.' } ];
+      { label:'첩보만 조용히 (은화 -40)', fx:{ silver:-40, war:2, rep:2 }, result:'보고는 여전히 엇갈린다.' },
+      { label:'지켜본다', fx:{}, result:'조정은 느긋하다.' } ];
   } else if (r <= -50){
     d.tag = '🔀 대체역사'; basis.push('개전 징후'); d.text = '조일 우호가 파탄했다. 통신사 보고보다 첩보가 먼저 도착했다.';
     d.choices = [
       { label:'거북선 건조 (은화 -100)', fx:{ silver:-100, war:8, rep:4 }, result:'철갑선이 물에 떴다.' },
       { label:'쓰시마 첩보 (은화 -50)', fx:{ silver:-50, war:4, rep:2 }, result:'왜의 동향이 손에 들어왔다.' },
-      { label:'지켜본다', fx:{ war:1 }, result:'조정은 여전히 느긋하다.' } ];
+      { label:'지켜본다', fx:{}, result:'조정은 여전히 느긋하다.' } ];
   }
   d.locChoices = [
     { label:'📍 대마도 밀항 첩보 — 왜군 동향 파악 (은화 -30)', fx:{ silver:-30, war:4, rep:3, altFlag:'첩보_선제' }, result:'대마도 도주로의 왜선 수가 눈에 들어왔다.' } ];
@@ -25796,13 +25865,13 @@ ev38Def('busan', e => {
     d.choices = [
       { label:'부산진 방비 강화 (은화 -80)', fx:{ silver:-80, war:5, rep:4 }, result:'부산진에 화포가 올라갔다.' },
       { label:'일본 내분 주시 (명성 +4)', fx:{ rep:4, diplo:{ '일본':4 } }, result:'왜의 권력 다툼이 길어진다.' },
-      { label:'전열 정비', fx:{ morale:2 }, result:'때를 기다린다.' } ];
+      { label:'전열 정비', fx:{ morale:2, war:1 }, result:'때를 기다린다. 그 사이 적도 움직인다.' } ];
   } else if (r >= 20){
     d.tag = '🔀 대체역사'; d.text = '조일 사이에 화친이 성립했다. 왜군은 부산진 앞바다에서 멈춰 섰다.';
     d.choices = [
       { label:'교역항 개방 (은화 +80)', fx:{ silver:80, rep:4, diplo:{ '일본':5 } }, result:'남항에 왜선이 상선으로 들어온다.' },
       { label:'경계는 늦추지 않는다 (화약 +30)', fx:{ powder:30, war:3 }, result:'화약 창고가 비었다.' },
-      { label:'전열 정비', fx:{ morale:2 }, result:'때를 기다린다.' } ];
+      { label:'전열 정비', fx:{ morale:2, war:1 }, result:'때를 기다린다. 그 사이 적도 움직인다.' } ];
   } else {
     d.text = '1592년 4월. 왜군이 부산진과 동래를 무너뜨렸다.';
   }
@@ -25844,7 +25913,7 @@ ev38Def('jinju1', e => {
     d.tag = '🔀 대체역사'; d.text = '김시민이 이미 없다. 진주성은 지휘관 없이 외롭게 포위됐다.'; d.tributeHero = 'kimsimin';
     d.choices = [
       { label:'군량·병력 지원 (은화 -100)', fx:{ silver:-100, troops:-30, rep:6, war:5 }, result:'성이 아흐레를 버텼다.' },
-      { label:'남해 해로 봉쇄', fx:{ war:4 }, result:'왜군 보급선이 끊겼다.' },
+      { label:'남해 해로 봉쇄', fx:{ war:4, rep:4, morale:2 }, result:'왜군 보급선이 끊겼다. 남해 백성이 고개를 들었다.' },
       { label:'나서지 않는다', fx:{}, result:'성이 함락됐다.' } ];
   } else if (krP >= 16){
     d.tag = '🔀 대체역사'; basis.push('남해 거점 유지'); d.text = '조선 수군이 남해 거점을 지켜내 진주성 포위망에 구멍이 났다.';
@@ -25865,7 +25934,7 @@ ev38Def('haengju', e => {
   const d = { basis, locGeo: { geo: [126.8, 37.6], radius: EV38_R } };
   if (kw === '사망'){
     d.tag = '🔀 대체역사'; d.text = '권율이 없다. 행주산성은 대장을 잃고 흔들린다.'; d.tributeHero = 'kwonyul';
-    d.choices = [ { label:'군수품 지원 (은화 -70)', fx:{ silver:-70, war:5, rep:4 }, result:'성이 버텼다.' }, { label:'평양 탈환 합류 (병력 -20)', fx:{ troops:-20, war:5 }, result:'평양성을 되찾았다.' } ];
+    d.choices = [ { label:'군수품 지원 (은화 -70)', fx:{ silver:-70, war:5, rep:4 }, result:'성이 버텼다.' }, { label:'평양 탈환 합류 (병력 -20)', fx:{ troops:-20, war:5, rep:5, morale:3 }, result:'평양성을 되찾았다. 이름이 조정에 오르고 군의 사기가 올랐다.' } ];
   }
   d.locChoices = [
     { label:'📍 행주산성 해상 지원 (은화 -50)', fx:{ silver:-50, war:6, rep:5, diplo:{ '조선':3 } }, result:'한강 물길로 화포가 올라갔다.' } ];
@@ -25882,7 +25951,7 @@ ev38Def('chilcheon', e => {
     d.choices = [
       { label:'침략로 봉쇄 (화약 -20)', fx:{ powder:-20, war:8, rep:7 }, result:'왜 수군이 남해로 뚫지 못한다.' },
       { label:'후방 군량 수송 (은화 -60)', fx:{ silver:-60, rep:5, morale:4 }, result:'수군에 군량이 댔다.' },
-      { label:'전열 정비', fx:{ war:2 }, result:'판이 완전히 뒤집혔다.' } ];
+      { label:'전열 정비', fx:{ war:2, morale:2 }, result:'판이 완전히 뒤집혔다. 선원들이 한숨을 돌렸다.' } ];
   }
   d.locChoices = [
     { label:'📍 칠천량 수습 참전 — 해전', fx:{ battle:{ name:'칠천량 왜수군', kind:'japan', img:'konishi' }, war:8, rep:6 }, result:'무너진 판옥선 사이로 왜선이 밀려왔다.' } ];
@@ -25897,8 +25966,8 @@ ev38Def('myeongnyang', e => {
   if (ys === '사망'){
     d.tag = '🔀 대체역사'; d.text = '이순신이 없다. 울돌목을 지킬 함장도 없다. 서해 길이 활짝 열렸다.'; d.tributeHero = 'yisunsin';
     d.choices = [
-      { label:'서해 물길 차단 시도 (병력 -40)', fx:{ troops:-40, war:-2 }, result:'배 몇 척이 물살에 부서졌다.' },
-      { label:'후퇴 (은화 +50)', fx:{ war:-6, silver:50 }, result:'함대는 보존, 서해 길은 열렸다.' } ];
+      { label:'서해 물길 차단 시도 (병력 -40)', fx:{ troops:-40, war:-2, rep:4 }, result:'배 몇 척이 물살에 부서졌지만, 끝까지 막아선 이름이 남았다.' },
+      { label:'후퇴 (은화 +50)', fx:{ war:-6, silver:50, rep:-2, morale:-2 }, result:'함대는 보존, 서해 길은 열렸다. 그러나 등을 돌렸다는 소문이 돌았다.' } ];
   } else if (krP >= 16){
     d.tag = '🔀 대체역사'; basis.push('남해 사수'); d.text = '울돌목. 이순신의 함대가 남해 거점에서 힘을 얻어 맞선다.';
     d.choices = [
@@ -25920,13 +25989,13 @@ ev38Def('noryang', e => {
     d.tag = '🔀 대체역사'; d.text = '히데요시가 살아 있다. 철군령은 내려지지 않고 노량 앞바다에 두 나라 함대가 다시 부딪친다.';
     d.choices = [
       { label:'노량 결전 — 해전', fx:{ battle:{ name:'노량 왜수군', kind:'japan', img:'konishi' }, war:14, rep:12 }, result:'전쟁의 끝이 아직 멀다.' },
-      { label:'장기전 대비 (화약 -20)', fx:{ powder:-20, war:4 }, result:'왜 수군이 다시 정비한다.' } ];
+      { label:'장기전 대비 (화약 -20)', fx:{ powder:-20, war:4, morale:3 }, result:'왜 수군이 다시 정비한다. 아군도 장기전 채비를 갖췄다.' } ];
   } else if (rcn >= 60){
     d.tag = '🔀 대체역사'; basis.push('명 수군 원군'); d.text = '명 수군과 조선 수군이 함께 노량을 막았다. 왜 함대의 철수로는 불길이다.';
     d.choices = [
       { label:'노량 결전 — 해전', fx:{ battle:{ name:'노량 왜수군', kind:'japan', img:'konishi' }, war:14, rep:12 }, result:'철수로가 불길로 막혔다.' },
       { label:'철수로 개방 (은화 +60)', fx:{ war:-3, rep:6, silver:60, diplo:{ '일본':5, '명나라':3 } }, result:'왜군은 살아서 돌아갔다.' },
-      { label:'전쟁의 끝을 본다', fx:{ war:3 }, result:'7년 전쟁이 막을 내린다.' } ];
+      { label:'전쟁의 끝을 본다', fx:{ war:3, rep:4, morale:2 }, result:'7년 전쟁이 막을 내린다. 조정과 백성이 안도했다.' } ];
   }
   d.locChoices = [
     { label:'📍 노량 철수로 봉쇄 — 해전', fx:{ battle:{ name:'노량 왜수군', kind:'japan', img:'konishi' }, war:14, rep:12 }, result:'마지막 왜선이 뱃머리를 돌렸다.' } ];
@@ -26033,17 +26102,17 @@ ev38Def('sekigahara', e => {
     d.tag = '🔀 대체역사'; d.text = '이에야스가 없다. 동군은 대장을 잃고 서군이 승기를 잡는다 — 세키가하라의 승자가 뒤바뀐다.';
     d.choices = [
       { label:'서군 밀무역 (은화 +80)', fx:{ silver:80, rep:-2, diplo:{ '일본':-4 } }, result:'오사카로 무기와 은화가 흘렀다.' },
-      { label:'정세 기록 (명성 +4)', fx:{ rep:4 }, result:'"이에야스 없이 천하는 누구의 것인가."' } ];
+      { label:'정세 기록 (은화 -20 · 명성 +4)', fx:{ rep:4, silver:-20 }, result:'"이에야스 없이 천하는 누구의 것인가." 서기에게 준 사례가 들었다.' } ];
   } else if (hide !== '사망'){
     d.tag = '🔀 대체역사'; d.text = '히데요시가 살아 있어 세키가하라 전투가 일어나지 않았다. 도요토미 정권이 그대로 남는다.';
     d.choices = [
       { label:'오사카 조선 수요 (은화 +70)', fx:{ silver:70, boom:{ good:'silver', mult:1.6, regions:['japan'] } }, result:'오사카에 은화가 몰린다.' },
-      { label:'정세 기록 (명성 +4)', fx:{ rep:4 }, result:'"히데요시, 천하를 쥐고 죽지 않았다."' } ];
+      { label:'정세 기록 (은화 -20 · 명성 +4)', fx:{ rep:4, silver:-20 }, result:'"히데요시, 천하를 쥐고 죽지 않았다." 서기에게 준 사례가 들었다.' } ];
   } else if (rm >= 40){
     d.tag = '🔀 대체역사'; d.text = '이에야스가 조선 상단의 은·화약 지원을 받아 세키가하라에서 승리한다. 에도 막부가 일찍 열렸다.';
     d.choices = [
       { label:'에도·오사카 시세 (은화 +80)', fx:{ silver:80, diplo:{ '일본':4 }, boom:{ good:'silver', mult:1.6, regions:['japan'] } }, result:'은화가 오사카로 몰린다.' },
-      { label:'정세 기록 (명성 +4)', fx:{ rep:4 }, result:'"이에야스, 천하를 잡다."' } ];
+      { label:'정세 기록 (은화 -20 · 명성 +4)', fx:{ rep:4, silver:-20 }, result:'"이에야스, 천하를 잡다." 서기에게 준 사례가 들었다.' } ];
   }
   d.locChoices = [
     { label:'📍 세키가하라 주변 화약·은 수송 (은화 -40)', fx:{ silver:-40, diplo:{ '일본':5 }, rep:4 }, result:'동군 진영에 내 화약 수레가 닿았다.' } ];
@@ -26065,7 +26134,7 @@ ev38Def('ricci', e => ev38Minor(e, {
   altText: '마테오 리치가 베이징에 들었다. 곤여만국전도가 조선 상단의 해도도 새로 그린다.',
   altChoices: [
     { label:'곤여만국전도 구입 (은화 -40)', fx:{ silver:-40, perk:'optics', rep:5, diplo:{ '명나라':4 } }, result:'눈이 트인다.' },
-    { label:'이야기만 듣는다', fx:{ rep:2 }, result:'서양 학문이 퍼진다.' } ],
+    { label:'이야기만 듣는다 (은화 -10)', fx:{ rep:2, silver:-10 }, result:'서양 학문이 퍼진다. 강론 자리의 차값이 들었다.' } ],
   locChoices: [ { label:'📍 베이징 학회에서 지도 열람 (은화 -30)', fx:{ silver:-30, perk:'optics', rep:4 }, result:'내 해도 여백에 대륙이 그려졌다.' } ] }));
 
 ev38Def('voc', e => ev38Minor(e, {
@@ -26074,7 +26143,7 @@ ev38Def('voc', e => ev38Minor(e, {
   altText: '네덜란드 동인도회사가 설립됐다. VOC가 조선 상단에 향신료 공동 투자를 청한다.',
   altChoices: [
     { label:'향신료 공동 투자 (은화 -60)', fx:{ silver:-60, diplo:{ '네덜란드':6 }, boom:{ good:'spice', mult:2.0, regions:['europe','seasia','india'] } }, result:'향신료가 폭등했다.' },
-    { label:'정보 판매 (은화 +40)', fx:{ silver:40 }, result:'동방 항로 정보가 비싸게 팔렸다.' } ],
+    { label:'정보 판매 (은화 +40 · 명성 -2)', fx:{ silver:40, rep:-2 }, result:'동방 항로 정보가 비싸게 팔렸다. 다만 동료들의 눈총을 샀다.' } ],
   locChoices: [ { label:'📍 암스테르담 증권거래소 정보 거래 (은화 +50)', fx:{ silver:50, diplo:{ '네덜란드':3 } }, result:'VOC 주식이 내 손을 거쳐 팔렸다.' } ] }));
 
 ev38Def('akbar', e => ev38Minor(e, {
@@ -26168,7 +26237,7 @@ ev38Def('manila_galleon', e => ev38Minor(e, {
   altText: '마닐라 갈레온이 아카풀코의 은을 싣고 닿았다. 스페인 총독이 조선 상단에 은 거래를 허락했다.',
   altChoices: [
     { label:'은 직접 거래 (은화 -40)', fx:{ silver:-40, rep:4, diplo:{ '스페인':5 }, boom:{ good:'silver', mult:1.6, regions:['seasia','americas'] } }, result:'은값이 들썩인다.' },
-    { label:'정탐선 파견 (은화 -20)', fx:{ silver:-20, war:2 }, result:'갈레온 항로가 눈에 들어온다.' } ],
+    { label:'정탐선 파견 (은화 -20)', fx:{ silver:-20, war:2, rep:3 }, result:'갈레온 항로가 눈에 들어온다. 항로 정보값이 이름으로 남았다.' } ],
   locChoices: [ { label:'📍 마닐라 항구에서 은궤 환전 (은화 +60)', fx:{ silver:60, diplo:{ '스페인':3 } }, result:'갈레온 선창에서 은궤를 받았다.' } ] }));
 
 ev38Def('nagashino', e => ev38Minor(e, {
@@ -26185,7 +26254,7 @@ ev38Def('yisunsin_gwa', e => ev38Minor(e, {
   altTest: r => r >= 40, altBasis: '조선 우호',
   altText: '젊은 무인이 무과에 급제했다. 조선 조정이 그를 전라좌수영으로 보낸다.',
   altChoices: [
-    { label:'축하 잔치 (은화 +30)', fx:{ silver:30, rep:2, diplo:{ '조선':4 } }, result:'수군에 젊은 인재가 들어왔다.' },
+    { label:'축하 잔치 (은화 -20)', fx:{ silver:-20, rep:4, morale:3, diplo:{ '조선':4 } }, result:'수군에 젊은 인재가 들어왔다. 잔치 사례가 적잖이 들었다.' },
     { label:'인재 추천 (명성 +4)', fx:{ rep:4, war:2, diplo:{ '조선':4 } }, result:'조정에 이름이 오른다.' } ],
   locChoices: [ { label:'📍 전라좌수영에서 축하주 (명성 +3)', fx:{ rep:3, diplo:{ '조선':3 } }, result:'훗날 명장과 한 잔을 나눴다.' } ] }));
 
@@ -26213,7 +26282,7 @@ ev38Def('honnoji', e => ev38Minor(e, {
   altText: '혼노지의 변. 히데요시가 급히 대두하고 일본 정세가 뒤집힌다.',
   altChoices: [
     { label:'일본 정세 염탐 (은화 -20)', fx:{ silver:-20, war:3, diplo:{ '일본':3 } }, result:'천하의 주인이 바뀌고 있다.' },
-    { label:'난민·상인 수용 (은화 +40)', fx:{ silver:40, rep:2 }, result:'피난 상인이 항구에 몰렸다.' } ],
+    { label:'난민·상인 수용 (은화 +40 · 군량 -12)', fx:{ silver:40, rep:2, rice:-12 }, result:'피난 상인이 항구에 몰렸다. 이들을 먹이느라 군량이 줄었다.' } ],
   locChoices: [ { label:'📍 교토 거리에서 정세 탐문 (은화 -10)', fx:{ silver:-10, rep:3, war:2 }, result:'혼노지의 연기가 내 눈앞에 보였다.' } ] }));
 
 ev38Def('shizugatake', e => ev38Minor(e, {
@@ -26261,7 +26330,7 @@ ev38Def('odawara', e => ev38Minor(e, {
   altText: '호조가 무너지고 히데요시가 일본을 통일했다. 일본이 조선에 먼저 무역 사절을 보낸다.',
   altChoices: [
     { label:'무역 사절 환대 (은화 -20)', fx:{ silver:-20, rep:4, diplo:{ '일본':6 } }, result:'정세가 잠시 잔잔하다.' },
-    { label:'조선 수군 점검 (은화 -40)', fx:{ silver:-40, war:4, rep:2 }, result:'남해의 포구가 바빠졌다.' } ],
+    { label:'조선 수군 점검 (은화 -40)', fx:{ silver:-40, war:4, rep:5 }, result:'남해의 포구가 바빠졌다. 수군 정비의 공이 컸다.' } ],
   locChoices: [ { label:'📍 하카타에서 일본 사절 접견 (명성 +4)', fx:{ rep:4, diplo:{ '일본':4 } }, result:'왜의 눈이 아직 나를 향하지 않았다.' } ] }));
 
 /* ============================================================================
@@ -27045,7 +27114,7 @@ let startRoleOverride = null;   // 'choice'(가토·고니시 1592) 인물의 �
 const START_ROLE_TABLE = {
   /* ---- 조선 ---- */
   yisunsin:       { 1580:['subordinate','견습 항해원'], 1589:['subordinate','갑판장~편대장급'], 1592:['independent','전라좌수사'] },
-  ryuseongryong:  { 1580:['subordinate','승문원 관료'], 1589:['independent','영의정'], 1592:['independent','영의정·도체찰사'] },
+  ryuseongryong:  { 1580:['independent','승문원 관료'], 1589:['independent','영의정'], 1592:['independent','영의정·도체찰사'] },
   kwonyul:        { 1580:['subordinate','하급 장교'], 1589:['independent','전라순찰사'], 1592:['independent','도원수'] },
   kwakjaeu:       { 1580:['subordinate','유생 수행원'], 1589:['subordinate','유생 수행원'], 1592:['independent','홍의 의병장'] },
   won_gyun:       { all:['subordinate','수군 장수'] },
@@ -27074,16 +27143,16 @@ const START_ROLE_TABLE = {
   ukita:          { all:['subordinate','비젠 영주'] },
   /* ---- 명·여진 ---- */
   lirusong:       { all:['subordinate','명 제독'] },
-  chenlin:        { all:['subordinate','명 수군 제독'] },
+  chenlin:        { all:['independent','명 수군 제독'] },
   dengzilong:     { all:['subordinate','명 노장'] },
-  qi_jiguang:     { all:['subordinate','명 장수'] },
+  qi_jiguang:     { all:['independent','명 장수'] },
   li_chengliang:  { all:['subordinate','요동 장수'] },
   shen_weijing:   { all:['subordinate','명 외교관'] },
   yang_hao:       { all:['subordinate','요동 선봉'] },
-  nurhaci:        { 1580:['subordinate','건주 소수장'], 1589:['independent','건주여진 수장'], 1592:['independent','건주여진 수장'] },
+  nurhaci:        { 1580:['independent','건주 소수장'], 1589:['independent','건주여진 수장'], 1592:['independent','건주여진 수장'] },
   /* ---- 유럽 ---- */
   drake:          { all:['independent','사략 선장'] },
-  hawkins:        { all:['subordinate','잉글랜드 부제독'] },
+  hawkins:        { all:['independent','잉글랜드 부제독'] },
   ralegh:         { 1580:['subordinate','궁정 수행원'], 1589:['subordinate','궁정 수행원'], 1592:['independent','기아나 탐험가'] },
   elizabeth:      { all:['independent','잉글랜드 여왕'] },
   felipe:         { all:['independent','스페인 국왕'] },
@@ -27099,14 +27168,16 @@ const START_ROLE_TABLE = {
   shonei:         { 1580:['subordinate','류큐 왕자'], 1589:['independent','류큐 국왕'], 1592:['independent','류큐 국왕'] },
   naresuan:       { 1580:['subordinate','아유타야 장수'], 1589:['independent','아유타야 국왕'], 1592:['independent','아유타야 국왕'] },
   /* ---- v3.9.0 신규 세계 위인 17인 (1580 / 1589 / 1592 / 1600) ---- */
-  alvaro_bazan:   { 1580:['subordinate','스페인 함대 장교'], 1589:['independent','산타 크루스 후작'], 1592:['independent','대서양 함대 제독'], 1600:['independent','은선단 호위 제독'] },
-  cervantes:      { 1580:['subordinate','레판토의 상이 용사'], 1589:['subordinate','세비야 곡물 징수원'], 1592:['subordinate','세비야 보급관'], 1600:['independent','《돈키호테》의 작가'] },
+  alvaro_bazan:   { 1580:['independent','스페인 함대 장교'], 1589:['independent','산타 크루스 후작'], 1592:['independent','대서양 함대 제독'], 1600:['independent','은선단 호위 제독'] },
+  cervantes:      { 1580:['subordinate','레판토의 상이 용사'], 1589:['independent','세비야 곡물 징수원'], 1592:['independent','세비야 보급관'], 1600:['independent','《돈키호테》의 작가'] },
   mendes_pinto:   { 1580:['independent','《동방기행》을 쓰는 모험가'], 1589:['independent','《동방기행》의 저자'], 1592:['independent','《동방기행》의 저자'], 1600:['independent','《동방기행》의 저자'] },
   joao_rodrigues: { 1580:['subordinate','마카오 예수회 통역관'], 1589:['subordinate','일본 통역 사제'], 1592:['subordinate','일본어 통역관'], 1600:['independent','일본어 문법학자'] },
   champlain:      { 1580:['subordinate','브루아주 항해 소년'], 1589:['subordinate','왕실 항해사'], 1592:['subordinate','앙리 4세의 항해사'], 1600:['independent','세인트로렌스 탐험가'] },
   galileo:        { 1580:['subordinate','발렘브로사 수도원 생도'], 1589:['subordinate','피사 대학 수학 강사'], 1592:['subordinate','파도바 대학 수학 교수'], 1600:['independent','파도바의 천문학자'] },
   venier:         { all:['independent','베네치아 도제'] },
   uluch_ali:      { 1580:['independent','알제 총독'], 1589:['independent','오스만 대제독'], 1592:['independent','오스만 대제독'], 1600:['independent','오스만 대제독'] },
+  cigalazade:     { 1580:['subordinate','오스만 함대 장교','uluch_ali'], 1589:['independent','지중해 함대 지휘관'], 1592:['independent','오스만 함대 제독'], 1600:['independent','지중해 총사령관'] },   // v3.9.67 — 플레이어블 오스만 제독
+  cigalazade:     { 1580:['subordinate','오스만 함대 장교','uluch_ali'], 1589:['independent','지중해 함대 지휘관'], 1592:['independent','오스만 함대 제독'], 1600:['independent','지중해 총사령관'] },   // v3.9.67 — 플레이어블 오스만 제독
   sokollu:        { all:['independent','오스만 대재상'] },
   abbas_i:        { 1580:['independent','사파비의 어린 왕자'], 1589:['independent','사파비의 샤'], 1592:['independent','사파비의 샤'], 1600:['independent','사파비 대제'] },
   birbal:         { all:['subordinate','무굴 궁정의 재상'] },
@@ -37989,28 +38060,28 @@ const VOYAGE_EVENTS = [
   { id:'smuggler', ttl:'밀수 상단의 거래 제안', tag:'🏴 밤바다 · 검은 돛', scene:'등불을 끈 배가 나란히 붙어 향신료 상자를 내민다. 밀수 상단의 두목이 웃고 있다.', lines:[
       { s:'npc', who:'밀수 상단 두목', t:'관세 없이 싸게 넘기지요. 입만 다물면 되지요.' } ],
     choices:[
-      { label:'향신료를 산다', sub:'은화 −60 → 향신료 8개', fx:{ silver:-60, goods:{ id:'spice', qty:8 } }, result:'향신료 상자 8개가 갑판에 내려졌다. 값은 항구보다 훨씬 쌌다.' },
-      { label:'절반만 사고 나눈다', sub:'은화 −30 → 향신료 4개', fx:{ silver:-30, goods:{ id:'spice', qty:4 } }, result:'향신료 4개만 받고 밀수 상단의 이름은 묻지 않았다.' },
+      { label:'향신료를 산다', sub:'은화 −170 → 향신료 2개 (시세 260냥 · ×1.53)', fx:{ silver:-170, goods:{ id:'spice', qty:2 } }, result:'향신료 상자 2개가 갑판에 내려졌다. 관세를 아낀 만큼 항구보다 조금 쌌다.' },
+      { label:'절반만 사고 나눈다', sub:'은화 −85 → 향신료 1개 (시세 130냥 · ×1.53)', fx:{ silver:-85, goods:{ id:'spice', qty:1 } }, result:'향신료 1개만 받고 밀수 상단의 이름은 묻지 않았다.' },
       { label:'밀수 상단을 단속한다', sub:'명성 +5 · 사기 −2 · 은화 +45 (압수)', fx:{ rep:5, morale:-2, silver:45 }, result:'관청에 알리고 밀수품을 압수했다. 상단은 달아났지만 선원들은 씁쓸해했다.' }
     ] },
   { id:'fog_flow', ttl:'짙은 해무와 기류', tag:'🌫 해무 · 회색 수평선', scene:'앞이 보이지 않는 해무가 배를 덮친다. 돛대 위에서 기류가 거세게 흔들린다.', lines:[
       { s:'npc', who:'항해사', t:'해무를 우회하면 안전하지만 늦어집니다. 뚫으면 빠르지요.' } ],
     choices:[
-      { label:'우회한다', sub:'식수 −6 · 안전한 항로', fx:{ water:-6 }, result:'해무를 피해 돌아갔다. 시야가 열리며 다시 항로가 보였다.' },
+      { label:'우회한다', sub:'식수 −6 · 피로 −2 · 사기 +1 (안전한 우회)', fx:{ water:-6, fatigue:-2, morale:1 }, result:'해무를 피해 돌아갔다. 느긋하게 돌아간 덕에 선원들이 한숨을 돌렸다.' },
       { label:'해무를 뚫는다', sub:'내구 −6 · 3일 항속 +8%', fx:{ shipHp:-6, speed:3 }, result:'젖은 돛이 무거웠지만 기류를 타고 배가 미끄러지듯 나아갔다.' }
     ] },
   { id:'hidden_isle', ttl:'잊힌 섬의 식수와 약초', tag:'🏝 무인도 · 하얀 모래', scene:'지도에 없는 작은 섬이 보인다. 바위 틈에 약초가 자라고 담수도 들린다.', lines:[
       { s:'npc', who:'갑판장', t:'들러서 채우면 하루가 늦어집니다. 어쩌시겠습니까?' } ],
     choices:[
       { label:'식수와 약초를 채집한다', sub:'식수 +30 · 사기 +3 · 피로 +4 · 내구 −4 (하루 정박)', fx:{ water:30, morale:3, fatigue:4, shipHp:-4 }, result:'식수통을 채우고 약초를 말렸다. 하루를 섬에서 보내 선원들이 지쳤고, 배를 대다 선저가 긁혔다.' },
-      { label:'이슬만 받아 간다', sub:'식수 +10 · 피로 −1', fx:{ water:10, fatigue:-1 }, result:'돛천에 맺힌 이슬과 빗물을 짜서 식수를 조금 늘렸다. 잠시 쉬어 간 덕에 피로가 덜했다.' },
+      { label:'이슬만 받아 간다', sub:'식수 +10 · 사기 +1 · 피로 +1', fx:{ water:10, fatigue:1, morale:1 }, result:'돛천에 맺힌 이슬과 빗물을 짜서 식수를 늘렸다. 물통이 차자 선원들이 반가워했지만 아침부터 부산을 떨었다.' },
       { label:'항로를 서두른다', sub:'변화 없음', fx:{}, result:'섬은 금세 뒤로 멀어졌다. 아쉬움은 파도가 삼켰다.' }
     ] },
   { id:'wanderer_chart', ttl:'떠돌이 항해사의 낡은 해도', tag:'📜 작은 포구 · 등불 아래', scene:'낡은 해도를 든 떠돌이 항해사가 배를 불러 세운다. 해도 가장자리에 새 표시가 있다.', lines:[
       { s:'npc', who:'떠돌이 항해사', t:'이 해도는 목숨을 걸고 얻은 것이오. 값을 치러야 건네지요.' } ],
     choices:[
-      { label:'해도를 산다', sub:'은화 −40 → 문서·단서 +1', fx:{ silver:-40, relic:1 }, result:'해도에 새 항로 표시가 그려져 있었다. 항로의 단서가 한 점 늘었다.' },
-      { label:'항해 일지를 교환한다', sub:'군량 −8 → 문서·단서 +1', fx:{ rice:-8, relic:1 }, result:'항해 일지를 주고 해도를 받았다. 서로의 바람 기록이 부풀었다.' },
+      { label:'해도를 산다', sub:'은화 −25 → 문서·단서 +1 · 명성 +1', fx:{ silver:-25, rep:1, relic:1 }, result:'해도에 새 항로 표시가 그려져 있었다. 항로의 단서가 한 점 늘었다.' },
+      { label:'항해 일지를 교환한다', sub:'군량 −14 · 피로 +3 (밤새 필사) → 문서·단서 +1', fx:{ rice:-14, fatigue:3, relic:1 }, result:'항해 일지를 주고 해도를 받았다. 밤새 베껴 쓰느라 선원들이 지쳤다.' },
       { label:'지나친다', sub:'변화 없음', fx:{}, result:'항해사는 해도를 접고 어둠 속으로 사라졌다.' }
     ] },
   { id:'pirate_scout', ttl:'해적 척후병 조우', tag:'🏴 해적 척후선 · 외해', scene:'빠른 척후선이 배 주위를 맴돈다. 해적들이 노를 멈추고 돛을 살핀다.', lines:[
@@ -38037,13 +38108,13 @@ const VOYAGE_EVENTS = [
   { id:'star_gaze', ttl:'별자리 관측의 호기', tag:'🌌 밤하늘 · 맑은 물결', scene:'구름이 걷히고 쏟아질 듯한 별이 수평선 위를 덮었다. 항해사들이 하늘을 올려다본다.', lines:[
       { s:'npc', who:'항해사', t:'저 별자리면 위도를 알 수 있습니다. 관측해 두시겠습니까?' } ],
     choices:[
-      { label:'밤새 별자리를 관측한다', sub:'항해 경험 +2 · 2일 항속 +8%', fx:{ xp:{ stat:'naval', amount:2 }, speed:2 }, result:'별자리표가 완성됐다. 돛의 각을 다듬자 배가 더 빨리 나아갔다.' },
-      { label:'고도만 재고 잠든다', sub:'지력 경험 +1 · 피로 −2', fx:{ xp:{ stat:'wit', amount:1 }, fatigue:-2 }, result:'고도를 적어 두고 일찍 잠들었다. 아침 공기가 가벼웠다.' }
+      { label:'밤새 별자리를 관측한다', sub:'항해 경험 +2 · 2일 항속 +8% · 피로 +3 (밤샘)', fx:{ xp:{ stat:'naval', amount:2 }, speed:2, fatigue:3 }, result:'별자리표가 완성됐다. 돛의 각을 다듬자 배가 더 빨리 나아갔다. 밤새 깨어 있던 선원들은 눈이 푸석했다.' },
+      { label:'고도만 재고 잠든다', sub:'지력 경험 +1 · 피로 −2 · 식수 −2 (하루 지체)', fx:{ xp:{ stat:'wit', amount:1 }, fatigue:-2, water:-2 }, result:'고도를 적어 두고 일찍 잠들었다. 하루를 늦춘 만큼 식수가 조금 줄었다.' }
     ] },
   { id:'storm_omen', ttl:'폭풍 전조와 화물 선택', tag:'⛈ 검은 구름 · 거세진 바람', scene:'서쪽 하늘에서 검은 구름이 밀려온다. 돛대가 삐걱거리며 화물이 뒤흔들린다.', lines:[
       { s:'npc', who:'갑판장', t:'폭풍입니다! 화물을 버리면 배가 가볍지만, 짐은 물속으로 갑니다.' } ],
     choices:[
-      { label:'무거운 화물을 버리고 가볍게 한다', sub:'화물 −4 · 내구 −2', fx:{ dropCargo:4, shipHp:-2 }, result:'화물 몇 개를 바다에 던졌다. 배가 가벼워져 폭풍을 헤쳐 냈다.' },
+      { label:'무거운 화물을 버리고 가볍게 한다', sub:'화물 −4 · 내구 −2 · 2일 항속 +8%', fx:{ dropCargo:4, shipHp:-2, speed:2 }, result:'화물 몇 개를 바다에 던졌다. 배가 가벼워져 폭풍을 헤쳐 냈고, 물살을 타고 속도가 붙었다.' },
       { label:'고정하고 그대로 돌파한다', sub:'내구 −10 · 사기 +2', fx:{ shipHp:-10, morale:2 }, result:'거친 파도에 선체가 울었지만 버텼다. 선원들이 서로를 다독였다.' }
     ] },
   { id:'fishing_advice', ttl:'어부의 항구 소문', tag:'🎣 작은 포구 · 어부의 배', scene:'작은 어부 배가 배 옆에 붙어 환하게 웃는다. 손에는 방금 잡은 고기가 들려 있다.', lines:[
@@ -38056,7 +38127,7 @@ const VOYAGE_EVENTS = [
   { id:'tide_race', ttl:'해협의 조수와 물살', tag:'🌊 좁은 해협 · 소용돌이', scene:'좁은 해협에 조수가 밀려든다. 물살이 뱃머리를 밀어내고 소용돌이가 하얗게 부서진다.', lines:[
       { s:'npc', who:'항해사', t:'조수를 기다리면 안전합니다. 물살을 타면 하루를 벌지요.' } ],
     choices:[
-      { label:'조수를 기다린다', sub:'식수 −5 · 피로 −2', fx:{ water:-5, fatigue:-2 }, result:'조수가 잠잠해지자 배가 미끄러지듯 해협을 빠져나갔다.' },
+      { label:'조수를 기다린다', sub:'식수 −5 · 피로 −2 · 사기 +1', fx:{ water:-5, fatigue:-2, morale:1 }, result:'조수를 기다리며 선원들이 한숨을 돌렸다. 조수가 잠잠해지자 배가 미끄러지듯 해협을 빠져나갔다.' },
       { label:'물살을 타고 돌파한다', sub:'내구 −5 · 2일 항속 +8%', fx:{ shipHp:-5, speed:2 }, result:'소용돌이에 선체가 긁혔지만 단숨에 해협을 통과했다.' }
     ] }
 ];
@@ -39418,7 +39489,7 @@ function worldWarFactionPower(fac){
   if (!fac || !state) return 0;
   const pf = state.player && state.player.faction;
   const n = (fac === pf) ? worldWarPlayerPorts().length : worldWarFactionPorts(fac).length;
-  return 15 + n * 10;
+  return Math.round(69 + 3 * Math.log2(Math.max(1, n / 4)));   // v3.9.67 — 항구 수 체감(기준 4항구 69 · 2배마다 +3): 17곳 75 · 15곳 75 · 5곳 70 · 2곳 69 — 스페인·포르투갈·네덜란드 방어 승률 20~85%대
 }
 
 /* ---------- 전선 목록·라벨 ---------- */
@@ -39613,10 +39684,12 @@ function worldWarTryPreemptSiege(opts){
 /* v3.9.66 — NPC 역공 방어력·자동 결산 = 포위 원정군(세력 전력 + 원정 기본) vs 본국 수비대(세력 전력 + 요새 등급·치안) */
 const WW_SIEGE_ATTACK_BASE = 22;   // 포위 원정군 기본 전력 (원정 규모 상수)
 const WW_SIEGE_DEF_BASE = 4;       // 수성 측 기본 보정 (지형·성벽)
+const WW_SIEGE_DEF_PLAYER_CAP = 18;   // v3.9.67 — 성안 정박 중인 플레이어 병력 가산 상한
 function worldWarSiegeOutcome(f){
   const port = f.portId ? getPort(f.portId) : null;
+  const _pDef = (state && state.docked === true && state.player && f.portId && state.player.curPort === f.portId) ? Math.min(WW_SIEGE_DEF_PLAYER_CAP, Math.round((state.troops || 0) / 25)) : 0;   // v3.9.67 — 성안 정박 중이면 내 병력만큼 수성 가산
   const ap = worldWarFactionPower(f.attacker) + WW_SIEGE_ATTACK_BASE + (f.preempt ? 6 : 0) + Math.random() * 14;
-  const dp = worldWarFactionPower(f.defender) + WW_SIEGE_DEF_BASE + (port ? portGarrisonPower(port) : 0) + Math.random() * 14;
+  const dp = worldWarFactionPower(f.defender) + WW_SIEGE_DEF_BASE + (port ? portGarrisonPower(port) : 0) + _pDef + Math.random() * 14;
   return ap > dp;
 }
 function worldWarNavalOutcome(f){
