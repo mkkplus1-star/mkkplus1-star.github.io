@@ -4952,7 +4952,8 @@ function handleMapTap(cx, cy){
   if (hitF) {
     // v3.9.45 — 가까이 있을 때만 조우 모달. 멀면 대화창 대신 함대 쪽으로 항로를 잡고 접근 (도달 시 조우)
     const _dF = wDist(state.player.x, state.player.y, hitF.x, hitF.y);
-    if (_dF <= ENC_CLICK_RANGE) { openEncounterModal(hitF, hitF.sideQuestId ? { force: true } : null); return; }
+    // v3.9.69 — 해적 함대 직접 클릭은 강제 조우(전역 30일 간격 예외) — 토벌 목표와 같은 처리
+    if (_dF <= ENC_CLICK_RANGE) { openEncounterModal(hitF, (hitF.sideQuestId || hitF.kind === 'pirate') ? { force: true } : null); return; }
     if (travelMode === 'land' && !(typeof mythAmphibFlagship === 'function' && mythAmphibFlagship())){
       toast('🚶 너무 멉니다 — 가까이 이동해 주세요 (⛵ 해로 모드)', 2200); return;
     }
@@ -6355,7 +6356,10 @@ function stepSailing(dt){
     // v3.9.38 — 옛 상관 해상 조우: 항해 중 옛 상관 배가 가까이 스쳐 지나가면 (임계 거리 · 60일 쿨다운 · 다른 모달 없음)
     if (typeof checkFormerSuperiorSeaReunion === 'function' && checkFormerSuperiorSeaReunion()) return;
     if (typeof celebSeaEncounterTick === 'function' && celebSeaEncounterTick()) return;   // v3.9.43 — 세계 인연 해상 조우 (항구+해상 인물 · 60일 쿨다운)
-    const near = state.aiFleets.find(f => wDist(f.x, f.y, p.x, p.y) < 8 && (f.lastDay == null || state.dayCount - f.lastDay >= (f.sideQuestId ? 1 : 20)));
+    // v3.9.69 — 해적 45일 · 일반 40일 함대 조우 쿨다운 + 전역 해적 조우 30일 간격 (해전 빈도 완화)
+    const near = state.aiFleets.find(f => wDist(f.x, f.y, p.x, p.y) < 8
+      && (f.lastDay == null || state.dayCount - f.lastDay >= (f.sideQuestId ? 1 : (f.kind === 'pirate' ? PIRATE_ENC_CD_DAYS : FLEET_ENC_CD_DAYS)))
+      && !(f.kind === 'pirate' && !f.sideQuestId && pirateSeaCooldownActive()));
     if (near) { openEncounterModal(near); return; }
   }
   // 하루 진행
@@ -6732,6 +6736,12 @@ function showFinalEnding(){
 function andUnique(arr, v){ return arr && arr.includes(v) ? arr : (arr || []).concat([v]); }
 
 /* ===== 조우 ===== */
+const FLEET_ENC_CD_DAYS = 40;      // v3.9.69 — 일반 함대 조우 쿨다운(20→40일)
+const PIRATE_ENC_CD_DAYS = 45;     // v3.9.69 — 해적 함대 조우 쿨다운(20→45일)
+const PIRATE_SEA_CD_DAYS = 30;     // v3.9.69 — 전역 해적 조우 간격(해적을 만난 날로부터 30일간 자동 해적 조우 없음)
+function pirateSeaCooldownActive(){
+  return !!(state && state.lastPirateSeaDay != null && ((state.dayCount || 0) - state.lastPirateSeaDay) < PIRATE_SEA_CD_DAYS);
+}
 function fleetPortrait(f){
   // v3.9.32 — 유명 NPC 함장 초상 우선(실존 영웅 초상 · heroId 없는 함장은 역사화풍 초상 fc_*). 이니셜 카드 SVG 는 쓰지 않는다
   if (f && f.captainImg && typeof PORTRAITS !== 'undefined' && PORTRAITS[f.captainImg]
@@ -6751,10 +6761,13 @@ function openEncounterModal(f, opts){
   }
   // v3.9.5 — 함대에 배정된 유명 함장이 수감·등용·사망·본인 이름과 겹치면 새로 매칭
   if (Array.isArray(state.aiFleets) && state.aiFleets.indexOf(f) >= 0 && typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();
-  const _cool = f.sideQuestId ? 1 : 20;
+  // v3.9.69 — 전역 해적 조우 30일 간격(강제 클릭 opts.force · 토벌 퀘스트 예외) · 일반 40일/해적 45일/토벌 1일 쿨다운
+  if (!opts.force && !f.sideQuestId && f.kind === 'pirate' && pirateSeaCooldownActive()) { return; }
+  const _cool = f.sideQuestId ? 1 : (f.kind === 'pirate' ? PIRATE_ENC_CD_DAYS : FLEET_ENC_CD_DAYS);
   // 토벌 목표 함대는 지도에서 직접 클릭하면 같은 날에도 다시 조우할 수 있다(지나치기 실수 방지).
   if (!opts.force && f.lastDay != null && state.dayCount - f.lastDay < _cool) { return; }
   f.lastDay = state.dayCount;
+  if (f.kind === 'pirate' && !f.sideQuestId) state.lastPirateSeaDay = state.dayCount || 0;   // v3.9.69 — 해적 조우일 기록(전역 30일 간격 기준)
   curSpeedKnot = 0;
   const isHunt = !!f.sideQuestId;
   const img = portraitOfHero(fleetPortrait(f));
@@ -6805,6 +6818,8 @@ function openEncounterModal(f, opts){
       <button class="paper-btn" id="enc-duel" onclick="closeGenericModal();startDuel('${esc(f.name)}', {img:'${fleetPortrait(f)}', kind:'${f.kind}', faction:'${facArg}', commanderName:'${esc(encCmdName)}', sea:true})">🤺 함장 일기토</button>
       <button class="paper-btn" onclick="closeGenericModal();renderHUD();">🕊 지나치기</button>
     </div>`;
+  // v3.9.69 — 해적·적대·토벌 조우는 선택 필수: 상단 닫기 버튼 숨김(해전/일기토/지나치기 중 선택)
+  if (typeof mgCloseLock === 'function') mgCloseLock(f.kind === 'pirate' || mood === 'hostile' || isHunt);
   document.getElementById('modal-generic').classList.add('show');
   sfx('drum'); renderHUD();
 }
@@ -9919,19 +9934,45 @@ function betrayerDeal(b){
 }
 
 /* ===== 모달 · 메뉴 · 도감 · 목표 ===== */
+/* v3.9.69 — 선택 필수 모달 잠금: #mg-close 숨김 + 배경 클릭으로도 닫히지 않게 표식 */
+function mgCloseLock(locked){
+  const cb = document.getElementById('mg-close'); if (cb) cb.style.display = locked ? 'none' : '';
+  const _mg = document.getElementById('modal-generic');
+  if (_mg && _mg.dataset) _mg.dataset.closeLock = locked ? '1' : '';
+}
+function mgCloseLocked(){
+  const _mg = document.getElementById('modal-generic');
+  if (_mg && _mg.dataset && _mg.dataset.closeLock === '1') return true;
+  const cb = document.getElementById('mg-close');
+  return !!(cb && cb.style.display === 'none');
+}
+/* v3.9.69 — #modal-generic 배경(backdrop) 클릭 가드: 선택 필수 모달이면 배경 클릭으로도 닫히지 않는다 (기존 배경 닫기 핸들러 없음 확인) */
+(function(){
+  const _mg = document.getElementById('modal-generic');
+  if (_mg && !_mg.__mgBackdropGuard){
+    _mg.__mgBackdropGuard = true;
+    _mg.addEventListener('click', function(e){
+      if (e.target !== _mg) return;
+      if (mgCloseLocked()){ e.stopPropagation(); e.preventDefault(); return; }
+    });
+  }
+})();
 function openSimpleModal(title, html, opts){
   document.getElementById('mg-title').textContent = title;
   document.getElementById('mg-body').innerHTML = html;
   const cb = document.getElementById('mg-close'); if (cb) cb.style.display = '';
   const _mg = document.getElementById('modal-generic');
   if (_mg.dataset) _mg.dataset.adReason = (opts && opts.adReason) ? opts.adReason : '';   // v3.9.53 — 전면광고 사유 표식(없으면 지움)
+  if (_mg.dataset) _mg.dataset.closeLock = '';   // v3.9.69 — 일반 모달은 잠금 해제(선택 필수 모달은 연 직후 잠금 호출)
   _mg.classList.add('show');
 }
 function closeGenericModal(opts){
   const _mgb = document.getElementById('mg-body');
   const _wasBattleResult = !!(_mgb && _mgb.querySelector('#bt-result, #lb-result'));   // v3.9.2 — 해전/공성 결과창 닫기 판정
   const _adMarked = (typeof ostAdTakeModalReason === 'function') ? ostAdTakeModalReason() : '';   // v3.9.53 — 일기토·역사 이벤트·챕터 완료 표식(읽고 지움)
-  document.getElementById('modal-generic').classList.remove('show');
+  const _mgc = document.getElementById('modal-generic');
+  _mgc.classList.remove('show');
+  if (_mgc.dataset) _mgc.dataset.closeLock = '';   // v3.9.69 — 닫을 때 잠금 해제
   const cb = document.getElementById('mg-close'); if (cb) cb.style.display = '';
   fleetPending = null;
   setTimeout(() => checkMission(), 60);
@@ -25490,6 +25531,7 @@ function openDistressModal(fac, scene){
       <button class="primary" id="distress-help" onclick="v37DistressHelp()">⚔ 구원 참전</button>
       <button class="paper-btn" id="distress-pass" onclick="v37DistressPass()">🕊 지나치기</button>
     </div>`);
+  if (typeof mgCloseLock === 'function') mgCloseLock(true);   // v3.9.69 — 지원/거절 선택 필수: 닫기 버튼 숨김·배경 클릭 잠금
   sfx('drum');
 }
 function v37DistressHelp(){
@@ -37420,7 +37462,7 @@ const CAMPAIGN_NARR = '해설';
 const CAMPAIGN_STAT_LABEL = { lead:'통솔', naval:'항해', land:'육전', wit:'지력', diplo:'외교' };
 const CAMPAIGN_CORE_IDS = ['yisunsin', 'konishi', 'drake', 'ralegh', 'matteoricci', 'maurits'];
 const CAMPAIGN_RING = ['east', 'south', 'west', 'america'];
-const CAMPAIGN_VOYAGE_COOLDOWN = 12;       // 이벤트 간 최소 쿨다운(일)
+const CAMPAIGN_VOYAGE_COOLDOWN = 24;       // v3.9.69 — 이벤트 간 최소 쿨다운(12→24일)
 const CAMPAIGN_VOYAGE_GUARD_DAYS = 2;      // 출항 직후 보호(일)
 const CAMPAIGN_PORT_FALLBACK = {
   yeosu:'여수', tongyeong:'통영', busan:'부산포', tsushima:'대마도', nagasaki:'나가사키', macao:'마카오',
@@ -38611,10 +38653,10 @@ function campaignVoyageEventTick(){
   const eta = Number(p.etaDays) || 0;
   const legKm = ((state.stats && state.stats.distanceKm) || 0) - (ve.legKm0 || 0);
   const longVoyage = eta >= 8 || legKm >= 1200;
-  const prob = longVoyage ? 0.34 : 0.15;
+  const prob = longVoyage ? 0.18 : 0.08;   // v3.9.69 — 0.34/0.15 → 0.18/0.08 (항해 이벤트·해적 조우 빈도 완화)
   const evN = ve.legEvents || 0;
-  const forceDay = evN === 0 ? 14 : 28;   // 장거리 항해 보장: 14일째 첫 이벤트 · 28일째 최대 2회
-  const force = longVoyage && evN < 2 && (dc - ve.legStartDay) >= forceDay;
+  const forceDay = 20;                     // v3.9.69 — 장거리 강제 보장을 1회·20일 이후로 완화(14일 첫·28일 둘째 → 20일 첫 1회)
+  const force = longVoyage && evN === 0 && (dc - ve.legStartDay) >= forceDay;
   if (!force && Math.random() > prob) return false;
   return campaignOpenVoyageEvent();
 }
@@ -38642,6 +38684,7 @@ function campaignOpenVoyageEvent(forceId){
       <div class="cmp-ev-acts">${btns}</div>
     </div>`;
   openSimpleModal('🧭 항해 중 이벤트 — ' + E.ttl, html);
+  if (typeof mgCloseLock === 'function') mgCloseLock(true);   // v3.9.69 — 선택 필수 이벤트: 닫기 버튼 숨김·배경 클릭 잠금
   if (typeof sfx === 'function') sfx('bell');
   addLog('🧭 항해 중 이벤트 — ' + E.ttl);
   saveGame(true);
@@ -38755,6 +38798,7 @@ function campaignVoyagePick(idx){
       <div class="cmp-acts"><button class="primary" id="cmp-voyage-close" onclick="closeGenericModal()">계속 항해</button></div>
     </div>`;
   openSimpleModal('🧭 항해 중 이벤트 — ' + E.ttl, html);
+  if (typeof mgCloseLock === 'function') mgCloseLock(true);   // v3.9.69 — 결과창은 '계속 항해'로만 닫기(상단 닫기 중복 노출 방지, 닫힐 때 closeGenericModal이 복원)
   if (typeof sfx === 'function') sfx('coin');
   renderHUD(true); if (typeof drawMap === 'function') drawMap(); saveGame(true);
   // 문서·단서 목표를 채웠다면 결과창을 닫을 때 완료 팝업이 뜨도록 대기 표시

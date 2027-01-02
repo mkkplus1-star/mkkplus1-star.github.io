@@ -4908,7 +4908,8 @@ function handleMapTap(cx, cy){
   if (hitF) {
     // v3.9.45 — encounter modal only when close. Otherwise set course toward the fleet and hail on approach
     const _dF = wDist(state.player.x, state.player.y, hitF.x, hitF.y);
-    if (_dF <= ENC_CLICK_RANGE) { openEncounterModal(hitF, hitF.sideQuestId ? { force: true } : null); return; }
+    // v3.9.69 — clicking a pirate fleet directly is a forced encounter (global 30-day gap exception) — same as hunt targets
+    if (_dF <= ENC_CLICK_RANGE) { openEncounterModal(hitF, (hitF.sideQuestId || hitF.kind === 'pirate') ? { force: true } : null); return; }
     if (travelMode === 'land' && !(typeof mythAmphibFlagship === 'function' && mythAmphibFlagship())){
       toast('🚶 Too far — move closer first (⛵ Sea mode)', 2200); return;
     }
@@ -6311,7 +6312,10 @@ function stepSailing(dt){
     // v3.9.38 — former superior sea encounter: passing close to a former superior ship (threshold · 60-day cooldown · no other modal open)
     if (typeof checkFormerSuperiorSeaReunion === 'function' && checkFormerSuperiorSeaReunion()) return;
     if (typeof celebSeaEncounterTick === 'function' && celebSeaEncounterTick()) return;   // v3.9.43 — World Bond sea encounter (port+sea figures · 60-day cooldown)
-    const near = state.aiFleets.find(f => wDist(f.x, f.y, p.x, p.y) < 8 && (f.lastDay == null || state.dayCount - f.lastDay >= (f.sideQuestId ? 1 : 20)));
+    // v3.9.69 — pirate 45-day · normal 40-day fleet encounter cooldown + global 30-day pirate encounter gap (fewer sea battles)
+    const near = state.aiFleets.find(f => wDist(f.x, f.y, p.x, p.y) < 8
+      && (f.lastDay == null || state.dayCount - f.lastDay >= (f.sideQuestId ? 1 : (f.kind === 'pirate' ? PIRATE_ENC_CD_DAYS : FLEET_ENC_CD_DAYS)))
+      && !(f.kind === 'pirate' && !f.sideQuestId && pirateSeaCooldownActive()));
     if (near) { openEncounterModal(near); return; }
   }
   
@@ -6689,6 +6693,12 @@ function showFinalEnding(){
 function andUnique(arr, v){ return arr && arr.includes(v) ? arr : (arr || []).concat([v]); }
 
 
+const FLEET_ENC_CD_DAYS = 40;      // v3.9.69 — normal fleet encounter cooldown (20 -> 40 days)
+const PIRATE_ENC_CD_DAYS = 45;     // v3.9.69 — pirate fleet encounter cooldown (20 -> 45 days)
+const PIRATE_SEA_CD_DAYS = 30;     // v3.9.69 — global pirate encounter gap (no automatic pirate encounter for 30 days after meeting one)
+function pirateSeaCooldownActive(){
+  return !!(state && state.lastPirateSeaDay != null && ((state.dayCount || 0) - state.lastPirateSeaDay) < PIRATE_SEA_CD_DAYS);
+}
 function fleetPortrait(f){
   // v3.9.32 — named captain portrait first (hero portrait, or historical-style fc_* for captains without heroId); never an initials SVG
   if (f && f.captainImg && typeof PORTRAITS !== 'undefined' && PORTRAITS[f.captainImg]
@@ -6708,10 +6718,13 @@ function openEncounterModal(f, opts){
   }
   
   if (Array.isArray(state.aiFleets) && state.aiFleets.indexOf(f) >= 0 && typeof aiFleetSyncCaptains === 'function') aiFleetSyncCaptains();
-  const _cool = f.sideQuestId ? 1 : 20;
+  // v3.9.69 — global 30-day pirate encounter gap (forced click opts.force and hunt quests excepted) · normal 40d / pirate 45d / hunt 1d cooldown
+  if (!opts.force && !f.sideQuestId && f.kind === 'pirate' && pirateSeaCooldownActive()) { return; }
+  const _cool = f.sideQuestId ? 1 : (f.kind === 'pirate' ? PIRATE_ENC_CD_DAYS : FLEET_ENC_CD_DAYS);
   
   if (!opts.force && f.lastDay != null && state.dayCount - f.lastDay < _cool) { return; }
   f.lastDay = state.dayCount;
+  if (f.kind === 'pirate' && !f.sideQuestId) state.lastPirateSeaDay = state.dayCount || 0;   // v3.9.69 — record pirate encounter day (global 30-day gap base)
   curSpeedKnot = 0;
   const isHunt = !!f.sideQuestId;
   const img = portraitOfHero(fleetPortrait(f));
@@ -6762,6 +6775,8 @@ function openEncounterModal(f, opts){
       <button class="paper-btn" id="enc-duel" onclick="closeGenericModal();startDuel('${esc(f.name)}', {img:'${fleetPortrait(f)}', kind:'${f.kind}', faction:'${facArg}', commanderName:'${esc(encCmdName)}', sea:true})">🤺 Duel the Captain</button>
       <button class="paper-btn" onclick="closeGenericModal();renderHUD();">🕊 Ignore</button>
     </div>`;
+  // v3.9.69 — pirate / hostile / hunt encounters require a choice: hide the top close button (choose battle / duel / ignore)
+  if (typeof mgCloseLock === 'function') mgCloseLock(f.kind === 'pirate' || mood === 'hostile' || isHunt);
   document.getElementById('modal-generic').classList.add('show');
   sfx('drum'); renderHUD();
 }
@@ -9875,19 +9890,45 @@ function betrayerDeal(b){
 }
 
 
+/* v3.9.69 — required-choice modal lock: hide #mg-close and block backdrop closing */
+function mgCloseLock(locked){
+  const cb = document.getElementById('mg-close'); if (cb) cb.style.display = locked ? 'none' : '';
+  const _mg = document.getElementById('modal-generic');
+  if (_mg && _mg.dataset) _mg.dataset.closeLock = locked ? '1' : '';
+}
+function mgCloseLocked(){
+  const _mg = document.getElementById('modal-generic');
+  if (_mg && _mg.dataset && _mg.dataset.closeLock === '1') return true;
+  const cb = document.getElementById('mg-close');
+  return !!(cb && cb.style.display === 'none');
+}
+/* v3.9.69 — #modal-generic backdrop click guard: a required-choice modal never closes on backdrop click (no existing backdrop close handler confirmed) */
+(function(){
+  const _mg = document.getElementById('modal-generic');
+  if (_mg && !_mg.__mgBackdropGuard){
+    _mg.__mgBackdropGuard = true;
+    _mg.addEventListener('click', function(e){
+      if (e.target !== _mg) return;
+      if (mgCloseLocked()){ e.stopPropagation(); e.preventDefault(); return; }
+    });
+  }
+})();
 function openSimpleModal(title, html, opts){
   document.getElementById('mg-title').textContent = title;
   document.getElementById('mg-body').innerHTML = html;
   const cb = document.getElementById('mg-close'); if (cb) cb.style.display = '';
   const _mg = document.getElementById('modal-generic');
   if (_mg.dataset) _mg.dataset.adReason = (opts && opts.adReason) ? opts.adReason : '';   // v3.9.53 — interstitial reason marker (cleared when empty)
+  if (_mg.dataset) _mg.dataset.closeLock = '';   // v3.9.69 — normal modals are unlocked (required-choice modals lock right after opening)
   _mg.classList.add('show');
 }
 function closeGenericModal(opts){
   const _mgb = document.getElementById('mg-body');
   const _wasBattleResult = !!(_mgb && _mgb.querySelector('#bt-result, #lb-result'));   
   const _adMarked = (typeof ostAdTakeModalReason === 'function') ? ostAdTakeModalReason() : '';   // v3.9.53 — duel / history event / chapter clear marker (read & cleared)
-  document.getElementById('modal-generic').classList.remove('show');
+  const _mgc = document.getElementById('modal-generic');
+  _mgc.classList.remove('show');
+  if (_mgc.dataset) _mgc.dataset.closeLock = '';   // v3.9.69 — unlock on close
   const cb = document.getElementById('mg-close'); if (cb) cb.style.display = '';
   fleetPending = null;
   setTimeout(() => checkMission(), 60);
@@ -25418,6 +25459,7 @@ function openDistressModal(fac, scene){
       <button class="primary" id="distress-help" onclick="v37DistressHelp()">⚔ Join Rescue</button>
       <button class="paper-btn" id="distress-pass" onclick="v37DistressPass()">🕊 Ignore</button>
     </div>`);
+  if (typeof mgCloseLock === 'function') mgCloseLock(true);   // v3.9.69 — help/ignore choice required: hide close button and lock backdrop
   sfx('drum');
 }
 function v37DistressHelp(){
@@ -36257,7 +36299,7 @@ const CAMPAIGN_NARR = 'Narrator';
 const CAMPAIGN_STAT_LABEL = { lead:'Lead', naval:'Naval', land:'Land', wit:'Wit', diplo:'Diplomacy' };
 const CAMPAIGN_CORE_IDS = ['yisunsin', 'konishi', 'drake', 'ralegh', 'matteoricci', 'maurits'];
 const CAMPAIGN_RING = ['east', 'south', 'west', 'america'];
-const CAMPAIGN_VOYAGE_COOLDOWN = 12;
+const CAMPAIGN_VOYAGE_COOLDOWN = 24;   // v3.9.69 — min cooldown between events (12 -> 24 days)
 const CAMPAIGN_VOYAGE_GUARD_DAYS = 2;
 const CAMPAIGN_PORT_FALLBACK = {
   yeosu:'Yeosu', tongyeong:'Tongyeong', busan:'Busanpo', tsushima:'Tsushima', nagasaki:'Nagasaki', macao:'Macao',
@@ -37443,10 +37485,10 @@ function campaignVoyageEventTick(){
   const eta = Number(p.etaDays) || 0;
   const legKm = ((state.stats && state.stats.distanceKm) || 0) - (ve.legKm0 || 0);
   const longVoyage = eta >= 8 || legKm >= 1200;
-  const prob = longVoyage ? 0.34 : 0.15;
+  const prob = longVoyage ? 0.18 : 0.08;   // v3.9.69 — 0.34/0.15 -> 0.18/0.08 (fewer voyage events and pirate encounters)
   const evN = ve.legEvents || 0;
-  const forceDay = evN === 0 ? 14 : 28;
-  const force = longVoyage && evN < 2 && (dc - ve.legStartDay) >= forceDay;
+  const forceDay = 20;                     // v3.9.69 — long-voyage guarantee eased to a single event after day 20 (day 14 first / day 28 second -> day 20 once)
+  const force = longVoyage && evN === 0 && (dc - ve.legStartDay) >= forceDay;
   if (!force && Math.random() > prob) return false;
   return campaignOpenVoyageEvent();
 }
@@ -37474,6 +37516,7 @@ function campaignOpenVoyageEvent(forceId){
       <div class="cmp-ev-acts">${btns}</div>
     </div>`;
   openSimpleModal('🧭 Mid-Voyage Event — ' + E.ttl, html);
+  if (typeof mgCloseLock === 'function') mgCloseLock(true);   // v3.9.69 — required-choice event: hide close button and lock backdrop
   if (typeof sfx === 'function') sfx('bell');
   addLog('🧭 Mid-voyage event — ' + E.ttl);
   saveGame(true);
@@ -37587,6 +37630,7 @@ function campaignVoyagePick(idx){
       <div class="cmp-acts"><button class="primary" id="cmp-voyage-close" onclick="closeGenericModal()">Keep sailing</button></div>
     </div>`;
   openSimpleModal('🧭 Mid-Voyage Event — ' + E.ttl, html);
+  if (typeof mgCloseLock === 'function') mgCloseLock(true);   // v3.9.69 — result closes only via 'Keep sailing' (avoid duplicate close; closeGenericModal restores)
   if (typeof sfx === 'function') sfx('coin');
   renderHUD(true); if (typeof drawMap === 'function') drawMap(); saveGame(true);
   if (state.campaign && !state.campaign.cleared && state.campaign.status !== 'done' && campaignGoalMet()) state._campaignPending = true;
