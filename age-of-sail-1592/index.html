@@ -38223,9 +38223,9 @@ const WW_PREEMPT_FRONT_DAYS = [6, 10];                // preemptive siege durati
 const WW_JOIN_NAVAL_RANGE = 260;                      // naval join range (world px)
 const WW_JOIN_PORT_RANGE = 90;                        // port dock / near range (world px)
 const WW_ALERT_NEAR_PX = 450;                         // v3.9.68 — only NPC battles within this distance show a toast (far ones stay in the chronicle & map markers only)
-/* Historical enmity pairs — treated as hostile NPC pairs even outside the Imjin War */
+/* Historical enmity pairs — treated as hostile NPC pairs even outside the Imjin War
+   v3.9.68 — Joseon/Ming↔Japan removed from always-hostile: in peacetime (1580/1589) relations are -15 (no clashes); only during the Imjin War (v37IsWarTime) does DIPLO_WAR_MAP make them hostile */
 const WW_RIVAL_PAIRS = [
-  ['Joseon', 'Japan'], ['Ming', 'Japan'],
   ['Spain', 'Netherlands'], ['Portugal', 'Netherlands'], ['Spain', 'England'],
   ['Venice', 'Ottoman'], ['Spain', 'Ottoman'], ['Portugal', 'Ottoman'],
   ['Russia', 'Sweden'], ['Portugal', 'Morocco'], ['Spain', 'Morocco'], ['England', 'France']
