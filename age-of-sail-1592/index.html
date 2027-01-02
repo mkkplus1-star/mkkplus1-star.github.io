@@ -6804,6 +6804,7 @@ function enterCurrentPort(preferredId){
   if (state.superior && typeof superiorCheckArrival === 'function' && !p.virtual) superiorCheckArrival(p);
   if (typeof royalEdictOnArrive === 'function' && !p.virtual) royalEdictOnArrive(p);   // v3.9.60 — royal edict scout target port arrival
   if (typeof royalEdictRareArrivalCheck === 'function' && !p.virtual) royalEdictRareArrivalCheck();   // v3.9.62 — arrival-check ultra-rare edict (180+ days · 18%)
+  if (typeof superiorMaybeAutoOfferShipGrant === 'function') setTimeout(() => { if (state && state.superior) superiorMaybeAutoOfferShipGrant(); }, 980);   // v3.9.63 — superior's first-call ship grant popup on port entry
   // v3.9.38 — sync former superior sailing positions on port entry before the reunion check
   if (typeof updateFormerSuperiorsMovement === 'function') updateFormerSuperiorsMovement();
   // v3.9.36 — former-superior reunion event on re-entering that port (60-day cooldown, only when no modal is open)
@@ -9713,6 +9714,8 @@ function closeGenericModal(opts){
   }, 420);
   // v3.9.62 — after a history-event modal (etc.) closes, open a queued royal edict arrival popup once
   setTimeout(() => { if (state && typeof royalEdictFlushPendingPopup === 'function') royalEdictFlushPendingPopup(); }, 520);
+  // v3.9.63 — superior's first-call ship grant popup: when the merit threshold is met and no other modal is open, the superior calls
+  setTimeout(() => { if (state && typeof superiorMaybeAutoOfferShipGrant === 'function') superiorMaybeAutoOfferShipGrant(); }, 620);
   
   // v3.9.53 — interstitial only right after naval/siege result, duel result, history event, chapter clear modal closes
   //   (no port entry · re-check busy 600ms later · 600s gap / 3 per day / early protection / empty placement never called)
@@ -10146,11 +10149,11 @@ const BT_FAME_GRADE_LABEL = { low:'Low', mid:'Fair', high:'High', admiral:'Grand
 const BT_FAME_GRADE_IDX = { low:0, mid:1, high:2, admiral:3 };
 const BT_FLEET_SIZE_BY_GRADE = {
   merchant: { low:2, mid:2, high:3, admiral:3 },
-  treasure: { low:2, mid:3, high:4, admiral:5 },
-  combat:   { low:2, mid:3, high:4, admiral:5 },
-  raider:   { low:2, mid:2, high:3, admiral:4 }
+  treasure: { low:2, mid:3, high:4, admiral:6 },
+  combat:   { low:2, mid:3, high:5, admiral:7 },
+  raider:   { low:2, mid:2, high:3, admiral:5 }
 };
-const BT_FLEET_SIZE_CAP = { merchant:3, treasure:5, combat:7, raider:4 };
+const BT_FLEET_SIZE_CAP = { merchant:3, treasure:7, combat:10, raider:6 };
 const BT_REGION_DANGER = { ea:1, sea:2, in:2, mea:1, eu:2, am:2, oc:1 };
 const BT_DIFF_LABEL = ['Very easy', 'Easy', 'Normal', 'Hard', 'Very hard'];
 const BT_HERO_FAME = { drake:{ fame:92, merit:90 }, ralegh:{ fame:86, merit:82 }, maurits:{ fame:84, merit:80 }, konishi:{ fame:84, merit:80 }, kato:{ fame:80, merit:78 } };
@@ -10259,6 +10262,8 @@ function btFleetPlan(kind, enemyName, opts, enemyCom){
   const base = (BT_FLEET_SIZE_BY_GRADE[fleetType] || BT_FLEET_SIZE_BY_GRADE.combat)[grade];
   let total = base + cond.bonus + (boss ? 1 : 0);
   if (pShips === 1) total = Math.min(total, 3);
+  if (pShips <= 2 && grade !== 'admiral' && !boss) total = Math.min(total, 4);   // v3.9.63 — early-game protection (2 ships or fewer · not admiral/boss)
+  if (grade === 'admiral' && fleetType === 'combat' && pShips >= 6) total = Math.min(BT_FLEET_SIZE_CAP.combat, total + Math.min(2, Math.floor((pShips - 5) / 2)));   // v3.9.63 — Grand Admiral large fleet (6+ ships): strong admiral scales up to 10 ships
   total = Math.max(1, Math.min(BT_FLEET_SIZE_CAP[fleetType] || 7, total));
   const dIdx = BT_FAME_GRADE_IDX[grade] || 0;
   const diff = Math.max(1, Math.min(5, Math.round(1 + (total - 2) * 0.5 + dIdx * 0.4 + (ti.diffAdj || 0))));
@@ -15046,6 +15051,8 @@ function superiorPromoteTo(s, before, after){
   state.history = state.history || [];
   state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type: 'promotion', text: `🎖 ${r.name} — promoted —  ${s.name}'s favor (Merit  ${s.merit}  · Service  ${superiorServiceDays(s)} days)` });
   refreshSuperiorLine();
+  // v3.9.63 — right after a promotion, if no other modal is open, the superior offers a ship grant first (when the merit threshold is met)
+  try { if (typeof setTimeout === 'function') setTimeout(() => { if (state && state.superior === s && typeof superiorMaybeAutoOfferShipGrant === 'function') superiorMaybeAutoOfferShipGrant(); }, 80); } catch (e){}
   return r;
 }
 function superiorAddMerit(n){
@@ -15167,7 +15174,6 @@ function superiorMainHtml(){
       <button class="paper-btn sv-act" id="sv-act-independent" ${(afford && _canMeet) ? '' : 'disabled'} onclick="superiorIndependence()"><span class="lb">🚢 Independence Granted</span><span class="sub ${(afford && _canMeet) ? 'ok' : 'no'}">${!_canMeet ? 'Return to ask' : (via === 'merit' ? 'Grand Admiral · Available!' : via === 'silver' ? `Ducats  ${fmt(SUPERIOR_INDEP_SILVER)} available!` : `Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days`)}</span></button>
       <button class="paper-btn sv-act" id="sv-act-coup" ${_canMeet ? '' : 'disabled'} onclick="superiorCoupDuel()"><span class="lb">⚔ Mutiny · Rebellion</span><span class="sub ${_canMeet ? '' : 'no'}">${_canMeet ? 'Duel' : 'Meet first'}</span></button>
       <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 Night Desertion</span><span class="sub ${_canMeet ? 'no' : 'ok'}">${_canMeet ? '40% caught risk' : 'Easy escape · 100%'}</span></button>
-      ${_grant.ok ? `<button class="paper-btn sv-act" id="sv-act-grant-ship" onclick="superiorShipGrantOffer()"><span class="lb">🎁 Ship Grant</span><span class="sub ok">${esc(_grant.nextShip)} · reserve ${_pool.length}</span></button>` : ''}
     </div>
     ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 Return to Superior (${esc(_supPortName)})</b><div class="ps-sub ok">Set course · travel — dock there to sail together again</div></button><div class="ps-note" id="sv-sup-away-note">⚠ Your superior is docked at <b>${esc(_supPortName)}</b> — return there to launch a Sail with Superior expedition.</div>` : ''}
     ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>Solo missions (personal missions)</b> unlock at <b>Squadron Leader</b> rank — Merit ${SUPERIOR_RANKS[2].min} · Service ${SUPERIOR_RANKS[2].days} days. For now build merit with <b>⚓ Sail with Superior (Expedition)</b>.</div>` : ''}
@@ -15175,7 +15181,7 @@ function superiorMainHtml(){
     ${_unlocked && !m ? (_pendingHand ? `<div class="ps-note" id="sv-handdown-wait">📜 Pending order — <b>${esc(s.pendingHanddown.label)}</b> · press <b>📋 Personal Mission</b> to Accept or Defer.</div>` : `<div class="ps-note" id="sv-handdown-wait">📜 Awaiting a personal mission — sail together with <b>⚓ Sail with Superior</b>; the captain sometimes hands down a personal mission after port calls or battles.${_handReady ? ' (available now)' : ''}</div>`) : ''}
     ${m ? `<div class="ps-note" id="sv-handdown-note">📜 Captain's Orders: <b>${esc(m.label)}</b> — progress and reporting continue while sailing with the superior.</div>` : ''}
     ${_grantFlash ? `<div class="bt-res-loot" id="sv-grant-result">${esc(_grantFlash)}</div>` : ''}
-    <div class="ps-note" id="sv-fleet-pool">🚢 Reserve fleet <b id="sv-fleet-pool-n">${_pool.length}</b> ships${_pool.length ? ' — ' + esc(_pool.join(' · ')) : ' (empty)'}${_grant.ok ? ` · <b id="sv-fleet-pool-ok">🎁 ${esc(_grant.nextShip)} grant ready</b>` : (typeof _grant.hint === 'string' && _grant.hint ? ' · ' + esc(_grant.hint) : '')}</div>
+    <div class="ps-note" id="sv-fleet-pool">🚢 Reserve fleet <b id="sv-fleet-pool-n">${_pool.length}</b> ships${_pool.length ? ' — ' + esc(_pool.join(' · ')) : ' (empty)'}${_grant.ok ? ` · <b id="sv-fleet-pool-ok">🎁 ${esc(_grant.nextShip)} grant pending — the superior will call you first</b>` : (typeof _grant.hint === 'string' && _grant.hint ? ' · ' + esc(_grant.hint) : '')}</div>
     <div class="ps-note" id="sv-rule-note">Operating radius:  <b>${(function(){ const i = _rankIdx; return i === 0 ? 'Short range (superior\'s region, about 20 days — expands on promotion to Deck Officer)' : i === 1 ? 'Medium range (adjacent regions, about 35 days — worldwide on promotion to Squadron Leader)' : 'Free sailing worldwide'; })()}</b>  · Flagship command:  <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>Independence conditions:  <b>Grand Admiral</b> (Merit  ${SUPERIOR_MERIT_GOAL} · service  ${SUPERIOR_RANKS[4].days} days, grant +200 Ducats) or  <b>Squadron Leader or above</b>  + Ducats  ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` Next promotion <b>${nextRank.name}</b>more Merit ${_nextMeritNeed}  · Service  ${_nextDaysNeed} days.` : ' Highest rank — independence granted.'}</div>`;
 }
 
@@ -16958,19 +16964,21 @@ function superiorGiftShip(faction){
 }
 
 /* ============================================================================
-   v3.9.59 — superior's reserve fleet (s.fleetPool) + rank/trust based ship grant
+   v3.9.59 · v3.9.63 — superior's reserve fleet (s.fleetPool) + rank/trust/merit based ship grant
    · Reserve fleet: array of ship class names · max 8 · undefined → default 1~3 by faction & renown ([] kept as is)
    · Grant conditions: serving a superior · Deck Officer or above · ships held < rank command limit (getCommandLimit)
                        · reserve fleet >= 2 · rank trust threshold (Deck Officer 55 · Squadron Leader 45 · Admiral 35 · Grand Admiral 25)
-                       · 10-day cooldown (s.lastShipGrantDay)
-   · Accept: reserve −1 · state.ships +1 · cooldown · chronicle / Decline: merit +12 · trust +4 · cooldown · chronicle
+                       · v3.9.63 — date cooldown removed → accumulated-merit threshold (s.lastShipGrantMerit):
+                         first grant when current rank merit min reached · afterwards (merit − lastShipGrantMerit) >= rank step
+   · Accept: reserve −1 · state.ships +1 · lastShipGrantMerit = merit · chronicle / Decline: lastShipGrantMerit = merit · trust +6 (no merit) · chronicle
+   · No player-facing claim button — when eligible and another modal closes, superiorMaybeAutoOfferShipGrant() opens the superior's first-call popup
 ============================================================================ */
 const SUPERIOR_FLEET_POOL_MAX = 8;
 const SUPERIOR_FLEET_POOL_MIN_FOR_GRANT = 2;
 const SUPERIOR_SHIP_GRANT_TRUST = [999, 55, 45, 35, 25];   // Midshipman (0) ineligible · Deck Officer 55 · Squadron Leader 45 · Admiral 35 · Grand Admiral 25
-const SUPERIOR_SHIP_GRANT_COOLDOWN = 10;                  // 10 days
-const SUPERIOR_SHIP_GRANT_DECLINE_MERIT = 12;
-const SUPERIOR_SHIP_GRANT_DECLINE_TRUST = 4;
+const SUPERIOR_SHIP_GRANT_MERIT_STEP = [99999, 250, 300, 400, 500];   // v3.9.63 — merit step per rank (Midshipman ineligible · Deck Officer 250 · Squadron Leader 300 · Admiral 400 · Grand Admiral 500)
+const SUPERIOR_SHIP_GRANT_DECLINE_MERIT = 0;             // v3.9.63 — merit reward removed on decline (blocks merit farming)
+const SUPERIOR_SHIP_GRANT_DECLINE_TRUST = 6;             // v3.9.63 — decline gives trust +6
 function superiorShipCost(nm){
   const sh = (typeof SHIPS_MASTER !== 'undefined') ? SHIPS_MASTER.find(x => x.name === nm) : null;
   return sh ? (sh.cost || 0) : 0;
@@ -17009,8 +17017,14 @@ function superiorShipGrantInfo(sup){
   const cap = (typeof getCommandLimit === 'function') ? getCommandLimit(state) : Infinity;
   const needTrust = SUPERIOR_SHIP_GRANT_TRUST[r];
   const trust = Math.round(s.trust || 0);
-  const last = (s.lastShipGrantDay == null) ? null : s.lastShipGrantDay;
-  const cdLeft = (last == null) ? 0 : Math.max(0, SUPERIOR_SHIP_GRANT_COOLDOWN - ((state.dayCount || 0) - last));
+  // v3.9.63 — date cooldown → accumulated-merit threshold (legacy save: lastShipGrantMerit absent but a past grant exists → set to current merit)
+  if (s.lastShipGrantMerit === undefined) s.lastShipGrantMerit = (s.lastShipGrantDay != null) ? (s.merit || 0) : null;
+  const merit = s.merit || 0;
+  const lastMerit = (s.lastShipGrantMerit == null) ? null : s.lastShipGrantMerit;
+  const meritStep = SUPERIOR_SHIP_GRANT_MERIT_STEP[r];
+  const sinceMerit = (lastMerit == null) ? null : Math.max(0, merit - lastMerit);
+  const meritNeed = (lastMerit == null) ? 0 : Math.max(0, meritStep - sinceMerit);
+  const meritOk = (lastMerit == null) ? (r >= 1 && merit >= SUPERIOR_RANKS[r].min) : (sinceMerit >= meritStep);
   const underCap = (cap === Infinity) ? true : shipsN < cap;
   let nextShip = null;   // the most valuable ship in the reserve (ties → most recently added)
   pool.forEach(nm => { if (!nextShip || superiorShipCost(nm) >= superiorShipCost(nextShip)) nextShip = nm; });
@@ -17019,11 +17033,11 @@ function superiorShipGrantInfo(sup){
   else if (!underCap){ reason = 'cap'; hint = `Fleet ${shipsN} ships — ${SUPERIOR_RANKS[r].name} command limit ${cap}`; }
   else if (poolN < SUPERIOR_FLEET_POOL_MIN_FOR_GRANT){ reason = 'pool'; hint = `Reserve fleet ${poolN} — a grant needs ${SUPERIOR_FLEET_POOL_MIN_FOR_GRANT} or more`; }
   else if (trust < needTrust){ reason = 'trust'; hint = `Trust ${trust}/${needTrust} — ${SUPERIOR_RANKS[r].name} grant threshold`; }
-  else if (cdLeft > 0){ reason = 'cooldown'; hint = `Next grant in ${cdLeft} days`; }
-  return { ok: !reason, reason, hint, rankIdx: r, needTrust, trust, shipsN, cap, poolN, cdLeft, nextShip, underCap };
+  else if (!meritOk){ reason = 'merit'; hint = `Merit ${meritNeed} more needed for the next grant`; }
+  return { ok: !reason, reason, hint, rankIdx: r, needTrust, trust, shipsN, cap, poolN, nextShip, underCap, merit, lastShipGrantMerit: lastMerit, meritStep, meritNeed, meritOk, sinceMerit };
 }
-function superiorShipGrantLine(s, nm){   // the superior's own words
-  return `${nm} is a ship I have kept in my reserve fleet. It is time you steered a fleet of your own — take her.`;
+function superiorShipGrantLine(s, nm){   // the superior's own words (v3.9.63 — formal tone, praising merit and offering first)
+  return `Your merit is great. ${nm}, which I kept in my reserve fleet — I entrust her to you.`;
 }
 function superiorShipGrantHtml(){
   const s = state && state.superior; if (!s) return '';
@@ -17051,10 +17065,10 @@ function superiorShipGrantHtml(){
       <div><span>After grant</span><b>reserve ${gi.poolN - 1} · mine ${gi.shipsN + 1}</b></div>
     </div>
     <div class="tiny" id="sv-grant-desc">${esc(sh.desc || '')}</div>
-    <div class="ps-note" id="sv-grant-note">Accepting adds <b>${esc(nm)}</b> to your fleet (reserve −1 · next grant in ${SUPERIOR_SHIP_GRANT_COOLDOWN} days). Declining gives Merit +${SUPERIOR_SHIP_GRANT_DECLINE_MERIT} · Trust +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST} · next grant in ${SUPERIOR_SHIP_GRANT_COOLDOWN} days.</div>
+    <div class="ps-note" id="sv-grant-note">Accepting adds <b>${esc(nm)}</b> to your fleet (reserve −1 · next grant needs Merit +${SUPERIOR_SHIP_GRANT_MERIT_STEP[gi.rankIdx]}). Declining gives Trust +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST} · next grant needs Merit +${SUPERIOR_SHIP_GRANT_MERIT_STEP[gi.rankIdx]}.</div>
     <div class="ps-acts two">
-      <button class="paper-btn ps-btn primary" id="sv-grant-accept" onclick="superiorShipGrantAccept()"><b>🎁 Accept the Grant</b><div class="ps-sub ok">${esc(nm)} — joins my fleet</div></button>
-      <button class="paper-btn ps-btn" id="sv-grant-decline" onclick="superiorShipGrantDecline()"><b>🫡 Decline</b><div class="ps-sub">Merit +${SUPERIOR_SHIP_GRANT_DECLINE_MERIT} · Trust +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST}</div></button>
+      <button class="paper-btn ps-btn primary" id="sv-grant-accept" onclick="superiorShipGrantAccept()"><b>I Accept</b><div class="ps-sub ok">${esc(nm)} — joins my fleet</div></button>
+      <button class="paper-btn ps-btn" id="sv-grant-decline" onclick="superiorShipGrantDecline()"><b>I Decline</b><div class="ps-sub">Trust +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST}</div></button>
     </div>`;
 }
 function superiorShipGrantOffer(){   // offer one ship from the reserve (raise the superior modal above a battle result when needed)
@@ -17067,11 +17081,24 @@ function superiorShipGrantOffer(){   // offer one ship from the reserve (raise t
   openSuperiorModal('grant');
   return true;
 }
-function superiorShipGrantOfferHtml(){   // right after the automatic prize hand-over: one-line grant offer + button in the result window
+function superiorShipGrantOfferHtml(){   // v3.9.63 — after the automatic prize hand-over only a one-line notice (no button · the superior calls first)
   const s = state && state.superior; if (!s) return '';
   const gi = superiorShipGrantInfo(s);
   if (!gi.ok || !gi.nextShip) return '';
-  return `<div class="bt-res-loot" id="bt-ship-grant-offer"><b>🎁 Ship Grant Offer</b> — ${esc(s.name)}: “${esc(superiorShipGrantLine(s, gi.nextShip))}” <button class="small primary" id="bt-grant-ship-btn" onclick="superiorShipGrantOffer()">🎁 Take ${esc(gi.nextShip)}</button></div>`;
+  return `<div class="bt-res-loot" id="bt-ship-grant-offer">🎁 Your superior is preparing to grant a ship in recognition of your merit — ${esc(gi.nextShip)}</div>`;
+}
+/* v3.9.63 — superior's first-call ship grant popup: when the merit threshold is met and another modal has closed, the superior calls first */
+function superiorMaybeAutoOfferShipGrant(){
+  if (!state || !state.superior) return false;
+  if (state.captivity || state.pendingDeath) return false;
+  const s = state.superior;
+  const gi = superiorShipGrantInfo(s);
+  if (!gi.ok || !gi.nextShip) return false;
+  if (document.querySelector('.modal-overlay.show')) return false;   // another modal is open — try again when it closes
+  const ms = document.getElementById('modal-superior');
+  if (ms && ms.classList.contains('show')) return false;
+  openSuperiorModal('grant');
+  return true;
 }
 function superiorShipGrantAccept(){
   const s = state && state.superior; if (!s) return false;
@@ -17081,7 +17108,7 @@ function superiorShipGrantAccept(){
   const pool = superiorFleetPoolEnsure(s);
   const idx = pool.indexOf(nm); if (idx >= 0) pool.splice(idx, 1);
   if (typeof crewPushShip === 'function') crewPushShip(nm); else { state.ships = state.ships || []; state.ships.push(nm); }
-  s.lastShipGrantDay = state.dayCount || 0;
+  s.lastShipGrantMerit = s.merit || 0;   // v3.9.63 — merit threshold (must accumulate the rank step again from this merit)
   const flash = `🎁 Grant from ${s.name} — ${nm} joins my fleet (reserve ${pool.length} · my fleet ${(state.ships || []).length})`;
   v35History('ship-grant', `🎁 Ship granted by superior ${s.name} — ${nm} (reserve ${pool.length} · my fleet ${(state.ships || []).length})`);
   addLog(flash);
@@ -17100,15 +17127,13 @@ function superiorShipGrantDecline(){
   const s = state && state.superior; if (!s) return false;
   const gi = superiorShipGrantInfo(s);
   if (!gi.ok){ toast('🎁 There is no grant offer right now — ' + (gi.hint || ''), 2400); return false; }
-  s.lastShipGrantDay = state.dayCount || 0;
-  const up = (typeof superiorAddMerit === 'function') ? superiorAddMerit(SUPERIOR_SHIP_GRANT_DECLINE_MERIT) : null;
+  s.lastShipGrantMerit = s.merit || 0;   // v3.9.63 — accept or decline both record merit (no re-offer until merit builds up again)
   s.trust = clamp((s.trust || 0) + SUPERIOR_SHIP_GRANT_DECLINE_TRUST, 0, 100);
-  const flash = `🫡 Declined the ship grant of ${s.name} — Merit +${SUPERIOR_SHIP_GRANT_DECLINE_MERIT} · Trust +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST}`;
+  const flash = `🫡 Declined the ship grant of ${s.name} — Trust +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST}`;
   v35History('ship-grant-decline', flash);
   addLog(flash);
   sfx('bell');
   toast(flash, 2800);
-  if (up && typeof checkRank === 'function') checkRank(true);
   if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
   renderHUD(true); saveGame(true);
   const gm = document.getElementById('modal-generic');
@@ -18905,7 +18930,8 @@ function superiorAfterLoad(){
     if (s.indepOfferShown === undefined) s.indepOfferShown = false;   // v3.9.35 — independence offer popup flag (old-save compatible)
     if (!Array.isArray(s.recentStops)) s.recentStops = [];
     superiorFleetPoolEnsure(s);   // v3.9.59 — reserve fleet (legacy save undefined → 1~3 ships by faction & renown · [] kept as is)
-    if (s.lastShipGrantDay === undefined) s.lastShipGrantDay = null;   // v3.9.59 — 10-day ship grant cooldown
+    // v3.9.63 — ship grant accumulated-merit threshold (legacy save: if a past grant exists, set to current merit to prevent duplicate grants)
+    if (s.lastShipGrantMerit === undefined) s.lastShipGrantMerit = (s.lastShipGrantDay != null) ? (s.merit || 0) : null;
     if (s.voyageBattle === undefined) s.voyageBattle = null;
     // v3.9.18 — companionVoyage save compatibility: route kind, completion bonus, dock state
     if (s.companionVoyage){

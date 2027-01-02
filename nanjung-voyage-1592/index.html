@@ -6863,6 +6863,7 @@ function enterCurrentPort(preferredId){
   if (state.superior && typeof superiorCheckArrival === 'function' && !p.virtual) superiorCheckArrival(p);
   if (typeof royalEdictOnArrive === 'function' && !p.virtual) royalEdictOnArrive(p);   // v3.9.60 — 왕명·칙령 정찰 목표 항구 입항
   if (typeof royalEdictRareArrivalCheck === 'function' && !p.virtual) royalEdictRareArrivalCheck();   // v3.9.62 — 입항 체크 초희소 어명 (180일+ · 18%)
+  if (typeof superiorMaybeAutoOfferShipGrant === 'function') setTimeout(() => { if (state && state.superior) superiorMaybeAutoOfferShipGrant(); }, 980);   // v3.9.63 — 입항 시 상관의 선제 함선 하사 팝업
   // v3.9.38 — 입항 시 옛 상관 실제 항해 위치 동기화 후 재회 확인
   if (typeof updateFormerSuperiorsMovement === 'function') updateFormerSuperiorsMovement();
   // v3.9.36 — 옛 상관 재회 이벤트: 해당 항구 재입항 시 (60일 쿨다운 · 다른 모달 없을 때)
@@ -9772,6 +9773,8 @@ function closeGenericModal(opts){
   }, 420);
   // v3.9.62 — (역사 이벤트 모달 등이 닫힌 뒤) 대기 중인 어명 도착 팝업 1회 자동 오픈
   setTimeout(() => { if (state && typeof royalEdictFlushPendingPopup === 'function') royalEdictFlushPendingPopup(); }, 520);
+  // v3.9.63 — 상관의 선제 함선 하사 팝업: 공적 문턱을 넘었고 다른 모달이 없으면 상관이 먼저 부른다 (1회)
+  setTimeout(() => { if (state && typeof superiorMaybeAutoOfferShipGrant === 'function') superiorMaybeAutoOfferShipGrant(); }, 620);
   // v3.9.53 — 원스토어 전면광고: 해전·공성 결과 / 일기토 결과 / 역사 이벤트 / 챕터 완료 모달을 닫은 직후에만
   //   (입항 제외 · 600ms 뒤 busy 재검사 — 그 사이 다른 모달이 떠 있으면 건너뜀 · 텀 600초·일 3회·초반 보호·빈 지면 미호출)
   if (typeof ostAdScheduleInterstitial === 'function'){
@@ -10206,11 +10209,11 @@ const BT_FAME_GRADE_LABEL = { low:'낮음', mid:'보통', high:'높음', admiral
 const BT_FAME_GRADE_IDX = { low:0, mid:1, high:2, admiral:3 };
 const BT_FLEET_SIZE_BY_GRADE = {
   merchant: { low:2, mid:2, high:3, admiral:3 },
-  treasure: { low:2, mid:3, high:4, admiral:5 },
-  combat:   { low:2, mid:3, high:4, admiral:5 },
-  raider:   { low:2, mid:2, high:3, admiral:4 }
+  treasure: { low:2, mid:3, high:4, admiral:6 },
+  combat:   { low:2, mid:3, high:5, admiral:7 },
+  raider:   { low:2, mid:2, high:3, admiral:5 }
 };
-const BT_FLEET_SIZE_CAP = { merchant:3, treasure:5, combat:7, raider:4 };
+const BT_FLEET_SIZE_CAP = { merchant:3, treasure:7, combat:10, raider:6 };
 const BT_REGION_DANGER = { ea:1, sea:2, in:2, mea:1, eu:2, am:2, oc:1 };
 const BT_DIFF_LABEL = ['매우 쉬움', '쉬움', '보통', '어려움', '매우 어려움'];
 const BT_HERO_FAME = { drake:{ fame:92, merit:90 }, ralegh:{ fame:86, merit:82 }, maurits:{ fame:84, merit:80 }, konishi:{ fame:84, merit:80 }, kato:{ fame:80, merit:78 } };
@@ -10319,6 +10322,8 @@ function btFleetPlan(kind, enemyName, opts, enemyCom){
   const base = (BT_FLEET_SIZE_BY_GRADE[fleetType] || BT_FLEET_SIZE_BY_GRADE.combat)[grade];
   let total = base + cond.bonus + (boss ? 1 : 0);
   if (pShips === 1) total = Math.min(total, 3);
+  if (pShips <= 2 && grade !== 'admiral' && !boss) total = Math.min(total, 4);   // v3.9.63 — 초반 보호 (2척 이하 · 대제독·보스 제외)
+  if (grade === 'admiral' && fleetType === 'combat' && pShips >= 6) total = Math.min(BT_FLEET_SIZE_CAP.combat, total + Math.min(2, Math.floor((pShips - 5) / 2)));   // v3.9.63 — 총사령관 대함대 6척+ 강적 대제독 최대 10척까지 스케일링
   total = Math.max(1, Math.min(BT_FLEET_SIZE_CAP[fleetType] || 7, total));
   const dIdx = BT_FAME_GRADE_IDX[grade] || 0;
   const diff = Math.max(1, Math.min(5, Math.round(1 + (total - 2) * 0.5 + dIdx * 0.4 + (ti.diffAdj || 0))));
@@ -15115,6 +15120,8 @@ function superiorPromoteTo(s, before, after){
   state.history = state.history || [];
   state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type: 'promotion', text: `🎖 ${r.name}로 승진 — ${s.name}의 총애 (공적 ${s.merit} · 복무 ${superiorServiceDays(s)}일)` });
   refreshSuperiorLine();
+  // v3.9.63 — 승진 직후 다른 모달이 없으면 상관이 먼저 내리는 함선 하사 팝업 (공적 문턱 충족 시)
+  try { if (typeof setTimeout === 'function') setTimeout(() => { if (state && state.superior === s && typeof superiorMaybeAutoOfferShipGrant === 'function') superiorMaybeAutoOfferShipGrant(); }, 80); } catch (e){}
   return r;
 }
 function superiorAddMerit(n){
@@ -15236,7 +15243,6 @@ function superiorMainHtml(){
       <button class="paper-btn sv-act" id="sv-act-independent" ${(afford && _canMeet) ? '' : 'disabled'} onclick="superiorIndependence()"><span class="lb">🚢 독립 허가</span><span class="sub ${(afford && _canMeet) ? 'ok' : 'no'}">${!_canMeet ? '복귀 시 허가' : (via === 'merit' ? '총사령관 · 가능!' : via === 'silver' ? `은화 ${fmt(SUPERIOR_INDEP_SILVER)} 가능!` : `공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일`)}</span></button>
       <button class="paper-btn sv-act" id="sv-act-coup" ${_canMeet ? '' : 'disabled'} onclick="superiorCoupDuel()"><span class="lb">⚔ 하극상·반란</span><span class="sub ${_canMeet ? '' : 'no'}">${_canMeet ? '일기토' : '대면 필요'}</span></button>
       <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 야간 이탈</span><span class="sub ${_canMeet ? 'no' : 'ok'}">${_canMeet ? '발각 위험 40%' : '감시 없음 · 즉시 탈주'}</span></button>
-      ${_grant.ok ? `<button class="paper-btn sv-act" id="sv-act-grant-ship" onclick="superiorShipGrantOffer()"><span class="lb">🎁 함선 하사 수령</span><span class="sub ok">${esc(_grant.nextShip)} · 예비 함대 ${_pool.length}척</span></button>` : ''}
     </div>
     ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 상관에게 복귀 (${esc(_supPortName)})</b><div class="ps-sub ok">항로 설정 · 이동 — 입항하면 ⚓ 상관 동행 출항 가능</div></button><div class="ps-note" id="sv-sup-away-note">⚠ 상관은 지금 <b>${esc(_supPortName)}</b>에 정박 중 — 그 항구로 돌아가야 상관 동행 원정을 출항할 수 있다.</div>` : ''}
     ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>단독 파견(개인 임무)</b>은 <b>편대장</b> 승진 시 해금 — 공적 ${SUPERIOR_RANKS[2].min} · 복무 ${SUPERIOR_RANKS[2].days}일. 지금은 <b>⚓ 상관 동행 (원정 출항)</b>으로 공적을 쌓으세요.</div>` : ''}
@@ -15244,7 +15250,7 @@ function superiorMainHtml(){
     ${_unlocked && !m ? (_pendingHand ? `<div class="ps-note" id="sv-handdown-wait">📜 하달 대기 — <b>${esc(s.pendingHanddown.label)}</b> · <b>📋 개인 임무</b>를 눌러 수락·보류를 결정하라.</div>` : `<div class="ps-note" id="sv-handdown-wait">📜 개인 임무 하달 대기 — <b>⚓ 상관 동행</b>으로 항구 기착·전투를 함께하면 함장이 가끔 개인 임무를 하달한다.${_handReady ? ' (지금 하달 가능)' : ''}</div>`) : ''}
     ${m ? `<div class="ps-note" id="sv-handdown-note">📜 함장 하달: <b>${esc(m.label)}</b> — ⚓ 상관 동행 중에도 기착·보고가 그대로 진행된다.</div>` : ''}
     ${_grantFlash ? `<div class="bt-res-loot" id="sv-grant-result">${esc(_grantFlash)}</div>` : ''}
-    <div class="ps-note" id="sv-fleet-pool">🚢 예비 함대 <b id="sv-fleet-pool-n">${_pool.length}척</b>${_pool.length ? ' — ' + esc(_pool.join(' · ')) : ' (비어 있음)'}${_grant.ok ? ` · <b id="sv-fleet-pool-ok">🎁 ${esc(_grant.nextShip)} 하사 가능</b>` : (typeof _grant.hint === 'string' && _grant.hint ? ' · ' + esc(_grant.hint) : '')}</div>
+    <div class="ps-note" id="sv-fleet-pool">🚢 예비 함대 <b id="sv-fleet-pool-n">${_pool.length}척</b>${_pool.length ? ' — ' + esc(_pool.join(' · ')) : ' (비어 있음)'}${_grant.ok ? ` · <b id="sv-fleet-pool-ok">🎁 ${esc(_grant.nextShip)} 하사 예정 — 상관이 먼저 부른다</b>` : (typeof _grant.hint === 'string' && _grant.hint ? ' · ' + esc(_grant.hint) : '')}</div>
     <div class="ps-note" id="sv-rule-note">활동 반경: <b>${(function(){ const i = _rankIdx; return i === 0 ? '근거리 (상관 권역 약 20일 — 갑판장 승진 시 확장)' : i === 1 ? '중거리 (인접 권역 약 35일 — 편대장 승진 시 전 세계 해금)' : '전 세계 자유 항해'; })()}</b> · 기함 지휘: <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>독립 조건: <b>총사령관</b>(공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일, 지원금 +200냥) 또는 <b>편대장 이상</b> + 은화 ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` 다음 승진 <b>${nextRank.name}</b>까지 공적 ${_nextMeritNeed} · 복무 ${_nextDaysNeed}일.` : ' 최고 직급 — 독립 허가 가능.'}</div>`;
 }
 
@@ -17047,16 +17053,20 @@ function superiorGiftShip(faction){
 /* ============================================================================
    v3.9.59 — 상관 예비 함대(s.fleetPool) + 직급·신뢰 기반 함선 하사
    · 예비 함대: 선종 이름 배열 · 상한 8척 · undefined → 세력·명성 기준 기본 1~3척 ([] 빈 배열은 그대로 유지)
+   · v3.9.63 — 날짜 쿨다운 제거 → 공적 누적 문턱(s.lastShipGrantMerit)
    · 하사 조건: 부하 신분 · 갑판장 이상 · 보유 함선 < 직급 지휘 한도(getCommandLimit) · 예비 함대 2척 이상
-                · 직급별 신뢰(갑판장 55 · 편대장 45 · 부제독 35 · 총사령관 25) · 10일 쿨다운(s.lastShipGrantDay)
-   · 수락: 예비 함대 −1척 · state.ships +1척 · 쿨다운 · 연대기 / 사양: 공적 +12 · 신뢰 +4 · 쿨다운 · 연대기
+                · 직급별 신뢰(갑판장 55 · 편대장 45 · 부제독 35 · 총사령관 25)
+                · 1차(마지막 하사 기록 없음)는 현재 직급 공적 문턱 도달 시 · 이후에는 (공적 − lastShipGrantMerit) >= 직급별 간격
+   · 수락: 예비 함대 −1척 · state.ships +1척 · lastShipGrantMerit = 현재 공적 · 연대기
+   · 사양: lastShipGrantMerit = 현재 공적 · 신뢰 +6 (공적 보상 없음) · 연대기
+   · 플레이어가 누르는 수령 버튼 없음 — 조건 충족 + 다른 모달이 닫히면 superiorMaybeAutoOfferShipGrant() 가 상관의 선제 팝업을 띄운다
 ============================================================================ */
 const SUPERIOR_FLEET_POOL_MAX = 8;
 const SUPERIOR_FLEET_POOL_MIN_FOR_GRANT = 2;
 const SUPERIOR_SHIP_GRANT_TRUST = [999, 55, 45, 35, 25];   // 견습(0) 불가 · 갑판장 55 · 편대장 45 · 부제독 35 · 총사령관 25
-const SUPERIOR_SHIP_GRANT_COOLDOWN = 10;                  // 10일
-const SUPERIOR_SHIP_GRANT_DECLINE_MERIT = 12;
-const SUPERIOR_SHIP_GRANT_DECLINE_TRUST = 4;
+const SUPERIOR_SHIP_GRANT_MERIT_STEP = [99999, 250, 300, 400, 500];   // v3.9.63 — 직급별 하사 공적 간격 (견습 불가 · 갑판장 250 · 편대장 300 · 부제독 400 · 총사령관 500)
+const SUPERIOR_SHIP_GRANT_DECLINE_MERIT = 0;              // v3.9.63 — 사양 시 공적 보상 제거 (공적 파밍 루프 방지)
+const SUPERIOR_SHIP_GRANT_DECLINE_TRUST = 6;              // v3.9.63 — 사양 시 신뢰 +6
 function superiorShipCost(nm){
   const sh = (typeof SHIPS_MASTER !== 'undefined') ? SHIPS_MASTER.find(x => x.name === nm) : null;
   return sh ? (sh.cost || 0) : 0;
@@ -17095,8 +17105,14 @@ function superiorShipGrantInfo(sup){
   const cap = (typeof getCommandLimit === 'function') ? getCommandLimit(state) : Infinity;
   const needTrust = SUPERIOR_SHIP_GRANT_TRUST[r];
   const trust = Math.round(s.trust || 0);
-  const last = (s.lastShipGrantDay == null) ? null : s.lastShipGrantDay;
-  const cdLeft = (last == null) ? 0 : Math.max(0, SUPERIOR_SHIP_GRANT_COOLDOWN - ((state.dayCount || 0) - last));
+  // v3.9.63 — 날짜 쿨다운 → 공적 누적 문턱 (구세이브: lastShipGrantMerit 없고 이미 하사 기록이 있으면 현재 공적으로 보정)
+  if (s.lastShipGrantMerit === undefined) s.lastShipGrantMerit = (s.lastShipGrantDay != null) ? (s.merit || 0) : null;
+  const merit = s.merit || 0;
+  const lastMerit = (s.lastShipGrantMerit == null) ? null : s.lastShipGrantMerit;
+  const meritStep = SUPERIOR_SHIP_GRANT_MERIT_STEP[r];
+  const sinceMerit = (lastMerit == null) ? null : Math.max(0, merit - lastMerit);
+  const meritNeed = (lastMerit == null) ? 0 : Math.max(0, meritStep - sinceMerit);
+  const meritOk = (lastMerit == null) ? (r >= 1 && merit >= SUPERIOR_RANKS[r].min) : (sinceMerit >= meritStep);
   const underCap = (cap === Infinity) ? true : shipsN < cap;
   let nextShip = null;   // 예비 함대에서 가장 값진 한 척 (동가면 나중에 들어온 배)
   pool.forEach(nm => { if (!nextShip || superiorShipCost(nm) >= superiorShipCost(nextShip)) nextShip = nm; });
@@ -17105,11 +17121,11 @@ function superiorShipGrantInfo(sup){
   else if (!underCap){ reason = 'cap'; hint = `보유 함선 ${shipsN}척 — ${SUPERIOR_RANKS[r].name} 지휘 한도 ${cap}척 도달`; }
   else if (poolN < SUPERIOR_FLEET_POOL_MIN_FOR_GRANT){ reason = 'pool'; hint = `예비 함대 ${poolN}척 — ${SUPERIOR_FLEET_POOL_MIN_FOR_GRANT}척 이상이면 하사`; }
   else if (trust < needTrust){ reason = 'trust'; hint = `신뢰 ${trust}/${needTrust} — ${SUPERIOR_RANKS[r].name} 하사 문턱`; }
-  else if (cdLeft > 0){ reason = 'cooldown'; hint = `다음 하사까지 ${cdLeft}일`; }
-  return { ok: !reason, reason, hint, rankIdx: r, needTrust, trust, shipsN, cap, poolN, cdLeft, nextShip, underCap };
+  else if (!meritOk){ reason = 'merit'; hint = `다음 하사까지 공적 ${meritNeed} 필요`; }
+  return { ok: !reason, reason, hint, rankIdx: r, needTrust, trust, shipsN, cap, poolN, nextShip, underCap, merit, lastShipGrantMerit: lastMerit, meritStep, meritNeed, meritOk, sinceMerit };
 }
-function superiorShipGrantLine(s, nm){   // 상관의 입으로 하는 제안 한마디
-  return `${nm} 한 척은 내 예비 함대에 두었던 배다. 이제 네가 스스로 함대를 꾸릴 때가 됐으니, 이 배를 맡아라.`;
+function superiorShipGrantLine(s, nm){   // 상관의 입으로 하는 제안 한마디 (v3.9.63 — 공적을 치하하며 먼저 내리는 격식 있는 톤)
+  return `그간 세운 공적이 크다. 내 예비 함대에 두었던 ${josa(nm, '을/를')} 네게 맡기마.`;
 }
 function superiorShipGrantHtml(){
   const s = state && state.superior; if (!s) return '';
@@ -17137,10 +17153,10 @@ function superiorShipGrantHtml(){
       <div><span>하사 후</span><b>예비 ${gi.poolN - 1}척 · 내 ${gi.shipsN + 1}척</b></div>
     </div>
     <div class="tiny" id="sv-grant-desc">${esc(sh.desc || '')}</div>
-    <div class="ps-note" id="sv-grant-note">수락하면 <b>${esc(nm)}</b>이 내 함대에 편입된다 (예비 함대 −1척 · 다음 하사까지 ${SUPERIOR_SHIP_GRANT_COOLDOWN}일). 사양하면 공적 +${SUPERIOR_SHIP_GRANT_DECLINE_MERIT} · 신뢰 +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST} · 다음 하사까지 ${SUPERIOR_SHIP_GRANT_COOLDOWN}일.</div>
+    <div class="ps-note" id="sv-grant-note">받으면 <b>${esc(nm)}</b>이 내 함대에 편입된다 (예비 함대 −1척 · 다음 하사까지 공적 ${SUPERIOR_SHIP_GRANT_MERIT_STEP[gi.rankIdx]} 필요). 사양하면 신뢰 +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST} · 다음 하사까지 공적 ${SUPERIOR_SHIP_GRANT_MERIT_STEP[gi.rankIdx]} 필요.</div>
     <div class="ps-acts two">
-      <button class="paper-btn ps-btn primary" id="sv-grant-accept" onclick="superiorShipGrantAccept()"><b>🎁 하사 수령</b><div class="ps-sub ok">${esc(nm)} — 내 함대 편입</div></button>
-      <button class="paper-btn ps-btn" id="sv-grant-decline" onclick="superiorShipGrantDecline()"><b>🫡 사양</b><div class="ps-sub">공적 +${SUPERIOR_SHIP_GRANT_DECLINE_MERIT} · 신뢰 +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST}</div></button>
+      <button class="paper-btn ps-btn primary" id="sv-grant-accept" onclick="superiorShipGrantAccept()"><b>받겠습니다</b><div class="ps-sub ok">${esc(nm)} — 내 함대 편입</div></button>
+      <button class="paper-btn ps-btn" id="sv-grant-decline" onclick="superiorShipGrantDecline()"><b>사양하겠습니다</b><div class="ps-sub">신뢰 +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST}</div></button>
     </div>`;
 }
 function superiorShipGrantOffer(){   // 예비 함대에서 한 척 제안 (전투 결과창 위에 뜰 때는 상관 모달을 위로 올린다)
@@ -17153,11 +17169,24 @@ function superiorShipGrantOffer(){   // 예비 함대에서 한 척 제안 (전�
   openSuperiorModal('grant');
   return true;
 }
-function superiorShipGrantOfferHtml(){   // 나포선 자동 인계 직후 결과창의 하사 제안 1줄 + 버튼
+function superiorShipGrantOfferHtml(){   // v3.9.63 — 나포선 자동 인계 직후 결과창에는 버튼 없이 1줄 알림만 (상관이 먼저 부른다)
   const s = state && state.superior; if (!s) return '';
   const gi = superiorShipGrantInfo(s);
   if (!gi.ok || !gi.nextShip) return '';
-  return `<div class="bt-res-loot" id="bt-ship-grant-offer"><b>🎁 함선 하사 제안</b> — ${esc(s.name)}: “${esc(superiorShipGrantLine(s, gi.nextShip))}” <button class="small primary" id="bt-grant-ship-btn" onclick="superiorShipGrantOffer()">🎁 ${esc(gi.nextShip)} 하사받기</button></div>`;
+  return `<div class="bt-res-loot" id="bt-ship-grant-offer">🎁 상관이 공적을 치하하며 함선 하사를 준비하고 있다 — ${esc(gi.nextShip)}</div>`;
+}
+/* v3.9.63 — 상관의 선제 함선 하사 팝업: 공적 문턱을 넘었고 다른 모달이 닫혔을 때 상관이 먼저 부른다 (1회) */
+function superiorMaybeAutoOfferShipGrant(){
+  if (!state || !state.superior) return false;
+  if (state.captivity || state.pendingDeath) return false;
+  const s = state.superior;
+  const gi = superiorShipGrantInfo(s);
+  if (!gi.ok || !gi.nextShip) return false;
+  if (document.querySelector('.modal-overlay.show')) return false;   // 다른 모달이 떠 있으면 그 모달이 닫힐 때 다시 시도
+  const ms = document.getElementById('modal-superior');
+  if (ms && ms.classList.contains('show')) return false;
+  openSuperiorModal('grant');
+  return true;
 }
 function superiorShipGrantAccept(){
   const s = state && state.superior; if (!s) return false;
@@ -17167,7 +17196,7 @@ function superiorShipGrantAccept(){
   const pool = superiorFleetPoolEnsure(s);
   const idx = pool.indexOf(nm); if (idx >= 0) pool.splice(idx, 1);
   if (typeof crewPushShip === 'function') crewPushShip(nm); else { state.ships = state.ships || []; state.ships.push(nm); }
-  s.lastShipGrantDay = state.dayCount || 0;
+  s.lastShipGrantMerit = s.merit || 0;   // v3.9.63 — 공적 누적 문턱 (이 공적에서 다음 간격만큼 다시 쌓여야 한다)
   const flash = `🎁 ${s.name}의 하사 — ${nm} 내 함대 편입 (예비 함대 ${pool.length}척 · 내 함대 ${(state.ships || []).length}척)`;
   v35History('ship-grant', `🎁 상관 ${s.name}에게 ${nm} 하사받음 — 예비 함대 ${pool.length}척 · 내 함대 ${(state.ships || []).length}척`);
   addLog(flash);
@@ -17186,15 +17215,13 @@ function superiorShipGrantDecline(){
   const s = state && state.superior; if (!s) return false;
   const gi = superiorShipGrantInfo(s);
   if (!gi.ok){ toast('🎁 지금은 하사 제안이 없다 — ' + (gi.hint || ''), 2400); return false; }
-  s.lastShipGrantDay = state.dayCount || 0;
-  const up = (typeof superiorAddMerit === 'function') ? superiorAddMerit(SUPERIOR_SHIP_GRANT_DECLINE_MERIT) : null;
+  s.lastShipGrantMerit = s.merit || 0;   // v3.9.63 — 수락·사양 모두 기록 (공적이 다시 쌓이기 전에는 재발동 0)
   s.trust = clamp((s.trust || 0) + SUPERIOR_SHIP_GRANT_DECLINE_TRUST, 0, 100);
-  const flash = `🫡 ${s.name}의 함선 하사 사양 — 공적 +${SUPERIOR_SHIP_GRANT_DECLINE_MERIT} · 신뢰 +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST}`;
+  const flash = `🫡 ${s.name}의 함선 하사 사양 — 신뢰 +${SUPERIOR_SHIP_GRANT_DECLINE_TRUST}`;
   v35History('ship-grant-decline', flash);
   addLog(flash);
   sfx('bell');
   toast(flash, 2800);
-  if (up && typeof checkRank === 'function') checkRank(true);
   if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
   renderHUD(true); saveGame(true);
   const gm = document.getElementById('modal-generic');
@@ -18997,7 +19024,8 @@ function superiorAfterLoad(){
     if (s.handdownRefusals == null) s.handdownRefusals = 0;
     if (!Array.isArray(s.recentStops)) s.recentStops = [];
     superiorFleetPoolEnsure(s);   // v3.9.59 — 예비 함대 (구세이브 undefined → 세력·명성 1~3척 · [] 빈 배열은 그대로)
-    if (s.lastShipGrantDay === undefined) s.lastShipGrantDay = null;   // v3.9.59 — 함선 하사 10일 쿨다운
+    // v3.9.63 — 함선 하사 공적 누적 문턱 (구세이브: 이미 하사한 적이 있으면 현재 공적으로 세팅해 중복 하사 방지)
+    if (s.lastShipGrantMerit === undefined) s.lastShipGrantMerit = (s.lastShipGrantDay != null) ? (s.merit || 0) : null;
     if (s.voyageBattle === undefined) s.voyageBattle = null;
     // v3.9.18 — 동행 원정(companionVoyage) 세이브 호환: 유형·완주 보너스·정박 상태 기본값
     if (s.companionVoyage){
