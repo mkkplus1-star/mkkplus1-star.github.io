@@ -9155,6 +9155,7 @@ function finishPrologue(){
   revealAt(state.player.x, state.player.y, Math.max(sightRadius() * 2.2, 130), true);
   state.lastReveal = [state.player.x, state.player.y];
   renderHUD(true); drawMap(); drawMinimap(); saveGame(true);
+  if (typeof prologue1580MaybeOpen === 'function' && prologue1580MaybeOpen()) return;   // v3.9.72 — Yi Sun-sin 1580 land prologue (3 chapters → joins the sea)
   if (!state.superior){
     
     state.mission = { stage:'done', accepted:true, mentor: null };
@@ -37677,6 +37678,11 @@ function campaignVoyagePick(idx){
                · peacetime special courier (!hist) draws only from sweep·scout·supply · wartime (state.imjinWar) or with a hostile target keeps all 4
                · a peacetime sweep uses pirate / sea-raider sweep wording (pirate naval victories also count +1)
    · Accept / defer · completion: royal grant of Ducats · great merit · renown (+trust) · chronicle entry · 120-day cooldown (90 in war)
+   · v3.9.72 — royal edict reported through the superior · written dispatch:
+       - independent (!state.superior): direct report to the Royal Court · immediate settlement (as before)
+       - subordinate (state.superior) face to face (superiorWithSuperior): immediate report via superior · settlement (log and result card say 'Report via superior')
+       - subordinate and apart: no immediate settlement → (1) 📍 sail to the superior port and report face to face (2) ✉️ send a written dispatch (courier) → auto settlement after 3~14 days by distance
+         · re.pendingReport = { ed, sentDay, dueDay, estDays, portId } · no duplicate report/claim before settlement · gunpowder supply deducted exactly once (ed.powderPaid)
 ============================================================================ */
 const ROYAL_EDICT_COOLDOWN_DAYS = 120;        // v3.9.62 — peacetime cooldown after completion (about 4 months; was 25)
 const ROYAL_EDICT_WAR_COOLDOWN_DAYS = 90;     // v3.9.62 — wartime (state.imjinWar) cooldown after completion
@@ -37826,6 +37832,8 @@ function royalEdictEnsureState(){
   if (typeof re.cycle !== 'number') re.cycle = 0;
   if (re.lastIssuedDay === undefined) re.lastIssuedDay = null;
   if (re.popupPending === undefined) re.popupPending = false;
+  if (re.pendingReport === undefined) re.pendingReport = null;   // v3.9.72 — written dispatch (courier) in transit (legacy saves safe)
+  if (re.pendingCard === undefined) re.pendingCard = null;       // v3.9.72 — completion result card held behind another modal
   // v3.9.62 — legacy save / rank change safety: a pending unaccepted offer that no longer fits the chain is silently dropped.
   //   (rank 0/1 old save pending offer → cleared; an already-accepted active edict stays and resolves/expires harmlessly)
   if (re.offer){
@@ -38012,7 +38020,7 @@ function royalEdictFlushPendingPopup(){
 function royalEdictIssue(reason, opts){
   opts = opts || {};
   const re = royalEdictEnsureState(); if (!re) return null;
-  if (re.active || re.offer) return null;
+  if (re.active || re.offer || re.pendingReport) return null;   // v3.9.72 — no new issue while a written dispatch is in transit
   const ch = royalEdictChannel(); if (!ch) return null;
   const ed = royalEdictBuildOffer(opts);
   if (!ed) return null;
@@ -38030,14 +38038,14 @@ function royalEdictIssue(reason, opts){
 function royalEdictOnHistoryEvent(evId){
   const hit = royalEdictHistoryFor(evId); if (!hit) return null;
   const re = royalEdictEnsureState(); if (!re) return null;
-  if (re.active || re.offer) return null;          // one edict at a time — wait for the next one
+  if (re.active || re.offer || re.pendingReport) return null;          // one edict at a time — wait for the next one
   if (!royalEdictChannel()) return null;           // below the rank threshold
   return royalEdictIssue(hit.reason, { hist: hit, eventId: evId });
 }
 /* v3.9.62 — Priority 2: peacetime ultra-rare supplement (cooldown 120/90 + 180 days since last issue + 18% arrival/weekly roll) */
 function royalEdictRareEligible(){
   const re = royalEdictEnsureState(); if (!re) return false;
-  if (re.active || re.offer) return false;
+  if (re.active || re.offer || re.pendingReport) return false;
   if (!royalEdictChannel()) return false;
   const day = state.dayCount || 0;
   if (day < (re.cooldownUntilDay || 0)) return false;
@@ -38115,14 +38123,66 @@ function royalEdictDefer(){
   if (typeof saveGame === 'function') saveGame(true);
   return true;
 }
-function royalEdictClaim(){
-  const re = royalEdictEnsureState(); if (!re || !re.active) return false;
-  const ed = re.active;
-  if (!royalEdictCanClaim(ed)){
-    toast(ed.type === 'supply' ? ('Need ' + ed.need + ' gunpowder (holding ' + Math.round(state.powder || 0) + ')') : ('Objective not yet met — ' + royalEdictProgressShort(ed)), 2600);
-    return false;
+/* ---------- v3.9.72 — superior-routed report · written dispatch (courier) ---------- */
+/* subordinate (state.superior) and away from the superior (not docked at the same port, not sailing together) */
+function royalEdictSuperiorApart(){
+  if (!state || !state.superior) return false;
+  if (typeof superiorWithSuperior !== 'function') return false;
+  return !superiorWithSuperior(state.superior);
+}
+function royalEdictSuperiorPort(){
+  try {
+    if (!state || !state.superior) return null;
+    const id = (typeof superiorCurrentPortId === 'function') ? superiorCurrentPortId(state.superior) : (state.superior.portId || state.superior.homePortId);
+    return id ? getPort(id) : null;
+  } catch (e){ return null; }
+}
+/* v3.9.72 — written dispatch (courier) travel days: distance from here to the superior's port → 3~14 days */
+function royalEdictLetterDays(){
+  const hp = royalEdictSuperiorPort();
+  let km = 0;
+  try {
+    if (hp && state.player && isFinite(state.player.x) && isFinite(state.player.y) && isFinite(hp.dockX) && isFinite(hp.dockY)){
+      km = Math.round(wDist(state.player.x, state.player.y, hp.dockX, hp.dockY) * ((typeof kmPerPxAt === 'function') ? kmPerPxAt(state.player.x, state.player.y) : 1));
+    }
+  } catch (e){ km = 0; }
+  if (!km || !isFinite(km)) km = 600;
+  return clamp(Math.ceil(km / 160), 3, 14);
+}
+function royalEdictPending(){ const re = royalEdictEnsureState(); return (re && re.pendingReport) ? re.pendingReport : null; }
+function royalEdictViaLabel(via, supName){
+  if (via === 'viaSuperior') return 'Report via superior' + (supName ? ' — ' + supName : '');
+  if (via === 'letter') return 'Written dispatch arrived' + (supName ? ' — courier report to ' + supName : '');
+  return 'Direct report to the Royal Court';
+}
+function royalEdictResultCardHtml(ed, info){
+  info = info || {};
+  const via = info.via || 'direct';
+  return `<div class="bt-res ps-result re-panel" id="re-result" data-state="done" data-channel="${esc(ed.channel)}" data-type="${esc(ed.type)}" data-via="${esc(via)}">
+      <div class="bt-res-hero">👑 <b>${esc(info.who || '')}</b>'s ${esc(info.kind || '')} completed — ${esc(ed.label)}</div>
+      <div class="bt-res-grid">
+        <div><span>Report route</span><b id="re-rew-via">${esc(info.viaTxt || royalEdictViaLabel(via, ''))}</b></div>
+        <div><span>Royal grant</span><b id="re-rew-silver">+${fmt(ed.rewardSilver)} Ducats</b></div>
+        <div><span>Great merit</span><b id="re-rew-merit">+${ed.rewardMerit}</b></div>
+        <div><span>Renown</span><b id="re-rew-rep">+${ed.rewardRep}${state.superior ? '' : ' (+3)'}</b></div>
+        <div><span>Trust</span><b id="re-rew-trust">${state.superior ? '+' + ed.rewardTrust : '—'}</b></div>
+        <div><span>Chain</span><b>${esc(ed.chain)}</b></div>
+      </div>
+      <div class="bt-res-loot" id="re-result-line">${esc(info.line || '')}</div>
+      ${info.up ? `<div class="bt-res-loot" id="re-promotion"><b>🎖 Promotion!</b> ${esc(info.up.name)}</div>` : ''}
+    </div>`;
+}
+/* v3.9.72 — royal edict settlement (single path) · via: 'viaSuperior' (face-to-face) | 'letter' (written dispatch arrived) | 'direct' (independent) */
+function royalEdictSettle(ed, opts){
+  opts = opts || {};
+  const re = royalEdictEnsureState(); if (!re || !ed) return false;
+  const via = opts.via || (state.superior ? 'viaSuperior' : 'direct');
+  const _supName = (state.superior && state.superior.name) || '';
+  // v3.9.72 — gunpowder supply is deducted exactly once (skip when already paid on sending the written dispatch, ed.powderPaid)
+  if (ed.type === 'supply' && !ed.powderPaid){
+    state.powder = Math.max(0, (state.powder || 0) - ed.need);
+    ed.powderPaid = true;
   }
-  if (ed.type === 'supply') state.powder = Math.max(0, (state.powder || 0) - ed.need);
   state.silver = (state.silver || 0) + ed.rewardSilver;
   state.reputation = (state.reputation || 0) + ed.rewardRep;
   let _up = null;
@@ -38139,7 +38199,8 @@ function royalEdictClaim(){
   const m = royalEdictMonarch();
   const _who = royalEdictWho(m);
   const _kind = ed.channel === 'chikryeong' ? 'Royal Edict' : 'Royal Order';
-  const line = '👑 ' + _who + '\'s ' + _kind + ' completed — ' + ed.label + ' · royal grant +' + fmt(ed.rewardSilver) + ' Ducats · great merit +' + ed.rewardMerit + ' · renown +' + ed.rewardRep + (state.superior ? ' · trust +' + ed.rewardTrust : '');
+  const _viaTxt = royalEdictViaLabel(via, _supName);
+  const line = '👑 ' + _who + '\'s ' + _kind + ' completed — ' + ed.label + ' · ' + _viaTxt + ' · royal grant +' + fmt(ed.rewardSilver) + ' Ducats · great merit +' + ed.rewardMerit + ' · renown +' + ed.rewardRep + (state.superior ? ' · trust +' + ed.rewardTrust : '');
   addLog(line);
   state.history = state.history || [];
   state.history.push({ day: state.dayCount || 0, date: `${state.year}.${state.month}.${state.day}`, type:'royal', text: line });
@@ -38150,28 +38211,117 @@ function royalEdictClaim(){
   re.cooldownUntilDay = (state.dayCount || 0) + royalEdictCooldownDays();   // v3.9.62 — 120 days (90 in war)
   if (typeof checkRank === 'function') checkRank(true);
   if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
-  // completion result card
-  const html = `<div class="bt-res ps-result re-panel" id="re-result" data-state="done" data-channel="${esc(ed.channel)}" data-type="${esc(ed.type)}">
-      <div class="bt-res-hero">👑 <b>${esc(_who)}</b>'s ${esc(_kind)} completed — ${esc(ed.label)}</div>
-      <div class="bt-res-grid">
-        <div><span>Royal grant</span><b id="re-rew-silver">+${fmt(ed.rewardSilver)} Ducats</b></div>
-        <div><span>Great merit</span><b id="re-rew-merit">+${ed.rewardMerit}</b></div>
-        <div><span>Renown</span><b id="re-rew-rep">+${ed.rewardRep}${state.superior ? '' : ' (+3)'}</b></div>
-        <div><span>Trust</span><b id="re-rew-trust">${state.superior ? '+' + ed.rewardTrust : '—'}</b></div>
-        <div><span>Chain</span><b>${esc(ed.chain)}</b></div>
-        <div><span>Next edict</span><b>in ${ROYAL_EDICT_COOLDOWN_DAYS} days (war ${ROYAL_EDICT_WAR_COOLDOWN_DAYS})</b></div>
-      </div>
-      <div class="bt-res-loot" id="re-result-line">${esc(line)}</div>
-      ${_up ? `<div class="bt-res-loot" id="re-promotion"><b>🎖 Promotion!</b> ${esc(_up.name)}</div>` : ''}
-    </div>`;
-  openSimpleModal('👑 ' + _who + '\'s ' + _kind + ' completed — ' + ed.label, html);
+  // completion result card (on an automatic settlement with another modal open, keep it in pendingCard and royalEdictTick flushes it)
+  const info = { via, viaTxt: _viaTxt, who: _who, kind: _kind, line, up: _up };
+  let anyModal = false;
+  try { anyModal = !!document.querySelector('.modal-overlay.show'); } catch (e){ anyModal = false; }
+  if (opts.auto && anyModal) re.pendingCard = { ed: ed, info: info };
+  else if (typeof openSimpleModal === 'function') openSimpleModal('👑 ' + _who + '\'s ' + _kind + ' completed — ' + ed.label, royalEdictResultCardHtml(ed, info));
   if (typeof renderHUD === 'function') renderHUD(true);
   if (typeof saveGame === 'function') saveGame(true);
   return true;
 }
+/* v3.9.72 — apart report choices modal: (1) sail to the superior's port for a face-to-face report (2) send a written dispatch (courier) */
+function royalEdictReportChoices(ed){
+  ed = ed || royalEdictActive(); if (!ed || !state.superior) return false;
+  const hp = royalEdictSuperiorPort();
+  const pname = hp ? hp.name : 'the superior port';
+  const days = royalEdictLetterDays();
+  const html = `<div class="re-panel re-apart" id="re-apart" data-state="apart" data-type="${esc(ed.type)}" data-sup-port="${esc(hp ? hp.id : '')}" data-letter-days="${days}">
+      <div class="ps-note" id="re-apart-note">📍 You are apart from <b>${esc(state.superior.name)}</b> — the royal command cannot be settled right now. Sail to <b>${esc(pname)}</b> and report face to face, or send a <b>written dispatch</b> by courier.</div>
+      <div class="ps-note" id="re-apart-goal">📜 ${esc(ed.label)} · progress ${esc(royalEdictProgressShort(ed))}</div>
+      <div class="ps-acts two">
+        <button class="paper-btn ps-btn" id="re-report-travel" onclick="royalEdictReportTravel()"><b>📍 Sail to the superior port and report</b><div class="ps-sub ok">Dock at ${esc(pname)} · face-to-face settlement</div></button>
+        <button class="paper-btn ps-btn" id="re-report-letter" onclick="royalEdictSendLetter()"><b>✉️ Send written dispatch (courier)</b><div class="ps-sub">Arrives in ${days} days · auto settlement</div></button>
+      </div>
+      <button class="small paper-btn ps-back" id="re-apart-close" onclick="royalEdictCloseModal()">← Back to Royal Edict</button>
+    </div>`;
+  openSimpleModal('📜 Royal Report — via superior', html);
+  if (typeof mgCloseLock === 'function') mgCloseLock(true);   // v3.9.72 — must pick one of the two routes
+  sfx('click');
+  return true;
+}
+/* (1) sail to the superior port for a direct report — set the route; after docking royalEdictClaim() settles via superior */
+function royalEdictReportTravel(){
+  const re = royalEdictEnsureState(); const ed = re && re.active;
+  if (!ed){ toast('No royal command in progress', 2400); return false; }
+  const hp = royalEdictSuperiorPort();
+  if (!hp){ toast('Cannot find the superior port', 2400); return false; }
+  const already = (typeof playerDockedAtPort === 'function') ? playerDockedAtPort(hp.id) : (state.player.curPort === hp.id);
+  if (already){ toast('Already at ' + hp.name + ' — report from the Royal Edict panel', 2600); royalEdictCloseModal(); return false; }
+  royalEdictCloseModal();
+  if (document.getElementById('port-view') && document.getElementById('port-view').classList.contains('show') && typeof doDepartPort === 'function') doDepartPort();
+  try {
+    if (typeof superiorSailTo === 'function') superiorSailTo(hp.id);
+    else setRouteTo(hp.dockX != null ? hp.dockX : hp.x, hp.dockY != null ? hp.dockY : hp.y, hp.id);
+  } catch (e){}
+  const _supName = (state.superior && state.superior.name) || 'the superior';
+  addLog('📍 Royal report — sailing to ' + hp.name + ' to report to ' + _supName + ' face to face');
+  toast('📍 Sailing to ' + hp.name + ' — report via superior from the Royal Edict panel after docking', 3000);
+  if (typeof renderHUD === 'function') renderHUD(true);
+  if (typeof saveGame === 'function') saveGame(true);
+  return true;
+}
+/* (2) send a written dispatch (courier) — moves to re.pendingReport; royalEdictTick settles it after 3~14 days */
+function royalEdictSendLetter(){
+  const re = royalEdictEnsureState(); if (!re) return false;
+  if (re.pendingReport){ toast('✉️ A written dispatch is already on its way — it settles automatically on arrival', 2600); return false; }
+  const ed = re.active;
+  if (!ed){ toast('No royal command to send', 2200); return false; }
+  if (!royalEdictCanClaim(ed)){ toast('Objective not yet met — ' + royalEdictProgressShort(ed), 2600); return false; }
+  const hp = royalEdictSuperiorPort();
+  const days = royalEdictLetterDays();
+  // v3.9.72 — gunpowder supply is paid once, at sending time (never deducted again at settlement)
+  if (ed.type === 'supply' && !ed.powderPaid){
+    state.powder = Math.max(0, (state.powder || 0) - ed.need);
+    ed.powderPaid = true;
+  }
+  const day = state.dayCount || 0;
+  re.pendingReport = { ed: ed, sentDay: day, dueDay: day + days, estDays: days, portId: hp ? hp.id : null, portName: hp ? hp.name : '' };
+  re.active = null; re.popupPending = false;
+  const _supName = (state.superior && state.superior.name) || 'the superior';
+  const _line = '✉️ Written dispatch sent — ' + ed.label + ' → ' + _supName + (hp ? ' (' + hp.name + ')' : '') + ' · courier arrives in ' + days + ' days';
+  addLog(_line); toast('✉️ Written dispatch sent — arrives in ' + days + ' days · auto settlement', 2800);
+  sfx('click');
+  royalEdictCloseModal();
+  if (typeof renderHUD === 'function') renderHUD(true);
+  if (typeof saveGame === 'function') saveGame(true);
+  return true;
+}
+function royalEdictPendingCheck(auto){
+  const re = royalEdictEnsureState(); if (!re || !re.pendingReport) return false;
+  const pr = re.pendingReport;
+  if ((state.dayCount || 0) < (pr.dueDay || 0)) return false;
+  const ed = pr.ed;
+  re.pendingReport = null;   // cleared first — no double settlement
+  if (!ed) return false;
+  return royalEdictSettle(ed, { via: 'letter', auto: !!auto });
+}
+function royalEdictClaim(){
+  const re = royalEdictEnsureState(); if (!re) return false;
+  if (re.pendingReport){
+    toast('✉️ A written dispatch is on its way — it settles automatically on arrival (D-' + Math.max(0, (re.pendingReport.dueDay || 0) - (state.dayCount || 0)) + ')', 2600);
+    return false;
+  }
+  if (!re.active) return false;
+  const ed = re.active;
+  if (!royalEdictCanClaim(ed)){
+    toast(ed.type === 'supply' ? ('Need ' + ed.need + ' gunpowder (holding ' + Math.round(state.powder || 0) + ')') : ('Objective not yet met — ' + royalEdictProgressShort(ed)), 2600);
+    return false;
+  }
+  // v3.9.72 — subordinate and apart: no immediate settlement; open the two choices (sail to the superior port / written dispatch)
+  if (royalEdictSuperiorApart()){
+    royalEdictReportChoices(ed);
+    return false;
+  }
+  // independent (no superior) → direct report · subordinate face to face → report via superior
+  return royalEdictSettle(ed, { via: state.superior ? 'viaSuperior' : 'direct' });
+}
 function royalEdictTick(){
   const re = royalEdictEnsureState(); if (!re) return re;
   const day = state.dayCount || 0;
+  // v3.9.72 — written dispatch (courier) arrived → one automatic settlement
+  if (re.pendingReport && day >= (re.pendingReport.dueDay || 0)) royalEdictPendingCheck(true);
   if (re.active && re.active.deadlineDay && day > re.active.deadlineDay){
     const ed = re.active;
     re.active = null; re.cooldownUntilDay = day + royalEdictCooldownDays();
@@ -38187,6 +38337,16 @@ function royalEdictTick(){
     try { anyModal = !!document.querySelector('.modal-overlay.show'); } catch (e){ anyModal = false; }
     if (!anyModal) royalEdictFlushPendingPopup();
   }
+  // v3.9.72 — flush the completion result card held behind another modal
+  if (re.pendingCard && !re.active && !re.pendingReport){
+    let anyModal = false;
+    try { anyModal = !!document.querySelector('.modal-overlay.show'); } catch (e){ anyModal = false; }
+    if (!anyModal){
+      const pc = re.pendingCard; re.pendingCard = null;
+      const pcInfo = pc.info || {};
+      if (pc.ed && typeof openSimpleModal === 'function') openSimpleModal('👑 ' + (pcInfo.who || '') + '\'s ' + (pcInfo.kind || '') + ' completed — ' + pc.ed.label, royalEdictResultCardHtml(pc.ed, pcInfo));
+    }
+  }
   royalEdictRefreshHud();
   return re;
 }
@@ -38194,6 +38354,12 @@ function royalEdictTick(){
 function royalEdictHudLineHtml(){
   if (typeof state === 'undefined' || !state || !state.started) return '';
   const re = royalEdictEnsureState(); if (!re) return '';
+  const _pend = re.pendingReport;   // v3.9.72 — written dispatch (courier) in transit
+  if (_pend && _pend.ed){
+    const pe = _pend.ed; const plb = royalEdictChannelLabel(pe.channel);
+    const pst = '✉️ written dispatch in transit · D-' + Math.max(0, (_pend.dueDay || 0) - (state.dayCount || 0));
+    return `<button class="sup-line royal-edict-line" id="royal-edict-line" onclick="openRoyalEdictModal()" title="Royal Edict"><span class="sup-txt">${plb} — ${esc(pe.label)} (${esc(pst)})</span><span class="sup-cmd">Royal Edict</span></button>`;
+  }
   const ed = re.active || re.offer || royalEdictEnsureOffer();
   if (!ed) return '';
   const lb = royalEdictChannelLabel(ed.channel);
@@ -38213,7 +38379,7 @@ function royalEdictRefreshHud(){
 function royalEdictSuperiorHtml(){
   const re = royalEdictEnsureState(); if (!re) return '';
   const ch = royalEdictChannel(); if (!ch) return '';   // v3.9.62 — Midshipman · Deck Officer see no royal line in the superior modal
-  const ed = re.active || re.offer || royalEdictEnsureOffer();
+  const ed = re.active || re.offer || (re.pendingReport ? re.pendingReport.ed : null) || royalEdictEnsureOffer();
   const m = royalEdictMonarch();
   const _who = royalEdictWho(m);
   const head = ch === 'chikryeong'
@@ -38226,7 +38392,7 @@ function royalEdictSuperiorHtml(){
   }
   const st = re.active
     ? ('in progress · ' + royalEdictProgressShort(ed) + ' · D-' + Math.max(0, (ed.deadlineDay || 0) - (state.dayCount || 0)))
-    : 'awaiting acceptance';
+    : (re.pendingReport ? ('✉️ written dispatch in transit · D-' + Math.max(0, (re.pendingReport.dueDay || 0) - (state.dayCount || 0)) + ' · ' + royalEdictProgressShort(ed)) : 'awaiting acceptance');
   return `<div class="ps-note" id="sv-royal-edict">${head}<br><b>${royalEdictChannelLabel(ed.channel)}</b> — ${esc(ed.label)} · ${esc(st)} <button class="small paper-btn" id="sv-royal-edict-btn" onclick="openRoyalEdictModal()">Check</button></div>`;
 }
 /* ---------- royal edict popup (v3.9.62 — period-drama presentation) ---------- */
@@ -38236,6 +38402,18 @@ function royalEdictModalHtml(){
   const m = royalEdictMonarch();
   const _who = royalEdictWho(m);
   const portrait = (m.icon && typeof PORTRAITS !== 'undefined' && PORTRAITS[m.icon]) ? `<img class="pt-md" src="${PORTRAITS[m.icon]}" alt="">` : `<div class="pt-md pt-icon-fallback">👑</div>`;
+  const _pend = re.pendingReport;   // v3.9.72 — written dispatch (courier) in transit popup
+  if (_pend && _pend.ed){
+    const pe = _pend.ed;
+    const dleft = Math.max(0, (_pend.dueDay || 0) - (state.dayCount || 0));
+    const htmlP = `<div class="re-panel re-pending" id="re-panel" data-state="pending" data-channel="${esc(pe.channel)}" data-type="${esc(pe.type)}" data-letter-days="${_pend.estDays || 0}">
+        <div class="ps-note" id="re-pending-note">✉️ <b>Written dispatch in transit</b> — ${esc(pe.label)} · courier <b>${_pend.estDays} day(s)</b> · <b>D-${dleft}</b></div>
+        <div class="ps-note" id="re-pending-goal">📮 Destination port: <b>${esc(_pend.portName || 'the superior port')}</b> · settles automatically on arrival (royal grant +${fmt(pe.rewardSilver)} Ducats · great merit +${pe.rewardMerit} · renown +${pe.rewardRep}${state.superior ? ' · trust +' + pe.rewardTrust : ''}).</div>
+        <div class="ps-note" id="re-pending-dup">No second report or claim is possible before settlement.</div>
+        <button class="small paper-btn ps-back" id="re-close" onclick="royalEdictCloseModal()">← Close</button>
+      </div>`;
+    return { title: '📜 Royal Order — ' + _who, html: htmlP };
+  }
   const ed = re.active || re.offer || royalEdictEnsureOffer();
   if (!ed){
     const ch = royalEdictChannel();
@@ -38250,6 +38428,11 @@ function royalEdictModalHtml(){
   const lb = royalEdictChannelLabel(ch);
   const active = !!re.active;
   const claimable = active && royalEdictCanClaim(ed);
+  // v3.9.72 — subordinate and apart: no immediate settlement, two choices (sail to the superior port / written dispatch)
+  const apart = active && royalEdictSuperiorApart();
+  const supPort = apart ? royalEdictSuperiorPort() : null;
+  const supPortName = supPort ? supPort.name : 'the superior port';
+  const letterDays = apart ? royalEdictLetterDays() : 0;
   const prog = royalEdictProgressShort(ed);
   const fl = royalEdictFlavorOf(ed);
   const spr = royalEdictWho(m);
@@ -38276,8 +38459,14 @@ function royalEdictModalHtml(){
       <div class="ps-note" id="re-chain">Chain of command: <b>${esc(ed.chain)}</b> · the monarch stays at court (never sails)</div>
       ${goal}
       <div class="ps-note" id="re-progress">Progress: <b>${esc(prog)}</b>${active && ed.deadlineDay ? ` · deadline D-${Math.max(0, ed.deadlineDay - (state.dayCount || 0))}` : ''}</div>
+      ${apart ? `<div class="ps-note" id="re-apart-note">📍 You are apart from <b>${esc(state.superior.name)}</b> — completion is settled through a <b>report via superior</b> (sail to ${esc(supPortName)} and report face to face, or send a written dispatch).</div>` : ''}
       ${active
-        ? `<div class="ps-acts one"><button class="paper-btn ps-btn" id="re-claim" ${claimable ? '' : 'disabled'} onclick="royalEdictClaim()"><b>👑 Report Completion</b><div class="ps-sub ${claimable ? 'ok' : 'no'}">${claimable ? 'Royal grant · great merit · renown' : 'Objective not met — ' + esc(prog)}</div></button></div>`
+        ? (apart && claimable
+            ? `<div class="ps-acts two">
+            <button class="paper-btn ps-btn" id="re-report-travel" onclick="royalEdictReportTravel()"><b>📍 Sail to the superior port and report</b><div class="ps-sub ok">Dock at ${esc(supPortName)} · face-to-face settlement</div></button>
+            <button class="paper-btn ps-btn" id="re-report-letter" onclick="royalEdictSendLetter()"><b>✉️ Send written dispatch (courier)</b><div class="ps-sub">Arrives in ${letterDays} days · auto settlement</div></button>
+          </div>`
+            : `<div class="ps-acts one"><button class="paper-btn ps-btn" id="re-claim" ${claimable ? '' : 'disabled'} onclick="royalEdictClaim()"><b>👑 Report Completion</b><div class="ps-sub ${claimable ? 'ok' : 'no'}">${claimable ? (state.superior ? 'Report via superior · royal grant · great merit · renown' : 'Royal grant · great merit · renown') : 'Objective not met — ' + esc(prog)}</div></button></div>`)
         : `<div class="ps-acts two">
             <button class="paper-btn ps-btn" id="re-accept" onclick="royalEdictAccept()"><b>I Obey (Accept)</b><div class="ps-sub ok">Begin now · 45-day deadline</div></button>
             <button class="paper-btn ps-btn" id="re-defer" onclick="royalEdictDefer()"><b>⏸ Defer</b><div class="ps-sub">Check it again later</div></button>
@@ -38293,7 +38482,7 @@ function openRoyalEdictModal(opts){
   openSimpleModal(r.title, r.html);
   // v3.9.62 — hide the outer close button so an offer is not dismissed by accident (choose Accept or Defer)
   const cb = document.getElementById('mg-close');
-  if (cb) cb.style.display = (re && (re.offer || re.active)) ? 'none' : '';
+  if (cb) cb.style.display = (re && (re.offer || re.active || re.pendingReport)) ? 'none' : '';
   const mg = document.getElementById('modal-generic'); if (mg && mg.dataset) mg.dataset.adReason = '';
   sfx('drum');
 }
@@ -39077,6 +39266,215 @@ if (typeof window !== 'undefined'){
     portGarrisonGrade, portGarrisonSpec, portGarrisonSize, portGarrisonPower, portGarrisonBadgeHtml,
     ww_war_goods: WW_WAR_GOODS, ww_mult_target: WW_WAR_MULT_TARGET, ww_mult_near: WW_WAR_MULT_NEAR
   };
+}
+
+
+/* ============================================================================
+   part 30 (v3.9.72) — Yi Sun-sin 1580 land prologue (3 choice chapters → joins the sea)
+   · Target: state.year <= 1581 && state.player.heroId === 'yisunsin' · once right after the start (finishPrologue)
+   · No timeline lock — motifs only, not tied to the real years 1583 / 1587 / 1591
+   · Ch.1 Principle and Conflict (Balpo Manho · refusing the paulownia felling) → Ch.2 Raid on the Frontier (northern fort, field/ambush) → Ch.3 Resolve for the Sea (joins the sea)
+   · Never blocks departure: the sea is open from day one · after completion (state.prologue1580.done = true) it never shows again
+   · In choice-only sections mgCloseLock(true) hides the close button → restored on finish
+============================================================================ */
+const PROLOGUE1580_HERO = 'yisunsin';
+const PROLOGUE1580_MAX_YEAR = 1581;
+const PROLOGUE1580_TAG = '📜 1580 Land Prologue';
+
+const PROLOGUE1580 = {
+  1: {
+    tag: 'Chapter 1 · Principle and Conflict',
+    place: 'Balpo Manho, Jeolla Province — 1580',
+    text: 'You have only just taken up the post of Balpo Manho in Jeolla. Your superior\'s clerk presses you to fell the paulownia trees at once — the naval ships need timber, and plenty of it.\nBut those paulownia trees are the people\'s share. Wood for the ships and the quota for the office both come from the hands of the villagers. The demand to sign the felling order comes again.',
+    lines: [
+      { who: 'Superior\'s clerk', t: '"Orders from the naval station. Fell the paulownia today."' },
+      { who: 'Villagers of Balpo', t: '"My lord, we raised those trees with our own sweat."' }
+    ],
+    choices: [
+      { key: 'a', label: 'Hold to your principle — refuse the paulownia felling', sub: 'Renown +8 · Trust −2 · Troops +15',
+        result: 'Refusing the felling brought your superior\'s anger. Yet the villagers of Balpo gathered before the gate and called your name, and young sailors stepped forward of their own will. "A ship built by robbing the people will not last long."' },
+      { key: 'b', label: 'Compromise — allow the felling and claim the fleet\'s share', sub: 'Superior trust +8 · Ducats +60 · Renown +2',
+        result: 'Your superior\'s face brightened. Agreeing to the felling brought the fleet its share, and he thought highly of your sense. Only the villagers\' eyes turned a little colder.' }
+    ]
+  },
+  2: {
+    tag: 'Chapter 2 · Raid on the Frontier',
+    place: 'A frontier fort in the far north',
+    text: 'You have moved on to a frontier fort in the far north. At dawn, with the blizzard gone, horsemen from beyond the border are watching the fort. Scout reports come one after another — a few dozen riders, and the garrison is thin.\nThe fort is the only pass leading to the towns beyond. Meet them head-on, or draw them into an ambush.',
+    lines: [
+      { who: 'Scout', t: '"A few dozen horsemen are hidden behind the ridge. Strike now and we strike first."' },
+      { who: 'Soldier', t: '"If we give up the fort, the towns behind us lie wide open."' }
+    ],
+    choices: [
+      { key: 'a', label: 'Charge head-on — fight them before the fort', sub: 'Great merit +20 · Troops −25 · Loot +80 Ducats',
+        result: 'You drew up your line before the fort, and after a short, savage fight the riders fled. Some twenty soldiers did not come back, but abandoned horses and weapons remained as loot. Your name reached even the court.' },
+      { key: 'b', label: 'Lay an ambush — hold the pass with a decoy', sub: 'Ducats −40 · Trust +6 · Great merit +12 · Minimal losses',
+        result: 'You lit fires before the fort and hid your soldiers on the ridge. The riders rushed the empty fort and fell back in disorder under arrows falling from the pass. It cost more, but little blood was spilled.' }
+    ]
+  },
+  3: {
+    tag: 'Chapter 3 · Resolve for the Sea',
+    place: 'Toward the southern sea — Jeolla Left Naval Station',
+    text: 'With the northern blizzard over, news arrives from the southern sea. Waegu raiders trouble the sea lanes, and the navy\'s panokseon wait for the order to sail.\nReturn south as a naval officer and fight, or provision and supply first and then put to sea — either way the ship can raise sail today.',
+    lines: [
+      { who: 'Courier', t: '"The southern waters are in disorder. Even one ship must sail first."' },
+      { who: 'You', t: '"My place is the sea now."' }
+    ],
+    choices: [
+      { key: 'a', label: 'Sail as the vanguard of the fleet', sub: 'Troops +30 · Great merit +15 · Southern sea sailing guidance',
+        result: 'You took the vanguard with your banner in front. The way to the southern sea — at the Jeolla Left Naval Station, form the fleet and cut the enemy\'s sea lanes. Raise the sails; the sea is waiting.' },
+      { key: 'b', label: 'Provision and sail with full stores', sub: 'Ducats +120 · Gunpowder +10 · Trust +5',
+        result: 'You checked the rice, the gunpowder and every oar, and took the silver from the storehouse too. Your superior clapped your shoulder without a word. A well-provisioned ship endures long on the far sea.' }
+    ]
+  }
+};
+
+/* Yi Sun-sin 1580 · once early at the start (no timeline lock — year <= 1581) */
+function prologue1580Eligible(){
+  if (typeof state === 'undefined' || !state || !state.player) return false;
+  if (state.player.heroId !== PROLOGUE1580_HERO) return false;
+  if ((Number(state.year) || 0) > PROLOGUE1580_MAX_YEAR) return false;
+  if (state.prologue1580 && state.prologue1580.done) return false;
+  if (state.captivity) return false;
+  return true;
+}
+function prologue1580StateEnsure(){
+  if (!state.prologue1580 || typeof state.prologue1580 !== 'object') state.prologue1580 = { done:false, stage:0, chosen:{}, active:false };
+  const st = state.prologue1580;
+  if (st.done === undefined) st.done = false;
+  if (typeof st.stage !== 'number') st.stage = 0;
+  if (!st.chosen || typeof st.chosen !== 'object') st.chosen = {};
+  if (st.active === undefined) st.active = false;
+  return st;
+}
+/* called from finishPrologue() — opens chapter 1 for Yi Sun-sin in 1580; otherwise false (normal flow) */
+function prologue1580MaybeOpen(){
+  if (!prologue1580Eligible()) return false;
+  const st = prologue1580StateEnsure();
+  if (st.done) return false;
+  st.active = true;
+  st.stage = 1;
+  st.startDay = state.dayCount || 0;
+  prologue1580ShowChapter(1);
+  return true;
+}
+function prologue1580Dots(ch){
+  return [1, 2, 3].map(i => `<i class="${i === ch ? 'on now' : (i < ch ? 'on' : '')}"></i>`).join('');
+}
+function prologue1580ShowChapter(ch){
+  const D = PROLOGUE1580[ch]; if (!D || !state || !state.player) return false;
+  const st = prologue1580StateEnsure();
+  st.stage = ch;
+  const lines = (D.lines || []).map(l => `<div class="celeb-say"><b class="celeb-who">${esc(l.who)}</b><span>${esc(l.t)}</span></div>`).join('');
+  const textHtml = D.text.split('\n').map(p => `<p class="celeb-scene" style="margin:0 0 4px;">${esc(p)}</p>`).join('');
+  const btns = D.choices.map(c => `<button class="paper-btn pro1580-choice" id="pro1580-c${ch}-${c.key}" onclick="prologue1580Choose(${ch},'${c.key}')"><b>${esc(c.label)}</b><span class="sc-sub">${esc(c.sub)}</span></button>`).join('');
+  const html = `<div class="cmp-ev pro1580" id="pro1580-panel" data-chapter="${ch}" data-hero="${esc(state.player.heroId || '')}" data-year="${state.year}">
+      <div class="celeb-dlg">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag">${esc(PROLOGUE1580_TAG)} · ${esc(D.tag)}</span><span class="celeb-dots">${prologue1580Dots(ch)}</span></div>
+        <p class="celeb-scene" id="pro1580-place" style="font-weight:800;color:#7a4a12;">📍 ${esc(D.place)}</p>
+        ${textHtml}
+        <div class="celeb-lines">${lines}</div>
+      </div>
+      <div class="cmp-ev-acts">${btns}</div>
+    </div>`;
+  openSimpleModal(PROLOGUE1580_TAG + ' — ' + D.tag, html);
+  if (typeof mgCloseLock === 'function') mgCloseLock(true);   // v3.9.72 — choice-only section: close button hidden
+  if (typeof sfx === 'function') sfx('drum');
+  return true;
+}
+/* apply a choice's effects — returns the display text of the effect */
+function prologue1580Apply(ch, key){
+  const sup = state.superior || null;
+  const addRep = n => { state.reputation = Math.max(0, (state.reputation || 0) + n); };
+  const addTrust = n => { if (sup && n) sup.trust = clamp((sup.trust || 0) + n, 0, 100); };
+  const addSilver = n => { state.silver = Math.max(0, (state.silver || 0) + n); };
+  const addPowder = n => { state.powder = Math.max(0, (state.powder || 0) + n); };
+  const addTroops = n => { state.troops = Math.max(30, Math.round((state.troops || 0) + n)); };
+  const addMerit = n => {
+    if (!n) return;
+    if (sup && typeof superiorAddMerit === 'function') superiorAddMerit(n);
+    else state.warScore = clamp((state.warScore || 0) + n, 0, 100);
+  };
+  if (ch === 1 && key === 'a'){ addRep(8); addTrust(-2); addTroops(15); }
+  else if (ch === 1 && key === 'b'){ addTrust(8); addSilver(60); addRep(2); }
+  else if (ch === 2 && key === 'a'){ addMerit(20); addTroops(-25); addSilver(80); }
+  else if (ch === 2 && key === 'b'){ addSilver(-40); addTrust(6); addMerit(12); }
+  else if (ch === 3 && key === 'a'){ addTroops(30); addMerit(15); addLog('🧭 Southern sea sailing guidance — form your fleet at the Jeolla Left Naval Station (Yeosu) and cut the enemy sea lanes'); }
+  else if (ch === 3 && key === 'b'){ addSilver(120); addPowder(10); addTrust(5); }
+  return (PROLOGUE1580[ch].choices.find(c => c.key === key) || {}).sub || '';
+}
+function prologue1580ShowResult(ch, key){
+  const D = PROLOGUE1580[ch]; const C = D && D.choices.find(c => c.key === key); if (!C) return false;
+  const last = ch >= 3;
+  const btn = last
+    ? `<button class="paper-btn primary" id="pro1580-finish" onclick="prologue1580Finish()"><b>⚓ Set Sail — to the Sea</b><span class="ps-sub ok">Join the main sea game</span></button>`
+    : `<button class="paper-btn primary" id="pro1580-next" onclick="prologue1580Next()"><b>Next chapter ▶</b><span class="ps-sub ok">Chapter ${ch + 1} · ${esc(PROLOGUE1580[ch + 1].tag)}</span></button>`;
+  const html = `<div class="cmp-ev pro1580" id="pro1580-result" data-chapter="${ch}" data-choice="${key}" data-last="${last ? '1' : '0'}">
+      <div class="celeb-dlg">
+        <div class="celeb-dlg-top"><span class="celeb-scene-tag">${esc(PROLOGUE1580_TAG)} · ${esc(D.tag)}</span><span class="celeb-dots">${prologue1580Dots(ch)}</span></div>
+        <p class="celeb-scene" id="pro1580-result-text">${esc(C.result)}</p>
+        <div class="celeb-epilogue" id="pro1580-fx"><b>Result</b> — ${esc(C.sub)}</div>
+      </div>
+      <div class="cmp-acts">${btn}</div>
+    </div>`;
+  openSimpleModal(PROLOGUE1580_TAG + ' — ' + D.tag, html);
+  if (typeof mgCloseLock === 'function') mgCloseLock(true);
+  if (typeof sfx === 'function') sfx('bell');
+  return true;
+}
+function prologue1580Choose(ch, key){
+  if (!state || !state.prologue1580 || state.prologue1580.done) return false;
+  const st = state.prologue1580;
+  if (st.stage !== ch) return false;
+  const D = PROLOGUE1580[ch]; const C = D && D.choices.find(c => c.key === key); if (!C) return false;
+  if (st.chosen && st.chosen[ch]) return false;   // each chapter applies once
+  const fxText = prologue1580Apply(ch, key);
+  st.chosen = st.chosen || {};
+  st.chosen[ch] = key;
+  addLog('📜 1580 Land Prologue ' + D.tag + ' — ' + C.label + ' (' + fxText + ')');
+  toast('📜 ' + C.sub, 2400);
+  if (typeof renderHUD === 'function') renderHUD(true);
+  if (typeof saveGame === 'function') saveGame(true);
+  prologue1580ShowResult(ch, key);
+  return true;
+}
+function prologue1580Next(){
+  if (!state || !state.prologue1580) return false;
+  const st = state.prologue1580;
+  const ch = st.stage || 1;
+  if (ch >= 3) return prologue1580Finish();
+  st.stage = ch + 1;
+  prologue1580ShowChapter(ch + 1);
+  return true;
+}
+/* done — state.prologue1580.done = true (never shows again) · close lock restored · normal sea game continues */
+function prologue1580Finish(){
+  if (!state || !state.prologue1580) return false;
+  const st = state.prologue1580;
+  st.done = true;
+  st.active = false;
+  st.stage = 4;
+  st.finishedDay = state.dayCount || 0;
+  if (typeof closeGenericModal === 'function') closeGenericModal({ skipAutoReport: true });
+  if (typeof mgCloseLock === 'function') mgCloseLock(false);
+  addLog('⚓ 1580 Land Prologue complete — setting out to sea (main sea game)');
+  toast('⚓ 1580 Land Prologue complete — the sea awaits', 2600);
+  if (typeof sfx === 'function') sfx('bell');
+  if (typeof renderHUD === 'function') renderHUD(true);
+  if (typeof saveGame === 'function') saveGame(true);
+  // same continuation as finishPrologue() — with a superior the opening mission, independent → free sailing
+  setTimeout(() => {
+    if (!state || document.querySelector('.modal-overlay.show')) return;
+    if (!state.superior){
+      state.mission = { stage:'done', accepted:true, mentor:null };
+      addLog('⚓ Independent Departure — free sailing (goal: master the Seven Seas)');
+      if (typeof renderHUD === 'function') renderHUD(true);
+      return;
+    }
+    state.mission = state.mission || { stage:'m1', accepted:false, mentor: (typeof mentorFor === 'function') ? mentorFor(state.player) : null };
+    if (typeof openOpeningMission === 'function') openOpeningMission();
+  }, 320);
+  return true;
 }
 
 </script>
