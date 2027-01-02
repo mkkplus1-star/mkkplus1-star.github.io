@@ -15362,21 +15362,21 @@ function govEscortText(){
 /* v3.9.60 — 함대 동행 단일 판정 (Single Source of Truth)
    해전(govFleetAccompaniedForBattle) · 보고(superiorCanReportNow) · 지도 상관 위치 동기화(superiorCheckArrival) ·
    superiorAccompanied() · superiorOnFlagship() 가 모두 이 함수만 호출한다.
-   규칙:
-    ① 단독 개인 임무(patrol/spy/trade/assault, 위임 아님) 진행 중이면 최우선 단독(false) — 구세이브에 companionVoyage가 남아 있어도 단독 우선
-    ② 동행 원정(companionVoyage) 활성 → true
-    ③ 동행 항해 임무(voyage) → true
-    ④ 보급 호송(convoy) → true
-    ⑤ 견습(rankIdx 0)은 상관 기함 탑승 — 같은 함대(true). 단 ① 단독 개인 임무 중에는 false (혼자 수행한 임무는 본진 복귀·보고)
+   규칙 (v3.9.64 — 실제 동행 원정을 최우선 · 개인 임무 병행 중에도 진짜 동행):
+    ① 동행 원정(companionVoyage) 활성 → true (개인 임무를 병행 중이어도 진짜 동행 — 지도·해전·즉시 보고·즉시 처분 모두 일치)
+    ② 동행 항해 임무(voyage) → true
+    ③ 보급 호송(convoy) → true
+    ④ 단독 개인 임무(patrol/spy/trade/assault, 위임 아님) 진행 중이면 false — 단 ① 동행 원정이 없을 때만 단독 (동행 원정이 있으면 ①이 먼저 true)
+    ⑤ 견습(rankIdx 0)은 상관 기함 탑승 — 같은 함대(true). 단 ④ 단독 개인 임무 중에는 false (혼자 수행한 임무는 본진 복귀·보고)
     ⑥ 아군 원군 합류·상관 동반 이벤트(opts.allyJoin / opts.withSuperior) → true
    ※ 단독 = 상관 기함만 빠짐. 플레이어 보유 함선(state.ships, 직급 한도 안)은 그대로 전부 출전한다. */
 function superiorIsFleetAccompanied(opts){
   const s = state && state.superior; if (!s) return false;
   const m = s.mission || null;
-  if (m && !m.delegated && ['patrol', 'spy', 'trade', 'assault'].indexOf(m.type) >= 0) return false;   // ① 단독 개인 임무 최우선
-  if (s.companionVoyage) return true;                                                                    // ② 동행 원정
-  if (m && m.type === 'voyage') return true;                                                             // ③ 동행 항해 임무
-  if (m && m.type === 'convoy') return true;                                                             // ④ 보급 호송
+  if (s.companionVoyage) return true;                                                                    // ① 동행 원정 (개인 임무 병행 중에도 진짜 동행)
+  if (m && m.type === 'voyage') return true;                                                             // ② 동행 항해 임무
+  if (m && m.type === 'convoy') return true;                                                             // ③ 보급 호송
+  if (m && !m.delegated && ['patrol', 'spy', 'trade', 'assault'].indexOf(m.type) >= 0) return false;     // ④ 단독 개인 임무 (동행 원정 없을 때만)
   if (typeof superiorRankIdx === 'function' && superiorRankIdx(s.merit || 0, superiorServiceDays(s)) === 0) return true;   // ⑤ 견습 기함 탑승
   if (opts && (opts.allyJoin || opts.withSuperior)) return true;                                         // ⑥ 원군·상관 동반 이벤트
   return false;
@@ -19027,6 +19027,13 @@ function superiorAfterLoad(){
     // v3.9.63 — 함선 하사 공적 누적 문턱 (구세이브: 이미 하사한 적이 있으면 현재 공적으로 세팅해 중복 하사 방지)
     if (s.lastShipGrantMerit === undefined) s.lastShipGrantMerit = (s.lastShipGrantDay != null) ? (s.merit || 0) : null;
     if (s.voyageBattle === undefined) s.voyageBattle = null;
+    // v3.9.64 — 구세이브 안전 가드: 동행 원정(companionVoyage)이 비정상(객체 아님·stops 없음/빈 배열·기착지 id 누락)일 때만 정리 (정상 동행 원정은 절대 건드리지 않는다)
+    if (s.companionVoyage && (typeof s.companionVoyage !== 'object' || Array.isArray(s.companionVoyage)
+        || !Array.isArray(s.companionVoyage.stops) || !s.companionVoyage.stops.length
+        || s.companionVoyage.stops.some(x => !x || typeof x !== 'object' || x.id == null))){
+      s.companionVoyage = null;
+      if (!(s.mission && s.mission.type === 'voyage')) s.accompanied = false;
+    }
     // v3.9.18 — 동행 원정(companionVoyage) 세이브 호환: 유형·완주 보너스·정박 상태 기본값
     if (s.companionVoyage){
       const cv = s.companionVoyage;

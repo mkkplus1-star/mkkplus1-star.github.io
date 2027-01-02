@@ -15283,18 +15283,20 @@ function govEscortText(){
 /* v3.9.60 — single fleet-accompaniment judgment (Single Source of Truth)
    Battle (govFleetAccompaniedForBattle) · report (superiorCanReportNow) · map superior sync (superiorCheckArrival) ·
    superiorAccompanied() · superiorOnFlagship() all call only this function.
-   ① solo personal mission (patrol/spy/trade/assault, not delegated) in progress → false (takes priority over a leftover companionVoyage)
-   ② companion voyage active → true  ③ voyage mission → true  ④ supply convoy → true
-   ⑤ midshipman (rankIdx 0) aboard the superior's flagship → true (false during ①)
+   rules (v3.9.64 — an active companion voyage comes first · a real escort even while a personal mission runs in parallel):
+   ① active companion voyage (companionVoyage) → true (a real escort even when a personal mission is running — map, battle, instant report and instant disposition all agree)
+   ② voyage mission → true  ③ supply convoy → true
+   ④ solo personal mission (patrol/spy/trade/assault, not delegated) → false — only when there is no companion voyage (① already returned true when there is one)
+   ⑤ midshipman (rankIdx 0) aboard the superior's flagship → true (false during ④)
    ⑥ ally join / superior-joined event (opts.allyJoin / opts.withSuperior) → true
    ※ solo = only the superior's flagship stays out. The player's own ships (state.ships, within command limit) all sortie. */
 function superiorIsFleetAccompanied(opts){
   const s = state && state.superior; if (!s) return false;
   const m = s.mission || null;
-  if (m && !m.delegated && ['patrol', 'spy', 'trade', 'assault'].indexOf(m.type) >= 0) return false;   // ① solo personal mission first
-  if (s.companionVoyage) return true;                                                                    // ② companion voyage
-  if (m && m.type === 'voyage') return true;                                                             // ③ voyage mission
-  if (m && m.type === 'convoy') return true;                                                             // ④ supply convoy
+  if (s.companionVoyage) return true;                                                                    // ① companion voyage (real escort even alongside a personal mission)
+  if (m && m.type === 'voyage') return true;                                                             // ② voyage mission
+  if (m && m.type === 'convoy') return true;                                                             // ③ supply convoy
+  if (m && !m.delegated && ['patrol', 'spy', 'trade', 'assault'].indexOf(m.type) >= 0) return false;     // ④ solo personal mission (only without a companion voyage)
   if (typeof superiorRankIdx === 'function' && superiorRankIdx(s.merit || 0, superiorServiceDays(s)) === 0) return true;   // ⑤ midshipman aboard
   if (opts && (opts.allyJoin || opts.withSuperior)) return true;                                         // ⑥ ally join / superior-joined event
   return false;
@@ -18933,6 +18935,13 @@ function superiorAfterLoad(){
     // v3.9.63 — ship grant accumulated-merit threshold (legacy save: if a past grant exists, set to current merit to prevent duplicate grants)
     if (s.lastShipGrantMerit === undefined) s.lastShipGrantMerit = (s.lastShipGrantDay != null) ? (s.merit || 0) : null;
     if (s.voyageBattle === undefined) s.voyageBattle = null;
+    // v3.9.64 — old-save safety guard: clear a companion voyage only when it is malformed (not an object · no stops/empty stops · a stop without an id) — a valid voyage is never touched
+    if (s.companionVoyage && (typeof s.companionVoyage !== 'object' || Array.isArray(s.companionVoyage)
+        || !Array.isArray(s.companionVoyage.stops) || !s.companionVoyage.stops.length
+        || s.companionVoyage.stops.some(x => !x || typeof x !== 'object' || x.id == null))){
+      s.companionVoyage = null;
+      if (!(s.mission && s.mission.type === 'voyage')) s.accompanied = false;
+    }
     // v3.9.18 — companionVoyage save compatibility: route kind, completion bonus, dock state
     if (s.companionVoyage){
       const cv = s.companionVoyage;
