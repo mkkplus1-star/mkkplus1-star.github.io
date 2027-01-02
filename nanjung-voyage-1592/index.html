@@ -6765,6 +6765,62 @@ function fleetPortrait(f){
   if (typeof patrolPortraitForFleet === 'function') return patrolPortraitForFleet(f);
   return 'patrol_pirate_1';
 }
+/* v3.9.73 — 해적·적대·토벌 조우: 무비용 🕊 지나치기 제거 · 회피/회유·추적 중단은 실제 비용을 치른다 */
+const ENC_BRIBE_COST = 50;      // 💰 은화 회유 비용 (p27_campaign.js pirate_scout 의 '은화로 회유한다' 와 동일)
+function encFlagShipHpNow(){
+  let hp = Number(state.shipHp);
+  if (!isFinite(hp)) hp = Number(state.shipMaxHp) || 120;
+  return hp;
+}
+/* ⚓ 기함 내구 감소 — 최소 1 클램프(0 이하로 떨어져 침몰·즉사하지 않는다) · 실제 감소량(음수) 반환 */
+function encFlagDamage(n){
+  const h0 = encFlagShipHpNow();
+  const mx = Number(state.shipMaxHp) || h0;
+  const h1 = Math.max(1, Math.min(mx, h0 - n));
+  state.shipHp = h1;
+  try {
+    const fi = (typeof shipFlagIndex === 'function') ? shipFlagIndex() : -1;
+    if (fi >= 0 && Array.isArray(state.shipHps)) state.shipHps[fi] = h1;
+  } catch (e){}
+  return h1 - h0;
+}
+/* 사기 증감 — 0~100 클램프 · 실제 변화량 반환 */
+function encMoraleDelta(n){
+  const m0 = Number(state.morale); const base = isFinite(m0) ? m0 : 80;
+  const m1 = clamp(base + n, 0, 100);
+  state.morale = m1;
+  return m1 - base;
+}
+function encCostText(label, v){ return label + ' ' + (v < 0 ? '−' + Math.abs(v) : (v > 0 ? '+' + v : '−0')); }
+/* 🏃 돛 돌려 회피 — 해적·적대 조우 (사기 −3 · 내구 −4 · 내구 최소 1) */
+function encDodgeAway(name){
+  if (!state) return;
+  const dm = encMoraleDelta(-3); const dh = encFlagDamage(4);
+  const txt = encCostText('사기', dm) + ' · ' + encCostText('내구', dh);
+  addLog('🏃 돛 돌려 회피 — ' + name + ' 앞을 뿌리쳤다 (' + txt + ')');
+  toast('🏃 돛을 돌려 회피 — ' + txt, 2400);
+  sfx('wave');
+  closeGenericModal(); renderHUD(true);
+}
+/* 🏃 토벌 추적 중단 — 토벌 목표 (사기 −2 · 목표 유지 · 다음에 다시 추적 가능) */
+function encAbortHunt(name){
+  if (!state) return;
+  const dm = encMoraleDelta(-2);
+  const txt = encCostText('사기', dm);
+  addLog('🏃 토벌 추적 중단 — ' + name + '을(를) 놓쳤다 (' + txt + ' · 목표 유지)');
+  toast('🏃 추적 중단 — ' + txt + ' · 목표는 그대로 남는다', 2600);
+  closeGenericModal(); renderHUD(true);
+}
+/* 💰 은화 회유 — 해적 전용 (은화 50냥 · 부족 시 불가 · 무사 이탈) */
+function encBribePirates(name){
+  if (!state) return;
+  if ((state.silver || 0) < ENC_BRIBE_COST){ toast('💰 은화가 부족하다 — 회유하려면 은화 ' + ENC_BRIBE_COST + '냥이 필요하다', 2400); return; }
+  state.silver = (state.silver || 0) - ENC_BRIBE_COST;
+  addLog('💰 은화 회유 — ' + name + '에 은화 ' + ENC_BRIBE_COST + '냥을 건네 무사히 빠져나왔다 (은화 −' + ENC_BRIBE_COST + ')');
+  toast('💰 은화 ' + ENC_BRIBE_COST + '냥으로 해적을 회유 — 무사 통과', 2600);
+  sfx('coin');
+  closeGenericModal(); renderHUD(true);
+}
 function openEncounterModal(f, opts){
   if (!state || !f) return;
   opts = opts || {};
@@ -6803,6 +6859,9 @@ function openEncounterModal(f, opts){
   // v3.9.5 — 평화·우호 조우 vs 적대 조우
   const mood = (typeof aiFleetMood === 'function') ? aiFleetMood(f) : (f.kind === 'pirate' ? 'hostile' : 'neutral');
   const canHail = !isHunt && f.kind !== 'pirate' && mood !== 'hostile';
+  // v3.9.73 — 해적·적대·토벌은 무비용 지나치기 없음: 해적·적대는 🏃 회피(비용) · 해적은 💰 은화 회유(50냥, 부족 시 불가) · 토벌은 🏃 추적 중단
+  const canBribe = !isHunt && f.kind === 'pirate';
+  const bribeEnough = (state.silver || 0) >= ENC_BRIBE_COST;
   const moodLine = isHunt
     ? '<div class="diplo-warn hostile" id="enc-mood" data-mood="hunt">☠️ 토벌 의뢰 목표 — 해전에서 격파하면 의뢰가 보고 대기 상태가 된다.</div>'
     : mood === 'hostile'
@@ -6831,9 +6890,14 @@ function openEncounterModal(f, opts){
       ${canHail ? `<button class="primary" id="enc-hail" onclick="fleetHailById('${esc(f.id || '')}')">📡 교신</button>` : ''}
       <button class="${canHail ? 'paper-btn' : 'primary'}" id="enc-fight" onclick="closeGenericModal();startNavalBattle('${esc(f.name)}', null, {kind:'${f.kind}', img:'${fleetPortrait(f)}', faction:'${facArg}', commanderName:'${esc(encCmdName)}'${_sqOpt}})">${isHunt ? '⚔ 해전 — 토벌' : '⚔ 해전'}</button>
       <button class="paper-btn" id="enc-duel" onclick="closeGenericModal();startDuel('${esc(f.name)}', {img:'${fleetPortrait(f)}', kind:'${f.kind}', faction:'${facArg}', commanderName:'${esc(encCmdName)}', sea:true})">🤺 함장 일기토</button>
-      <button class="paper-btn" onclick="closeGenericModal();renderHUD();">🕊 지나치기</button>
+      ${isHunt
+        ? `<button class="paper-btn" id="enc-hunt-abort" onclick="encAbortHunt('${esc(f.name)}')">🏃 추적 중단</button>`
+        : (canHail
+            ? `<button class="paper-btn" id="enc-pass" onclick="closeGenericModal();renderHUD();">🕊 지나치기</button>`
+            : `<button class="paper-btn" id="enc-dodge" onclick="encDodgeAway('${esc(f.name)}')">🏃 돛 돌려 회피</button>` +
+              (canBribe ? `<button class="paper-btn" id="enc-bribe" ${bribeEnough ? '' : 'disabled'} onclick="encBribePirates('${esc(f.name)}')">💰 은화 회유 (${bribeEnough ? ENC_BRIBE_COST + '냥' : '은화 부족 · ' + ENC_BRIBE_COST + '냥 필요'})</button>` : ''))}
     </div>`;
-  // v3.9.69 — 해적·적대·토벌 조우는 선택 필수: 상단 닫기 버튼 숨김(해전/일기토/지나치기 중 선택)
+  // v3.9.69 — 해적·적대·토벌 조우는 선택 필수: 상단 닫기 버튼 숨김(해전/일기토/회피·회유·추적 중단 중 선택 · v3.9.73 무비용 지나치기 제거)
   if (typeof mgCloseLock === 'function') mgCloseLock(f.kind === 'pirate' || mood === 'hostile' || isHunt);
   document.getElementById('modal-generic').classList.add('show');
   sfx('drum'); renderHUD();
@@ -9213,7 +9277,6 @@ function finishPrologue(){
   revealAt(state.player.x, state.player.y, Math.max(sightRadius() * 2.2, 130), true);
   state.lastReveal = [state.player.x, state.player.y];
   renderHUD(true); drawMap(); drawMinimap(); saveGame(true);
-  if (typeof prologue1580MaybeOpen === 'function' && prologue1580MaybeOpen()) return;   // v3.9.72 — 1580 이순신 육지 프롤로그(3장 선택 → 해상 합류)
   if (!state.superior){
     // v3.8 후속 — 독립 출발: 멘토 오프닝 임무 없이 7해역 제패 목표로 바로 출항
     state.mission = { stage:'done', accepted:true, mentor: null };
@@ -38877,6 +38940,9 @@ function campaignVoyagePick(idx){
        - 부하(state.superior) + 대면(superiorWithSuperior): 즉시 상관 경유 보고 · 정산 (로그·결과 카드에 '상관 경유 보고')
        - 부하 + 이격: 즉시 정산 금지 → ① 📍 상관 항구로 이동해 대면 보고 ② ✉️ 서면 장계(전령) 발송 → 거리 기반 3~14일 뒤 자동 정산
          · re.pendingReport = { ed, sentDay, dueDay, estDays, portId } · 정산 전 중복 보고·수령 불가 · 화약 조달은 정확히 1회만 차감(ed.powderPaid)
+   · v3.9.73 — 어명 목적지·기한 현실화:
+       - 정찰(scout) 대상 항구는 현재 항구에서 실제 해로 예상 소요일(1×) 25일 이내에서만 선정 (미방문 우선 → 방문 → 외딴 항구만 가까운 상위 5개)
+       - scout 기한은 issuedDay + clamp(ceil(estDays × 1.8) + 20, 35, 120)일 · sweep·supply·siege 는 기존 45일 유지
 ============================================================================ */
 const ROYAL_EDICT_COOLDOWN_DAYS = 120;        // v3.9.62 — 평시 완료 후 쿨다운 (약 4개월 · 옛 25일)
 const ROYAL_EDICT_WAR_COOLDOWN_DAYS = 90;     // v3.9.62 — 전시(state.imjinWar) 완료 후 쿨다운
@@ -39110,13 +39176,78 @@ function royalEdictRewardFor(type, channel){
   const eod = channel === 'eodmyeong';
   return { silver: Math.round(base.silver * (eod ? 1.5 : 1)), merit: Math.round(base.merit * (eod ? 1.5 : 1)), rep: base.rep + (eod ? 2 : 0), trust: eod ? 8 : 4 };
 }
+/* ---------- v3.9.73 — 정찰 어명 항구 선정: 실제 항해 거리·예상 소요일 기준 · 기한 자동 산정 ---------- */
+const ROYAL_EDICT_SCOUT_MAX_EST_DAYS = 25;   // v3.9.73 — 정찰 어명 편도 예상 소요일 상한(게임 내 1× 기준) — 이 밖의 먼 항구는 뽑지 않는다
+const ROYAL_EDICT_SCOUT_FALLBACK_N = 5;      // v3.9.73 — 가까운 항구가 하나도 없을 때(외딴 항구) 가장 가까운 상위 N개
+const ROYAL_EDICT_EST_CACHE = {};            // v3.9.73 — (출발지|항구|배|월|돛) → { km, days }
+function royalEdictOriginPoint(){
+  try {
+    const cur = state.player && state.player.curPort;
+    const cp = cur ? getPort(cur) : null;
+    if (cp && isFinite(cp.dockX) && isFinite(cp.dockY)) return { portId: cp.id, x: cp.dockX, y: cp.dockY };
+    const all = realPorts().filter(p => p && isFinite(p.dockX) && isFinite(p.dockY));
+    if (state.player && isFinite(state.player.x) && isFinite(state.player.y)){
+      const px = wrapX(state.player.x), py = state.player.y;
+      let best = null, bd = 9e9;
+      for (const p of all){ const d = wDist(px, py, p.dockX, p.dockY); if (d < bd){ bd = d; best = p; } }
+      if (best) return { portId: best.id, x: best.dockX, y: best.dockY };
+    }
+    const home = all.find(p => p.owner === royalEdictFaction()) || all[0];
+    if (home) return { portId: home.id, x: home.dockX, y: home.dockY };
+  } catch (e){}
+  return null;
+}
+/* 현재 항구(또는 현재 좌표) → 항구 p 의 실제 해로 항해 거리(km)·예상 소요일(1× 기준).
+   setRouteTo 항로 설정의 '약 N일' 과 같은 계산(seaRouteKmDays) — 결과는 출발지·배·월·돛별로 캐시한다 */
+function royalEdictPortEstDays(p){
+  if (!p) return { km: 0, days: 0 };
+  try {
+    const o = royalEdictOriginPoint();
+    if (!o) return { km: 0, days: 0 };
+    const tx = isFinite(p.dockX) ? p.dockX : p.x;
+    const ty = isFinite(p.dockY) ? p.dockY : p.y;
+    if (!isFinite(tx) || !isFinite(ty)) return { km: 0, days: 0 };
+    const _ship = (state.player && state.player.ship) || '';
+    const _sail = (state.upgrades && state.upgrades.sail) || 0;
+    const _okey = o.portId ? ('p:' + o.portId) : ('xy:' + Math.round(o.x / 3) + ',' + Math.round(o.y / 3));
+    const _ck = [_okey, p.id, _ship, (state.month || 0), _sail].join('|');
+    if (ROYAL_EDICT_EST_CACHE[_ck]) return ROYAL_EDICT_EST_CACHE[_ck];
+    let km = 0, days = 0;
+    let route = null;
+    try { if (typeof findSeaRoute === 'function') route = findSeaRoute(o.x, o.y, tx, ty); } catch (e){ route = null; }
+    if (route && route.length > 1 && typeof seaRouteKmDays === 'function'){
+      const est = seaRouteKmDays(route);
+      km = est.km || 0; days = est.days || 0;
+    }
+    if (!(km > 0) || !(days > 0)){
+      // 해로 탐색 실패 시 대권 거리 기반 보수 추정(1× 기준 하루 항해 거리로 나눔)
+      const midx = (o.x + tx) / 2, midy = (o.y + ty) / 2;
+      const scale = (typeof kmPerPxAt === 'function') ? kmPerPxAt(midx, midy) : (111.2 / 10);
+      km = Math.round(wDist(o.x, o.y, tx, ty) * scale * 1.25);
+      let daily = 200;
+      try { const inf = (typeof sailInfoAt === 'function') ? sailInfoAt(0.7, 0.7, midx, midy) : null; if (inf && inf.dailyKm) daily = Math.max(40, inf.dailyKm); } catch (e){}
+      days = Math.max(0.5, Math.round((km / daily) * 10) / 10);
+    }
+    const out = { km: Math.round(km), days: Math.max(0.5, Math.round(days * 10) / 10) };
+    ROYAL_EDICT_EST_CACHE[_ck] = out;
+    return out;
+  } catch (e){ return { km: 0, days: 0 }; }
+}
+/* 정찰 어명 대상 항구 — ① 25일 이내 미방문 항구 ② 25일 이내 방문 항구 ③ 외딴 항구면 가장 가까운 상위 5개
+   → 조선에서 샌프란시스코·런던·리오 같은 반대편 항구는 일반 scout 어명에서 뽑지 않는다 */
 function royalEdictPickPort(seed){
   try {
     const cur = state.player && state.player.curPort;
     const all = realPorts().filter(p => p && !p.virtual && p.id !== cur);
     if (!all.length) return null;
-    const unvisited = all.filter(p => !(state.visitedPorts || []).includes(p.id));
-    const pool = unvisited.length ? unvisited : all;
+    const maxD = ROYAL_EDICT_SCOUT_MAX_EST_DAYS;
+    const rows = all.map(p => ({ p: p, e: royalEdictPortEstDays(p) }));
+    const near = rows.filter(x => x.e.days > 0 && x.e.days <= maxD);
+    const unvisited = near.filter(x => !(state.visitedPorts || []).includes(x.p.id));
+    let pool = (unvisited.length ? unvisited : near).map(x => x.p);
+    if (!pool.length){
+      pool = rows.slice().sort((a, b) => (a.e.days || 9e9) - (b.e.days || 9e9)).slice(0, ROYAL_EDICT_SCOUT_FALLBACK_N).map(x => x.p);
+    }
     return pool[Math.abs(seed) % pool.length] || pool[0];
   } catch (e){ return null; }
 }
@@ -39162,7 +39293,7 @@ function royalEdictBuildOffer(opts){
   const type = hist ? hist.ty : typePool[Math.abs(seed) % typePool.length];
   const rw = royalEdictRewardFor(type, ch);
   const ed = { id: 're-' + seed, type, channel: ch, monarchId: monarch.id, monarchName: monarch.name, monarchTitle: monarch.title, monarchAtCourt: true,
-    issuedDay: day, deadlineDay: day + 45, rewardSilver: rw.silver, rewardMerit: rw.merit, rewardRep: rw.rep, rewardTrust: rw.trust, progress: 0, deferCount: 0,
+    issuedDay: day, deadlineDay: day + 45, deadlineDays: 45, rewardSilver: rw.silver, rewardMerit: rw.merit, rewardRep: rw.rep, rewardTrust: rw.trust, progress: 0, deferCount: 0,
     reason: hist ? hist.reason : (opts.reason || royalEdictRareReason()),
     say: hist ? hist.say : royalEdictRareSay(type),
     relay: hist ? (hist.relay || '') : royalEdictRareRelay(),
@@ -39175,9 +39306,12 @@ function royalEdictBuildOffer(opts){
     ed.peaceSweep = !hostile && !hist;
   } else if (type === 'scout'){
     const p = royalEdictPickPort(seed);
+    const pe = p ? royalEdictPortEstDays(p) : null;
     ed.targetPortId = p ? p.id : null; ed.need = 1;
+    ed.estDays = (pe && pe.days > 0) ? pe.days : null;   // v3.9.73 — 실제 항로 기준 예상 소요일(1×)
+    ed.estKm = (pe && pe.km > 0) ? pe.km : null;
     ed.label = '전략 항구 정찰 — ' + (p ? p.name + ' 입항 정찰' : '전략 항구 입항 정찰');
-    ed.targetText = (p ? p.name : '전략 항구') + ' 입항';
+    ed.targetText = (p ? p.name : '전략 항구') + ' 입항' + (ed.estDays ? ' · 항로 약 ' + Math.ceil(ed.estDays) + '일' : '');
   } else if (type === 'supply'){
     ed.need = ROYAL_EDICT_SUPPLY_POWDER;
     ed.label = '군수 물자 조달 — 화약 ' + ROYAL_EDICT_SUPPLY_POWDER + '관 납품';
@@ -39186,6 +39320,9 @@ function royalEdictBuildOffer(opts){
     ed.need = 1; ed.label = '요충지 공성·방어 — 공성전·수성전 승리 1회'; ed.targetText = '공성·수성 승리 1회';
   }
   if (hist) ed.label = hist.label;
+  // v3.9.73 — 기한 자동 산정: scout 는 실제 예상 소요일 기반(estDays×1.8 + 20일, 35~120일 클램프) · 나머지는 기존 45일
+  ed.deadlineDays = (type === 'scout' && ed.estDays) ? clamp(Math.ceil(ed.estDays * 1.8) + 20, 35, 120) : 45;
+  ed.deadlineDay = day + ed.deadlineDays;
   return ed;
 }
 /* v3.9.62 — 하달 확인용 getter (더 이상 매일 자동 생성하지 않는다) */
@@ -39637,7 +39774,7 @@ function royalEdictModalHtml(){
     </div>`;
   const goal = `<div class="re-goal" id="re-goal" style="margin:8px 0;padding:9px 11px;border:1.5px solid #c9a04a;border-radius:8px;background:#fff8e8;font-size:11.5px;line-height:1.55;word-break:keep-all;">
       <div style="font-weight:800;font-size:12.5px;margin-bottom:3px;">📜 ${esc(ed.label)}</div>
-      <div style="margin-bottom:3px;">🎯 목표 <b>${esc(ed.targetText || '-')}</b> · ⏳ 기한 <b>${active && ed.deadlineDay ? 'D-' + Math.max(0, ed.deadlineDay - (state.dayCount || 0)) : '45일'}</b></div>
+      <div style="margin-bottom:3px;">🎯 목표 <b>${esc(ed.targetText || '-')}</b> · ⏳ 기한 <b>${active && ed.deadlineDay ? 'D-' + Math.max(0, ed.deadlineDay - (state.dayCount || 0)) : (ed.deadlineDays || 45) + '일'}</b></div>
       <div>💰 왕실 하사 은화 +${fmt(ed.rewardSilver)}냥 · 🏅 대공적 +${ed.rewardMerit} · ⭐ 명성 +${ed.rewardRep} · 🤝 신뢰 +${ed.rewardTrust}</div>
     </div>`;
   const html = `<div class="re-panel re-pop" id="re-panel" data-state="${active ? 'active' : 'offer'}" data-channel="${esc(ch)}" data-type="${esc(ed.type)}" data-monarch="${esc(m.id || '')}" data-reason="${esc(fl.reason)}" data-event="${esc(ed.historyEvent || '')}">
@@ -39662,7 +39799,7 @@ function royalEdictModalHtml(){
           </div>`
             : `<div class="ps-acts one"><button class="paper-btn ps-btn" id="re-claim" ${claimable ? '' : 'disabled'} onclick="royalEdictClaim()"><b>👑 왕명 완수 보고</b><div class="ps-sub ${claimable ? 'ok' : 'no'}">${claimable ? (state.superior ? '상관 경유 보고 · 왕실 하사 · 대공적 · 명성 지급' : '왕실 하사 · 대공적 · 명성 지급') : '목표 미달 — ' + esc(prog)}</div></button></div>`)
         : `<div class="ps-acts two">
-            <button class="paper-btn ps-btn" id="re-accept" onclick="royalEdictAccept()"><b>받들겠습니다 (수락)</b><div class="ps-sub ok">지금부터 수행 · 기한 45일</div></button>
+            <button class="paper-btn ps-btn" id="re-accept" onclick="royalEdictAccept()"><b>받들겠습니다 (수락)</b><div class="ps-sub ok">지금부터 수행 · 기한 ${ed.deadlineDays || 45}일</div></button>
             <button class="paper-btn ps-btn" id="re-defer" onclick="royalEdictDefer()"><b>⏸ 보류</b><div class="ps-sub">나중에 다시 확인</div></button>
           </div>`}
       ${active ? '<button class="small paper-btn ps-back" id="re-close" onclick="royalEdictCloseModal()">← 닫기</button>' : ''}
@@ -40459,215 +40596,6 @@ if (typeof window !== 'undefined'){
     portGarrisonGrade, portGarrisonSpec, portGarrisonSize, portGarrisonPower, portGarrisonBadgeHtml,
     ww_war_goods: WW_WAR_GOODS, ww_mult_target: WW_WAR_MULT_TARGET, ww_mult_near: WW_WAR_MULT_NEAR
   };
-}
-
-
-/* ============================================================================
-   part 30 (v3.9.72) — 1580 이순신 육지 프롤로그 (3장 선택형 → 해상 합류)
-   · 대상: state.year <= 1581 && state.player.heroId === 'yisunsin' · 시작 직후(finishPrologue) 1회
-   · 연표 강제 없음 — 1583·1587·1591 같은 실제 연도를 묶지 않고 모티브만 사용
-   · 1장 원칙과 갈등(발포만호 · 오동나무 벌채 거부) → 2장 변방의 기습(북방 보루 야전/매복) → 3장 바다로 향하는 결심(해상 합류)
-   · 발목 잡기·출항 금지 절대 없음: 바다 출항은 1일차부터 자유 · 완료(state.prologue1580.done = true) 후 다시는 뜨지 않는다
-   · 선택 필수 구간에서는 mgCloseLock(true) → 완료(finish) 시 복원
-============================================================================ */
-const PROLOGUE1580_HERO = 'yisunsin';
-const PROLOGUE1580_MAX_YEAR = 1581;
-const PROLOGUE1580_TAG = '📜 1580 육지 프롤로그';
-
-const PROLOGUE1580 = {
-  1: {
-    tag: '1장 · 원칙과 갈등',
-    place: '전라도 발포만호 — 1580년',
-    text: '전라도 발포만호에 부임한 지 얼마 되지 않았다. 상관의 아전이 오동나무 벌채를 재촉한다 — 수군의 배를 지으려면 목재가 넉넉해야 한다는 명이다.\n그러나 이 고을의 오동나무는 백성의 몫이었다. 배를 짓는 재목도, 관청에 바칠 몫도 백성의 손에서 나온다. 벌채 문서에 서명하라는 재촉이 거듭된다.',
-    lines: [
-      { who: '상관의 아전', t: '“수영의 명이오. 오늘 안에 오동나무를 베어 대십시오.”' },
-      { who: '발포 백성', t: '“만호 나리, 저 나무는 저희가 땀 흘려 키운 것입니다.”' }
-    ],
-    choices: [
-      { key: 'a', label: '원칙을 지킨다 — 오동나무 벌채를 거부한다', sub: '명성 +8 · 신뢰 −2 · 병력 +15',
-        result: '벌채를 거부하자 상관의 노여움이 컸다. 그러나 발포의 백성들이 성문 앞에 모여 나를 불렀고, 젊은 수군들이 자원해 대열에 섰다. “백성의 것을 빼앗아 지은 배는 오래가지 못합니다.”' },
-      { key: 'b', label: '유연하게 타협한다 — 벌채를 허락하고 수군의 몫을 챙긴다', sub: '상관 신뢰 +8 · 은화 +60냥 · 명성 +2',
-        result: '상관의 얼굴이 펴졌다. 벌채에 응한 대가로 수군의 몫이 돌아왔고, 상관은 내 처사를 높이 샀다. 다만 백성들의 눈초리가 조금 차가워졌다.' }
-    ]
-  },
-  2: {
-    tag: '2장 · 변방의 기습',
-    place: '북방 변방의 보루 — 국경 너머에서',
-    text: '북방 변방의 보루로 자리를 옮겼다. 눈보라가 걷힌 새벽, 국경 너머의 기마 무리가 보루 앞을 엿본다. 척후의 보고가 잇따른다 — 적은 수십 기, 보루의 병력은 넉넉지 않다.\n변방의 보루는 뒤에 있는 고을로 가는 유일한 길목이다. 정면으로 맞설 것인가, 매복으로 유인할 것인가.',
-    lines: [
-      { who: '척후병', t: '“적 기마 수십 기가 능선 뒤에 숨어 있습니다. 지금 치면 우리가 먼저 칠 수 있습니다.”' },
-      { who: '부하', t: '“보루를 버리면 안쪽 고을이 그대로 드러납니다.”' }
-    ],
-    choices: [
-      { key: 'a', label: '정면 돌파 — 보루 앞에서 맞서 싸운다', sub: '공적 +20 · 병력 −25 · 노획 은화 +80',
-        result: '보루 앞에 대열을 폈고, 짧고 거친 싸움 끝에 적기를 쫓아냈다. 병사 스무 명 남짓이 돌아오지 못했지만, 버린 말과 무기가 노획물로 남았다. 변방의 이름이 조정에까지 들렸다.' },
-      { key: 'b', label: '기만 매복 — 미끼를 두고 길목을 틀어쥔다', sub: '은화 −40냥 · 신뢰 +6 · 공적 +12 · 피해 최소화',
-        result: '보루 앞에 불을 피우고 병사들을 능선에 숨겼다. 적은 빈 보루로 달려들었고, 길목에서 떨어지는 화살에 허둥지둥 물러났다. 값은 비쌌지만 피는 적게 흘렸다.' }
-    ]
-  },
-  3: {
-    tag: '3장 · 바다로 향하는 결심',
-    place: '남해로 — 전라좌수영',
-    text: '변방의 눈보라가 그치자 남해의 소식이 들려온다. 왜구의 배가 해로를 어지럽히고, 수군의 판옥선은 언제든 출항 명령만 기다린다.\n수군의 장으로서 남해로 돌아가 싸우는 길과, 보급과 군수를 단단히 챙긴 뒤 배를 띄우는 길 — 어느 쪽이든 배는 오늘 돛을 올릴 수 있다.',
-    lines: [
-      { who: '전령', t: '“남해의 물길이 어지럽습니다. 배 한 척이라도 먼저 내보내야 합니다.”' },
-      { who: '나', t: '“이제 내 자리는 바다다.”' }
-    ],
-    choices: [
-      { key: 'a', label: '수군 선봉으로 출항한다', sub: '병력 +30 · 공적 +15 · 남해 출항 안내',
-        result: '깃발을 앞세우고 선봉에 올랐다. 남해로 나가는 길 — 전라좌수영에서 함대를 꾸려 왜의 수로를 끊으라는 명이 떨어진다. 돛을 올려라, 바다가 기다린다.' },
-      { key: 'b', label: '보급과 군수를 챙겨 출항한다', sub: '은화 +120냥 · 화약 +10 · 신뢰 +5',
-        result: '쌀과 화약, 노를 마저 점검하고 창고의 은화도 챙겼다. 상관은 말없이 어깨를 두드렸다. 보급이 단단한 배는 먼 바다에서 오래 버틴다.' }
-    ]
-  }
-};
-
-/* 1580 이순신 · 시작 초반 1회 조건 (연표 강제 없음 — year <= 1581) */
-function prologue1580Eligible(){
-  if (typeof state === 'undefined' || !state || !state.player) return false;
-  if (state.player.heroId !== PROLOGUE1580_HERO) return false;
-  if ((Number(state.year) || 0) > PROLOGUE1580_MAX_YEAR) return false;
-  if (state.prologue1580 && state.prologue1580.done) return false;
-  if (state.captivity) return false;
-  return true;
-}
-function prologue1580StateEnsure(){
-  if (!state.prologue1580 || typeof state.prologue1580 !== 'object') state.prologue1580 = { done:false, stage:0, chosen:{}, active:false };
-  const st = state.prologue1580;
-  if (st.done === undefined) st.done = false;
-  if (typeof st.stage !== 'number') st.stage = 0;
-  if (!st.chosen || typeof st.chosen !== 'object') st.chosen = {};
-  if (st.active === undefined) st.active = false;
-  return st;
-}
-/* finishPrologue() 에서 호출 — 1580 이순신이면 1장을 연다. 아니면 false (기존 흐름 그대로) */
-function prologue1580MaybeOpen(){
-  if (!prologue1580Eligible()) return false;
-  const st = prologue1580StateEnsure();
-  if (st.done) return false;
-  st.active = true;
-  st.stage = 1;
-  st.startDay = state.dayCount || 0;
-  prologue1580ShowChapter(1);
-  return true;
-}
-function prologue1580Dots(ch){
-  return [1, 2, 3].map(i => `<i class="${i === ch ? 'on now' : (i < ch ? 'on' : '')}"></i>`).join('');
-}
-function prologue1580ShowChapter(ch){
-  const D = PROLOGUE1580[ch]; if (!D || !state || !state.player) return false;
-  const st = prologue1580StateEnsure();
-  st.stage = ch;
-  const lines = (D.lines || []).map(l => `<div class="celeb-say"><b class="celeb-who">${esc(l.who)}</b><span>${esc(l.t)}</span></div>`).join('');
-  const textHtml = D.text.split('\n').map(p => `<p class="celeb-scene" style="margin:0 0 4px;">${esc(p)}</p>`).join('');
-  const btns = D.choices.map(c => `<button class="paper-btn pro1580-choice" id="pro1580-c${ch}-${c.key}" onclick="prologue1580Choose(${ch},'${c.key}')"><b>${esc(c.label)}</b><span class="sc-sub">${esc(c.sub)}</span></button>`).join('');
-  const html = `<div class="cmp-ev pro1580" id="pro1580-panel" data-chapter="${ch}" data-hero="${esc(state.player.heroId || '')}" data-year="${state.year}">
-      <div class="celeb-dlg">
-        <div class="celeb-dlg-top"><span class="celeb-scene-tag">${esc(PROLOGUE1580_TAG)} · ${esc(D.tag)}</span><span class="celeb-dots">${prologue1580Dots(ch)}</span></div>
-        <p class="celeb-scene" id="pro1580-place" style="font-weight:800;color:#7a4a12;">📍 ${esc(D.place)}</p>
-        ${textHtml}
-        <div class="celeb-lines">${lines}</div>
-      </div>
-      <div class="cmp-ev-acts">${btns}</div>
-    </div>`;
-  openSimpleModal(PROLOGUE1580_TAG + ' — ' + D.tag, html);
-  if (typeof mgCloseLock === 'function') mgCloseLock(true);   // v3.9.72 — 선택 필수 구간: 닫기 숨김
-  if (typeof sfx === 'function') sfx('drum');
-  return true;
-}
-/* 선택지 효과 적용 — 반환: 표시용 효과 문구 */
-function prologue1580Apply(ch, key){
-  const sup = state.superior || null;
-  const addRep = n => { state.reputation = Math.max(0, (state.reputation || 0) + n); };
-  const addTrust = n => { if (sup && n) sup.trust = clamp((sup.trust || 0) + n, 0, 100); };
-  const addSilver = n => { state.silver = Math.max(0, (state.silver || 0) + n); };
-  const addPowder = n => { state.powder = Math.max(0, (state.powder || 0) + n); };
-  const addTroops = n => { state.troops = Math.max(30, Math.round((state.troops || 0) + n)); };
-  const addMerit = n => {
-    if (!n) return;
-    if (sup && typeof superiorAddMerit === 'function') superiorAddMerit(n);
-    else state.warScore = clamp((state.warScore || 0) + n, 0, 100);
-  };
-  if (ch === 1 && key === 'a'){ addRep(8); addTrust(-2); addTroops(15); }
-  else if (ch === 1 && key === 'b'){ addTrust(8); addSilver(60); addRep(2); }
-  else if (ch === 2 && key === 'a'){ addMerit(20); addTroops(-25); addSilver(80); }
-  else if (ch === 2 && key === 'b'){ addSilver(-40); addTrust(6); addMerit(12); }
-  else if (ch === 3 && key === 'a'){ addTroops(30); addMerit(15); addLog('🧭 남해 출항 안내 — 전라좌수영(여수)에서 함대를 꾸려 왜의 수로를 끊어라'); }
-  else if (ch === 3 && key === 'b'){ addSilver(120); addPowder(10); addTrust(5); }
-  return (PROLOGUE1580[ch].choices.find(c => c.key === key) || {}).sub || '';
-}
-function prologue1580ShowResult(ch, key){
-  const D = PROLOGUE1580[ch]; const C = D && D.choices.find(c => c.key === key); if (!C) return false;
-  const last = ch >= 3;
-  const btn = last
-    ? `<button class="paper-btn primary" id="pro1580-finish" onclick="prologue1580Finish()"><b>⚓ 출항 — 바다로</b><span class="ps-sub ok">해상 메인 플레이로 합류</span></button>`
-    : `<button class="paper-btn primary" id="pro1580-next" onclick="prologue1580Next()"><b>다음 장 ▶</b><span class="ps-sub ok">${ch + 1}장 · ${esc(PROLOGUE1580[ch + 1].tag)}</span></button>`;
-  const html = `<div class="cmp-ev pro1580" id="pro1580-result" data-chapter="${ch}" data-choice="${key}" data-last="${last ? '1' : '0'}">
-      <div class="celeb-dlg">
-        <div class="celeb-dlg-top"><span class="celeb-scene-tag">${esc(PROLOGUE1580_TAG)} · ${esc(D.tag)}</span><span class="celeb-dots">${prologue1580Dots(ch)}</span></div>
-        <p class="celeb-scene" id="pro1580-result-text">${esc(C.result)}</p>
-        <div class="celeb-epilogue" id="pro1580-fx"><b>결과</b> — ${esc(C.sub)}</div>
-      </div>
-      <div class="cmp-acts">${btn}</div>
-    </div>`;
-  openSimpleModal(PROLOGUE1580_TAG + ' — ' + D.tag, html);
-  if (typeof mgCloseLock === 'function') mgCloseLock(true);
-  if (typeof sfx === 'function') sfx('bell');
-  return true;
-}
-function prologue1580Choose(ch, key){
-  if (!state || !state.prologue1580 || state.prologue1580.done) return false;
-  const st = state.prologue1580;
-  if (st.stage !== ch) return false;
-  const D = PROLOGUE1580[ch]; const C = D && D.choices.find(c => c.key === key); if (!C) return false;
-  if (st.chosen && st.chosen[ch]) return false;   // 같은 장은 1회만 적용
-  const fxText = prologue1580Apply(ch, key);
-  st.chosen = st.chosen || {};
-  st.chosen[ch] = key;
-  addLog('📜 1580 육지 프롤로그 ' + D.tag + ' — ' + C.label + ' (' + fxText + ')');
-  toast('📜 ' + C.sub, 2400);
-  if (typeof renderHUD === 'function') renderHUD(true);
-  if (typeof saveGame === 'function') saveGame(true);
-  prologue1580ShowResult(ch, key);
-  return true;
-}
-function prologue1580Next(){
-  if (!state || !state.prologue1580) return false;
-  const st = state.prologue1580;
-  const ch = st.stage || 1;
-  if (ch >= 3) return prologue1580Finish();
-  st.stage = ch + 1;
-  prologue1580ShowChapter(ch + 1);
-  return true;
-}
-/* 완료 — state.prologue1580.done = true (다시는 뜨지 않음) · 닫기 잠금 복원 · 이후 일반 해상 메인 플레이 */
-function prologue1580Finish(){
-  if (!state || !state.prologue1580) return false;
-  const st = state.prologue1580;
-  st.done = true;
-  st.active = false;
-  st.stage = 4;
-  st.finishedDay = state.dayCount || 0;
-  if (typeof closeGenericModal === 'function') closeGenericModal({ skipAutoReport: true });
-  if (typeof mgCloseLock === 'function') mgCloseLock(false);
-  addLog('⚓ 1580 육지 프롤로그 완료 — 바다로 출항한다 (해상 메인 플레이)');
-  toast('⚓ 1580 육지 프롤로그 완료 — 이제 바다다', 2600);
-  if (typeof sfx === 'function') sfx('bell');
-  if (typeof renderHUD === 'function') renderHUD(true);
-  if (typeof saveGame === 'function') saveGame(true);
-  // finishPrologue() 의 후속 흐름과 동일 — 상관이 있으면 오프닝 임무, 독립이면 자유 항해
-  setTimeout(() => {
-    if (!state || document.querySelector('.modal-overlay.show')) return;
-    if (!state.superior){
-      state.mission = { stage:'done', accepted:true, mentor:null };
-      addLog('⚓ 독립 출항 — 자유 항해 (목표: 7해역 제패)');
-      if (typeof renderHUD === 'function') renderHUD(true);
-      return;
-    }
-    state.mission = state.mission || { stage:'m1', accepted:false, mentor: (typeof mentorFor === 'function') ? mentorFor(state.player) : null };
-    if (typeof openOpeningMission === 'function') openOpeningMission();
-  }, 320);
-  return true;
 }
 
 </script>

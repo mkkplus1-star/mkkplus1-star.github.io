@@ -6707,6 +6707,62 @@ function fleetPortrait(f){
   if (typeof patrolPortraitForFleet === 'function') return patrolPortraitForFleet(f);
   return 'patrol_pirate_1';
 }
+/* v3.9.73 — pirate / hostile / hunt encounters: the free 🕊 Ignore is gone · dodging, bribing and breaking off a hunt cost something */
+const ENC_BRIBE_COST = 50;      // 💰 bribe cost (same as the pirate_scout event 'bribe them with Ducats' in p27_campaign.js)
+function encFlagShipHpNow(){
+  let hp = Number(state.shipHp);
+  if (!isFinite(hp)) hp = Number(state.shipMaxHp) || 120;
+  return hp;
+}
+/* ⚓ flagship hull loss — clamped to a minimum of 1 (never sinks or kills outright) · returns the actual change (negative) */
+function encFlagDamage(n){
+  const h0 = encFlagShipHpNow();
+  const mx = Number(state.shipMaxHp) || h0;
+  const h1 = Math.max(1, Math.min(mx, h0 - n));
+  state.shipHp = h1;
+  try {
+    const fi = (typeof shipFlagIndex === 'function') ? shipFlagIndex() : -1;
+    if (fi >= 0 && Array.isArray(state.shipHps)) state.shipHps[fi] = h1;
+  } catch (e){}
+  return h1 - h0;
+}
+/* morale change — clamped to 0..100 · returns the actual change */
+function encMoraleDelta(n){
+  const m0 = Number(state.morale); const base = isFinite(m0) ? m0 : 80;
+  const m1 = clamp(base + n, 0, 100);
+  state.morale = m1;
+  return m1 - base;
+}
+function encCostText(label, v){ return label + ' ' + (v < 0 ? '−' + Math.abs(v) : (v > 0 ? '+' + v : '−0')); }
+/* 🏃 Turn Sails and Dodge — pirate / hostile encounter (Morale −3 · Hull −4 · hull floor 1) */
+function encDodgeAway(name){
+  if (!state) return;
+  const dm = encMoraleDelta(-3); const dh = encFlagDamage(4);
+  const txt = encCostText('Morale', dm) + ' · ' + encCostText('Hull', dh);
+  addLog('🏃 Turned the sails away — gave ' + name + ' the slip (' + txt + ')');
+  toast('🏃 Dodged away — ' + txt, 2400);
+  sfx('wave');
+  closeGenericModal(); renderHUD(true);
+}
+/* 🏃 Break Off Hunt — hunt target (Morale −2 · target kept · may be hunted again later) */
+function encAbortHunt(name){
+  if (!state) return;
+  const dm = encMoraleDelta(-2);
+  const txt = encCostText('Morale', dm);
+  addLog('🏃 Broke off the hunt — let ' + name + ' go (' + txt + ' · target kept)');
+  toast('🏃 Hunt broken off — ' + txt + ' · the target remains', 2600);
+  closeGenericModal(); renderHUD(true);
+}
+/* 💰 Bribe with Ducats — pirates only (50 Ducats · unavailable when short · safe passage) */
+function encBribePirates(name){
+  if (!state) return;
+  if ((state.silver || 0) < ENC_BRIBE_COST){ toast('💰 Not enough Ducats — a bribe takes ' + ENC_BRIBE_COST + ' Ducats', 2400); return; }
+  state.silver = (state.silver || 0) - ENC_BRIBE_COST;
+  addLog('💰 Bribed the pirates — paid ' + name + ' ' + ENC_BRIBE_COST + ' Ducats and slipped away (Ducats −' + ENC_BRIBE_COST + ')');
+  toast('💰 Bribed the pirates with ' + ENC_BRIBE_COST + ' Ducats — safe passage', 2600);
+  sfx('coin');
+  closeGenericModal(); renderHUD(true);
+}
 function openEncounterModal(f, opts){
   if (!state || !f) return;
   opts = opts || {};
@@ -6745,6 +6801,9 @@ function openEncounterModal(f, opts){
   
   const mood = (typeof aiFleetMood === 'function') ? aiFleetMood(f) : (f.kind === 'pirate' ? 'hostile' : 'neutral');
   const canHail = !isHunt && f.kind !== 'pirate' && mood !== 'hostile';
+  // v3.9.73 — no free Ignore for pirate / hostile / hunt: pirate & hostile get 🏃 Dodge (with a cost) · pirates also 💰 Bribe (50 Ducats, disabled when short) · hunt gets 🏃 Break Off Hunt
+  const canBribe = !isHunt && f.kind === 'pirate';
+  const bribeEnough = (state.silver || 0) >= ENC_BRIBE_COST;
   const moodLine = isHunt
     ? '<div class="diplo-warn hostile" id="enc-mood" data-mood="hunt">☠️ Hunt Contract Target — defeat it in battle and the contract becomes ready to report.</div>'
     : mood === 'hostile'
@@ -6773,9 +6832,14 @@ function openEncounterModal(f, opts){
       ${canHail ? `<button class="primary" id="enc-hail" onclick="fleetHailById('${esc(f.id || '')}')">📡 Hail</button>` : ''}
       <button class="${canHail ? 'paper-btn' : 'primary'}" id="enc-fight" onclick="closeGenericModal();startNavalBattle('${esc(f.name)}', null, {kind:'${f.kind}', img:'${fleetPortrait(f)}', faction:'${facArg}', commanderName:'${esc(encCmdName)}'${_sqOpt}})">${isHunt ? '⚔ Naval Battle — Hunt' : '⚔ Naval Battle'}</button>
       <button class="paper-btn" id="enc-duel" onclick="closeGenericModal();startDuel('${esc(f.name)}', {img:'${fleetPortrait(f)}', kind:'${f.kind}', faction:'${facArg}', commanderName:'${esc(encCmdName)}', sea:true})">🤺 Duel the Captain</button>
-      <button class="paper-btn" onclick="closeGenericModal();renderHUD();">🕊 Ignore</button>
+      ${isHunt
+        ? `<button class="paper-btn" id="enc-hunt-abort" onclick="encAbortHunt('${esc(f.name)}')">🏃 Break Off Hunt</button>`
+        : (canHail
+            ? `<button class="paper-btn" id="enc-pass" onclick="closeGenericModal();renderHUD();">🕊 Ignore</button>`
+            : `<button class="paper-btn" id="enc-dodge" onclick="encDodgeAway('${esc(f.name)}')">🏃 Turn Sails and Dodge</button>` +
+              (canBribe ? `<button class="paper-btn" id="enc-bribe" ${bribeEnough ? '' : 'disabled'} onclick="encBribePirates('${esc(f.name)}')">💰 Bribe with Ducats (${bribeEnough ? ENC_BRIBE_COST + ' Ducats' : 'not enough · ' + ENC_BRIBE_COST + ' needed'})</button>` : ''))}
     </div>`;
-  // v3.9.69 — pirate / hostile / hunt encounters require a choice: hide the top close button (choose battle / duel / ignore)
+  // v3.9.69 — pirate / hostile / hunt encounters require a choice: hide the top close button (battle / duel / dodge · bribe · break off hunt · v3.9.73 removed the free Ignore)
   if (typeof mgCloseLock === 'function') mgCloseLock(f.kind === 'pirate' || mood === 'hostile' || isHunt);
   document.getElementById('modal-generic').classList.add('show');
   sfx('drum'); renderHUD();
@@ -9155,7 +9219,6 @@ function finishPrologue(){
   revealAt(state.player.x, state.player.y, Math.max(sightRadius() * 2.2, 130), true);
   state.lastReveal = [state.player.x, state.player.y];
   renderHUD(true); drawMap(); drawMinimap(); saveGame(true);
-  if (typeof prologue1580MaybeOpen === 'function' && prologue1580MaybeOpen()) return;   // v3.9.72 — Yi Sun-sin 1580 land prologue (3 chapters → joins the sea)
   if (!state.superior){
     
     state.mission = { stage:'done', accepted:true, mentor: null };
@@ -37683,6 +37746,9 @@ function campaignVoyagePick(idx){
        - subordinate (state.superior) face to face (superiorWithSuperior): immediate report via superior · settlement (log and result card say 'Report via superior')
        - subordinate and apart: no immediate settlement → (1) 📍 sail to the superior port and report face to face (2) ✉️ send a written dispatch (courier) → auto settlement after 3~14 days by distance
          · re.pendingReport = { ed, sentDay, dueDay, estDays, portId } · no duplicate report/claim before settlement · gunpowder supply deducted exactly once (ed.powderPaid)
+   · v3.9.73 — realistic edict destinations and deadlines:
+       - a scout target port is drawn only within 25 estimated sea-route days (1×) of the current port (unvisited first → visited → for an isolated port the nearest 5)
+       - scout deadline = issuedDay + clamp(ceil(estDays × 1.8) + 20, 35, 120) days · sweep·supply·siege keep 45 days
 ============================================================================ */
 const ROYAL_EDICT_COOLDOWN_DAYS = 120;        // v3.9.62 — peacetime cooldown after completion (about 4 months; was 25)
 const ROYAL_EDICT_WAR_COOLDOWN_DAYS = 90;     // v3.9.62 — wartime (state.imjinWar) cooldown after completion
@@ -37916,13 +37982,77 @@ function royalEdictRewardFor(type, channel){
   const eod = channel === 'eodmyeong';
   return { silver: Math.round(base.silver * (eod ? 1.5 : 1)), merit: Math.round(base.merit * (eod ? 1.5 : 1)), rep: base.rep + (eod ? 2 : 0), trust: eod ? 8 : 4 };
 }
+/* ---------- v3.9.73 — scout edict port pick: real sea-route distance and estimated days · deadline set automatically ---------- */
+const ROYAL_EDICT_SCOUT_MAX_EST_DAYS = 25;   // v3.9.73 — scout edict one-way estimated day cap (in-game 1×) — farther ports are not drawn
+const ROYAL_EDICT_SCOUT_FALLBACK_N = 5;      // v3.9.73 — when no port is close enough (isolated port) the nearest N ports
+const ROYAL_EDICT_EST_CACHE = {};            // v3.9.73 — (origin|port|ship|month|sail) → { km, days }
+function royalEdictOriginPoint(){
+  try {
+    const cur = state.player && state.player.curPort;
+    const cp = cur ? getPort(cur) : null;
+    if (cp && isFinite(cp.dockX) && isFinite(cp.dockY)) return { portId: cp.id, x: cp.dockX, y: cp.dockY };
+    const all = realPorts().filter(p => p && isFinite(p.dockX) && isFinite(p.dockY));
+    if (state.player && isFinite(state.player.x) && isFinite(state.player.y)){
+      const px = wrapX(state.player.x), py = state.player.y;
+      let best = null, bd = 9e9;
+      for (const p of all){ const d = wDist(px, py, p.dockX, p.dockY); if (d < bd){ bd = d; best = p; } }
+      if (best) return { portId: best.id, x: best.dockX, y: best.dockY };
+    }
+    const home = all.find(p => p.owner === royalEdictFaction()) || all[0];
+    if (home) return { portId: home.id, x: home.dockX, y: home.dockY };
+  } catch (e){}
+  return null;
+}
+/* From the current port (or current position) to port p: real sea-route distance (km) and estimated days (1×).
+   Same calculation as the 'about N days' shown when setting a route (seaRouteKmDays) — cached per origin, ship, month and sail upgrade */
+function royalEdictPortEstDays(p){
+  if (!p) return { km: 0, days: 0 };
+  try {
+    const o = royalEdictOriginPoint();
+    if (!o) return { km: 0, days: 0 };
+    const tx = isFinite(p.dockX) ? p.dockX : p.x;
+    const ty = isFinite(p.dockY) ? p.dockY : p.y;
+    if (!isFinite(tx) || !isFinite(ty)) return { km: 0, days: 0 };
+    const _ship = (state.player && state.player.ship) || '';
+    const _sail = (state.upgrades && state.upgrades.sail) || 0;
+    const _okey = o.portId ? ('p:' + o.portId) : ('xy:' + Math.round(o.x / 3) + ',' + Math.round(o.y / 3));
+    const _ck = [_okey, p.id, _ship, (state.month || 0), _sail].join('|');
+    if (ROYAL_EDICT_EST_CACHE[_ck]) return ROYAL_EDICT_EST_CACHE[_ck];
+    let km = 0, days = 0;
+    let route = null;
+    try { if (typeof findSeaRoute === 'function') route = findSeaRoute(o.x, o.y, tx, ty); } catch (e){ route = null; }
+    if (route && route.length > 1 && typeof seaRouteKmDays === 'function'){
+      const est = seaRouteKmDays(route);
+      km = est.km || 0; days = est.days || 0;
+    }
+    if (!(km > 0) || !(days > 0)){
+      const midx = (o.x + tx) / 2, midy = (o.y + ty) / 2;
+      const scale = (typeof kmPerPxAt === 'function') ? kmPerPxAt(midx, midy) : (111.2 / 10);
+      km = Math.round(wDist(o.x, o.y, tx, ty) * scale * 1.25);
+      let daily = 200;
+      try { const inf = (typeof sailInfoAt === 'function') ? sailInfoAt(0.7, 0.7, midx, midy) : null; if (inf && inf.dailyKm) daily = Math.max(40, inf.dailyKm); } catch (e){}
+      days = Math.max(0.5, Math.round((km / daily) * 10) / 10);
+    }
+    const out = { km: Math.round(km), days: Math.max(0.5, Math.round(days * 10) / 10) };
+    ROYAL_EDICT_EST_CACHE[_ck] = out;
+    return out;
+  } catch (e){ return { km: 0, days: 0 }; }
+}
+/* Scout edict target port — (1) unvisited within 25 days (2) visited within 25 days (3) isolated port → nearest 5
+   → ports on the far side of the world (e.g. San Francisco, London or Rio from Joseon) are never drawn for a normal scout edict */
 function royalEdictPickPort(seed){
   try {
     const cur = state.player && state.player.curPort;
     const all = realPorts().filter(p => p && !p.virtual && p.id !== cur);
     if (!all.length) return null;
-    const unvisited = all.filter(p => !(state.visitedPorts || []).includes(p.id));
-    const pool = unvisited.length ? unvisited : all;
+    const maxD = ROYAL_EDICT_SCOUT_MAX_EST_DAYS;
+    const rows = all.map(p => ({ p: p, e: royalEdictPortEstDays(p) }));
+    const near = rows.filter(x => x.e.days > 0 && x.e.days <= maxD);
+    const unvisited = near.filter(x => !(state.visitedPorts || []).includes(x.p.id));
+    let pool = (unvisited.length ? unvisited : near).map(x => x.p);
+    if (!pool.length){
+      pool = rows.slice().sort((a, b) => (a.e.days || 9e9) - (b.e.days || 9e9)).slice(0, ROYAL_EDICT_SCOUT_FALLBACK_N).map(x => x.p);
+    }
     return pool[Math.abs(seed) % pool.length] || pool[0];
   } catch (e){ return null; }
 }
@@ -37968,7 +38098,7 @@ function royalEdictBuildOffer(opts){
   const type = hist ? hist.ty : typePool[Math.abs(seed) % typePool.length];
   const rw = royalEdictRewardFor(type, ch);
   const ed = { id: 're-' + seed, type, channel: ch, monarchId: monarch.id, monarchName: monarch.name, monarchTitle: monarch.title, monarchAtCourt: true,
-    issuedDay: day, deadlineDay: day + 45, rewardSilver: rw.silver, rewardMerit: rw.merit, rewardRep: rw.rep, rewardTrust: rw.trust, progress: 0, deferCount: 0,
+    issuedDay: day, deadlineDay: day + 45, deadlineDays: 45, rewardSilver: rw.silver, rewardMerit: rw.merit, rewardRep: rw.rep, rewardTrust: rw.trust, progress: 0, deferCount: 0,
     reason: hist ? hist.reason : (opts.reason || royalEdictRareReason()),
     say: hist ? hist.say : royalEdictRareSay(type),
     relay: hist ? (hist.relay || '') : royalEdictRareRelay(),
@@ -37981,9 +38111,12 @@ function royalEdictBuildOffer(opts){
     ed.peaceSweep = !hostile && !hist;
   } else if (type === 'scout'){
     const p = royalEdictPickPort(seed);
+    const pe = p ? royalEdictPortEstDays(p) : null;
     ed.targetPortId = p ? p.id : null; ed.need = 1;
+    ed.estDays = (pe && pe.days > 0) ? pe.days : null;   // v3.9.73 — estimated days on the real sea route (1×)
+    ed.estKm = (pe && pe.km > 0) ? pe.km : null;
     ed.label = 'Strategic Port Scout — ' + (p ? 'scout ' + p.name : 'scout a strategic port');
-    ed.targetText = (p ? p.name : 'strategic port') + ' arrival';
+    ed.targetText = (p ? p.name : 'strategic port') + ' arrival' + (ed.estDays ? ' · about ' + Math.ceil(ed.estDays) + ' days by sea' : '');
   } else if (type === 'supply'){
     ed.need = ROYAL_EDICT_SUPPLY_POWDER;
     ed.label = 'Military Supply — deliver ' + ROYAL_EDICT_SUPPLY_POWDER + ' gunpowder';
@@ -37992,6 +38125,9 @@ function royalEdictBuildOffer(opts){
     ed.need = 1; ed.label = 'Key Stronghold — win a siege or defence battle (1)'; ed.targetText = '1 siege/defence victory';
   }
   if (hist) ed.label = hist.label;
+  // v3.9.73 — deadline set automatically: scout by its real estimated days (estDays×1.8 + 20 days, clamped 35~120) · others keep 45 days
+  ed.deadlineDays = (type === 'scout' && ed.estDays) ? clamp(Math.ceil(ed.estDays * 1.8) + 20, 35, 120) : 45;
+  ed.deadlineDay = day + ed.deadlineDays;
   return ed;
 }
 /* v3.9.62 — read-only getter for the pending offer (no longer auto-creates every day) */
@@ -38443,7 +38579,7 @@ function royalEdictModalHtml(){
     </div>`;
   const goal = `<div class="re-goal" id="re-goal" style="margin:8px 0;padding:9px 11px;border:1.5px solid #c9a04a;border-radius:8px;background:#fff8e8;font-size:11.5px;line-height:1.55;">
       <div style="font-weight:800;font-size:12.5px;margin-bottom:3px;">📜 ${esc(ed.label)}</div>
-      <div style="margin-bottom:3px;">🎯 Objective <b>${esc(ed.targetText || '-')}</b> · ⏳ Deadline <b>${active && ed.deadlineDay ? 'D-' + Math.max(0, ed.deadlineDay - (state.dayCount || 0)) : '45 days'}</b></div>
+      <div style="margin-bottom:3px;">🎯 Objective <b>${esc(ed.targetText || '-')}</b> · ⏳ Deadline <b>${active && ed.deadlineDay ? 'D-' + Math.max(0, ed.deadlineDay - (state.dayCount || 0)) : (ed.deadlineDays || 45) + ' days'}</b></div>
       <div>💰 Royal grant +${fmt(ed.rewardSilver)} Ducats · 🏅 Great merit +${ed.rewardMerit} · ⭐ Renown +${ed.rewardRep} · 🤝 Trust +${ed.rewardTrust}</div>
     </div>`;
   const html = `<div class="re-panel re-pop" id="re-panel" data-state="${active ? 'active' : 'offer'}" data-channel="${esc(ch)}" data-type="${esc(ed.type)}" data-monarch="${esc(m.id || '')}" data-reason="${esc(fl.reason)}" data-event="${esc(ed.historyEvent || '')}">
@@ -38468,7 +38604,7 @@ function royalEdictModalHtml(){
           </div>`
             : `<div class="ps-acts one"><button class="paper-btn ps-btn" id="re-claim" ${claimable ? '' : 'disabled'} onclick="royalEdictClaim()"><b>👑 Report Completion</b><div class="ps-sub ${claimable ? 'ok' : 'no'}">${claimable ? (state.superior ? 'Report via superior · royal grant · great merit · renown' : 'Royal grant · great merit · renown') : 'Objective not met — ' + esc(prog)}</div></button></div>`)
         : `<div class="ps-acts two">
-            <button class="paper-btn ps-btn" id="re-accept" onclick="royalEdictAccept()"><b>I Obey (Accept)</b><div class="ps-sub ok">Begin now · 45-day deadline</div></button>
+            <button class="paper-btn ps-btn" id="re-accept" onclick="royalEdictAccept()"><b>I Obey (Accept)</b><div class="ps-sub ok">Begin now · ${ed.deadlineDays || 45}-day deadline</div></button>
             <button class="paper-btn ps-btn" id="re-defer" onclick="royalEdictDefer()"><b>⏸ Defer</b><div class="ps-sub">Check it again later</div></button>
           </div>`}
       ${active ? '<button class="small paper-btn ps-back" id="re-close" onclick="royalEdictCloseModal()">← Close</button>' : ''}
@@ -39266,215 +39402,6 @@ if (typeof window !== 'undefined'){
     portGarrisonGrade, portGarrisonSpec, portGarrisonSize, portGarrisonPower, portGarrisonBadgeHtml,
     ww_war_goods: WW_WAR_GOODS, ww_mult_target: WW_WAR_MULT_TARGET, ww_mult_near: WW_WAR_MULT_NEAR
   };
-}
-
-
-/* ============================================================================
-   part 30 (v3.9.72) — Yi Sun-sin 1580 land prologue (3 choice chapters → joins the sea)
-   · Target: state.year <= 1581 && state.player.heroId === 'yisunsin' · once right after the start (finishPrologue)
-   · No timeline lock — motifs only, not tied to the real years 1583 / 1587 / 1591
-   · Ch.1 Principle and Conflict (Balpo Manho · refusing the paulownia felling) → Ch.2 Raid on the Frontier (northern fort, field/ambush) → Ch.3 Resolve for the Sea (joins the sea)
-   · Never blocks departure: the sea is open from day one · after completion (state.prologue1580.done = true) it never shows again
-   · In choice-only sections mgCloseLock(true) hides the close button → restored on finish
-============================================================================ */
-const PROLOGUE1580_HERO = 'yisunsin';
-const PROLOGUE1580_MAX_YEAR = 1581;
-const PROLOGUE1580_TAG = '📜 1580 Land Prologue';
-
-const PROLOGUE1580 = {
-  1: {
-    tag: 'Chapter 1 · Principle and Conflict',
-    place: 'Balpo Manho, Jeolla Province — 1580',
-    text: 'You have only just taken up the post of Balpo Manho in Jeolla. Your superior\'s clerk presses you to fell the paulownia trees at once — the naval ships need timber, and plenty of it.\nBut those paulownia trees are the people\'s share. Wood for the ships and the quota for the office both come from the hands of the villagers. The demand to sign the felling order comes again.',
-    lines: [
-      { who: 'Superior\'s clerk', t: '"Orders from the naval station. Fell the paulownia today."' },
-      { who: 'Villagers of Balpo', t: '"My lord, we raised those trees with our own sweat."' }
-    ],
-    choices: [
-      { key: 'a', label: 'Hold to your principle — refuse the paulownia felling', sub: 'Renown +8 · Trust −2 · Troops +15',
-        result: 'Refusing the felling brought your superior\'s anger. Yet the villagers of Balpo gathered before the gate and called your name, and young sailors stepped forward of their own will. "A ship built by robbing the people will not last long."' },
-      { key: 'b', label: 'Compromise — allow the felling and claim the fleet\'s share', sub: 'Superior trust +8 · Ducats +60 · Renown +2',
-        result: 'Your superior\'s face brightened. Agreeing to the felling brought the fleet its share, and he thought highly of your sense. Only the villagers\' eyes turned a little colder.' }
-    ]
-  },
-  2: {
-    tag: 'Chapter 2 · Raid on the Frontier',
-    place: 'A frontier fort in the far north',
-    text: 'You have moved on to a frontier fort in the far north. At dawn, with the blizzard gone, horsemen from beyond the border are watching the fort. Scout reports come one after another — a few dozen riders, and the garrison is thin.\nThe fort is the only pass leading to the towns beyond. Meet them head-on, or draw them into an ambush.',
-    lines: [
-      { who: 'Scout', t: '"A few dozen horsemen are hidden behind the ridge. Strike now and we strike first."' },
-      { who: 'Soldier', t: '"If we give up the fort, the towns behind us lie wide open."' }
-    ],
-    choices: [
-      { key: 'a', label: 'Charge head-on — fight them before the fort', sub: 'Great merit +20 · Troops −25 · Loot +80 Ducats',
-        result: 'You drew up your line before the fort, and after a short, savage fight the riders fled. Some twenty soldiers did not come back, but abandoned horses and weapons remained as loot. Your name reached even the court.' },
-      { key: 'b', label: 'Lay an ambush — hold the pass with a decoy', sub: 'Ducats −40 · Trust +6 · Great merit +12 · Minimal losses',
-        result: 'You lit fires before the fort and hid your soldiers on the ridge. The riders rushed the empty fort and fell back in disorder under arrows falling from the pass. It cost more, but little blood was spilled.' }
-    ]
-  },
-  3: {
-    tag: 'Chapter 3 · Resolve for the Sea',
-    place: 'Toward the southern sea — Jeolla Left Naval Station',
-    text: 'With the northern blizzard over, news arrives from the southern sea. Waegu raiders trouble the sea lanes, and the navy\'s panokseon wait for the order to sail.\nReturn south as a naval officer and fight, or provision and supply first and then put to sea — either way the ship can raise sail today.',
-    lines: [
-      { who: 'Courier', t: '"The southern waters are in disorder. Even one ship must sail first."' },
-      { who: 'You', t: '"My place is the sea now."' }
-    ],
-    choices: [
-      { key: 'a', label: 'Sail as the vanguard of the fleet', sub: 'Troops +30 · Great merit +15 · Southern sea sailing guidance',
-        result: 'You took the vanguard with your banner in front. The way to the southern sea — at the Jeolla Left Naval Station, form the fleet and cut the enemy\'s sea lanes. Raise the sails; the sea is waiting.' },
-      { key: 'b', label: 'Provision and sail with full stores', sub: 'Ducats +120 · Gunpowder +10 · Trust +5',
-        result: 'You checked the rice, the gunpowder and every oar, and took the silver from the storehouse too. Your superior clapped your shoulder without a word. A well-provisioned ship endures long on the far sea.' }
-    ]
-  }
-};
-
-/* Yi Sun-sin 1580 · once early at the start (no timeline lock — year <= 1581) */
-function prologue1580Eligible(){
-  if (typeof state === 'undefined' || !state || !state.player) return false;
-  if (state.player.heroId !== PROLOGUE1580_HERO) return false;
-  if ((Number(state.year) || 0) > PROLOGUE1580_MAX_YEAR) return false;
-  if (state.prologue1580 && state.prologue1580.done) return false;
-  if (state.captivity) return false;
-  return true;
-}
-function prologue1580StateEnsure(){
-  if (!state.prologue1580 || typeof state.prologue1580 !== 'object') state.prologue1580 = { done:false, stage:0, chosen:{}, active:false };
-  const st = state.prologue1580;
-  if (st.done === undefined) st.done = false;
-  if (typeof st.stage !== 'number') st.stage = 0;
-  if (!st.chosen || typeof st.chosen !== 'object') st.chosen = {};
-  if (st.active === undefined) st.active = false;
-  return st;
-}
-/* called from finishPrologue() — opens chapter 1 for Yi Sun-sin in 1580; otherwise false (normal flow) */
-function prologue1580MaybeOpen(){
-  if (!prologue1580Eligible()) return false;
-  const st = prologue1580StateEnsure();
-  if (st.done) return false;
-  st.active = true;
-  st.stage = 1;
-  st.startDay = state.dayCount || 0;
-  prologue1580ShowChapter(1);
-  return true;
-}
-function prologue1580Dots(ch){
-  return [1, 2, 3].map(i => `<i class="${i === ch ? 'on now' : (i < ch ? 'on' : '')}"></i>`).join('');
-}
-function prologue1580ShowChapter(ch){
-  const D = PROLOGUE1580[ch]; if (!D || !state || !state.player) return false;
-  const st = prologue1580StateEnsure();
-  st.stage = ch;
-  const lines = (D.lines || []).map(l => `<div class="celeb-say"><b class="celeb-who">${esc(l.who)}</b><span>${esc(l.t)}</span></div>`).join('');
-  const textHtml = D.text.split('\n').map(p => `<p class="celeb-scene" style="margin:0 0 4px;">${esc(p)}</p>`).join('');
-  const btns = D.choices.map(c => `<button class="paper-btn pro1580-choice" id="pro1580-c${ch}-${c.key}" onclick="prologue1580Choose(${ch},'${c.key}')"><b>${esc(c.label)}</b><span class="sc-sub">${esc(c.sub)}</span></button>`).join('');
-  const html = `<div class="cmp-ev pro1580" id="pro1580-panel" data-chapter="${ch}" data-hero="${esc(state.player.heroId || '')}" data-year="${state.year}">
-      <div class="celeb-dlg">
-        <div class="celeb-dlg-top"><span class="celeb-scene-tag">${esc(PROLOGUE1580_TAG)} · ${esc(D.tag)}</span><span class="celeb-dots">${prologue1580Dots(ch)}</span></div>
-        <p class="celeb-scene" id="pro1580-place" style="font-weight:800;color:#7a4a12;">📍 ${esc(D.place)}</p>
-        ${textHtml}
-        <div class="celeb-lines">${lines}</div>
-      </div>
-      <div class="cmp-ev-acts">${btns}</div>
-    </div>`;
-  openSimpleModal(PROLOGUE1580_TAG + ' — ' + D.tag, html);
-  if (typeof mgCloseLock === 'function') mgCloseLock(true);   // v3.9.72 — choice-only section: close button hidden
-  if (typeof sfx === 'function') sfx('drum');
-  return true;
-}
-/* apply a choice's effects — returns the display text of the effect */
-function prologue1580Apply(ch, key){
-  const sup = state.superior || null;
-  const addRep = n => { state.reputation = Math.max(0, (state.reputation || 0) + n); };
-  const addTrust = n => { if (sup && n) sup.trust = clamp((sup.trust || 0) + n, 0, 100); };
-  const addSilver = n => { state.silver = Math.max(0, (state.silver || 0) + n); };
-  const addPowder = n => { state.powder = Math.max(0, (state.powder || 0) + n); };
-  const addTroops = n => { state.troops = Math.max(30, Math.round((state.troops || 0) + n)); };
-  const addMerit = n => {
-    if (!n) return;
-    if (sup && typeof superiorAddMerit === 'function') superiorAddMerit(n);
-    else state.warScore = clamp((state.warScore || 0) + n, 0, 100);
-  };
-  if (ch === 1 && key === 'a'){ addRep(8); addTrust(-2); addTroops(15); }
-  else if (ch === 1 && key === 'b'){ addTrust(8); addSilver(60); addRep(2); }
-  else if (ch === 2 && key === 'a'){ addMerit(20); addTroops(-25); addSilver(80); }
-  else if (ch === 2 && key === 'b'){ addSilver(-40); addTrust(6); addMerit(12); }
-  else if (ch === 3 && key === 'a'){ addTroops(30); addMerit(15); addLog('🧭 Southern sea sailing guidance — form your fleet at the Jeolla Left Naval Station (Yeosu) and cut the enemy sea lanes'); }
-  else if (ch === 3 && key === 'b'){ addSilver(120); addPowder(10); addTrust(5); }
-  return (PROLOGUE1580[ch].choices.find(c => c.key === key) || {}).sub || '';
-}
-function prologue1580ShowResult(ch, key){
-  const D = PROLOGUE1580[ch]; const C = D && D.choices.find(c => c.key === key); if (!C) return false;
-  const last = ch >= 3;
-  const btn = last
-    ? `<button class="paper-btn primary" id="pro1580-finish" onclick="prologue1580Finish()"><b>⚓ Set Sail — to the Sea</b><span class="ps-sub ok">Join the main sea game</span></button>`
-    : `<button class="paper-btn primary" id="pro1580-next" onclick="prologue1580Next()"><b>Next chapter ▶</b><span class="ps-sub ok">Chapter ${ch + 1} · ${esc(PROLOGUE1580[ch + 1].tag)}</span></button>`;
-  const html = `<div class="cmp-ev pro1580" id="pro1580-result" data-chapter="${ch}" data-choice="${key}" data-last="${last ? '1' : '0'}">
-      <div class="celeb-dlg">
-        <div class="celeb-dlg-top"><span class="celeb-scene-tag">${esc(PROLOGUE1580_TAG)} · ${esc(D.tag)}</span><span class="celeb-dots">${prologue1580Dots(ch)}</span></div>
-        <p class="celeb-scene" id="pro1580-result-text">${esc(C.result)}</p>
-        <div class="celeb-epilogue" id="pro1580-fx"><b>Result</b> — ${esc(C.sub)}</div>
-      </div>
-      <div class="cmp-acts">${btn}</div>
-    </div>`;
-  openSimpleModal(PROLOGUE1580_TAG + ' — ' + D.tag, html);
-  if (typeof mgCloseLock === 'function') mgCloseLock(true);
-  if (typeof sfx === 'function') sfx('bell');
-  return true;
-}
-function prologue1580Choose(ch, key){
-  if (!state || !state.prologue1580 || state.prologue1580.done) return false;
-  const st = state.prologue1580;
-  if (st.stage !== ch) return false;
-  const D = PROLOGUE1580[ch]; const C = D && D.choices.find(c => c.key === key); if (!C) return false;
-  if (st.chosen && st.chosen[ch]) return false;   // each chapter applies once
-  const fxText = prologue1580Apply(ch, key);
-  st.chosen = st.chosen || {};
-  st.chosen[ch] = key;
-  addLog('📜 1580 Land Prologue ' + D.tag + ' — ' + C.label + ' (' + fxText + ')');
-  toast('📜 ' + C.sub, 2400);
-  if (typeof renderHUD === 'function') renderHUD(true);
-  if (typeof saveGame === 'function') saveGame(true);
-  prologue1580ShowResult(ch, key);
-  return true;
-}
-function prologue1580Next(){
-  if (!state || !state.prologue1580) return false;
-  const st = state.prologue1580;
-  const ch = st.stage || 1;
-  if (ch >= 3) return prologue1580Finish();
-  st.stage = ch + 1;
-  prologue1580ShowChapter(ch + 1);
-  return true;
-}
-/* done — state.prologue1580.done = true (never shows again) · close lock restored · normal sea game continues */
-function prologue1580Finish(){
-  if (!state || !state.prologue1580) return false;
-  const st = state.prologue1580;
-  st.done = true;
-  st.active = false;
-  st.stage = 4;
-  st.finishedDay = state.dayCount || 0;
-  if (typeof closeGenericModal === 'function') closeGenericModal({ skipAutoReport: true });
-  if (typeof mgCloseLock === 'function') mgCloseLock(false);
-  addLog('⚓ 1580 Land Prologue complete — setting out to sea (main sea game)');
-  toast('⚓ 1580 Land Prologue complete — the sea awaits', 2600);
-  if (typeof sfx === 'function') sfx('bell');
-  if (typeof renderHUD === 'function') renderHUD(true);
-  if (typeof saveGame === 'function') saveGame(true);
-  // same continuation as finishPrologue() — with a superior the opening mission, independent → free sailing
-  setTimeout(() => {
-    if (!state || document.querySelector('.modal-overlay.show')) return;
-    if (!state.superior){
-      state.mission = { stage:'done', accepted:true, mentor:null };
-      addLog('⚓ Independent Departure — free sailing (goal: master the Seven Seas)');
-      if (typeof renderHUD === 'function') renderHUD(true);
-      return;
-    }
-    state.mission = state.mission || { stage:'m1', accepted:false, mentor: (typeof mentorFor === 'function') ? mentorFor(state.player) : null };
-    if (typeof openOpeningMission === 'function') openOpeningMission();
-  }, 320);
-  return true;
 }
 
 </script>
