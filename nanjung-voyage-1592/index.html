@@ -15533,7 +15533,7 @@ function superiorMainHtml(){
   // v3.9.31 — 하달 대기 후보(s.pendingHanddown)가 있으면 언제든 [📋 개인 임무]로 하달 팝업을 다시 열 수 있다
   const _pendingHand = !!s.pendingHanddown;
   const _handReady = ((typeof superiorHandReady === 'function') ? superiorHandReady(s) : false) || _pendingHand;
-  const _missionSub = s.pendingReport ? '✉️ 서면 이동 중' : (m ? (m.stage === 'report' ? '📜 보고 대기 · 함장 하달' : '📜 함장 하달: ' + m.label) : (_handReady ? '📜 하달 대기 — 눌러 확인' : '⏳ 하달 대기 (동행 기착·전투 후)'));
+  const _missionSub = s.pendingReport ? '✉️ 서면 이동 중' : (m ? (m.stage === 'report' ? (superiorMissionIsEscort(m) ? '🏛 상관 동행 임무 · 보고 대기' : '📜 보고 대기 · 함장 하달') : ((superiorMissionIsEscort(m) ? '🏛 상관 동행 임무: ' : '📜 함장 하달: ') + m.label)) : (_handReady ? '📜 하달 대기 — 눌러 확인' : '⏳ 하달 대기 (동행 기착·전투 후)'));   // v3.9.70 — 보급 호송은 상관 동행 임무로 표기
   const _srcBadge = s.source === 'recruited' ? '등용 수락 출신' : (s.source === 'surrender' ? '항복 출신' : '자원 부하');
   const _voyageLb = _comp ? (_compNext ? `⚓ 다음 기착지 출항 (${_compNextName})` : `⚓ 원정 완료·보고 (보너스 +${_comp.bonusMerit || 0})`) : '⚓ 상관 동행 (원정 출항)';
   const _voyageSub = !_atSupPort && !_comp ? '🔒 다른 항구에 있음' : (_comp ? `⚓ ${_comp.kindLabel || '상관 동행'} · ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} 기착` : `⭐ 기본 · 상관 기함·관선 엄호${m ? ' · 📋 병행' : ''}`);
@@ -15562,13 +15562,13 @@ function superiorMainHtml(){
     <div class="cmd-badge-line" id="sv-stat-badge">${(typeof cmdStatBadgeHtml === 'function') ? cmdStatBadgeHtml({ name: s.name, img: s.icon, faction: s.faction }) : ''}</div>
     <div class="tiny" id="sv-gov-escort" style="margin:2px 0 3px;font-weight:700;color:#5a4310;">${(typeof govEscortModalText === 'function') ? esc(govEscortModalText()) : ''}</div>
     ${_comp ? `<div class="sv-mission" id="sv-companion-now"><b>⚓ 동행 중 — ${_comp.stops.filter(x => x.visited).length}/${_comp.stops.length} 기착 · ${esc(_comp.kindLabel || '상관 동행')}</b><span>${_comp.stops.map(x => (x.visited ? '✓' : '·') + esc((getPort(x.id) || {}).name || '-')).join(' ')}</span></div>${_compBrief ? `<div class="sv-brief" id="sv-companion-brief">${esc(_compBrief)}</div>` : ''}` : ''}
-    ${m ? `<div class="sv-mission" id="sv-mission-now"><b>📋 수행 중 — ${esc(m.label)}</b><span>봉급 ${m.rewardSilver}냥 · 공적 +${m.rewardMerit}${m.deadlineDay ? ' · 기한 ' + Math.max(0, m.deadlineDay - state.dayCount) + '일' : ''}</span>${superiorDelegateCardHtml(m)}</div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
+    ${m ? `<div class="sv-mission" id="sv-mission-now"><b>${superiorMissionIsEscort(m) ? '🏛 상관 동행 임무' : '📋 수행 중'} — ${esc(m.label)}</b><span>봉급 ${m.rewardSilver}냥 · 공적 +${m.rewardMerit}${m.deadlineDay ? ' · 기한 ' + Math.max(0, m.deadlineDay - state.dayCount) + '일' : ''}</span>${superiorDelegateCardHtml(m)}</div>${superiorMissionEta(m) ? `<div class="sv-eta" id="sv-mission-eta-line">🧭 ${esc(superiorMissionEta(m))}</div>` : ''}` : ''}
     ${s.pendingReport ? `<div class="sv-mission" id="sv-pending-report"><b>✉️ ${esc(superiorPendingReportLine())}</b><span>${esc(s.pendingReport.label)} · D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}</span></div><div class="ps-note" id="sv-pending-note">✉️ 서면 보고서 이동 중 (D-${Math.max(0, s.pendingReport.dueDay - (state.dayCount || 0))}) — 정산 후 새 임무 가능</div>` : ''}
     ${(typeof royalEdictSuperiorHtml === 'function') ? royalEdictSuperiorHtml() : ''}
     ${(typeof superiorVerdictRecentHtml === 'function') ? superiorVerdictRecentHtml() : ''}
     <div class="sv-acts">
       <button class="paper-btn sv-act" id="sv-act-voyage" ${_voyageDis} onclick="superiorVoyage()"><span class="lb">${esc(_voyageLb)}</span><span class="sub ${_voyageDis ? 'no' : 'ok'}">${esc(_voyageSub)}</span></button>
-      ${(_unlocked || m) ? `<button class="paper-btn sv-act" id="sv-act-mission" ${(!_unlocked ? false : (s.pendingReport || (!m && !_handReady))) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">${_unlocked ? '📋 개인 임무' : '📋 진행 중 임무'}</span><span class="sub">${esc(_missionSub)}</span></button>` : ''}
+      ${(_unlocked || m) ? `<button class="paper-btn sv-act" id="sv-act-mission" ${(!_unlocked ? false : (s.pendingReport || (!m && !_handReady))) ? 'disabled' : ''} onclick="superiorMissionMenu()"><span class="lb">${(superiorMissionIsEscort(m) || superiorMissionIsEscort(s.pendingHanddown)) ? '🏛 상관 동행 임무' : (_unlocked ? '📋 개인 임무' : '📋 진행 중 임무')}</span><span class="sub">${esc(_missionSub)}</span></button>` : ''}
       <button class="paper-btn sv-act" id="sv-act-independent" ${(afford && _canMeet) ? '' : 'disabled'} onclick="superiorIndependence()"><span class="lb">🚢 독립 허가</span><span class="sub ${(afford && _canMeet) ? 'ok' : 'no'}">${!_canMeet ? '복귀 시 허가' : (via === 'merit' ? '총사령관 · 가능!' : via === 'silver' ? `은화 ${fmt(SUPERIOR_INDEP_SILVER)} 가능!` : `공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일`)}</span></button>
       <button class="paper-btn sv-act" id="sv-act-coup" ${_canMeet ? '' : 'disabled'} onclick="superiorCoupDuel()"><span class="lb">⚔ 하극상·반란</span><span class="sub ${_canMeet ? '' : 'no'}">${_canMeet ? '일기토' : '대면 필요'}</span></button>
       <button class="paper-btn sv-act" id="sv-act-leave" onclick="superiorNightLeave()"><span class="lb">🏃 야간 이탈</span><span class="sub ${_canMeet ? 'no' : 'ok'}">${_canMeet ? '발각 위험 40%' : '감시 없음 · 즉시 탈주'}</span></button>
@@ -15576,8 +15576,8 @@ function superiorMainHtml(){
     ${(!_atSupPort && !_comp) ? `<button class="paper-btn sv-return" id="sv-act-return" onclick="superiorReturnToSuperior()"><b>🧭 상관에게 복귀 (${esc(_supPortName)})</b><div class="ps-sub ok">항로 설정 · 이동 — 입항하면 ⚓ 상관 동행 출항 가능</div></button><div class="ps-note" id="sv-sup-away-note">⚠ 상관은 지금 <b>${esc(_supPortName)}</b>에 정박 중 — 그 항구로 돌아가야 상관 동행 원정을 출항할 수 있다.</div>` : ''}
     ${!_unlocked && !m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>단독 파견(개인 임무)</b>은 <b>편대장</b> 승진 시 해금 — 공적 ${SUPERIOR_RANKS[2].min} · 복무 ${SUPERIOR_RANKS[2].days}일. 지금은 <b>⚓ 상관 동행 (원정 출항)</b>으로 공적을 쌓으세요.</div>` : ''}
     ${!_unlocked && m ? `<div class="ps-note" id="sv-solo-lock-note">🔒 <b>견습·갑판장</b>은 새 개인 임무가 하달되지 않는다 — 진행 중인 임무의 완료·보고만 가능. <b>편대장</b> 승진 시 단독 파견 해금.</div>` : ''}
-    ${_unlocked && !m ? (_pendingHand ? `<div class="ps-note" id="sv-handdown-wait">📜 하달 대기 — <b>${esc(s.pendingHanddown.label)}</b> · <b>📋 개인 임무</b>를 눌러 수락·보류를 결정하라.</div>` : `<div class="ps-note" id="sv-handdown-wait">📜 개인 임무 하달 대기 — <b>⚓ 상관 동행</b>으로 항구 기착·전투를 함께하면 함장이 가끔 개인 임무를 하달한다.${_handReady ? ' (지금 하달 가능)' : ''}</div>`) : ''}
-    ${m ? `<div class="ps-note" id="sv-handdown-note">📜 함장 하달: <b>${esc(m.label)}</b> — ⚓ 상관 동행 중에도 기착·보고가 그대로 진행된다.</div>` : ''}
+    ${_unlocked && !m ? (_pendingHand ? `<div class="ps-note" id="sv-handdown-wait">${superiorMissionIsEscort(s.pendingHanddown) ? '🏛 상관 동행 임무 하달 대기' : '📜 하달 대기'} — <b>${esc(s.pendingHanddown.label)}</b> · <b>${superiorMissionIsEscort(s.pendingHanddown) ? '🏛 상관 동행 임무' : '📋 개인 임무'}</b>를 눌러 수락·보류를 결정하라.</div>` : `<div class="ps-note" id="sv-handdown-wait">📜 개인 임무 하달 대기 — <b>⚓ 상관 동행</b>으로 항구 기착·전투를 함께하면 함장이 가끔 개인 임무를 하달한다.${_handReady ? ' (지금 하달 가능)' : ''}</div>`) : ''}
+    ${m ? `<div class="ps-note" id="sv-handdown-note">${superiorMissionIsEscort(m) ? '🏛 상관 동행 임무' : '📜 함장 하달'}: <b>${esc(m.label)}</b> — ${superiorMissionIsEscort(m) ? '상관 기함·관선 호위대와 함께 출격한다.' : '⚓ 상관 동행 중에도 기착·보고가 그대로 진행된다.'}</div>` : ''}
     ${_grantFlash ? `<div class="bt-res-loot" id="sv-grant-result">${esc(_grantFlash)}</div>` : ''}
     <div class="ps-note" id="sv-fleet-pool">🚢 예비 함대 <b id="sv-fleet-pool-n">${_pool.length}척</b>${_pool.length ? ' — ' + esc(_pool.join(' · ')) : ' (비어 있음)'}${_grant.ok ? ` · <b id="sv-fleet-pool-ok">🎁 ${esc(_grant.nextShip)} 하사 예정 — 상관이 먼저 부른다</b>` : (typeof _grant.hint === 'string' && _grant.hint ? ' · ' + esc(_grant.hint) : '')}</div>
     <div class="ps-note" id="sv-rule-note">활동 반경: <b>${(function(){ const i = _rankIdx; return i === 0 ? '근거리 (상관 권역 약 20일 — 갑판장 승진 시 확장)' : i === 1 ? '중거리 (인접 권역 약 35일 — 편대장 승진 시 전 세계 해금)' : '전 세계 자유 항해'; })()}</b> · 기함 지휘: <b>${esc(typeof commandLineText === 'function' ? commandLineText() : '')}</b><br>독립 조건: <b>총사령관</b>(공적 ${SUPERIOR_MERIT_GOAL}·복무 ${SUPERIOR_RANKS[4].days}일, 지원금 +200냥) 또는 <b>편대장 이상</b> + 은화 ${fmt(SUPERIOR_INDEP_SILVER)}.${nextRank ? ` 다음 승진 <b>${nextRank.name}</b>까지 공적 ${_nextMeritNeed} · 복무 ${_nextDaysNeed}일.` : ' 최고 직급 — 독립 허가 가능.'}</div>`;
@@ -16400,8 +16400,14 @@ function superiorHanddownDueDays(m){
   if (m.deadlineDay != null) return Math.max(0, m.deadlineDay - (state.dayCount || 0));
   return null;
 }
-function superiorHanddownLine(s){
+/* v3.9.70 — 보급 호송(convoy)은 단독 개인 임무가 아니라 상관 동행(호송) 임무로 구분·표기.
+   내부 m.type === 'convoy' 와 superiorIsFleetAccompanied() 동행 판정은 그대로 유지(세이브·해전·보상 호환) */
+function superiorMissionIsEscort(m){ return !!(m && m.type === 'convoy'); }
+function superiorMissionTypeBadge(m){ return superiorMissionIsEscort(m) ? '🏛 상관 동행 임무' : '📜 개인 임무'; }
+function superiorMissionTypeNote(m){ return superiorMissionIsEscort(m) ? '🏛 상관 동행 임무 — 상관 기함·관선 호위대와 함께 출격하는 호송 임무입니다' : '⚠ 단독 출항 시 해전에 내 배만 참전'; }
+function superiorHanddownLine(s, m){
   s = s || (state && state.superior); if (!s) return '';
+  if (superiorMissionIsEscort(m)) return josa(s.name, '이/가') + ' 상관 동행 임무를 하달한다.';   // v3.9.70 — 보급 호송은 상관 동행(호송) 임무
   return josa(s.name, '이/가') + ' 새 개인 임무를 하달한다.';
 }
 function superiorHanddownBodyHtml(m){
@@ -16413,20 +16419,23 @@ function superiorHanddownBodyHtml(m){
   const heavy = n >= 3;
   const deferLb = heavy ? '⏸ 명령 보류 · 신뢰 -5 · 명성 -1' : '⏸ 명령 보류 · 신뢰 -3';
   const deferSub = heavy ? '연이은 명령 사양 · 페널티 강화' : '보류 페널티 적용';
+  const isEscort = superiorMissionIsEscort(m);   // v3.9.70 — 보급 호송 = 상관 동행 임무
   return `<div class="ps-head hd-head">
       ${icon ? `<img class="pt-md" src="${icon}" alt="">` : `<div class="pt-md pt-icon-fallback">🫡</div>`}
-      <div class="ps-say hd-say"><p><b id="sv-hd-name">${esc(s.name)}</b></p><p id="sv-hd-say">“${esc(superiorHanddownLine(s))}”</p></div>
+      <div class="ps-say hd-say"><p><b id="sv-hd-name">${esc(s.name)}</b></p><p id="sv-hd-say">“${esc(superiorHanddownLine(s, m))}”</p></div>
     </div>
+    <div class="ps-badges hd-badges" id="sv-hd-type-badges"><span class="ps-badge${isEscort ? ' dark' : ''}" id="sv-hd-type-badge">${superiorMissionTypeBadge(m)}</span></div>
     <div class="hd-card" id="sv-hd-card">
       <div class="hd-row"><span class="k">임무</span><span class="v" id="sv-hd-label">${esc(m.label)}</span></div>
       ${target ? `<div class="hd-row"><span class="k">목표</span><span class="v" id="sv-hd-target">${esc(target)}</span></div>` : ''}
       <div class="hd-row"><span class="k">보상</span><span class="v" id="sv-hd-reward">봉급 ${m.rewardSilver}냥 · 공적 +${m.rewardMerit}</span></div>
       <div class="hd-row"><span class="k">기한</span><span class="v" id="sv-hd-due">${due != null ? due + '일' : '-'}</span></div>
     </div>
+    <div class="ps-note${isEscort ? ' ok' : ''}" id="sv-hd-type-note">${superiorMissionTypeNote(m)}</div>
     ${(typeof superiorAccompanied === 'function' && superiorAccompanied()) ? `<div class="ps-note ok hd-escort" id="sv-hd-escort">⚓ 동행 중에도 진행·보고 가능</div>` : ''}
     <div class="ps-note hd-penalty" id="sv-hd-penalty">⏸ 보류하면 <b>신뢰 -3</b>${heavy ? ' · 연속 3회 이상 <b>신뢰 -5 · 명성 -1</b>' : ' (연속 3회부터 <b>신뢰 -5 · 명성 -1</b>)'}</div>
     <div class="hd-acts" id="sv-hd-acts">
-      <button class="paper-btn ps-btn hd-accept" id="sv-hd-accept" onclick="superiorHanddownAccept()"><b>✅ 명령 수락</b><div class="ps-sub ok">개인 임무 수락 · 지금 시작</div></button>
+      <button class="paper-btn ps-btn hd-accept" id="sv-hd-accept" onclick="superiorHanddownAccept()"><b>✅ 명령 수락</b><div class="ps-sub ok">${isEscort ? '상관 동행 임무 수락 · 지금 시작' : '개인 임무 수락 · 지금 시작'}</div></button>
       <button class="paper-btn ps-btn hd-defer" id="sv-hd-defer" onclick="superiorHanddownDefer()"><b>${deferLb}</b><div class="ps-sub no">${deferSub}</div></button>
     </div>`;
 }
@@ -16435,7 +16444,7 @@ function superiorOpenHanddownModal(m){
   if (superiorHanddownBlocks()) return false;
   s.pendingHanddown = m;   // 수락·보류 전까지 후보 유지 — 닫기(X·ESC·바깥 클릭)해도 여기 남아 다시 열 수 있다
   const title = document.getElementById('sv-hd-title');
-  if (title) title.textContent = '📜 함장 명령 하달';
+  if (title) title.textContent = superiorMissionIsEscort(m) ? '🏛 상관 동행 임무 하달' : '📜 함장 명령 하달';   // v3.9.70 — 보급 호송은 상관 동행 임무로 표기
   const body = document.getElementById('sv-hd-body');
   if (body) body.innerHTML = superiorHanddownBodyHtml(m);
   document.getElementById('sv-handdown-modal').classList.add('show');
@@ -16491,8 +16500,13 @@ function superiorHanddownAccept(){
     if (s.companionVoyage){ s.companionVoyage = null; toast('📋 단독 개인 임무 수락 — 상관 동행 원정은 해제된다 (상관은 본진에 남는다)', 2800); }
     s.accompanied = false;
   } else if (!s.companionVoyage && m.type !== 'voyage') s.accompanied = false;
-  addLog('📜 함장 하달 수락 — ' + m.label);
-  toast('📜 함장 하달 수락 — ' + m.label, 2800);
+  if (superiorMissionIsEscort(m)){
+    addLog('🏛 상관 동행 임무 수락 — ' + m.label);   // v3.9.70
+    toast('🏛 상관 동행 임무 수락 — ' + m.label, 2800);
+  } else {
+    addLog('📜 함장 하달 수락 — ' + m.label);
+    toast('📜 함장 하달 수락 — ' + m.label, 2800);
+  }
   closeHanddownModal();
   refreshSuperiorLine();
   saveGame(true);
@@ -16594,7 +16608,7 @@ function superiorMissionDesc(m){
   }
   if (m.type === 'patrol') return `정찰지 ${m.stops.length}곳을 차례로 순찰하라: ${m.stops.map(x => (x.visited ? '✓ ' : '· ') + esc((getPort(x.id) || {}).name || '-')).join(' ')}. 기착할 때마다 공적 일부 적립, 모두 돌면 보고.`;
   if (m.type === 'convoy'){ const tp = m.targetPortId ? getPort(m.targetPortId) : null;
-    return `적 습격대가 보급선을 노린다 — ${tp ? `<b>${esc(tp.name)}</b>까지 보급선을 호송한 뒤 ` : ''}<b>해전</b>으로 돌파하라. 승리 시 공적 +${m.rewardMerit}. 호송전은 하루 1회.`; }
+    return `적 습격대가 보급선을 노린다 — ${tp ? `<b>${esc(tp.name)}</b>까지 보급선을 호송한 뒤 ` : ''}<b>해전</b>으로 돌파하라. 상관 기함·관선 호위대가 함께 출격한다. 승리 시 공적 +${m.rewardMerit}. 호송전은 하루 1회.`; }
   if (m.type === 'spy'){
     const t = getPort(m.targetPortId);
     return `<b>${esc(t ? t.name : '-')}</b>(${esc(t ? t.owner : '-')})에 잠입해 첩보를 빼내라. 뇌물·설득·강행 일기토 중 선택.`;
@@ -16663,6 +16677,7 @@ function superiorMissionHtml(){
   return `<div class="ps-persona-row" id="sv-persona-assign"><span class="ps-quote">“${esc(superiorPersonaLine(s, 'assign'))}”</span><span class="ps-by">— ${esc(s.name)}</span></div>
     <div class="ps-badges">
       ${superiorPersonaBadgeHtml(s, 'sv-persona-badge-m')}
+      <span class="ps-badge dark" id="sv-mission-type-badge">${superiorMissionTypeBadge(m)}</span>
       <span class="ps-badge dark">📋 ${esc(m.label)}</span>
       ${m.type === 'trade' ? `<span class="ps-badge" id="sv-trade-qty">📦 보유 ${superiorTradeHeld(m)}/${m.qty || 1}</span>` : ''}
       <span class="ps-badge">💰 봉급 ${m.rewardSilver}냥</span>
@@ -16675,7 +16690,7 @@ function superiorMissionHtml(){
     ${superiorMissionEta(m) ? `<div class="ps-eta" id="sv-mission-eta">🧭 ${esc(superiorMissionEta(m))}${dl != null ? ` (남은 ${dl}일)` : ''}</div>` : ''}
     <div class="ps-note" id="sv-mission-desc">${superiorMissionDesc(m)}</div>
     ${superiorMissionTargetNote(m) ? `<div class="ps-note" id="sv-mission-target">${esc(superiorMissionTargetNote(m))}</div>` : ''}
-    <div class="ps-note" id="sv-mission-solo-note">${m.type === 'convoy' ? '🏛 관선 동행 — 상관 기함·관선 호위대가 함께 출격한다' : '⚠ 단독 출항 시 해전에 내 배만 참전'}</div>
+    <div class="ps-note${superiorMissionIsEscort(m) ? ' ok' : ''}" id="sv-mission-solo-note">${superiorMissionTypeNote(m)}</div>
     <div class="ps-acts two">
       <button class="paper-btn ps-btn" id="sv-go" onclick="superiorAcceptMission()"><b>${esc(go.label)}</b><div class="ps-sub ok">${esc(go.sub)}</div></button>
       <button class="paper-btn ps-btn" id="sv-back" onclick="openSuperiorModal('main')"><b>← 돌아가기</b><div class="ps-sub">${m.stage === 'go' ? '나중에' : '임무 유지'}</div></button>
@@ -19198,7 +19213,7 @@ function openSuperiorDelegateModal(){
   if (!cands.length){ toast('👥 위임할 부하 배·함장이 없습니다 — 기함·수륙양용선·파견 중·무함장 제외', 2600); return; }
   if (__svDelMain == null || !cands.includes(Number(__svDelMain))) __svDelMain = cands[0];
   __svDelEsc = [];
-  document.getElementById('sv-del-title').textContent = `👥 개인 임무 위임 — ${m.label}`;
+  document.getElementById('sv-del-title').textContent = `${superiorMissionIsEscort(m) ? '🏛 상관 동행 임무 위임' : '👥 개인 임무 위임'} — ${m.label}`;   // v3.9.70
   document.getElementById('sv-del-body').innerHTML = superiorDelegateBodyHtml(m, cands, __svDelMain);
   document.getElementById('sv-delegate-modal').classList.add('show');
   svDelRefresh();
