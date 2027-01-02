@@ -15989,6 +15989,8 @@ function superiorStartCompanionRoute(i){
   addLog(`⚓ 상관 동행 출항 — ${cv.kindLabel} · 약 ${cv.estDays}일 · 공적 +${cv.rewardMerit + cv.bonusMerit} (기착지 ${cv.stops.length}×${cv.stopMerit || 1} + 완주 보너스 +${cv.bonusMerit})`);
   refreshSuperiorLine();
   if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
+  // v3.9.71 — 동행 항해로 대면한 직후 대기 중인 함선 하사 팝업 1회
+  try { if (typeof setTimeout === 'function') setTimeout(() => { if (state && state.superior === s && typeof superiorMaybeAutoOfferShipGrant === 'function') superiorMaybeAutoOfferShipGrant(); }, 260); } catch (e){}
 }
 
 /* ===== v3.9.18 — 기착지 잠깐 정박 호흡: 자동 출발 제거 · [⚓ 다음 기착지 출항] 버튼 ===== */
@@ -17404,6 +17406,8 @@ function superiorGiftShip(faction){
    · 수락: 예비 함대 −1척 · state.ships +1척 · lastShipGrantMerit = 현재 공적 · 연대기
    · 사양: lastShipGrantMerit = 현재 공적 · 신뢰 +6 (공적 보상 없음) · 연대기
    · 플레이어가 누르는 수령 버튼 없음 — 조건 충족 + 다른 모달이 닫히면 superiorMaybeAutoOfferShipGrant() 가 상관의 선제 팝업을 띄운다
+   · v3.9.71 — 하사는 대면(같은 항구 정박 · 동행 항해 companionVoyage) 시에만: superiorWithSuperior(s) 가 false 면 reason 'apart' 로 보류
+                (조건은 다 챈 뒤 떨어져 있으면 팝업 0 · 입항하거나 동행 항해로 대면한 직후 선제 팝업 1회)
 ============================================================================ */
 const SUPERIOR_FLEET_POOL_MAX = 8;
 const SUPERIOR_FLEET_POOL_MIN_FOR_GRANT = 2;
@@ -17466,6 +17470,8 @@ function superiorShipGrantInfo(sup){
   else if (poolN < SUPERIOR_FLEET_POOL_MIN_FOR_GRANT){ reason = 'pool'; hint = `예비 함대 ${poolN}척 — ${SUPERIOR_FLEET_POOL_MIN_FOR_GRANT}척 이상이면 하사`; }
   else if (trust < needTrust){ reason = 'trust'; hint = `신뢰 ${trust}/${needTrust} — ${SUPERIOR_RANKS[r].name} 하사 문턱`; }
   else if (!meritOk){ reason = 'merit'; hint = `다음 하사까지 공적 ${meritNeed} 필요`; }
+  // v3.9.71 — 하사는 대면(같은 항구 정박·동행 항해) 시에만: 조건이 다 차도 떨어져 있으면 보류
+  else if (typeof superiorWithSuperior === 'function' && !superiorWithSuperior(s)){ reason = 'apart'; hint = '상관과 같은 항구에서 만나거나 동행 중일 때 하사'; }
   return { ok: !reason, reason, hint, rankIdx: r, needTrust, trust, shipsN, cap, poolN, nextShip, underCap, merit, lastShipGrantMerit: lastMerit, meritStep, meritNeed, meritOk, sinceMerit };
 }
 function superiorShipGrantLine(s, nm){   // 상관의 입으로 하는 제안 한마디 (v3.9.63 — 공적을 치하하며 먼저 내리는 격식 있는 톤)
@@ -17524,6 +17530,7 @@ function superiorMaybeAutoOfferShipGrant(){
   if (!state || !state.superior) return false;
   if (state.captivity || state.pendingDeath) return false;
   const s = state.superior;
+  if (typeof superiorWithSuperior === 'function' && !superiorWithSuperior(s)) return false;   // v3.9.71 — 떨어져 있으면 하사 팝업 0 (보류)
   const gi = superiorShipGrantInfo(s);
   if (!gi.ok || !gi.nextShip) return false;
   if (document.querySelector('.modal-overlay.show')) return false;   // 다른 모달이 떠 있으면 그 모달이 닫힐 때 다시 시도
@@ -38860,6 +38867,9 @@ function campaignVoyagePick(idx){
    · 도착: 토스트 + 연대기 + 사극풍 어명 팝업 1회 자동 오픈
            (군주 초상화 · 지휘 계통 배지 · 발동 이유 · 군주 대사 + 상관 전언 · 목표/기한/보상 카드 · 수락/보류)
    · 임무 4종: 제해권 토벌(sweep) · 전략 항구 정찰(scout) · 군수 물자 조달(supply) · 요충지 공성·방어(siege)
+   · v3.9.71 — 평시(적대 세력·적대 항구·진행 중 세계 전쟁 전선이 없을 때)에는 siege(요충지 공성·방어)를 뽑지 않는다
+               · 평시 특별 파발(!hist)은 sweep·scout·supply 3종에서만 · 전시(state.imjinWar)나 적대 대상이 있으면 기존 4종
+               · 평시에 뽑힌 sweep(제해권 토벌)은 해적·해상 약탈자 소탕 문구로 분기 (해적 해전 승리도 진행 +1)
    · 수락/보류 가능 · 완수: 왕실 하사 은화 · 대공적 · 명성(+신뢰) 지급 · 연대기 기록 · 쿨다운 120일(전시 90일)
 ============================================================================ */
 const ROYAL_EDICT_COOLDOWN_DAYS = 120;        // v3.9.62 — 평시 완료 후 쿨다운 (약 4개월 · 옛 25일)
@@ -38867,6 +38877,7 @@ const ROYAL_EDICT_WAR_COOLDOWN_DAYS = 90;     // v3.9.62 — 전시(state.imjinW
 const ROYAL_EDICT_RARE_GAP_DAYS = 180;        // v3.9.62 — 평시 초희소 보조: 마지막 하달로부터 최소 180일
 const ROYAL_EDICT_RARE_CHANCE = 0.18;         // v3.9.62 — 입항/주간 체크 18% 확률 (15~20%)
 const ROYAL_EDICT_TYPES = ['sweep', 'scout', 'supply', 'siege'];
+const ROYAL_EDICT_PEACE_TYPES = ['sweep', 'scout', 'supply'];   // v3.9.71 — 평시(적대 대상 없음) 풀: siege 제외
 const ROYAL_EDICT_SUPPLY_POWDER = 40;
 const ROYAL_EDICT_MONARCH_TITLE = { seonjo:'국왕', wanli:'황제', hideyoshi:'관백', elizabeth:'여왕', felipe:'국왕', felipe3:'국왕', henri:'국왕', murad:'술탄', mehmed3:'술탄', akbar:'황제', naresuan:'국왕', shonei:'국왕', abbas_i:'샤', boris_godunov:'차르', al_mansur:'술탄', idris_alooma:'마이', sulayman:'라자' };
 /* 세력별 궁정 군주 — 재위 연도 범위(from~to) 안일 때만 그 군주, 아니면 본국 조정 */
@@ -39021,6 +39032,39 @@ function royalEdictEnsureState(){
   return re;
 }
 function royalEdictFaction(){ return (state && state.player && state.player.faction) || '무소속'; }
+/* v3.9.71 — 적대 세력·적대 항구·진행 중 세계 전쟁 전선이 있는가 (평시 siege 어명 차단 판정)
+   · state.imjinWar 참이면 전시 → true
+   · 플레이어 소속국(royalEdictFaction) 기준 외교 우호도 ≤ −60(적대)인 세력·항구가 있으면 true (diploRel/diploBand 재사용)
+   · 진행 중인 state.worldWars 전선(fronts)이 내 세력을 공격자/수비자로 삼고 있으면 true (수성·참전 대상) */
+function royalEdictHasHostileTarget(){
+  if (typeof state === 'undefined' || !state || !state.player) return false;
+  if (state.imjinWar === true) return true;
+  const myFac = royalEdictFaction();
+  const lim = (typeof V37_STATUS_HOSTILE_MAX !== 'undefined') ? V37_STATUS_HOSTILE_MAX : -60;
+  const facs = [];
+  try {
+    if (typeof DIPLO_NATIONS !== 'undefined' && Array.isArray(DIPLO_NATIONS)) DIPLO_NATIONS.forEach(f => { if (facs.indexOf(f) < 0) facs.push(f); });
+    if (state.relations && typeof state.relations === 'object') Object.keys(state.relations).forEach(f => { if (facs.indexOf(f) < 0) facs.push(f); });
+  } catch (e){}
+  for (let i = 0; i < facs.length; i++){
+    const f = facs[i];
+    if (!f || f === myFac || f === '무소속' || f === 'Independent') continue;
+    let r = 0;
+    try { r = (typeof diploRel === 'function') ? diploRel(f) : ((state.relations && state.relations[f]) || 0); } catch (e){ r = 0; }
+    if (r <= lim) return true;
+  }
+  try {
+    const w = state.worldWars;
+    const fronts = (w && Array.isArray(w.fronts)) ? w.fronts : [];
+    const day = state.dayCount || 0;
+    for (let i = 0; i < fronts.length; i++){
+      const fr = fronts[i];
+      if (!fr || (fr.endDay != null && day >= fr.endDay)) continue;
+      if (fr.attacker === myFac || fr.defender === myFac) return true;
+    }
+  } catch (e){}
+  return false;
+}
 /* 궁정 군주 — 항상 궁정 상주(atCourt true · aboard false). 배를 타는 일은 없다 */
 function royalEdictMonarch(){
   const fac = royalEdictFaction();
@@ -39074,6 +39118,7 @@ function royalEdictRareSay(type){
   if (type === 'scout') return '먼 바다의 정세가 궁정을 떨게 한다. 전략 항구를 살펴 오라.';
   if (type === 'supply') return '궁정의 창고가 비었다. 군수 화약을 조달하라.';
   if (type === 'siege') return '국경의 요충지가 흔들린다. 성을 공략하거나 지켜내라.';
+  if (!royalEdictHasHostileTarget()) return '해적이 해로를 어지럽힌다. 소탕하여 제해권을 굳히라.';   // v3.9.71 — 평시 해적 소탕
   return '궁정의 뜻이 바다에 닿았다. 적 함대를 꺾어 제해권을 굳히라.';
 }
 function royalEdictRareRelay(){ return '궁정의 명이십니다. 이 일을 맡아 주십시오.'; }
@@ -39104,7 +39149,9 @@ function royalEdictBuildOffer(opts){
   const day = state.dayCount || 0;
   const seed = day + (re.cycle || 0) * 7 + (re.doneCount || 0) * 3;
   const hist = opts.hist || null;
-  const type = hist ? hist.ty : ROYAL_EDICT_TYPES[Math.abs(seed) % ROYAL_EDICT_TYPES.length];
+  const hostile = royalEdictHasHostileTarget();   // v3.9.71 — 평시(적대 대상 없음)·역사 어명 아님 → siege 제외
+  const typePool = (hist || hostile) ? ROYAL_EDICT_TYPES : ROYAL_EDICT_PEACE_TYPES;
+  const type = hist ? hist.ty : typePool[Math.abs(seed) % typePool.length];
   const rw = royalEdictRewardFor(type, ch);
   const ed = { id: 're-' + seed, type, channel: ch, monarchId: monarch.id, monarchName: monarch.name, monarchTitle: monarch.title, monarchAtCourt: true,
     issuedDay: day, deadlineDay: day + 45, rewardSilver: rw.silver, rewardMerit: rw.merit, rewardRep: rw.rep, rewardTrust: rw.trust, progress: 0, deferCount: 0,
@@ -39114,7 +39161,10 @@ function royalEdictBuildOffer(opts){
     historyEvent: hist ? hist.ev : null, rare: !hist };
   ed.chain = royalEdictChainText(ch, monarch);
   if (type === 'sweep'){
-    ed.need = 2; ed.label = '제해권 토벌 — 적 함대 격파 (해전 승리 2회)'; ed.targetText = '해전 승리 2회';
+    ed.need = 2; ed.targetText = '해전 승리 2회';
+    // v3.9.71 — 평시(적대 대상 없음)에는 해적·해상 약탈자 소탕으로 표기 (hist 라벨은 아래에서 덮어쓴다)
+    ed.label = hostile ? '제해권 토벌 — 적 함대 격파 (해전 승리 2회)' : '제해권 토벌 — 해적·적 함대 격파 (해전 승리 2회)';
+    ed.peaceSweep = !hostile && !hist;
   } else if (type === 'scout'){
     const p = royalEdictPickPort(seed);
     ed.targetPortId = p ? p.id : null; ed.need = 1;

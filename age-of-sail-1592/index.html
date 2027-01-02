@@ -15910,6 +15910,8 @@ function superiorStartCompanionRoute(i){
   addLog(`⚓ Sail with Superior departed — ${cv.kindLabel} · ~${cv.estDays} days · Merit +${cv.rewardMerit + cv.bonusMerit} (${cv.stops.length}×${cv.stopMerit || 1} stops + completion bonus +${cv.bonusMerit})`);
   refreshSuperiorLine();
   if (typeof superiorDockBarRender === 'function') superiorDockBarRender();
+  // v3.9.71 — one pending ship-grant popup right after meeting through a companion voyage
+  try { if (typeof setTimeout === 'function') setTimeout(() => { if (state && state.superior === s && typeof superiorMaybeAutoOfferShipGrant === 'function') superiorMaybeAutoOfferShipGrant(); }, 260); } catch (e){}
 }
 
 /* ===== v3.9.18 — dock pause at each stop: no auto departure · [⚓ Depart for Next Stop] button ===== */
@@ -17318,6 +17320,8 @@ function superiorGiftShip(faction){
                          first grant when current rank merit min reached · afterwards (merit − lastShipGrantMerit) >= rank step
    · Accept: reserve −1 · state.ships +1 · lastShipGrantMerit = merit · chronicle / Decline: lastShipGrantMerit = merit · trust +6 (no merit) · chronicle
    · No player-facing claim button — when eligible and another modal closes, superiorMaybeAutoOfferShipGrant() opens the superior's first-call popup
+   · v3.9.71 — ship grants only face to face (same port docked · companion voyage state.companionVoyage): if superiorWithSuperior(s) is false → reason 'apart' (held)
+                (when all conditions are met but apart the popup stays closed · one first-call popup right after docking at the superior's port or meeting through a companion voyage)
 ============================================================================ */
 const SUPERIOR_FLEET_POOL_MAX = 8;
 const SUPERIOR_FLEET_POOL_MIN_FOR_GRANT = 2;
@@ -17380,6 +17384,8 @@ function superiorShipGrantInfo(sup){
   else if (poolN < SUPERIOR_FLEET_POOL_MIN_FOR_GRANT){ reason = 'pool'; hint = `Reserve fleet ${poolN} — a grant needs ${SUPERIOR_FLEET_POOL_MIN_FOR_GRANT} or more`; }
   else if (trust < needTrust){ reason = 'trust'; hint = `Trust ${trust}/${needTrust} — ${SUPERIOR_RANKS[r].name} grant threshold`; }
   else if (!meritOk){ reason = 'merit'; hint = `Merit ${meritNeed} more needed for the next grant`; }
+  // v3.9.71 — ship grants only face to face (same port docked · sailing together): eligible but apart → held
+  else if (typeof superiorWithSuperior === 'function' && !superiorWithSuperior(s)){ reason = 'apart'; hint = 'Granted only when meeting your superior at the same port or sailing together'; }
   return { ok: !reason, reason, hint, rankIdx: r, needTrust, trust, shipsN, cap, poolN, nextShip, underCap, merit, lastShipGrantMerit: lastMerit, meritStep, meritNeed, meritOk, sinceMerit };
 }
 function superiorShipGrantLine(s, nm){   // the superior's own words (v3.9.63 — formal tone, praising merit and offering first)
@@ -17438,6 +17444,7 @@ function superiorMaybeAutoOfferShipGrant(){
   if (!state || !state.superior) return false;
   if (state.captivity || state.pendingDeath) return false;
   const s = state.superior;
+  if (typeof superiorWithSuperior === 'function' && !superiorWithSuperior(s)) return false;   // v3.9.71 — apart → no grant popup (held)
   const gi = superiorShipGrantInfo(s);
   if (!gi.ok || !gi.nextShip) return false;
   if (document.querySelector('.modal-overlay.show')) return false;   // another modal is open — try again when it closes
@@ -37666,6 +37673,9 @@ function campaignVoyagePick(idx){
    · Arrival: toast + chronicle + a grand period-drama popup opened once automatically
              (monarch portrait · chain badge · reason line · monarch speech + superior relay · goal/deadline/reward card · Accept/Defer)
    · 4 mission types: naval sweep (sweep) · strategic port scout (scout) · military supply (supply) · fortress siege/defence (siege)
+   · v3.9.71 — in peacetime (no hostile power, hostile port or active world-war front against us) siege (Key Stronghold) is never drawn
+               · peacetime special courier (!hist) draws only from sweep·scout·supply · wartime (state.imjinWar) or with a hostile target keeps all 4
+               · a peacetime sweep uses pirate / sea-raider sweep wording (pirate naval victories also count +1)
    · Accept / defer · completion: royal grant of Ducats · great merit · renown (+trust) · chronicle entry · 120-day cooldown (90 in war)
 ============================================================================ */
 const ROYAL_EDICT_COOLDOWN_DAYS = 120;        // v3.9.62 — peacetime cooldown after completion (about 4 months; was 25)
@@ -37673,6 +37683,7 @@ const ROYAL_EDICT_WAR_COOLDOWN_DAYS = 90;     // v3.9.62 — wartime (state.imji
 const ROYAL_EDICT_RARE_GAP_DAYS = 180;        // v3.9.62 — peacetime ultra-rare supplement: at least 180 days since last issue
 const ROYAL_EDICT_RARE_CHANCE = 0.18;         // v3.9.62 — 18% roll on port arrival / weekly tick (15-20%)
 const ROYAL_EDICT_TYPES = ['sweep', 'scout', 'supply', 'siege'];
+const ROYAL_EDICT_PEACE_TYPES = ['sweep', 'scout', 'supply'];   // v3.9.71 — peacetime (no hostile target) pool: no siege
 const ROYAL_EDICT_SUPPLY_POWDER = 40;
 /* faction → court monarch (reign from~to years) · otherwise the Royal Court */
 const ROYAL_EDICT_COURT = {
@@ -37826,6 +37837,39 @@ function royalEdictEnsureState(){
   return re;
 }
 function royalEdictFaction(){ return (state && state.player && state.player.faction) || 'Independent'; }
+/* v3.9.71 — is there a hostile power, hostile port or active world-war front? (blocks peacetime siege edicts)
+   · state.imjinWar true → wartime → true
+   · player faction (royalEdictFaction) has a diplomatic relation ≤ −60 (hostile) with any power/port → true (diploRel/diploBand reused)
+   · an ongoing state.worldWars front has our faction as attacker or defender → true (siege/defence target) */
+function royalEdictHasHostileTarget(){
+  if (typeof state === 'undefined' || !state || !state.player) return false;
+  if (state.imjinWar === true) return true;
+  const myFac = royalEdictFaction();
+  const lim = (typeof V37_STATUS_HOSTILE_MAX !== 'undefined') ? V37_STATUS_HOSTILE_MAX : -60;
+  const facs = [];
+  try {
+    if (typeof DIPLO_NATIONS !== 'undefined' && Array.isArray(DIPLO_NATIONS)) DIPLO_NATIONS.forEach(f => { if (facs.indexOf(f) < 0) facs.push(f); });
+    if (state.relations && typeof state.relations === 'object') Object.keys(state.relations).forEach(f => { if (facs.indexOf(f) < 0) facs.push(f); });
+  } catch (e){}
+  for (let i = 0; i < facs.length; i++){
+    const f = facs[i];
+    if (!f || f === myFac || f === 'Independent') continue;
+    let r = 0;
+    try { r = (typeof diploRel === 'function') ? diploRel(f) : ((state.relations && state.relations[f]) || 0); } catch (e){ r = 0; }
+    if (r <= lim) return true;
+  }
+  try {
+    const w = state.worldWars;
+    const fronts = (w && Array.isArray(w.fronts)) ? w.fronts : [];
+    const day = state.dayCount || 0;
+    for (let i = 0; i < fronts.length; i++){
+      const fr = fronts[i];
+      if (!fr || (fr.endDay != null && day >= fr.endDay)) continue;
+      if (fr.attacker === myFac || fr.defender === myFac) return true;
+    }
+  } catch (e){}
+  return false;
+}
 /* court monarch — always at court (atCourt true · aboard false). Never boards a ship */
 function royalEdictMonarch(){
   const fac = royalEdictFaction();
@@ -37880,6 +37924,7 @@ function royalEdictRareSay(type){
   if (type === 'scout') return 'Troubles in distant seas unsettle the court. Go and scout a strategic port.';
   if (type === 'supply') return "The court's storehouses are empty. Deliver military gunpowder.";
   if (type === 'siege') return 'The border strongholds are shaking. Storm a fortress or hold one.';
+  if (!royalEdictHasHostileTarget()) return 'Pirates are scourging the sea lanes. Sweep them out and secure the waters.';   // v3.9.71 — peacetime pirate sweep
   return "The court's will has reached the sea. Break the enemy fleet and secure the waters.";
 }
 function royalEdictRareRelay(){ return "This is the court's command. Please take charge of it."; }
@@ -37910,7 +37955,9 @@ function royalEdictBuildOffer(opts){
   const day = state.dayCount || 0;
   const seed = day + (re.cycle || 0) * 7 + (re.doneCount || 0) * 3;
   const hist = opts.hist || null;
-  const type = hist ? hist.ty : ROYAL_EDICT_TYPES[Math.abs(seed) % ROYAL_EDICT_TYPES.length];
+  const hostile = royalEdictHasHostileTarget();   // v3.9.71 — peacetime (no hostile target) & not a historical edict → no siege
+  const typePool = (hist || hostile) ? ROYAL_EDICT_TYPES : ROYAL_EDICT_PEACE_TYPES;
+  const type = hist ? hist.ty : typePool[Math.abs(seed) % typePool.length];
   const rw = royalEdictRewardFor(type, ch);
   const ed = { id: 're-' + seed, type, channel: ch, monarchId: monarch.id, monarchName: monarch.name, monarchTitle: monarch.title, monarchAtCourt: true,
     issuedDay: day, deadlineDay: day + 45, rewardSilver: rw.silver, rewardMerit: rw.merit, rewardRep: rw.rep, rewardTrust: rw.trust, progress: 0, deferCount: 0,
@@ -37920,7 +37967,10 @@ function royalEdictBuildOffer(opts){
     historyEvent: hist ? hist.ev : null, rare: !hist };
   ed.chain = royalEdictChainText(ch, monarch);
   if (type === 'sweep'){
-    ed.need = 2; ed.label = 'Naval Supremacy — defeat enemy fleets (2 naval victories)'; ed.targetText = '2 naval victories';
+    ed.need = 2; ed.targetText = '2 naval victories';
+    // v3.9.71 — in peacetime (no hostile target) use pirate / sea-raider sweep wording (historical label overrides below)
+    ed.label = hostile ? 'Naval Supremacy — defeat enemy fleets (2 naval victories)' : 'Naval Supremacy — defeat pirates and enemy fleets (2 naval victories)';
+    ed.peaceSweep = !hostile && !hist;
   } else if (type === 'scout'){
     const p = royalEdictPickPort(seed);
     ed.targetPortId = p ? p.id : null; ed.need = 1;
