@@ -6412,6 +6412,8 @@ function advanceDay(){
   if (!quietAdvance && typeof campaignTick === 'function') campaignTick();
   // v3.9.24 — fleet mission progress & completion report — p25_crew.js
   if (typeof fleetMissionDayTick === 'function') fleetMissionDayTick();
+  // v3.9.62 — peacetime ultra-rare supplement edict (180+ days · 18% weekly roll · only occasionally in years without a historical event)
+  if (!quietAdvance && typeof royalEdictRareWeekCheck === 'function') royalEdictRareWeekCheck();
   renderHUD();
 }
 
@@ -6423,12 +6425,14 @@ function fireDueEvent(){
     if (!e) return false;
     state.firedEvents.push(e.id);
     openEvent(e);
+    if (typeof royalEdictOnHistoryEvent === 'function') royalEdictOnHistoryEvent(e.id);   // v3.9.62 — real historical event → that faction's historical edict (arrival popup opens after the history modal closes)
     return true;
   }
   const e = EVENTS.find(ev => !state.firedEvents.includes(ev.id) && (ev.y < state.year || (ev.y === state.year && ev.m <= state.month)));
   if (!e) return false;
   state.firedEvents.push(e.id);
   openEvent(e);
+  if (typeof royalEdictOnHistoryEvent === 'function') royalEdictOnHistoryEvent(e.id);   // v3.9.62 — real historical event → that faction's historical edict
   return true;
 }
 function portraitOfHero(id){ return (id && PORTRAITS[id]) ? PORTRAITS[id] : ''; }
@@ -6799,6 +6803,7 @@ function enterCurrentPort(preferredId){
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);   
   if (state.superior && typeof superiorCheckArrival === 'function' && !p.virtual) superiorCheckArrival(p);
   if (typeof royalEdictOnArrive === 'function' && !p.virtual) royalEdictOnArrive(p);   // v3.9.60 — royal edict scout target port arrival
+  if (typeof royalEdictRareArrivalCheck === 'function' && !p.virtual) royalEdictRareArrivalCheck();   // v3.9.62 — arrival-check ultra-rare edict (180+ days · 18%)
   // v3.9.38 — sync former superior sailing positions on port entry before the reunion check
   if (typeof updateFormerSuperiorsMovement === 'function') updateFormerSuperiorsMovement();
   // v3.9.36 — former-superior reunion event on re-entering that port (60-day cooldown, only when no modal is open)
@@ -9706,6 +9711,8 @@ function closeGenericModal(opts){
     // v3.9.36 — queued former-superior reunion popup
     if (typeof checkFormerSuperiorReunion === 'function') checkFormerSuperiorReunion({ retry: true });
   }, 420);
+  // v3.9.62 — after a history-event modal (etc.) closes, open a queued royal edict arrival popup once
+  setTimeout(() => { if (state && typeof royalEdictFlushPendingPopup === 'function') royalEdictFlushPendingPopup(); }, 520);
   
   // v3.9.53 — interstitial only right after naval/siege result, duel result, history event, chapter clear modal closes
   //   (no port entry · re-check busy 600ms later · 600s gap / 3 per day / early protection / empty placement never called)
@@ -36724,15 +36731,25 @@ function campaignVoyagePick(idx){
 
 
 /* ============================================================================
-   part 28 (v3.9.60) — Royal Edicts from the home court (King → Superior → Me)
+   part 28 (v3.9.62) — Royal Edicts from the home court (King → Superior → Me)
    · Each realm's court monarch (MONARCH_IDS 17 · otherwise 'the Royal Court') always stays at court — never boards a ship
-   · Chain of command:
-       - Serving a superior & rank Midshipman..Vice Admiral (rankIdx < 4): King → through superior 📜 Royal Order (reward ×1.5 · renown bonus · trust bonus)
-       - Commander-in-Chief (rankIdx === 4) or independent (no superior · renown 25+): the King sends a direct 👑 Royal Edict by court courier
+   · Chain of command (v3.9.62 — rank threshold):
+       - Midshipman (rankIdx 0) · Deck Officer (1): no royal edict at all (no issue · no HUD · no superior modal line)
+       - Squadron Leader (2) · Admiral (3) with a superior: King → through superior 📜 Royal Order (reward ×1.5 · renown balanced)
+       - Grand Admiral (rankIdx 4) or independent (no superior · renown 25+): direct 👑 Royal Edict by court courier
+   · When edicts arrive (v3.9.62 — no spam, rare event-driven):
+       Priority 1 — a real historical event fires (p13_events.js / EVENTS) → that faction's historical edict (with one-line reason)
+       Priority 2 — peacetime ultra-rare supplement: cooldown 120 days after completion (90 in war, state.imjinWar) +
+                    at least 180 days since the last edict + 18% roll on port arrival / weekly tick
+   · Arrival: toast + chronicle + a grand period-drama popup opened once automatically
+             (monarch portrait · chain badge · reason line · monarch speech + superior relay · goal/deadline/reward card · Accept/Defer)
    · 4 mission types: naval sweep (sweep) · strategic port scout (scout) · military supply (supply) · fortress siege/defence (siege)
-   · Accept / defer · completion: royal grant of Ducats · great merit · renown (+trust) · chronicle entry · 25-day cooldown
+   · Accept / defer · completion: royal grant of Ducats · great merit · renown (+trust) · chronicle entry · 120-day cooldown (90 in war)
 ============================================================================ */
-const ROYAL_EDICT_COOLDOWN_DAYS = 25;
+const ROYAL_EDICT_COOLDOWN_DAYS = 120;        // v3.9.62 — peacetime cooldown after completion (about 4 months; was 25)
+const ROYAL_EDICT_WAR_COOLDOWN_DAYS = 90;     // v3.9.62 — wartime (state.imjinWar) cooldown after completion
+const ROYAL_EDICT_RARE_GAP_DAYS = 180;        // v3.9.62 — peacetime ultra-rare supplement: at least 180 days since last issue
+const ROYAL_EDICT_RARE_CHANCE = 0.18;         // v3.9.62 — 18% roll on port arrival / weekly tick (15-20%)
 const ROYAL_EDICT_TYPES = ['sweep', 'scout', 'supply', 'siege'];
 const ROYAL_EDICT_SUPPLY_POWDER = 40;
 /* faction → court monarch (reign from~to years) · otherwise the Royal Court */
@@ -36752,15 +36769,138 @@ const ROYAL_EDICT_COURT = {
   'Morocco':[['al_mansur',1578,1601]],
   'Bornu':[['idris_alooma',1571,1602]]
 };
+
+/* v3.9.62 — Priority 1: real historical event → faction historical edict.
+   ev must be an actual ID in p13_events.js EV38_DYN / p7_prison.js pushV34Events / p1_core.js EVENTS (never invent events).
+   fac must match a real name in p5_ui.js FACTIONS. ty = one of the 4 mission types. */
+const ROYAL_EDICT_HISTORY = [
+  /* Joseon (Seonjo) */
+  { ev:'tongshinsa', fac:'Joseon', ty:'scout', label:"Seonjo's Royal Order — Scout Tsushima", reason:'March 1591 · Joseon embassy to Japan',
+    say:"The embassy reports contradict each other. Sail to Tsushima and see Japan's movements with your own eyes.",
+    relay:"It is His Majesty's order. We must see for ourselves whether Japan is sharpening its blades." },
+  { ev:'busan', fac:'Joseon', ty:'sweep', label:"Seonjo's Royal Order — Hold the Southern Sea", reason:'April 1592 · Fall of Busanjin · Imjin War begins',
+    say:"Busanjin has fallen and the southern sea is in peril. Sail at once and hold command of the sea.",
+    relay:"It is His Majesty's order. The fate of the court rests on this fight." },
+  { ev:'hansando', fac:'Joseon', ty:'sweep', label:"Seonjo's Royal Order — Break the Japanese fleet at Hansando", reason:'July 1592 · Battle of Hansando',
+    say:"The Japanese fleet is tearing through the southern sea. Burn their ships again with the crane-wing formation.",
+    relay:"His Majesty himself spoke of the crane-wing formation. Let us turn the tide of the southern sea here." },
+  { ev:'jinju1', fac:'Joseon', ty:'siege', label:"Seonjo's Royal Order — Hold Jinju Fortress", reason:'October 1592 · First Battle of Jinju',
+    say:"Thirty thousand Japanese troops surround Jinju. Hold the fortress and block the throat of the southern coast.",
+    relay:"It is His Majesty's order. If Jinju falls, Honam lies open." },
+  { ev:'haengju', fac:'Joseon', ty:'siege', label:"Seonjo's Royal Order — Hold Haengju Fortress", reason:'February 1593 · Battle of Haengju',
+    say:"The Japanese are massing at Haengju. We cannot yield the doorstep of the capital — hold Haengju.",
+    relay:"His Majesty's will is stern. Haengju is the last bulwark before the capital." },
+  { ev:'chilcheon', fac:'Joseon', ty:'supply', label:"Seonjo's Royal Order — Deliver Military Gunpowder", reason:'August 1597 · Jeongyu War · Battle of Chilcheonryang',
+    say:"The fleet was shattered at Chilcheonryang. To fight again we need gunpowder at once — gather military gunpowder.",
+    relay:"It is His Majesty's order. What the southern sea needs now is gunpowder more than ships." },
+  { ev:'myeongnyang', fac:'Joseon', ty:'sweep', label:"Seonjo's Royal Order — Hold Uldolmok · Keep the Sea", reason:'September 1597 · Battle of Myeongnyang',
+    say:"Thirteen ships against three hundred and thirty? Yet if Uldolmok falls, the western sea opens. Hold it.",
+    relay:"It is His Majesty's order. The currents of Uldolmok are on our side." },
+  { ev:'noryang', fac:'Joseon', ty:'sweep', label:"Seonjo's Royal Order — Noryang · Cut off the Retreat", reason:'November 1598 · Battle of Noryang',
+    say:"We cannot leave the enemy a road home. Block the last Japanese fleet at Noryang.",
+    relay:"It is His Majesty's order. With this fight, seven years of war come to an end." },
+  /* Japan (Regent Hideyoshi ~ Japanese Court) */
+  { ev:'honnoji', fac:'Japan', ty:'scout', label:'Order of the Japanese Court — Scout the Realm after Honnoji', reason:'June 1582 · Incident at Honnoji',
+    say:"Nobunaga has fallen at Honnoji. With the realm changing hands, go and observe the situation.",
+    relay:"It is the court's order. We must watch who will seize Japan in this chaos." },
+  { ev:'kyushu', fac:'Japan', ty:'supply', label:'Order of Regent Hideyoshi — Supply the Kyushu Campaign', reason:'July 1587 · Conquest of Kyushu · Shimazu submits',
+    say:"The Shimazu of Kyushu have surrendered. Now prepare for the next campaign — gather military gunpowder.",
+    relay:"It is the Regent's order. Let us prepare the next move toward unifying the realm." },
+  { ev:'odawara', fac:'Japan', ty:'siege', label:'Order of Regent Hideyoshi — Storm Odawara', reason:'July 1590 · Odawara Campaign · Hideyoshi unifies Japan',
+    say:"Only the Hojo fortress of Odawara remains. Bring down the stronghold that completes the realm's unification.",
+    relay:"It is the Regent's order. Once Odawara falls, sixty provinces fall into one hand." },
+  { ev:'busan', fac:'Japan', ty:'sweep', label:'Order of Regent Hideyoshi — Open the Joseon Sea Route', reason:'April 1592 · Fall of Busanjin · Imjin War begins',
+    say:"Open the southern sea road of Joseon. With Busanjin broken, the command of the sea is ours.",
+    relay:"It is the Regent's order. Take the Joseon sea road and the gate to the continent opens." },
+  { ev:'sekigahara', fac:'Japan', ty:'siege', label:'Order of the Japanese Court — Decisive Battle of Sekigahara', reason:'October 1600 · Battle of Sekigahara',
+    say:"East and West armies face each other at Sekigahara. The realm hangs on this one battle — take the stronghold.",
+    relay:"It is the court's order. Whoever wins this battle opens the next age." },
+  /* Spain (Philip II) */
+  { ev:'armada', fac:'Spain', ty:'sweep', label:'Decree of King Philip — Block the Channel · Reinforce the Fleet', reason:'July 1588 · Spanish Armada sails',
+    say:"The English Channel holds our Armada at bay. Close the Channel and destroy the enemy fleet.",
+    relay:"It is His Majesty's decree. We must hold the waters of the Channel in our hands." },
+  { ev:'potosi_silver', fac:'Spain', ty:'scout', label:'Decree of King Philip — Guard the Silver Route', reason:'March 1590 · Potosi silver boom',
+    say:"Silver is pouring out of Potosi. Guard the strongholds of the silver route to Manila.",
+    relay:"It is His Majesty's decree. The road of silver is the lifeblood of the empire." },
+  { ev:'drake', fac:'Spain', ty:'sweep', label:'Decree of King Philip — Hunt the Caribbean Corsair', reason:'January 1596 · Drake\'s last voyage',
+    say:"Drake has appeared off Panama. Send that raider's ship to the bottom.",
+    relay:"It is His Majesty's decree. We cannot let the silver of the Caribbean fall to a pirate." },
+  /* England (Elizabeth I) */
+  { ev:'drake_return', fac:'England', ty:'scout', label:'Decree of Queen Elizabeth — Ocean Reconnaissance', reason:'September 1580 · Drake returns from circumnavigation',
+    say:"Drake has returned laden with silver and spice. Go as he did and scout the far sea routes.",
+    relay:"It is Her Majesty's decree. We must be first to the roads beyond the Atlantic." },
+  { ev:'armada', fac:'England', ty:'sweep', label:'Decree of Queen Elizabeth — Intercept the Armada', reason:'July 1588 · Defeat of the Spanish Armada',
+    say:"The Spanish Armada fills the waters off Calais. Intercept it with fireships and our fleet.",
+    relay:"It is Her Majesty's decree. Today the fate of the realm is decided at sea." },
+  { ev:'eic', fac:'England', ty:'scout', label:'Decree of Queen Elizabeth — Secure the Eastern Route', reason:'December 1600 · English East India Company founded',
+    say:"The East India Company is founded. Secure strategic ports on the road east before anyone else.",
+    relay:"It is Her Majesty's decree. London's tea and spice depend on this voyage." },
+  /* Ming (Wanli Emperor) */
+  { ev:'zhang_reform', fac:'Ming', ty:'supply', label:'Decree of the Wanli Emperor — Restore the Treasury · Procure Supplies', reason:'September 1582 · After Zhang Juzheng · empty Ming treasury',
+    say:"Zhang Juzheng is dead and the treasury is bare. Procure military supplies and hold the frontier.",
+    relay:"It is His Majesty's decree. When the treasury runs dry, the frontier falls too." },
+  { ev:'sarhu', fac:'Ming', ty:'supply', label:'Decree of the Wanli Emperor — Supply the Sarhu Campaign', reason:'March 1619 · Battle of Sarhu',
+    say:"Nurhaci stirs at Sarhu. Procure supplies for the campaign alongside the Joseon allies.",
+    relay:"It is His Majesty's decree. The iron horsemen of the Later Jin are already crossing the border." },
+  /* Ottoman (Sultan Murad III) */
+  { ev:'ottoman_safavid', fac:'Ottoman', ty:'siege', label:'Decree of Sultan Murad — Storm the Safavid Frontier', reason:'August 1578 · Ottoman-Safavid War begins',
+    say:"The Safavids hold the gate of the Persian Gulf. Storm their strongholds and push the front forward.",
+    relay:"It is His Majesty's decree. The storm of the East has reached Istanbul." },
+  /* Netherlands (the Dutch Court) */
+  { ev:'houtman', fac:'Netherlands', ty:'scout', label:'Decree of the Dutch Court — Scout the Spice Route', reason:'June 1596 · Houtman reaches Java',
+    say:"Houtman has reached Java. Scout the strategic ports of the spice route held by Portugal.",
+    relay:"It is the court's decree. When the spice route is ours, the Republic will stand." },
+  { ev:'nieuwpoort', fac:'Netherlands', ty:'siege', label:'Decree of the Dutch Court — Break the Spanish · Hold the Stronghold', reason:'July 1600 · Battle of Nieuwpoort',
+    say:"Prince Maurice has met the Spanish army. Hold the stronghold and secure the independence of the south.",
+    relay:"It is the court's decree. The war with Spain is not over yet." },
+  { ev:'voc', fac:'Netherlands', ty:'scout', label:'Decree of the Dutch Court — Secure Eastern Ports', reason:'March 1602 · Dutch East India Company (VOC) founded',
+    say:"The VOC has been chartered. Take the strategic ports of the spice trade before anyone else.",
+    relay:"It is the court's decree. The ships of the VOC are waiting." },
+  /* Portugal (the Portuguese Court) */
+  { ev:'songhai_fall', fac:'Portugal', ty:'scout', label:'Decree of the Portuguese Court — Scout the West African Route', reason:'March 1591 · Battle of Tondibi · Songhai falls',
+    say:"Morocco has broken Songhai. The gold and salt roads of West Africa are overturned — go and scout the trade route.",
+    relay:"It is the court's decree. We must be first to the trade roads beyond the Sahara." },
+  /* France (Henry IV) */
+  { ev:'nantes', fac:'France', ty:'scout', label:'Decree of King Henry IV — Secure the Atlantic Trade', reason:'April 1598 · Edict of Nantes',
+    say:"The Edict of Nantes has ended the wars of religion. Send French ships to sea again — secure strategic ports.",
+    relay:"It is His Majesty's decree. The age of the Bourbons has begun." },
+  /* Ayutthaya (King Naresuan) */
+  { ev:'naresuan', fac:'Ayutthaya', ty:'siege', label:'Command of King Naresuan — Take the Eastern Stronghold', reason:'January 1593 · Naresuan\'s elephant duel',
+    say:"You have broken the Burmese prince from atop an elephant. Now take the eastern stronghold into our hands.",
+    relay:"It is the King's command. The might of Ayutthaya reaches the sky." },
+  /* Ryukyu (King Sho Nei) */
+  { ev:'ryukyu', fac:'Ryukyu', ty:'siege', label:'Command of King Sho Nei — Hold Naha', reason:'April 1609 · Satsuma invades Ryukyu',
+    say:"Satsuma troops have landed at Naha. We cannot yield the neutral island — hold Naha.",
+    relay:"It is the King's command. If Ryukyu's banner falls today, it will never rise again." },
+  /* Jurchen (the Jurchen Court) */
+  { ev:'laterjin', fac:'Jurchen', ty:'siege', label:'Command of the Jurchen Court — Found the Later Jin · Take the Stronghold', reason:'February 1616 · Nurhaci founds the Later Jin',
+    say:"Nurhaci has founded the Later Jin. Take the strongholds under the banners of the Eight Banners.",
+    relay:"It is the court's command. The age of iron horsemen in the north has begun." }
+];
+
+function royalEdictCooldownDays(){
+  const war = !!(typeof state !== 'undefined' && state && state.imjinWar);
+  return war ? ROYAL_EDICT_WAR_COOLDOWN_DAYS : ROYAL_EDICT_COOLDOWN_DAYS;
+}
 function royalEdictEnsureState(){
   if (typeof state === 'undefined' || !state) return null;
-  if (!state.royalEdict || typeof state.royalEdict !== 'object') state.royalEdict = { offer:null, active:null, cooldownUntilDay:0, doneCount:0, cycle:0 };
+  if (!state.royalEdict || typeof state.royalEdict !== 'object') state.royalEdict = { offer:null, active:null, cooldownUntilDay:0, doneCount:0, cycle:0, lastIssuedDay:null, popupPending:false };
   const re = state.royalEdict;
   if (re.offer === undefined) re.offer = null;
   if (re.active === undefined) re.active = null;
   if (typeof re.cooldownUntilDay !== 'number') re.cooldownUntilDay = 0;
   if (typeof re.doneCount !== 'number') re.doneCount = 0;
   if (typeof re.cycle !== 'number') re.cycle = 0;
+  if (re.lastIssuedDay === undefined) re.lastIssuedDay = null;
+  if (re.popupPending === undefined) re.popupPending = false;
+  // v3.9.62 — legacy save / rank change safety: a pending unaccepted offer that no longer fits the chain is silently dropped.
+  //   (rank 0/1 old save pending offer → cleared; an already-accepted active edict stays and resolves/expires harmlessly)
+  if (re.offer){
+    let _ch = null;
+    try { _ch = royalEdictChannel(); } catch (e){ _ch = null; }
+    if (!_ch || _ch !== re.offer.channel) re.offer = null;
+  }
+  if (!re.offer) re.popupPending = false;
   return re;
 }
 function royalEdictFaction(){ return (state && state.player && state.player.faction) || 'Independent'; }
@@ -36780,14 +36920,17 @@ function royalEdictMonarch(){
   return { id: null, name: 'the Royal Court', title: '', faction: fac, atCourt: true, aboard: false, ship: null, icon: null };
 }
 function royalEdictWho(m){ m = m || royalEdictMonarch(); return m.id ? m.name : 'the Royal Court'; }
+/* v3.9.62 — chain threshold: Midshipman(0)·Deck Officer(1)=none / Squadron Leader(2)·Admiral(3)=through superior / Grand Admiral(4)·independent(25+)=direct */
 function royalEdictChannel(){
   if (typeof state === 'undefined' || !state) return null;
   if (!state.superior) return (Number(state.reputation) || 0) >= 25 ? 'chikryeong' : null;   // independent · renown 25+ → direct edict
   const idx = (typeof superiorRankIdxNow === 'function') ? superiorRankIdxNow() : 0;
-  if (idx >= 4) return 'chikryeong';   // Commander-in-Chief → direct royal edict
-  return 'eodmyeong';                  // Midshipman..Vice Admiral → royal order through the superior
+  if (idx >= 4) return 'chikryeong';   // Grand Admiral → direct royal edict
+  if (idx >= 2) return 'eodmyeong';    // Squadron Leader · Admiral → royal order through the superior
+  return null;                         // Midshipman · Deck Officer → no royal edict (v3.9.62)
 }
 function royalEdictChannelLabel(ch){ return ch === 'chikryeong' ? '👑 Royal Edict' : '📜 Royal Order'; }
+function royalEdictChainBadge(ch){ return ch === 'chikryeong' ? '👑 Direct Royal Edict' : '📜 King → Superior → Royal Order'; }
 function royalEdictChainText(ch, monarch){
   const m = monarch || royalEdictMonarch();
   const who = royalEdictWho(m);
@@ -36809,16 +36952,50 @@ function royalEdictPickPort(seed){
     return pool[Math.abs(seed) % pool.length] || pool[0];
   } catch (e){ return null; }
 }
-function royalEdictBuildOffer(){
+/* ---------- Priority 2: peacetime ultra-rare supplement reason & lines ---------- */
+function royalEdictRareReason(){ return 'A special courier from the Royal Court'; }
+function royalEdictRareSay(type){
+  if (type === 'scout') return 'Troubles in distant seas unsettle the court. Go and scout a strategic port.';
+  if (type === 'supply') return "The court's storehouses are empty. Deliver military gunpowder.";
+  if (type === 'siege') return 'The border strongholds are shaking. Storm a fortress or hold one.';
+  return "The court's will has reached the sea. Break the enemy fleet and secure the waters.";
+}
+function royalEdictRareRelay(){ return "This is the court's command. Please take charge of it."; }
+function royalEdictFlavorOf(ed){
+  ed = ed || royalEdictActive() || (royalEdictEnsureState() || {}).offer;
+  if (!ed) return { reason:'', say:'', relay:'' };
+  return {
+    reason: ed.reason || royalEdictRareReason(),
+    say: ed.say || royalEdictRareSay(ed.type),
+    relay: (ed.relay != null && ed.relay !== '') ? ed.relay : royalEdictRareRelay()
+  };
+}
+/* ---------- historical event mapping ---------- */
+function royalEdictHistoryFor(evId){
+  if (!evId) return null;
+  const fac = royalEdictFaction();
+  for (let i = 0; i < ROYAL_EDICT_HISTORY.length; i++){
+    const h = ROYAL_EDICT_HISTORY[i];
+    if (h.ev === evId && h.fac === fac) return h;
+  }
+  return null;
+}
+function royalEdictBuildOffer(opts){
+  opts = opts || {};
   const re = royalEdictEnsureState(); if (!re) return null;
   const ch = royalEdictChannel(); if (!ch) return null;
   const monarch = royalEdictMonarch();
   const day = state.dayCount || 0;
   const seed = day + (re.cycle || 0) * 7 + (re.doneCount || 0) * 3;
-  const type = ROYAL_EDICT_TYPES[Math.abs(seed) % ROYAL_EDICT_TYPES.length];
+  const hist = opts.hist || null;
+  const type = hist ? hist.ty : ROYAL_EDICT_TYPES[Math.abs(seed) % ROYAL_EDICT_TYPES.length];
   const rw = royalEdictRewardFor(type, ch);
   const ed = { id: 're-' + seed, type, channel: ch, monarchId: monarch.id, monarchName: monarch.name, monarchTitle: monarch.title, monarchAtCourt: true,
-    issuedDay: day, deadlineDay: day + 45, rewardSilver: rw.silver, rewardMerit: rw.merit, rewardRep: rw.rep, rewardTrust: rw.trust, progress: 0, deferCount: 0 };
+    issuedDay: day, deadlineDay: day + 45, rewardSilver: rw.silver, rewardMerit: rw.merit, rewardRep: rw.rep, rewardTrust: rw.trust, progress: 0, deferCount: 0,
+    reason: hist ? hist.reason : (opts.reason || royalEdictRareReason()),
+    say: hist ? hist.say : royalEdictRareSay(type),
+    relay: hist ? (hist.relay || '') : royalEdictRareRelay(),
+    historyEvent: hist ? hist.ev : null, rare: !hist };
   ed.chain = royalEdictChainText(ch, monarch);
   if (type === 'sweep'){
     ed.need = 2; ed.label = 'Naval Supremacy — defeat enemy fleets (2 naval victories)'; ed.targetText = '2 naval victories';
@@ -36834,15 +37011,78 @@ function royalEdictBuildOffer(){
   } else {
     ed.need = 1; ed.label = 'Key Stronghold — win a siege or defence battle (1)'; ed.targetText = '1 siege/defence victory';
   }
+  if (hist) ed.label = hist.label;
   return ed;
 }
+/* v3.9.62 — read-only getter for the pending offer (no longer auto-creates every day) */
 function royalEdictEnsureOffer(){
   const re = royalEdictEnsureState(); if (!re) return null;
-  if (re.active || re.offer) return re.offer;
+  return re.offer || null;
+}
+/* v3.9.62 — open the arrival popup once automatically (deferred while another modal is showing) */
+function royalEdictOpenArrivalPopup(){
+  const re = royalEdictEnsureState(); if (!re) return false;
+  if (!re.offer){ re.popupPending = false; return false; }
+  let anyModal = false;
+  try { anyModal = !!document.querySelector('.modal-overlay.show'); } catch (e){ anyModal = false; }
+  if (anyModal){ re.popupPending = true; return false; }
+  re.popupPending = false;
+  if (typeof openRoyalEdictModal === 'function') openRoyalEdictModal({ arrival: true });
+  return true;
+}
+function royalEdictFlushPendingPopup(){
+  const re = royalEdictEnsureState(); if (!re) return false;
+  if (!re.popupPending) return false;
+  if (!re.offer){ re.popupPending = false; return false; }
+  return royalEdictOpenArrivalPopup();
+}
+/* v3.9.62 — issue an edict (arrival): toast + chronicle + popup once */
+function royalEdictIssue(reason, opts){
+  opts = opts || {};
+  const re = royalEdictEnsureState(); if (!re) return null;
+  if (re.active || re.offer) return null;
   const ch = royalEdictChannel(); if (!ch) return null;
-  if ((state.dayCount || 0) < (re.cooldownUntilDay || 0)) return null;
-  re.offer = royalEdictBuildOffer();
-  return re.offer;
+  const ed = royalEdictBuildOffer(opts);
+  if (!ed) return null;
+  if (reason) ed.reason = reason;
+  re.offer = ed; re.lastIssuedDay = state.dayCount || 0; re.popupPending = false;
+  const line = '📜 A royal ' + (ch === 'chikryeong' ? 'decree' : 'order') + ' has arrived from the court — ' + ed.reason;
+  addLog(line);
+  toast(line, 3200);
+  royalEdictRefreshHud();
+  if (typeof saveGame === 'function') saveGame(true);
+  royalEdictOpenArrivalPopup();
+  return ed;
+}
+/* v3.9.62 — Priority 1: real historical event → that faction's historical edict */
+function royalEdictOnHistoryEvent(evId){
+  const hit = royalEdictHistoryFor(evId); if (!hit) return null;
+  const re = royalEdictEnsureState(); if (!re) return null;
+  if (re.active || re.offer) return null;          // one edict at a time — wait for the next one
+  if (!royalEdictChannel()) return null;           // below the rank threshold
+  return royalEdictIssue(hit.reason, { hist: hit, eventId: evId });
+}
+/* v3.9.62 — Priority 2: peacetime ultra-rare supplement (cooldown 120/90 + 180 days since last issue + 18% arrival/weekly roll) */
+function royalEdictRareEligible(){
+  const re = royalEdictEnsureState(); if (!re) return false;
+  if (re.active || re.offer) return false;
+  if (!royalEdictChannel()) return false;
+  const day = state.dayCount || 0;
+  if (day < (re.cooldownUntilDay || 0)) return false;
+  const last = (re.lastIssuedDay != null) ? re.lastIssuedDay : ((re.cooldownUntilDay || 0) > 0 ? re.cooldownUntilDay - royalEdictCooldownDays() : -9999);
+  if (day - last < ROYAL_EDICT_RARE_GAP_DAYS) return false;
+  return true;
+}
+function royalEdictRareTry(rand, source){
+  if (!royalEdictRareEligible()) return null;
+  const r = (typeof rand === 'number') ? rand : Math.random();
+  if (r >= ROYAL_EDICT_RARE_CHANCE) return null;
+  return royalEdictIssue(royalEdictRareReason(), { rare: true, source: source || 'event' });
+}
+function royalEdictRareArrivalCheck(){ return royalEdictRareTry(Math.random(), 'port'); }
+function royalEdictRareWeekCheck(){
+  if (((state && state.dayCount) || 0) % 7 !== 0) return null;
+  return royalEdictRareTry(Math.random(), 'week');
 }
 function royalEdictActive(){ const re = royalEdictEnsureState(); return re && re.active ? re.active : null; }
 function royalEdictProgressShort(ed){
@@ -36883,7 +37123,7 @@ function royalEdictAccept(){
   const re = royalEdictEnsureState(); if (!re || !re.offer) return false;
   const ed = re.offer;
   ed.acceptedDay = state.dayCount || 0; ed.progress = 0;
-  re.active = ed; re.offer = null;
+  re.active = ed; re.offer = null; re.popupPending = false;
   addLog((ed.channel === 'chikryeong' ? '👑 Royal Edict accepted' : '📜 Royal Order accepted') + ' — ' + ed.label + ' (' + ed.chain + ')');
   toast((ed.channel === 'chikryeong' ? '👑 Royal Edict accepted' : '📜 Royal Order accepted') + ' — ' + ed.label, 2800);
   sfx('bell');
@@ -36895,6 +37135,7 @@ function royalEdictAccept(){
 function royalEdictDefer(){
   const re = royalEdictEnsureState(); if (!re || !re.offer) return false;
   re.offer.deferCount = (re.offer.deferCount || 0) + 1;
+  re.popupPending = false;
   toast('📜 Royal command deferred — you can check it again later', 2400);
   sfx('click');
   royalEdictCloseModal();
@@ -36933,9 +37174,11 @@ function royalEdictClaim(){
   toast(line, 3200);
   sfx('win');
   re.active = null; re.doneCount = (re.doneCount || 0) + 1; re.cycle = (re.cycle || 0) + 1;
-  re.cooldownUntilDay = (state.dayCount || 0) + ROYAL_EDICT_COOLDOWN_DAYS;
+  re.popupPending = false;
+  re.cooldownUntilDay = (state.dayCount || 0) + royalEdictCooldownDays();   // v3.9.62 — 120 days (90 in war)
   if (typeof checkRank === 'function') checkRank(true);
   if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
+  // completion result card
   const html = `<div class="bt-res ps-result re-panel" id="re-result" data-state="done" data-channel="${esc(ed.channel)}" data-type="${esc(ed.type)}">
       <div class="bt-res-hero">👑 <b>${esc(_who)}</b>'s ${esc(_kind)} completed — ${esc(ed.label)}</div>
       <div class="bt-res-grid">
@@ -36944,7 +37187,7 @@ function royalEdictClaim(){
         <div><span>Renown</span><b id="re-rew-rep">+${ed.rewardRep}${state.superior ? '' : ' (+3)'}</b></div>
         <div><span>Trust</span><b id="re-rew-trust">${state.superior ? '+' + ed.rewardTrust : '—'}</b></div>
         <div><span>Chain</span><b>${esc(ed.chain)}</b></div>
-        <div><span>Next edict</span><b>in ${ROYAL_EDICT_COOLDOWN_DAYS} days</b></div>
+        <div><span>Next edict</span><b>in ${ROYAL_EDICT_COOLDOWN_DAYS} days (war ${ROYAL_EDICT_WAR_COOLDOWN_DAYS})</b></div>
       </div>
       <div class="bt-res-loot" id="re-result-line">${esc(line)}</div>
       ${_up ? `<div class="bt-res-loot" id="re-promotion"><b>🎖 Promotion!</b> ${esc(_up.name)}</div>` : ''}
@@ -36955,18 +37198,23 @@ function royalEdictClaim(){
   return true;
 }
 function royalEdictTick(){
-  const re = royalEdictEnsureState(); if (!re) return null;
+  const re = royalEdictEnsureState(); if (!re) return re;
   const day = state.dayCount || 0;
   if (re.active && re.active.deadlineDay && day > re.active.deadlineDay){
     const ed = re.active;
-    re.active = null; re.cooldownUntilDay = day + ROYAL_EDICT_COOLDOWN_DAYS;
+    re.active = null; re.cooldownUntilDay = day + royalEdictCooldownDays();
     state.reputation = Math.max(0, (state.reputation || 0) - 2);
     if (state.superior) state.superior.trust = clamp((state.superior.trust || 0) - 3, 0, 100);
     const _lb = (ed.channel === 'chikryeong' ? '👑 Royal Edict' : '📜 Royal Order');
     addLog('⏳ ' + _lb + ' expired — ' + ed.label + ' (renown -2' + (state.superior ? ' · trust -3' : '') + ')');
     toast('⏳ ' + _lb + ' expired — ' + ed.label, 2800);
   }
-  royalEdictEnsureOffer();
+  // v3.9.62 — daily automatic issue removed (royalEdictEnsureOffer is a getter). Only flush a deferred arrival popup.
+  if (re.popupPending && re.offer){
+    let anyModal = false;
+    try { anyModal = !!document.querySelector('.modal-overlay.show'); } catch (e){ anyModal = false; }
+    if (!anyModal) royalEdictFlushPendingPopup();
+  }
   royalEdictRefreshHud();
   return re;
 }
@@ -36992,7 +37240,7 @@ function royalEdictRefreshHud(){
 }
 function royalEdictSuperiorHtml(){
   const re = royalEdictEnsureState(); if (!re) return '';
-  const ch = royalEdictChannel(); if (!ch) return '';
+  const ch = royalEdictChannel(); if (!ch) return '';   // v3.9.62 — Midshipman · Deck Officer see no royal line in the superior modal
   const ed = re.active || re.offer || royalEdictEnsureOffer();
   const m = royalEdictMonarch();
   const _who = royalEdictWho(m);
@@ -37008,7 +37256,7 @@ function royalEdictSuperiorHtml(){
     : 'awaiting acceptance';
   return `<div class="ps-note" id="sv-royal-edict">${head}<br><b>${royalEdictChannelLabel(ed.channel)}</b> — ${esc(ed.label)} · ${esc(st)} <button class="small paper-btn" id="sv-royal-edict-btn" onclick="openRoyalEdictModal()">Check</button></div>`;
 }
-/* ---------- royal edict modal ---------- */
+/* ---------- royal edict popup (v3.9.62 — period-drama presentation) ---------- */
 function royalEdictCloseModal(){ try { closeGenericModal({ skipAutoReport: true }); } catch (e){} }
 function royalEdictModalHtml(){
   const re = royalEdictEnsureState(); if (!re) return { title: '👑 Royal Edict', html: '' };
@@ -37019,7 +37267,10 @@ function royalEdictModalHtml(){
   if (!ed){
     const ch = royalEdictChannel();
     const cd = Math.max(0, (re.cooldownUntilDay || 0) - (state.dayCount || 0));
-    const why = !ch ? 'Independent captain — at renown 25+ the court courier brings royal edicts.' : `Next edict in ${cd} day(s)`;
+    let why;
+    if (state.superior && !ch) why = 'Royal orders begin at Squadron Leader — for now build merit sailing with your superior.';
+    else if (!ch) why = 'Independent captain — at renown 25+ the court courier brings royal edicts.';
+    else why = `Next edict in ${cd} day(s)`;
     return { title: '👑 Royal Edict — ' + _who, html: `<div class="re-panel" id="re-panel" data-state="none"><div class="ps-note" id="re-none">${esc(why)}</div></div>` };
   }
   const ch = ed.channel;
@@ -37027,38 +37278,50 @@ function royalEdictModalHtml(){
   const active = !!re.active;
   const claimable = active && royalEdictCanClaim(ed);
   const prog = royalEdictProgressShort(ed);
-  const html = `<div class="re-panel" id="re-panel" data-state="${active ? 'active' : 'offer'}" data-channel="${esc(ch)}" data-type="${esc(ed.type)}" data-monarch="${esc(m.id || '')}">
+  const fl = royalEdictFlavorOf(ed);
+  const spr = royalEdictWho(m);
+  const hasRelay = !!(state.superior && fl.relay);
+  const dline = `<div class="re-dialogue" id="re-dialogue" style="margin:8px 0;padding:9px 11px;border-left:4px solid #b8862b;background:#faf6ea;border-radius:8px;font-size:12px;line-height:1.55;">
+      <p class="re-line" id="re-line-monarch" style="margin:0${hasRelay ? ' 0 6px' : ''};"><b>${esc(spr)}</b> — “${esc(fl.say)}”</p>
+      ${hasRelay ? `<p class="re-line re-relay" id="re-line-superior" style="margin:0;"><b>${esc(state.superior.name)}</b> — “${esc(fl.relay)}”</p>` : ''}
+    </div>`;
+  const goal = `<div class="re-goal" id="re-goal" style="margin:8px 0;padding:9px 11px;border:1.5px solid #c9a04a;border-radius:8px;background:#fff8e8;font-size:11.5px;line-height:1.55;">
+      <div style="font-weight:800;font-size:12.5px;margin-bottom:3px;">📜 ${esc(ed.label)}</div>
+      <div style="margin-bottom:3px;">🎯 Objective <b>${esc(ed.targetText || '-')}</b> · ⏳ Deadline <b>${active && ed.deadlineDay ? 'D-' + Math.max(0, ed.deadlineDay - (state.dayCount || 0)) : '45 days'}</b></div>
+      <div>💰 Royal grant +${fmt(ed.rewardSilver)} Ducats · 🏅 Great merit +${ed.rewardMerit} · ⭐ Renown +${ed.rewardRep} · 🤝 Trust +${ed.rewardTrust}</div>
+    </div>`;
+  const html = `<div class="re-panel re-pop" id="re-panel" data-state="${active ? 'active' : 'offer'}" data-channel="${esc(ch)}" data-type="${esc(ed.type)}" data-monarch="${esc(m.id || '')}" data-reason="${esc(fl.reason)}" data-event="${esc(ed.historyEvent || '')}">
       <div class="ps-head">${portrait}
-        <div class="ps-say"><p>${esc(_who)}${m.atCourt === false ? '' : ' — the monarch who always holds the court'}</p><p>${esc(ed.chain)}</p></div>
+        <div class="ps-say"><p><b>${esc(_who)}</b>${m.atCourt === false ? '' : ' — the monarch who always holds the court'}</p><p>${esc(ed.chain)}</p></div>
       </div>
       <div class="ps-badges">
+        <span class="ps-badge dark" id="re-chain-badge">${esc(royalEdictChainBadge(ch))}</span>
         <span class="ps-badge dark" id="re-channel-badge">${lb}</span>
-        <span class="ps-badge">${esc(ed.label)}</span>
-        <span class="ps-badge">📜 Objective ${esc(ed.targetText || '-')}</span>
       </div>
+      <div class="ps-note" id="re-reason" style="background:#f6ecd8;border-style:solid;">📌 Reason: <b>${esc(fl.reason)}</b></div>
+      ${dline}
       <div class="ps-note" id="re-chain">Chain of command: <b>${esc(ed.chain)}</b> · the monarch stays at court (never sails)</div>
+      ${goal}
       <div class="ps-note" id="re-progress">Progress: <b>${esc(prog)}</b>${active && ed.deadlineDay ? ` · deadline D-${Math.max(0, ed.deadlineDay - (state.dayCount || 0))}` : ''}</div>
-      <div class="ps-badges">
-        <span class="ps-badge">💰 Royal grant +${fmt(ed.rewardSilver)} Ducats</span>
-        <span class="ps-badge">🏅 Great merit +${ed.rewardMerit}</span>
-        <span class="ps-badge">⭐ Renown +${ed.rewardRep}</span>
-        <span class="ps-badge">🤝 Trust +${ed.rewardTrust}</span>
-      </div>
       ${active
         ? `<div class="ps-acts one"><button class="paper-btn ps-btn" id="re-claim" ${claimable ? '' : 'disabled'} onclick="royalEdictClaim()"><b>👑 Report Completion</b><div class="ps-sub ${claimable ? 'ok' : 'no'}">${claimable ? 'Royal grant · great merit · renown' : 'Objective not met — ' + esc(prog)}</div></button></div>`
         : `<div class="ps-acts two">
-            <button class="paper-btn ps-btn" id="re-accept" onclick="royalEdictAccept()"><b>✅ Accept</b><div class="ps-sub ok">Begin now · 45-day deadline</div></button>
+            <button class="paper-btn ps-btn" id="re-accept" onclick="royalEdictAccept()"><b>I Obey (Accept)</b><div class="ps-sub ok">Begin now · 45-day deadline</div></button>
             <button class="paper-btn ps-btn" id="re-defer" onclick="royalEdictDefer()"><b>⏸ Defer</b><div class="ps-sub">Check it again later</div></button>
           </div>`}
-      <button class="small paper-btn ps-back" id="re-close" onclick="royalEdictCloseModal()">← Close</button>
+      ${active ? '<button class="small paper-btn ps-back" id="re-close" onclick="royalEdictCloseModal()">← Close</button>' : ''}
     </div>`;
-  return { title: '👑 Royal Edict — ' + _who, html };
+  return { title: (ch === 'chikryeong' ? '👑 Royal Edict — ' : '📜 Royal Order — ') + _who, html };
 }
-function openRoyalEdictModal(){
+function openRoyalEdictModal(opts){
   if (!state) return;
-  royalEdictEnsureOffer();
+  const re = royalEdictEnsureState();
   const r = royalEdictModalHtml();
   openSimpleModal(r.title, r.html);
+  // v3.9.62 — hide the outer close button so an offer is not dismissed by accident (choose Accept or Defer)
+  const cb = document.getElementById('mg-close');
+  if (cb) cb.style.display = (re && (re.offer || re.active)) ? 'none' : '';
+  const mg = document.getElementById('modal-generic'); if (mg && mg.dataset) mg.dataset.adReason = '';
   sfx('drum');
 }
 

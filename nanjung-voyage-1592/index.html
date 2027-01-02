@@ -6470,6 +6470,8 @@ function advanceDay(){
   if (!quietAdvance && typeof campaignTick === 'function') campaignTick();
   // v3.9.24 — 부하 배 파견 미션 진행 · 완료 보고 — p25_crew.js
   if (typeof fleetMissionDayTick === 'function') fleetMissionDayTick();
+  // v3.9.62 — 평시 초희소 보조 어명 (180일+ · 주간 18% 체크 · 역사 사건이 없는 해에도 아주 가끔 1건)
+  if (!quietAdvance && typeof royalEdictRareWeekCheck === 'function') royalEdictRareWeekCheck();
   renderHUD();
 }
 
@@ -6481,12 +6483,14 @@ function fireDueEvent(){
     if (!e) return false;
     state.firedEvents.push(e.id);
     openEvent(e);
+    if (typeof royalEdictOnHistoryEvent === 'function') royalEdictOnHistoryEvent(e.id);   // v3.9.62 — 실제 역사 사건 → 해당 세력 역사 어명·칙령 (도착 팝업은 역사 모달이 닫힌 뒤)
     return true;
   }
   const e = EVENTS.find(ev => !state.firedEvents.includes(ev.id) && (ev.y < state.year || (ev.y === state.year && ev.m <= state.month)));
   if (!e) return false;
   state.firedEvents.push(e.id);
   openEvent(e);
+  if (typeof royalEdictOnHistoryEvent === 'function') royalEdictOnHistoryEvent(e.id);   // v3.9.62 — 실제 역사 사건 → 해당 세력 역사 어명·칙령
   return true;
 }
 function portraitOfHero(id){ return (id && PORTRAITS[id]) ? PORTRAITS[id] : ''; }
@@ -6858,6 +6862,7 @@ function enterCurrentPort(preferredId){
   if (state.superior && state.superior.mission && state.superior.mission.type === 'trade' && typeof superiorTradeSync === 'function') superiorTradeSync(state.superior.mission);   // v3.8.7 — 입항 시점에 화물이 충분해졌으면 즉시 납품·보고 단계로
   if (state.superior && typeof superiorCheckArrival === 'function' && !p.virtual) superiorCheckArrival(p);
   if (typeof royalEdictOnArrive === 'function' && !p.virtual) royalEdictOnArrive(p);   // v3.9.60 — 왕명·칙령 정찰 목표 항구 입항
+  if (typeof royalEdictRareArrivalCheck === 'function' && !p.virtual) royalEdictRareArrivalCheck();   // v3.9.62 — 입항 체크 초희소 어명 (180일+ · 18%)
   // v3.9.38 — 입항 시 옛 상관 실제 항해 위치 동기화 후 재회 확인
   if (typeof updateFormerSuperiorsMovement === 'function') updateFormerSuperiorsMovement();
   // v3.9.36 — 옛 상관 재회 이벤트: 해당 항구 재입항 시 (60일 쿨다운 · 다른 모달 없을 때)
@@ -9765,6 +9770,8 @@ function closeGenericModal(opts){
     // v3.9.36 — 대기 중인 옛 상관 재회 팝업
     if (typeof checkFormerSuperiorReunion === 'function') checkFormerSuperiorReunion({ retry: true });
   }, 420);
+  // v3.9.62 — (역사 이벤트 모달 등이 닫힌 뒤) 대기 중인 어명 도착 팝업 1회 자동 오픈
+  setTimeout(() => { if (state && typeof royalEdictFlushPendingPopup === 'function') royalEdictFlushPendingPopup(); }, 520);
   // v3.9.53 — 원스토어 전면광고: 해전·공성 결과 / 일기토 결과 / 역사 이벤트 / 챕터 완료 모달을 닫은 직후에만
   //   (입항 제외 · 600ms 뒤 busy 재검사 — 그 사이 다른 모달이 떠 있으면 건너뜀 · 텀 600초·일 3회·초반 보호·빈 지면 미호출)
   if (typeof ostAdScheduleInterstitial === 'function'){
@@ -37919,15 +37926,25 @@ function campaignVoyagePick(idx){
 
 
 /* ============================================================================
-   part 28 (v3.9.60) — 👑 본국 왕명·칙령 하달 (국왕 → 상관 → 나)
+   part 28 (v3.9.62) — 👑 본국 왕명·칙령 하달 (국왕 → 상관 → 나)
    · 각국 궁정 군주(MONARCH_IDS 17명 · 없는 세력은 '본국 조정')는 항상 궁정에 상주 — 절대 배를 타지 않는다
-   · 지휘 계통:
-       - 부하(state.superior) & 견습~부제독(rankIdx < 4): 국왕 → 상관 경유 📜 어명 임무 (보상 ×1.5 · 명성 보너스 · 신뢰 보너스)
-       - 총사령관(rankIdx === 4) 또는 독립(상관 없음 · 명성 25 이상): 국왕이 궁정 파발로 직속 👑 왕명·칙령
+   · 지휘 계통 (v3.9.62 — 직급 문턱):
+       - 견습(rankIdx 0) · 갑판장(1): 어명·칙령 없음 (하달 0 · HUD 0 · 상관 모달 0)
+       - 편대장(2) · 부제독(3) & 상관(state.superior): 국왕 → 상관 경유 📜 어명 임무 (보상 ×1.5 · 명성·신뢰 보너스)
+       - 총사령관(rankIdx 4) 또는 독립(상관 없음 · 명성 25 이상): 국왕이 궁정 파발로 직속 👑 왕명·칙령
+   · 하달 시점 (v3.9.62 — 스팸 제거 · 드물게 이벤트성):
+       1순위 — p13_events.js / EVENTS 의 실제 역사 사건 발동 → 그 세력 전용 역사 어명·칙령 (발동 이유 한 줄 명시)
+       2순위 — 평시 초희소 보조: 완료 후 쿨다운 120일(전시 state.imjinWar 90일) + 마지막 하달로부터 180일 +
+                입항/주간 체크 18% 확률 (역사 사건이 없는 해에도 아주 가끔 1건)
+   · 도착: 토스트 + 연대기 + 사극풍 어명 팝업 1회 자동 오픈
+           (군주 초상화 · 지휘 계통 배지 · 발동 이유 · 군주 대사 + 상관 전언 · 목표/기한/보상 카드 · 수락/보류)
    · 임무 4종: 제해권 토벌(sweep) · 전략 항구 정찰(scout) · 군수 물자 조달(supply) · 요충지 공성·방어(siege)
-   · 수락/보류 가능 · 완수: 왕실 하사 은화 · 대공적 · 명성(+신뢰) 지급 · 연대기 기록 · 쿨다운 25일
+   · 수락/보류 가능 · 완수: 왕실 하사 은화 · 대공적 · 명성(+신뢰) 지급 · 연대기 기록 · 쿨다운 120일(전시 90일)
 ============================================================================ */
-const ROYAL_EDICT_COOLDOWN_DAYS = 25;
+const ROYAL_EDICT_COOLDOWN_DAYS = 120;        // v3.9.62 — 평시 완료 후 쿨다운 (약 4개월 · 옛 25일)
+const ROYAL_EDICT_WAR_COOLDOWN_DAYS = 90;     // v3.9.62 — 전시(state.imjinWar) 완료 후 쿨다운
+const ROYAL_EDICT_RARE_GAP_DAYS = 180;        // v3.9.62 — 평시 초희소 보조: 마지막 하달로부터 최소 180일
+const ROYAL_EDICT_RARE_CHANCE = 0.18;         // v3.9.62 — 입항/주간 체크 18% 확률 (15~20%)
 const ROYAL_EDICT_TYPES = ['sweep', 'scout', 'supply', 'siege'];
 const ROYAL_EDICT_SUPPLY_POWDER = 40;
 const ROYAL_EDICT_MONARCH_TITLE = { seonjo:'국왕', wanli:'황제', hideyoshi:'관백', elizabeth:'여왕', felipe:'국왕', felipe3:'국왕', henri:'국왕', murad:'술탄', mehmed3:'술탄', akbar:'황제', naresuan:'국왕', shonei:'국왕', abbas_i:'샤', boris_godunov:'차르', al_mansur:'술탄', idris_alooma:'마이', sulayman:'라자' };
@@ -37948,15 +37965,138 @@ const ROYAL_EDICT_COURT = {
   '모로코':[['al_mansur',1578,1601]],
   '보르누':[['idris_alooma',1571,1602]]
 };
+
+/* v3.9.62 — 1순위: 실제 역사 사건 → 세력별 역사 어명·칙령.
+   ev 는 p13_events.js EV38_DYN / p7_prison.js pushV34Events / p1_core.js EVENTS 에 실제로 있는 ID 만 쓴다 (없는 사건 창작 금지).
+   fac 은 p5_ui.js FACTIONS 의 실제 세력명과 같아야 한다. ty = 임무 유형 4종 중 하나. */
+const ROYAL_EDICT_HISTORY = [
+  /* ── 조선 (선조) ── */
+  { ev:'tongshinsa', fac:'조선', ty:'scout', label:'선조의 어명 — 대마도 정세 정찰', reason:'1591년 3월 조선 통신사 파견',
+    say:'통신사의 보고가 엇갈렸다. 경은 대마도에 들러 왜의 동향을 눈으로 확인하라.',
+    relay:'전하의 어명이십니다. 왜의 칼이 벼려지는지 직접 봐야 합니다.' },
+  { ev:'busan', fac:'조선', ty:'sweep', label:'선조의 어명 — 남해 제해권 사수', reason:'1592년 4월 부산진성 함락 · 임진왜란 개전',
+    say:'부산진이 함락되었고 남해가 위태롭다. 경의 함대는 즉시 출항해 제해권을 사수하라.',
+    relay:'전하의 어명이십니다. 이 싸움의 성패가 조정의 운명을 가릅니다.' },
+  { ev:'hansando', fac:'조선', ty:'sweep', label:'선조의 어명 — 한산도 학익진으로 왜 수군 격파', reason:'1592년 7월 한산도 대첩',
+    say:'왜 수군이 남해를 휘젓고 있다. 학익진으로 적 함대를 다시 불태워라.',
+    relay:'전하께서 친히 학익진을 입에 올리셨습니다. 남해의 판을 여기서 뒤집읍시다.' },
+  { ev:'jinju1', fac:'조선', ty:'siege', label:'선조의 어명 — 진주성 사수', reason:'1592년 10월 1차 진주성 전투',
+    say:'왜군 3만이 진주성을 에워쌌다. 경은 진주를 지켜내 남해의 목을 막아라.',
+    relay:'전하의 어명입니다. 진주성이 무너지면 호남이 열립니다.' },
+  { ev:'haengju', fac:'조선', ty:'siege', label:'선조의 어명 — 행주산성 사수', reason:'1593년 2월 행주대첩',
+    say:'왜군이 행주로 몰려온다. 한양의 앞마당을 내줄 수 없다 — 행주를 사수하라.',
+    relay:'전하의 뜻이 엄중하십니다. 행주산성이 한양의 마지막 보루입니다.' },
+  { ev:'chilcheon', fac:'조선', ty:'supply', label:'선조의 어명 — 군수 화약 조달', reason:'1597년 8월 정유재란 · 칠천량 해전',
+    say:'칠천량에서 함대가 무너졌다. 다시 싸우려면 화약이 급하다 — 군수 화약을 모아라.',
+    relay:'전하의 어명이십니다. 지금 남해에 필요한 것은 배보다 화약입니다.' },
+  { ev:'myeongnyang', fac:'조선', ty:'sweep', label:'선조의 어명 — 울돌목 사수 · 제해권 수호', reason:'1597년 9월 명량 대첩',
+    say:'열세 척으로 왜선 330척을 막으라니… 그러나 울돌목을 내주면 서해가 열린다. 사수하라.',
+    relay:'전하의 어명이십니다. 울돌목의 물살이 우리 편입니다.' },
+  { ev:'noryang', fac:'조선', ty:'sweep', label:'선조의 어명 — 노량해전 · 왜 퇴로 차단', reason:'1598년 11월 노량해전',
+    say:'적이 물러나는 길을 열어줄 수 없다. 노량에서 마지막 왜 함대를 막아라.',
+    relay:'전하의 어명이십니다. 이 싸움으로 7년 전쟁이 끝납니다.' },
+  /* ── 일본 (관백 히데요시 ~ 일본 조정) ── */
+  { ev:'honnoji', fac:'일본', ty:'scout', label:'일본 조정의 명 — 혼노지 이후 천하 정세 정찰', reason:'1582년 6월 혼노지의 변',
+    say:'노부나가가 혼노지에서 쓰러졌다. 천하의 주인이 뒤바뀌는 지금, 정세를 살펴라.',
+    relay:'조정의 명입니다. 이 혼란에서 누가 일본을 쥘지 지켜봐야 합니다.' },
+  { ev:'kyushu', fac:'일본', ty:'supply', label:'관백 히데요시의 명 — 규슈 정벌 군수 조달', reason:'1587년 7월 규슈 정벌 · 시마즈 굴복',
+    say:'규슈의 시마즈가 항복했다. 이제 다음 원정을 준비해야 한다 — 군수 화약을 모아라.',
+    relay:'관백의 명이십니다. 천하통일의 다음 수를 준비합시다.' },
+  { ev:'odawara', fac:'일본', ty:'siege', label:'관백 히데요시의 명 — 오다와라 총공세', reason:'1590년 7월 오다와라 정벌 · 히데요시 천하통일',
+    say:'호조의 오다와라성만 남았다. 천하통일을 완성할 요충지를 무너뜨려라.',
+    relay:'관백의 명이십니다. 오다와라가 떨어지면 일본 60여 주가 한 손에 들어옵니다.' },
+  { ev:'busan', fac:'일본', ty:'sweep', label:'관백 히데요시의 명 — 조선 해로 확보', reason:'1592년 4월 부산진성 함락 · 임진왜란 개전',
+    say:'조선의 남해로를 열어라. 부산진이 무너진 이상, 이제 제해권은 우리 차지다.',
+    relay:'관백의 명이십니다. 조선 해로를 잡으면 대륙으로 가는 길이 열립니다.' },
+  { ev:'sekigahara', fac:'일본', ty:'siege', label:'일본 조정의 명 — 세키가하라 결전', reason:'1600년 10월 세키가하라 전투',
+    say:'동군과 서군이 기후에서 맞선다. 천하의 향방이 이 한 판에 걸렸다 — 요충지를 잡아라.',
+    relay:'조정의 명입니다. 이 결전의 승자가 다음 시대를 엽니다.' },
+  /* ── 스페인 (펠리페 2세) ── */
+  { ev:'armada', fac:'스페인', ty:'sweep', label:'펠리페 국왕의 칙령 — 해협 봉쇄 · 함대 증원', reason:'1588년 7월 스페인 무적함대 원정',
+    say:'잉글랜드 해협이 우리 무적함대를 막고 있다. 해협을 봉쇄하고 적 함대를 격파하라.',
+    relay:'국왕 폐하의 칙령이십니다. 해협의 물길을 우리 손에 쥐어야 합니다.' },
+  { ev:'potosi_silver', fac:'스페인', ty:'scout', label:'펠리페 국왕의 칙령 — 은 수송로 호위', reason:'1590년 3월 포토시 은광 대호황',
+    say:'포토시의 은이 쏟아져 나온다. 마닐라로 가는 은 수송로의 거점을 지켜라.',
+    relay:'폐하의 칙령이십니다. 은의 물길이 곧 제국의 핏줄입니다.' },
+  { ev:'drake', fac:'스페인', ty:'sweep', label:'펠리페 국왕의 칙령 — 카리브 해적선 토벌', reason:'1596년 1월 드레이크의 마지막 항해',
+    say:'드레이크가 파나마 앞바다에 나타났다. 그 약탈자의 배를 침몰시켜라.',
+    relay:'폐하의 칙령이십니다. 카리브의 은이 해적 손에 넘어가게 둘 수 없습니다.' },
+  /* ── 잉글랜드 (엘리자베스 1세) ── */
+  { ev:'drake_return', fac:'잉글랜드', ty:'scout', label:'엘리자베스 여왕의 칙령 — 원양 정찰', reason:'1580년 9월 드레이크 세계일주 귀환',
+    say:'드레이크가 은과 향신료를 싣고 돌아왔다. 경도 그처럼 먼 바다의 길을 살펴보라.',
+    relay:'여왕 폐하의 칙령이십니다. 대서양 너머의 길을 먼저 잡아야 합니다.' },
+  { ev:'armada', fac:'잉글랜드', ty:'sweep', label:'엘리자베스 여왕의 칙령 — 무적함대 요격', reason:'1588년 7월 스페인 무적함대 격파',
+    say:'스페인의 무적함대가 칼레 앞바다를 채우고 있다. 불배와 우리 함대로 적 함대를 요격하라.',
+    relay:'여왕 폐하의 칙령이십니다. 오늘 바다에서 나라의 운명이 갈립니다.' },
+  { ev:'eic', fac:'잉글랜드', ty:'scout', label:'엘리자베스 여왕의 칙령 — 동방 해로 확보', reason:'1600년 12월 영국 동인도회사 설립',
+    say:'동인도회사가 세워졌다. 경은 동방으로 가는 전략 항구를 먼저 확보하라.',
+    relay:'여왕 폐하의 칙령이십니다. 런던의 차와 향신료가 이 항해에 달려 있습니다.' },
+  /* ── 명나라 (만력제) ── */
+  { ev:'zhang_reform', fac:'명나라', ty:'supply', label:'만력제의 칙령 — 국고 재정비 · 군수 물자 조달', reason:'1582년 9월 장거정 사후 만력 3대정 국고 고갈',
+    say:'장거정이 죽고 국고가 비었다. 군수 물자를 조달해 국경을 지켜라.',
+    relay:'폐하의 칙령이십니다. 국고가 마르면 국경도 무너집니다.' },
+  { ev:'sarhu', fac:'명나라', ty:'supply', label:'만력제의 칙령 — 사르후 출병 군수 조달', reason:'1619년 3월 사르후 전투',
+    say:'누르하치가 사르후에서 준동한다. 조선 연합군과 함께 출병할 군수를 조달하라.',
+    relay:'폐하의 칙령이십니다. 후금의 철기가 이미 국경을 넘습니다.' },
+  /* ── 오스만 (술탄 무라드 3세) ── */
+  { ev:'ottoman_safavid', fac:'오스만', ty:'siege', label:'술탄 무라드의 칙령 — 사파비 전선 요충지 공략', reason:'1578년 8월 오스만-사파비 전쟁 발발',
+    say:'사파비 왕조가 페르시아만의 길목을 틀어쥐고 있다. 요충지를 공략해 전선을 밀어붙여라.',
+    relay:'술탄 폐하의 칙령이십니다. 동방의 전운이 이스탄불까지 닿았습니다.' },
+  /* ── 네덜란드 (본국 조정) ── */
+  { ev:'houtman', fac:'네덜란드', ty:'scout', label:'네덜란드 조정의 칙령 — 향신료 항로 정찰', reason:'1596년 6월 호우트만 자바 도착',
+    say:'호우트만이 자바에 닿았다. 포르투갈이 쥔 향신료 항로의 전략 항구를 살펴라.',
+    relay:'조정의 칙령입니다. 향신료 항로가 우리 손에 들어오면 공화국이 섭니다.' },
+  { ev:'nieuwpoort', fac:'네덜란드', ty:'siege', label:'네덜란드 조정의 칙령 — 스페인군 격파 · 요충지 방어', reason:'1600년 7월 니우포르트 전투',
+    say:'마우리츠 공이 스페인군과 맞섰다. 요충지를 지켜 남부의 독립을 굳혀라.',
+    relay:'조정의 칙령입니다. 스페인과의 싸움은 아직 끝나지 않았습니다.' },
+  { ev:'voc', fac:'네덜란드', ty:'scout', label:'네덜란드 조정의 칙령 — 동방 전략 항구 확보', reason:'1602년 3월 네덜란드 동인도회사(VOC) 설립',
+    say:'동인도회사가 출범했다. 향신료를 싣는 전략 항구를 먼저 손에 넣어라.',
+    relay:'조정의 칙령입니다. VOC의 배가 기다리고 있습니다.' },
+  /* ── 포르투갈 (본국 조정) ── */
+  { ev:'songhai_fall', fac:'포르투갈', ty:'scout', label:'포르투갈 조정의 칙령 — 서아프리카 교역로 정찰', reason:'1591년 3월 툰디비 전투 · 송가이 제국 멸망',
+    say:'모로코가 송가이를 무너뜨렸다. 서아프리카의 금과 소금길이 뒤집혔다 — 교역로를 살펴라.',
+    relay:'조정의 칙령입니다. 사하라 너머의 교역로를 먼저 잡아야 합니다.' },
+  /* ── 프랑스 (앙리 4세) ── */
+  { ev:'nantes', fac:'프랑스', ty:'scout', label:'앙리 4세의 칙령 — 대서양 교역로 확보', reason:'1598년 4월 앙리 4세 낭트 칙령',
+    say:'낭트 칙령으로 종교전쟁이 끝났다. 이제 프랑스의 배를 다시 바다로 내보내라 — 전략 항구를 확보하라.',
+    relay:'국왕 폐하의 칙령이십니다. 부르봉의 시대가 열렸습니다.' },
+  /* ── 아유타야 (나레수안 왕) ── */
+  { ev:'naresuan', fac:'아유타야', ty:'siege', label:'나레수안 왕의 명 — 동방의 요충지 공략', reason:'1593년 1월 나레수안 코끼리 결전',
+    say:'미얀마 왕자를 코끼리 위에서 꺾었다. 이제 동쪽의 요충지를 우리 손에 넣어라.',
+    relay:'왕의 명이십니다. 아유타야의 기세가 하늘을 찌릅니다.' },
+  /* ── 류큐 (쇼 네이 왕) ── */
+  { ev:'ryukyu', fac:'류큐', ty:'siege', label:'쇼 네이 왕의 명 — 나하 수성 결전', reason:'1609년 4월 사쓰마의 류큐 침공',
+    say:'사쓰마 군대가 나하에 상륙했다. 중립의 섬을 내줄 수 없다 — 나하를 사수하라.',
+    relay:'왕의 명이십니다. 류큐의 깃발이 오늘 함락되면 다시 서지 못합니다.' },
+  /* ── 여진 (본국 조정) ── */
+  { ev:'laterjin', fac:'여진', ty:'siege', label:'여진 조정의 명 — 후금 건국 · 요충지 공략', reason:'1616년 2월 누르하치 후금 건국',
+    say:'누르하치가 후금을 세웠다. 팔기의 깃발 아래 요충지를 손에 넣어라.',
+    relay:'조정의 명입니다. 북방의 철기 시대가 열립니다.' }
+];
+
+function royalEdictCooldownDays(){
+  const war = !!(typeof state !== 'undefined' && state && state.imjinWar);
+  return war ? ROYAL_EDICT_WAR_COOLDOWN_DAYS : ROYAL_EDICT_COOLDOWN_DAYS;
+}
 function royalEdictEnsureState(){
   if (typeof state === 'undefined' || !state) return null;
-  if (!state.royalEdict || typeof state.royalEdict !== 'object') state.royalEdict = { offer:null, active:null, cooldownUntilDay:0, doneCount:0, cycle:0 };
+  if (!state.royalEdict || typeof state.royalEdict !== 'object') state.royalEdict = { offer:null, active:null, cooldownUntilDay:0, doneCount:0, cycle:0, lastIssuedDay:null, popupPending:false };
   const re = state.royalEdict;
   if (re.offer === undefined) re.offer = null;
   if (re.active === undefined) re.active = null;
   if (typeof re.cooldownUntilDay !== 'number') re.cooldownUntilDay = 0;
   if (typeof re.doneCount !== 'number') re.doneCount = 0;
   if (typeof re.cycle !== 'number') re.cycle = 0;
+  if (re.lastIssuedDay === undefined) re.lastIssuedDay = null;
+  if (re.popupPending === undefined) re.popupPending = false;
+  // v3.9.62 — 구세이브·직급 변동 안전: 미수락 대기 하달(offer)이 지금 지휘 계통과 맞지 않으면 조용히 정리.
+  //   · 견습·갑판장(rank 0·1) 구세이브의 대기 어명 → 폐기 (진행 중 active 는 그대로 두어 완수·기한초과로 자연 정리)
+  if (re.offer){
+    let _ch = null;
+    try { _ch = royalEdictChannel(); } catch (e){ _ch = null; }
+    if (!_ch || _ch !== re.offer.channel) re.offer = null;
+  }
+  if (!re.offer) re.popupPending = false;
   return re;
 }
 function royalEdictFaction(){ return (state && state.player && state.player.faction) || '무소속'; }
@@ -37975,14 +38115,17 @@ function royalEdictMonarch(){
   }
   return { id: null, name: '본국 조정', title: '조정', faction: fac, atCourt: true, aboard: false, ship: null, icon: null };
 }
+/* v3.9.62 — 지휘 계통 문턱: 견습(0)·갑판장(1)=없음 / 편대장(2)·부제독(3)=상관 경유 어명 / 총사령관(4)=직속 칙령 / 독립(명성 25+)=직속 칙령 */
 function royalEdictChannel(){
   if (typeof state === 'undefined' || !state) return null;
   if (!state.superior) return (Number(state.reputation) || 0) >= 25 ? 'chikryeong' : null;   // 독립 · 명성 25 이상 → 직속 칙령
   const idx = (typeof superiorRankIdxNow === 'function') ? superiorRankIdxNow() : 0;
   if (idx >= 4) return 'chikryeong';   // 총사령관 → 국왕 직속 칙령
-  return 'eodmyeong';                  // 견습~부제독 → 상관 경유 어명 임무
+  if (idx >= 2) return 'eodmyeong';    // 편대장·부제독 → 상관 경유 어명 임무
+  return null;                         // 견습·갑판장 → 어명·칙령 없음 (v3.9.62)
 }
 function royalEdictChannelLabel(ch){ return ch === 'chikryeong' ? '👑 왕명·칙령' : '📜 어명 임무'; }
+function royalEdictChainBadge(ch){ return ch === 'chikryeong' ? '👑 국왕 직속 칙령' : '📜 국왕 → 상관 경유 어명'; }
 function royalEdictChainText(ch, monarch){
   const m = monarch || royalEdictMonarch();
   const who = m.id ? (m.title + ' ' + m.name) : '본국 조정';
@@ -38004,16 +38147,50 @@ function royalEdictPickPort(seed){
     return pool[Math.abs(seed) % pool.length] || pool[0];
   } catch (e){ return null; }
 }
-function royalEdictBuildOffer(){
+/* ---------- 2순위: 평시 초희소 보조 하달의 이유·대사 ---------- */
+function royalEdictRareReason(){ return '본국 궁정 특별 파발'; }
+function royalEdictRareSay(type){
+  if (type === 'scout') return '먼 바다의 정세가 궁정을 떨게 한다. 전략 항구를 살펴 오라.';
+  if (type === 'supply') return '궁정의 창고가 비었다. 군수 화약을 조달하라.';
+  if (type === 'siege') return '국경의 요충지가 흔들린다. 성을 공략하거나 지켜내라.';
+  return '궁정의 뜻이 바다에 닿았다. 적 함대를 꺾어 제해권을 굳히라.';
+}
+function royalEdictRareRelay(){ return '궁정의 명이십니다. 이 일을 맡아 주십시오.'; }
+function royalEdictFlavorOf(ed){
+  ed = ed || royalEdictActive() || (royalEdictEnsureState() || {}).offer;
+  if (!ed) return { reason:'', say:'', relay:'' };
+  return {
+    reason: ed.reason || royalEdictRareReason(),
+    say: ed.say || royalEdictRareSay(ed.type),
+    relay: (ed.relay != null && ed.relay !== '') ? ed.relay : royalEdictRareRelay()
+  };
+}
+/* ---------- 실제 역사 사건 매핑 ---------- */
+function royalEdictHistoryFor(evId){
+  if (!evId) return null;
+  const fac = royalEdictFaction();
+  for (let i = 0; i < ROYAL_EDICT_HISTORY.length; i++){
+    const h = ROYAL_EDICT_HISTORY[i];
+    if (h.ev === evId && h.fac === fac) return h;
+  }
+  return null;
+}
+function royalEdictBuildOffer(opts){
+  opts = opts || {};
   const re = royalEdictEnsureState(); if (!re) return null;
   const ch = royalEdictChannel(); if (!ch) return null;
   const monarch = royalEdictMonarch();
   const day = state.dayCount || 0;
   const seed = day + (re.cycle || 0) * 7 + (re.doneCount || 0) * 3;
-  const type = ROYAL_EDICT_TYPES[Math.abs(seed) % ROYAL_EDICT_TYPES.length];
+  const hist = opts.hist || null;
+  const type = hist ? hist.ty : ROYAL_EDICT_TYPES[Math.abs(seed) % ROYAL_EDICT_TYPES.length];
   const rw = royalEdictRewardFor(type, ch);
   const ed = { id: 're-' + seed, type, channel: ch, monarchId: monarch.id, monarchName: monarch.name, monarchTitle: monarch.title, monarchAtCourt: true,
-    issuedDay: day, deadlineDay: day + 45, rewardSilver: rw.silver, rewardMerit: rw.merit, rewardRep: rw.rep, rewardTrust: rw.trust, progress: 0, deferCount: 0 };
+    issuedDay: day, deadlineDay: day + 45, rewardSilver: rw.silver, rewardMerit: rw.merit, rewardRep: rw.rep, rewardTrust: rw.trust, progress: 0, deferCount: 0,
+    reason: hist ? hist.reason : (opts.reason || royalEdictRareReason()),
+    say: hist ? hist.say : royalEdictRareSay(type),
+    relay: hist ? (hist.relay || '') : royalEdictRareRelay(),
+    historyEvent: hist ? hist.ev : null, rare: !hist };
   ed.chain = royalEdictChainText(ch, monarch);
   if (type === 'sweep'){
     ed.need = 2; ed.label = '제해권 토벌 — 적 함대 격파 (해전 승리 2회)'; ed.targetText = '해전 승리 2회';
@@ -38029,15 +38206,78 @@ function royalEdictBuildOffer(){
   } else {
     ed.need = 1; ed.label = '요충지 공성·방어 — 공성전·수성전 승리 1회'; ed.targetText = '공성·수성 승리 1회';
   }
+  if (hist) ed.label = hist.label;
   return ed;
 }
+/* v3.9.62 — 하달 확인용 getter (더 이상 매일 자동 생성하지 않는다) */
 function royalEdictEnsureOffer(){
   const re = royalEdictEnsureState(); if (!re) return null;
-  if (re.active || re.offer) return re.offer;
+  return re.offer || null;
+}
+/* v3.9.62 — 도착 팝업 1회 자동 오픈 (다른 모달이 떠 있으면 닫힌 뒤로 미룸) */
+function royalEdictOpenArrivalPopup(){
+  const re = royalEdictEnsureState(); if (!re) return false;
+  if (!re.offer){ re.popupPending = false; return false; }
+  let anyModal = false;
+  try { anyModal = !!document.querySelector('.modal-overlay.show'); } catch (e){ anyModal = false; }
+  if (anyModal){ re.popupPending = true; return false; }
+  re.popupPending = false;
+  if (typeof openRoyalEdictModal === 'function') openRoyalEdictModal({ arrival: true });
+  return true;
+}
+function royalEdictFlushPendingPopup(){
+  const re = royalEdictEnsureState(); if (!re) return false;
+  if (!re.popupPending) return false;
+  if (!re.offer){ re.popupPending = false; return false; }
+  return royalEdictOpenArrivalPopup();
+}
+/* v3.9.62 — 어명·칙령 하달(도착): 토스트 + 연대기 + 팝업 1회 */
+function royalEdictIssue(reason, opts){
+  opts = opts || {};
+  const re = royalEdictEnsureState(); if (!re) return null;
+  if (re.active || re.offer) return null;
   const ch = royalEdictChannel(); if (!ch) return null;
-  if ((state.dayCount || 0) < (re.cooldownUntilDay || 0)) return null;
-  re.offer = royalEdictBuildOffer();
-  return re.offer;
+  const ed = royalEdictBuildOffer(opts);
+  if (!ed) return null;
+  if (reason) ed.reason = reason;
+  re.offer = ed; re.lastIssuedDay = state.dayCount || 0; re.popupPending = false;
+  const line = '📜 궁정에서 ' + (ch === 'chikryeong' ? '칙령' : '어명') + '이 도착했습니다 — ' + ed.reason;
+  addLog(line);
+  toast(line, 3200);
+  royalEdictRefreshHud();
+  if (typeof saveGame === 'function') saveGame(true);
+  royalEdictOpenArrivalPopup();
+  return ed;
+}
+/* v3.9.62 — 1순위: 실제 역사 사건 발동 → 해당 세력 전용 역사 어명·칙령 */
+function royalEdictOnHistoryEvent(evId){
+  const hit = royalEdictHistoryFor(evId); if (!hit) return null;
+  const re = royalEdictEnsureState(); if (!re) return null;
+  if (re.active || re.offer) return null;          // 이미 하달·수행 중인 어명이 있으면 다음 기회로
+  if (!royalEdictChannel()) return null;           // 견습·갑판장 등 문턱 미달
+  return royalEdictIssue(hit.reason, { hist: hit, eventId: evId });
+}
+/* v3.9.62 — 2순위: 평시 초희소 보조 (쿨다운 120/90일 + 마지막 하달 180일 + 입항/주간 18%) */
+function royalEdictRareEligible(){
+  const re = royalEdictEnsureState(); if (!re) return false;
+  if (re.active || re.offer) return false;
+  if (!royalEdictChannel()) return false;
+  const day = state.dayCount || 0;
+  if (day < (re.cooldownUntilDay || 0)) return false;
+  const last = (re.lastIssuedDay != null) ? re.lastIssuedDay : ((re.cooldownUntilDay || 0) > 0 ? re.cooldownUntilDay - royalEdictCooldownDays() : -9999);
+  if (day - last < ROYAL_EDICT_RARE_GAP_DAYS) return false;
+  return true;
+}
+function royalEdictRareTry(rand, source){
+  if (!royalEdictRareEligible()) return null;
+  const r = (typeof rand === 'number') ? rand : Math.random();
+  if (r >= ROYAL_EDICT_RARE_CHANCE) return null;
+  return royalEdictIssue(royalEdictRareReason(), { rare: true, source: source || 'event' });
+}
+function royalEdictRareArrivalCheck(){ return royalEdictRareTry(Math.random(), 'port'); }
+function royalEdictRareWeekCheck(){
+  if (((state && state.dayCount) || 0) % 7 !== 0) return null;
+  return royalEdictRareTry(Math.random(), 'week');
 }
 function royalEdictActive(){ const re = royalEdictEnsureState(); return re && re.active ? re.active : null; }
 function royalEdictProgressShort(ed){
@@ -38078,7 +38318,7 @@ function royalEdictAccept(){
   const re = royalEdictEnsureState(); if (!re || !re.offer) return false;
   const ed = re.offer;
   ed.acceptedDay = state.dayCount || 0; ed.progress = 0;
-  re.active = ed; re.offer = null;
+  re.active = ed; re.offer = null; re.popupPending = false;
   addLog((ed.channel === 'chikryeong' ? '👑 왕명·칙령 수락' : '📜 어명 임무 수락') + ' — ' + ed.label + ' (' + ed.chain + ')');
   toast((ed.channel === 'chikryeong' ? '👑 왕명·칙령 수락' : '📜 어명 임무 수락') + ' — ' + ed.label, 2800);
   sfx('bell');
@@ -38090,6 +38330,7 @@ function royalEdictAccept(){
 function royalEdictDefer(){
   const re = royalEdictEnsureState(); if (!re || !re.offer) return false;
   re.offer.deferCount = (re.offer.deferCount || 0) + 1;
+  re.popupPending = false;
   toast('📜 왕명 보류 — 다음에 다시 확인할 수 있다', 2400);
   sfx('click');
   royalEdictCloseModal();
@@ -38128,7 +38369,8 @@ function royalEdictClaim(){
   toast(line, 3200);
   sfx('win');
   re.active = null; re.doneCount = (re.doneCount || 0) + 1; re.cycle = (re.cycle || 0) + 1;
-  re.cooldownUntilDay = (state.dayCount || 0) + ROYAL_EDICT_COOLDOWN_DAYS;
+  re.popupPending = false;
+  re.cooldownUntilDay = (state.dayCount || 0) + royalEdictCooldownDays();   // v3.9.62 — 120일 (전시 90일)
   if (typeof checkRank === 'function') checkRank(true);
   if (typeof refreshSuperiorLine === 'function') refreshSuperiorLine();
   // 완수 결과 카드
@@ -38140,7 +38382,7 @@ function royalEdictClaim(){
         <div><span>명성</span><b id="re-rew-rep">+${ed.rewardRep}${state.superior ? '' : ' (+3)'}</b></div>
         <div><span>신뢰</span><b id="re-rew-trust">${state.superior ? '+' + ed.rewardTrust : '—'}</b></div>
         <div><span>지휘 계통</span><b>${esc(ed.chain)}</b></div>
-        <div><span>다음 하달</span><b>${ROYAL_EDICT_COOLDOWN_DAYS}일 후</b></div>
+        <div><span>다음 하달</span><b>${ROYAL_EDICT_COOLDOWN_DAYS}일 후 (전시 ${ROYAL_EDICT_WAR_COOLDOWN_DAYS}일)</b></div>
       </div>
       <div class="bt-res-loot" id="re-result-line">${esc(line)}</div>
       ${_up ? `<div class="bt-res-loot" id="re-promotion"><b>🎖 승진!</b> ${esc(_up.name)}</div>` : ''}
@@ -38151,18 +38393,23 @@ function royalEdictClaim(){
   return true;
 }
 function royalEdictTick(){
-  const re = royalEdictEnsureState(); if (!re) return null;
+  const re = royalEdictEnsureState(); if (!re) return re;
   const day = state.dayCount || 0;
   if (re.active && re.active.deadlineDay && day > re.active.deadlineDay){
     const ed = re.active;
-    re.active = null; re.cooldownUntilDay = day + ROYAL_EDICT_COOLDOWN_DAYS;
+    re.active = null; re.cooldownUntilDay = day + royalEdictCooldownDays();
     state.reputation = Math.max(0, (state.reputation || 0) - 2);
     if (state.superior) state.superior.trust = clamp((state.superior.trust || 0) - 3, 0, 100);
     const _lb = (ed.channel === 'chikryeong' ? '👑 왕명·칙령' : '📜 어명 임무');
     addLog('⏳ ' + _lb + ' 기한 초과 — ' + ed.label + ' (명성 −2' + (state.superior ? ' · 신뢰 −3' : '') + ')');
     toast('⏳ ' + _lb + ' 기한 초과 — ' + ed.label, 2800);
   }
-  royalEdictEnsureOffer();
+  // v3.9.62 — 매일 자동 하달 폐지 (royalEdictEnsureOffer 는 getter). 미뤄 둔 도착 팝업만 플러시.
+  if (re.popupPending && re.offer){
+    let anyModal = false;
+    try { anyModal = !!document.querySelector('.modal-overlay.show'); } catch (e){ anyModal = false; }
+    if (!anyModal) royalEdictFlushPendingPopup();
+  }
   royalEdictRefreshHud();
   return re;
 }
@@ -38188,7 +38435,7 @@ function royalEdictRefreshHud(){
 }
 function royalEdictSuperiorHtml(){
   const re = royalEdictEnsureState(); if (!re) return '';
-  const ch = royalEdictChannel(); if (!ch) return '';
+  const ch = royalEdictChannel(); if (!ch) return '';   // v3.9.62 — 견습·갑판장은 상관 모달에 왕명 줄 없음
   const ed = re.active || re.offer || royalEdictEnsureOffer();
   const m = royalEdictMonarch();
   const _who = m.id ? (m.title + ' ' + m.name) : '본국 조정';
@@ -38204,7 +38451,7 @@ function royalEdictSuperiorHtml(){
     : '수락 대기';
   return `<div class="ps-note" id="sv-royal-edict">${head}<br><b>${royalEdictChannelLabel(ed.channel)}</b> — ${esc(ed.label)} · ${esc(st)} <button class="small paper-btn" id="sv-royal-edict-btn" onclick="openRoyalEdictModal()">확인</button></div>`;
 }
-/* ---------- 왕명·칙령 모달 ---------- */
+/* ---------- 왕명·칙령 팝업 (v3.9.62 — 사극풍 연출) ---------- */
 function royalEdictCloseModal(){ try { closeGenericModal({ skipAutoReport: true }); } catch (e){} }
 function royalEdictModalHtml(){
   const re = royalEdictEnsureState(); if (!re) return { title: '👑 왕명·칙령', html: '' };
@@ -38215,7 +38462,10 @@ function royalEdictModalHtml(){
   if (!ed){
     const ch = royalEdictChannel();
     const cd = Math.max(0, (re.cooldownUntilDay || 0) - (state.dayCount || 0));
-    const why = !ch ? '독립 항해자 — 명성 25 이상이면 궁정 파발이 왕명을 전한다.' : `다음 하달까지 ${cd}일`;
+    let why;
+    if (state.superior && !ch) why = '편대장 이상부터 어명이 내려온다 — 지금은 상관 동행으로 공적을 쌓으라.';
+    else if (!ch) why = '독립 항해자 — 명성 25 이상이면 궁정 파발이 왕명을 전한다.';
+    else why = `다음 하달까지 ${cd}일`;
     return { title: '👑 왕명·칙령 — ' + _who, html: `<div class="re-panel" id="re-panel" data-state="none"><div class="ps-note" id="re-none">${esc(why)}</div></div>` };
   }
   const ch = ed.channel;
@@ -38223,38 +38473,50 @@ function royalEdictModalHtml(){
   const active = !!re.active;
   const claimable = active && royalEdictCanClaim(ed);
   const prog = royalEdictProgressShort(ed);
-  const html = `<div class="re-panel" id="re-panel" data-state="${active ? 'active' : 'offer'}" data-channel="${esc(ch)}" data-type="${esc(ed.type)}" data-monarch="${esc(m.id || '')}">
+  const fl = royalEdictFlavorOf(ed);
+  const spr = m.id ? ((m.title ? m.title + ' ' : '') + m.name) : '본국 조정';
+  const hasRelay = !!(state.superior && fl.relay);
+  const dline = `<div class="re-dialogue" id="re-dialogue" style="margin:8px 0;padding:9px 11px;border-left:4px solid #b8862b;background:#faf6ea;border-radius:8px;font-size:12px;line-height:1.55;word-break:keep-all;">
+      <p class="re-line" id="re-line-monarch" style="margin:0${hasRelay ? ' 0 6px' : ''};"><b>${esc(spr)}</b> — “${esc(fl.say)}”</p>
+      ${hasRelay ? `<p class="re-line re-relay" id="re-line-superior" style="margin:0;"><b>${esc(state.superior.name)}</b> — “${esc(fl.relay)}”</p>` : ''}
+    </div>`;
+  const goal = `<div class="re-goal" id="re-goal" style="margin:8px 0;padding:9px 11px;border:1.5px solid #c9a04a;border-radius:8px;background:#fff8e8;font-size:11.5px;line-height:1.55;word-break:keep-all;">
+      <div style="font-weight:800;font-size:12.5px;margin-bottom:3px;">📜 ${esc(ed.label)}</div>
+      <div style="margin-bottom:3px;">🎯 목표 <b>${esc(ed.targetText || '-')}</b> · ⏳ 기한 <b>${active && ed.deadlineDay ? 'D-' + Math.max(0, ed.deadlineDay - (state.dayCount || 0)) : '45일'}</b></div>
+      <div>💰 왕실 하사 은화 +${fmt(ed.rewardSilver)}냥 · 🏅 대공적 +${ed.rewardMerit} · ⭐ 명성 +${ed.rewardRep} · 🤝 신뢰 +${ed.rewardTrust}</div>
+    </div>`;
+  const html = `<div class="re-panel re-pop" id="re-panel" data-state="${active ? 'active' : 'offer'}" data-channel="${esc(ch)}" data-type="${esc(ed.type)}" data-monarch="${esc(m.id || '')}" data-reason="${esc(fl.reason)}" data-event="${esc(ed.historyEvent || '')}">
       <div class="ps-head">${portrait}
-        <div class="ps-say"><p>${esc(_who)}${m.atCourt === false ? '' : ' — 궁정에 상주하는 군주'}</p><p>${esc(ed.chain)}</p></div>
+        <div class="ps-say"><p><b>${esc(_who)}</b>${m.atCourt === false ? '' : ' — 궁정에 상주하는 군주'}</p><p>${esc(ed.chain)}</p></div>
       </div>
       <div class="ps-badges">
+        <span class="ps-badge dark" id="re-chain-badge">${esc(royalEdictChainBadge(ch))}</span>
         <span class="ps-badge dark" id="re-channel-badge">${lb}</span>
-        <span class="ps-badge">${esc(ed.label)}</span>
-        <span class="ps-badge">📜 목표 ${esc(ed.targetText || '-')}</span>
       </div>
+      <div class="ps-note" id="re-reason" style="background:#f6ecd8;border-style:solid;">📌 발동 이유: <b>${esc(fl.reason)}</b></div>
+      ${dline}
       <div class="ps-note" id="re-chain">지휘 계통: <b>${esc(ed.chain)}</b> · 군주는 궁정에 상주한다(출항 없음)</div>
+      ${goal}
       <div class="ps-note" id="re-progress">진행: <b>${esc(prog)}</b>${active && ed.deadlineDay ? ` · 기한 D-${Math.max(0, ed.deadlineDay - (state.dayCount || 0))}` : ''}</div>
-      <div class="ps-badges">
-        <span class="ps-badge">💰 왕실 하사 은화 +${fmt(ed.rewardSilver)}냥</span>
-        <span class="ps-badge">🏅 대공적 +${ed.rewardMerit}</span>
-        <span class="ps-badge">⭐ 명성 +${ed.rewardRep}</span>
-        <span class="ps-badge">🤝 신뢰 +${ed.rewardTrust}</span>
-      </div>
       ${active
         ? `<div class="ps-acts one"><button class="paper-btn ps-btn" id="re-claim" ${claimable ? '' : 'disabled'} onclick="royalEdictClaim()"><b>👑 왕명 완수 보고</b><div class="ps-sub ${claimable ? 'ok' : 'no'}">${claimable ? '왕실 하사 · 대공적 · 명성 지급' : '목표 미달 — ' + esc(prog)}</div></button></div>`
         : `<div class="ps-acts two">
-            <button class="paper-btn ps-btn" id="re-accept" onclick="royalEdictAccept()"><b>✅ 수락</b><div class="ps-sub ok">지금부터 수행 · 기한 45일</div></button>
+            <button class="paper-btn ps-btn" id="re-accept" onclick="royalEdictAccept()"><b>받들겠습니다 (수락)</b><div class="ps-sub ok">지금부터 수행 · 기한 45일</div></button>
             <button class="paper-btn ps-btn" id="re-defer" onclick="royalEdictDefer()"><b>⏸ 보류</b><div class="ps-sub">나중에 다시 확인</div></button>
           </div>`}
-      <button class="small paper-btn ps-back" id="re-close" onclick="royalEdictCloseModal()">← 닫기</button>
+      ${active ? '<button class="small paper-btn ps-back" id="re-close" onclick="royalEdictCloseModal()">← 닫기</button>' : ''}
     </div>`;
-  return { title: '👑 왕명·칙령 — ' + _who, html };
+  return { title: (ch === 'chikryeong' ? '👑 왕명·칙령 — ' : '📜 어명 임무 — ') + _who, html };
 }
-function openRoyalEdictModal(){
+function openRoyalEdictModal(opts){
   if (!state) return;
-  royalEdictEnsureOffer();
+  const re = royalEdictEnsureState();
   const r = royalEdictModalHtml();
   openSimpleModal(r.title, r.html);
+  // v3.9.62 — 하달·수행 팝업은 바깥 닫기 버튼을 숨겨 실수로 닫히지 않게 (수락/보류로 선택)
+  const cb = document.getElementById('mg-close');
+  if (cb) cb.style.display = (re && (re.offer || re.active)) ? 'none' : '';
+  const mg = document.getElementById('modal-generic'); if (mg && mg.dataset) mg.dataset.adReason = '';
   sfx('drum');
 }
 
